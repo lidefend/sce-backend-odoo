@@ -243,6 +243,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         receipt = {
             "company": {"id": 11}, "registration": {"id": 12},
             "admin": {"id": 13, "password": "do-not-forward"},
+            "instance_generation": "00000000-0000-4000-8000-000000000001",
+            "database_uuid": "00000000-0000-4000-8000-000000000002",
             "enterprise_initialization_allowed": True,
         }
         result = mock.Mock(returncode=0, stdout='PLATFORM_BUSINESS_OPENING="ns_0123456789ab"\n')
@@ -252,8 +254,19 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         args, kwargs = remote.call_args
         self.assertIn("sc-platform-control-dev-odoo-1", args[0][-1])
         self.assertIn("sc_tenant_practice_dev", kwargs["input"])
+        self.assertIn(receipt["instance_generation"], kwargs["input"])
+        self.assertIn(receipt["database_uuid"], kwargs["input"])
         self.assertNotIn("do-not-forward", kwargs["input"])
         compile(kwargs["input"], "<platform-opening-proof>", "exec")
+
+    def test_different_generation_is_not_a_matching_receipt(self):
+        contract = {"tenant_key": "practice", "instance_generation": "current", "database_uuid": "same-db"}
+        receipt = {
+            "ok": True, "status": "passed", "operation": "readback", "database": "tenant",
+            "tenant_key": "practice", "instance_generation": "previous", "database_uuid": "same-db",
+        }
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "another database instance"):
+            bootstrap.validate_receipt(receipt, contract, "readback", {"database": "tenant"})
 
     def dispatch_fixture(self, document, sha):
         control = {

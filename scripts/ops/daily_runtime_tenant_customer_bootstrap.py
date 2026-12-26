@@ -412,10 +412,15 @@ if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
 if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
     raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
-if operation == "apply":
-    env.cr.execute("SELECT pg_try_advisory_xact_lock(302118, 1)")
-    if not env.cr.fetchone()[0]:
-        raise RuntimeError("TCB_OPENING_ALREADY_IN_PROGRESS")
+if operation == "apply" or contract.get("instance_generation"):
+    provisioning.lock_customer_opening(env)
+params = env["ir.config_parameter"].sudo()
+database_uuid = params.get_param("database.uuid")
+if contract.get("instance_generation") and (
+    database_uuid != contract["database_uuid"]
+    or params.get_param(provisioning.OPENING_INSTANCE_PARAM) != contract["instance_generation"]
+):
+    raise RuntimeError("TCB_DATABASE_INSTANCE_CHANGED")
 
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
@@ -492,7 +497,7 @@ before_counts = {
     if model in env else None
     for model in contract["protected_models"]
 }
-if any(value not in (0, None) for value in before_counts.values()):
+if operation == "apply" and any(value not in (0, None) for value in before_counts.values()):
     raise RuntimeError("TCB_BUSINESS_DATA_NOT_EMPTY")
 
 role_import = None
@@ -617,6 +622,8 @@ print(__MARKER__ + json.dumps({
     "status": "passed",
     "operation": operation,
     "database": database,
+    "database_uuid": database_uuid,
+    "instance_generation": contract.get("instance_generation"),
     "tenant_key": contract["tenant_key"],
     "changed": changed,
     "company": {
@@ -689,6 +696,10 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         raise BootstrapError("receipt names another database")
     if payload.get("tenant_key") != contract["tenant_key"]:
         raise BootstrapError("receipt names another tenant")
+    if contract.get("instance_generation") and any(
+        payload.get(key) != contract[key] for key in ("instance_generation", "database_uuid")
+    ):
+        raise BootstrapError("receipt names another database instance")
     company = payload.get("company")
     registration = payload.get("registration")
     admin = payload.get("admin")
@@ -867,6 +878,35 @@ def database_reset(
     }
 
 
+def _run_tenant_opening(ssh_host, duty, contract, script, *, timeout=None):
+    result = subprocess.run(
+        [
+            "ssh",
+            "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=10",
+            ssh_host,
+            remote_command(duty, contract),
+        ],
+        input=script,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+        timeout=timeout,
+    )
+    if result.returncode:
+        raise BootstrapError(
+            "customer bootstrap failed: %s"
+            % ((result.stderr or result.stdout or "").strip()[-1200:],)
+        )
+    payload = None
+    for line in reversed((result.stdout or "").splitlines()):
+        if line.startswith(MARKER):
+            payload = json.loads(line[len(MARKER):])
+            break
+    return payload
+
+
 def execute(
     *,
     ssh_host: str,
@@ -885,7 +925,13 @@ def execute(
     existing_admin_password: str = "",
     opening_claim: dict | None = None,
     opening_declaration: dict | None = None,
+    reconcile_instance_evidence: str = "",
+    previous_instance_generation: str = "",
 ) -> dict:
+    if reconcile_instance_evidence and operation != "reserve-restore" and (
+        operation != "readback" or opening_claim or not publish_platform_proof
+    ):
+        raise BootstrapError("instance reconciliation requires explicit signed readback and proof publication")
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
     declaration = opening_declaration or duty_identity.load_declaration(
@@ -895,6 +941,14 @@ def execute(
     duty = resolve_duty(declaration, duty_name)
     if manifest["tenant_key"] != str(duty.get("tenant_key") or ""):
         raise BootstrapError("manifest tenant key disagrees with duty")
+    if operation == "reserve-restore":
+        if not reconcile_instance_evidence or not previous_instance_generation or publish_platform_proof:
+            raise BootstrapError("reserve restore with a reviewed reference and the prior instance generation")
+        binding = opening_control(
+            ssh_host, declaration, duty, "instance_begin", operation="restore",
+            evidence_ref=reconcile_instance_evidence, previous_generation=previous_instance_generation,
+        )
+        return {"status": "PASS", "operation": operation, "duty": duty_name, "instance_binding": binding}
     reset_report = None
     remote_operation = operation
     if operation == "reset":
@@ -923,34 +977,19 @@ def execute(
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
     contract["managed_opening"] = opening_claim is not None
+    if publish_platform_proof and not reconcile_instance_evidence:
+        binding = opening_claim or opening_control(ssh_host, declaration, duty, "instance_read")
+        generation = binding.get("instance_generation") if opening_claim else binding.get("generation")
+        database_uuid = binding.get("database_uuid")
+        if not generation or not database_uuid:
+            raise BootstrapError("bind the current customer database instance before publishing opening proof")
+        contract.update(instance_generation=generation, database_uuid=database_uuid)
     if existing_admin_password:
         contract["existing_admin_password"] = existing_admin_password
     script = remote_script(remote_operation, contract)
-    result = subprocess.run(
-        [
-            "ssh",
-            "-o", "BatchMode=yes",
-            "-o", "ConnectTimeout=10",
-            ssh_host,
-            remote_command(duty, contract),
-        ],
-        input=script,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=600 if opening_claim else None,
+    payload = _run_tenant_opening(
+        ssh_host, duty, contract, script, timeout=600 if opening_claim else None,
     )
-    if result.returncode:
-        raise BootstrapError(
-            "customer bootstrap failed: %s"
-            % ((result.stderr or result.stdout or "").strip()[-1200:],)
-        )
-    payload = None
-    for line in reversed((result.stdout or "").splitlines()):
-        if line.startswith(MARKER):
-            payload = json.loads(line[len(MARKER):])
-            break
     if opening_claim and remote_operation == "readback" and payload == {
         "status": "pending", "operation": "readback",
         "database": contract["database"], "tenant_key": contract["tenant_key"],
@@ -959,6 +998,29 @@ def execute(
     if opening_claim and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
         remote_operation = "readback"  # Registration appeared after the initial probe.
     validate_receipt(payload, contract, remote_operation, duty)
+    if reconcile_instance_evidence:
+        if payload.get("enterprise_initialization_allowed") is not True or not payload.get("database_uuid"):
+            raise BootstrapError("the reviewed tenant did not return a current instance and initialization evidence")
+        binding = opening_control(ssh_host, declaration, duty, "instance_read")
+        if binding:
+            if binding.get("evidence_ref") != reconcile_instance_evidence:
+                raise BootstrapError("the reviewed reference differs from the current instance transition")
+            if binding.get("database_uuid") and binding["database_uuid"] != payload["database_uuid"]:
+                raise BootstrapError("the witnessed database is not the bound instance")
+        else:
+            binding = opening_control(
+                ssh_host, declaration, duty, "instance_begin", operation="reconcile",
+                evidence_ref=reconcile_instance_evidence, previous_generation=None,
+            )
+        project_opening_instance(ssh_host, duty, binding["generation"], payload["database_uuid"])
+        binding = opening_control(
+            ssh_host, declaration, duty, "instance_bind", instance_generation=binding["generation"],
+            database_uuid=payload["database_uuid"],
+        )
+        contract.update(instance_generation=binding["generation"], database_uuid=binding["database_uuid"])
+        script = remote_script("readback", contract)
+        payload = _run_tenant_opening(ssh_host, duty, contract, script, timeout=600)
+        validate_receipt(payload, contract, "readback", duty)
     proof = None
     status = "PASS"
     if publish_platform_proof:
@@ -986,7 +1048,22 @@ def execute(
     }
 
 
-def opening_control(host: str, declaration: dict, duty: dict, operation: str, **values):
+def project_opening_instance(host, duty, generation, database_uuid):
+    program = (
+        "from odoo.addons.smart_core.security.data_space_provisioning import project_opening_instance\n"
+        "if env.cr.dbname != %r: raise RuntimeError('TCB_DATABASE_TARGET_MISMATCH')\n"
+        "project_opening_instance(env, tenant_key=%r, generation=%r, database_uuid=%r)\n"
+        "env.cr.commit()\n"
+    ) % (str(duty["database"]), str(duty["tenant_key"]), generation, database_uuid)
+    result = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote_command(duty, {"maintenance_capability": ""})],
+        input=program, text=True, capture_output=True, check=False, timeout=90,
+    )
+    if result.returncode:
+        raise BootstrapError("the verified customer database did not accept its instance binding")
+
+
+def opening_control(host: str, declaration: dict, duty: dict, command_name: str, **values):
     """Execute one opening job operation on the declared control database."""
     platform = [row for row in declaration.get("duties", []) if row.get("duty") == "platform_control"]
     if len(platform) != 1:
@@ -1000,7 +1077,10 @@ def opening_control(host: str, declaration: dict, duty: dict, operation: str, **
         "claim": "_claim_business_opening",
         "failure": "_fail_business_opening",
         "receipt": "_record_business_opening",
-    }[operation]
+        "instance_read": "_read_database_instance",
+        "instance_begin": "_begin_database_instance",
+        "instance_bind": "_bind_database_instance",
+    }[command_name]
     identity = {
         "database": str(duty["database"]),
         "tenant_key": str(duty["tenant_key"]),
@@ -1025,7 +1105,7 @@ def opening_control(host: str, declaration: dict, duty: dict, operation: str, **
     )
     marked = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
     if result.returncode or len(marked) != 1:
-        raise BootstrapError("platform opening %s could not be confirmed" % operation)
+        raise BootstrapError("platform opening %s could not be confirmed" % command_name)
     try:
         return json.loads(marked[0])
     except ValueError as error:
@@ -1036,7 +1116,11 @@ def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dic
     """Publish verified completion evidence to the declared platform control duty."""
     if receipt.get("enterprise_initialization_allowed") is not True:
         raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+    if not receipt.get("instance_generation") or not receipt.get("database_uuid"):
+        raise BootstrapError("opening receipt does not identify the customer database instance")
     proof = {
+        "instance_generation": receipt["instance_generation"],
+        "database_uuid": receipt["database_uuid"],
         "company_id": receipt["company"]["id"],
         "registration_id": receipt["registration"]["id"],
         "admin_id": receipt["admin"]["id"],
@@ -1261,9 +1345,12 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch"), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore"), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--publish-platform-proof", action="store_true")
+    parser.add_argument("--reconcile-instance-evidence", default="",
+                        help="approved reference for an instance transition or legacy reconciliation")
+    parser.add_argument("--previous-instance-generation", default="")
     parser.add_argument("--existing-admin-password-stdin", action="store_true",
                         help="verify a rotated password when recording proof for an already registered tenant")
     parser.add_argument("--expected-sha", default="")
@@ -1278,7 +1365,8 @@ def main(argv=None) -> int:
             if not options.carrier_root or options.all_customer_dev or any((
                 options.manifest, options.signature, options.public_key, options.entry,
                 options.publish_platform_proof, options.existing_admin_password_stdin,
-                options.skip_recovery_point, options.reset_reason,
+                options.skip_recovery_point, options.reset_reason, options.reconcile_instance_evidence,
+                options.previous_instance_generation,
             )):
                 raise BootstrapError("opening dispatch requires only explicit duties and a signed carrier root")
             if os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
@@ -1314,8 +1402,20 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
-        if options.publish_platform_proof and (batch_mode or options.operation != "apply"):
-            raise BootstrapError("platform proof requires one explicitly authorized apply")
+        if options.operation == "reserve-restore":
+            if batch_mode or not options.reconcile_instance_evidence or not options.previous_instance_generation:
+                raise BootstrapError("reserve one restore with an evidence reference and the prior generation")
+        elif options.previous_instance_generation:
+            raise BootstrapError("--previous-instance-generation is only accepted when reserving a restore")
+        if options.reconcile_instance_evidence and options.operation != "reserve-restore" and (
+            batch_mode or options.operation != "readback" or not options.publish_platform_proof
+            or os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE
+        ):
+            raise BootstrapError("instance reconciliation requires one authorized readback with proof publication")
+        if options.publish_platform_proof and (
+            batch_mode or (options.operation != "apply" and not options.reconcile_instance_evidence)
+        ):
+            raise BootstrapError("platform proof requires an explicit apply or reviewed instance reconciliation")
         if options.existing_admin_password_stdin and not options.publish_platform_proof:
             raise BootstrapError("an existing admin password is only accepted for a platform opening proof")
         existing_admin_password = ""
@@ -1323,7 +1423,7 @@ def main(argv=None) -> int:
             existing_admin_password = sys.stdin.readline().rstrip("\r\n")
             if not existing_admin_password or len(existing_admin_password) > 1024:
                 raise BootstrapError("the existing admin password is invalid")
-        if options.operation in ("apply", "reset") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
+        if options.operation in ("apply", "reset", "reserve-restore") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
             raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
         if options.operation == "reset":
             if os.environ.get(RESET_CONFIRM_ENV) != RESET_CONFIRM_VALUE:
@@ -1367,6 +1467,8 @@ def main(argv=None) -> int:
                 evidence_path=options.evidence,
                 publish_platform_proof=options.publish_platform_proof,
                 existing_admin_password=existing_admin_password,
+                reconcile_instance_evidence=options.reconcile_instance_evidence,
+                previous_instance_generation=options.previous_instance_generation,
             )
         write_report(options.evidence, report)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))

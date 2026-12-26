@@ -2681,6 +2681,7 @@ class CarrierExecutionTests(unittest.TestCase):
             "product_root": "/opt/projects/repos/sce-product-odoo",
             "ops_root": ops_root,
             "platform_admin_database": "sc_platform_control",
+            "platform_instance_control": duties[0],
             "frontend_build_env_file": build_env_file,
             "product_version": "1.2.3-rc.20",
             "source_revision": "a" * 40,
@@ -2732,6 +2733,15 @@ class CarrierExecutionTests(unittest.TestCase):
         class CustomerSubprocess(FakeSubprocess):
             def run(self, command, **kwargs):
                 if "odoo" in command and "shell" in command:
+                    program = kwargs.get("input") or ""
+                    if "DAILY_INSTANCE_BINDING=" in program:
+                        step, readback = (
+                            ("reserve generation", {"generation": "generation-test"}) if "_begin_database_instance" in program
+                            else ("read UUID", "00000000-0000-4000-8000-000000000001") if "_bind_tenant_environment_identity" in program
+                            else ("bind UUID", {"generation": "generation-test"})
+                        )
+                        stages.append(step)
+                        return FakeResult(stdout="DAILY_INSTANCE_BINDING=" + json.dumps(readback) + "\n")
                     stages.append("company")
                     self.commands.append(list(command))
                     return FakeResult(stdout="DAILY_CUSTOMER_COMPANY_PREPARED\n")
@@ -2741,6 +2751,8 @@ class CarrierExecutionTests(unittest.TestCase):
 
         duty = self.duty()
         duty["data_purpose"] = "customer"
+        duty["tenant_key"] = "customer-test"
+        duty["environment_role"] = "customer_production"
         duty["stack"]["modules"] = ["smart_core", "smart_construction_core"]
         blocked = self.execute(CustomerSubprocess(), [duty])["duties"][0]
         self.assertIn("verified company identity", blocked["initialize"]["error"])
@@ -2750,7 +2762,10 @@ class CarrierExecutionTests(unittest.TestCase):
             CustomerSubprocess(), [duty],
             customer_identity={"company_name": "演练企业", "admin_login": "admin"},
         )["duties"][0]
-        self.assertEqual(stages, ["smart_core", "company", "smart_construction_core"])
+        self.assertEqual(stages, [
+            "reserve generation", "smart_core", "company", "smart_construction_core",
+            "read UUID", "bind UUID",
+        ])
         self.assertTrue(report["initialize"]["company_prepared"])
 
     def index_of(self, fake, predicate):

@@ -89,6 +89,7 @@ class ScPlatformDatabaseRegistration(models.Model):
     label = fields.Char(string="登记名称", compute="_compute_label")
     registered_by = fields.Many2one("res.users", string="登记人", readonly=True)
     registered_at = fields.Datetime(string="登记时间", readonly=True)
+    instance_binding = fields.Json(readonly=True, copy=False, groups="base.group_no_one")
     last_operation = fields.Char(string="最近操作", readonly=True)
     last_operation_at = fields.Datetime(string="最近操作时间", readonly=True)
     last_readback = fields.Json(string="最近回读", readonly=True)
@@ -142,7 +143,7 @@ class ScPlatformDatabaseRegistration(models.Model):
             "grants_business_data_scope": maintenance_access_grants_business_data_scope(),
         }
 
-    def _write_readback(self, operation, *, reason="", execution_id=""):
+    def _write_readback(self, operation, *, reason="", execution_id="", instance_evidence=None):
         self.ensure_one()
         self.with_context(sc_platform_database_readback=True).write(
             {
@@ -156,6 +157,8 @@ class ScPlatformDatabaseRegistration(models.Model):
         readback["operation_count"] += 1
         if reason or execution_id:
             readback["operation_request"] = {"reason": str(reason), "execution_id": str(execution_id)}
+        if instance_evidence is not None:
+            readback["instance_evidence"] = instance_evidence
         self.env["sc.platform.database.operation"].sudo().create(
             [{
                 "registration_id": self.id,
@@ -178,9 +181,16 @@ class ScPlatformDatabaseRegistration(models.Model):
             "last_operation_at",
             "last_readback",
         }
+        if "instance_binding" in vals:
+            raise UserError("PLATFORM_DATABASE_INSTANCE_BINDING_MANAGED")
         if set(vals) - allowed and not self.env.context.get("sc_platform_database_managed"):
             raise UserError("DBGOV1_DATABASE_REGISTRATION_IDENTITY_IMMUTABLE")
         return super().write(vals)
+
+    def _store_instance_binding(self, binding):
+        self.ensure_one()
+        self._assert_governance_principal()
+        return super(ScPlatformDatabaseRegistration, self.sudo()).write({"instance_binding": binding})
 
     def unlink(self):
         raise UserError("DBGOV1_DATABASE_REGISTRATION_IMMUTABLE")

@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from uuid import UUID
 
 CUSTOMER_PURPOSE = "customer"
 DEMO_PURPOSE = "demo"
@@ -215,6 +216,32 @@ def declare_environment_role(env, role, declaration=None):
         raise ValueError("DATA_SPACE_UNKNOWN_ENVIRONMENT_ROLE:%s" % (role,))
     env["ir.config_parameter"].sudo().set_param(ENVIRONMENT_ROLE_PARAM, role)
     return role
+
+
+OPENING_INSTANCE_PARAM = "sc.tenant.opening_instance_generation"
+
+
+def lock_customer_opening(env):
+    env.cr.execute("SELECT pg_try_advisory_xact_lock(302118, 1)")
+    if not env.cr.fetchone()[0]:
+        raise RuntimeError("TCB_OPENING_ALREADY_IN_PROGRESS")
+
+
+def project_opening_instance(env, *, tenant_key, generation, database_uuid):
+    """Project the control registration's generation into its witnessed customer database."""
+    if env.uid != 1 or not env.su:
+        raise PermissionError("PLATFORM_DATABASE_INSTANCE_OPERATOR_REQUIRED")
+    params = env["ir.config_parameter"].sudo()
+    lock_customer_opening(env)
+    if (
+        environment_role(env) != PURPOSE_ENVIRONMENT_ROLE[CUSTOMER_PURPOSE]
+        or not tenant_key or params.get_param("sc.tenant.bound_tenant_key") != tenant_key
+        or not database_uuid or params.get_param("database.uuid") != database_uuid
+    ):
+        raise ValueError("PLATFORM_DATABASE_INSTANCE_PROJECTION_MISMATCH")
+    if not generation or str(UUID(generation)) != generation:
+        raise ValueError("PLATFORM_DATABASE_INSTANCE_GENERATION_REQUIRED")
+    params.set_param(OPENING_INSTANCE_PARAM, generation)
 
 
 def environment_role_data_purpose(env, declaration=None):

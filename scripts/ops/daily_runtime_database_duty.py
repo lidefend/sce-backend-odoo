@@ -2526,6 +2526,57 @@ def entrypoint_startup_facts(duty, container):
             "error": "" if text.strip() else "the container log could not be read"}
 
 
+def instance_shell(container, database, body):
+    marker = "DAILY_INSTANCE_BINDING="
+    program = (
+        "import json\n"
+        "if env.cr.dbname != %r: raise RuntimeError('INSTANCE_DATABASE_MISMATCH')\n"
+        % database
+        + body
+        + "\nprint(%r + json.dumps(result))\n" % marker
+    )
+    response = run([
+        "docker", "exec", "-i", container, "odoo", "shell", "-c", "/var/lib/odoo/odoo.conf",
+        "-d", database, "--no-http", "--max-cron-threads=0", "--log-level=error",
+    ], input=program, timeout=90)
+    rows = [line[len(marker):] for line in response.stdout.splitlines() if line.startswith(marker)]
+    if response.returncode or len(rows) != 1:
+        raise RuntimeError("customer instance operation failed on the declared carrier")
+    return json.loads(rows[0])
+
+
+def begin_customer_instance(duty, operation, evidence_ref):
+    control = PAYLOAD["platform_instance_control"]
+    return instance_shell(
+        service_container(control, "odoo"), control["database"],
+        "Namespace = env['sc.platform.namespace']\n"
+        "target = %r\n"
+        "previous = Namespace._read_database_instance(**target)\n"
+        "result = Namespace._begin_database_instance(**target, operation=%r, evidence_ref=%r,"
+        " previous_generation=previous.get('generation'))\n"
+        "env.cr.commit()"
+        % ({"database": duty["database"], "tenant_key": duty["tenant_key"], "duty_key": duty["duty"]},
+           operation, evidence_ref),
+    )
+
+
+def bind_customer_instance(duty, binding):
+    database_uuid = instance_shell(
+        service_container(duty, "odoo"), duty["database"],
+        "from odoo.addons.smart_core.models.platform_tenant_management import _bind_tenant_environment_identity\n"
+        "result = _bind_tenant_environment_identity(env.cr.dbname, tenant_key=%r, "
+        "environment_role=%r, instance_generation=%r)"
+        % (duty["tenant_key"], duty["environment_role"], binding["generation"]),
+    )
+    control = PAYLOAD["platform_instance_control"]
+    return instance_shell(
+        service_container(control, "odoo"), control["database"],
+        "result = env['sc.platform.namespace']._bind_database_instance(**%r)\nenv.cr.commit()"
+        % {"database": duty["database"], "tenant_key": duty["tenant_key"], "duty_key": duty["duty"],
+           "instance_generation": binding["generation"], "database_uuid": database_uuid},
+    )
+
+
 def await_base_bootstrap(duty, timeout=__BOOTSTRAP_TIMEOUT__, poll=__BOOTSTRAP_POLL__):
     """Wait for one finished base bootstrap before installing anything.
 
@@ -3059,6 +3110,11 @@ def duty_entry(duty):
                         "recovery_point": entry["recovery_point"],
                     }
                 else:
+                    reset_reference = "reset:" + secrets.token_hex(16)
+                    if entry["recovery_point"].get("sha256"):
+                        reset_reference += ":" + entry["recovery_point"]["sha256"]
+                    binding = begin_customer_instance(duty, "reset", reset_reference)
+                    entry["instance_binding"] = binding
                     entry["recreate"] = recreate_database(duty)
                     if entry["recreate"].get("drop_returncode") == 0 and not entry["recreate"].get("error"):
                         entry["stack"] = materialise_stack_files(duty)
@@ -3079,6 +3135,7 @@ def duty_entry(duty):
                             duty, PAYLOAD["customer_reset_identity"]
                         )
                         if entry["initialize"].get("returncode") == 0:
+                            entry["instance_binding"] = bind_customer_instance(duty, binding)
                             entry["route"] = start_route(duty)
     if MODE == "apply" and PHASE in ("stack", "all"):
         if wants_creation:
@@ -3105,10 +3162,16 @@ def duty_entry(duty):
             entry["bootstrap"] = await_base_bootstrap(duty)
             entry["privileges"] = ensure_privileges(duty)
             if is_customer:
+                binding = begin_customer_instance(
+                    duty, "provision", "initialize:" + PAYLOAD["source_revision"],
+                )
+                entry["instance_binding"] = binding
                 entry["initialize"] = install_customer_modules(duty, identity)
             else:
                 entry["initialize"] = install_modules(duty)
             if entry["initialize"].get("returncode") == 0 or entry["initialize"].get("skipped"):
+                if is_customer:
+                    entry["instance_binding"] = bind_customer_instance(duty, binding)
                 entry["route"] = start_route(duty)
     entry["cluster"] = cluster_facts(duty["cluster"]["container"], duty)
     if entry["cluster"].get("present") and entry["cluster"].get("running"):
@@ -4152,6 +4215,9 @@ def main(argv=None):
             "product_root": product_root,
             "ops_root": declaration["ops_root"],
             "platform_admin_database": declaration["platform_admin_database"],
+            "platform_instance_control": next(
+                duty for duty in declaration["duties"] if duty["duty"] == "platform_control"
+            ),
             "frontend_build_env_file": declaration["frontend_build_env_file"],
             "entry": entry,
             "entry_sha256": reviewed_entry_digest,

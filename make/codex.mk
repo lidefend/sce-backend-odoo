@@ -1408,7 +1408,7 @@ else
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }; \
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }; \
 	fi
-	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "apply" || { echo "invalid customer bootstrap operation" >&2; exit 2; }
+	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "apply" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reserve-restore" || { echo "invalid customer bootstrap operation" >&2; exit 2; }
 	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
 	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
 		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
@@ -1428,6 +1428,8 @@ else
 		--signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
 		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		$(if $(DAILY_RUNTIME_TENANT_INSTANCE_RECONCILE_EVIDENCE),--reconcile-instance-evidence "$(DAILY_RUNTIME_TENANT_INSTANCE_RECONCILE_EVIDENCE)",) \
+		$(if $(DAILY_RUNTIME_TENANT_PREVIOUS_INSTANCE_GENERATION),--previous-instance-generation "$(DAILY_RUNTIME_TENANT_PREVIOUS_INSTANCE_GENERATION)",) \
 		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF)),--publish-platform-proof,) \
 		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
