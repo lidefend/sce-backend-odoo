@@ -559,6 +559,98 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
         with self.assertRaises(ValueError):
             runner.template_database_name('../foreign')
 
+    def test_covering_template_is_selected_only_for_the_exact_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for module, payload in {
+                'smart_construction_core': {'depends': []},
+                'smart_construction_scene': {
+                    'depends': ['smart_construction_core'],
+                },
+            }.items():
+                path = root / 'addons' / module / '__manifest__.py'
+                path.parent.mkdir(parents=True)
+                path.write_text(repr(payload))
+            marker_dir = root / '.runtime/test-baseline'
+            marker_dir.mkdir(parents=True)
+            runtime = {
+                'profile_sha': 'a' * 64,
+                'image_id': 'sha256:' + 'b' * 64,
+                'schema_sha': 'c' * 64,
+                'upgrade_schema_sha': 'd' * 64,
+            }
+            identity = {
+                'profile_sha256': 'a' * 64,
+                'image_id': 'sha256:' + 'b' * 64,
+                'schema_fingerprint': 'c' * 64,
+                'upgrade_schema_fingerprint': 'd' * 64,
+            }
+            (marker_dir / 'sc-test-template__smart_construction_scene.json').write_text(
+                json.dumps({
+                    **identity,
+                    'template_module': 'smart_construction_scene',
+                    'template_database': runner.template_database_name(
+                        'smart_construction_scene'
+                    ),
+                })
+            )
+            with patch.object(runner, 'ROOT', root):
+                self.assertEqual(
+                    runner.reusable_template_module(
+                        root,
+                        'smart_construction_core',
+                        **runtime,
+                    ),
+                    'smart_construction_scene',
+                )
+                self.assertEqual(
+                    runner.reusable_template_module(
+                        root,
+                        'smart_construction_core',
+                        **{
+                            **runtime,
+                            'schema_sha': 'e' * 64,
+                        },
+                    ),
+                    'smart_construction_core',
+                )
+
+    def test_template_refresh_requires_the_verified_runtime_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'sc-test-template__smart_construction_scene.json'
+            value = {
+                'key': 'a' * 64,
+                'profile_sha256': 'b' * 64,
+                'image_id': 'sha256:' + 'c' * 64,
+                'template_module': 'smart_construction_scene',
+                'template_database': 'sc_test_template__smart_construction_scene',
+            }
+            marker.write_text(json.dumps(value))
+            options = {
+                'database_comment': value['key'],
+                'profile_sha': value['profile_sha256'],
+                'image_id': value['image_id'],
+                'template_module': value['template_module'],
+                'template_database': value['template_database'],
+            }
+            self.assertTrue(runner.template_refresh_allowed(marker, **options))
+            self.assertFalse(runner.template_refresh_allowed(
+                marker,
+                **{**options, 'database_comment': 'd' * 64},
+            ))
+
+    def test_template_upgrade_script_is_bounded_to_repository_modules(self):
+        script = runner.template_upgrade_script(
+            ['smart_construction_scene', 'smart_construction_core'],
+            'sc_test_123456789abc_abcdef123456',
+        )
+        self.assertIn(
+            '-u smart_construction_core,smart_construction_scene',
+            script,
+        )
+        with self.assertRaises(ValueError):
+            runner.template_upgrade_script(['../foreign'], 'sc_test_123456789abc_abcdef123456')
+
     def test_template_identity_is_read_from_database_not_worktree_marker(self):
         identity_a = 'a' * 64
         identity_b = 'b' * 64

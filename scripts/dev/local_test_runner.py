@@ -418,6 +418,91 @@ def require_template_coverage(template_module, requested_module):
         )
 
 
+def reusable_template_module(
+    root,
+    requested_module,
+    *,
+    profile_sha,
+    image_id,
+    schema_sha,
+    upgrade_schema_sha,
+):
+    """Prefer an already verified covering template for this exact runtime."""
+    candidates = []
+    marker_dir = root / '.runtime/test-baseline'
+    for marker in sorted(marker_dir.glob('sc-test-template__*.json')):
+        if marker.is_symlink() or not marker.is_file() or marker.stat().st_size > 4096:
+            continue
+        try:
+            value = json.loads(marker.read_text())
+        except (OSError, ValueError):
+            continue
+        module = value.get('template_module') if isinstance(value, dict) else None
+        if (
+            not isinstance(module, str)
+            or not re.fullmatch('[a-z][a-z0-9_]*', module)
+            or value.get('profile_sha256') != profile_sha
+            or value.get('image_id') != image_id
+            or value.get('schema_fingerprint') != schema_sha
+            or value.get('upgrade_schema_fingerprint') != upgrade_schema_sha
+            or value.get('template_database') != template_database_name(module)
+        ):
+            continue
+        try:
+            closure = module_dependency_closure(module)
+        except ValueError:
+            continue
+        if requested_module in closure:
+            candidates.append((len(closure), module))
+    return max(candidates)[1] if candidates else requested_module
+
+
+def template_refresh_allowed(
+    marker_path,
+    *,
+    database_comment,
+    profile_sha,
+    image_id,
+    template_module,
+    template_database,
+):
+    """Allow upgrading only a template previously verified for this runtime."""
+    if (
+        marker_path.is_symlink()
+        or not marker_path.is_file()
+        or marker_path.stat().st_size > 4096
+    ):
+        return False
+    try:
+        value = json.loads(marker_path.read_text())
+    except (OSError, ValueError):
+        return False
+    return bool(
+        isinstance(value, dict)
+        and value.get('key') == database_comment
+        and value.get('profile_sha256') == profile_sha
+        and value.get('image_id') == image_id
+        and value.get('template_module') == template_module
+        and value.get('template_database') == template_database
+    )
+
+
+def template_upgrade_script(modules, database):
+    modules = sorted(set(modules))
+    if not modules or any(
+        not re.fullmatch('[a-z][a-z0-9_]*', module)
+        for module in modules
+    ):
+        raise ValueError('invalid template upgrade modules')
+    if not ATTEMPT_DATABASE_RE.fullmatch(str(database or '')):
+        raise ValueError('template upgrade requires an exact attempt database')
+    return '''set -euo pipefail
+python3 -m pip install -q -r /mnt/config/requirements-test.txt
+python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"'
+exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -u __MODULES__ --without-demo=all --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=test
+'''.replace('__ATTEMPT_DATABASE__', database).replace('__MODULES__', ','.join(modules))
+
+
 def database_exists(dc, env, name, *, template_database):
     allowed = name == template_database or ATTEMPT_DATABASE_RE.fullmatch(str(name))
     if not allowed or not re.fullmatch(r'sc_test_template__[a-z][a-z0-9_]*', template_database):
@@ -594,15 +679,16 @@ def main(argv=None):
         module, tags = selection(args.module, args.tags) if args.action == 'test' else ('', '')
         template_module = module
         template_database = ''
+        configured_template = str(
+            os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or ""
+        ).strip()
         if args.action == 'test':
             (
                 configuration_fact_scope,
                 native_field_scope,
                 scope_sha256,
             ) = test_scope_receipt_values()
-            template_module = str(
-                os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
-            ).strip()
+            template_module = configured_template or module
             selection(template_module, "/" + template_module)
             require_template_coverage(template_module, module)
             template_database = template_database_name(template_module)
@@ -691,6 +777,18 @@ def main(argv=None):
             head_before = command(['git','rev-parse','HEAD'],env).stdout.strip()
             schema_sha = schema_fingerprint(env)
             upgrade_schema_sha = upgrade_schema_fingerprint(env)
+            if args.action == 'test' and not configured_template:
+                template_module = reusable_template_module(
+                    ROOT,
+                    module,
+                    profile_sha=profile_sha,
+                    image_id=image_id,
+                    schema_sha=schema_sha,
+                    upgrade_schema_sha=upgrade_schema_sha,
+                )
+                selection(template_module, "/" + template_module)
+                require_template_coverage(template_module, module)
+                template_database = template_database_name(template_module)
             shared_archive = (
                 template_archive.archive_directory()
                 if args.reuse_database and (module, template_module) == (
@@ -728,6 +826,7 @@ def main(argv=None):
             archive_restored = False
             archive_exported = False
             template_reused = False
+            template_upgraded = False
             template_decision = "rebuild:template_reuse_disabled"
             template_ready = False
             template_exists = False
@@ -766,6 +865,82 @@ def main(argv=None):
                     requested_module_installed=requested_module_installed,
                 )
                 template_ready = template_decision == "reuse"
+            if (
+                args.reuse_database
+                and template_exists
+                and not template_ready
+                and template_refresh_allowed(
+                    template_marker(template_module),
+                    database_comment=database_comment,
+                    profile_sha=profile_sha,
+                    image_id=image_id,
+                    template_module=template_module,
+                    template_database=template_database,
+                )
+            ):
+                command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
+                command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
+                upgrade_carrier = (
+                    identity['COMPOSE_PROJECT_NAME'] + '-template-upgrade-' + output.name
+                )
+                upgrade_run = dc + [
+                    'run', '--name', upgrade_carrier, '--rm', '--no-deps', '-T',
+                    '-v', str(ROOT / 'config') + ':/mnt/config:ro',
+                    '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0',
+                    '-e', 'DB_NAME=' + database,
+                    '-e', 'ODOO_DBFILTER=^' + database + '$',
+                    '-e', 'SC_TEST_DB_NAME=' + database,
+                    '-e', 'SC_TEST_MODULE=' + template_module,
+                    '--entrypoint', 'bash', 'odoo', '-ec',
+                    template_upgrade_script(
+                        module_dependency_closure(template_module),
+                        database,
+                    ),
+                ]
+                try:
+                    with (output / 'template-upgrade.log').open('w') as stream:
+                        upgrade_result = subprocess.run(
+                            upgrade_run,
+                            cwd=ROOT,
+                            env=runtime_env,
+                            stdout=stream,
+                            stderr=subprocess.STDOUT,
+                            timeout=1800,
+                        )
+                    if upgrade_result.returncode:
+                        raise ValueError('template incremental upgrade failed')
+                    if (
+                        not module_is_installed(dc, runtime_env, template_module, database)
+                        or not module_is_installed(dc, runtime_env, module, database)
+                    ):
+                        raise ValueError('upgraded template is incomplete')
+                    command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', template_database], runtime_env)
+                    command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', database, template_database], runtime_env)
+                    set_template_database_comment(dc, runtime_env, template_database, template_key)
+                    marker = template_marker(template_module)
+                    marker.parent.mkdir(parents=True, exist_ok=True)
+                    marker.write_text(json.dumps({
+                        'key': template_key,
+                        'schema_fingerprint': schema_sha,
+                        'upgrade_schema_fingerprint': upgrade_schema_sha,
+                        'profile_sha256': profile_sha,
+                        'image_id': image_id,
+                        'template_module': template_module,
+                        'template_database': template_database,
+                    }, indent=2) + '\n')
+                    template_exists = True
+                    template_ready = True
+                    template_upgraded = True
+                    template_decision = "reuse:incremental_upgrade"
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    template_ready = False
+                finally:
+                    cleanup_carrier(
+                        upgrade_carrier,
+                        env,
+                        project_name=identity['COMPOSE_PROJECT_NAME'],
+                    )
+                    command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
             if archive_restored:
                 template_decision = "reuse:verified_ci_archive"
             emit_environment_plan(
@@ -923,6 +1098,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=[f'{m}:{case}' for db,m,case in START.findall(text) if db == database], packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,
                 database_template_reused=template_reused, schema_fingerprint=schema_sha,
                 upgrade_schema_fingerprint=upgrade_schema_sha,
+                template_incrementally_upgraded=template_upgraded,
                 template_module=template_module, template_database=template_database,
                 template_decision=template_decision,
                 template_archive_identity=shared_identity,

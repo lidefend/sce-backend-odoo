@@ -1,7 +1,6 @@
 """Enterprise-role administration uses native CRUD/import and company rules."""
 import json
 from copy import deepcopy
-from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -2177,6 +2176,8 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(user.sc_business_role_authorization_state, 'rejected')
 
     def test_ordinary_entries_block_self_assignment_while_history_remains_readable(self):
+        from io import StringIO
+
         role = self._role()
         self._version(role).action_publish()
         Assignments = self.env['sc.user.role.assignment'].with_user(self.admin)

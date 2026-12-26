@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -88,6 +89,111 @@ class ChangedOdooTestSelectionTest(unittest.TestCase):
             )
             self.assertEqual(selection.odoo_test_classes(path), [])
             self.assertEqual(selection.classes(path, "example"), [])
+
+    def test_only_changed_test_methods_are_selected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_file = root / "addons/example/tests/test_methods.py"
+            test_file.parent.mkdir(parents=True)
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(1, 1)\n"
+                "    def test_two(self):\n"
+                "        self.assertEqual(2, 2)\n"
+            )
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "add", "."],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git", "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "commit", "-qm", "base",
+                ],
+                cwd=root,
+                check=True,
+            )
+            base = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(1, 2)\n"
+                "    def test_two(self):\n"
+                "        self.assertEqual(2, 2)\n"
+                "    def test_three(self):\n"
+                "        self.assertTrue(True)\n"
+            )
+            self.assertEqual(
+                selection.selection(
+                    root,
+                    "example",
+                    paths=["addons/example/tests/test_methods.py"],
+                    base=base,
+                ),
+                [
+                    "/example:TestMethods.test_one",
+                    "/example:TestMethods.test_three",
+                ],
+            )
+
+    def test_changed_helper_selects_only_its_calling_test(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_file = root / "addons/example/tests/test_methods.py"
+            test_file.parent.mkdir(parents=True)
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    def _helper(self):\n"
+                "        return 1\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(self._helper(), 1)\n"
+            )
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git", "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "commit", "-qm", "base",
+                ],
+                cwd=root,
+                check=True,
+            )
+            base = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    def _helper(self):\n"
+                "        return 2\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(self._helper(), 2)\n"
+            )
+            self.assertEqual(
+                selection.selection(
+                    root,
+                    "example",
+                    paths=["addons/example/tests/test_methods.py"],
+                    base=base,
+                ),
+                ["/example:TestMethods.test_one"],
+            )
 
     def test_odoo_classes_are_selected_by_inheritance_not_name_prefix(self):
         with tempfile.TemporaryDirectory() as directory:

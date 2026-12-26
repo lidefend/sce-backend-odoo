@@ -11,6 +11,7 @@ import argparse
 import ast
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -169,7 +170,141 @@ def classes(path: Path, module: str) -> list[str]:
     return [f"/{module}:{name}" for name in names]
 
 
-def selection(root: Path, module: str, *, paths: list[str] | None = None) -> list[str]:
+def _node_signature(node: ast.AST) -> str:
+    return ast.dump(node, include_attributes=False)
+
+
+def _method_calls(node: ast.AST) -> set[str]:
+    calls = set()
+    for child in ast.walk(node):
+        if not isinstance(child, ast.Call):
+            continue
+        if (
+            isinstance(child.func, ast.Attribute)
+            and isinstance(child.func.value, ast.Name)
+            and child.func.value.id == "self"
+        ):
+            calls.add(child.func.attr)
+        elif isinstance(child.func, ast.Name):
+            calls.add(child.func.id)
+    return calls
+
+
+def changed_methods(
+    root: Path,
+    module: str,
+    relative: str,
+    base: str,
+) -> list[str]:
+    current_path = root / relative
+    current_classes = {
+        node.name: node
+        for node in odoo_test_classes(current_path)
+    }
+    result = subprocess.run(
+        ["git", "show", f"{base}:{relative}"],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        return classes(current_path, module)
+    try:
+        before_tree = ast.parse(result.stdout, filename=f"{base}:{relative}")
+        after_tree = _test_source(current_path)
+    except (SyntaxError, ValueError):
+        return classes(current_path, module)
+    before_classes = {
+        node.name: node
+        for node in before_tree.body
+        if isinstance(node, ast.ClassDef)
+    }
+    if (
+        [_node_signature(node) for node in before_tree.body if not isinstance(node, ast.ClassDef)]
+        != [_node_signature(node) for node in after_tree.body if not isinstance(node, ast.ClassDef)]
+    ):
+        return classes(current_path, module)
+    tags = []
+    for name, current in current_classes.items():
+        previous = before_classes.get(name)
+        if previous is None:
+            tags.append(f"/{module}:{name}")
+            continue
+        current_shell = (
+            [_node_signature(node) for node in current.decorator_list],
+            [_node_signature(node) for node in current.bases],
+            [_node_signature(node) for node in current.keywords],
+            [
+                _node_signature(node)
+                for node in current.body
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            ],
+        )
+        previous_shell = (
+            [_node_signature(node) for node in previous.decorator_list],
+            [_node_signature(node) for node in previous.bases],
+            [_node_signature(node) for node in previous.keywords],
+            [
+                _node_signature(node)
+                for node in previous.body
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            ],
+        )
+        if current_shell != previous_shell:
+            tags.append(f"/{module}:{name}")
+            continue
+        current_methods = {
+            node.name: node for node in current.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        previous_methods = {
+            node.name: node for node in previous.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        changed_helpers = {
+            method_name
+            for method_name, method in current_methods.items()
+            if (
+                method_name not in previous_methods
+                or _node_signature(method) != _node_signature(previous_methods[method_name])
+            )
+            and not method_name.startswith("test_")
+        }
+        if set(previous_methods) - set(current_methods):
+            tags.append(f"/{module}:{name}")
+            continue
+        affected = set(changed_helpers)
+        while True:
+            callers = {
+                method_name
+                for method_name, method in current_methods.items()
+                if method_name not in affected
+                and _method_calls(method) & affected
+            }
+            if not callers:
+                break
+            affected.update(callers)
+        for method_name, method in sorted(current_methods.items()):
+            if (
+                method_name.startswith("test_")
+                and (
+                    method_name not in previous_methods
+                    or _node_signature(method) != _node_signature(previous_methods[method_name])
+                    or method_name in affected
+                )
+            ):
+                tags.append(f"/{module}:{name}.{method_name}")
+    return sorted(set(tags))
+
+
+def selection(
+    root: Path,
+    module: str,
+    *,
+    paths: list[str] | None = None,
+    base: str = "",
+) -> list[str]:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", str(module or "")):
         raise ValueError("invalid Odoo module")
     if paths is None:
@@ -177,6 +312,7 @@ def selection(root: Path, module: str, *, paths: list[str] | None = None) -> lis
         if selected is None:
             raise ValueError("no registered run")
         _, run = selected
+        base = base or run["baseline_sha"]
         paths = delta_paths(root, run["baseline_sha"])
     prefix = f"addons/{module}/tests/"
     paths = [
@@ -190,7 +326,10 @@ def selection(root: Path, module: str, *, paths: list[str] | None = None) -> lis
         raise ValueError(f"no changed test files for module: {module}")
     tags: list[str] = []
     for relative in paths:
-        tags.extend(classes(root / relative, module))
+        if base:
+            tags.extend(changed_methods(root, module, relative, base))
+        else:
+            tags.extend(classes(root / relative, module))
     return sorted(set(tags))
 
 

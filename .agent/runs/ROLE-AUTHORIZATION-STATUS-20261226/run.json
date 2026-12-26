@@ -11,7 +11,13 @@
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
-    "addons/smart_construction_core/views/support/runtime_user_management_views.xml"
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_changed_odoo_tests.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_run_changed_odoo_tests.py"
   ],
   "environment": {
     "kind": "offline",
@@ -43,6 +49,18 @@
   },
   "status": "verification_pending",
   "checks": {
+    "changed_test_runner": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
+      ]
+    },
     "product_fact_closure": {
       "kind": "runtime",
       "target": "verify.product.fact_closure.orm",

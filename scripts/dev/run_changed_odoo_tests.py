@@ -24,7 +24,7 @@ def plan(root: Path) -> dict[str, list[str]]:
     if selected is None:
         raise ValueError("no registered run")
     _, run = selected
-    _, _, paths = iteration_scope(root, run)
+    base, _, paths = iteration_scope(root, run)
     test_modules: set[str] = set()
     for path in paths:
         match = re.match(r"addons/([a-z][a-z0-9_]*)/(.+)$", path)
@@ -53,7 +53,12 @@ def plan(root: Path) -> dict[str, list[str]]:
             continue
     modules = sorted(test_modules)
     return {
-        module: changed_odoo_tests.selection(root, module, paths=paths)
+        module: changed_odoo_tests.selection(
+            root,
+            module,
+            paths=paths,
+            base=base,
+        )
         for module in modules
     }
 
@@ -98,11 +103,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
             f"MODULE={module}",
             "TEST_TAGS=" + ",".join(tags),
         ]
-        env = dict(
-            os.environ,
-            LOCAL_TEST_TEMPLATE_MODULE=module,
-            LOCAL_TEST_REUSE_DATABASE="1",
-        )
+        env = dict(os.environ, LOCAL_TEST_REUSE_DATABASE="1")
         print(
             f"[changed-tests] module={module} classes={len(tags)}",
             flush=True,
