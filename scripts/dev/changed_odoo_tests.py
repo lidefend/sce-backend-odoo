@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.ops.agent_run_context import delta_paths, resolve_run
 
+TEST_LIFECYCLE_METHODS = {
+    "setUp",
+    "setUpClass",
+    "tearDown",
+    "tearDownClass",
+}
+
 
 def _test_source(path: Path) -> ast.Module:
     try:
@@ -182,7 +189,7 @@ def _method_calls(node: ast.AST) -> set[str]:
         if (
             isinstance(child.func, ast.Attribute)
             and isinstance(child.func.value, ast.Name)
-            and child.func.value.id == "self"
+            and child.func.value.id in {"self", "cls"}
         ):
             calls.add(child.func.attr)
         elif isinstance(child.func, ast.Name):
@@ -285,6 +292,9 @@ def changed_methods(
             if not callers:
                 break
             affected.update(callers)
+        if affected & TEST_LIFECYCLE_METHODS:
+            tags.append(f"/{module}:{name}")
+            continue
         for method_name, method in sorted(current_methods.items()):
             if (
                 method_name.startswith("test_")

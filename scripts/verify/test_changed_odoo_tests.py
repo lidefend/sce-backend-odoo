@@ -195,6 +195,68 @@ class ChangedOdooTestSelectionTest(unittest.TestCase):
                 ["/example:TestMethods.test_one"],
             )
 
+    def test_changed_lifecycle_hook_keeps_the_whole_class(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_file = root / "addons/example/tests/test_methods.py"
+            test_file.parent.mkdir(parents=True)
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    @classmethod\n"
+                "    def setUpClass(cls):\n"
+                "        super().setUpClass()\n"
+                "        cls._setup_shared_data()\n"
+                "    @classmethod\n"
+                "    def _setup_shared_data(cls):\n"
+                "        cls.shared = False\n"
+                "    def test_one(self):\n"
+                "        self.assertTrue(True)\n"
+                "    def test_two(self):\n"
+                "        self.assertTrue(True)\n"
+            )
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git", "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "commit", "-qm", "base",
+                ],
+                cwd=root,
+                check=True,
+            )
+            base = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            test_file.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestMethods(TransactionCase):\n"
+                "    @classmethod\n"
+                "    def setUpClass(cls):\n"
+                "        super().setUpClass()\n"
+                "        cls._setup_shared_data()\n"
+                "    @classmethod\n"
+                "    def _setup_shared_data(cls):\n"
+                "        cls.shared = True\n"
+                "    def test_one(self):\n"
+                "        self.assertTrue(self.shared)\n"
+                "    def test_two(self):\n"
+                "        self.assertTrue(True)\n"
+            )
+            self.assertEqual(
+                selection.selection(
+                    root,
+                    "example",
+                    paths=["addons/example/tests/test_methods.py"],
+                    base=base,
+                ),
+                ["/example:TestMethods"],
+            )
+
     def test_odoo_classes_are_selected_by_inheritance_not_name_prefix(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test_example.py"
