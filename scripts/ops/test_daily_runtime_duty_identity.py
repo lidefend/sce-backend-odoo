@@ -913,6 +913,7 @@ class EntryWiringTests(unittest.TestCase):
             return {
                 "managed_instances": {"observed_sha256": payload["managed_instances"]["sha256"]},
                 "duties": [],
+                "writes": False,
             }
 
         status, stderr = self._run_main(text, remote, report=report_path)

@@ -1,0 +1,613 @@
+{
+  "schema": "sce.platform_instance_generation_acceptance.v1",
+  "r3_tested_source": "22c57556293b3907d846c4fc2545b4c3a499911e",
+  "candidate_binding": "The run record binds this tested source and the final review head by the listed source digests. Evidence-only changes do not change executable inputs.",
+  "r3_executable_sources": {
+    "make/codex.mk": "abde022b1f5b14c862f49aa239975ece1739aebbde4e9eafb977c80e6ef118af",
+    "scripts/ops/daily_runtime_database_duty.py": "6c64c308ceeb42ce3ca44cbfa86ce53ae2ca18bda0b9946e71904aea94b2f502",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": "a6fea39a9a22b482fcd5d61a95c3f1f392aeac97b58e6bf56bce205e0a225c1f",
+    "addons/smart_core/models/platform_namespace.py": "420513a20225f32d3935a111c2acac8ada614693df38c6b286ef2bb0544b80e2",
+    "addons/smart_core/security/data_space_provisioning.py": "9f1f00041e9bf32a9b6389af2ebb4fca79e2e9313b46f81be25ca44b8bca9f71"
+  },
+  "reuse": {
+    "r2_review_candidate": "d9b9cf39ec97ba103117e0f09b3d359562afc1f5",
+    "r2_scope": "Fault injection ran on the R2 worktree during integration; the R2 final-head completion replay is recorded separately. The selected continuation branches and restore lifecycle are structurally identical in R3. R3 independently repeats the changed-signature and completed-report scenarios.",
+    "unchanged_r2_r3_functions_ast_sha256": {
+      "scripts/ops/daily_runtime_database_duty.py::observe_customer_reset": "92a4fd15b2baf8f2789f9489abf3cb0c31ef95eba247c0a61740ca4c433d954d",
+      "scripts/ops/daily_runtime_database_duty.py::reset_customer_database": "39549f5a55b78eb18f23305799e98301402df36e091a3cc39695368e49e7985b",
+      "scripts/ops/daily_runtime_database_duty.py::evaluate": "2c691587cc8ffe48755cf76167d2a3e304c2bef7a0b2c0cf5cb26964cf8c69bb",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py::project_opening_instance": "d25b5d25a7668959bef54ff739b3304cbad330dff51498188beffd6ceeca32b4",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py::opening_control": "b9291aabfb55e2eab22ed033c50dbd6c93113d9827597948bbd883795b255187",
+      "addons/smart_core/models/platform_namespace.py::_begin_database_instance": "45e3cc54b68114ca42e68f21026d4f1ce128b8294489e5d858fb8aff80d5bb01",
+      "addons/smart_core/models/platform_namespace.py::_bind_database_instance": "9c796f32d024b225e89be56da7ab6a685a5b33fc7b87d6fcfc0a57c56abb0853",
+      "addons/smart_core/models/platform_namespace.py::_record_business_opening": "12f3d32b5c6923f2d977d931ce06a4733fe0ba3b6c41a330f3acb08e59b9072e",
+      "addons/smart_core/security/data_space_provisioning.py::project_opening_instance": "5417dcee11d635e6f0d74f3f5cd77eb385902ee79520b5ef6ed876afd670d630"
+    },
+    "partial_install_plan_identity": {
+      "remote_head": "106976955e64270a4ccaf7d09652f48490d0c929",
+      "applied": false,
+      "writes": false,
+      "phase": "reset"
+    },
+    "r2_head_full_platform_orm": {
+      "count": 30,
+      "source_unchanged": true,
+      "head": "d9b9cf39ec97ba103117e0f09b3d359562afc1f5"
+    }
+  },
+  "scenarios": {
+    "01_before_source_drop": {
+      "returncode": 2,
+      "actual_oid": "102783",
+      "generation": "45a76816-6f1c-4717-a302-b13b69e7c553",
+      "plan_state": [
+        "new",
+        "pending"
+      ]
+    },
+    "02_after_drop_before_creation": {
+      "returncode": 2,
+      "actual_oid": "",
+      "generation": "45a76816-6f1c-4717-a302-b13b69e7c553",
+      "plan_state": [
+        "pending"
+      ]
+    },
+    "03_after_creation_before_installation": {
+      "returncode": 2,
+      "actual_oid": "175996",
+      "generation": "45a76816-6f1c-4717-a302-b13b69e7c553",
+      "plan_state": [
+        "pending"
+      ]
+    },
+    "04_after_installation_before_binding": {
+      "returncode": 2,
+      "actual_oid": "175996",
+      "generation": "45a76816-6f1c-4717-a302-b13b69e7c553",
+      "plan_state": [
+        "pending"
+      ]
+    },
+    "05_completed_reset_zero_writes": {
+      "r2_exact_behavior": {
+        "head": "d9b9cf39ec97ba103117e0f09b3d359562afc1f5",
+        "result": "passed",
+        "business_and_infrastructure_writes": 0,
+        "state": "physical_complete",
+        "replacement_oid": "175996",
+        "actions": [
+          {
+            "stage": "exact_completed_retry",
+            "effect": "observe",
+            "mode": "plan",
+            "state": "physical_complete",
+            "oid": "175996",
+            "wire_error": "",
+            "recreate_error": null
+          },
+          {
+            "stage": "exact_completed_retry",
+            "effect": "observe",
+            "mode": "apply",
+            "state": "physical_complete",
+            "oid": "175996",
+            "wire_error": "",
+            "recreate_error": null
+          },
+          {
+            "stage": "exact_completed_retry",
+            "effect": "tenant_opening_call",
+            "mode": "readback"
+          },
+          {
+            "stage": "exact_completed_retry",
+            "effect": "tenant_opening_result",
+            "operation": "readback",
+            "changed": false
+          },
+          {
+            "stage": "exact_completed_retry",
+            "effect": "namespace_projection",
+            "mode": "readback"
+          }
+        ]
+      },
+      "r2_original_report": {
+        "applied": true,
+        "writes": true,
+        "observation_writes": false
+      },
+      "r3_report": {
+        "status": "passed",
+        "report": {
+          "remote_head": "22c57556293b3907d846c4fc2545b4c3a499911e",
+          "applied": true,
+          "writes": false
+        },
+        "observation_writes": false,
+        "actions": [
+          {
+            "stage": "none",
+            "effect": "observe",
+            "mode": "plan",
+            "state": "physical_complete",
+            "oid": "216985",
+            "wire_error": "",
+            "recreate_error": null
+          },
+          {
+            "stage": "none",
+            "effect": "observe",
+            "mode": "apply",
+            "state": "physical_complete",
+            "oid": "216985",
+            "wire_error": "",
+            "recreate_error": null
+          },
+          {
+            "stage": "none",
+            "effect": "tenant_opening_call",
+            "mode": "readback"
+          },
+          {
+            "stage": "none",
+            "effect": "tenant_opening_result",
+            "operation": "readback",
+            "changed": false
+          },
+          {
+            "stage": "none",
+            "effect": "namespace_projection",
+            "mode": "readback"
+          }
+        ]
+      }
+    },
+    "06_pending_reset_rejects_ordinary_reconciliation": {
+      "status": "rejected",
+      "command_output": [
+        "...................................",
+        "----------------------------------------------------------------------",
+        "Ran 35 tests in 0.269s",
+        "",
+        "OK",
+        "[daily.runtime.tenant.customer_bootstrap] BLOCKED only a restore or historical reconciliation can use this readback",
+        "make: *** [make/codex.mk:1406: daily.runtime.tenant.customer_bootstrap] Error 2"
+      ]
+    },
+    "07_same_uuid_and_ids_physical_restore": {
+      "old_oid": "102234",
+      "new_oid": "159680",
+      "database_uuid": "e9e993ac-0115-11f2-bc0a-322925b429ae",
+      "same_business_ids": [
+        1,
+        1,
+        2
+      ],
+      "old_generation": "9c91467d-8418-44ca-bb9a-5bf2ae7e1a42",
+      "new_generation": "0a330c6f-1707-42a2-83e4-0fcd7f9700d0",
+      "late_proof": "rejected",
+      "late_projection": "rejected",
+      "backup_sha256": "e8ed6ee0d3f6ae76764abb9a6d1fe50f99530995309179113f7e24e4ad6991fb"
+    }
+  },
+  "r3_signed_statement": {
+    "same_signer_public_key_sha256": "30eeb78ae5222772f7751d06de51ac00de9613c94f4928e20a9f7e7a8a382372",
+    "canonical_manifest_sha256": {
+      "signed": "3a3d4e15ef7893d522a79db7f1711a8f9d47d3e373a57450307dd49c60565cf0",
+      "alternate": "1edd84743d6fde6901285a52361f8ab75d77390c54ccad2add4e8cbb29cf31ac"
+    },
+    "reserved_generation": "e5fa8760-4a01-4003-af07-2f724d3eff30",
+    "original_manifest_resume": {
+      "status": "passed",
+      "actions": [
+        {
+          "stage": "none",
+          "effect": "observe",
+          "mode": "plan",
+          "state": "pending",
+          "oid": "175996",
+          "wire_error": "",
+          "recreate_error": null
+        },
+        {
+          "stage": "none",
+          "effect": "recreate_attempt",
+          "source_present": true,
+          "database_oid": "175996"
+        },
+        {
+          "stage": "none",
+          "effect": "drop"
+        },
+        {
+          "stage": "none",
+          "effect": "create",
+          "database_oid": "216985"
+        },
+        {
+          "stage": "none",
+          "effect": "verified_fixture_template_restored"
+        },
+        {
+          "stage": "none",
+          "effect": "stack_render"
+        },
+        {
+          "stage": "none",
+          "effect": "services_start"
+        },
+        {
+          "stage": "none",
+          "effect": "restart"
+        },
+        {
+          "stage": "none",
+          "effect": "privileges"
+        },
+        {
+          "stage": "none",
+          "effect": "route"
+        },
+        {
+          "stage": "none",
+          "effect": "bind_generation",
+          "database_oid": "216985"
+        },
+        {
+          "stage": "none",
+          "effect": "observe",
+          "mode": "apply",
+          "state": "pending",
+          "oid": "175996",
+          "wire_error": "",
+          "recreate_error": null
+        },
+        {
+          "stage": "none",
+          "effect": "tenant_opening_call",
+          "mode": "readback"
+        },
+        {
+          "stage": "none",
+          "effect": "tenant_opening_result",
+          "operation": "readback",
+          "changed": null
+        },
+        {
+          "stage": "none",
+          "effect": "namespace_projection",
+          "mode": "apply"
+        },
+        {
+          "stage": "none",
+          "effect": "tenant_opening_call",
+          "mode": "apply"
+        },
+        {
+          "stage": "none",
+          "effect": "tenant_opening_result",
+          "operation": "apply",
+          "changed": true
+        }
+      ],
+      "replacement_oid": "216985"
+    },
+    "different_valid_manifest": {
+      "status": "rejected_before_writes",
+      "actions": [
+        {
+          "stage": "none",
+          "effect": "observe",
+          "mode": "plan",
+          "state": null,
+          "oid": null,
+          "wire_error": "RuntimeError: the pending reset does not match the declared carrier or customer input",
+          "recreate_error": null
+        }
+      ]
+    }
+  },
+  "r2_original_execution_trace": [
+    {
+      "stage": "before_drop",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "new",
+      "oid": "102783",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "before_drop",
+      "effect": "backup"
+    },
+    {
+      "stage": "before_drop",
+      "effect": "begin_generation",
+      "reset_ref": "reset:af2bade8b0c92c78bfa82a3b9eb8aeda4769f992dce5a2cd92e2520618ee503c"
+    },
+    {
+      "stage": "before_drop",
+      "effect": "recreate_attempt",
+      "source_present": true,
+      "database_oid": "102783"
+    },
+    {
+      "stage": "before_drop",
+      "effect": "observe",
+      "mode": "apply",
+      "state": null,
+      "oid": null,
+      "wire_error": "RuntimeError: INJECT_BEFORE_DROP",
+      "recreate_error": null
+    },
+    {
+      "stage": "before_drop",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "pending",
+      "oid": "102783",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "before_drop",
+      "effect": "recreate_attempt",
+      "source_present": true,
+      "database_oid": "102783"
+    },
+    {
+      "stage": "before_drop",
+      "effect": "observe",
+      "mode": "apply",
+      "state": null,
+      "oid": null,
+      "wire_error": "RuntimeError: INJECT_BEFORE_DROP",
+      "recreate_error": null
+    },
+    {
+      "stage": "after_drop",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "pending",
+      "oid": "102783",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "after_drop",
+      "effect": "recreate_attempt",
+      "source_present": true,
+      "database_oid": "102783"
+    },
+    {
+      "stage": "after_drop",
+      "effect": "drop"
+    },
+    {
+      "stage": "after_drop",
+      "effect": "observe",
+      "mode": "apply",
+      "state": null,
+      "oid": null,
+      "wire_error": "RuntimeError: INJECT_AFTER_DROP",
+      "recreate_error": null
+    },
+    {
+      "stage": "after_create",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "pending",
+      "oid": "",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "after_create",
+      "effect": "recreate_attempt",
+      "source_present": false,
+      "database_oid": ""
+    },
+    {
+      "stage": "after_create",
+      "effect": "create",
+      "database_oid": "175996"
+    },
+    {
+      "stage": "after_create",
+      "effect": "observe",
+      "mode": "apply",
+      "state": null,
+      "oid": null,
+      "wire_error": "RuntimeError: INJECT_AFTER_CREATE",
+      "recreate_error": null
+    },
+    {
+      "stage": "before_bind",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "pending",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "before_bind",
+      "effect": "stack_render"
+    },
+    {
+      "stage": "before_bind",
+      "effect": "services_start"
+    },
+    {
+      "stage": "before_bind",
+      "effect": "install",
+      "modules": [
+        "base"
+      ]
+    },
+    {
+      "stage": "before_bind",
+      "effect": "privileges"
+    },
+    {
+      "stage": "before_bind",
+      "effect": "install",
+      "modules": [
+        "smart_core"
+      ]
+    },
+    {
+      "stage": "before_bind",
+      "effect": "install",
+      "modules": [
+        "smart_construction_core",
+        "smart_construction_scene"
+      ]
+    },
+    {
+      "stage": "before_bind",
+      "effect": "observe",
+      "mode": "apply",
+      "state": null,
+      "oid": null,
+      "wire_error": "RuntimeError: INJECT_BEFORE_BIND",
+      "recreate_error": null
+    },
+    {
+      "stage": "finish",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "pending",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "finish",
+      "effect": "stack_render"
+    },
+    {
+      "stage": "finish",
+      "effect": "services_start"
+    },
+    {
+      "stage": "finish",
+      "effect": "privileges"
+    },
+    {
+      "stage": "finish",
+      "effect": "route"
+    },
+    {
+      "stage": "finish",
+      "effect": "bind_generation",
+      "database_oid": "175996"
+    },
+    {
+      "stage": "finish",
+      "effect": "observe",
+      "mode": "apply",
+      "state": "pending",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "finish",
+      "effect": "tenant_opening_call",
+      "mode": "readback"
+    },
+    {
+      "stage": "finish",
+      "effect": "tenant_opening_result",
+      "operation": "readback",
+      "changed": null
+    },
+    {
+      "stage": "finish",
+      "effect": "namespace_projection",
+      "mode": "apply"
+    },
+    {
+      "stage": "finish",
+      "effect": "tenant_opening_call",
+      "mode": "readback"
+    },
+    {
+      "stage": "finish",
+      "effect": "tenant_opening_result",
+      "operation": "apply",
+      "changed": true
+    },
+    {
+      "stage": "completed_retry",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "physical_complete",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "completed_retry",
+      "effect": "observe",
+      "mode": "apply",
+      "state": "physical_complete",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "completed_retry",
+      "effect": "tenant_opening_call",
+      "mode": "readback"
+    },
+    {
+      "stage": "completed_retry",
+      "effect": "tenant_opening_result",
+      "operation": "readback",
+      "changed": false
+    },
+    {
+      "stage": "completed_retry",
+      "effect": "namespace_projection",
+      "mode": "readback"
+    },
+    {
+      "stage": "unreadable_modules",
+      "effect": "observe",
+      "mode": "plan",
+      "state": "physical_complete",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": null
+    },
+    {
+      "stage": "unreadable_modules",
+      "effect": "observe",
+      "mode": "apply",
+      "state": "physical_complete",
+      "oid": "175996",
+      "wire_error": "",
+      "recreate_error": "replacement database module state could not be read"
+    }
+  ],
+  "r2_actual_installation": {
+    "declared_modules": [
+      "base",
+      "smart_core",
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "readback": "installed",
+    "module_read_failure_installs": 0
+  },
+  "evidence_boundary": {
+    "real": "PostgreSQL backup, drop, creation and restore, Odoo module installation in R2, Odoo registry and customer opening, database OIDs and IDs.",
+    "test_adapters": "SSH transport, public ingress projection, service control and injected failure boundaries. R3 reuses a verified installed database template for focused physical replacement.",
+    "published_raw_data": "Structured execution events and ORM readback fields. Database dumps, credentials and fixture private keys remain in the isolated environment."
+  }
+}

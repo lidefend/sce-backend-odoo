@@ -420,6 +420,13 @@ def exercise_customer_opening_queue(env):
             if record.duty_key != duty or Namespace._claim_business_opening(**target) != {"state": "idle"}:
                 raise ValueError("REHEARSAL_OPENING_DUTY_OR_IDLE_MISMATCH")
             Registry._apply_operation(database, "provision")
+            instance = Namespace._begin_database_instance(
+                **target, operation="provision", evidence_ref="opening-rehearsal:" + suffix,
+                previous_generation=None,
+            )
+            Namespace._bind_database_instance(
+                **target, instance_generation=instance["generation"], database_uuid=instance["generation"],
+            )
             job_id = record.with_user(platform_admin).action_open_business_opening()["res_id"]
             claim = Namespace._claim_business_opening(**target)
             if claim.get("job_id") != job_id or Namespace._claim_business_opening(**target) != {"state": "busy"}:
@@ -437,7 +444,11 @@ def exercise_customer_opening_queue(env):
         if retry_claim.get("job_id") != retry or retry == first_claim["job_id"] or not retry_claim["resume_receipt"]:
             raise ValueError("REHEARSAL_OPENING_RECEIPT_RETRY_MISMATCH")
         try:
-            Namespace._record_business_opening(**first_target, claim=first_claim, proof=proof)
+            Namespace._record_business_opening(
+                **first_target, claim=first_claim, proof={
+                    **proof, "instance_generation": first_claim["instance_generation"], "database_uuid": first_claim["database_uuid"],
+                },
+            )
         except ValidationError as error:
             if str(error) != "PLATFORM_BUSINESS_OPENING_CLAIM_MISMATCH":
                 raise
@@ -446,7 +457,11 @@ def exercise_customer_opening_queue(env):
         for record, target, claim in (
             (second, second_target, second_claim), (first, first_target, retry_claim),
         ):
-            if Namespace._record_business_opening(**target, claim=claim, proof=proof) != record.namespace_id:
+            if Namespace._record_business_opening(
+                **target, claim=claim, proof={
+                    **proof, "instance_generation": claim["instance_generation"], "database_uuid": claim["database_uuid"],
+                },
+            ) != record.namespace_id:
                 raise ValueError("REHEARSAL_OPENING_RECEIPT_IDENTITY_MISMATCH")
             if record._business_opening_job().status != "done":
                 raise ValueError("REHEARSAL_OPENING_JOB_DID_NOT_COMPLETE")

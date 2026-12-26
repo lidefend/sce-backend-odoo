@@ -93,6 +93,13 @@ class TestPlatformDatabaseGovernance(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        # A cloned installation template can already reserve the control duty.
+        control_namespace = self.env["sc.platform.namespace"].sudo().search([
+            ("duty_key", "=", "platform_control"),
+            ("audience", "=", "platform-admin"),
+        ], limit=1)
+        if control_namespace:
+            control_namespace.database_name = self.env.cr.dbname
         configure_test_entry_namespace(
             self.env,
             alias="platform",
@@ -351,8 +358,18 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             environment_role="customer_production",
         )
         self.Registry._apply_operation(db_name, "provision")
+        target = {"database": db_name, "tenant_key": namespace.tenant_key, "duty_key": namespace.duty_key}
+        instance = namespace._begin_database_instance(
+            **target, operation="provision", evidence_ref="platform-orm-test", previous_generation=None,
+        )
+        database_uuid = "00000000-0000-4000-8000-000000000001"
+        namespace._bind_database_instance(
+            **target, instance_generation=instance["generation"], database_uuid=database_uuid,
+        )
         manager = namespace.with_user(self.platform_admin)
         proof = {
+            "instance_generation": instance["generation"],
+            "database_uuid": database_uuid,
             "company_id": self.customer_company.id,
             "registration_id": self.customer_registration.id,
             "admin_id": self.bystander.id,
@@ -403,6 +420,65 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertNotIn("business_opening_proof", copied)
         self.assertTrue(manager.action_activate())
         self.assertEqual(namespace.lifecycle_state, "active")
+
+        restore = {**target, "operation": "restore", "evidence_ref": "platform-orm-restore",
+                   "previous_generation": instance["generation"]}
+        replacement = namespace._begin_database_instance(**restore)
+        self.assertEqual(namespace._begin_database_instance(**restore), replacement)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
+        self.assertNotEqual(replacement["generation"], instance["generation"])
+        self.assertEqual(namespace.lifecycle_state, "active")
+        self.assertEqual(namespace.business_opening_state, "unverified")
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "idle"})
+        history = namespace._registration().operation_ids.filtered(
+            lambda row: row.operation == "instance_begin"
+        )
+        self.assertIn(proof, [row.result["instance_evidence"]["previous_opening"] for row in history])
+        namespace._bind_database_instance(
+            **target, instance_generation=replacement["generation"], database_uuid=database_uuid,
+        )
+        self.assertEqual(namespace.business_opening_state, "pending")
+        with self.assertRaisesRegex(ValidationError, "INSTANCE_GENERATION_MISMATCH"):
+            namespace._record_business_opening(**args, claim=retry_claim)
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            namespace._assert_business_opening_before_activation(namespace._registration())
+        replacement_job = manager.action_open_business_opening()["res_id"]
+        replacement_claim = namespace._claim_business_opening(**target)
+        self.assertNotEqual(replacement_job, retry["res_id"])
+        self.assertEqual(replacement_claim["job_id"], replacement_job)
+        new_proof = {**proof, "instance_generation": replacement["generation"]}
+        for claim in (replacement_claim, None):
+            self.assertEqual(namespace._record_business_opening(
+                **target, claim=claim, proof=new_proof,
+            ), namespace.namespace_id)
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "done"})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**restore)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
+        later = namespace._begin_database_instance(
+            **{**restore, "evidence_ref": "platform-orm-second-restore", "previous_generation": replacement["generation"]}
+        )
+        namespace._bind_database_instance(
+            **target, instance_generation=later["generation"], database_uuid=database_uuid,
+        )
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": later["generation"]})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._read_database_instance(**target, reset_reference=restore["evidence_ref"])
+        reset = namespace._begin_database_instance(
+            **target, operation="reset", evidence_ref="platform-orm-reset",
+            previous_generation=later["generation"], reset_source={"database_oid": "71"},
+        )
+        reset_binding = {
+            **target, "instance_generation": reset["generation"], "database_uuid": database_uuid,
+        }
+        for same_database in ({}, {"reset_database_oid": "71"}):
+            with self.assertRaisesRegex(ValidationError, "RESET_REPLACEMENT_REQUIRED"):
+                namespace._bind_database_instance(**reset_binding, **same_database)
+        replacement = namespace._bind_database_instance(**reset_binding, reset_database_oid="72")
+        self.assertEqual(replacement["reset_database_oid"], "72")
 
     def test_database_provision_job_tracks_progress_and_recovers(self):
         db_name = "sc_db_gov_progress"
@@ -458,6 +534,7 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         ) as prepare_company, patch.object(
             platform_tenant_management,
             "_bind_tenant_environment_identity",
+            return_value="00000000-0000-4000-8000-000000000001",
         ) as bind_identity, patch.object(
             platform_tenant_management,
             "_assign_tenant_admin_groups",
@@ -490,6 +567,7 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             db_name,
             tenant_key="dbgov-provision-job",
             environment_role="customer_production",
+            instance_generation=registration.instance_binding["generation"],
         )
         assign_groups.assert_called_once_with(
             db_name,

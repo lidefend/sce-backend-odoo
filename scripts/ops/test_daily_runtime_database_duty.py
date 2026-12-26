@@ -18,6 +18,7 @@ depends on:
 """
 
 import ast
+import hashlib
 import contextlib
 import copy
 import io
@@ -780,6 +781,7 @@ class DeclarationTests(unittest.TestCase):
                 },
             },
             "initialize": {"company_prepared": True, "returncode": 0},
+            "instance_binding": {"database_uuid": "observed-reset-instance"},
             "recovery_point": {
                 "skipped": True,
                 "reason": "owner-authorized synthetic tenant reset",
@@ -809,7 +811,7 @@ class DeclarationTests(unittest.TestCase):
             ]
         )
 
-    def test_customer_reset_binds_only_the_verified_company_identity(self):
+    def test_customer_reset_binds_the_verified_company_and_manifest_identity(self):
         declaration = shipped()
         customer = picked(declaration, "customer_tenant_dev")
         bootstrap = duty_entry.customer_bootstrap
@@ -826,7 +828,8 @@ class DeclarationTests(unittest.TestCase):
              mock.patch.object(bootstrap, "read_duty_env", return_value=(None, {"DB_NAME": customer["database"]})), \
              mock.patch.object(bootstrap, "verified_bootstrap_password", return_value="not-forwarded"):
             identity = duty_entry.customer_reset_identity(options, declaration, [customer])
-            self.assertEqual(identity, {"company_name": "Practice 企业", "admin_login": "admin"})
+            self.assertEqual(identity, {"company_name": "Practice 企业", "admin_login": "admin",
+                                        "manifest_sha256": hashlib.sha256(bootstrap.canonical_manifest(manifest)).hexdigest()})
             verify.assert_called_once_with(manifest, Path("signature"), Path("public.pem"))
             manifest["tenant_key"] = "wrong_tenant"
             with self.assertRaisesRegex(duty_entry.DutyError, "tenant key disagrees"):
@@ -982,6 +985,142 @@ class DeclarationTests(unittest.TestCase):
 
 
 class RemoteProgramTests(unittest.TestCase):
+    def test_a_different_valid_signed_manifest_cannot_resume_the_reset(self):
+        from scripts.ops.test_daily_runtime_tenant_customer_bootstrap import TenantCustomerBootstrapTests, manifest
+
+        declaration = shipped()
+        duty = picked(declaration, "customer_tenant_dev")
+        bootstrap = duty_entry.customer_bootstrap
+        original = manifest(tenant_key=duty["tenant_key"])
+        revised = {**original, "source_external_key": "different-opening-source"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_file, signature, public_key = TenantCustomerBootstrapTests().write_manifest(directory, original)
+            options = types.SimpleNamespace(
+                ssh_host="sc-root", customer_bootstrap_manifest=str(manifest_file),
+                customer_bootstrap_signature=str(signature), customer_bootstrap_public_key=str(public_key),
+            )
+            with mock.patch.object(bootstrap, "read_duty_env", return_value=(
+                None, {"DB_NAME": duty["database"], "ADMIN_PASSWD": "practice-secret"},
+            )):
+                before = duty_entry.customer_reset_identity(options, declaration, [duty])
+                manifest_file.write_text(json.dumps(revised))
+                (root / "manifest.canonical").write_bytes(bootstrap.canonical_manifest(revised))
+                subprocess.run([
+                    "openssl", "pkeyutl", "-sign", "-inkey", str(root / "private.pem"),
+                    "-rawin", "-in", str(root / "manifest.canonical"), "-out", str(signature),
+                ], check=True, capture_output=True)
+                after = duty_entry.customer_reset_identity(options, declaration, [duty])
+        self.assertEqual(before["company_name"], after["company_name"])
+        self.assertEqual(before["admin_login"], after["admin_login"])
+        self.assertNotEqual(before["manifest_sha256"], after["manifest_sha256"])
+
+        program = ast.parse(duty_entry.render_remote_program({}))
+        function = next(node for node in program.body
+                        if isinstance(node, ast.FunctionDef) and node.name == "observe_customer_reset")
+        inputs = hashlib.sha256(json.dumps([before, duty["stack"]["modules"]], sort_keys=True).encode()).hexdigest()
+        payload = {"customer_reset_identity": before, "reset_reference": "reset:req"}
+        namespace = {
+            "PAYLOAD": payload, "hashlib": hashlib, "json": json, "PSQL_READBACK": [],
+            "run": mock.Mock(return_value=FakeResult(stdout="42|71\n")),
+            "begin_customer_instance": mock.Mock(return_value={
+                "generation": "reserved", "operation": "reset", "evidence_ref": "reset:req",
+                "reset_source": {"system_id": "42", "database_oid": "71", "inputs": inputs},
+            }),
+        }
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "<reset-observation>", "exec"), namespace)
+        self.assertEqual(namespace["observe_customer_reset"](duty)["state"], "pending")
+        payload["customer_reset_identity"] = after
+        with self.assertRaisesRegex(RuntimeError, "pending reset does not match"):
+            namespace["observe_customer_reset"](duty)
+
+    def test_pending_reset_resumes_at_the_observed_physical_database_stage(self):
+        program = ast.parse(duty_entry.render_remote_program({}))
+        function = next(node for node in program.body
+                        if isinstance(node, ast.FunctionDef) and node.name == "reset_customer_database")
+        duty = {
+            "database": "sc_reset_fixture", "database_role": "sc_reset_fixture_app",
+            "cluster": {"container": "reset-postgres", "maintenance_role": "fixture"},
+            "stack": {"modules": ["smart_core", "smart_construction_core"]},
+        }
+        identity = {"company_name": "Fixture", "admin_login": "admin"}
+        inputs = hashlib.sha256(json.dumps([identity, duty["stack"]["modules"]], sort_keys=True).encode()).hexdigest()
+        source = {"system_id": "42", "database_oid": "71", "inputs": inputs,
+                  "recovery_point": {"verified": True, "path": "/synthetic/database.dump"}}
+        pending = {"generation": "replacement", "operation": "reset", "evidence_ref": "reset:req",
+                   "reset_source": source}
+        bound = {**pending, "database_uuid": "witnessed", "reset_database_oid": "72"}
+        for oid, installed, settled in (("71", False, False), ("", False, False), ("72", False, False),
+                                         ("72", True, False), ("72", True, True)):
+            with self.subTest(oid=oid, installed=installed, settled=settled):
+                create = mock.Mock(return_value={"create": [{"returncode": 0}]})
+                install = mock.Mock(return_value={"company_prepared": True, "returncode": 0})
+                modules = {name: "installed" for name in duty["stack"]["modules"]} if installed else {}
+                dependencies = {
+                    "PAYLOAD": {"customer_reset_identity": identity, "reset_reference": "reset:req"},
+                    "PSQL_READBACK": [], "hashlib": hashlib, "json": json,
+                    "run": mock.Mock(return_value=FakeResult(stdout=f"42|{oid}\n")),
+                    "begin_customer_instance": mock.Mock(return_value=bound if settled else pending),
+                    "capture_duty_recovery_point": mock.Mock(),
+                    "recreate_database": create,
+                    "database_facts": mock.Mock(return_value={"error": "", "database_owner": duty["database_role"]}),
+                    "OPS_ROOT": "/synthetic",
+                    "materialise_stack_files": mock.Mock(return_value={}),
+                    "start_services": mock.Mock(return_value={"steps": []}),
+                    "service_container": mock.Mock(return_value="odoo-fixture"),
+                    "await_base_bootstrap": mock.Mock(return_value={"ready": True}),
+                    "ensure_privileges": mock.Mock(return_value={"steps": []}),
+                    "module_facts": mock.Mock(return_value={"module_states": modules}),
+                    "instance_shell": mock.Mock(side_effect=(
+                        [["replacement", "witnessed"], True] if settled else [False, True]
+                    )),
+                    "install_customer_modules": install,
+                    "bind_customer_instance": mock.Mock(return_value=bound),
+                    "observe_customer_reset": mock.Mock(return_value={
+                        "state": "pending", "binding": pending, "database_oid": "72",
+                    }),
+                    "start_route": mock.Mock(return_value={}),
+                }
+                exec(compile(ast.Module(body=[function], type_ignores=[]), "<reset-carrier>", "exec"), dependencies)
+                entry = {}
+                dependencies["reset_customer_database"](duty, entry, {
+                    "state": "physical_complete" if settled else "pending",
+                    "binding": bound if settled else pending, "database_oid": oid,
+                })
+                self.assertEqual(entry["instance_binding"], bound)
+                self.assertEqual(entry["recovery_point"]["resumed_reference"], "reset:req")
+                dependencies["capture_duty_recovery_point"].assert_not_called()
+                if oid in ("71", ""):
+                    create.assert_called_once_with(duty, source_present=bool(oid))
+                else:
+                    create.assert_not_called()
+                self.assertEqual(install.call_count, int(not installed))
+                if settled:
+                    self.assertTrue(entry["reset_readback"])
+                    for name in ("materialise_stack_files", "start_services", "ensure_privileges",
+                                 "install_customer_modules", "start_route", "bind_customer_instance"):
+                        dependencies[name].assert_not_called()
+
+    def test_only_a_matching_pending_reset_plan_accepts_partial_custody(self):
+        declaration = shipped()
+        duty = picked(declaration, "customer_tenant_dev")
+        cluster = {"present": True, "running": True, "project": duty["cluster"]["compose_project"],
+                   "data_volume_owner": duty["cluster"]["data_volume"],
+                   "system_identifier": duty["cluster"].get("system_identifier") or "42"}
+        for oid in ("", "72"):
+            with self.subTest(oid=oid):
+                custody = {"database_present": bool(oid), "role_present": True, "role_canlogin": True,
+                           "database_owner": duty["database_role"] if oid else "",
+                           "public_connects": True, "database_role_connects": True}
+                observation = {"cluster": cluster, "custody": custody,
+                               "reset_observation": {"state": "pending", "database_oid": oid, "binding": {"reset_source": {
+                                   "system_id": cluster["system_identifier"], "database_oid": "71",
+                               }}}}
+                self.assertFalse(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration)))
+                self.assertTrue(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration, reset_plan=True)))
+                observation["custody"]["role_superuser"] = True
+                self.assertFalse(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration, reset_plan=True)))
+
     """The remote carrier is the one part of this entry that cannot be tested
     against a host, so its embedding is pinned instead.
 
@@ -2302,6 +2441,7 @@ def observation_matching(declaration):
     return {
         "duties": rows,
         "frontend_build": build_fact(declaration),
+        "writes": False,
     }
 
 
@@ -2395,6 +2535,45 @@ class EntryGuardTests(unittest.TestCase):
             [row["failed_assertions"] for row in payload["plan"]["duties"]], [[], [], []]
         )
         self.assertFalse(payload["deployment_binding"]["passed"])
+
+    def test_completed_reset_apply_reports_the_observed_zero_writes(self):
+        head = "a" * 40
+        declaration = shipped()
+        _, document = duty_entry.load_managed_declaration(duty_entry.DEFAULT_DECLARATION, "sc-root")
+        entry = duty_entry.load_entry_declaration(duty_entry.DEFAULT_ENTRY_DECLARATION)
+        observation = observation_matching(declaration)
+        observation["managed_instances"] = {"observed_sha256": document["sha256"], "wrote": False}
+        customer = next(row for row in observation["duties"] if row["duty"] == "customer_tenant_dev")
+        customer.update(
+            recovery_point={"verified": True, "path": "/synthetic/database.dump"},
+            recreate={"resumed_database_oid": "72"},
+            initialize={"company_prepared": True, "returncode": 0},
+            instance_binding={"database_uuid": "witnessed"},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "completed-reset.json"
+            stream = io.StringIO()
+            with (
+                mock.patch.object(duty_entry, "ssh", return_value=types.SimpleNamespace(
+                    returncode=0, stdout=head.encode(), stderr=b"",
+                )),
+                mock.patch.object(duty_entry, "remote_duties", return_value=observation),
+                mock.patch.object(duty_entry, "customer_reset_identity", return_value={"manifest_sha256": "b" * 64}),
+                contextlib.redirect_stdout(stream),
+            ):
+                env, value = duty_entry.PHASE_CONFIRMATIONS["reset"]
+                code, errors = self.run_main([
+                    "--ssh-host", "sc-root", "--expected-sha", head, "--duty", "customer_tenant_dev",
+                    "--apply", "--phase", "reset",
+                    "--expect-declaration-digest", duty_entry.declaration_digest(declaration),
+                    "--expect-entry-digest", duty_entry.entry_digest(entry), "--report", str(report),
+                ], {env: value})
+            self.assertEqual(code, 0, errors)
+            payload = json.loads(report.read_text())
+        self.assertTrue(payload["applied"])
+        self.assertIs(payload["writes"], payload["observation"]["writes"])
+        self.assertFalse(payload["writes"])
+        self.assertFalse(json.loads(stream.getvalue())["writes"])
 
     def test_the_host_must_be_a_configured_alias(self):
         code, output = self.run_main(["--ssh-host", "sc root; rm -rf /", "--report", "/tmp/x.json"])
@@ -2681,6 +2860,7 @@ class CarrierExecutionTests(unittest.TestCase):
             "product_root": "/opt/projects/repos/sce-product-odoo",
             "ops_root": ops_root,
             "platform_admin_database": "sc_platform_control",
+            "platform_instance_control": duties[0],
             "frontend_build_env_file": build_env_file,
             "product_version": "1.2.3-rc.20",
             "source_revision": "a" * 40,
@@ -2732,6 +2912,15 @@ class CarrierExecutionTests(unittest.TestCase):
         class CustomerSubprocess(FakeSubprocess):
             def run(self, command, **kwargs):
                 if "odoo" in command and "shell" in command:
+                    program = kwargs.get("input") or ""
+                    if "DAILY_INSTANCE_BINDING=" in program:
+                        step, readback = (
+                            ("reserve generation", {"generation": "generation-test"}) if "_begin_database_instance" in program
+                            else ("read UUID", "00000000-0000-4000-8000-000000000001") if "_bind_tenant_environment_identity" in program
+                            else ("bind UUID", {"generation": "generation-test"})
+                        )
+                        stages.append(step)
+                        return FakeResult(stdout="DAILY_INSTANCE_BINDING=" + json.dumps(readback) + "\n")
                     stages.append("company")
                     self.commands.append(list(command))
                     return FakeResult(stdout="DAILY_CUSTOMER_COMPANY_PREPARED\n")
@@ -2741,6 +2930,8 @@ class CarrierExecutionTests(unittest.TestCase):
 
         duty = self.duty()
         duty["data_purpose"] = "customer"
+        duty["tenant_key"] = "customer-test"
+        duty["environment_role"] = "customer_production"
         duty["stack"]["modules"] = ["smart_core", "smart_construction_core"]
         blocked = self.execute(CustomerSubprocess(), [duty])["duties"][0]
         self.assertIn("verified company identity", blocked["initialize"]["error"])
@@ -2750,7 +2941,10 @@ class CarrierExecutionTests(unittest.TestCase):
             CustomerSubprocess(), [duty],
             customer_identity={"company_name": "演练企业", "admin_login": "admin"},
         )["duties"][0]
-        self.assertEqual(stages, ["smart_core", "company", "smart_construction_core"])
+        self.assertEqual(stages, [
+            "reserve generation", "smart_core", "company", "smart_construction_core",
+            "read UUID", "bind UUID",
+        ])
         self.assertTrue(report["initialize"]["company_prepared"])
 
     def index_of(self, fake, predicate):

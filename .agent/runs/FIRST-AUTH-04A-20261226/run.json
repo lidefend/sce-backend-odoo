@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "id": "FIRST-AUTH-04A-20261226",
+  "goal": ".agent/goals/FIRST-AUTH-04A-20261226.yaml",
+  "branch": "feature/platform-instance-generation-20261226",
+  "baseline_sha": "e308bb953bc6a401918eb73437d503dcc4af4119",
+  "status": "verification_pending",
+  "scope": [
+    "addons/smart_core/models/platform_database_registry.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/models/platform_tenant_management.py",
+    "addons/smart_core/security/data_space_provisioning.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/platform_database_rehearsal_runtime.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_duty_identity.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/FIRST-AUTH-04A-20261226.yaml",
+    ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
+    "docs/ops/platform_tenant_instance_generation.md",
+    "docs/ops/platform_tenant_instance_generation_acceptance.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受控 Make 隔离控制库，客户资料在生产之外"
+  },
+  "blockers": [],
+  "next_exact_step": "回读 #1375 R3 的精确候选四项 CI，并按仓库验收回执逐项独立复审。",
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.database.duty verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "reason": "R3 只复跑签名绑定、重建续办及零写入回执专项，复用未受影响的隔离阶段和恢复证据"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR CI",
+      "reason": "在候选提交上核对四项保护检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "本轮只提交独立 PR"
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "6a7daac4cafa2ff5c4638f389adfe10f85c6ebecbd24796b541ed72d96823485",
+    "decision": "沿用原生数据库 UUID 作为读回证据，复用平台登记、开通任务与追加式审计。",
+    "upstream": "Odoo ir.config_parameter database.uuid 和现有平台数据库登记、命名空间、后台任务及历史操作记录。",
+    "gap": "租户访问身份和数据库 UUID 在备份恢复时可以不变，旧回执数字 ID 不能证明实例世代。",
+    "extension": "继续复用平台实例登记、PostgreSQL 库 OID 和企业开通登记。仅重建专用计划识别已预留操作的中间状态，实例绑定核对替代库，已开通后使用只读回查。",
+    "verification": "以正式受管 Make 入口串接重建计划及应用，验证物理恢复、各阶段续办和完成后零写入，配合平台治理安装态与受影响运维检查。"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_core/models/platform_database_registry.py",
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/security/data_space_provisioning.py",
+        "addons/smart_core/tests/test_platform_database_governance_orm.py"
+      ]
+    }
+  },
+  "record": ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
+  "verification_observations": {
+    "platform_opening_orm": {
+      "status": "passed",
+      "test_count": 2,
+      "receipt": ".runtime/test-baseline/1798278847678796761/receipt.json"
+    },
+    "isolated_lifecycle": {
+      "status": "passed",
+      "receipt": ".runtime/first-auth-04a/lifecycle-final.json"
+    },
+    "isolated_upgrade_restart": {
+      "status": "passed",
+      "receipt": ".runtime/first-auth-04a/stable-after.json"
+    },
+    "operations_unit": {
+      "status": "passed",
+      "test_count": 217,
+      "log": ".runtime/first-auth-04a/ops-unit.log"
+    },
+    "r1_ops_unit": {
+      "status": "passed",
+      "test_count": 220,
+      "log": ".runtime/first-auth-04a/r1/ops-unit.log"
+    },
+    "r1_platform_orm": {
+      "status": "passed",
+      "test_count": 30,
+      "receipt": ".runtime/test-baseline/1798280505966564699/receipt.json"
+    },
+    "r2_ops_unit": {
+      "status": "passed",
+      "test_count": 222,
+      "log": ".runtime/first-auth-04a/r2/ops-unit.log"
+    },
+    "r1_real_restore": {
+      "status": "passed",
+      "receipt": ".runtime/first-auth-04a/r1/real-restore.json"
+    },
+    "r3_isolated_acceptance": {
+      "status": "passed",
+      "tested_source": "22c57556293b3907d846c4fc2545b4c3a499911e",
+      "r2_reuse_baseline": "d9b9cf39ec97ba103117e0f09b3d359562afc1f5",
+      "scenario_count": 7,
+      "receipt": "docs/ops/platform_tenant_instance_generation_acceptance.json",
+      "boundary": "真实 PostgreSQL 与 Odoo，公网入口和服务控制使用测试接线。复用 R2 实际恢复与完整安装，R3 重跑同签署人变更声明和完成后重复提交。"
+    }
+  }
+}

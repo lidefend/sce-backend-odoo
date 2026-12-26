@@ -243,6 +243,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         receipt = {
             "company": {"id": 11}, "registration": {"id": 12},
             "admin": {"id": 13, "password": "do-not-forward"},
+            "instance_generation": "00000000-0000-4000-8000-000000000001",
+            "database_uuid": "00000000-0000-4000-8000-000000000002",
             "enterprise_initialization_allowed": True,
         }
         result = mock.Mock(returncode=0, stdout='PLATFORM_BUSINESS_OPENING="ns_0123456789ab"\n')
@@ -252,8 +254,80 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         args, kwargs = remote.call_args
         self.assertIn("sc-platform-control-dev-odoo-1", args[0][-1])
         self.assertIn("sc_tenant_practice_dev", kwargs["input"])
+        self.assertIn(receipt["instance_generation"], kwargs["input"])
+        self.assertIn(receipt["database_uuid"], kwargs["input"])
         self.assertNotIn("do-not-forward", kwargs["input"])
         compile(kwargs["input"], "<platform-opening-proof>", "exec")
+
+    def test_different_generation_is_not_a_matching_receipt(self):
+        contract = {"tenant_key": "practice", "instance_generation": "current", "database_uuid": "same-db"}
+        receipt = {
+            "ok": True, "status": "passed", "operation": "readback", "database": "tenant",
+            "tenant_key": "practice", "instance_generation": "previous", "database_uuid": "same-db",
+        }
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "another database instance"):
+            bootstrap.validate_receipt(receipt, contract, "readback", {"database": "tenant"})
+
+    def test_apply_without_publication_checks_the_current_instance(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            options = dict(ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
+                           manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
+                           operation="apply", opening_declaration=configured)
+            with (
+                mock.patch.object(bootstrap, "read_duty_env", return_value=(
+                    Path("carrier.env"), {"DB_NAME": duty["database"], "SC_DEMO_USER_PASSWORD": "practice-secret"},
+                )),
+                mock.patch.object(bootstrap, "runtime_contract", return_value={"tenant_key": "practice"}),
+                mock.patch.object(bootstrap, "opening_control") as control,
+                mock.patch.object(bootstrap, "validate_receipt"),
+                mock.patch.object(bootstrap, "_run_tenant_opening", return_value={}) as opening,
+                mock.patch.object(bootstrap, "publish_opening_proof") as publish,
+            ):
+                control.return_value = {"generation": "current"}
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "bind the current"):
+                    bootstrap.execute(**options)
+                opening.assert_not_called()
+                control.return_value = {"generation": "current", "database_uuid": "witnessed"}
+                bootstrap.execute(**options)
+                self.assertEqual(opening.call_args.args[2]["instance_generation"], "current")
+                self.assertEqual(opening.call_args.args[2]["database_uuid"], "witnessed")
+                publish.assert_not_called()
+
+    def test_reconciliation_projects_the_observed_predecessor_only_while_pending(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        payload = {"instance_generation": "witnessed-predecessor", "database_uuid": "same-db",
+                   "enterprise_initialization_allowed": True}
+        pending = {"generation": "current", "operation": "restore", "evidence_ref": "restore-1"}
+        bound = {**pending, "database_uuid": "same-db"}
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            options = dict(ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
+                           manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
+                           operation="readback", publish_platform_proof=True, opening_declaration=configured,
+                           reconcile_instance_evidence="restore-1")
+            with (
+                mock.patch.object(bootstrap, "read_duty_env", return_value=(Path("carrier.env"), {"DB_NAME": duty["database"]})),
+                mock.patch.object(bootstrap, "runtime_contract", side_effect=lambda *args: {"tenant_key": "practice"}),
+                mock.patch.object(bootstrap, "_run_tenant_opening", return_value=payload),
+                mock.patch.object(bootstrap, "validate_receipt"),
+                mock.patch.object(bootstrap, "publish_opening_proof"),
+                mock.patch.object(bootstrap, "opening_control") as control,
+                mock.patch.object(bootstrap, "project_opening_instance") as project,
+            ):
+                control.side_effect = [pending, pending, bound, bound, bound]
+                bootstrap.execute(**options)
+                project.assert_called_once_with("sc-root", duty, "current", "same-db", "witnessed-predecessor")
+                project.reset_mock()
+                bootstrap.execute(**options)
+                project.assert_not_called()
+                control.side_effect = [{**pending, "operation": "reset"}]
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "only a restore"):
+                    bootstrap.execute(**options)
+                project.assert_not_called()
 
     def dispatch_fixture(self, document, sha):
         control = {
@@ -699,13 +773,10 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 elif target == "daily.runtime.database.duty.reset":
                     report = Path(variables["DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT"])
                     report.write_text(
-                        json.dumps({"status": "PASS"}),
-                        encoding="utf-8",
-                    )
-                elif target == "daily.runtime.namespace.projection":
-                    report = Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"])
-                    report.write_text(
-                        json.dumps({"status": "PASS", "bound_tenant_key": "practice"}),
+                        json.dumps({"status": "PASS", "observation": {"duties": [{
+                            "duty": "customer_tenant_dev",
+                            "instance_binding": {"generation": "replacement", "database_uuid": "witnessed"},
+                        }]}}),
                         encoding="utf-8",
                     )
                 return subprocess.CompletedProcess([], 0, "", "")
@@ -718,8 +789,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     manifest_path=root / "manifest.json",
                     signature_path=root / "signature",
                     public_key_path=root / "public.pem",
+                    manifest_sha256="e" * 64,
                     duty_name="customer_tenant_dev",
-                    environment_id="daily-dev-baoshan",
                     expected_sha="d" * 40,
                     evidence=evidence,
                     skip_recovery_point=True,
@@ -730,11 +801,13 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 [
                     "daily.runtime.database.duty.plan",
                     "daily.runtime.database.duty.reset",
-                    "daily.runtime.namespace.projection",
                 ],
             )
             reset = calls[1]
-            projection = calls[2]
+            self.assertEqual(calls[0][1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR"],
+                             reset[1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT"])
+            for _, inputs, _ in calls:
+                self.assertEqual(inputs["DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256"], "e" * 64)
             self.assertEqual(
                 reset[1]["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
                 "b" * 64,
@@ -747,19 +820,43 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST"], str(root / "manifest.json"))
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE"], str(root / "signature"))
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY"], str(root / "public.pem"))
-            self.assertEqual(
-                projection[1]["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"],
-                "apply",
-            )
-            self.assertEqual(
-                projection[2]["SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE"],
-                "PROJECT_ACTIVE_TENANT_NAMESPACE",
-            )
             self.assertEqual(report["status"], "PASS")
-            self.assertEqual(
-                report["namespace_receipt"]["bound_tenant_key"],
-                "practice",
-            )
+            self.assertEqual(report["instance_binding"]["generation"], "replacement")
+
+    def test_completed_reset_runs_only_namespace_and_business_readbacks(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        binding = {"generation": "replacement", "database_uuid": "current-db"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            options = dict(ssh_host="sc-root", declaration_path=root/"duties.json", duty_name=duty["duty"],
+                           manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
+                           operation="reset", opening_declaration=configured, entry_path=root/"entry.json",
+                           evidence_path=root/"receipt.json")
+
+            def namespace_make(target, *, variables, environment):
+                self.assertEqual(target, "daily.runtime.namespace.projection")
+                self.assertEqual(variables["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"], "readback")
+                self.assertFalse(environment)
+                Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"]).write_text('{"status":"PASS"}')
+
+            with (
+                mock.patch.object(bootstrap, "database_reset", return_value={"instance_binding": binding}),
+                mock.patch.object(bootstrap, "read_duty_env", return_value=(root/"carrier.env", {"DB_NAME": duty["database"]})),
+                mock.patch.object(bootstrap, "runtime_contract", return_value={"tenant_key": "practice"}),
+                mock.patch.object(bootstrap, "opening_control", return_value=binding),
+                mock.patch.object(bootstrap, "validate_receipt") as validate,
+                mock.patch.object(bootstrap, "_run_tenant_opening", return_value={"operation": "readback", "changed": False}) as opening,
+                mock.patch.object(bootstrap, "_run_make", side_effect=namespace_make) as namespace,
+                mock.patch.object(bootstrap, "publish_opening_proof") as publish,
+            ):
+                report = bootstrap.execute(**options)
+            opening.assert_called_once()
+            namespace.assert_called_once()
+            self.assertTrue(all(call.args[2] == "readback" for call in validate.call_args_list))
+            publish.assert_not_called()
+            self.assertFalse(report["reset"]["business_opening_written"])
 
     def test_namespace_projection_target_is_the_registered_make_entry(self):
         make_source = (ROOT / "make/codex.mk").read_text(encoding="utf-8")
