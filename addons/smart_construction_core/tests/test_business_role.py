@@ -1,6 +1,7 @@
 """Enterprise-role administration uses native CRUD/import and company rules."""
 import json
 from copy import deepcopy
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -565,10 +566,11 @@ class TestBusinessRole(BusinessTransactionCase):
             ('code', '=', 'pm'),
         ], limit=1)
         self.assertTrue(role)
+        subject = self._subject('api_role_assignment_subject')
         handler = ApiDataHandler(self.Roles.env)
         result = handler._op_create('sc.user.role.assignment', {'vals': {
             'role_id': role.id,
-            'user_id': self.admin.id,
+            'user_id': subject.id,
         }}, dict(self.Roles.env.context), False)
         self.assertIsInstance(result, tuple, result)
         data, meta = result
@@ -577,7 +579,7 @@ class TestBusinessRole(BusinessTransactionCase):
             data['id']
         )
         self.assertEqual(assignment.company_id, self.company)
-        self.assertEqual(assignment.user_id, self.admin)
+        self.assertEqual(assignment.user_id, subject)
         self.assertEqual(assignment.role_id, role)
         self.assertEqual(assignment.state, 'draft')
         roots = role.current_version_id._grant_roots()
@@ -2069,6 +2071,167 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(revoked.state, 'active')
         self.assertEqual(changes.search(role.action_open_role_changes()['domain']), revocation | adjustment)
 
+    def test_assignment_progress_tracks_approval_and_effect_separately(self):
+        role = self._role()
+        self._version(role).action_publish()
+        user = self._subject('role_assignment_progress_subject')
+        assignment = self._assignment(role, user)
+        self._approval_policy()
+
+        self.assertEqual(assignment.role_configuration_state, '未提交')
+        batch = self.env['sc.business.role.change'].browse(
+            assignment.action_activate()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'draft')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '未生效；授权待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        self.assertIn('未生效；授权待审批', user.sc_business_role_authorization_summary)
+
+        batch.with_user(batch.review_ids.reviewer_ids[:1]).validate_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(assignment.role_configuration_state, '已生效')
+        self.assertEqual(user.sc_business_role_authorization_state, 'active')
+
+        revocation = self.env['sc.business.role.change'].browse(
+            assignment.action_revoke()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已生效；撤销待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        revocation.with_user(
+            revocation.review_ids.reviewer_ids[:1]
+        ).reject_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已生效；撤销已驳回',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'rejected')
+
+        revocation = self.env['sc.business.role.change'].browse(
+            assignment.action_revoke()['res_id']
+        )
+        revocation.with_user(
+            revocation.review_ids.reviewer_ids[:1]
+        ).validate_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(assignment.role_configuration_state, '已撤销')
+        self.assertEqual(user.sc_business_role_authorization_state, 'revoked')
+
+        regrant = self.env['sc.business.role.change'].browse(
+            assignment.action_activate()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已撤销；重新授权待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        regrant.with_user(regrant.review_ids.reviewer_ids[:1]).reject_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已撤销；重新授权已驳回',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'rejected')
+
+    def test_ordinary_entries_block_self_assignment_while_history_remains_readable(self):
+        role = self._role()
+        self._version(role).action_publish()
+        Assignments = self.env['sc.user.role.assignment'].with_user(self.admin)
+        with self.assertRaises(AccessError):
+            Assignments.create({
+                'role_id': role.id,
+                'user_id': self.admin.id,
+            })
+        historical = self.env['sc.user.role.assignment'].create({
+            'role_id': role.id,
+            'user_id': self.admin.id,
+        })
+        with self.assertRaises(AccessError):
+            historical.with_user(self.admin).action_activate()
+        self.assertTrue(historical.with_user(self.admin).read(['state']))
+        action = self.admin.with_user(self.admin).action_sc_manage_business_roles()
+        self.assertFalse(action['context']['create'])
+        other = self._subject('ordinary_assignment_target')
+        other_action = other.with_user(self.admin).action_sc_manage_business_roles()
+        self.assertTrue(other_action['context']['create'])
+        assignment_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_user_role_assignment_form'
+            ).arch_db
+        )).getroot()
+        user_field = assignment_view.xpath("//field[@name='user_id']")[0]
+        self.assertIn("('id', '!=', uid)", user_field.get('domain'))
+        self.assertTrue(
+            assignment_view.xpath(
+                "//field[@name='role_configuration_state']"
+            )
+        )
+        self.assertIn(
+            '未提交的分配不会直接生效',
+            ' '.join(assignment_view.itertext()),
+        )
+        wizard_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_business_role_assignment_wizard_form'
+            ).arch_db
+        )).getroot()
+        self.assertIn(
+            "('id', '!=', uid)",
+            wizard_view.xpath("//field[@name='user_ids']")[0].get('domain'),
+        )
+        role_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_business_role_form'
+            ).arch_db
+        )).getroot()
+        self.assertIn(
+            "('id', '!=', uid)",
+            role_view.xpath("//field[@name='initial_user_ids']")[0].get('domain'),
+        )
+
     def test_enterprise_role_and_purchase_scope_acceptance(self):
 
         with self.env.cr.savepoint() as fixture:
@@ -2396,12 +2559,13 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_context_defaults_cannot_forge_authorization_state(self):
         role = self._role()
+        subject = self._subject('context_default_assignment_subject')
         with self.assertRaises(AccessError):
             self.env['sc.business.role.version'].with_user(self.admin).with_context(default_state='published').create({'role_id': role.id})
         with self.assertRaises(AccessError):
             self.env['sc.business.role.change'].with_user(self.admin).with_context(default_state='done').create({'name': 'Forged', 'role_id': role.id})
         with self.assertRaises(AccessError):
-            self.env['sc.user.role.assignment'].with_user(self.admin).with_context(default_state='active').create({'role_id': role.id, 'user_id': self.admin.id})
+            self.env['sc.user.role.assignment'].with_user(self.admin).with_context(default_state='active').create({'role_id': role.id, 'user_id': subject.id})
 
 
     def test_removing_effective_role_is_a_new_setting_and_preserves_prior_fact(self):

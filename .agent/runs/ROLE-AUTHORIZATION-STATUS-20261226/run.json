@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d9f0a2af2cd1707c1fed0efc14a22386d3405a7c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
+    ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "既有本地 Make 工具与隔离安装态 ORM readback；不访问持久练习库"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "角色状态与视图属于 P1 产品事实，按唯一安装态事实入口验证"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR CI",
+      "reason": "验证候选产品事实、静态守卫与关联集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批完成整改和独立提交，不执行部署或主线发布资格"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "状态枚举、摘要及视图提示由既有后端契约投影给前端消费。"
+    }
+  },
+  "status": "verification_pending",
+  "checks": {
+    "product_fact_closure": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798261853535669232/odoo.log"
+      },
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml"
+      ]
+    }
+  },
+  "next_exact_step": "提交独立 fix 分支后创建 PR，等待精确 HEAD 的四项必需远端 CI 和独立复审。",
+  "id": "ROLE-AUTHORIZATION-STATUS-20261226",
+  "branch": "fix/role-authorization-status-20261226",
+  "goal": ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
+  "record": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
+  "native_reuse": {
+    "candidate_digest": "2b9188e038211590975a09a668dcdf3ac15405674b19e8253e54a1336548302e",
+    "decision": "Minimal extension of the existing enterprise-role assignment and role-change workflow; no new model, field, method, route, handler, or approval rule.",
+    "upstream": "Odoo native res.users relationship domains, native form/list/statusbar declarations, and the repository's existing sc.business.role.change tier-validation lifecycle.",
+    "gap": "The stored assignment lifecycle alone cannot express both current authorization effect and an in-flight grant/revoke/regrant operation, and ordinary native create views can still offer the current user even though the existing planning guard forbids self-grant.",
+    "extension": "Reuse existing assignment state, role_configuration_state, role-change state/queue_state/validation_status/review_ids, existing action context, and existing mutation methods. Derive current status through the existing status projection, block self-create in the existing create and routing guards, and keep the approval state machine unchanged.",
+    "verification": "Affected registered iteration checks, the current-head unique product-fact ORM entry, and exact-head required remote CI."
+  },
+  "blockers": [],
+  "verification_observations": {
+    "product_fact_closure": {
+      "status": "not_run",
+      "reason": "R1 整改改变了模型状态投影与相关测试输入，旧 HEAD 回执不得复用。"
+    },
+    "remote_integration": {
+      "status": "not_run",
+      "reason": "待整改提交完成后再推送并验证精确 HEAD。"
+    }
+  }
+}

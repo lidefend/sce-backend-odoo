@@ -204,15 +204,15 @@
         <field name="name">sc.user.role.assignment.runtime.user.tree</field>
         <field name="model">sc.user.role.assignment</field>
         <field name="arch" type="xml">
-            <tree string="企业业务角色" create="1" edit="1" delete="0">
+            <tree string="企业业务角色" edit="1" delete="0">
                 <header>
                     <button name="action_activate" type="object" string="授权选中角色" context="{'execution_scope': 'recordset'}"/>
                     <button name="action_revoke" type="object" string="移除选中角色" context="{'execution_scope': 'recordset'}"/>
                 </header>
                 <field name="user_id"/>
                 <field name="role_id"/>
-                <field name="role_configuration_state"/>
-                <field name="state"/>
+                <field name="state" string="授权效力"/>
+                <field name="role_configuration_state" string="当前状态"/>
                 <field name="note"/>
             </tree>
         </field>
@@ -223,15 +223,21 @@
         <field name="arch" type="xml">
             <form string="企业业务角色">
                 <header>
-                    <button name="action_activate" type="object" string="授权生效" invisible="state == 'active'" class="oe_highlight"/>
+                    <button name="action_activate" type="object" string="授权生效" invisible="state == 'active' or user_id == uid" class="oe_highlight"/>
                     <button name="action_revoke" type="object" string="移除此角色职责" invisible="state != 'active'" confirm="这是一笔新的授权设置，将按企业审批配置办理，历史事实和其他授权来源保留。"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-info" role="status" invisible="user_id != uid">
+                        新增企业业务角色须由其他授权管理员办理；未提交的分配不会直接生效。
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="user_id == uid">
+                        仅可为其他人员新增企业业务角色；办理结果以“当前状态”为准。
+                    </div>
                     <group>
                         <field name="user_id" readonly="1"/>
                         <field name="role_id" domain="[('state', '=', 'enabled')]" options="{'no_create': True}"/>
-                        <field name="role_configuration_state" readonly="1"/>
+                        <field name="role_configuration_state" readonly="1" string="当前状态"/>
                         <field name="company_id"/>
                         <field name="note"/>
                     </group>
