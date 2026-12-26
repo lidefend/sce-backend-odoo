@@ -391,13 +391,31 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         with self.assertRaises(AccessError):
             namespace.write({"business_opening_proof": proof})
 
+        registration = namespace._registration()
+        original_binding = registration.instance_binding
+        original_history = registration.operation_ids.ids
+        restore = {**target, "operation": "restore", "evidence_ref": "platform-orm-restore",
+                   "previous_generation": instance["generation"]}
+        with self.assertRaisesRegex(ValidationError, "RESTORE_PREDECESSOR_REQUIRED"):
+            namespace._begin_database_instance(**restore)
+        self.assertEqual(registration.instance_binding, original_binding)
+        self.assertFalse(namespace.business_opened_at)
+        self.assertFalse(namespace.business_opening_proof)
+        self.assertEqual(registration.operation_ids.ids, original_history)
+
         historical = {key: value for key, value in proof.items() if not key.startswith("first_authorization_")}
         self.env.cr.execute(
             "UPDATE sc_platform_namespace SET business_opened_at = NOW(), business_opening_proof = %s WHERE id = %s",
             (json.dumps(historical), namespace.id),
         )
         namespace.invalidate_recordset()
+        historical_opened_at = namespace.business_opened_at
+        with self.assertRaisesRegex(ValidationError, "RESTORE_PREDECESSOR_REQUIRED"):
+            namespace._begin_database_instance(**restore)
+        self.assertEqual(registration.instance_binding, original_binding)
+        self.assertEqual(registration.operation_ids.ids, original_history)
         self.assertEqual(namespace.business_opening_proof, historical)
+        self.assertEqual(namespace.business_opened_at, historical_opened_at)
         self.assertEqual(namespace.lifecycle_state, "provisioned")
         with self.assertRaisesRegex(UserError, "业务开通"):
             manager.action_activate()
@@ -418,6 +436,25 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertEqual(claim["job_id"], request["res_id"])
         proof["first_authorization_task_id"] = claim["job_id"]
         self.assertEqual(namespace._claim_business_opening(**target), {"state": "busy"})
+        namespace._business_opening_job().heartbeat_at = fields.Datetime.subtract(fields.Datetime.now(), minutes=16)
+        claim = namespace._claim_business_opening(**target)
+        self.assertEqual(claim["job_id"], request["res_id"])
+        self.assertEqual(namespace._business_opening_job().result_json["failure_stage"], "tenant_unknown")
+        for stage in ("tenant", "tenant_unknown", "carrier"):
+            self.assertEqual(namespace._fail_business_opening(
+                **target, claim=claim, stage=stage,
+            ), {"state": "failed"})
+            failed = namespace._business_opening_job()
+            self.assertEqual(failed.result_json["failure_stage"], "tenant_unknown")
+            self.assertEqual(manager.action_open_business_opening()["res_id"], request["res_id"])
+            next_claim = namespace._claim_business_opening(**target)
+            self.assertEqual(next_claim["job_id"], request["res_id"])
+            self.assertEqual(next_claim["receipt_source_task_id"], request["res_id"])
+            self.assertFalse(next_claim["resume_receipt"])
+            self.assertNotEqual(next_claim["attempt"], claim["attempt"])
+            with self.assertRaisesRegex(ValidationError, "CLAIM_MISMATCH"):
+                namespace._record_business_opening(**target, claim=claim, proof=proof)
+            claim = next_claim
         self.assertEqual(namespace._fail_business_opening(
             **target, claim=claim, stage="receipt",
         ), {"state": "failed"})
@@ -448,8 +485,6 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertTrue(manager.action_activate())
         self.assertEqual(namespace.lifecycle_state, "active")
 
-        restore = {**target, "operation": "restore", "evidence_ref": "platform-orm-restore",
-                   "previous_generation": instance["generation"]}
         replacement = namespace._begin_database_instance(**restore)
         self.assertEqual(namespace._begin_database_instance(**restore), replacement)
         with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):

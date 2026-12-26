@@ -1187,6 +1187,8 @@ def execute(
         raise BootstrapError("instance reconciliation requires explicit signed readback and proof publication")
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
+    if operation == "reserve-restore" and manifest["schema_version"] != SCHEMA_VERSION:
+        raise BootstrapError("restore reservation requires a signed V2 opening declaration")
     if (
         manifest["schema_version"] == SCHEMA_VERSION_V1
         and (operation in ("apply", "reset") or publish_platform_proof)
@@ -1408,7 +1410,7 @@ def execute(
                 ssh_host, declaration, duty, payload, claim=opening_claim,
                 restore_evidence_ref=reconcile_instance_evidence,
             ) if restore else publish_opening_proof(ssh_host, declaration, duty, payload, claim=opening_claim)
-        except (BootstrapError, subprocess.TimeoutExpired) as error:
+        except (BootstrapError, OSError, ValueError, subprocess.TimeoutExpired) as error:
             # Tenant changes already committed. Persist the receipt so a retry
             # can complete the platform step without replaying the opening.
             status = "FAIL"
@@ -1601,6 +1603,7 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
                 if claim.get("resume_receipt") is True:
                     result["error"] = "tenant registration missing during receipt recovery"
                     raise BootstrapError(result["error"])
+                stage = "tenant_unknown"
                 opened = execute(operation="apply", **opening)
             if opened["status"] == "PENDING_APPROVAL":
                 result.update(

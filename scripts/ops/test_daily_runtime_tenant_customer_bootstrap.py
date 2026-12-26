@@ -180,6 +180,22 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     operation="apply",
                 )
 
+    def test_signed_v1_manifest_cannot_reserve_a_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest_v1())
+            with (
+                mock.patch.object(bootstrap, "opening_control") as control,
+                self.assertRaisesRegex(bootstrap.BootstrapError, "requires a signed V2"),
+            ):
+                bootstrap.execute(
+                    ssh_host="sc-root", declaration_path=Path("duties.json"),
+                    duty_name="customer_tenant_practice", manifest_path=manifest_path,
+                    signature_path=signature, public_key_path=public_key, operation="reserve-restore",
+                    opening_declaration=declaration(), reconcile_instance_evidence="reviewed-restore",
+                    previous_instance_generation="previous",
+                )
+            control.assert_not_called()
+
     def test_product_module_cannot_claim_customer_bootstrap(self):
         payload = manifest()
         payload["source_module"] = "smart_core"
@@ -662,6 +678,39 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 self.assertEqual([r["jobs"][0]["state"] for r in reports], ["unconfirmed", "busy", "done"])
                 self.assertEqual([call.kwargs["operation"] for call in run.call_args_list],
                                  ["readback", "apply", "readback"])
+
+    def test_dispatch_records_apply_timeout_and_checks_customer_before_retrying(self):
+        sha = "a" * 40
+        carrier = {field: Path(field) for field in ("manifest", "signature", "public_key")}
+        pending = {"status": "PENDING"}
+        complete = {"status": "PASS", "platform_opening": {"namespace_id": "ns_0123456789ab"}}
+        for committed in (True, False):
+            with self.subTest(committed=committed):
+                configured = declaration()
+                observed = self.dispatch_fixture(configured, sha)
+                claim = {"state": "claimed", "job_id": 9, "attempt": "first"}
+                retry = {**claim, "attempt": "retry"}
+                responses = [pending, subprocess.TimeoutExpired(["ssh"], 600)]
+                responses.extend([complete] if committed else [pending, complete])
+                with (
+                    mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+                    mock.patch.object(bootstrap, "_ssh", side_effect=observed),
+                    mock.patch.object(bootstrap, "preflight_carrier", return_value=carrier),
+                    mock.patch.object(bootstrap, "opening_control",
+                                      side_effect=[claim, {"state": "failed"}, retry]) as control,
+                    mock.patch.object(bootstrap, "execute", side_effect=responses) as run,
+                ):
+                    inputs = dict(ssh_host="sc-root", declaration_path=Path("duties.json"),
+                                  duty_names=[configured["duties"][0]["duty"]],
+                                  carrier_root=Path("/carriers"), expected_sha=sha)
+                    failed = bootstrap.dispatch_opening_jobs(**inputs)["jobs"][0]
+                    self.assertEqual((failed["state"], failed["stage"]), ("failed", "tenant_unknown"))
+                    self.assertEqual(control.call_args.kwargs, {"claim": claim, "stage": "tenant_unknown"})
+                    resumed = bootstrap.dispatch_opening_jobs(**inputs)["jobs"][0]
+                    self.assertEqual(resumed["state"], "done")
+                operations = [call.kwargs["operation"] for call in run.call_args_list]
+                self.assertEqual(operations, ["readback", "apply", "readback"] + ([] if committed else ["apply"]))
+                self.assertEqual(run.call_args.kwargs["opening_claim"]["job_id"], claim["job_id"])
 
     def test_control_runtime_version_mismatch_refuses_before_any_claim(self):
         configured = declaration()

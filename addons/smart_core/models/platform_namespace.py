@@ -450,6 +450,10 @@ class ScPlatformNamespace(models.Model):
                 raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_SOURCE_MISMATCH")
             if current.get("database_uuid") and operation in ("reset", "restore"):
                 raise ValidationError("PLATFORM_DATABASE_INSTANCE_OPERATION_COMPLETED")
+            if operation == "restore":
+                namespace._read_opening_restore(
+                    database=database, tenant_key=tenant_key, duty_key=duty_key, evidence_ref=evidence_ref,
+                )
             return current
         if (current.get("generation") or None) != previous_generation:
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
@@ -461,6 +465,8 @@ class ScPlatformNamespace(models.Model):
             namespace._assert_unused_database_instance_reference(registration, evidence_ref)
         if operation == "reset" and not reset_source:
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_SOURCE_REQUIRED")
+        if operation == "restore" and not namespace._has_current_opening_receipt(registration):
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_PREDECESSOR_REQUIRED")
         binding = {
             "generation": str(uuid4()), "operation": operation, "evidence_ref": evidence_ref,
             "previous_generation": previous_generation,
@@ -620,11 +626,21 @@ class ScPlatformNamespace(models.Model):
             raise UserError(_("请先完成客户租户建库。"))
         job = self._business_opening_job()
         if not self._has_current_opening_proof(registration) and (not job or job.status in ("failed", "canceled")):
-            resume_receipt = bool(job and (
-                (job.result_json or {}).get("failure_stage") == "receipt"
-                or (job.payload_json or {}).get("resume_receipt") is True
-            ))
-            job = self._create_business_opening_job(receipt_source=job if resume_receipt else None)
+            failure_stage = (job.result_json or {}).get("failure_stage") if job else None
+            if failure_stage == "tenant_unknown":
+                # The customer might already have committed against this job ID.
+                job.write({
+                    "status": "queued",
+                    "current_stage": _("等待受管开通"),
+                    "status_message": _("等待核对上一次企业开通结果。"),
+                    "error_message": False,
+                    "finished_at": False,
+                })
+            else:
+                resume_receipt = failure_stage == "receipt" or (
+                    job and (job.payload_json or {}).get("resume_receipt") is True
+                )
+                job = self._create_business_opening_job(receipt_source=job if resume_receipt else None)
         if not job:
             raise UserError(_("当前租户没有业务开通记录。"))
         return job._platform_database_provision_action(title=_("租户业务开通"))
@@ -676,22 +692,31 @@ class ScPlatformNamespace(models.Model):
         cutoff = fields.Datetime.subtract(now, minutes=BUSINESS_OPENING_LEASE_MINUTES)
         if job.status == "running" and job.heartbeat_at and job.heartbeat_at > cutoff:
             return {"state": "busy"}
+        payload = job.payload_json or {}
+        resume_receipt = payload.get("resume_receipt") is True
         attempt = secrets.token_hex(16)
+        attempt_result = {"opening_attempt": attempt}
+        if (
+            (job.status == "running" and not resume_receipt)
+            or (job.result_json or {}).get("failure_stage") == "tenant_unknown"
+        ):
+            # A lease can expire between the customer commit and platform acknowledgement.
+            attempt_result["failure_stage"] = "tenant_unknown"
         job.write({
             "status": "running",
             "progress": 10,
             "heartbeat_at": now,
             "current_stage": _("验证企业开通"),
             "status_message": _("受管执行器正在验证企业登记、首位管理员和初始化入口。"),
-            "result_json": {"opening_attempt": attempt},
+            "result_json": attempt_result,
             "error_message": False,
         })
         return {
             "state": "claimed", "job_id": job.id, "attempt": attempt,
             "instance_generation": binding["generation"],
             "database_uuid": binding["database_uuid"],
-            "resume_receipt": (job.payload_json or {}).get("resume_receipt") is True,
-            "receipt_source_task_id": (job.payload_json or {}).get("receipt_source_task_id") or job.id,
+            "resume_receipt": resume_receipt,
+            "receipt_source_task_id": payload.get("receipt_source_task_id") or job.id,
         }
 
     def _business_opening_claim_matches(self, job, claim):
@@ -738,17 +763,21 @@ class ScPlatformNamespace(models.Model):
             return {"state": "unchanged"}
         messages = {
             "carrier": _("签名开通资料验证失败。"),
-            "tenant": _("企业开通或权限回读失败。"),
+            "tenant": _("企业开通回读失败。"),
+            "tenant_unknown": _("客户库办理结果未确认，须沿原任务核对。"),
             "receipt": _("租户已写入结果，平台回执未能确认。"),
         }
         if stage not in messages:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_FAILURE_STAGE")
+        failure_stage = stage
+        if stage != "receipt" and (job.result_json or {}).get("failure_stage") == "tenant_unknown":
+            failure_stage = "tenant_unknown"
         job.write({
             "status": "failed",
             "current_stage": _("开通失败"),
             "status_message": messages[stage],
             "error_message": messages[stage],
-            "result_json": {"failure_stage": stage},
+            "result_json": {"failure_stage": failure_stage},
             "finished_at": fields.Datetime.now(),
         })
         return {"state": "failed"}
