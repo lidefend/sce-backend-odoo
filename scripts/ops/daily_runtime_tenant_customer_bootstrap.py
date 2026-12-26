@@ -775,6 +775,7 @@ def database_reset(
     manifest_path: Path,
     signature_path: Path,
     public_key_path: Path,
+    manifest_sha256: str,
     duty_name: str,
     expected_sha: str,
     evidence: Path,
@@ -792,6 +793,8 @@ def database_reset(
         raise BootstrapError("customer reset requires a full expected SHA")
     if not entry_path.is_file():
         raise BootstrapError("customer reset requires the generated runtime entry")
+    if not SHA256.fullmatch(manifest_sha256):
+        raise BootstrapError("customer reset requires the verified bootstrap declaration digest")
     if skip_recovery_point and not reset_reason.strip():
         raise BootstrapError("no-backup customer reset requires an explicit reason")
 
@@ -807,6 +810,7 @@ def database_reset(
         "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST": str(manifest_path),
         "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE": str(signature_path),
         "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY": str(public_key_path),
+        "DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256": manifest_sha256,
     }
     _run_make(
         "daily.runtime.database.duty.plan",
@@ -952,6 +956,7 @@ def execute(
             manifest_path=manifest_path,
             signature_path=signature_path,
             public_key_path=public_key_path,
+            manifest_sha256=hashlib.sha256(canonical_manifest(manifest)).hexdigest(),
             duty_name=duty_name,
             expected_sha=expected_sha,
             evidence=evidence_path,

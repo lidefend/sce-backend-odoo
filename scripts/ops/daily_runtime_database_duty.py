@@ -3259,6 +3259,7 @@ def duty_entry(duty):
                 if observation["state"] == "physical_complete":
                     reset_customer_database(duty, entry, observation)
                 else:
+                    report["writes"] = True
                     ensure_ops_root()
                     lock_name = duty["cluster"]["container"] + "/" + duty["database"]
                     lock_path = os.path.join(OPS_ROOT, "reset-" + hashlib.sha256(lock_name.encode()).hexdigest() + ".lock")
@@ -3477,12 +3478,9 @@ else:
             report["duties"].append(salvage_entry(duty, error))
 
     report["frontend_build"] = frontend_build_facts()
-    read_only_reset = PHASE == "reset" and all(
-        (row.get("reset_observation") or {}).get("state") == "physical_complete"
-        for row in report["duties"]
-    )
     report["managed_instances"] = materialise_managed_instances(read_only=PHASE == "reset")
-    report["writes"] = MODE == "apply" and not read_only_reset
+    if PHASE != "reset":
+        report["writes"] = MODE == "apply"
 print(MARKER + json.dumps(report, ensure_ascii=False, sort_keys=True))
 '''
 
@@ -4271,7 +4269,10 @@ def verified_customer_install_identity(options, declaration, duty, *, phase):
         if values.get("DB_NAME") != duty["database"]:
             raise DutyError("duty environment database disagrees with declaration")
         customer_bootstrap.verified_bootstrap_password(manifest, values)
-        return {"company_name": manifest["company"]["name"], "admin_login": manifest["admin"]["login"]}
+        identity = {"company_name": manifest["company"]["name"], "admin_login": manifest["admin"]["login"]}
+        if phase == "reset":
+            identity["manifest_sha256"] = hashlib.sha256(customer_bootstrap.canonical_manifest(manifest)).hexdigest()
+        return identity
     except customer_bootstrap.BootstrapError as error:
         raise DutyError("customer %s bootstrap validation failed: %s" % (phase, error)) from error
 
@@ -4293,6 +4294,7 @@ def main(argv=None):
     parser.add_argument("--customer-bootstrap-signature", default="")
     parser.add_argument("--customer-bootstrap-public-key", default="")
     parser.add_argument("--reset-plan-for", default="")
+    parser.add_argument("--expect-reset-manifest-sha256", default="")
     parser.add_argument("--report", required=True)
     options = parser.parse_args(argv)
 
@@ -4371,6 +4373,10 @@ def main(argv=None):
                 "remote HEAD %s != expected %s" % (remote_head or "<unknown>", options.expected_sha)
             )
         reset_identity = customer_reset_identity(options, declaration, selected) if reset_intent else None
+        if options.expect_reset_manifest_sha256 and (
+            not reset_identity or options.expect_reset_manifest_sha256 != reset_identity["manifest_sha256"]
+        ):
+            raise DutyError("DAILY_DUTY_RESET_MANIFEST_DIGEST_MISMATCH")
         compose_sha256 = hashlib.sha256(compose_text.encode("utf-8")).hexdigest()
         payload = {
             "mode": "apply" if options.apply else "plan",
@@ -4416,6 +4422,9 @@ def main(argv=None):
                 "DAILY_DUTY_MANAGED_INSTANCES_READBACK:the reviewed binding %s is not on the "
                 "host as %s" % (document["sha256"], materialised.get("observed_sha256") or "<absent>")
             )
+        writes = result.get("writes")
+        if type(writes) is not bool or (writes and not options.apply) or (materialised.get("wrote") and not writes):
+            raise DutyError("DAILY_DUTY_INVALID_WRITE_OBSERVATION")
         observations = {row["duty"]: row for row in result.get("duties") or []}
         failures, rows = plan_verdict(
             declaration, selected, observations,
@@ -4491,7 +4500,7 @@ def main(argv=None):
         "deployment_binding": binding,
         "phase": payload["phase"],
         "applied": bool(options.apply),
-        "writes": bool(options.apply),
+        "writes": writes,
         "provenance": {
             "live_account_query": [
                 "docker inspect: compose project, mounts and running state of each declared cluster container",
@@ -4517,6 +4526,7 @@ def main(argv=None):
         "status": status,
         "phase": payload["phase"],
         "applied": bool(options.apply),
+        "writes": writes,
         "remote_head": remote_head,
         "declaration_digest": summary["declaration_sha256"],
         "plan_digest": summary["plan_sha256"],

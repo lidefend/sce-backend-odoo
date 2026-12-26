@@ -789,6 +789,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     manifest_path=root / "manifest.json",
                     signature_path=root / "signature",
                     public_key_path=root / "public.pem",
+                    manifest_sha256="e" * 64,
                     duty_name="customer_tenant_dev",
                     expected_sha="d" * 40,
                     evidence=evidence,
@@ -805,6 +806,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             reset = calls[1]
             self.assertEqual(calls[0][1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR"],
                              reset[1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT"])
+            for _, inputs, _ in calls:
+                self.assertEqual(inputs["DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256"], "e" * 64)
             self.assertEqual(
                 reset[1]["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
                 "b" * 64,

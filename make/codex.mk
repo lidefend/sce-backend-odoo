@@ -1276,6 +1276,7 @@ DAILY_RUNTIME_DATABASE_DUTY_SEED_REPORT ?= .runtime/final-acceptance/daily-deplo
 DAILY_RUNTIME_DATABASE_DUTY_RECREATE_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-recreate.json
 DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset.json
 DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR ?=
+DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256 ?=
 DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT ?= 0
 DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON ?=
 DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST ?=
@@ -1527,7 +1528,7 @@ daily.runtime.database.duty.plan: guard.prod.forbid verify.daily.runtime.databas
 		$(DAILY_RUNTIME_ENTRY_FLAGS) \
 		$(DAILY_RUNTIME_DATABASE_DUTY_SELECTION_FLAGS) \
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
-		$(if $(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR),--phase reset --reset-plan-for "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR)" --customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" --customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" --customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)",) \
+		$(if $(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR),--phase reset --reset-plan-for "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR)" --customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" --customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" --customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" --expect-reset-manifest-sha256 "$(DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256)",) \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT)"
 
 daily.runtime.database.duty.apply: guard.prod.forbid verify.daily.runtime.database.duty
@@ -1696,6 +1697,7 @@ daily.runtime.database.duty.reset: guard.prod.forbid verify.daily.runtime.databa
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		--apply \
 		--phase reset \
+		--expect-reset-manifest-sha256 "$(DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256)" \
 		--customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
 		--customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
 		--customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \

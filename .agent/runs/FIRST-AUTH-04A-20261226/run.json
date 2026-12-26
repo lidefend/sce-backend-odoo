@@ -16,6 +16,7 @@
     "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
     "scripts/ops/platform_database_rehearsal_runtime.py",
     "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_duty_identity.py",
     "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
