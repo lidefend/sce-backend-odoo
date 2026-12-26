@@ -176,6 +176,33 @@ def _assign_tenant_admin_groups(db_name, admin_login, admin_group_xmlids):
         cr.commit()
 
 
+def _prepare_customer_admin_account(db_name, admin_login):
+    """Prepare the customer first-admin account without assigning a role.
+
+    A customer's business_config_admin authority is obtained only through the
+    verified V2 opening declaration and the product's role assignment,
+    approval, execution and receipt chain.  Database provisioning may prepare
+    the native internal-user account but must not pre-grant a business role.
+    """
+    registry = Registry(db_name)
+    with registry.cursor() as cr:
+        tenant_env = api.Environment(cr, SUPERUSER_ID, {})
+        admin_user = tenant_env["res.users"].sudo().with_context(
+            active_test=False
+        ).search([("login", "=", admin_login)], limit=1)
+        if not admin_user.active:
+            raise ValidationError(
+                "PLATFORM_TENANT_ADMIN_USER_MISSING:%s" % admin_login
+            )
+        internal = tenant_env.ref("base.group_user", raise_if_not_found=False)
+        if not internal:
+            raise ValidationError("PLATFORM_TENANT_INTERNAL_GROUP_MISSING")
+        admin_user.write({"groups_id": [(6, 0, [internal.id])]})
+        if not admin_user.has_group("base.group_user"):
+            raise ValidationError("PLATFORM_TENANT_ADMIN_ACCOUNT_NOT_PREPARED")
+        cr.commit()
+
+
 def _bind_tenant_environment_identity(
     db_name,
     *,
@@ -835,13 +862,23 @@ def _provision_database_job(env, job, *, commit):
         commit=commit,
         progress=88,
         current_stage="配置初始管理员",
-        status_message="标准产品模块已安装，正在配置初始管理员角色。",
+        status_message=(
+            "标准产品模块已安装，正在准备初始管理员账号。"
+            if registration.data_purpose == "customer"
+            else "标准产品模块已安装，正在配置初始管理员角色。"
+        ),
     )
-    _assign_tenant_admin_groups(
-        db_name,
-        str(payload["admin_login"]),
-        list(payload["admin_group_xmlids"]),
-    )
+    if registration.data_purpose == "customer":
+        _prepare_customer_admin_account(
+            db_name,
+            str(payload["admin_login"]),
+        )
+    else:
+        _assign_tenant_admin_groups(
+            db_name,
+            str(payload["admin_login"]),
+            list(payload["admin_group_xmlids"]),
+        )
 
     _update_provision_job(
         env,

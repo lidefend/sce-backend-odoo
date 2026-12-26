@@ -1,14 +1,21 @@
 """Explicit, bounded authorization changes over native group source projections."""
 from copy import deepcopy
+from datetime import datetime
 
 from odoo import SUPERUSER_ID, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.security import first_authorization as first_authorization_policy
+from odoo.addons.smart_core.security import data_space_provisioning
+from odoo.addons.smart_core.security import tenant_payload_operator, tenant_payload_operator_policy
 from odoo.addons.smart_core.security.group_assignment import (
     GroupAuthorityGap, verified_sources, replace_source, source_union,
 )
 from .business_role import (
-    _admin, _reject_context_defaults, AUTHORITY_BATCH_LIMIT, COMPANY_SCOPE_MODES,
-    OPERATION_STRATEGY_SCOPES, UserRoleAssignment,
+    _admin, _reject_context_defaults, AUTHORITY_BATCH_LIMIT,
+    AUTHORITY_SOURCE_ENTERPRISE_ADMIN,
+    AUTHORITY_SOURCE_VERIFIED_OPENING, COMPANY_SCOPE_MODES,
+    FIRST_AUTHORIZATION_ROLE_CODE, OPERATION_STRATEGY_SCOPES,
+    PRODUCT_DEFAULT_SOURCE, UserRoleAssignment,
 )
 
 # Product execution bound: a confirmed request is one independently atomic batch.
@@ -33,6 +40,44 @@ class BusinessRoleChange(models.Model):
     publication_version_id = fields.Many2one(
         'sc.business.role.version', string='待保存的业务权限',
         readonly=True, copy=False, ondelete='restrict',
+    )
+    authority_source = fields.Selection(
+        [("enterprise_admin", "企业配置管理员"), ("verified_opening", "验证企业开通")],
+        string='授权来源',
+        readonly=True,
+        copy=False,
+    )
+    first_authorization_key = fields.Char(
+        readonly=True,
+        copy=False,
+        index=True,
+    )
+    first_authorization_schema = fields.Char(readonly=True, copy=False)
+    first_authorization_declaration_sha256 = fields.Char(
+        readonly=True,
+        copy=False,
+    )
+    first_authorization_role_digest = fields.Char(readonly=True, copy=False)
+    first_authorization_task_id = fields.Integer(readonly=True, copy=False)
+    first_authorization_instance_generation = fields.Char(
+        readonly=True,
+        copy=False,
+    )
+    first_authorization_database_uuid = fields.Char(readonly=True, copy=False)
+    first_authorization_executor_id = fields.Many2one(
+        'res.users',
+        string='首次授权执行人',
+        readonly=True,
+        copy=False,
+        ondelete='restrict',
+    )
+    first_authorization_executor_key = fields.Char(
+        readonly=True,
+        copy=False,
+    )
+    first_authorization_valid_until = fields.Datetime(
+        readonly=True,
+        copy=False,
     )
     publication_scope = fields.Selection([
         ('all', '全部已授权人员及以后新增人员'),
@@ -71,6 +116,17 @@ class BusinessRoleChange(models.Model):
     queue_state = fields.Selection([('none', '未提交后台'), ('queued', '等待办理'), ('dispatched', '已办理或进入审批'),
                                     ('failed', '办理失败'), ('cancelled', '已取消')],
                                    string='后台办理状态', default='none', required=True, readonly=True, copy=False)
+
+    _sql_constraints = [
+        (
+            "business_role_change_first_authorization_key_unique",
+            "unique(first_authorization_key)",
+            "A verified opening task may create only one first-authorization change.",
+        ),
+        ("first_authorization_task_unique",
+         "unique(first_authorization_instance_generation, first_authorization_task_id)",
+         "A verified opening task may be consumed only once."),
+    ]
 
     @api.depends('state', 'role_id', 'assignment_ids', 'publication_scope', 'publication_version_id')
     def _compute_next_step_text(self):
@@ -115,6 +171,312 @@ class BusinessRoleChange(models.Model):
         for batch in self:
             batch.batch_limit = CHANGE_BATCH_LIMIT
 
+    def _assert_first_authorization(self, *, assignment=None):
+        self = self.sudo()
+        self.ensure_one()
+        if self.authority_source != AUTHORITY_SOURCE_VERIFIED_OPENING:
+            raise AccessError("FIRST_AUTHORIZATION_SOURCE_REQUIRED")
+        if self.operation != "grant" or self.publication_version_id:
+            raise AccessError("FIRST_AUTHORIZATION_GRANT_ONLY")
+        rows = self.assignment_ids
+        if len(rows) != 1:
+            raise UserError(_("首次授权任务必须且只能绑定一位首位管理员。"))
+        if assignment is not None:
+            assignment.ensure_one()
+            if rows != assignment.sudo():
+                raise AccessError("FIRST_AUTHORIZATION_ASSIGNMENT_MISMATCH")
+        assignment = rows[0].sudo()
+        if assignment.first_authorization_change_id != self:
+            raise AccessError("FIRST_AUTHORIZATION_ASSIGNMENT_MISMATCH")
+        executor = self.first_authorization_executor_id.sudo()
+        if (
+            not executor
+            or not executor.active
+            or executor.share
+            or self.env.user.id != executor.id
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_EXECUTOR_MISMATCH")
+        if self.preview_by and self.preview_by.id != executor.id:
+            raise AccessError("FIRST_AUTHORIZATION_EXECUTOR_MISMATCH")
+        report = tenant_payload_operator.assert_import_operator(
+            self.env,
+            identity_xmlid=self.first_authorization_executor_key,
+        )
+        operator = report.get("operator") or {}
+        if (
+            operator.get("id") != executor.id
+            or not operator.get("is_importer")
+            or operator.get("has_native_api_keys")
+            or set(executor.company_ids.ids) != {self.company_id.id}
+            or self.company_id.id not in executor._sc_authorized_company_ids()
+            or executor.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_EXECUTOR_MISMATCH")
+        if (
+            assignment.role_id != self.role_id
+            or not assignment.user_id.active
+            or assignment.user_id.share
+            or assignment.user_id.company_id != self.company_id
+            or set(assignment.user_id.company_ids.ids) != {self.company_id.id}
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_BENEFICIARY_INVALID")
+        tenant_key = str(
+            self.env["ir.config_parameter"].sudo().get_param(
+                "sc.tenant.bound_tenant_key", ""
+            )
+            or ""
+        )
+        if (
+            self.first_authorization_schema
+            != first_authorization_policy.SCHEMA_VERSION_V2
+            or not isinstance(self.first_authorization_declaration_sha256, str)
+            or len(self.first_authorization_declaration_sha256) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in self.first_authorization_declaration_sha256
+            )
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_DECLARATION_INVALID")
+        binding = first_authorization_policy.validate_binding(
+            opening_task_id=self.first_authorization_task_id,
+            instance_generation=self.first_authorization_instance_generation,
+            database_uuid=self.first_authorization_database_uuid,
+            tenant_key=tenant_key,
+            company_id=self.role_id.company_id.id,
+            executor_id=executor.id,
+            beneficiary_id=assignment.user_id.id,
+            role_id=self.role_id.id,
+            role_version_id=self.target_version_id.id,
+        )
+        if self.first_authorization_key != first_authorization_policy.qualification_key(binding):
+            raise AccessError("FIRST_AUTHORIZATION_BINDING_MISMATCH")
+        registration = self.env["sc.tenant.company.registration"].sudo().search([
+            ("tenant_key", "=", tenant_key),
+            ("company_id", "=", self.company_id.id),
+            ("data_purpose", "=", "customer"),
+            ("active", "=", True),
+        ], limit=1)
+        if not registration:
+            raise AccessError("FIRST_AUTHORIZATION_CUSTOMER_REGISTRATION_REQUIRED")
+        if (
+            not self.first_authorization_valid_until
+            or self.first_authorization_valid_until <= fields.Datetime.now()
+        ):
+            raise UserError("FIRST_AUTHORIZATION_EXPIRED")
+        if (
+            self.state not in ("draft", "preview")
+            or self.validation_status == "rejected"
+            or self.queue_state in ("failed", "cancelled")
+        ):
+            raise UserError("FIRST_AUTHORIZATION_TASK_NOT_ACTIVE")
+        if assignment.state != "draft":
+            raise UserError("FIRST_AUTHORIZATION_ASSIGNMENT_NOT_DRAFT")
+        version = self.target_version_id.sudo()
+        role = self.role_id.sudo()
+        role._lock()
+        if (
+            self.role_id.code != FIRST_AUTHORIZATION_ROLE_CODE
+            or self.role_id.source_kind != PRODUCT_DEFAULT_SOURCE
+            or not self.target_version_id
+            or self.target_version_id.role_id != self.role_id
+            or self.target_version_id.state != "published"
+            or role.current_version_id != version
+            or version.source_digest != self.first_authorization_role_digest
+            or assignment.version_id != version
+        ):
+            raise UserError("FIRST_AUTHORIZATION_ROLE_VERSION_CHANGED")
+        params = self.env["ir.config_parameter"].sudo()
+        if (
+            params.get_param(data_space_provisioning.OPENING_INSTANCE_PARAM) or None
+        ) != self.first_authorization_instance_generation or (
+            params.get_param("database.uuid") or None
+        ) != self.first_authorization_database_uuid:
+            raise AccessError("FIRST_AUTHORIZATION_DATABASE_INSTANCE_MISMATCH")
+        version._sc_enterprise_assignment_groups()
+        return binding
+
+    @api.model
+    def _create_first_authorization(
+        self,
+        *,
+        declaration: dict,
+        declaration_sha256: str,
+        opening_task_id: int,
+        instance_generation: str,
+        database_uuid: str,
+        company_id: int,
+        beneficiary_id: int,
+        executor_identity_key: str,
+    ):
+        """Create and start the one allow-listed grant from a V2 opening.
+
+        This private entry is only reachable from the signed-import execution
+        transaction.  It reuses the ordinary preview, approval and activation
+        engine; later approval callbacks rely only on the persisted binding on
+        this record.
+        """
+        first_authorization_policy.assert_signed_import_executor(
+            self.env,
+            executor_identity_key,
+        )
+        try:
+            authorization = first_authorization_policy.validate_declaration(
+                declaration,
+                now=datetime.utcnow(),
+            )
+        except first_authorization_policy.FirstAuthorizationPolicyError as error:
+            raise ValidationError(str(error)) from error
+        if any(authorization[field] != value for field, value in (
+            ("instance_generation", instance_generation),
+            ("database_uuid", database_uuid),
+            ("executor_identity_key", executor_identity_key),
+        )):
+            raise AccessError("FIRST_AUTHORIZATION_DECLARED_SCOPE_MISMATCH")
+        if authorization["role_code"] != FIRST_AUTHORIZATION_ROLE_CODE:
+            raise AccessError("FIRST_AUTHORIZATION_ROLE_CODE_REQUIRED")
+        if (
+            not isinstance(declaration_sha256, str)
+            or len(declaration_sha256) != 64
+            or any(character not in "0123456789abcdef" for character in declaration_sha256)
+        ):
+            raise ValidationError("FIRST_AUTHORIZATION_DECLARATION_DIGEST_INVALID")
+        executor = self.env.ref(executor_identity_key, raise_if_not_found=False)
+        beneficiary = self.env["res.users"].sudo().with_context(
+            active_test=False
+        ).browse(int(beneficiary_id or 0)).exists()
+        company = self.env["res.company"].sudo().browse(int(company_id or 0)).exists()
+        if not executor or not beneficiary or not company:
+            raise ValidationError("FIRST_AUTHORIZATION_TARGET_INVALID")
+        if (
+            not beneficiary.active
+            or beneficiary.share
+            or beneficiary.id == executor.id
+            or beneficiary.company_id != company
+            or set(beneficiary.company_ids.ids) != {company.id}
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_BENEFICIARY_INVALID")
+        if (
+            company.id not in beneficiary.company_ids.ids
+            or set(executor.sudo().company_ids.ids) != {company.id}
+        ):
+            raise AccessError("FIRST_AUTHORIZATION_EXECUTOR_COMPANY_MISMATCH")
+        data_space_provisioning.lock_customer_opening(self.env)
+        params = self.env["ir.config_parameter"].sudo()
+        if (
+            params.get_param(data_space_provisioning.OPENING_INSTANCE_PARAM) or None
+        ) != instance_generation or (params.get_param("database.uuid") or None) != database_uuid:
+            raise AccessError("FIRST_AUTHORIZATION_DATABASE_INSTANCE_MISMATCH")
+        roles = self.env["sc.business.role"].sudo().search([
+            ("company_id", "=", company.id),
+            ("code", "=", FIRST_AUTHORIZATION_ROLE_CODE),
+            ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
+        ])
+        if len(roles) != 1:
+            raise ValidationError("FIRST_AUTHORIZATION_DEFAULT_ROLE_NOT_UNIQUE")
+        role = roles
+        role._lock()
+        role._reconcile_product_default_authority_for_assignment()
+        role.invalidate_recordset(["current_version_id"])
+        version = role.current_version_id
+        if not version or version.state != "published" or version.source_digest != authorization["role_source_digest"]:
+            raise ValidationError("FIRST_AUTHORIZATION_PUBLISHED_VERSION_REQUIRED")
+        version._sc_enterprise_assignment_groups()
+        binding = first_authorization_policy.validate_binding(
+            opening_task_id=opening_task_id,
+            instance_generation=instance_generation,
+            database_uuid=database_uuid,
+            tenant_key=str(
+                params.get_param("sc.tenant.bound_tenant_key", "") or ""
+            ),
+            company_id=company.id,
+            executor_id=executor.id,
+            beneficiary_id=beneficiary.id,
+            role_id=role.id,
+            role_version_id=version.id,
+        )
+        key = first_authorization_policy.qualification_key(binding)
+        existing = self.sudo().search([
+            ("first_authorization_instance_generation", "=", instance_generation),
+            ("first_authorization_task_id", "=", opening_task_id),
+        ], limit=1)
+        if existing:
+            if (
+                existing.first_authorization_key != key
+                or existing.authority_source != AUTHORITY_SOURCE_VERIFIED_OPENING
+                or existing.first_authorization_schema
+                != first_authorization_policy.SCHEMA_VERSION_V2
+                or existing.first_authorization_declaration_sha256 != declaration_sha256
+                or existing.first_authorization_task_id != opening_task_id
+                or existing.first_authorization_instance_generation != instance_generation
+                or existing.first_authorization_database_uuid != database_uuid
+                or existing.company_id != company
+                or existing.first_authorization_executor_id != executor
+                or existing.assignment_ids.user_id != beneficiary
+                or existing.role_id != role
+                or existing.target_version_id != version
+            ):
+                raise AccessError("FIRST_AUTHORIZATION_BINDING_CONFLICT")
+            return existing
+        assignment_existing = self.env["sc.user.role.assignment"].sudo().search([
+            ("role_id", "=", role.id),
+            ("user_id", "=", beneficiary.id),
+        ], limit=1)
+        if assignment_existing:
+            raise UserError("FIRST_AUTHORIZATION_EXISTING_ASSIGNMENT")
+        assignment = self.env["sc.user.role.assignment"].sudo().create({
+            "role_id": role.id,
+            "version_id": version.id,
+            "user_id": beneficiary.id,
+            "note": "Verified enterprise opening first authorization",
+        })
+        if assignment.version_id != version or role.current_version_id != version:
+            raise UserError("FIRST_AUTHORIZATION_ROLE_VERSION_CHANGED")
+        valid_until = datetime.strptime(
+            authorization["valid_until_utc"],
+            first_authorization_policy.UTC_TIMESTAMP,
+        )
+        change = super(BusinessRoleChange, self.sudo()).create({
+            "name": _("%s：验证企业首次授权", role.name),
+            "role_id": role.id,
+            "operation": "grant",
+            "assignment_ids": [(6, 0, [assignment.id])],
+            "target_version_id": version.id,
+            "authority_source": AUTHORITY_SOURCE_VERIFIED_OPENING,
+            "first_authorization_key": key,
+            "first_authorization_schema": first_authorization_policy.SCHEMA_VERSION_V2,
+            "first_authorization_declaration_sha256": declaration_sha256,
+            "first_authorization_task_id": opening_task_id,
+            "first_authorization_role_digest": authorization["role_source_digest"],
+            "first_authorization_instance_generation": instance_generation,
+            "first_authorization_database_uuid": database_uuid,
+            "first_authorization_executor_id": executor.id,
+            "first_authorization_executor_key": executor_identity_key,
+            "first_authorization_valid_until": valid_until,
+        })
+        super(UserRoleAssignment, assignment).write({
+            "first_authorization_change_id": change.id,
+        })
+        change = change.with_env(self.env)
+        change.action_preview()
+        change.action_execute()
+        return change.sudo()
+
+    def _check_execution_management(self):
+        guarded = self.sudo()
+        if guarded.filtered(lambda change: change.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING):
+            if len(guarded) != 1:
+                raise AccessError("FIRST_AUTHORIZATION_CHANGE_SINGLETON_REQUIRED")
+            data_space_provisioning.lock_customer_opening(self.env)
+            if guarded.ids:
+                guarded.env.cr.execute(
+                    "SELECT id FROM sc_business_role_change WHERE id = %s FOR UPDATE",
+                    (guarded.id,),
+                )
+                guarded.invalidate_recordset()
+            guarded._assert_first_authorization()
+            return
+        self._check_management()
+
     def _check_management(self):
         _admin(self.env)
         self.check_access_rights('write')
@@ -134,12 +496,17 @@ class BusinessRoleChange(models.Model):
             role = self.env['sc.business.role'].browse(vals.get('role_id')).exists()
             role.ensure_one()
             role._check_management()
-        result = super().create(vals_list)
+        result = super().create([
+            dict(values, authority_source=AUTHORITY_SOURCE_ENTERPRISE_ADMIN)
+            for values in vals_list
+        ])
         result._validate_selection()
         return result
 
     def write(self, vals):
         self._check_management()
+        if any(row.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING for row in self):
+            raise AccessError("FIRST_AUTHORIZATION_IMMUTABLE")
         editable = {'name', 'assignment_ids', 'publication_scope'}
         if (
             any(batch.state != 'draft' for batch in self)
@@ -153,17 +520,24 @@ class BusinessRoleChange(models.Model):
 
     def unlink(self):
         self._check_management()
+        if any(row.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING for row in self):
+            raise AccessError("FIRST_AUTHORIZATION_IMMUTABLE")
         if any(batch.state != 'draft' for batch in self):
             raise AccessError(_('已预览或执行的调整记录必须保留。'))
         return super().unlink()
 
     def _validate_selection(self):
         for batch in self:
+            if batch.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+                batch = batch.sudo()
             if batch.publication_version_id and not batch.publication_scope:
                 raise ValidationError(_('请选择本次业务权限变更的生效范围。'))
             assignments = batch.assignment_ids
-            assignments.check_access_rights('read')
-            assignments.check_access_rule('read')
+            if batch.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+                batch._assert_first_authorization()
+            else:
+                assignments.check_access_rights('read')
+                assignments.check_access_rule('read')
             if not batch.publication_version_id and len(assignments) > CHANGE_BATCH_LIMIT:
                 raise UserError(_('每批最多处理 %s 人，请分批办理。') % CHANGE_BATCH_LIMIT)
             if any(a.role_id != batch.role_id for a in assignments):
@@ -215,17 +589,27 @@ class BusinessRoleChange(models.Model):
     def _plan(self, *, historical_users=None):
         self.ensure_one()
         self._validate_selection()
+        is_first_authorization = self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING
+        if is_first_authorization:
+            self = self.sudo()
         publication = self.publication_version_id
         assignments = (self._publication_assignments() if publication else self.assignment_ids).sorted('user_id')
         if not assignments and (not publication or self.publication_scope == 'selected'):
             raise UserError(_('请明确选择本次需要调整的用户授权。'))
         if assignments:
-            assignments._check_management()
+            if is_first_authorization:
+                self._assert_first_authorization(assignment=assignments)
+            else:
+                assignments._check_management()
             assignments.user_id._sc_lock_group_authority()
-        target = (
-            self.role_id.current_version_id if self.operation in ('grant', 'migrate')
-            else self.env['sc.business.role.version']
-        )
+        if self.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            self._assert_first_authorization()
+            target = self.target_version_id
+        else:
+            target = (
+                self.role_id.current_version_id if self.operation in ('grant', 'migrate')
+                else self.env['sc.business.role.version']
+            )
         if publication:
             if publication != self.role_id.draft_version_id or publication.state != 'draft':
                 raise UserError(_('角色职责已变化，请重新打开保存确认。'))
@@ -523,7 +907,9 @@ class BusinessRoleChange(models.Model):
                     batch.action_preview()
             return True
         self.ensure_one()
-        self._check_management()
+        self._check_execution_management()
+        if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            self = self.sudo()
         if self.state != 'draft':
             raise UserError(_('本批已有固定预览，请新建调整批次。'))
         plan = self._plan()
@@ -595,7 +981,9 @@ class BusinessRoleChange(models.Model):
 
     def request_validation(self):
         self.ensure_one()
-        self._check_management()
+        self._check_execution_management()
+        if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            self = self.sudo()
         if self.state != 'preview' or self.preview_by != self.env.user:
             raise UserError(_('请先预览本批调整，再由发起人提交审批。'))
         if self._plan() != self.sudo().preview_snapshot:
@@ -616,6 +1004,10 @@ class BusinessRoleChange(models.Model):
 
     def reject_tier(self):
         self.ensure_one()
+        opening = self.sudo()
+        if (opening.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING
+                and opening.first_authorization_executor_id.id == self.env.uid):
+            raise AccessError("FIRST_AUTHORIZATION_INDEPENDENT_REVIEWER_REQUIRED")
         self.check_access_rights('read')
         self.check_access_rule('read')
         if self.state != 'preview' or not self.can_review:
@@ -637,7 +1029,13 @@ class BusinessRoleChange(models.Model):
 
     def action_cancel(self):
         self.ensure_one()
-        self._check_management()
+        opening = self.sudo()
+        if (opening.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING
+                and opening.first_authorization_executor_id.id == self.env.uid):
+            self._check_execution_management()
+            self = opening
+        else:
+            self._check_management()
         if self.state == 'cancelled':
             return True
         if self.state not in ('draft', 'preview'):
@@ -657,7 +1055,9 @@ class BusinessRoleChange(models.Model):
     def action_execute(self):
         # A single request executes exactly one bounded batch; no internal commits.
         self.ensure_one()
-        self._check_management()
+        self._check_execution_management()
+        if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            self = self.sudo()
         if self.state == 'done':
             return True
         if self.queue_state == 'queued':
@@ -674,11 +1074,21 @@ class BusinessRoleChange(models.Model):
             if self.validation_status != 'validated':
                 raise UserError(_('本批审批尚未通过，授权保持不变。'))
         elif self.env['sc.approval.policy']._start_submission_review(self):
+            if self.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING and any(
+                not (review.reviewer_ids - self.first_authorization_executor_id)
+                for review in self.review_ids
+            ):
+                raise UserError("FIRST_AUTHORIZATION_INDEPENDENT_REVIEWER_REQUIRED")
             return True
         return self._execute_confirmed()
 
     def _validate_tier(self, tiers=False):
         self.ensure_one()
+        opening = self.sudo()
+        if opening.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            if opening.first_authorization_executor_id.id == self.env.uid:
+                raise AccessError("FIRST_AUTHORIZATION_INDEPENDENT_REVIEWER_REQUIRED")
+            data_space_provisioning.lock_customer_opening(self.env)
         # Approval, cancellation and application serialize on the same batch
         # before native review rows are written, avoiding opposite lock orders.
         self.env.cr.execute('SELECT id FROM sc_business_role_change WHERE id = %s FOR UPDATE', (self.id,))
@@ -696,7 +1106,8 @@ class BusinessRoleChange(models.Model):
                     self.with_user(self.preview_by).with_context(
                         allowed_company_ids=self.company_id.ids,
                     )._execute_confirmed()
-            except (UserError, AccessError) as error:
+            except (UserError, AccessError, first_authorization_policy.FirstAuthorizationPolicyError,
+                    tenant_payload_operator_policy.OperatorPolicyError) as error:
                 super(BusinessRoleChange, self.sudo().with_context(skip_validation_check=True)).write({
                     'state': 'failed', 'executed_count': 0, 'failed_count': self.affected_count,
                     'completed_at': fields.Datetime.now(), 'result_text': str(error),
@@ -757,7 +1168,9 @@ class BusinessRoleChange(models.Model):
 
     def _execute_confirmed(self):
         self.ensure_one()
-        self._check_management()
+        self._check_execution_management()
+        if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+            self = self.sudo()
         if self.state != 'preview' or self.preview_by != self.env.user:
             raise UserError(_('本批不处于可生效状态。'))
         if self.review_ids and self.validation_status != 'validated':
@@ -782,7 +1195,10 @@ class BusinessRoleChange(models.Model):
                     if self.operation == 'revoke':
                         assignment._apply_revocation()
                     elif self.operation == 'grant':
-                        assignment._apply_activation()
+                        if self.authority_source == AUTHORITY_SOURCE_VERIFIED_OPENING:
+                            assignment._apply_activation(first_authorization=self)
+                        else:
+                            assignment._apply_activation()
                     else:
                         old_version = assignment.version_id
                         user = assignment.user_id
