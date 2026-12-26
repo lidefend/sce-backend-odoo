@@ -18,6 +18,7 @@ depends on:
 """
 
 import ast
+import hashlib
 import contextlib
 import copy
 import io
@@ -780,6 +781,7 @@ class DeclarationTests(unittest.TestCase):
                 },
             },
             "initialize": {"company_prepared": True, "returncode": 0},
+            "instance_binding": {"database_uuid": "observed-reset-instance"},
             "recovery_point": {
                 "skipped": True,
                 "reason": "owner-authorized synthetic tenant reset",
@@ -982,6 +984,62 @@ class DeclarationTests(unittest.TestCase):
 
 
 class RemoteProgramTests(unittest.TestCase):
+    def test_pending_reset_resumes_at_the_observed_physical_database_stage(self):
+        program = ast.parse(duty_entry.render_remote_program({}))
+        function = next(node for node in program.body
+                        if isinstance(node, ast.FunctionDef) and node.name == "reset_customer_database")
+        duty = {
+            "database": "sc_reset_fixture", "database_role": "sc_reset_fixture_app",
+            "cluster": {"container": "reset-postgres", "maintenance_role": "fixture"},
+            "stack": {"modules": ["smart_core", "smart_construction_core"]},
+        }
+        identity = {"company_name": "Fixture", "admin_login": "admin"}
+        inputs = hashlib.sha256(json.dumps([identity, duty["stack"]["modules"]], sort_keys=True).encode()).hexdigest()
+        source = {"system_id": "42", "database_oid": "71", "inputs": inputs,
+                  "recovery_point": {"verified": True, "path": "/synthetic/database.dump"}}
+        pending = {"generation": "replacement", "operation": "reset", "evidence_ref": "reset:req",
+                   "reset_source": source}
+        bound = {**pending, "database_uuid": "witnessed"}
+        for oid, installed, settled in (("71", False, False), ("", False, False), ("72", False, False),
+                                         ("72", True, False), ("72", True, True)):
+            with self.subTest(oid=oid, installed=installed, settled=settled):
+                create = mock.Mock(return_value={"create": [{"returncode": 0}]})
+                install = mock.Mock(return_value={"company_prepared": True, "returncode": 0})
+                modules = {name: "installed" for name in duty["stack"]["modules"]} if installed else {}
+                dependencies = {
+                    "PAYLOAD": {"customer_reset_identity": identity, "reset_reference": "reset:req"},
+                    "PSQL_READBACK": [], "hashlib": hashlib, "json": json,
+                    "run": mock.Mock(return_value=FakeResult(stdout=f"42|{oid}\n")),
+                    "begin_customer_instance": mock.Mock(return_value=bound if settled else pending),
+                    "capture_duty_recovery_point": mock.Mock(),
+                    "recreate_database": create,
+                    "database_facts": mock.Mock(return_value={"error": "", "database_owner": duty["database_role"]}),
+                    "OPS_ROOT": "/synthetic",
+                    "materialise_stack_files": mock.Mock(return_value={}),
+                    "start_services": mock.Mock(return_value={"steps": []}),
+                    "service_container": mock.Mock(return_value="odoo-fixture"),
+                    "await_base_bootstrap": mock.Mock(return_value={"ready": True}),
+                    "ensure_privileges": mock.Mock(return_value={"steps": []}),
+                    "module_facts": mock.Mock(return_value={"module_states": modules}),
+                    "instance_shell": mock.Mock(side_effect=(
+                        [["replacement", "witnessed"], "replacement", True] if settled else [False, True]
+                    )),
+                    "install_customer_modules": install,
+                    "bind_customer_instance": mock.Mock(return_value=bound),
+                    "start_route": mock.Mock(return_value={}),
+                }
+                exec(compile(ast.Module(body=[function], type_ignores=[]), "<reset-carrier>", "exec"), dependencies)
+                entry = {}
+                dependencies["reset_customer_database"](duty, entry)
+                self.assertEqual(entry["instance_binding"], bound)
+                self.assertEqual(entry["recovery_point"]["resumed_reference"], "reset:req")
+                dependencies["capture_duty_recovery_point"].assert_not_called()
+                if oid in ("71", ""):
+                    create.assert_called_once_with(duty, source_present=bool(oid))
+                else:
+                    create.assert_not_called()
+                self.assertEqual(install.call_count, int(not installed))
+
     """The remote carrier is the one part of this entry that cannot be tested
     against a host, so its embedding is pinned instead.
 

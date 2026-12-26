@@ -412,13 +412,16 @@ if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
 if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
     raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+if operation == "apply" and not (contract.get("instance_generation") and contract.get("database_uuid")):
+    raise RuntimeError("TCB_DATABASE_INSTANCE_REQUIRED")
 if operation == "apply" or contract.get("instance_generation"):
     provisioning.lock_customer_opening(env)
 params = env["ir.config_parameter"].sudo()
 database_uuid = params.get_param("database.uuid")
+instance_generation = params.get_param(provisioning.OPENING_INSTANCE_PARAM) or None
 if contract.get("instance_generation") and (
     database_uuid != contract["database_uuid"]
-    or params.get_param(provisioning.OPENING_INSTANCE_PARAM) != contract["instance_generation"]
+    or instance_generation != contract["instance_generation"]
 ):
     raise RuntimeError("TCB_DATABASE_INSTANCE_CHANGED")
 
@@ -623,7 +626,7 @@ print(__MARKER__ + json.dumps({
     "operation": operation,
     "database": database,
     "database_uuid": database_uuid,
-    "instance_generation": contract.get("instance_generation"),
+    "instance_generation": instance_generation,
     "tenant_key": contract["tenant_key"],
     "changed": changed,
     "company": {
@@ -842,6 +845,12 @@ def database_reset(
         raise BootstrapError("customer reset receipt is unreadable") from exc
     if report.get("status") != "PASS":
         raise BootstrapError("customer reset receipt did not pass")
+    instances = [
+        row.get("instance_binding") or {} for row in (report.get("observation") or {}).get("duties", [])
+        if row.get("duty") == duty_name
+    ]
+    if len(instances) != 1 or not instances[0].get("generation") or not instances[0].get("database_uuid"):
+        raise BootstrapError("customer reset receipt lacks the replacement database identity")
     namespace_evidence = evidence.with_name(evidence.name + ".namespace.json")
     _run_make(
         "daily.runtime.namespace.projection",
@@ -874,6 +883,7 @@ def database_reset(
         "skip_recovery_point": skip_recovery_point,
         "reason": reset_reason,
         "receipt": report,
+        "instance_binding": instances[0],
         "namespace_receipt": namespace,
     }
 
@@ -977,12 +987,21 @@ def execute(
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
     contract["managed_opening"] = opening_claim is not None
-    if publish_platform_proof and not reconcile_instance_evidence:
-        binding = opening_claim or opening_control(ssh_host, declaration, duty, "instance_read")
-        generation = binding.get("instance_generation") if opening_claim else binding.get("generation")
+    if (publish_platform_proof or remote_operation == "apply") and not reconcile_instance_evidence:
+        binding = opening_control(ssh_host, declaration, duty, "instance_read")
+        generation = binding.get("generation")
         database_uuid = binding.get("database_uuid")
         if not generation or not database_uuid:
-            raise BootstrapError("bind the current customer database instance before publishing opening proof")
+            raise BootstrapError("bind the current customer database instance before business opening")
+        if opening_claim and (
+            opening_claim.get("instance_generation") != generation
+            or opening_claim.get("database_uuid") != database_uuid
+        ):
+            raise BootstrapError("the opening claim belongs to a different database instance")
+        if reset_report and any(
+            reset_report["instance_binding"][key] != binding[key] for key in ("generation", "database_uuid")
+        ):
+            raise BootstrapError("the reset receipt belongs to a different database instance")
         contract.update(instance_generation=generation, database_uuid=database_uuid)
     if existing_admin_password:
         contract["existing_admin_password"] = existing_admin_password
@@ -1012,11 +1031,14 @@ def execute(
                 ssh_host, declaration, duty, "instance_begin", operation="reconcile",
                 evidence_ref=reconcile_instance_evidence, previous_generation=None,
             )
-        project_opening_instance(ssh_host, duty, binding["generation"], payload["database_uuid"])
-        binding = opening_control(
-            ssh_host, declaration, duty, "instance_bind", instance_generation=binding["generation"],
-            database_uuid=payload["database_uuid"],
-        )
+        if not binding.get("database_uuid"):
+            project_opening_instance(
+                ssh_host, duty, binding["generation"], payload["database_uuid"], payload.get("instance_generation"),
+            )
+            binding = opening_control(
+                ssh_host, declaration, duty, "instance_bind", instance_generation=binding["generation"],
+                database_uuid=payload["database_uuid"],
+            )
         contract.update(instance_generation=binding["generation"], database_uuid=binding["database_uuid"])
         script = remote_script("readback", contract)
         payload = _run_tenant_opening(ssh_host, duty, contract, script, timeout=600)
@@ -1048,13 +1070,13 @@ def execute(
     }
 
 
-def project_opening_instance(host, duty, generation, database_uuid):
+def project_opening_instance(host, duty, generation, database_uuid, expected_generation):
     program = (
         "from odoo.addons.smart_core.security.data_space_provisioning import project_opening_instance\n"
         "if env.cr.dbname != %r: raise RuntimeError('TCB_DATABASE_TARGET_MISMATCH')\n"
-        "project_opening_instance(env, tenant_key=%r, generation=%r, database_uuid=%r)\n"
+        "project_opening_instance(env, tenant_key=%r, generation=%r, database_uuid=%r, expected_generation=%r)\n"
         "env.cr.commit()\n"
-    ) % (str(duty["database"]), str(duty["tenant_key"]), generation, database_uuid)
+    ) % (str(duty["database"]), str(duty["tenant_key"]), generation, database_uuid, expected_generation)
     result = subprocess.run(
         ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote_command(duty, {"maintenance_capability": ""})],
         input=program, text=True, capture_output=True, check=False, timeout=90,

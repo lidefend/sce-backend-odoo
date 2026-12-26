@@ -227,7 +227,7 @@ def lock_customer_opening(env):
         raise RuntimeError("TCB_OPENING_ALREADY_IN_PROGRESS")
 
 
-def project_opening_instance(env, *, tenant_key, generation, database_uuid):
+def project_opening_instance(env, *, tenant_key, generation, database_uuid, expected_generation=None):
     """Project the control registration's generation into its witnessed customer database."""
     if env.uid != 1 or not env.su:
         raise PermissionError("PLATFORM_DATABASE_INSTANCE_OPERATOR_REQUIRED")
@@ -241,7 +241,11 @@ def project_opening_instance(env, *, tenant_key, generation, database_uuid):
         raise ValueError("PLATFORM_DATABASE_INSTANCE_PROJECTION_MISMATCH")
     if not generation or str(UUID(generation)) != generation:
         raise ValueError("PLATFORM_DATABASE_INSTANCE_GENERATION_REQUIRED")
-    params.set_param(OPENING_INSTANCE_PARAM, generation)
+    current = params.get_param(OPENING_INSTANCE_PARAM) or None
+    if current != generation:
+        if current != expected_generation:
+            raise ValueError("PLATFORM_DATABASE_INSTANCE_PROJECTION_CHANGED")
+        params.set_param(OPENING_INSTANCE_PARAM, generation)
 
 
 def environment_role_data_purpose(env, declaration=None):

@@ -28,7 +28,7 @@
     "authority": "受控 Make 隔离控制库，客户资料在生产之外"
   },
   "blockers": [],
-  "next_exact_step": "核对 PR #1375 的精确候选检查与 ORM 回执，提交独立审查。",
+  "next_exact_step": "完成 #1375 R1 的实例世代互斥、真实恢复和重建续办验证，回读草稿 PR 的精确候选检查。",
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
@@ -51,8 +51,8 @@
     "decision": "沿用原生数据库 UUID 作为读回证据，复用平台登记、开通任务与追加式审计。",
     "upstream": "Odoo ir.config_parameter database.uuid 和现有平台数据库登记、命名空间、后台任务及历史操作记录。",
     "gap": "租户访问身份和数据库 UUID 在备份恢复时可以不变，旧回执数字 ID 不能证明实例世代。",
-    "extension": "受管数据库登记保留实例世代并投影至同一客户库，绑定开通任务、审批前置及平台回执，既有直接权限与审批不变。",
-    "verification": "同 ID 恢复、延迟回执、激活、回执幂等、升级及重启的隔离 ORM，配合受影响工具单元检查。"
+    "extension": "平台登记区分待完成和已完成的操作，复用追加审计核对恢复证据。客户投影校验已见前值，重建按 PostgreSQL 集群及库 OID 续办原操作，受管开通统一校验当前绑定。",
+    "verification": "隔离 PostgreSQL 备份恢复、交错新旧世代、重建失败续办、开通入口及升级重启，配合平台治理安装态与受影响运维检查。"
   },
   "checks": {
     "product_fact_closure": {

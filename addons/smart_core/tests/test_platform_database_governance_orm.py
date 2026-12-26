@@ -421,10 +421,12 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertTrue(manager.action_activate())
         self.assertEqual(namespace.lifecycle_state, "active")
 
-        replacement = namespace._begin_database_instance(
-            **target, operation="restore", evidence_ref="platform-orm-restore",
-            previous_generation=instance["generation"],
-        )
+        restore = {**target, "operation": "restore", "evidence_ref": "platform-orm-restore",
+                   "previous_generation": instance["generation"]}
+        replacement = namespace._begin_database_instance(**restore)
+        self.assertEqual(namespace._begin_database_instance(**restore), replacement)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
         self.assertNotEqual(replacement["generation"], instance["generation"])
         self.assertEqual(namespace.lifecycle_state, "active")
         self.assertEqual(namespace.business_opening_state, "unverified")
@@ -451,6 +453,18 @@ class TestPlatformDatabaseGovernance(TransactionCase):
                 **target, claim=claim, proof=new_proof,
             ), namespace.namespace_id)
         self.assertEqual(namespace._claim_business_opening(**target), {"state": "done"})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**restore)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
+        later = namespace._begin_database_instance(
+            **{**restore, "evidence_ref": "platform-orm-second-restore", "previous_generation": replacement["generation"]}
+        )
+        namespace._bind_database_instance(
+            **target, instance_generation=later["generation"], database_uuid=database_uuid,
+        )
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": later["generation"]})
 
     def test_database_provision_job_tracks_progress_and_recovers(self):
         db_name = "sc_db_gov_progress"

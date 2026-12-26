@@ -360,7 +360,7 @@ class ScPlatformNamespace(models.Model):
 
     @api.model
     def _begin_database_instance(self, *, database, tenant_key, duty_key=None,
-                                 operation, evidence_ref, previous_generation):
+                                 operation, evidence_ref, previous_generation, reset_source=None):
         namespace = self._business_opening_execution_target(
             database=database, tenant_key=tenant_key, duty_key=duty_key,
         )
@@ -375,6 +375,12 @@ class ScPlatformNamespace(models.Model):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_EVIDENCE_REQUIRED")
         current = registration.sudo().instance_binding or {}
         if current.get("operation") == operation and current.get("evidence_ref") == evidence_ref:
+            if current.get("previous_generation") != previous_generation:
+                raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
+            if (current.get("reset_source") or None) != reset_source:
+                raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_SOURCE_MISMATCH")
+            if current.get("database_uuid") and operation in ("reset", "restore"):
+                raise ValidationError("PLATFORM_DATABASE_INSTANCE_OPERATION_COMPLETED")
             return current
         if (current.get("generation") or None) != previous_generation:
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
@@ -382,7 +388,19 @@ class ScPlatformNamespace(models.Model):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_ALREADY_GOVERNED")
         if current and not current.get("database_uuid"):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_TRANSITION_PENDING")
-        binding = {"generation": str(uuid4()), "operation": operation, "evidence_ref": evidence_ref}
+        if operation in ("reset", "restore") and registration.sudo().operation_ids.filtered(
+            lambda row: row.operation == "instance_begin"
+            and (row.result or {}).get("instance_evidence", {}).get("current", {}).get("evidence_ref") == evidence_ref
+        ):
+            raise ValidationError("PLATFORM_DATABASE_INSTANCE_OPERATION_COMPLETED")
+        if operation == "reset" and not reset_source:
+            raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_SOURCE_REQUIRED")
+        binding = {
+            "generation": str(uuid4()), "operation": operation, "evidence_ref": evidence_ref,
+            "previous_generation": previous_generation,
+        }
+        if reset_source:
+            binding["reset_source"] = reset_source
         previous_opening = namespace.sudo().business_opening_proof or {}
         if previous_opening.get("instance_generation") != current.get("generation"):
             previous_opening = {}

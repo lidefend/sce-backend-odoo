@@ -1455,6 +1455,7 @@ def declared_bind_host(duty, service, serving_duty):
 
 
 REMOTE_PROGRAM = r'''
+import fcntl
 import hashlib
 import json
 import os
@@ -1526,7 +1527,7 @@ __REFRESH_REFUSAL__
 __UPGRADE_REFUSAL__
 __RECREATE_REFUSAL__
 __RESET_REFUSAL__
-def recreate_database(duty):
+def recreate_database(duty, *, source_present=True):
     """Drop and recreate one demo duty's database from the declaration.
 
     The drop is the only operation no other phase performs, so it is bound to a
@@ -1543,21 +1544,22 @@ def recreate_database(duty):
     if not password:
         return {"error": "the governed credential material is missing; run the stack phase"}
     quoted = '"' + duty["database"].replace('"', '""') + '"'
-    dropped = run(
-        ["docker", "exec", "-i", container, "psql", "-U",
-         duty["cluster"]["maintenance_role"], "-d", "postgres",
-         "-v", "ON_ERROR_STOP=1", "-Atc",
-         "DROP DATABASE IF EXISTS %s WITH (FORCE)" % (quoted,)],
-        timeout=300,
-    )
     entry = {
         "container": container,
         "database": duty["database"],
-        "drop_returncode": dropped.returncode,
-        "drop_error": (dropped.stderr or dropped.stdout or "").strip()[:300],
     }
-    if dropped.returncode:
-        return entry
+    if source_present:
+        dropped = run(
+            ["docker", "exec", "-i", container, "psql", "-U",
+             duty["cluster"]["maintenance_role"], "-d", "postgres",
+             "-v", "ON_ERROR_STOP=1", "-Atc",
+             "DROP DATABASE IF EXISTS %s WITH (FORCE)" % (quoted,)],
+            timeout=300,
+        )
+        entry["drop_returncode"] = dropped.returncode
+        entry["drop_error"] = (dropped.stderr or dropped.stdout or "").strip()[:300]
+        if dropped.returncode:
+            return entry
     entry["create"] = create_database(container, duty, password)
     failed = [step for step in entry["create"] if step.get("returncode")]
     if failed:
@@ -2545,22 +2547,23 @@ def instance_shell(container, database, body):
     return json.loads(rows[0])
 
 
-def begin_customer_instance(duty, operation, evidence_ref):
+def begin_customer_instance(duty, operation=None, evidence_ref=None, reset_source=None, previous_generation=None):
     control = PAYLOAD["platform_instance_control"]
     return instance_shell(
         service_container(control, "odoo"), control["database"],
         "Namespace = env['sc.platform.namespace']\n"
         "target = %r\n"
-        "previous = Namespace._read_database_instance(**target)\n"
-        "result = Namespace._begin_database_instance(**target, operation=%r, evidence_ref=%r,"
-        " previous_generation=previous.get('generation'))\n"
+        "result = (Namespace._begin_database_instance(**target, operation=%r, evidence_ref=%r,"
+        " previous_generation=%r, reset_source=%r) if %r else Namespace._read_database_instance(**target))\n"
         "env.cr.commit()"
         % ({"database": duty["database"], "tenant_key": duty["tenant_key"], "duty_key": duty["duty"]},
-           operation, evidence_ref),
+           operation, evidence_ref, previous_generation, reset_source, operation),
     )
 
 
 def bind_customer_instance(duty, binding):
+    if binding.get("database_uuid"):
+        return binding
     database_uuid = instance_shell(
         service_container(duty, "odoo"), duty["database"],
         "from odoo.addons.smart_core.models.platform_tenant_management import _bind_tenant_environment_identity\n"
@@ -2575,6 +2578,128 @@ def bind_customer_instance(duty, binding):
         % {"database": duty["database"], "tenant_key": duty["tenant_key"], "duty_key": duty["duty"],
            "instance_generation": binding["generation"], "database_uuid": database_uuid},
     )
+
+
+def reset_customer_database(duty, entry):
+    """Resume the platform's pending reset using the observed PostgreSQL database."""
+    container = duty["cluster"]["container"]
+    statement = (
+        "SELECT system_identifier::text, coalesce((SELECT oid::text FROM pg_database "
+        "WHERE datname = %s), '') FROM pg_control_system()"
+        % ("'" + duty["database"].replace("'", "''") + "'",)
+    )
+    observed = run(["docker", "exec", container, "psql", "-U", duty["cluster"]["maintenance_role"],
+                    "-d", "postgres", *PSQL_READBACK, "--command", statement])
+    system_id, separator, database_oid = observed.stdout.strip().partition("|")
+    if observed.returncode or not separator or not system_id.isdecimal() or (database_oid and not database_oid.isdecimal()):
+        entry["recreate"] = {"error": "the reset carrier's PostgreSQL identity could not be read"}
+        return
+
+    identity = PAYLOAD["customer_reset_identity"]
+    inputs = hashlib.sha256(json.dumps([identity, duty["stack"]["modules"]], sort_keys=True).encode()).hexdigest()
+    reference = PAYLOAD["reset_reference"]
+    current = begin_customer_instance(duty)
+    if current and (not current.get("database_uuid") or current.get("evidence_ref") == reference):
+        source = current.get("reset_source") or {}
+        if (
+            current["operation"] != "reset" or current.get("evidence_ref") != reference
+            or source.get("system_id") != system_id or source.get("inputs") != inputs
+        ):
+            entry["recreate"] = {"error": "the pending reset does not match the declared carrier or customer input"}
+            return
+        binding = current
+        entry["recovery_point"] = {**source["recovery_point"], "resumed_reference": binding["evidence_ref"]}
+    else:
+        if not database_oid:
+            entry["recreate"] = {"error": "a new reset requires an existing source database"}
+            return
+        skip = bool(PAYLOAD.get("skip_recovery_point"))
+        reason = str(PAYLOAD.get("skip_recovery_point_reason") or "").strip()
+        if skip and not reason:
+            entry["recreate"] = {"error": "recovery-point skip requires an explicit recorded reason"}
+            return
+        point = {"skipped": True, "reason": reason} if skip else capture_duty_recovery_point(duty)
+        entry["recovery_point"] = point
+        if not (skip or point.get("verified") is True):
+            entry["recreate"] = {"error": "no verified recovery point precedes the customer reset"}
+            return
+        source = {"system_id": system_id, "database_oid": database_oid, "inputs": inputs,
+                  "recovery_point": point}
+        binding = begin_customer_instance(duty, "reset", reference, source, current.get("generation"))
+
+    entry["instance_binding"] = binding
+    if binding.get("database_uuid"):
+        if not database_oid or database_oid == source["database_oid"]:
+            entry["recreate"] = {"error": "the completed reset is missing its replacement database"}
+            return
+        witnessed = instance_shell(
+            service_container(duty, "odoo"), duty["database"],
+            "from odoo.addons.smart_core.security.data_space_provisioning import OPENING_INSTANCE_PARAM\n"
+            "params = env['ir.config_parameter'].sudo()\n"
+            "result = [params.get_param(OPENING_INSTANCE_PARAM), params.get_param('database.uuid')]",
+        )
+        if witnessed != [binding["generation"], binding["database_uuid"]]:
+            entry["recreate"] = {"error": "the completed reset does not match the replacement identity"}
+            return
+    if not database_oid or database_oid == source["database_oid"]:
+        entry["recreate"] = recreate_database(duty, source_present=bool(database_oid))
+        if entry["recreate"].get("error") or entry["recreate"].get("drop_returncode"):
+            return
+    else:
+        custody = database_facts(container, duty)
+        if custody["error"] or custody["database_owner"] != duty["database_role"]:
+            entry["recreate"] = {"error": "the replacement database does not have the declared custody"}
+            return
+        entry["recreate"] = {"database": duty["database"], "resumed_database_oid": database_oid}
+
+    entry["stack"] = materialise_stack_files(duty)
+    entry["stack"]["start"] = start_services(duty)
+    if any(step["returncode"] for step in entry["stack"]["start"]["steps"]):
+        entry["recreate"]["error"] = "replacement database services did not start"
+        return
+    application = service_container(duty, "odoo")
+    if entry["recreate"].get("create"):
+        restarted = run(["docker", "restart", application], cwd=OPS_ROOT, timeout=300)
+        entry["recreate"]["restart"] = {"returncode": restarted.returncode}
+        if restarted.returncode:
+            entry["recreate"]["error"] = "replacement database application did not restart"
+            return
+    entry["bootstrap"] = await_base_bootstrap(duty)
+    if not entry["bootstrap"]["ready"]:
+        return
+    entry["privileges"] = ensure_privileges(duty)
+    if any(step["returncode"] for step in entry["privileges"]["steps"]):
+        entry["recreate"]["error"] = "replacement database privileges could not be established"
+        return
+    module_states = module_facts(duty)["module_states"]
+    if module_states.get("smart_core") == "installed":
+        projection = instance_shell(
+            application, duty["database"],
+            "from odoo.addons.smart_core.security.data_space_provisioning import OPENING_INSTANCE_PARAM\n"
+            "result = env['ir.config_parameter'].sudo().get_param(OPENING_INSTANCE_PARAM)",
+        )
+        if projection and projection != binding["generation"]:
+            entry["recreate"]["error"] = "the replacement carries another customer's instance generation"
+            return
+    if all(module_states.get(name) == "installed" for name in duty["stack"]["modules"]):
+        company_prepared = instance_shell(
+            application, duty["database"],
+            "company = env.ref('base.main_company')\n"
+            "admin = env['res.users'].search([('login', '=', %r)], limit=1)\n"
+            "result = bool(not company.is_platform_bootstrap_company and company.name == %r "
+            "and admin and admin.company_id == company and admin.company_ids == company)"
+            % (identity["admin_login"], identity["company_name"]),
+        )
+        entry["initialize"] = {"resumed": True, "company_prepared": company_prepared,
+                               "returncode": 0 if company_prepared else 1}
+        if not company_prepared:
+            return
+    else:
+        entry["initialize"] = install_customer_modules(duty, identity)
+        if entry["initialize"].get("returncode") != 0:
+            return
+    entry["instance_binding"] = bind_customer_instance(duty, binding)
+    entry["route"] = start_route(duty)
 
 
 def await_base_bootstrap(duty, timeout=__BOOTSTRAP_TIMEOUT__, poll=__BOOTSTRAP_POLL__):
@@ -3086,57 +3211,12 @@ def duty_entry(duty):
         if reason:
             entry["recreate"] = {"error": reason}
         else:
-            skip_recovery = bool(PAYLOAD.get("skip_recovery_point"))
-            skip_reason = str(PAYLOAD.get("skip_recovery_point_reason") or "").strip()
-            if skip_recovery and not skip_reason:
-                entry["recreate"] = {
-                    "error": "recovery-point skip requires an explicit recorded reason",
-                }
-            else:
-                if skip_recovery:
-                    entry["recovery_point"] = {
-                        "skipped": True,
-                        "reason": skip_reason,
-                    }
-                else:
-                    entry["recovery_point"] = capture_duty_recovery_point(duty)
-                point_ready = (
-                    skip_recovery
-                    or entry["recovery_point"].get("verified") is True
-                )
-                if not point_ready:
-                    entry["recreate"] = {
-                        "error": "no verified recovery point precedes the customer reset",
-                        "recovery_point": entry["recovery_point"],
-                    }
-                else:
-                    reset_reference = "reset:" + secrets.token_hex(16)
-                    if entry["recovery_point"].get("sha256"):
-                        reset_reference += ":" + entry["recovery_point"]["sha256"]
-                    binding = begin_customer_instance(duty, "reset", reset_reference)
-                    entry["instance_binding"] = binding
-                    entry["recreate"] = recreate_database(duty)
-                    if entry["recreate"].get("drop_returncode") == 0 and not entry["recreate"].get("error"):
-                        entry["stack"] = materialise_stack_files(duty)
-                        entry["stack"]["start"] = start_services(duty)
-                        container = service_container(duty, "odoo")
-                        restarted = run(
-                            ["docker", "restart", container],
-                            cwd=OPS_ROOT,
-                            timeout=300,
-                        )
-                        entry["recreate"]["restart"] = {
-                            "command": "docker restart %s" % (container,),
-                            "returncode": restarted.returncode,
-                        }
-                        entry["bootstrap"] = await_base_bootstrap(duty)
-                        entry["privileges"] = ensure_privileges(duty)
-                        entry["initialize"] = install_customer_modules(
-                            duty, PAYLOAD["customer_reset_identity"]
-                        )
-                        if entry["initialize"].get("returncode") == 0:
-                            entry["instance_binding"] = bind_customer_instance(duty, binding)
-                            entry["route"] = start_route(duty)
+            ensure_ops_root()
+            lock_name = duty["cluster"]["container"] + "/" + duty["database"]
+            lock_path = os.path.join(OPS_ROOT, "reset-" + hashlib.sha256(lock_name.encode()).hexdigest() + ".lock")
+            with open(lock_path, "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                reset_customer_database(duty, entry)
     if MODE == "apply" and PHASE in ("stack", "all"):
         if wants_creation:
             entry["stack"] = materialise_stack_files(duty)
@@ -3962,9 +4042,12 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
              "skipped": point.get("skipped"), "reason": point.get("reason"),
              "error": point.get("error", "")})
         add("the_customer_database_was_recreated_from_the_declared_custody",
-            rebuilt.get("drop_returncode") == 0
-            and bool(rebuilt.get("create"))
-            and not rebuilt.get("error"),
+            not rebuilt.get("error")
+            and bool(rebuilt.get("resumed_database_oid") or (
+                rebuilt.get("drop_returncode", 0) == 0 and rebuilt.get("create")
+                and all(step.get("returncode") == 0 for step in rebuilt["create"])
+            ))
+            and bool((observation.get("instance_binding") or {}).get("database_uuid")),
             {"database": rebuilt.get("database"), "drop_returncode": rebuilt.get("drop_returncode"),
              "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
              "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
@@ -4236,6 +4319,7 @@ def main(argv=None):
             "protected_historic_sources": declaration.get("protected_historic_sources") or [],
             "skip_recovery_point": bool(options.skip_recovery_point),
             "skip_recovery_point_reason": str(options.skip_recovery_point_reason or "").strip(),
+            "reset_reference": "reset:" + hashlib.sha256(str(Path(options.report).resolve()).encode()).hexdigest(),
             "duties": selected,
             "managed_instances": dict(managed, text=document["text"]),
         }
