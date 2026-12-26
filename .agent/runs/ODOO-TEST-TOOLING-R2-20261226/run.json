@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d9f0a2af2cd1707c1fed0efc14a22386d3405a7c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ODOO-TEST-TOOLING-R2-20261226.yaml",
+    ".agent/runs/ODOO-TEST-TOOLING-R2-20261226/run.json",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_changed_odoo_tests.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "用精准离线单测验证共享夹具选测和完整安装来源摘要。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "对同一工具候选执行受保护 PR 的必需门禁。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "changed_test_runner": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/product_test_template_archive.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "运行离线测试工具守卫并按受保护流程提交独立 P4 PR。",
+  "id": "ODOO-TEST-TOOLING-R2-20261226",
+  "branch": "refactor/odoo-test-tooling-r2-20261226",
+  "status": "active",
+  "goal": ".agent/goals/ODOO-TEST-TOOLING-R2-20261226.yaml",
+  "record": ".agent/runs/ODOO-TEST-TOOLING-R2-20261226/run.json"
+}

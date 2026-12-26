@@ -405,8 +405,10 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             with patch.object(runner, 'ROOT', root), \
                     patch.object(runner, 'command', return_value=SimpleNamespace(stdout=names)):
                 before = runner.schema_fingerprint({})
+                installed_before = runner.product_template_installation_sources({})
                 handler.write_text('value = 2')
                 self.assertEqual(before, runner.schema_fingerprint({}))
+                self.assertNotEqual(installed_before, runner.product_template_installation_sources({}))
                 model.write_text('value = 2')
                 self.assertNotEqual(before, runner.schema_fingerprint({}))
 
