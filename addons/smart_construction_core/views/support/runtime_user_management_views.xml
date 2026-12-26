@@ -223,11 +223,14 @@
         <field name="arch" type="xml">
             <form string="企业业务角色">
                 <header>
-                    <button name="action_activate" type="object" string="授权生效" invisible="state == 'active'" class="oe_highlight"/>
+                    <button name="action_activate" type="object" string="授权生效" invisible="state == 'active' or user_id == uid" class="oe_highlight"/>
                     <button name="action_revoke" type="object" string="移除此角色职责" invisible="state != 'active'" confirm="这是一笔新的授权设置，将按企业审批配置办理，历史事实和其他授权来源保留。"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-info" role="status" invisible="not processing_advisory">
+                        <field name="processing_advisory" readonly="1" nolabel="1"/>
+                    </div>
                     <group>
                         <field name="user_id" readonly="1"/>
                         <field name="role_id" domain="[('state', '=', 'enabled')]" options="{'no_create': True}"/>

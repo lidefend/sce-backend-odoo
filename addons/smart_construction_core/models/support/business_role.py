@@ -1428,9 +1428,40 @@ class UserRoleAssignment(models.Model):
         string='角色权限状态',
         readonly=True,
     )
-    state = fields.Selection([('draft', '待生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
+    state = fields.Selection([('draft', '未提交'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
     note = fields.Text('授权说明')
+    processing_advisory = fields.Char(
+        string="办理提示",
+        compute="_compute_processing_advisory",
+        sc_ui_usage="interaction",
+        sc_feedback_usage={
+            "purpose": "advisory",
+            "occurrences": [
+                {
+                    "view_xmlid": "smart_construction_core.view_user_role_assignment_form",
+                    "native_locator": "/form[1]/sheet[1]/div[1]/field[1]",
+                    "occurrence_index": 1,
+                },
+                {
+                    "view_xmlid": "smart_construction_core.view_sc_user_business_role_assignment_form",
+                    "native_locator": "/form[1]/sheet[1]/div[1]/field[1]",
+                    "occurrence_index": 1,
+                },
+            ],
+        },
+    )
     _sql_constraints = [('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。')]
+
+    @api.depends("state")
+    def _compute_processing_advisory(self):
+        message = _(
+            "新增企业业务角色须由其他授权管理员办理；"
+            "未提交的分配不会直接生效。"
+        )
+        for assignment in self:
+            assignment.processing_advisory = (
+                message if assignment.state != "active" else ""
+            )
 
     @api.model
     def _sc_parse_business_role_codes(self, value):
@@ -1817,6 +1848,19 @@ class BusinessRoleAssignmentWizard(models.TransientModel):
         domain=[('share', '=', False), ('active', '=', True),
                 ('sc_runtime_company_maintainable', '=', True)],
     )
+    processing_advisory = fields.Char(
+        string="办理提示",
+        compute="_compute_processing_advisory",
+        sc_ui_usage="interaction",
+        sc_feedback_usage={
+            "purpose": "advisory",
+            "occurrences": [{
+                "view_xmlid": "smart_construction_core.view_business_role_assignment_wizard_form",
+                "native_locator": "/form[1]/sheet[1]/div[1]/field[1]",
+                "occurrence_index": 1,
+            }],
+        },
+    )
     current_capabilities_text = fields.Text(
         related='role_id.current_capabilities_text',
         string='本次授予的业务职责',
@@ -1832,6 +1876,20 @@ class BusinessRoleAssignmentWizard(models.TransientModel):
         string='待更新人员',
         readonly=True,
     )
+
+    @api.depends("role_id")
+    def _compute_processing_advisory(self):
+        message = _(
+            "仅可为其他人员新增企业业务角色；"
+            "本人角色调整须由其他授权管理员办理。"
+        )
+        for wizard in self:
+            wizard.processing_advisory = message
+
+    _compute_processing_advisory._sc_feedback_evaluation_review = {
+        "purpose": "advisory",
+        "inputs": [{"field": "role_id", "type": "many2one_presence"}],
+    }
 
     def action_confirm(self):
         self.ensure_one()

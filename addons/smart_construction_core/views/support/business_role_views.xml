@@ -59,7 +59,7 @@
         </field>
         <group string="授权人员" invisible="id">
             <field name="initial_user_ids" widget="many2many_tags"
-                   domain="[('active', '=', True), ('share', '=', False), ('company_ids', 'in', [company_id]), ('sc_runtime_company_maintainable', '=', True)]"
+                   domain="[('active', '=', True), ('share', '=', False), ('company_ids', 'in', [company_id]), ('sc_runtime_company_maintainable', '=', True), ('id', '!=', uid)]"
                    options="{'no_create': True, 'no_open': True}">
                 <tree create="0" edit="0" delete="0"><field name="display_name"/></tree>
             </field>
@@ -105,10 +105,14 @@
     <record id="view_user_role_assignment_form" model="ir.ui.view">
         <field name="name">sc.user.role.assignment.form</field><field name="model">sc.user.role.assignment</field>
         <field name="arch" type="xml"><form string="企业角色分配"><header>
-            <button name="action_activate" type="object" string="授权生效" invisible="state == 'active'" class="oe_highlight"/>
+            <button name="action_activate" type="object" string="授权生效" invisible="state == 'active' or user_id == uid" class="oe_highlight"/>
             <button name="action_revoke" type="object" string="移除此角色职责" invisible="state != 'active'" confirm="这是一笔新的授权设置，将按企业审批配置办理，历史事实和其他授权来源保留。"/>
             <field name="state" widget="statusbar"/>
-        </header><sheet><group>
+        </header><sheet>
+            <div class="alert alert-info" role="status" invisible="not processing_advisory">
+                <field name="processing_advisory" readonly="1" nolabel="1"/>
+            </div>
+            <group>
             <field name="role_id" readonly="id" domain="[('state', '=', 'enabled')]" options="{'no_create': True}"/>
             <field name="version_id" invisible="1"/>
             <field name="user_id" readonly="id" domain="[('sc_runtime_company_maintainable', '=', True)]" options="{'no_create': True}"/>
@@ -118,12 +122,18 @@
     <record id="view_business_role_assignment_wizard_form" model="ir.ui.view">
         <field name="name">sc.business.role.assignment.wizard.form</field>
         <field name="model">sc.business.role.assignment.wizard</field>
-        <field name="arch" type="xml"><form string="分配人员"><sheet><group>
+        <field name="arch" type="xml"><form string="分配人员"><sheet>
+            <div class="alert alert-info" role="status" invisible="not processing_advisory">
+                <field name="processing_advisory" readonly="1" nolabel="1"/>
+            </div>
+            <group>
             <field name="role_id" options="{'no_create': True}"/>
             <field name="current_capabilities_text"/>
             <field name="active_user_count"/><field name="pending_user_count"/>
         </group><group string="选择人员">
-            <field name="user_ids" widget="many2many_tags" options="{'no_create': True}"/>
+            <field name="user_ids" widget="many2many_tags"
+                   domain="[('share', '=', False), ('active', '=', True), ('sc_runtime_company_maintainable', '=', True), ('id', '!=', uid)]"
+                   options="{'no_create': True}"/>
         </group></sheet><footer>
             <button name="action_confirm" type="object" string="确认授权" class="oe_highlight"/>
             <button string="取消" special="cancel"/>

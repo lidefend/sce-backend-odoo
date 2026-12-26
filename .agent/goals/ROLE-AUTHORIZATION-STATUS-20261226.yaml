@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: ROLE-AUTHORIZATION-STATUS-20261226
+  status: active
+  title: 企业角色授权状态与本人操作提示精准修正
+  formal_product_layer: P1
+  layer_target: 企业角色授权状态、系统用户汇总与现有授权入口表达
+  module: [smart_construction_core]
+  standard_vs_user_specific: 施工产品通用企业角色授权语义
+  objective: "区分未提交、办理中、待审批、已驳回、已生效与已撤销，并在角色分配入口提前说明本人新增授权限制。"
+  why_here: 企业角色分配的事实和当前状态由 smart_construction_core 既有角色分配、变更批次和授权来源模型拥有，Odoo 继续执行原生组与 ACL。
+  why_not_elsewhere: 不由前端推断授权状态，不修改 smart_core 权限引擎，不增加企业所有者模型或独立权限体系。
+  blast_radius: [sc.user.role.assignment, sc.business.role.change 状态投影, res.users 角色授权汇总, 角色分配与系统用户既有视图]
+  exclusions: [企业首次授权闭环实现, 自授予权限裁决, 审批规则裁决, 持久数据库迁移, 部署]

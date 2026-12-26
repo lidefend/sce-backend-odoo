@@ -106,10 +106,14 @@ class ResUsers(models.Model):
     sc_business_role_authorization_state = fields.Selection(
         [
             ("none", "未分配"),
-            ("active", "已生效"),
+            ("draft", "未提交"),
+            ("processing", "办理中"),
             ("pending", "待审批"),
+            ("active", "已生效"),
+            ("rejected", "已驳回"),
             ("failed", "未生效"),
-            ("mixed", "部分生效"),
+            ("revoked", "已撤销"),
+            ("mixed", "多种状态"),
         ],
         string="角色授权状态",
         compute="_compute_sc_business_role_authorization",
@@ -334,7 +338,7 @@ class ResUsers(models.Model):
         assignments = Assignment.search([
             ("user_id", "=", self.id),
             ("company_id", "=", self.company_id.id),
-            ("state", "in", ["active", "draft"]),
+            ("state", "in", ["active", "draft", "revoked"]),
         ], order="id")
         if not assignments:
             return []
@@ -353,33 +357,46 @@ class ResUsers(models.Model):
                 getattr(change, "validation_status", False)
                 if change else False
             )
+            open_reviews = bool(
+                change
+                and change.review_ids.filtered(
+                    lambda review: review.status in ("waiting", "pending")
+                )
+            )
             if assignment.state == "active":
                 state = "active"
                 label = _("已生效")
+            elif assignment.state == "revoked":
+                state = "revoked"
+                label = _("已撤销")
+            elif change and validation_status == "rejected":
+                state = "rejected"
+                label = _("已驳回")
             elif change and (
                 change.state in ("failed", "cancelled")
                 or change.queue_state == "failed"
-                or validation_status == "rejected"
+                or (change.state == "done" and assignment.state != "active")
             ):
                 state = "failed"
                 label = _("未生效")
-            elif (
-                change
-                and change.state == "done"
-                and assignment.state != "active"
-            ):
-                state = "failed"
-                label = _("未生效")
-            else:
+            elif open_reviews:
                 state = "pending"
+                label = _("待审批")
+            elif change and (
+                change.queue_state in ("queued", "dispatched")
+                or validation_status == "validated"
+            ):
+                state = "processing"
+                label = _("办理中")
+            elif change and change.state == "preview":
+                state = "draft"
+                label = _("待确认")
+            else:
+                state = "draft"
                 label = (
-                    _("待审批")
-                    if change
-                    and (
-                        change.review_ids
-                        or change.queue_state in ("queued", "dispatched")
-                    )
-                    else _("待生效")
+                    _("未提交，需其他授权管理员办理")
+                    if self.env.user.id == self.id
+                    else _("未提交")
                 )
             rows.append({
                 "assignment": assignment,
@@ -397,6 +414,7 @@ class ResUsers(models.Model):
             user.sc_business_role_selection_ids = Role.browse([
                 row["role"].id
                 for row in user._sc_business_role_assignment_rows()
+                if row["assignment"].state in ("active", "draft")
             ])
 
     @api.depends("sc_group_authority_state")
@@ -416,28 +434,32 @@ class ResUsers(models.Model):
             )
 
     @api.depends("sc_group_authority_state")
+    @api.depends_context("uid")
     def _compute_sc_business_role_authorization(self):
         for user in self:
             rows = user._sc_business_role_assignment_rows()
+            self_grant_advisory = (
+                _("本人新增企业业务角色须由其他授权管理员办理。")
+                if user.id and user.id == self.env.uid
+                else False
+            )
             if not rows:
                 user.sc_business_role_authorization_state = "none"
-                user.sc_business_role_authorization_summary = _(
-                    "未分配企业角色。"
+                user.sc_business_role_authorization_summary = "\n".join(
+                    line for line in (
+                        _("未分配企业角色。"),
+                        self_grant_advisory,
+                    ) if line
                 )
                 continue
             states = {row["state"] for row in rows}
-            if states == {"active"}:
-                overall = "active"
-            elif "pending" in states and "active" not in states:
-                overall = "pending"
-            elif states == {"failed"}:
-                overall = "failed"
-            else:
-                overall = "mixed"
+            overall = next(iter(states)) if len(states) == 1 else "mixed"
             user.sc_business_role_authorization_state = overall
             user.sc_business_role_authorization_summary = "\n".join(
-                "%s：%s" % (row["role"].name, row["state_label"])
-                for row in rows
+                [
+                    "%s：%s" % (row["role"].name, row["state_label"])
+                    for row in rows
+                ] + ([self_grant_advisory] if self_grant_advisory else [])
             )
 
     def _sc_extract_business_role_vals(self, vals, *, existing_user=False):
@@ -479,7 +501,7 @@ class ResUsers(models.Model):
             current = self.env["sc.business.role"].browse([
                 row["role"].id
                 for row in user._sc_business_role_assignment_rows()
-                if row["state"] in ("active", "pending", "failed")
+                if row["assignment"].state in ("active", "draft")
             ])
             removed = current - desired
             if removed:
