@@ -352,106 +352,56 @@ class ResUsers(models.Model):
                 change_by_assignment.setdefault(assignment.id, []).append(change)
         rows = []
         for assignment in assignments:
-            history = change_by_assignment.get(assignment.id, [])
             change = Change
-            if assignment.state == "revoked":
-                for candidate in history:
-                    if candidate.operation == "revoke" and candidate.state == "done":
-                        break
-                    if (
-                        candidate.operation == "grant"
-                        and candidate.state not in ("draft", "cancelled", "done")
-                    ):
-                        change = candidate
-                        break
-            elif assignment.state == "active":
-                for candidate in history:
-                    if candidate.operation not in ("revoke", "migrate"):
-                        continue
-                    if candidate.state == "done":
-                        change = Change
-                        break
-                    if candidate.state not in ("draft", "cancelled"):
-                        change = candidate
-                        break
-            else:
-                for candidate in history:
-                    if (
-                        candidate.operation == "grant"
-                        and candidate.state not in ("draft", "cancelled", "done")
-                    ):
-                        change = candidate
-                        break
-            progress_text = (
-                change.approval_progress_text
-                if change
-                else False
-            )
-            effect_label = (
-                _("已生效")
-                if assignment.state == "active"
-                else _("已撤销")
-                if assignment.state == "revoked"
-                else _("未生效")
-            )
-            if not progress_text:
-                change = Change
-                if assignment.state == "active":
-                    state = "active"
-                    label = _("已生效")
-                elif assignment.state == "revoked":
-                    state = "revoked"
-                    label = _("已撤销")
+            state = assignment.state
+            operations = ("revoke", "migrate") if state == "active" else ("grant",)
+            for candidate in change_by_assignment.get(assignment.id, []):
+                if candidate.state == "done":
+                    break
+                if (
+                    candidate.operation not in operations
+                    or candidate.state not in ("preview", "failed")
+                    or not candidate.approval_progress_text
+                ):
+                    continue
+                if candidate.state == "failed" or candidate.queue_state == "failed":
+                    status = "failed"
+                elif candidate.validation_status == "rejected":
+                    status = "rejected"
+                elif candidate.queue_state == "queued" or candidate.validation_status == "validated":
+                    status = "processing"
                 else:
-                    state = "draft"
-                    label = (
-                        _("未提交，需其他授权管理员办理")
-                        if self.env.user.id == self.id
-                        else _("未提交")
-                    )
-            elif change.validation_status == "rejected":
-                state = "rejected"
+                    status = "pending"
+                if not change or status in ("pending", "processing"):
+                    change, state = candidate, status
+                if status in ("pending", "processing"):
+                    break
+            if change:
+                effect = {
+                    "active": _("已生效"),
+                    "revoked": _("已撤销"),
+                    "draft": _("未生效"),
+                }[assignment.state]
+                operation = {
+                    "grant": _("重新授权") if assignment.state == "revoked" else _("授权"),
+                    "revoke": _("撤销"),
+                    "migrate": _("职责更新"),
+                }[change.operation]
                 label = _(
-                    "%(effect)s；%(progress)s",
-                    effect=effect_label,
-                    progress=progress_text,
-                )
-            elif (
-                change.state == "failed"
-                or change.queue_state == "failed"
-            ):
-                state = "failed"
-                label = _(
-                    "%(effect)s；%(progress)s",
-                    effect=effect_label,
-                    progress=progress_text,
-                )
-            elif (
-                change.review_ids
-                and change.validation_status in ("waiting", "pending")
-            ):
-                state = "pending"
-                label = _(
-                    "%(effect)s；%(progress)s",
-                    effect=effect_label,
-                    progress=progress_text,
-                )
-            elif (
-                change.queue_state == "queued"
-                or (
-                    change.review_ids
-                    and change.validation_status == "validated"
-                )
-            ):
-                state = "processing"
-                label = _(
-                    "%(effect)s；%(progress)s",
-                    effect=effect_label,
-                    progress=progress_text,
+                    "%(effect)s；%(operation)s%(progress)s",
+                    effect=effect,
+                    operation=operation,
+                    progress=change.approval_progress_text,
                 )
             else:
-                state = "draft"
-                label = progress_text
+                label = {
+                    "active": _("已生效"),
+                    "revoked": _("已撤销"),
+                    "draft": (
+                        _("未提交，需其他授权管理员办理")
+                        if self.env.uid == self.id else _("未提交")
+                    ),
+                }[state]
             rows.append({
                 "assignment": assignment,
                 "role": assignment.role_id,
@@ -604,6 +554,7 @@ class ResUsers(models.Model):
             "context": {
                 **self.env.context,
                 "default_user_id": self.id,
+                "uid": self.env.uid,
                 "active_test": False,
                 "create": self.id != self.env.uid,
                 "sc_runtime_user_management": True,

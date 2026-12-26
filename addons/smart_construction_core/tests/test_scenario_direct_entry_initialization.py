@@ -3727,6 +3727,50 @@ class TestScenarioDirectInitialization(
                 "%s：未生效；授权待审批" % project_manager_role.name,
                 pending_user.sc_business_role_authorization_summary,
             )
+            preview = Change.with_env(actor_env).create({
+                "name": "New preview must not replace in-flight approval",
+                "role_id": project_manager_role.id,
+                "operation": "grant",
+                "assignment_ids": [(6, 0, pending_assignment.ids)],
+            })
+            preview.action_preview()
+            self.assertFalse(preview.approval_progress_text)
+            pending_user.invalidate_recordset()
+            pending_assignment.invalidate_recordset(["role_configuration_state"])
+            self.assertEqual(pending_assignment.role_configuration_state, "未生效；授权待审批")
+            self.assertIn("授权待审批", pending_user.sc_business_role_authorization_summary)
+
+            Assignments = actor_env["sc.user.role.assignment"]
+            mixed_role = project_member_role.with_env(actor_env)
+            first_grant = Assignments.create({
+                "role_id": mixed_role.id,
+                "user_id": ordinary.id,
+            })
+            mixed = (first_grant | role_assignment).action_activate()
+            batch = Change.browse(mixed["res_id"])
+            self.assertTrue(batch.review_ids)
+            self.assertEqual(batch.approval_progress_text, "待审批")
+            self.assertEqual(first_grant.role_configuration_state, "未生效；授权待审批")
+            self.assertEqual(role_assignment.role_configuration_state, "已撤销；重新授权待审批")
+
+            from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+            self_assignment = Assignments.sudo().create({
+                "role_id": mixed_role.id,
+                "user_id": admin.id,
+            })
+            for xmlid in ("view_user_role_assignment_form", "view_sc_user_business_role_assignment_form"):
+                view = self.env.ref("smart_construction_core." + xmlid)
+                native = view._get_combined_arch()
+                self.assertIn("本人历史记录可查看", " ".join(native.itertext()))
+                for record, visible in ((self_assignment, False), (first_grant, True)):
+                    native_record = record.with_env(actor_env).with_context(uid=admin.id)
+                    names = {
+                        row["name"]
+                        for row in ProductCapabilityContractFacts._native_buttons(
+                            view, actor=actor_env, record=native_record,
+                        )
+                    }
+                    self.assertEqual("action_activate" in names, visible, (xmlid, record.id))
             with self.env.cr.savepoint() as cross_company:
                 pending_user.write({
                     "company_id": other_company.id,

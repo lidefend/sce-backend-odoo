@@ -92,50 +92,24 @@ class BusinessRoleChange(models.Model):
         self.role_id._check_management()
         return self.role_id._workflow_action()
 
-    @api.depends(
-        'state', 'operation', 'validation_status', 'review_ids',
-        'queue_state', 'assignment_ids.state',
-    )
+    @api.depends('state', 'validation_status', 'review_ids', 'queue_state')
     def _compute_approval_progress_text(self):
+        labels = {
+            'waiting': _('待审批'),
+            'pending': _('待审批'),
+            'validated': _('审批已通过'),
+            'rejected': _('已驳回'),
+        }
         for change in self:
-            if change.operation == 'grant':
-                operation = (
-                    _('重新授权')
-                    if change.assignment_ids.filtered(lambda assignment: assignment.state == 'revoked')
-                    else _('授权')
-                )
-            elif change.operation == 'revoke':
-                operation = _('撤销')
-            else:
-                operation = _('职责更新')
-            if change.state in ('failed', 'cancelled') or change.queue_state == 'failed':
-                change.approval_progress_text = (
-                    _('%(operation)s已取消', operation=operation)
-                    if change.state == 'cancelled'
-                    else _('%(operation)s办理失败', operation=operation)
-                )
+            if change.state == 'cancelled':
+                progress = _('已取消')
+            elif change.state == 'failed' or change.queue_state == 'failed':
+                progress = _('办理失败')
             elif change.queue_state == 'queued':
-                change.approval_progress_text = _(
-                    '%(operation)s办理中',
-                    operation=operation,
-                )
-            elif change.review_ids and change.validation_status in ('waiting', 'pending'):
-                change.approval_progress_text = _(
-                    '%(operation)s待审批',
-                    operation=operation,
-                )
-            elif change.review_ids and change.validation_status == 'rejected':
-                change.approval_progress_text = _(
-                    '%(operation)s已驳回',
-                    operation=operation,
-                )
-            elif change.review_ids and change.validation_status == 'validated':
-                change.approval_progress_text = _(
-                    '%(operation)s审批已通过',
-                    operation=operation,
-                )
+                progress = _('办理中')
             else:
-                change.approval_progress_text = False
+                progress = labels.get(change.validation_status) if change.review_ids else False
+            change.approval_progress_text = progress
 
     def _compute_batch_limit(self):
         for batch in self:

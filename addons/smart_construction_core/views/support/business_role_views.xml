@@ -105,12 +105,12 @@
     <record id="view_user_role_assignment_form" model="ir.ui.view">
         <field name="name">sc.user.role.assignment.form</field><field name="model">sc.user.role.assignment</field>
         <field name="arch" type="xml"><form string="企业角色分配"><header>
-            <button name="action_activate" type="object" string="授权生效" invisible="state == 'active'" class="oe_highlight"/>
+            <button name="action_activate" type="object" string="授权生效" invisible="state == 'active' or user_id == context.get('uid')" class="oe_highlight"/>
             <button name="action_revoke" type="object" string="移除此角色职责" invisible="state != 'active'" confirm="这是一笔新的授权设置，将按企业审批配置办理，历史事实和其他授权来源保留。"/>
             <field name="state" widget="statusbar"/>
         </header><sheet>
             <div class="alert alert-info" role="status" invisible="not user_id">
-                为本人新增企业业务角色须由其他授权管理员办理。办理结果以“当前状态”为准。
+                为本人新增企业业务角色须由其他授权管理员办理。本人历史记录可查看，办理结果以“当前状态”为准。
             </div>
             <group>
             <field name="role_id" readonly="id" domain="[('state', '=', 'enabled')]" options="{'no_create': True}"/>
@@ -173,7 +173,7 @@
     </record>
     <record id="action_business_role" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业业务角色</field><field name="res_model">sc.business.role</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_tree"/></record>
     <record id="action_business_role_version" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">角色业务授权方案</field><field name="res_model">sc.business.role.version</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_version_tree"/></record>
-    <record id="action_user_role_assignment" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业角色分配</field><field name="res_model">sc.user.role.assignment</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_user_role_assignment_tree"/></record>
+    <record id="action_user_role_assignment" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业角色分配</field><field name="res_model">sc.user.role.assignment</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_user_role_assignment_tree"/><field name="context">{'uid': uid}</field></record>
     <record id="action_business_role_assignment_wizard" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">分配人员</field><field name="res_model">sc.business.role.assignment.wizard</field><field name="view_mode">form</field><field name="view_id" ref="view_business_role_assignment_wizard_form"/><field name="target">new</field></record>
     <record id="action_business_role_event" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业角色授权记录</field><field name="res_model">sc.business.role.event</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_event_tree"/></record>
     <menuitem id="menu_business_role" name="企业业务角色" parent="menu_sc_business_config_center" action="action_business_role" sequence="45" groups="smart_construction_core.group_sc_cap_business_config_admin"/>

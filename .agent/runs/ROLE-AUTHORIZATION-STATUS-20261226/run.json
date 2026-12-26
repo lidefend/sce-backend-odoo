@@ -12,12 +12,7 @@
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
     "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
-    "scripts/dev/changed_odoo_tests.py",
-    "scripts/dev/local_test_runner.py",
-    "scripts/dev/run_changed_odoo_tests.py",
-    "scripts/verify/test_changed_odoo_tests.py",
-    "scripts/verify/test_local_test_runner.py",
-    "scripts/verify/test_run_changed_odoo_tests.py"
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py"
   ],
   "environment": {
     "kind": "offline",
@@ -49,18 +44,6 @@
   },
   "status": "verification_pending",
   "checks": {
-    "changed_test_runner": {
-      "kind": "offline",
-      "target": "verify.changed.odoo.tests.unit",
-      "inputs": [
-        "scripts/dev/changed_odoo_tests.py",
-        "scripts/dev/local_test_runner.py",
-        "scripts/dev/run_changed_odoo_tests.py",
-        "scripts/verify/test_changed_odoo_tests.py",
-        "scripts/verify/test_local_test_runner.py",
-        "scripts/verify/test_run_changed_odoo_tests.py"
-      ]
-    },
     "product_fact_closure": {
       "kind": "runtime",
       "target": "verify.product.fact_closure.orm",
@@ -74,49 +57,55 @@
         "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
         "scripts/ci/product_fact_closure_evidence.py",
         "scripts/dev/local_test_runner.py",
-        "make/ci.mk"
+        "make/ci.mk",
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py"
       ]
     }
   },
-  "next_exact_step": "完成定向测试及安装态事实对账，发布替代 PR，复核精确 HEAD 的四项必需远端 CI。",
+  "next_exact_step": "运行唯一安装态对账与受影响入口浏览器验证，更新 PR #1373，等待新 HEAD 终审。",
   "id": "ROLE-AUTHORIZATION-STATUS-20261226",
   "branch": "fix/role-authorization-status-closure-20261226",
   "goal": ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
   "record": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
   "native_reuse": {
-    "candidate_digest": "db6a42c58eacb9897ab7ab78c571fdeaabbee223a5303c583d6ec3905a7bbe9b",
+    "candidate_digest": "d395dfee0668371f441fe7d150f43b8bd06fc083f39a89053dc5c14a57d0c514",
     "decision": "Minimal extension of the existing enterprise-role assignment and role-change workflow; no new model, field, method, route, handler, or approval rule.",
     "upstream": "Odoo native res.users relationship domains, native form/list/statusbar declarations, and the repository's existing sc.business.role.change tier-validation lifecycle.",
     "gap": "The stored assignment lifecycle alone cannot express both current authorization effect and an in-flight grant/revoke/regrant operation, and ordinary native create views can still offer the current user even though the existing planning guard forbids self-grant.",
-    "extension": "Reuse the existing assignment, change, review and queue facts. Project assignment progress in its owning company, retain the system-user summary in the primary company, and use native view labels, help and user selection domains. The ordinary create and submit paths reuse the existing self-grant restriction.",
+    "extension": "Reuse assignment state and shared change/queue/review facts, ignoring unsubmitted previews. The two established view actions supply the native acting user in context for button presentation. Existing assignment creation and submission guards retain authority.",
     "verification": "Affected registered iteration checks, the current-head unique product-fact ORM entry, and exact-head required remote CI."
   },
   "blockers": [],
   "verification_observations": {
     "product_fact_closure": {
-      "status": "not_run",
-      "reason": "已修正视图 UID 和计算字段 readonly 声明，待新候选验证。",
-      "previous_failure_log": ".runtime/test-baseline/1798268971388583398/odoo.log",
-      "selector": "/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
+      "status": "passed",
+      "previous_verified_head": "8437e5009e9f54421906e813849b0a78bd0b0780",
+      "selector": "/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "reason": "复审整改源码作用域的安装态验证通过；发布候选仍走定向预检和精确远端 CI。",
+      "head": "e1a831573f90c4ff6505cb618fd221057210dce5",
+      "test_count": 1,
+      "working_tree": true,
+      "log": ".runtime/test-baseline/1798270579562002972/odoo.log"
     },
     "remote_integration": {
       "status": "not_run",
-      "reason": "旧 PR #1372 的检查属于不同提交。"
-    },
-    "changed_test_runner": {
-      "status": "passed",
-      "target": "verify.changed.odoo.tests.unit",
-      "test_count": 66,
-      "coverage": "直接/间接测试夹具变化退回受影响类；普通方法变化保持方法级选取。"
+      "previous_verified_head": "8437e5009e9f54421906e813849b0a78bd0b0780",
+      "reason": "同一 PR 需更新后重新验证四项检查，等待独立终审。"
     },
     "freeze_preparation": {
       "status": "blocked",
       "reason": "完整冻结入口的 G1 接受测试工具矩阵摘要在基线已过期。普通 PR 采用既有精准验证和内容绑定生成证据入口。"
+    },
+    "browser": {
+      "status": "not_run",
+      "reason": "既有受管验收后端容器未启动。需绑定精确候选启动独立验收环境。"
     }
   },
   "handoff": {
     "prior_pr": 1372,
     "prior_pr_head": "aa0099bf5617f5d0e7bc5ef2a5cb0b4afd716981",
-    "reason": "旧远端提交与本地修复历史分叉，且历史整改守卫阻断其新增字段及方法。当前 PR 将从本地合规历史接续。"
+    "reason": "旧远端提交与本地修复历史分叉，且历史整改守卫阻断其新增字段及方法。当前 PR 将从本地合规历史接续。",
+    "current_pr": 1373,
+    "independent_review": "REQUEST_CHANGES on 8437e5009 for R2-01 through R2-04."
   }
 }
