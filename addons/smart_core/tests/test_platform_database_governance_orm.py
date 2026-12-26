@@ -352,6 +352,52 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         )
 
     def test_customer_opening_receipt_gates_activation(self):
+        historical_db = "sc_db_gov_historical_opening"
+        legacy = self._declared_namespace(
+            historical_db, "ns_941f22fab234",
+            data_purpose="customer", environment_role="customer_production",
+        )
+        self.Registry._apply_operation(historical_db, "provision")
+        legacy_target = {"database": historical_db, "tenant_key": legacy.tenant_key, "duty_key": legacy.duty_key}
+        legacy_proof = {"company_id": 2, "registration_id": 1, "admin_id": 2}
+        self.env.cr.execute(
+            "UPDATE sc_platform_namespace SET business_opened_at = NOW(), business_opening_proof = %s WHERE id = %s",
+            (json.dumps(legacy_proof), legacy.id),
+        )
+        legacy.invalidate_recordset()
+        snapshot = legacy._read_legacy_reconciliation(**legacy_target)
+        self.assertEqual(snapshot["binding"], {})
+        witness = {
+            "namespace_id": snapshot["namespace_id"], "historical_receipt_sha256": snapshot["historical_receipt_sha256"],
+            "database_uuid": "00000000-0000-4000-8000-000000000009", "database_oid": "12345",
+            "company_id": 1, "registration_id": 1, "admin_id": 2, "declaration_sha256": "9" * 64,
+        }
+        reconcile = {**legacy_target, "operation": "reconcile", "previous_generation": None, "evidence_ref": "historical-orm"}
+        for invalid in (None, dict(witness, historical_receipt_sha256="0" * 64),
+                        dict(witness, namespace_id="ns_000000000999")):
+            with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+                legacy._begin_database_instance(**reconcile, reconciliation=invalid)
+        self.assertEqual(legacy._read_legacy_reconciliation(**legacy_target)["binding"], {})
+        enrolled = legacy._begin_database_instance(**reconcile, reconciliation=witness)
+        self.assertEqual(legacy._begin_database_instance(**reconcile, reconciliation=witness), enrolled)
+        with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+            legacy._begin_database_instance(**reconcile, reconciliation=dict(witness, company_id=3))
+        with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+            legacy._bind_database_instance(
+                **legacy_target, instance_generation=enrolled["generation"],
+                database_uuid="00000000-0000-4000-8000-000000000010",
+            )
+        enrolled = legacy._bind_database_instance(
+            **legacy_target, instance_generation=enrolled["generation"], database_uuid=witness["database_uuid"],
+        )
+        self.assertEqual(legacy._begin_database_instance(**reconcile, reconciliation=witness), enrolled)
+        self.assertEqual(legacy.business_opening_proof, legacy_proof)
+        legacy_audits = legacy._registration().operation_ids.filtered(lambda row: row.operation == "instance_begin")
+        self.assertEqual(len(legacy_audits), 1)
+        self.assertEqual(legacy_audits.result["instance_evidence"]["previous_opening"], legacy_proof)
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            legacy._assert_business_opening_before_activation(legacy._registration())
+
         db_name = "sc_db_gov_opening"
         namespace = self._declared_namespace(
             db_name,

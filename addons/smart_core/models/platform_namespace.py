@@ -8,6 +8,8 @@ The registry never infers a namespace from whichever database a request reached.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import secrets
 from uuid import UUID, uuid4
@@ -51,6 +53,11 @@ OPENING_RECEIPT_FIELDS = {
     "first_authorization_instance_generation",
 }
 RESTORE_RECEIPT_FIELDS = {"restore_evidence_ref", "effective_role_version_id"}
+LEGACY_RECONCILIATION_IDS = ("company_id", "registration_id", "admin_id")
+LEGACY_RECONCILIATION_FIELDS = {
+    *LEGACY_RECONCILIATION_IDS, "database_uuid", "database_oid", "namespace_id", "historical_receipt_sha256",
+    "declaration_sha256",
+}
 
 
 LIFECYCLE_STATES = (
@@ -420,6 +427,29 @@ class ScPlatformNamespace(models.Model):
             raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_PREDECESSOR_REQUIRED")
         return {"binding": binding, "previous_opening": previous}
 
+    def _legacy_opening_receipt_digest(self):
+        self.ensure_one()
+        proof = self.sudo().business_opening_proof or {}
+        if (
+            not self.business_opened_at or self._is_formal_opening_receipt(proof)
+            or any(type(proof.get(key)) is not int or proof[key] <= 0 for key in LEGACY_RECONCILIATION_IDS)
+        ):
+            raise ValidationError("PLATFORM_LEGACY_OPENING_RECEIPT_REQUIRED")
+        canonical = json.dumps(proof, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    @api.model
+    def _read_legacy_reconciliation(self, *, database, tenant_key, duty_key):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key,
+        )
+        namespace._assert_business_opening_registration()
+        return {
+            "namespace_id": namespace.namespace_id,
+            "historical_receipt_sha256": namespace._legacy_opening_receipt_digest(),
+            "binding": namespace._registration().sudo().instance_binding or {},
+        }
+
     def _assert_unused_database_instance_reference(self, registration, evidence_ref):
         if registration.sudo().operation_ids.filtered(
             lambda row: row.operation == "instance_begin"
@@ -429,7 +459,7 @@ class ScPlatformNamespace(models.Model):
 
     @api.model
     def _begin_database_instance(self, *, database, tenant_key, duty_key=None,
-                                 operation, evidence_ref, previous_generation, reset_source=None):
+                                 operation, evidence_ref, previous_generation, reset_source=None, reconciliation=None):
         namespace = self._business_opening_execution_target(
             database=database, tenant_key=tenant_key, duty_key=duty_key,
         )
@@ -443,7 +473,28 @@ class ScPlatformNamespace(models.Model):
         ) or not evidence_ref.strip() or len(evidence_ref) > 250:
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_EVIDENCE_REQUIRED")
         current = registration.sudo().instance_binding or {}
+        if operation == "reconcile":
+            namespace._assert_business_opening_registration()
+            if (
+                not isinstance(reconciliation, dict) or set(reconciliation) != LEGACY_RECONCILIATION_FIELDS
+                or reconciliation["namespace_id"] != namespace.namespace_id
+                or reconciliation["historical_receipt_sha256"] != namespace._legacy_opening_receipt_digest()
+                or not re.fullmatch(r"[0-9a-f]{64}", str(reconciliation["declaration_sha256"]))
+                or not re.fullmatch(r"[1-9][0-9]*", str(reconciliation["database_oid"]))
+                or any(type(reconciliation[key]) is not int or reconciliation[key] <= 0
+                       for key in LEGACY_RECONCILIATION_IDS)
+            ):
+                raise ValidationError("PLATFORM_LEGACY_RECONCILIATION_WITNESS_MISMATCH")
+            try:
+                if str(UUID(reconciliation["database_uuid"])) != reconciliation["database_uuid"]:
+                    raise ValueError()
+            except (ValueError, TypeError, AttributeError) as error:
+                raise ValidationError("PLATFORM_DATABASE_INSTANCE_UUID_REQUIRED") from error
+        elif reconciliation is not None:
+            raise ValidationError("PLATFORM_LEGACY_RECONCILIATION_WITNESS_MISMATCH")
         if current.get("operation") == operation and current.get("evidence_ref") == evidence_ref:
+            if current.get("reconciliation") != reconciliation:
+                raise ValidationError("PLATFORM_LEGACY_RECONCILIATION_WITNESS_MISMATCH")
             if current.get("previous_generation") != previous_generation:
                 raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
             if (current.get("reset_source") or None) != reset_source:
@@ -473,6 +524,8 @@ class ScPlatformNamespace(models.Model):
         }
         if reset_source:
             binding["reset_source"] = reset_source
+        if reconciliation:
+            binding["reconciliation"] = reconciliation
         previous_opening = namespace.sudo().business_opening_proof or {}
         if previous_opening.get("instance_generation") != current.get("generation"):
             previous_opening = {}
@@ -501,6 +554,10 @@ class ScPlatformNamespace(models.Model):
         binding = registration.sudo().instance_binding or {}
         if not instance_generation or instance_generation != binding.get("generation"):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
+        if binding.get("operation") == "reconcile" and database_uuid != (
+            binding.get("reconciliation") or {}
+        ).get("database_uuid"):
+            raise ValidationError("PLATFORM_LEGACY_RECONCILIATION_WITNESS_MISMATCH")
         if binding.get("database_uuid"):
             if database_uuid != binding["database_uuid"]:
                 raise ValidationError("PLATFORM_DATABASE_INSTANCE_UUID_MISMATCH")

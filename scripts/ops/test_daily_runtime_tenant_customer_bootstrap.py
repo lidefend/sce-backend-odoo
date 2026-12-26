@@ -458,6 +458,85 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             return mock.Mock(returncode=0, stdout="\n".join([selected["database"], sha, "2.0.0-rc.16"]))
         return observed_version
 
+    def test_legacy_reconciliation_requires_signed_identity_and_preserves_history(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        sha = "f" * 40
+        observed_version = self.dispatch_fixture(configured, sha)
+
+        def revision_readback(host, command):
+            result = observed_version(host, command)
+            return mock.Mock(returncode=0, stdout="\n".join(result.stdout.splitlines()[:2]))
+
+        issued = datetime.utcnow() - timedelta(minutes=1)
+        signed = {
+            "schema_version": "tenant_legacy_reconciliation.v1",
+            "tenant_key": duty["tenant_key"], "namespace_id": "ns_0123456789ab",
+            "database_uuid": "00000000-0000-4000-8000-000000000001", "database_oid": "12345",
+            "company_id": 1, "registration_id": 2, "admin_id": 3, "admin_login": "owner",
+            "historical_receipt_sha256": "a" * 64, "evidence_ref": "isolated-legacy-review",
+            "issued_at_utc": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "valid_until_utc": (issued + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        witnessed = {"namespace_id": signed["namespace_id"],
+                     "historical_receipt_sha256": signed["historical_receipt_sha256"], "binding": {}}
+        witness = {key: signed[key] for key in (
+            "namespace_id", "database_uuid", "database_oid", "historical_receipt_sha256",
+            "company_id", "registration_id", "admin_id",
+        )}
+        witness["declaration_sha256"] = hashlib.sha256(bootstrap.canonical_manifest(signed)).hexdigest()
+        pending = {"operation": "reconcile", "evidence_ref": signed["evidence_ref"], "generation": "generation",
+                   "reconciliation": witness}
+        bound = {**pending, "database_uuid": signed["database_uuid"]}
+        with tempfile.TemporaryDirectory() as directory:
+            doc, signature, public_key = self.write_manifest(directory, signed)
+            inputs = dict(
+                ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
+                manifest_path=doc, signature_path=signature, public_key_path=public_key, expected_sha=sha,
+                opening_declaration=configured,
+            )
+            with (
+                mock.patch.object(bootstrap, "_ssh", side_effect=revision_readback),
+                mock.patch.object(bootstrap, "opening_control") as control,
+                mock.patch.object(bootstrap, "observe_legacy_customer") as customer,
+                mock.patch.dict(os.environ, {bootstrap.LEGACY_CONFIRM_ENV: bootstrap.LEGACY_CONFIRM_VALUE}),
+            ):
+                control.return_value = witnessed
+                customer.return_value = None
+                self.assertFalse(bootstrap.execute(**inputs, operation="reconcile-legacy-plan")["writes"])
+                self.assertEqual([entry.args[3] for entry in control.call_args_list], ["legacy_reconciliation"])
+                control.reset_mock()
+                control.return_value = dict(witnessed, historical_receipt_sha256="b" * 64)
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "historical proof"):
+                    bootstrap.execute(**inputs, operation="reconcile-legacy")
+                self.assertEqual([entry.args[3] for entry in control.call_args_list], ["legacy_reconciliation"])
+                control.reset_mock()
+                control.side_effect = [witnessed, pending, bound]
+                customer.side_effect = [None, pending["generation"]]
+                report = bootstrap.execute(**inputs, operation="reconcile-legacy")
+                self.assertTrue(report["writes"])
+                self.assertEqual(report["instance_binding"], bound)
+                self.assertEqual([entry.args[3] for entry in control.call_args_list],
+                                 ["legacy_reconciliation", "instance_begin", "instance_bind"])
+                self.assertEqual(control.call_args_list[1].kwargs["reconciliation"], witness)
+                control.reset_mock()
+                control.side_effect = [dict(witnessed, binding=pending), pending, bound]
+                customer.side_effect = [pending["generation"], pending["generation"]]
+                self.assertTrue(bootstrap.execute(**inputs, operation="reconcile-legacy")["writes"])
+                control.reset_mock()
+                customer.reset_mock()
+                control.side_effect = [dict(witnessed, binding=bound)]
+                customer.side_effect = [pending["generation"]]
+                self.assertFalse(bootstrap.execute(**inputs, operation="reconcile-legacy")["writes"])
+                self.assertEqual([entry.args[3] for entry in control.call_args_list], ["legacy_reconciliation"])
+                self.assertEqual(customer.call_count, 1)
+                self.assertNotIn("generation", customer.call_args.kwargs)
+                control.reset_mock()
+                doc.write_text(json.dumps(dict(signed, company_id=4)))
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "signature"):
+                    bootstrap.execute(**inputs, operation="reconcile-legacy")
+                control.assert_not_called()
+
     def test_dispatch_initial_opening_applies_after_pending_readback(self):
         configured = declaration()
         duty_names = [configured["duties"][0]["duty"]]

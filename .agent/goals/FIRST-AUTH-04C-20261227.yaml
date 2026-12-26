@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: FIRST-AUTH-04C-20261227
+  status: active
+  title: Reconcile legacy tenant instance evidence and govern the historical role supplement
+  formal_product_layer: P0 instance identity and P1 role authorization with P4 governed orchestration
+  layer_target: Legacy instance evidence registration before independent role authorization
+  module: [smart_core, smart_construction_core]
+  standard_vs_user_specific: Reusable governed mechanics, with the tenant selected only by its reviewed declaration.
+  objective: Preserve the historic opening receipt and append current instance evidence. Authorize the existing draft only through independently verified authority and the native role approval chain.
+  why_here: The existing platform database registration and audit own instance identity. The existing enterprise role model owns approval, execution, and revocation.
+  acceptance:
+    - A verified legacy instance can bind once with no role writes and an unchanged historical receipt.
+    - Wrong tenant, database UUID, namespace, historical proof or company is rejected before instance mutation.
+    - A retry resumes the same operation and completed retries do only readback.
+    - A role supplement uses an independent principal, the existing draft, and the exact published version.
+  exclusions:
+    - Replaying standard opening or replacing the historical proof
+    - Widening ordinary self-grant or granting permanent service administrator privileges
+    - Unrelated production data, records, permissions, and routes
+  rollback: Stop at a mismatch and retain the signed evidence and audit. Persistent application requires an independently recorded recovery point.

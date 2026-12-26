@@ -14,7 +14,9 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +30,9 @@ from scripts.ops import daily_runtime_duty_payload as duty_runtime
 MARKER = "DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP="
 CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP"
 CONFIRM_VALUE = "CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT"
+LEGACY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_LEGACY_RECONCILIATION"
+LEGACY_CONFIRM_VALUE = "BIND_VERIFIED_LEGACY_CUSTOMER_INSTANCE"
+LEGACY_OPERATIONS = ("reconcile-legacy-plan", "reconcile-legacy")
 RESET_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET"
 RESET_CONFIRM_VALUE = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP"
 RESET_SKIP_RECOVERY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY"
@@ -1160,6 +1165,153 @@ def _run_tenant_opening(ssh_host, duty, contract, script, *, timeout=None):
     return payload
 
 
+def load_legacy_reconciliation(path: Path) -> dict:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise BootstrapError("legacy reconciliation declaration is unreadable") from error
+    if not isinstance(payload, dict) or set(payload) != {
+        "schema_version", "tenant_key", "namespace_id", "database_uuid", "database_oid",
+        "company_id", "registration_id", "admin_id", "admin_login",
+        "historical_receipt_sha256", "evidence_ref", "issued_at_utc", "valid_until_utc",
+    } or payload["schema_version"] != "tenant_legacy_reconciliation.v1":
+        raise BootstrapError("legacy reconciliation declaration has an invalid field set")
+    for name, pattern in (
+        ("tenant_key", TENANT_KEY), ("namespace_id", re.compile(r"ns_[0-9a-f]{12}")),
+        ("admin_login", LOGIN), ("historical_receipt_sha256", SHA256),
+        ("database_oid", re.compile(r"[1-9][0-9]*")),
+    ):
+        if not isinstance(payload[name], str) or not pattern.fullmatch(payload[name]):
+            raise BootstrapError("legacy reconciliation declaration has an invalid " + name)
+    if any(type(payload[key]) is not int or payload[key] <= 0
+           for key in ("company_id", "registration_id", "admin_id")):
+        raise BootstrapError("legacy reconciliation declaration has an invalid customer identity")
+    if not isinstance(payload["evidence_ref"], str) or not 0 < len(payload["evidence_ref"].strip()) <= 250:
+        raise BootstrapError("legacy reconciliation declaration requires an evidence reference")
+    try:
+        if str(UUID(payload["database_uuid"])) != payload["database_uuid"]:
+            raise ValueError()
+        issued = datetime.strptime(payload["issued_at_utc"], "%Y-%m-%dT%H:%M:%SZ")
+        expires = datetime.strptime(payload["valid_until_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, TypeError, AttributeError) as error:
+        raise BootstrapError("legacy reconciliation declaration has an invalid UUID or validity window") from error
+    if not issued <= datetime.utcnow() < expires or expires - issued > timedelta(hours=72):
+        raise BootstrapError("legacy reconciliation declaration is outside the authorized window")
+    return payload
+
+
+def observe_legacy_customer(host, duty, signed, *, generation=None):
+    script = r'''
+import json
+from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+scope = __SCOPE__
+database = __DATABASE__
+generation = __GENERATION__
+if not generation:
+    env.cr.rollback()
+    env.cr.execute("SET TRANSACTION READ ONLY")
+if env.cr.dbname != database or provisioning.environment_role(env) != "customer_production":
+    raise RuntimeError("legacy reconciliation target mismatch")
+if generation:
+    provisioning.lock_customer_opening(env)
+params = env["ir.config_parameter"].sudo()
+instance_generation = params.get_param(provisioning.OPENING_INSTANCE_PARAM) or None
+env.cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+database_oid = str(env.cr.fetchone()[0])
+registration = env["sc.tenant.company.registration"].sudo().search([
+    ("tenant_key", "=", scope["tenant_key"]), ("data_purpose", "=", "customer"), ("active", "=", True),
+]).ensure_one()
+admin = env["res.users"].sudo().browse(scope["admin_id"]).exists().ensure_one()
+if (
+    params.get_param("sc.tenant.bound_tenant_key") != scope["tenant_key"]
+    or params.get_param("database.uuid") != scope["database_uuid"]
+    or database_oid != scope["database_oid"]
+    or registration.id != scope["registration_id"]
+    or registration.company_id.id != scope["company_id"]
+    or registration.company_id.is_platform_bootstrap_company
+    or not admin.active or admin.share or admin.login != scope["admin_login"]
+    or admin.company_id != registration.company_id
+):
+    raise RuntimeError("legacy reconciliation customer facts mismatch")
+if generation:
+    if instance_generation not in (None, generation):
+        raise RuntimeError("legacy reconciliation customer generation mismatch")
+    provisioning.project_opening_instance(
+        env, tenant_key=scope["tenant_key"], database_uuid=scope["database_uuid"],
+        generation=generation, expected_generation=None,
+    )
+    env.cr.commit()
+    instance_generation = generation
+print(__MARKER__ + json.dumps({"instance_generation": instance_generation}))
+'''.replace("__SCOPE__", repr(signed)).replace("__DATABASE__", repr(duty["database"])).replace(
+        "__GENERATION__", repr(generation)
+    ).replace("__MARKER__", repr(MARKER))
+    result = _run_tenant_opening(host, duty, {"maintenance_capability": ""}, script, timeout=90)
+    if not isinstance(result, dict) or set(result) != {"instance_generation"}:
+        raise BootstrapError("legacy reconciliation customer returned no identity observation")
+    return result["instance_generation"]
+
+
+def reconcile_legacy_instance(host, declaration, duty, signed, *, plan, expected_sha):
+    if signed["tenant_key"] != duty["tenant_key"]:
+        raise BootstrapError("legacy reconciliation declaration belongs to another tenant")
+    if not FULL_SHA.fullmatch(expected_sha or ""):
+        raise BootstrapError("legacy reconciliation requires the exact deployed revision")
+    controls = [row for row in declaration["duties"] if row.get("duty") == "platform_control"]
+    if len(controls) != 1:
+        raise BootstrapError("platform control duty is not uniquely declared")
+    for target in (*controls, duty):
+        project = str((target.get("cluster") or {}).get("compose_project") or "")
+        if not COMPOSE_PROJECT.fullmatch(project):
+            raise BootstrapError("legacy reconciliation has an invalid application container")
+        observed = _ssh(host, shlex.join(["docker", "exec", project + "-odoo-1", "printenv", "DB_NAME", "SC_SOURCE_REVISION"]))
+        if observed.returncode or observed.stdout.splitlines() != [target["database"], expected_sha]:
+            raise BootstrapError("legacy reconciliation deployed revision or database mismatch")
+    scope = opening_control(host, declaration, duty, "legacy_reconciliation")
+    if any(scope.get(key) != signed[key] for key in ("namespace_id", "historical_receipt_sha256")):
+        raise BootstrapError("legacy reconciliation historical proof or namespace mismatch")
+    witness = {key: signed[key] for key in (
+        "namespace_id", "historical_receipt_sha256", "database_uuid", "database_oid",
+        "company_id", "admin_id", "registration_id",
+    )}
+    witness["declaration_sha256"] = hashlib.sha256(canonical_manifest(signed)).hexdigest()
+    binding = scope["binding"]
+    if binding and (
+        binding.get("operation") != "reconcile" or binding.get("evidence_ref") != signed["evidence_ref"]
+        or binding.get("reconciliation") != witness
+    ):
+        raise BootstrapError("legacy reconciliation conflicts with the current platform instance")
+    generation = observe_legacy_customer(host, duty, signed)
+    reserved_generation = binding.get("generation")
+    if generation not in (None, reserved_generation) or (
+        binding.get("database_uuid")
+        and (generation != reserved_generation or binding["database_uuid"] != signed["database_uuid"])
+    ):
+        raise BootstrapError("legacy reconciliation does not match the customer instance projection")
+    writes = False
+    if not plan and not binding.get("database_uuid"):
+        reserved = opening_control(
+            host, declaration, duty, "instance_begin", operation="reconcile",
+            evidence_ref=signed["evidence_ref"], previous_generation=None, reconciliation=witness,
+        )
+        generation = reserved["generation"]
+        if observe_legacy_customer(host, duty, signed, generation=generation) != generation:
+            raise BootstrapError("legacy reconciliation projection could not be confirmed")
+        binding = opening_control(
+            host, declaration, duty, "instance_bind", instance_generation=generation,
+            database_uuid=signed["database_uuid"],
+        )
+        if binding.get("database_uuid") != signed["database_uuid"] or binding.get("generation") != generation:
+            raise BootstrapError("legacy reconciliation platform binding could not be confirmed")
+        writes = True
+    return {
+        "status": "PASS", "operation": "reconcile-legacy-plan" if plan else "reconcile-legacy",
+        "writes": writes, "database": duty["database"], "tenant_key": duty["tenant_key"],
+        "namespace_id": scope["namespace_id"], "instance_binding": binding, "customer_generation": generation,
+        "evidence_ref": signed["evidence_ref"], "witness": witness,
+    }
+
+
 def execute(
     *,
     ssh_host: str,
@@ -1181,6 +1333,21 @@ def execute(
     reconcile_instance_evidence: str = "",
     previous_instance_generation: str = "",
 ) -> dict:
+    if operation in LEGACY_OPERATIONS:
+        if any((opening_claim, publish_platform_proof, reconcile_instance_evidence, previous_instance_generation,
+                existing_admin_password, entry_path, skip_recovery_point, reset_reason)):
+            raise BootstrapError("legacy reconciliation is limited to binding reviewed instance identity")
+        if operation == "reconcile-legacy" and os.environ.get(LEGACY_CONFIRM_ENV) != LEGACY_CONFIRM_VALUE:
+            raise BootstrapError("%s must equal %s" % (LEGACY_CONFIRM_ENV, LEGACY_CONFIRM_VALUE))
+        signed = load_legacy_reconciliation(manifest_path)
+        verify_signature(signed, signature_path, public_key_path)
+        declaration = opening_declaration or duty_identity.load_declaration(
+            declaration_path, instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+        )
+        duty = resolve_duty(declaration, duty_name)
+        return reconcile_legacy_instance(
+            ssh_host, declaration, duty, signed, plan=operation.endswith("-plan"), expected_sha=expected_sha,
+        )
     if reconcile_instance_evidence and operation != "reserve-restore" and (
         operation != "readback" or opening_claim or not publish_platform_proof
     ):
@@ -1464,6 +1631,7 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         "receipt": "_record_business_opening",
         "instance_read": "_read_database_instance",
         "restore_read": "_read_opening_restore",
+        "legacy_reconciliation": "_read_legacy_reconciliation",
         "instance_begin": "_begin_database_instance",
         "instance_bind": "_bind_database_instance",
     }[command_name]
@@ -1762,7 +1930,7 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore"), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore", *LEGACY_OPERATIONS), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--publish-platform-proof", action="store_true")
     parser.add_argument("--reconcile-instance-evidence", default="",
@@ -1819,6 +1987,8 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
+        if options.operation in LEGACY_OPERATIONS and batch_mode:
+            raise BootstrapError("legacy reconciliation requires one explicit tenant")
         if options.operation == "reserve-restore":
             if batch_mode or not options.reconcile_instance_evidence or not options.previous_instance_generation:
                 raise BootstrapError("reserve one restore with an evidence reference and the prior generation")
