@@ -93,6 +93,13 @@ class TestPlatformDatabaseGovernance(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        # A cloned installation template can already reserve the control duty.
+        control_namespace = self.env["sc.platform.namespace"].sudo().search([
+            ("duty_key", "=", "platform_control"),
+            ("audience", "=", "platform-admin"),
+        ], limit=1)
+        if control_namespace:
+            control_namespace.database_name = self.env.cr.dbname
         configure_test_entry_namespace(
             self.env,
             alias="platform",
