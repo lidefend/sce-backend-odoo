@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -31,7 +32,11 @@ RESET_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET"
 RESET_CONFIRM_VALUE = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP"
 RESET_SKIP_RECOVERY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY"
 RESET_SKIP_RECOVERY_CONFIRM_VALUE = "RESET_SYNTHETIC_CUSTOMER_TENANT_WITHOUT_RECOVERY_POINT"
-SCHEMA_VERSION = "tenant_customer_bootstrap.v1"
+SCHEMA_VERSION = "tenant_customer_bootstrap.v2"
+SCHEMA_VERSION_V1 = "tenant_customer_bootstrap.v1"
+SUPPORTED_SCHEMA_VERSIONS = (SCHEMA_VERSION_V1, SCHEMA_VERSION)
+FIRST_AUTHORIZATION_ROLE_CODE = "business_config_admin"
+FIRST_AUTHORIZATION_POLICY = ROOT / "addons/smart_core/security/first_authorization.py"
 TENANT_KEY = re.compile(r"^[a-z][a-z0-9_]{2,62}$")
 LOGIN = re.compile(r"^[A-Za-z0-9_.@+-]{1,128}$")
 XMLID = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
@@ -59,6 +64,20 @@ class BatchBootstrapError(BootstrapError):
         self.report = report
 
 
+def first_authorization_policy():
+    if not FIRST_AUTHORIZATION_POLICY.is_file():
+        raise BootstrapError("first-authorization policy is unavailable")
+    spec = importlib.util.spec_from_file_location(
+        "customer_bootstrap_first_authorization_policy",
+        FIRST_AUTHORIZATION_POLICY,
+    )
+    if spec is None or spec.loader is None:
+        raise BootstrapError("first-authorization policy cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def write_report(path: Path, report: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     staged = path.with_name(path.name + ".incomplete")
@@ -82,7 +101,7 @@ def load_manifest(path: Path) -> dict:
         raise BootstrapError("bootstrap manifest is unreadable") from exc
     if not isinstance(payload, dict):
         raise BootstrapError("bootstrap manifest must be an object")
-    expected = {
+    common = {
         "schema_version",
         "tenant_key",
         "source_module",
@@ -92,9 +111,13 @@ def load_manifest(path: Path) -> dict:
         "password_sha256",
         "protected_models",
     }
+    schema_version = payload.get("schema_version")
+    expected = set(common)
+    if schema_version == SCHEMA_VERSION:
+        expected.add("first_authorization")
     if set(payload) != expected:
         raise BootstrapError("bootstrap manifest has an invalid field set")
-    if payload.get("schema_version") != SCHEMA_VERSION:
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise BootstrapError("bootstrap manifest schema is invalid")
     if not TENANT_KEY.fullmatch(_text(payload.get("tenant_key"), "tenant_key")):
         raise BootstrapError("tenant_key is invalid")
@@ -113,20 +136,20 @@ def load_manifest(path: Path) -> dict:
         raise BootstrapError("company declaration is invalid")
     _text(company.get("name"), "company.name")
     admin = payload.get("admin")
-    if not isinstance(admin, dict) or set(admin) != {
-        "login",
-        "name",
-        "email",
-        "group_xmlids",
-        "forbidden_group_xmlids",
-    }:
+    admin_expected = {"login", "name", "email", "forbidden_group_xmlids"}
+    if schema_version == SCHEMA_VERSION_V1:
+        admin_expected.add("group_xmlids")
+    if not isinstance(admin, dict) or set(admin) != admin_expected:
         raise BootstrapError("admin declaration is invalid")
     if not LOGIN.fullmatch(_text(admin.get("login"), "admin.login")):
         raise BootstrapError("admin.login is invalid")
     _text(admin.get("name"), "admin.name")
     if not EMAIL.fullmatch(_text(admin.get("email"), "admin.email")):
         raise BootstrapError("admin.email is invalid")
-    for key in ("group_xmlids", "forbidden_group_xmlids"):
+    list_fields = ["forbidden_group_xmlids"]
+    if schema_version == SCHEMA_VERSION_V1:
+        list_fields.append("group_xmlids")
+    for key in list_fields:
         values = admin.get(key)
         if (
             not isinstance(values, list)
@@ -135,6 +158,16 @@ def load_manifest(path: Path) -> dict:
             or len(values) != len(set(values))
         ):
             raise BootstrapError("%s is invalid" % key)
+    if schema_version == SCHEMA_VERSION:
+        try:
+            authorization = first_authorization_policy().validate_declaration(
+                payload.get("first_authorization"),
+                check_window=False,
+            )
+        except ValueError as exc:
+            raise BootstrapError("first_authorization declaration is invalid: %s" % exc) from exc
+        if authorization["role_code"] != FIRST_AUTHORIZATION_ROLE_CODE:
+            raise BootstrapError("first_authorization role must be business_config_admin")
     models = payload.get("protected_models")
     if (
         not isinstance(models, list)
@@ -376,7 +409,8 @@ def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
     if not SHA256.fullmatch(capability or ""):
         raise BootstrapError("maintenance capability must be 64 lowercase hex")
     password = verified_bootstrap_password(manifest, env_values)
-    return {
+    contract = {
+        "manifest_schema_version": manifest["schema_version"],
         "tenant_key": manifest["tenant_key"],
         "source_module": manifest["source_module"],
         "source_external_key": manifest["source_external_key"],
@@ -385,27 +419,36 @@ def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
         "admin_name": manifest["admin"]["name"],
         "admin_email": manifest["admin"]["email"],
         "admin_password": password,
-        "group_xmlids": list(manifest["admin"]["group_xmlids"]),
         "forbidden_group_xmlids": list(manifest["admin"]["forbidden_group_xmlids"]),
         "protected_models": list(manifest["protected_models"]),
         "maintenance_capability": capability,
     }
+    if manifest["schema_version"] == SCHEMA_VERSION_V1:
+        contract["group_xmlids"] = list(manifest["admin"]["group_xmlids"])
+    else:
+        contract["first_authorization"] = dict(manifest["first_authorization"])
+    return contract
 
 
 def remote_script(operation: str, contract: dict) -> str:
     return r'''
 import json
+from odoo import fields
 from odoo.exceptions import AccessDenied
 from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+from odoo.addons.smart_core.security import first_authorization as first_policy
+from odoo.addons.smart_core.security.group_assignment import verified_sources
 from odoo.addons.smart_construction_core.services.product_default_roles import (
     load_product_default_roles,
 )
 
 contract = json.loads(__CONTRACT__)
 operation = __OPERATION__
+requested_operation = operation
 password = contract["admin_password"]
 database = env.cr.dbname
 expected_database = contract["database"]
+manifest_schema = contract["manifest_schema_version"]
 if database != expected_database:
     raise RuntimeError("TCB_DATABASE_TARGET_MISMATCH")
 if provisioning.environment_role(env) != "customer_production":
@@ -429,6 +472,7 @@ Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
 Registration = env["sc.tenant.company.registration"].sudo().with_context(active_test=False)
 BusinessRole = env["sc.business.role"].sudo().with_context(active_test=False)
+BusinessRoleChange = env["sc.business.role.change"].sudo().with_context(active_test=False)
 importer = env.ref("smart_core.group_smart_core_tenant_payload_importer", raise_if_not_found=False)
 if not importer:
     raise RuntimeError("TCB_IMPORTER_GROUP_MISSING")
@@ -442,12 +486,28 @@ def groups(xmlids):
         result[xmlid] = group
     return result
 
-desired_groups = groups(contract["group_xmlids"])
 forbidden_groups = groups(contract["forbidden_group_xmlids"])
+desired_groups = (
+    groups(contract["group_xmlids"])
+    if manifest_schema == "tenant_customer_bootstrap.v1"
+    else {}
+)
 admins = Users.search([("login", "=", contract["admin_login"])])
 if len(admins) != 1 or not admins.active:
     raise RuntimeError("TCB_ADMIN_IDENTITY_NOT_UNIQUE")
 admin = admins
+executor = None
+executor_env = None
+if manifest_schema == "tenant_customer_bootstrap.v2" and contract.get("instance_generation"):
+    claim_scope = contract["first_authorization"]
+    if any(claim_scope[field] != contract[field] for field in (
+        "instance_generation", "database_uuid", "executor_identity_key"
+    )):
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_DECLARED_SCOPE_MISMATCH")
+if manifest_schema == "tenant_customer_bootstrap.v2":
+    executor = env.ref(contract["executor_identity_key"], raise_if_not_found=False)
+    if not executor or executor._name != "res.users" or executor.id == admin.id:
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_EXECUTOR_UNAVAILABLE")
 
 registrations = Registration.search([
     ("tenant_key", "=", contract["tenant_key"]),
@@ -520,22 +580,25 @@ if role_codes != expected_role_codes:
     raise RuntimeError("TCB_DEFAULT_ROLE_CATALOG_MISMATCH")
 
 changed = False
+registration_created = False
 if operation == "apply":
     if not registration:
-        admin.sudo().write({
-            "groups_id": [(4, importer.id)],
-            "company_ids": [(4, company.id)],
-        })
-        admin.invalidate_recordset()
-        imported_env = env(
-            user=admin,
+        if manifest_schema != "tenant_customer_bootstrap.v2":
+            raise RuntimeError("TCB_V1_CANNOT_AUTHORIZE_NEW_OPENING")
+        executor_env = env(
+            user=executor.id,
+            su=False,
             context={
                 **env.context,
                 "sc_tenant_payload_import": True,
                 "sc_tenant_payload_maintenance_capability": contract["maintenance_capability"],
             },
         )
-        registration = imported_env["sc.tenant.company.registration"].create({
+        first_policy.assert_signed_import_executor(
+            executor_env,
+            contract["executor_identity_key"],
+        )
+        registration = executor_env["sc.tenant.company.registration"].create({
             "tenant_key": contract["tenant_key"],
             "data_purpose": "customer",
             "company_id": company.id,
@@ -544,6 +607,7 @@ if operation == "apply":
             "active": True,
         })
         registration = Registration.browse(registration.id)
+        registration_created = True
         changed = True
         admin.sudo().write({
             "name": contract["admin_name"],
@@ -551,7 +615,7 @@ if operation == "apply":
             "password": password,
             "company_id": company.id,
             "company_ids": [(6, 0, [company.id])],
-            "groups_id": [(6, 0, [group.id for group in desired_groups.values()])],
+            "groups_id": [(6, 0, [env.ref("base.group_user").id])],
             "active": True,
         })
         changed = True
@@ -561,6 +625,86 @@ if not registration:
     raise RuntimeError("TCB_REGISTRATION_NOT_PROVISIONED")
 registration.invalidate_recordset()
 company.invalidate_recordset()
+
+first_change = None
+if manifest_schema == "tenant_customer_bootstrap.v2":
+    first_change_domain = [
+        ("authority_source", "=", "verified_opening"),
+        ("first_authorization_instance_generation", "=", instance_generation),
+        ("first_authorization_database_uuid", "=", database_uuid),
+        ("company_id", "=", company.id),
+        ("first_authorization_executor_id", "=", executor.id),
+        ("assignment_ids.user_id", "=", admin.id),
+    ]
+    first_change = BusinessRoleChange.search(first_change_domain, limit=2)
+    if len(first_change) > 1:
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_TASK_NOT_UNIQUE")
+    if not first_change:
+        if not registration_created or not contract["opening_task_id"]:
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_NEW_MANAGED_OPENING_REQUIRED")
+        executor_env = env(
+            user=executor.id,
+            su=False,
+            context={
+                **env.context,
+                "sc_tenant_payload_import": True,
+                "sc_tenant_payload_maintenance_capability": contract["maintenance_capability"],
+            },
+        )
+        first_change = executor_env["sc.business.role.change"]._create_first_authorization(
+            declaration=contract["first_authorization"],
+            declaration_sha256=contract["canonical_manifest_sha256"],
+            opening_task_id=contract["opening_task_id"],
+            instance_generation=contract["instance_generation"],
+            database_uuid=contract["database_uuid"],
+            company_id=company.id,
+            beneficiary_id=admin.id,
+            executor_identity_key=contract["executor_identity_key"],
+        )
+        changed = True
+        first_change.invalidate_recordset()
+    else:
+        first_change = first_change.sudo()
+    if (
+        first_change.first_authorization_schema != "tenant_customer_bootstrap.v2"
+        or first_change.first_authorization_declaration_sha256
+        != contract["canonical_manifest_sha256"]
+    ):
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_DECLARATION_CONFLICT")
+    assignment = first_change.assignment_ids
+    if first_change.state in ("failed", "cancelled") or first_change.validation_status == "rejected":
+        raise RuntimeError(
+            "TCB_FIRST_AUTHORIZATION_TERMINAL:%s:%s"
+            % (first_change.state, first_change.validation_status or "none")
+        )
+    if first_change.state != "done":
+        if first_change.first_authorization_valid_until <= fields.Datetime.now():
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_EXPIRED")
+        if changed or requested_operation == "apply":
+            env.cr.commit()
+            env.registry.signal_changes()
+        print(__MARKER__ + json.dumps({
+            "ok": True,
+            "status": "pending_approval",
+            "operation": operation,
+            "database": database,
+            "database_uuid": database_uuid,
+            "instance_generation": instance_generation,
+            "tenant_key": contract["tenant_key"],
+            "first_authorization": {
+                "change_id": first_change.id,
+                "assignment_id": assignment.id,
+                "beneficiary_id": admin.id,
+                "role_id": first_change.role_id.id,
+                "role_version_id": first_change.target_version_id.id,
+                "role_code": first_change.role_id.code,
+                "state": "pending_approval",
+                "effective": False,
+            },
+        }, ensure_ascii=False, sort_keys=True))
+        raise SystemExit(0)
+    if assignment.state != "active" or assignment.version_id != first_change.target_version_id:
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_ASSIGNMENT_NOT_EFFECTIVE")
 
 direct_groups = admin.groups_id
 pending = list(direct_groups.mapped("implied_ids"))
@@ -580,6 +724,18 @@ if any(xmlid in effective_xmlids for xmlid in forbidden_groups):
     raise RuntimeError("TCB_FORBIDDEN_ADMIN_GROUP_EFFECTIVE")
 if any(xmlid not in effective_xmlids for xmlid in desired_groups):
     raise RuntimeError("TCB_DESIRED_ADMIN_GROUP_NOT_EFFECTIVE")
+if manifest_schema == "tenant_customer_bootstrap.v2":
+    first_change.target_version_id._sc_enterprise_assignment_groups()
+    granted = env["res.groups"].sudo().browse(
+        first_change.target_version_id._grant_roots()
+    )
+    sources = verified_sources(admin.sc_group_authority_state)
+    if (
+        set(sources.get(assignment._source(), ())) != set(granted.ids)
+        or set(sources.get("native", ())) != {env.ref("base.group_user").id}
+        or any(group.id not in effective for group in granted)
+    ):
+        raise RuntimeError("TCB_FIRST_AUTHORIZATION_ROLE_NOT_EFFECTIVE")
 try:
     admin.with_user(admin)._check_credentials(
         contract.get("existing_admin_password") or password, {"interactive": False},
@@ -657,6 +813,16 @@ print(__MARKER__ + json.dumps({
         "codes": role_codes,
         "import_result": role_import,
     },
+    "first_authorization": ({
+        "change_id": first_change.id,
+        "assignment_id": assignment.id,
+        "beneficiary_id": admin.id,
+        "role_id": first_change.role_id.id,
+        "role_version_id": first_change.target_version_id.id,
+        "role_code": first_change.role_id.code,
+        "state": "completed",
+        "effective": True,
+    } if manifest_schema == "tenant_customer_bootstrap.v2" else None),
     "enterprise_initialization_allowed": enterprise_initialization_allowed,
     "before_counts": before_counts,
     "after_counts": after_counts,
@@ -726,10 +892,34 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         or admin.get("login") != contract["admin_login"]
         or admin.get("password_verified") is not True
         or admin.get("company_ids") != [company.get("id")]
-        or not set(contract["group_xmlids"]).issubset(set(admin.get("effective_group_xmlids") or []))
         or set(contract["forbidden_group_xmlids"]).intersection(set(admin.get("effective_group_xmlids") or []))
     ):
         raise BootstrapError("administrator readback is invalid")
+    if contract.get("manifest_schema_version") == SCHEMA_VERSION_V1:
+        if not set(contract["group_xmlids"]).issubset(
+            set(admin.get("effective_group_xmlids") or [])
+        ):
+            raise BootstrapError("administrator readback is invalid")
+    else:
+        first_authorization = payload.get("first_authorization")
+        if (
+            not isinstance(first_authorization, dict)
+            or first_authorization.get("role_code")
+            != FIRST_AUTHORIZATION_ROLE_CODE
+            or first_authorization.get("state") != "completed"
+            or first_authorization.get("effective") is not True
+            or first_authorization.get("beneficiary_id")
+            != (admin.get("id") if isinstance(admin, dict) else None)
+            or not isinstance(first_authorization.get("change_id"), int)
+            or first_authorization.get("change_id", 0) <= 0
+            or not isinstance(first_authorization.get("assignment_id"), int)
+            or first_authorization.get("assignment_id", 0) <= 0
+            or not isinstance(first_authorization.get("role_id"), int)
+            or first_authorization.get("role_id", 0) <= 0
+            or not isinstance(first_authorization.get("role_version_id"), int)
+            or first_authorization.get("role_version_id", 0) <= 0
+        ):
+            raise BootstrapError("first-authorization readback is invalid")
     roles = payload.get("default_roles")
     if (
         not isinstance(roles, dict)
@@ -925,6 +1115,21 @@ def execute(
         raise BootstrapError("instance reconciliation requires explicit signed readback and proof publication")
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
+    if (
+        manifest["schema_version"] == SCHEMA_VERSION_V1
+        and (operation in ("apply", "reset") or publish_platform_proof)
+    ):
+        raise BootstrapError(
+            "a V1 opening declaration is readable but cannot authorize a new opening"
+        )
+    if (
+        manifest["schema_version"] == SCHEMA_VERSION
+        and not opening_claim
+        and operation == "apply"
+    ):
+        raise BootstrapError(
+            "a V2 opening authorization requires its persisted opening task claim"
+        )
     declaration = opening_declaration or duty_identity.load_declaration(
         declaration_path,
         instances_reader=duty_identity.ssh_instances_reader(ssh_host),
@@ -972,7 +1177,15 @@ def execute(
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
     contract["managed_opening"] = opening_claim is not None or operation == "reset"
-    if (publish_platform_proof or remote_operation == "apply") and not reconcile_instance_evidence:
+    contract["canonical_manifest_sha256"] = hashlib.sha256(
+        canonical_manifest(manifest)
+    ).hexdigest()
+    if manifest["schema_version"] == SCHEMA_VERSION:
+        contract["executor_identity_key"] = duty_runtime.operator_identity_key(duty)
+        contract["opening_task_id"] = int((opening_claim or {}).get("job_id") or 0)
+        if contract["executor_identity_key"] != manifest["first_authorization"]["executor_identity_key"]:
+            raise BootstrapError("signed first-authorization executor disagrees with duty")
+    if (publish_platform_proof or remote_operation == "apply" or manifest["schema_version"] == SCHEMA_VERSION) and not reconcile_instance_evidence:
         binding = opening_control(ssh_host, declaration, duty, "instance_read")
         generation = binding.get("generation")
         database_uuid = binding.get("database_uuid")
@@ -988,10 +1201,29 @@ def execute(
         ):
             raise BootstrapError("the reset receipt belongs to a different database instance")
         contract.update(instance_generation=generation, database_uuid=database_uuid)
+        if manifest["schema_version"] == SCHEMA_VERSION and remote_operation == "apply" and not reset_report:
+            signed_scope = manifest["first_authorization"]
+            if (signed_scope["instance_generation"], signed_scope["database_uuid"]) != (generation, database_uuid):
+                raise BootstrapError("the signed opening belongs to a different database instance")
     if existing_admin_password:
         contract["existing_admin_password"] = existing_admin_password
     payload = None
     if reset_report:
+        signed_scope = manifest["first_authorization"]
+        if (signed_scope["instance_generation"], signed_scope["database_uuid"]) != (
+            contract["instance_generation"], contract["database_uuid"],
+        ):
+            reset_report.update(business_opening_state="pending_authorization", business_opening_written=False)
+            return {
+                "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
+                "status": "PENDING_AUTHORIZATION",
+                "operation": operation,
+                "duty": duty_name,
+                "database": duty["database"],
+                "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+                "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+                "reset": reset_report,
+            }
         probe = remote_script("readback", contract)
         opened = _run_tenant_opening(ssh_host, duty, contract, probe, timeout=600)
         pending = opened == {"status": "pending", "operation": "readback",
@@ -1030,6 +1262,28 @@ def execute(
         "database": contract["database"], "tenant_key": contract["tenant_key"],
     }:
         return {"status": "PENDING"}
+    if (
+        manifest["schema_version"] == SCHEMA_VERSION
+        and isinstance(payload, dict)
+        and payload.get("status") == "pending_approval"
+    ):
+        authorization = payload.get("first_authorization")
+        if (
+            payload.get("ok") is not True
+            or payload.get("tenant_key") != contract["tenant_key"]
+            or payload.get("instance_generation") != contract.get("instance_generation")
+            or payload.get("database_uuid") != contract.get("database_uuid")
+            or not isinstance(authorization, dict)
+            or authorization.get("role_code") != FIRST_AUTHORIZATION_ROLE_CODE
+            or authorization.get("state") != "pending_approval"
+            or authorization.get("effective") is not False
+        ):
+            raise BootstrapError("pending first-authorization receipt is invalid")
+        return {
+            "status": "PENDING_APPROVAL",
+            "tenant_key": contract["tenant_key"],
+            "first_authorization": authorization,
+        }
     if contract["managed_opening"] and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
         remote_operation = "readback"  # Registration appeared after the initial probe.
     validate_receipt(payload, contract, remote_operation, duty)
@@ -1159,6 +1413,22 @@ def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dic
     """Publish verified completion evidence to the declared platform control duty."""
     if receipt.get("enterprise_initialization_allowed") is not True:
         raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+    authorization = receipt.get("first_authorization")
+    if (
+        not isinstance(authorization, dict)
+        or authorization.get("role_code") != FIRST_AUTHORIZATION_ROLE_CODE
+        or authorization.get("state") != "completed"
+        or authorization.get("effective") is not True
+        or not isinstance(authorization.get("change_id"), int)
+        or authorization.get("change_id", 0) <= 0
+        or not isinstance(authorization.get("assignment_id"), int)
+        or authorization.get("assignment_id", 0) <= 0
+        or not isinstance(authorization.get("role_id"), int)
+        or authorization.get("role_id", 0) <= 0
+        or not isinstance(authorization.get("role_version_id"), int)
+        or authorization.get("role_version_id", 0) <= 0
+    ):
+        raise BootstrapError("the signed opening did not make the first role effective")
     if not receipt.get("instance_generation") or not receipt.get("database_uuid"):
         raise BootstrapError("opening receipt does not identify the customer database instance")
     proof = {
@@ -1167,6 +1437,10 @@ def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dic
         "company_id": receipt["company"]["id"],
         "registration_id": receipt["registration"]["id"],
         "admin_id": receipt["admin"]["id"],
+        "first_authorization_change_id": authorization["change_id"],
+        "first_authorization_assignment_id": authorization["assignment_id"],
+        "first_authorization_role_id": authorization["role_id"],
+        "first_authorization_role_version_id": authorization["role_version_id"],
         "enterprise_initialization_allowed": True,
     }
     namespace = opening_control(host, declaration, duty, "receipt", proof=proof, claim=claim)
@@ -1240,6 +1514,12 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
                     result["error"] = "tenant registration missing during receipt recovery"
                     raise BootstrapError(result["error"])
                 opened = execute(operation="apply", **opening)
+            if opened["status"] == "PENDING_APPROVAL":
+                result.update(
+                    state="waiting_approval",
+                    first_authorization=opened["first_authorization"],
+                )
+                continue
             if opened["status"] != "PASS":
                 stage = "receipt"
                 raise BootstrapError("opening proof could not be confirmed")
@@ -1253,7 +1533,10 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
                 result.update(state="unconfirmed", stage=stage)
     return {
         "schema_version": "daily_runtime_customer_opening_dispatch.v1",
-        "status": "PASS" if all(row["state"] in ("done", "idle", "busy") for row in results) else "FAIL",
+        "status": "PASS" if all(
+            row["state"] in ("done", "idle", "busy", "waiting_approval")
+            for row in results
+        ) else "FAIL",
         "source_revision": expected_sha,
         "jobs": results,
     }
@@ -1365,7 +1648,7 @@ def execute_all(
             "signature_sha256": result["signature_sha256"],
         })
         report["completed_count"] = len(completed)
-    report["status"] = "PASS"
+    report["status"] = "PASS" if all(row["status"] == "PASS" for row in completed) else "PENDING_AUTHORIZATION"
     return report
 
 

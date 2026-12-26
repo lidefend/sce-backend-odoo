@@ -654,11 +654,24 @@ class ScPlatformNamespace(models.Model):
         )
         namespace._assert_business_opening_registration()
         identity = ("company_id", "registration_id", "admin_id")
+        authorization = (
+            "first_authorization_change_id",
+            "first_authorization_assignment_id",
+            "first_authorization_role_id",
+            "first_authorization_role_version_id",
+        )
         if not isinstance(proof, dict) or set(proof) != {
-            *identity, "enterprise_initialization_allowed", "instance_generation", "database_uuid",
+            *identity,
+            *authorization,
+            "enterprise_initialization_allowed",
+            "instance_generation",
+            "database_uuid",
         }:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
-        if any(type(proof[key]) is not int or proof[key] <= 0 for key in identity):
+        if any(
+            type(proof[key]) is not int or proof[key] <= 0
+            for key in (*identity, *authorization)
+        ):
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
         if proof["enterprise_initialization_allowed"] is not True:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
@@ -689,7 +702,7 @@ class ScPlatformNamespace(models.Model):
             "status": "done", "progress": 100, "finished_at": fields.Datetime.now(),
             "current_stage": _("已验证"),
             "result_json": {"enterprise_initialization_allowed": True},
-            "status_message": _("企业登记、首位管理员及企业初始化入口均已验证。"),
+            "status_message": _("企业登记、首位管理员业务角色及企业初始化入口均已验证。"),
         })
         return namespace.namespace_id
 

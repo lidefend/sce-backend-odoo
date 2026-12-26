@@ -373,6 +373,10 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             "company_id": self.customer_company.id,
             "registration_id": self.customer_registration.id,
             "admin_id": self.bystander.id,
+            "first_authorization_change_id": 501,
+            "first_authorization_assignment_id": 502,
+            "first_authorization_role_id": 503,
+            "first_authorization_role_version_id": 504,
             "enterprise_initialization_allowed": True,
         }
         args = {"database": db_name, "tenant_key": namespace.tenant_key, "proof": proof}
@@ -537,8 +541,8 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             return_value="00000000-0000-4000-8000-000000000001",
         ) as bind_identity, patch.object(
             platform_tenant_management,
-            "_assign_tenant_admin_groups",
-        ) as assign_groups, patch.object(
+            "_prepare_customer_admin_account",
+        ) as prepare_admin, patch.object(
             platform_tenant_management.PlatformDatabaseCreateWizard,
             "_transfer_database_ownership",
         ):
@@ -569,10 +573,9 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             environment_role="customer_production",
             instance_generation=registration.instance_binding["generation"],
         )
-        assign_groups.assert_called_once_with(
+        prepare_admin.assert_called_once_with(
             db_name,
             "admin",
-            ["smart_core.group_smart_core_admin"],
         )
         job.invalidate_recordset()
         self.assertEqual(job.status, "done")

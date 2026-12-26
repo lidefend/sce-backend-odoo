@@ -381,7 +381,16 @@ def exercise_customer_opening_queue(env):
         if scalar(connection, "SELECT COUNT(*) FROM pg_database WHERE datname = ANY(%s)", (database_names,)):
             raise ValueError("REHEARSAL_OPENING_TARGET_DATABASE_ALREADY_EXISTS")
 
-    proof = {"company_id": 1, "registration_id": 2, "admin_id": 3, "enterprise_initialization_allowed": True}
+    proof = {
+        "company_id": 1,
+        "registration_id": 2,
+        "admin_id": 3,
+        "first_authorization_change_id": 4,
+        "first_authorization_assignment_id": 5,
+        "first_authorization_role_id": 6,
+        "first_authorization_role_version_id": 7,
+        "enterprise_initialization_allowed": True,
+    }
     outcomes = []
     try:
         control = Namespace.create({
