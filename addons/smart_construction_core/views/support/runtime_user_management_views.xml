@@ -228,11 +228,8 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
-                    <div class="alert alert-info" role="status" invisible="user_id != uid">
-                        新增企业业务角色须由其他授权管理员办理；未提交的分配不会直接生效。
-                    </div>
-                    <div class="alert alert-info" role="status" invisible="user_id == uid">
-                        仅可为其他人员新增企业业务角色；办理结果以“当前状态”为准。
+                    <div class="alert alert-info" role="status" invisible="not user_id">
+                        新增或调整企业业务角色须由其他授权管理员办理；本人历史记录可查看，办理结果以“当前状态”为准。
                     </div>
                     <group>
                         <field name="user_id" readonly="1"/>

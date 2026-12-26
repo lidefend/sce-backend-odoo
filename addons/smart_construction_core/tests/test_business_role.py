@@ -2211,7 +2211,7 @@ class TestBusinessRole(BusinessTransactionCase):
             )
         )
         self.assertIn(
-            '未提交的分配不会直接生效',
+            '本人历史记录可查看',
             ' '.join(assignment_view.itertext()),
         )
         wizard_view = etree.parse(StringIO(
