@@ -465,6 +465,18 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         )
         with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
             namespace._begin_database_instance(**{**restore, "previous_generation": later["generation"]})
+        reset = namespace._begin_database_instance(
+            **target, operation="reset", evidence_ref="platform-orm-reset",
+            previous_generation=later["generation"], reset_source={"database_oid": "71"},
+        )
+        reset_binding = {
+            **target, "instance_generation": reset["generation"], "database_uuid": database_uuid,
+        }
+        for same_database in ({}, {"reset_database_oid": "71"}):
+            with self.assertRaisesRegex(ValidationError, "RESET_REPLACEMENT_REQUIRED"):
+                namespace._bind_database_instance(**reset_binding, **same_database)
+        replacement = namespace._bind_database_instance(**reset_binding, reset_database_oid="72")
+        self.assertEqual(replacement["reset_database_oid"], "72")
 
     def test_database_provision_job_tracks_progress_and_recovers(self):
         db_name = "sc_db_gov_progress"

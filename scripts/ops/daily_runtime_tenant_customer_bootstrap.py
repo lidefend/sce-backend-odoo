@@ -776,7 +776,6 @@ def database_reset(
     signature_path: Path,
     public_key_path: Path,
     duty_name: str,
-    environment_id: str,
     expected_sha: str,
     evidence: Path,
     skip_recovery_point: bool,
@@ -785,9 +784,9 @@ def database_reset(
     """Run the generic customer reset through the governed Make entries.
 
     The read-only plan derives the exact declaration/entry digests before any
-    destructive command. The reset itself then drops and rebuilds only the
-    selected customer dev duty; the caller applies the already-verified signed
-    bootstrap after this function returns.
+    destructive command. The reset rebuilds only the selected customer dev duty
+    or reads back its already-bound replacement. The caller then checks whether
+    the signed business opening is still pending.
     """
     if not FULL_SHA.fullmatch(expected_sha or ""):
         raise BootstrapError("customer reset requires a full expected SHA")
@@ -802,12 +801,17 @@ def database_reset(
     common = {
         "DAILY_RUNTIME_SSH_HOST": ssh_host,
         "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": duty_name,
+        "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
         "DAILY_RUNTIME_EXPECTED_SHA": expected_sha,
         "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST": str(manifest_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE": str(signature_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY": str(public_key_path),
     }
     _run_make(
         "daily.runtime.database.duty.plan",
-        variables={**common, "DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT": str(plan_report)},
+        variables={**common, "DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT": str(plan_report),
+                   "DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR": str(reset_report)},
         environment={},
     )
     try:
@@ -821,13 +825,9 @@ def database_reset(
 
     variables = {
         **common,
-        "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
         "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": declaration_digest,
         "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": entry_digest,
         "DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT": str(reset_report),
-        "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST": str(manifest_path),
-        "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE": str(signature_path),
-        "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY": str(public_key_path),
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT": "1" if skip_recovery_point else "0",
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON": reset_reason,
     }
@@ -851,32 +851,10 @@ def database_reset(
     ]
     if len(instances) != 1 or not instances[0].get("generation") or not instances[0].get("database_uuid"):
         raise BootstrapError("customer reset receipt lacks the replacement database identity")
-    namespace_evidence = evidence.with_name(evidence.name + ".namespace.json")
-    _run_make(
-        "daily.runtime.namespace.projection",
-        variables={
-            "DAILY_RUNTIME_SSH_HOST": ssh_host,
-            "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
-            "DAILY_RUNTIME_TENANT_NAMESPACE_DUTY": duty_name,
-            "DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID": environment_id,
-            "DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION": "apply",
-            "DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE": str(namespace_evidence),
-        },
-        environment={
-            "SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE": "PROJECT_ACTIVE_TENANT_NAMESPACE",
-        },
-    )
-    try:
-        namespace = json.loads(namespace_evidence.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise BootstrapError("customer namespace projection receipt is unreadable") from exc
-    if namespace.get("status") != "PASS":
-        raise BootstrapError("customer namespace projection did not pass")
     return {
         "status": "PASS",
         "plan_report": str(plan_report),
         "reset_report": str(reset_report),
-        "namespace_report": str(namespace_evidence),
         "declaration_digest": declaration_digest,
         "entry_digest": entry_digest,
         "expected_sha": expected_sha,
@@ -884,7 +862,6 @@ def database_reset(
         "reason": reset_reason,
         "receipt": report,
         "instance_binding": instances[0],
-        "namespace_receipt": namespace,
     }
 
 
@@ -959,6 +936,10 @@ def execute(
             evidence_ref=reconcile_instance_evidence, previous_generation=previous_instance_generation,
         )
         return {"status": "PASS", "operation": operation, "duty": duty_name, "instance_binding": binding}
+    if reconcile_instance_evidence:
+        current = opening_control(ssh_host, declaration, duty, "instance_read")
+        if current and current.get("operation") not in ("restore", "reconcile"):
+            raise BootstrapError("only a restore or historical reconciliation can use this readback")
     reset_report = None
     remote_operation = operation
     if operation == "reset":
@@ -972,7 +953,6 @@ def execute(
             signature_path=signature_path,
             public_key_path=public_key_path,
             duty_name=duty_name,
-            environment_id=str(duty.get("environment_id") or ""),
             expected_sha=expected_sha,
             evidence=evidence_path,
             skip_recovery_point=skip_recovery_point,
@@ -986,7 +966,7 @@ def execute(
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
-    contract["managed_opening"] = opening_claim is not None
+    contract["managed_opening"] = opening_claim is not None or operation == "reset"
     if (publish_platform_proof or remote_operation == "apply") and not reconcile_instance_evidence:
         binding = opening_control(ssh_host, declaration, duty, "instance_read")
         generation = binding.get("generation")
@@ -1005,23 +985,59 @@ def execute(
         contract.update(instance_generation=generation, database_uuid=database_uuid)
     if existing_admin_password:
         contract["existing_admin_password"] = existing_admin_password
+    payload = None
+    if reset_report:
+        probe = remote_script("readback", contract)
+        opened = _run_tenant_opening(ssh_host, duty, contract, probe, timeout=600)
+        pending = opened == {"status": "pending", "operation": "readback",
+                             "database": contract["database"], "tenant_key": contract["tenant_key"]}
+        if not pending:
+            validate_receipt(opened, contract, "readback", duty)
+        namespace_evidence = evidence_path.with_name(evidence_path.name + ".namespace.json")
+        _run_make(
+            "daily.runtime.namespace.projection",
+            variables={
+                "DAILY_RUNTIME_SSH_HOST": ssh_host,
+                "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
+                "DAILY_RUNTIME_TENANT_NAMESPACE_DUTY": duty_name,
+                "DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID": str(duty.get("environment_id") or ""),
+                "DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION": "apply" if pending else "readback",
+                "DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE": str(namespace_evidence),
+            },
+            environment={"SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE": "PROJECT_ACTIVE_TENANT_NAMESPACE"} if pending else {},
+        )
+        try:
+            namespace = json.loads(namespace_evidence.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise BootstrapError("customer namespace projection receipt is unreadable") from exc
+        if namespace.get("status") != "PASS":
+            raise BootstrapError("customer namespace projection did not pass")
+        reset_report.update(namespace_report=str(namespace_evidence), namespace_receipt=namespace,
+                            business_opening_state="pending" if pending else "complete")
+        if not pending:
+            remote_operation = "readback"
+            payload = opened
     script = remote_script(remote_operation, contract)
-    payload = _run_tenant_opening(
-        ssh_host, duty, contract, script, timeout=600 if opening_claim else None,
-    )
+    if payload is None:
+        payload = _run_tenant_opening(ssh_host, duty, contract, script, timeout=600 if opening_claim else None)
     if opening_claim and remote_operation == "readback" and payload == {
         "status": "pending", "operation": "readback",
         "database": contract["database"], "tenant_key": contract["tenant_key"],
     }:
         return {"status": "PENDING"}
-    if opening_claim and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
+    if contract["managed_opening"] and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
         remote_operation = "readback"  # Registration appeared after the initial probe.
     validate_receipt(payload, contract, remote_operation, duty)
+    if reset_report:
+        reset_report["business_opening_state"] = "complete"
+        reset_report["business_opening_written"] = remote_operation == "apply"
     if reconcile_instance_evidence:
         if payload.get("enterprise_initialization_allowed") is not True or not payload.get("database_uuid"):
             raise BootstrapError("the reviewed tenant did not return a current instance and initialization evidence")
         binding = opening_control(ssh_host, declaration, duty, "instance_read")
         if binding:
+            if binding.get("operation") not in ("restore", "reconcile"):
+                raise BootstrapError("only a restore or historical reconciliation can use this readback")
             if binding.get("evidence_ref") != reconcile_instance_evidence:
                 raise BootstrapError("the reviewed reference differs from the current instance transition")
             if binding.get("database_uuid") and binding["database_uuid"] != payload["database_uuid"]:

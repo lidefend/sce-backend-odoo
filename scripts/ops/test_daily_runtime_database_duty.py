@@ -999,7 +999,7 @@ class RemoteProgramTests(unittest.TestCase):
                   "recovery_point": {"verified": True, "path": "/synthetic/database.dump"}}
         pending = {"generation": "replacement", "operation": "reset", "evidence_ref": "reset:req",
                    "reset_source": source}
-        bound = {**pending, "database_uuid": "witnessed"}
+        bound = {**pending, "database_uuid": "witnessed", "reset_database_oid": "72"}
         for oid, installed, settled in (("71", False, False), ("", False, False), ("72", False, False),
                                          ("72", True, False), ("72", True, True)):
             with self.subTest(oid=oid, installed=installed, settled=settled):
@@ -1022,15 +1022,21 @@ class RemoteProgramTests(unittest.TestCase):
                     "ensure_privileges": mock.Mock(return_value={"steps": []}),
                     "module_facts": mock.Mock(return_value={"module_states": modules}),
                     "instance_shell": mock.Mock(side_effect=(
-                        [["replacement", "witnessed"], "replacement", True] if settled else [False, True]
+                        [["replacement", "witnessed"], True] if settled else [False, True]
                     )),
                     "install_customer_modules": install,
                     "bind_customer_instance": mock.Mock(return_value=bound),
+                    "observe_customer_reset": mock.Mock(return_value={
+                        "state": "pending", "binding": pending, "database_oid": "72",
+                    }),
                     "start_route": mock.Mock(return_value={}),
                 }
                 exec(compile(ast.Module(body=[function], type_ignores=[]), "<reset-carrier>", "exec"), dependencies)
                 entry = {}
-                dependencies["reset_customer_database"](duty, entry)
+                dependencies["reset_customer_database"](duty, entry, {
+                    "state": "physical_complete" if settled else "pending",
+                    "binding": bound if settled else pending, "database_oid": oid,
+                })
                 self.assertEqual(entry["instance_binding"], bound)
                 self.assertEqual(entry["recovery_point"]["resumed_reference"], "reset:req")
                 dependencies["capture_duty_recovery_point"].assert_not_called()
@@ -1039,6 +1045,31 @@ class RemoteProgramTests(unittest.TestCase):
                 else:
                     create.assert_not_called()
                 self.assertEqual(install.call_count, int(not installed))
+                if settled:
+                    self.assertTrue(entry["reset_readback"])
+                    for name in ("materialise_stack_files", "start_services", "ensure_privileges",
+                                 "install_customer_modules", "start_route", "bind_customer_instance"):
+                        dependencies[name].assert_not_called()
+
+    def test_only_a_matching_pending_reset_plan_accepts_partial_custody(self):
+        declaration = shipped()
+        duty = picked(declaration, "customer_tenant_dev")
+        cluster = {"present": True, "running": True, "project": duty["cluster"]["compose_project"],
+                   "data_volume_owner": duty["cluster"]["data_volume"],
+                   "system_identifier": duty["cluster"].get("system_identifier") or "42"}
+        for oid in ("", "72"):
+            with self.subTest(oid=oid):
+                custody = {"database_present": bool(oid), "role_present": True, "role_canlogin": True,
+                           "database_owner": duty["database_role"] if oid else "",
+                           "public_connects": True, "database_role_connects": True}
+                observation = {"cluster": cluster, "custody": custody,
+                               "reset_observation": {"state": "pending", "database_oid": oid, "binding": {"reset_source": {
+                                   "system_id": cluster["system_identifier"], "database_oid": "71",
+                               }}}}
+                self.assertFalse(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration)))
+                self.assertTrue(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration, reset_plan=True)))
+                observation["custody"]["role_superuser"] = True
+                self.assertFalse(all(row["passed"] for row in duty_entry.evaluate(duty, observation, declaration, reset_plan=True)))
 
     """The remote carrier is the one part of this entry that cannot be tested
     against a host, so its embedding is pinned instead.

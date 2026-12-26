@@ -415,7 +415,7 @@ class ScPlatformNamespace(models.Model):
 
     @api.model
     def _bind_database_instance(self, *, database, tenant_key, duty_key=None,
-                                instance_generation, database_uuid):
+                                instance_generation, database_uuid, reset_database_oid=None):
         namespace = self._business_opening_execution_target(
             database=database, tenant_key=tenant_key, duty_key=duty_key,
         )
@@ -433,7 +433,14 @@ class ScPlatformNamespace(models.Model):
             if database_uuid != binding["database_uuid"]:
                 raise ValidationError("PLATFORM_DATABASE_INSTANCE_UUID_MISMATCH")
             return binding
+        if binding.get("operation") == "reset" and (
+            not isinstance(reset_database_oid, str) or not reset_database_oid.isdecimal()
+            or reset_database_oid == (binding.get("reset_source") or {}).get("database_oid")
+        ):
+            raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_REPLACEMENT_REQUIRED")
         binding = {**binding, "database_uuid": database_uuid}
+        if binding.get("operation") == "reset":
+            binding["reset_database_oid"] = reset_database_oid
         registration._store_instance_binding(binding)
         registration._write_readback("instance_bind", instance_evidence=binding)
         namespace.invalidate_recordset()

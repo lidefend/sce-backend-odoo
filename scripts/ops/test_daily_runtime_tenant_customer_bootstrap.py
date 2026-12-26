@@ -318,11 +318,15 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 mock.patch.object(bootstrap, "opening_control") as control,
                 mock.patch.object(bootstrap, "project_opening_instance") as project,
             ):
-                control.side_effect = [pending, bound, bound]
+                control.side_effect = [pending, pending, bound, bound, bound]
                 bootstrap.execute(**options)
                 project.assert_called_once_with("sc-root", duty, "current", "same-db", "witnessed-predecessor")
                 project.reset_mock()
                 bootstrap.execute(**options)
+                project.assert_not_called()
+                control.side_effect = [{**pending, "operation": "reset"}]
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "only a restore"):
+                    bootstrap.execute(**options)
                 project.assert_not_called()
 
     def dispatch_fixture(self, document, sha):
@@ -775,12 +779,6 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                         }]}}),
                         encoding="utf-8",
                     )
-                elif target == "daily.runtime.namespace.projection":
-                    report = Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"])
-                    report.write_text(
-                        json.dumps({"status": "PASS", "bound_tenant_key": "practice"}),
-                        encoding="utf-8",
-                    )
                 return subprocess.CompletedProcess([], 0, "", "")
 
             with mock.patch.object(bootstrap, "_run_make", side_effect=fake_make):
@@ -792,7 +790,6 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     signature_path=root / "signature",
                     public_key_path=root / "public.pem",
                     duty_name="customer_tenant_dev",
-                    environment_id="daily-dev-baoshan",
                     expected_sha="d" * 40,
                     evidence=evidence,
                     skip_recovery_point=True,
@@ -803,11 +800,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 [
                     "daily.runtime.database.duty.plan",
                     "daily.runtime.database.duty.reset",
-                    "daily.runtime.namespace.projection",
                 ],
             )
             reset = calls[1]
-            projection = calls[2]
+            self.assertEqual(calls[0][1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR"],
+                             reset[1]["DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT"])
             self.assertEqual(
                 reset[1]["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
                 "b" * 64,
@@ -820,19 +817,43 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST"], str(root / "manifest.json"))
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE"], str(root / "signature"))
             self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY"], str(root / "public.pem"))
-            self.assertEqual(
-                projection[1]["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"],
-                "apply",
-            )
-            self.assertEqual(
-                projection[2]["SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE"],
-                "PROJECT_ACTIVE_TENANT_NAMESPACE",
-            )
             self.assertEqual(report["status"], "PASS")
-            self.assertEqual(
-                report["namespace_receipt"]["bound_tenant_key"],
-                "practice",
-            )
+            self.assertEqual(report["instance_binding"]["generation"], "replacement")
+
+    def test_completed_reset_runs_only_namespace_and_business_readbacks(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        binding = {"generation": "replacement", "database_uuid": "current-db"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            options = dict(ssh_host="sc-root", declaration_path=root/"duties.json", duty_name=duty["duty"],
+                           manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
+                           operation="reset", opening_declaration=configured, entry_path=root/"entry.json",
+                           evidence_path=root/"receipt.json")
+
+            def namespace_make(target, *, variables, environment):
+                self.assertEqual(target, "daily.runtime.namespace.projection")
+                self.assertEqual(variables["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"], "readback")
+                self.assertFalse(environment)
+                Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"]).write_text('{"status":"PASS"}')
+
+            with (
+                mock.patch.object(bootstrap, "database_reset", return_value={"instance_binding": binding}),
+                mock.patch.object(bootstrap, "read_duty_env", return_value=(root/"carrier.env", {"DB_NAME": duty["database"]})),
+                mock.patch.object(bootstrap, "runtime_contract", return_value={"tenant_key": "practice"}),
+                mock.patch.object(bootstrap, "opening_control", return_value=binding),
+                mock.patch.object(bootstrap, "validate_receipt") as validate,
+                mock.patch.object(bootstrap, "_run_tenant_opening", return_value={"operation": "readback", "changed": False}) as opening,
+                mock.patch.object(bootstrap, "_run_make", side_effect=namespace_make) as namespace,
+                mock.patch.object(bootstrap, "publish_opening_proof") as publish,
+            ):
+                report = bootstrap.execute(**options)
+            opening.assert_called_once()
+            namespace.assert_called_once()
+            self.assertTrue(all(call.args[2] == "readback" for call in validate.call_args_list))
+            publish.assert_not_called()
+            self.assertFalse(report["reset"]["business_opening_written"])
 
     def test_namespace_projection_target_is_the_registered_make_entry(self):
         make_source = (ROOT / "make/codex.mk").read_text(encoding="utf-8")

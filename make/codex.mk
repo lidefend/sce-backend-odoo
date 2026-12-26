@@ -1275,6 +1275,7 @@ DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT ?= .runtime/final-acceptance/daily-de
 DAILY_RUNTIME_DATABASE_DUTY_SEED_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-seed.json
 DAILY_RUNTIME_DATABASE_DUTY_RECREATE_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-recreate.json
 DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset.json
+DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR ?=
 DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT ?= 0
 DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON ?=
 DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST ?=
@@ -1526,6 +1527,7 @@ daily.runtime.database.duty.plan: guard.prod.forbid verify.daily.runtime.databas
 		$(DAILY_RUNTIME_ENTRY_FLAGS) \
 		$(DAILY_RUNTIME_DATABASE_DUTY_SELECTION_FLAGS) \
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
+		$(if $(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR),--phase reset --reset-plan-for "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR)" --customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" --customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" --customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)",) \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT)"
 
 daily.runtime.database.duty.apply: guard.prod.forbid verify.daily.runtime.database.duty
