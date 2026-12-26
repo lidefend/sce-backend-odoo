@@ -22,19 +22,20 @@
     ".agent/active-runs.json",
     ".agent/goals/FIRST-AUTH-04A-20261226.yaml",
     ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
-    "docs/ops/platform_tenant_instance_generation.md"
+    "docs/ops/platform_tenant_instance_generation.md",
+    "docs/ops/platform_tenant_instance_generation_acceptance.json"
   ],
   "environment": {
     "kind": "offline",
     "authority": "受控 Make 隔离控制库，客户资料在生产之外"
   },
   "blockers": [],
-  "next_exact_step": "验证 #1375 R2 的受管重建入口、部分物理状态续办及完成后只读重试，回读草稿 PR 的精确候选检查。",
+  "next_exact_step": "回读 #1375 R3 的精确候选四项 CI，并按仓库验收回执逐项独立复审。",
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.local.iteration",
-      "reason": "P0 平台生命周期和受影响安装态事实"
+      "entrypoint": "make verify.daily.runtime.database.duty verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "reason": "R3 只复跑签名绑定、重建续办及零写入回执专项，复用未受影响的隔离阶段和恢复证据"
     },
     "remote_integration": {
       "status": "required",
@@ -106,6 +107,14 @@
     "r1_real_restore": {
       "status": "passed",
       "receipt": ".runtime/first-auth-04a/r1/real-restore.json"
+    },
+    "r3_isolated_acceptance": {
+      "status": "passed",
+      "tested_source": "22c57556293b3907d846c4fc2545b4c3a499911e",
+      "r2_reuse_baseline": "d9b9cf39ec97ba103117e0f09b3d359562afc1f5",
+      "scenario_count": 7,
+      "receipt": "docs/ops/platform_tenant_instance_generation_acceptance.json",
+      "boundary": "真实 PostgreSQL 与 Odoo，公网入口和服务控制使用测试接线。复用 R2 实际恢复与完整安装，R3 重跑同签署人变更声明和完成后重复提交。"
     }
   }
 }
