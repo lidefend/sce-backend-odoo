@@ -1,7 +1,7 @@
 goal:
   id: NATIVE-VIEW-CONFIG-01
   title: Native configuration adoption and long-term product-page optimization
-  status: planned
+  status: active
   formal_product_layer: cross_layer_research_with_P4_planning_delivery
   layer_target:
     - native_odoo_configuration_facts
@@ -30,38 +30,41 @@ goal:
       - no customer-specific preference in the standard product
       - no frontend inference of missing business semantics
       - no runtime mechanism change in the planning PR
-  current_increment:
+  completed_increment:
     id: NVC-00
-    status: active
-    result:
-      - factual judgments and known limits bound to 2b8a3381f
-      - 143 Action entries plus one independent Scene role-home entry close the governed 144-entry universe
-      - policy-to-acceptance field differences are registered without inventing a 144th Action row
-      - native versus platform-interpreted configuration classification
-      - complementary boundary with NATIVE-VIEW-CONTRACT-CAPABILITY-CLOSURE
-      - page optimization must prove user-handling benefit; retaining current state is a valid verdict
-      - long-term batches NVC-01 through NVC-05
-      - no runtime, contract, component, XML, database or browser change
-  next_audit:
+    status: completed
+    goal: .agent/goals/NATIVE-VIEW-CONFIG-00.yaml
+    run: .agent/runs/NATIVE-VIEW-CONFIG-00/run.json
+    pull_request: 1370
+    merge_commit: 97f673f55221597905c7c6ca781725f5cfec93b0
+  current_increment:
     id: NATIVE-VIEW-CONFIG-01A
+    status: verification_pending
+    result:
+      - native configuration capability matrix
+      - 144-entry opportunity inventory with five priority studies
+      - proven contract and consumption gap ledger
+    read_only: true
+    product_changes: false
+  next_after_audit:
+    id: NVC-04
     status: planned
     required_outputs:
-      - native configuration adoption matrix tracing declaration, contract, presentation, execution and evidence
-      - configuration opportunity inventory reconciled to 144 governed formal entries
-      - proven gap ledger with first-loss location, owning layer, attempted native configuration and retest condition
+      - three to five representative configuration pilots with proven user-handling benefit
+      - unchanged business outcomes, write/readback and permission scope
   batches:
     - id: NVC-00
       title: factual_judgment_and_long_term_direction
-      status: active
+      status: completed
     - id: NVC-01
       title: native_configuration_declaration_to_execution_matrix
-      status: planned
+      status: verification_pending
     - id: NVC-02
       title: formal_entry_opportunity_with_user_handling_benefit
-      status: planned
+      status: verification_pending
     - id: NVC-03
       title: proven_capability_gap_ledger
-      status: planned
+      status: verification_pending
     - id: NVC-04
       title: representative_configuration_pilots_with_user_benefit
       status: planned
@@ -87,6 +90,5 @@ goal:
     - database, fixture, Compose profile, service or browser-matrix execution in the planning PR
     - customer-specific preferences
   rollback: >-
-    Remove the bilingual planning documents, this goal, its current run record and the
-    branch binding. No runtime state, database or product behavior is changed.
-  run: .agent/runs/NATIVE-VIEW-CONFIG-01/run.json
+    Revert completed NVC-00 and any later short-lived batch independently. No
+    product runtime state or database is changed by the program records.

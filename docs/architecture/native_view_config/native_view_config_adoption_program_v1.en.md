@@ -179,7 +179,7 @@ the acceptance CSV still finds:
 | --- | ---: | --- |
 | Different Action identity | 1 | `menu_sc_product_scenario_business_config`: policy declares `action_sc_product_scenario_business_scope`, while the acceptance table records `action_sc_product_scenario` |
 | Different menu name | 3 | project dashboard/project kanban, system users/personnel records, enterprise settings/enterprise initialization |
-| Different center | 5 | supplier record, supplier blacklist, material inbound, material outbound, material return: policy assigns supply-chain/resources center while acceptance records project center |
+| Different center | 5 | supplier record, partner blacklist, material inbound, material outbound, material return: policy assigns supply-chain/resources center while acceptance records project center |
 | Different model | 0 | None |
 
 Each difference must be checked against the formal menu policy, acceptance table and effective
@@ -236,6 +236,13 @@ view with another.
 `NVC-01` through `NVC-03` are the three required deliverables of the next read-only audit.
 `NVC-04` begins only after those three yield an actionable conclusion. This PR does not claim
 that any business entry has passed installed-runtime or browser verification.
+
+The three read-only `NATIVE-VIEW-CONFIG-01A` outputs are the
+[audit entry](../../audit/native-view-config-01/README.md),
+[native configuration capability matrix](../../audit/native-view-config-01/native_configuration_capability_matrix_v1.md),
+[144-entry configuration opportunity inventory](../../audit/native-view-config-01/formal_entry_configuration_opportunities_144_v1.csv),
+and
+[proven contract and consumption gap ledger](../../audit/native-view-config-01/proven_contract_consumption_gap_ledger_v1.md).
 
 ## 7. Priority Evaluation Areas
 

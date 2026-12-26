@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-VIEW-CONFIG-01A",
+  "branch": "audit/native-view-config-01a-20261225",
+  "status": "verification_pending",
+  "baseline_sha": "97f673f55221597905c7c6ca781725f5cfec93b0",
+  "goal": ".agent/goals/NATIVE-VIEW-CONFIG-01A.yaml",
+  "record": "docs/ops/iterations/native_view_config_01a_readonly_audit_20261225.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-VIEW-CONFIG-00.yaml",
+    ".agent/runs/NATIVE-VIEW-CONFIG-00/run.json",
+    ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
+    ".agent/runs/NATIVE-VIEW-CONFIG-01/run.json",
+    ".agent/goals/NATIVE-VIEW-CONFIG-01A.yaml",
+    ".agent/runs/NATIVE-VIEW-CONFIG-01A/run.json",
+    "docs/architecture/native_view_config/native_view_config_adoption_program_v1.md",
+    "docs/architecture/native_view_config/native_view_config_adoption_program_v1.en.md",
+    "docs/ops/iterations/native_view_config_01_fact_and_plan_20261225.md",
+    "docs/ops/iterations/native_view_config_01a_readonly_audit_20261225.md",
+    "docs/audit/native-view-config-01/README.md",
+    "docs/audit/native-view-config-01/native_configuration_capability_matrix_v1.md",
+    "docs/audit/native-view-config-01/formal_entry_configuration_opportunities_144_v1.csv",
+    "docs/audit/native-view-config-01/proven_contract_consumption_gap_ledger_v1.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "source audit and existing static repository guards; no database, service or browser access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.docs.links; verify.frontend.business_entry.matrix.universe; verify.agent.ledger.unit",
+      "reason": "read-only documentation audit: validate links, the exact 144-entry universe and goal/run ledger; do not enter ORM, module upgrade or browser."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "the published read-only audit candidate must pass current-base checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "the audit modifies no product runtime and makes no release or deployment claim."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "documentation_links": {
+      "target": "verify.docs.links",
+      "kind": "offline",
+      "inputs": [
+        ".agent/goals/NATIVE-VIEW-CONFIG-00.yaml",
+        ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
+        ".agent/goals/NATIVE-VIEW-CONFIG-01A.yaml",
+        "docs/architecture/native_view_config/native_view_config_adoption_program_v1.md",
+        "docs/architecture/native_view_config/native_view_config_adoption_program_v1.en.md",
+        "docs/ops/iterations/native_view_config_01_fact_and_plan_20261225.md",
+        "docs/ops/iterations/native_view_config_01a_readonly_audit_20261225.md",
+        "docs/audit/native-view-config-01/README.md",
+        "docs/audit/native-view-config-01/native_configuration_capability_matrix_v1.md",
+        "docs/audit/native-view-config-01/proven_contract_consumption_gap_ledger_v1.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "entry_universe_reconciliation": {
+      "target": "verify.frontend.business_entry.matrix.universe",
+      "kind": "offline",
+      "inputs": [
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "docs/audit/native-view-config-01/formal_entry_configuration_opportunities_144_v1.csv",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+        "make/frontend.mk"
+      ]
+    },
+    "agent_ledger_consistency": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/context.yaml",
+        ".agent/goals/NATIVE-VIEW-CONFIG-00.yaml",
+        ".agent/runs/NATIVE-VIEW-CONFIG-00/run.json",
+        ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
+        ".agent/goals/NATIVE-VIEW-CONFIG-01A.yaml",
+        ".agent/runs/NATIVE-VIEW-CONFIG-01A/run.json",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review and publish the clean read-only audit candidate, then bind exact-head PR checks; do not enter ORM, module upgrade or browser validation."
+}
