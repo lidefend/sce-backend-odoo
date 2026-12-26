@@ -27,6 +27,34 @@ class ChangedOdooTestSelectionTest(unittest.TestCase):
                     ["/smart_core:TestOne", "/smart_core:TestTwo"],
                 )
 
+    def test_changed_shared_lifecycle_keeps_all_orm_classes_in_the_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            relative = "addons/example/tests/test_shared.py"
+            path = root / relative
+            path.parent.mkdir(parents=True)
+            for base, expected in (
+                ("TransactionCase", ["BaseCase", "TestA", "TestB"]),
+                ("object", ["TestA", "TestB"]),
+            ):
+                with self.subTest(base=base):
+                    path.write_text(
+                        "from odoo.tests import TransactionCase\n"
+                        f"class BaseCase({base}):\n"
+                        "    def setUp(self):\n"
+                        "        self.shared = True\n"
+                        "class TestA(BaseCase, TransactionCase):\n"
+                        "    def test_a(self):\n"
+                        "        self.assertTrue(self.shared)\n"
+                        "class TestB(BaseCase, TransactionCase):\n"
+                        "    def test_b(self):\n"
+                        "        self.assertTrue(self.shared)\n"
+                    )
+                    self.assertEqual(
+                        selection.selection(root, "example", paths=[relative]),
+                        [f"/example:{name}" for name in expected],
+                    )
+
     def test_changed_test_files_produce_one_nonzero_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

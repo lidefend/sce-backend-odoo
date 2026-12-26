@@ -698,6 +698,7 @@ def main(argv=None):
                 )
                 else None
             )
+            installation_sources = product_template_installation_sources(env) if args.reuse_database else None
             shared_identity = None
             pg = dc + ['exec', '-T', 'db']
             if shared_archive is not None:
@@ -706,7 +707,6 @@ def main(argv=None):
                     ['docker', 'inspect', postgresql_container, '--format', '{{.Image}}'], runtime_env,
                 ).stdout.strip()
                 base_image = config['services']['odoo']['build']['args']['ODOO_BASE_IMAGE']
-                installation_sources = product_template_installation_sources(env)
                 odoo_runtime = template_archive.installation_witness(
                     shared_archive, odoo_image_id=image_id, postgres_image_id=postgres_image,
                     base_image=base_image, source_sha256=installation_sources,
@@ -720,7 +720,8 @@ def main(argv=None):
                         profile=values, template_module=template_module,
                     )
             template_key_inputs = {
-                'schema': schema_sha, 'profile': profile_sha, 'image': image_id, 'template_module': template_module,
+                'schema': schema_sha, 'installation_sources': installation_sources,
+                'profile': profile_sha, 'image': image_id, 'template_module': template_module,
             }
             if shared_identity is not None:
                 template_key_inputs['portable_template'] = shared_identity

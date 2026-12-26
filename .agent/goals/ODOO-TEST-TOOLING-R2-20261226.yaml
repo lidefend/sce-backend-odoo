@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: ODOO-TEST-TOOLING-R2-20261226
+  status: active
+  title: Odoo 选测与模板复用的验证边界
+  formal_product_layer: P4
+  layer_target: Odoo 离线选测和隔离测试模板
+  module: [test_tooling]
+  objective: 保持共享夹具的类级选择并绑定模板完整安装输入
+  exclusions: [产品运行时, 业务数据库, 旧安装模板增量升级]
