@@ -424,8 +424,6 @@ def reusable_template_module(
     *,
     profile_sha,
     image_id,
-    schema_sha,
-    upgrade_schema_sha,
 ):
     """Prefer an already verified covering template for this exact runtime."""
     candidates = []
@@ -443,8 +441,6 @@ def reusable_template_module(
             or not re.fullmatch('[a-z][a-z0-9_]*', module)
             or value.get('profile_sha256') != profile_sha
             or value.get('image_id') != image_id
-            or value.get('schema_fingerprint') != schema_sha
-            or value.get('upgrade_schema_fingerprint') != upgrade_schema_sha
             or value.get('template_database') != template_database_name(module)
         ):
             continue
@@ -783,8 +779,6 @@ def main(argv=None):
                     module,
                     profile_sha=profile_sha,
                     image_id=image_id,
-                    schema_sha=schema_sha,
-                    upgrade_schema_sha=upgrade_schema_sha,
                 )
                 selection(template_module, "/" + template_module)
                 require_template_coverage(template_module, module)

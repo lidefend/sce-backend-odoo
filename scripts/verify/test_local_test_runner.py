@@ -576,8 +576,6 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             runtime = {
                 'profile_sha': 'a' * 64,
                 'image_id': 'sha256:' + 'b' * 64,
-                'schema_sha': 'c' * 64,
-                'upgrade_schema_sha': 'd' * 64,
             }
             identity = {
                 'profile_sha256': 'a' * 64,
@@ -599,20 +597,20 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     runner.reusable_template_module(
                         root,
                         'smart_construction_core',
-                        **runtime,
+                        **{
+                            **runtime,
+                            'image_id': 'sha256:' + 'e' * 64,
+                        },
                     ),
-                    'smart_construction_scene',
+                    'smart_construction_core',
                 )
                 self.assertEqual(
                     runner.reusable_template_module(
                         root,
                         'smart_construction_core',
-                        **{
-                            **runtime,
-                            'schema_sha': 'e' * 64,
-                        },
+                        **runtime,
                     ),
-                    'smart_construction_core',
+                    'smart_construction_scene',
                 )
 
     def test_template_refresh_requires_the_verified_runtime_identity(self):
