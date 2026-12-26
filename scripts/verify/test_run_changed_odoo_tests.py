@@ -94,10 +94,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             root = Path(directory)
             self.assertEqual(runner.run(root, {}), 2)
             failed = mock.Mock(returncode=7)
-            with mock.patch.dict(
-                runner.os.environ,
-                {"LOCAL_TEST_TEMPLATE_MODULE": "smart_construction_scene"},
-            ), mock.patch.object(
+            with mock.patch.object(
                 runner,
                 "test_surface_fingerprint",
                 return_value="b" * 64,
@@ -121,10 +118,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 )
             self.assertEqual(execute.call_count, 2)
             env = execute.call_args.kwargs["env"]
-            self.assertEqual(
-                env["LOCAL_TEST_TEMPLATE_MODULE"],
-                "smart_construction_scene",
-            )
+            self.assertEqual(env["LOCAL_TEST_TEMPLATE_MODULE"], "smart_core")
             self.assertEqual(env["LOCAL_TEST_REUSE_DATABASE"], "1")
 
     def test_receipt_reuse_requires_exact_selection_source_and_log_bytes(self):
