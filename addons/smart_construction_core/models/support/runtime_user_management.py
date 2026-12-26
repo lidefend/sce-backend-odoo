@@ -337,7 +337,7 @@ class ResUsers(models.Model):
         Assignment = self.env["sc.user.role.assignment"].sudo()
         assignments = Assignment.search([
             ("user_id", "=", self.id),
-            ("company_id", "=", self.company_id.id),
+            ("company_id", "in", (self.company_id | self.env.company).ids),
             ("state", "in", ["active", "draft", "revoked"]),
         ], order="id")
         if not assignments:
@@ -468,7 +468,8 @@ class ResUsers(models.Model):
             user.sc_business_role_selection_ids = Role.browse([
                 row["role"].id
                 for row in user._sc_business_role_assignment_rows()
-                if row["assignment"].state in ("active", "draft")
+                if row["assignment"].company_id == user.company_id
+                and row["assignment"].state in ("active", "draft")
             ])
 
     @api.depends("sc_group_authority_state")
@@ -491,7 +492,10 @@ class ResUsers(models.Model):
     @api.depends_context("uid")
     def _compute_sc_business_role_authorization(self):
         for user in self:
-            rows = user._sc_business_role_assignment_rows()
+            rows = [
+                row for row in user._sc_business_role_assignment_rows()
+                if row["assignment"].company_id == user.company_id
+            ]
             self_grant_advisory = (
                 _("本人新增企业业务角色须由其他授权管理员办理。")
                 if user.id and user.id == self.env.uid
@@ -555,7 +559,8 @@ class ResUsers(models.Model):
             current = self.env["sc.business.role"].browse([
                 row["role"].id
                 for row in user._sc_business_role_assignment_rows()
-                if row["assignment"].state in ("active", "draft")
+                if row["assignment"].company_id == user.company_id
+                and row["assignment"].state in ("active", "draft")
             ])
             removed = current - desired
             if removed:

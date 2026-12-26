@@ -3727,6 +3727,18 @@ class TestScenarioDirectInitialization(
                 "%s：未生效；授权待审批" % project_manager_role.name,
                 pending_user.sc_business_role_authorization_summary,
             )
+            with self.env.cr.savepoint() as cross_company:
+                pending_user.write({
+                    "company_id": other_company.id,
+                    "company_ids": [(4, other_company.id)],
+                })
+                self.assertEqual(pending_user.company_id, other_company)
+                pending_assignment.invalidate_recordset(["role_configuration_state"])
+                self.assertEqual(
+                    pending_assignment.role_configuration_state,
+                    "未生效；授权待审批",
+                )
+                cross_company.rollback()
             pending_change.with_user(reviewer).with_context(
                 allowed_company_ids=company.ids,
                 company_id=company.id,

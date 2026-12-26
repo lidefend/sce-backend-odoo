@@ -439,7 +439,7 @@
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
     "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
     "fix/1360-enterprise-role-control": ".agent/runs/ENTERPRISE-ROLE-CONTROL-01/run.json",
-    "fix/role-authorization-status-20261226": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
+    "fix/role-authorization-status-closure-20261226": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
     "fix/style-01-one2many-icon-20261225": ".agent/runs/STYLE-01-MAINLINE-ICON-20261225/run.json"
   }
 }

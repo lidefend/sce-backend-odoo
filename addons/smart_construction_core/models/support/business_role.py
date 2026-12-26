@@ -1426,6 +1426,7 @@ class UserRoleAssignment(models.Model):
     role_configuration_state = fields.Char(
         string='当前状态',
         compute='_sc_has_pending_grant',
+        readonly=True,
     )
     state = fields.Selection([('draft', '未生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
     note = fields.Text('授权说明')
@@ -1553,27 +1554,22 @@ class UserRoleAssignment(models.Model):
         ])
 
     @api.depends("state", "user_id", "role_id")
+    @api.depends_context("uid")
     def _sc_has_pending_grant(self):
-        pending_ids = set()
         for assignment in self:
             row = None
-            if assignment.user_id:
+            if assignment.user_id and assignment.company_id:
+                user = assignment.user_id.with_company(assignment.company_id)
                 row = next(
                     (
                         candidate
-                        for candidate in assignment.user_id._sc_business_role_assignment_rows()
+                        for candidate in user._sc_business_role_assignment_rows()
                         if candidate["assignment"].id == assignment.id
                     ),
                     None,
                 )
             if row:
                 assignment.role_configuration_state = row["state_label"]
-                if (
-                    row["state"] in ("processing", "pending")
-                    and row["change"].operation == "grant"
-                    and row["change"].target_version_id == assignment.role_id.current_version_id
-                ):
-                    pending_ids.add(assignment.id)
             elif assignment.state == "active":
                 assignment.role_configuration_state = _("已生效")
             elif assignment.state == "revoked":
@@ -1584,7 +1580,6 @@ class UserRoleAssignment(models.Model):
                 )
             else:
                 assignment.role_configuration_state = _("未提交")
-        return any(assignment.id in pending_ids for assignment in self)
 
     def _sc_assert_business_role_grant_outcome(self):
         """Require a real active or pending result for one role assignment."""

@@ -64,9 +64,6 @@
     "product_fact_closure": {
       "kind": "runtime",
       "target": "verify.product.fact_closure.orm",
-      "readback": {
-        "artifact": ".runtime/test-baseline/1798261853535669232/odoo.log"
-      },
       "inputs": [
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/models/support/business_role_change.py",
@@ -74,32 +71,52 @@
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/support/business_role_views.xml",
-        "addons/smart_construction_core/views/support/runtime_user_management_views.xml"
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/dev/local_test_runner.py",
+        "make/ci.mk"
       ]
     }
   },
-  "next_exact_step": "提交独立 fix 分支后创建 PR，等待精确 HEAD 的四项必需远端 CI 和独立复审。",
+  "next_exact_step": "完成定向测试及安装态事实对账，发布替代 PR，复核精确 HEAD 的四项必需远端 CI。",
   "id": "ROLE-AUTHORIZATION-STATUS-20261226",
-  "branch": "fix/role-authorization-status-20261226",
+  "branch": "fix/role-authorization-status-closure-20261226",
   "goal": ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
   "record": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
   "native_reuse": {
-    "candidate_digest": "2b9188e038211590975a09a668dcdf3ac15405674b19e8253e54a1336548302e",
+    "candidate_digest": "db6a42c58eacb9897ab7ab78c571fdeaabbee223a5303c583d6ec3905a7bbe9b",
     "decision": "Minimal extension of the existing enterprise-role assignment and role-change workflow; no new model, field, method, route, handler, or approval rule.",
     "upstream": "Odoo native res.users relationship domains, native form/list/statusbar declarations, and the repository's existing sc.business.role.change tier-validation lifecycle.",
     "gap": "The stored assignment lifecycle alone cannot express both current authorization effect and an in-flight grant/revoke/regrant operation, and ordinary native create views can still offer the current user even though the existing planning guard forbids self-grant.",
-    "extension": "Reuse existing assignment state, role_configuration_state, role-change state/queue_state/validation_status/review_ids, existing action context, and existing mutation methods. Derive current status through the existing status projection, block self-create in the existing create and routing guards, and keep the approval state machine unchanged.",
+    "extension": "Reuse the existing assignment, change, review and queue facts. Project assignment progress in its owning company, retain the system-user summary in the primary company, and use native view labels, help and user selection domains. The ordinary create and submit paths reuse the existing self-grant restriction.",
     "verification": "Affected registered iteration checks, the current-head unique product-fact ORM entry, and exact-head required remote CI."
   },
   "blockers": [],
   "verification_observations": {
     "product_fact_closure": {
       "status": "not_run",
-      "reason": "R1 整改改变了模型状态投影与相关测试输入，旧 HEAD 回执不得复用。"
+      "reason": "已修正视图 UID 和计算字段 readonly 声明，待新候选验证。",
+      "previous_failure_log": ".runtime/test-baseline/1798268971388583398/odoo.log",
+      "selector": "/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
     },
     "remote_integration": {
       "status": "not_run",
-      "reason": "待整改提交完成后再推送并验证精确 HEAD。"
+      "reason": "旧 PR #1372 的检查属于不同提交。"
+    },
+    "changed_test_runner": {
+      "status": "passed",
+      "target": "verify.changed.odoo.tests.unit",
+      "test_count": 66,
+      "coverage": "直接/间接测试夹具变化退回受影响类；普通方法变化保持方法级选取。"
+    },
+    "freeze_preparation": {
+      "status": "blocked",
+      "reason": "完整冻结入口的 G1 接受测试工具矩阵摘要在基线已过期。普通 PR 采用既有精准验证和内容绑定生成证据入口。"
     }
+  },
+  "handoff": {
+    "prior_pr": 1372,
+    "prior_pr_head": "aa0099bf5617f5d0e7bc5ef2a5cb0b4afd716981",
+    "reason": "旧远端提交与本地修复历史分叉，且历史整改守卫阻断其新增字段及方法。当前 PR 将从本地合规历史接续。"
   }
 }
