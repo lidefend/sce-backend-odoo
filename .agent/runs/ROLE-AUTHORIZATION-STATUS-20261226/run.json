@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "d9f0a2af2cd1707c1fed0efc14a22386d3405a7c",
+  "baseline_sha": "1fe9cb5825a073946a38542d6aae94bfe07f5d24",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
@@ -62,7 +62,7 @@
       ]
     }
   },
-  "next_exact_step": "运行唯一安装态对账与受影响入口浏览器验证，更新 PR #1373，等待新 HEAD 终审。",
+  "next_exact_step": "执行同步候选的定向验证与 Vue 授权专项验收，更新 PR #1373 并等待独立终审。",
   "id": "ROLE-AUTHORIZATION-STATUS-20261226",
   "branch": "fix/role-authorization-status-closure-20261226",
   "goal": ".agent/goals/ROLE-AUTHORIZATION-STATUS-20261226.yaml",
@@ -89,16 +89,22 @@
     },
     "remote_integration": {
       "status": "not_run",
-      "previous_verified_head": "8437e5009e9f54421906e813849b0a78bd0b0780",
-      "reason": "同一 PR 需更新后重新验证四项检查，等待独立终审。"
+      "reason": "#1374 合入后新基线需要同步候选重新执行四项必需 CI。"
     },
     "freeze_preparation": {
       "status": "blocked",
       "reason": "完整冻结入口的 G1 接受测试工具矩阵摘要在基线已过期。普通 PR 采用既有精准验证和内容绑定生成证据入口。"
     },
     "browser": {
-      "status": "not_run",
-      "reason": "既有受管验收后端容器未启动。需绑定精确候选启动独立验收环境。"
+      "status": "verification_pending",
+      "reason": "独立实例已经完成原生 Chromium 5/5；正在核对 Vue 入口和动作契约。"
+    },
+    "prior_exact_candidate": {
+      "head": "53d1a925ec9401123e32d15d3285ce2c503b68a2",
+      "required_ci": "4/4",
+      "product_fact_closure": "VERIFIED",
+      "native_chromium": "5/5",
+      "independent_review": "核心整改通过，仍需专门 Vue 验收及同步后终审。"
     }
   },
   "handoff": {
