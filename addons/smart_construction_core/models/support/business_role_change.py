@@ -12,7 +12,7 @@ from odoo.addons.smart_core.security.group_assignment import (
 )
 from .business_role import (
     _admin, _reject_context_defaults, AUTHORITY_BATCH_LIMIT,
-    AUTHORITY_SOURCE_ENTERPRISE_ADMIN, AUTHORITY_SOURCE_SELECTION,
+    AUTHORITY_SOURCE_ENTERPRISE_ADMIN,
     AUTHORITY_SOURCE_VERIFIED_OPENING, COMPANY_SCOPE_MODES,
     FIRST_AUTHORIZATION_ROLE_CODE, OPERATION_STRATEGY_SCOPES,
     PRODUCT_DEFAULT_SOURCE, UserRoleAssignment,
@@ -42,12 +42,10 @@ class BusinessRoleChange(models.Model):
         readonly=True, copy=False, ondelete='restrict',
     )
     authority_source = fields.Selection(
-        AUTHORITY_SOURCE_SELECTION,
+        [("enterprise_admin", "企业配置管理员"), ("verified_opening", "验证企业开通")],
         string='授权来源',
-        required=True,
         readonly=True,
         copy=False,
-        default=AUTHORITY_SOURCE_ENTERPRISE_ADMIN,
     )
     first_authorization_key = fields.Char(
         readonly=True,
@@ -498,7 +496,10 @@ class BusinessRoleChange(models.Model):
             role = self.env['sc.business.role'].browse(vals.get('role_id')).exists()
             role.ensure_one()
             role._check_management()
-        result = super().create(vals_list)
+        result = super().create([
+            dict(values, authority_source=AUTHORITY_SOURCE_ENTERPRISE_ADMIN)
+            for values in vals_list
+        ])
         result._validate_selection()
         return result
 

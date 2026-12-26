@@ -78,7 +78,7 @@
   "next_exact_step": "跟踪 Draft PR 四项必需 CI、精确候选首授 ORM 回执及独立复审。",
   "record": ".agent/runs/FIRST-AUTH-04B-03-20261226/run.json",
   "native_reuse": {
-    "candidate_digest": "74ee085c63a576fcf96ae55df19e9a58c509037f272c15f2bceab21ae24c1baa",
+    "candidate_digest": "4f9b9df885ed42bf45ad50e2137d7a749f88be85bfcbc853754d271b6913c271",
     "decision": "复用 Odoo 用户、公司范围、角色版本、分配、审批、原生组来源和事件。首授仅由私有受管入口建立，使用角色变更批次保存一次性资格。",
     "upstream": "sc.business.role、sc.user.role.assignment、sc.business.role.change、现有 tier review 与用户组来源机制。平台通过原有实例登记和开通任务确认回执。",
     "gap": "隔离验证已证明开通旧执行人等于被授权人，独立导入身份和窄 ACL 仍被企业角色管理检查拒绝。原生配置没有签名任务、版本及对象限定的办理权限。",
@@ -171,11 +171,18 @@
       "count": 1,
       "receipt": ".runtime/test-baseline/1798294582275046004/receipt.json"
     },
-    "opening_orm_diagnostic": {
-      "executed": 9,
-      "assertions_passed": 9,
-      "identity_unchanged": false,
-      "status": "final_exact_head_rerun_required"
+    "first_authorization_orm": {
+      "status": "passed",
+      "count": 9,
+      "head": "5335c3d1c06d3c152fda3cfa67a8a90b5d59c2c9",
+      "source_unchanged": true,
+      "receipt": ".runtime/test-baseline/1798295097393625965/receipt.json"
     }
+  },
+  "field_projection_followup": {
+    "reviewed_head": "5335c3d1c06d3c152fda3cfa67a8a90b5d59c2c9",
+    "reason": "远端原生字段分类要求静态选项并将不可核验的字段默认值阻断。常规变更新建时在现有服务器 create 入口写入日常授权来源，历史无值按日常授权检查。",
+    "scope": "只有授权来源的原生字段声明与常规变更来源的写入位置变化。首次授权、审批、执行、撤销和平台回执的方法内容继续复用。",
+    "projection_scope": "ready"
   }
 }

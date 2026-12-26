@@ -24,10 +24,6 @@ ENTERPRISE_SOURCE = "enterprise"
 ENTERPRISE_ROLE_BASE_GROUPS = ["base.group_user"]
 AUTHORITY_SOURCE_ENTERPRISE_ADMIN = "enterprise_admin"
 AUTHORITY_SOURCE_VERIFIED_OPENING = "verified_opening"
-AUTHORITY_SOURCE_SELECTION = [
-    (AUTHORITY_SOURCE_ENTERPRISE_ADMIN, "企业配置管理员"),
-    (AUTHORITY_SOURCE_VERIFIED_OPENING, "验证企业开通"),
-]
 FIRST_AUTHORIZATION_ROLE_CODE = "business_config_admin"
 ROLE_SETUP_VERSION_FIELDS = {
     'draft_company_scope_mode': 'company_scope_mode',
