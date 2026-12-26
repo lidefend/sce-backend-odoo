@@ -17,6 +17,7 @@
     "scripts/ops/platform_database_rehearsal_runtime.py",
     "scripts/ops/test_daily_runtime_database_duty.py",
     "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
     ".agent/goals/FIRST-AUTH-04A-20261226.yaml",
     ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
@@ -27,7 +28,7 @@
     "authority": "受控 Make 隔离控制库，客户资料在生产之外"
   },
   "blockers": [],
-  "next_exact_step": "回读完整本地定向迭代验证，然后发布独立审查 PR。",
+  "next_exact_step": "核对 PR #1375 的精确候选检查与 ORM 回执，提交独立审查。",
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
@@ -68,6 +69,11 @@
   },
   "record": ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
   "verification_observations": {
+    "platform_opening_orm": {
+      "status": "passed",
+      "test_count": 2,
+      "receipt": ".runtime/test-baseline/1798278847678796761/receipt.json"
+    },
     "isolated_lifecycle": {
       "status": "passed",
       "receipt": ".runtime/first-auth-04a/lifecycle-final.json"
