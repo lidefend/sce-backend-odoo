@@ -2557,10 +2557,10 @@ def begin_customer_instance(duty, operation=None, evidence_ref=None, reset_sourc
         "Namespace = env['sc.platform.namespace']\n"
         "target = %r\n"
         "result = (Namespace._begin_database_instance(**target, operation=%r, evidence_ref=%r,"
-        " previous_generation=%r, reset_source=%r) if %r else Namespace._read_database_instance(**target))\n"
+        " previous_generation=%r, reset_source=%r) if %r else Namespace._read_database_instance(**target, reset_reference=%r))\n"
         "env.cr.commit()"
         % ({"database": duty["database"], "tenant_key": duty["tenant_key"], "duty_key": duty["duty"]},
-           operation, evidence_ref, previous_generation, reset_source, operation),
+           operation, evidence_ref, previous_generation, reset_source, operation, PAYLOAD.get("reset_reference")),
     )
 
 
@@ -3462,6 +3462,8 @@ if MODE == "apply" and "managed_instances" in PAYLOAD:
             with open(reviewed_instances["path"], "rb") as source:
                 previous_instances = source.read()
         assert_managed_instance_scope(reviewed_instances, previous_instances)
+        if PHASE == "reset" and hashlib.sha256(previous_instances).hexdigest() != reviewed_instances["sha256"]:
+            raise RuntimeError("customer reset requires its reviewed duty binding to already be present")
     except (OSError, ValueError, RuntimeError) as error:
         binding_error = str(error)
 
@@ -3479,7 +3481,7 @@ else:
         (row.get("reset_observation") or {}).get("state") == "physical_complete"
         for row in report["duties"]
     )
-    report["managed_instances"] = materialise_managed_instances(read_only=read_only_reset)
+    report["managed_instances"] = materialise_managed_instances(read_only=PHASE == "reset")
     report["writes"] = MODE == "apply" and not read_only_reset
 print(MARKER + json.dumps(report, ensure_ascii=False, sort_keys=True))
 '''

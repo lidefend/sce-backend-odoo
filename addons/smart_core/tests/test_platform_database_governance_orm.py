@@ -465,6 +465,8 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         )
         with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
             namespace._begin_database_instance(**{**restore, "previous_generation": later["generation"]})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._read_database_instance(**target, reset_reference=restore["evidence_ref"])
         reset = namespace._begin_database_instance(
             **target, operation="reset", evidence_ref="platform-orm-reset",
             previous_generation=later["generation"], reset_source={"database_oid": "71"},

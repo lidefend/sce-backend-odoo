@@ -47,7 +47,7 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "df116e55e836885b7471725a2b63035b191c0eb7c7b4cdac9db7fe72469adebd",
+    "candidate_digest": "6a7daac4cafa2ff5c4638f389adfe10f85c6ebecbd24796b541ed72d96823485",
     "decision": "沿用原生数据库 UUID 作为读回证据，复用平台登记、开通任务与追加式审计。",
     "upstream": "Odoo ir.config_parameter database.uuid 和现有平台数据库登记、命名空间、后台任务及历史操作记录。",
     "gap": "租户访问身份和数据库 UUID 在备份恢复时可以不变，旧回执数字 ID 不能证明实例世代。",

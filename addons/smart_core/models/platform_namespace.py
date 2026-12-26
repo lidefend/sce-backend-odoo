@@ -358,6 +358,13 @@ class ScPlatformNamespace(models.Model):
             and proof.get("database_uuid") == binding["database_uuid"]
         )
 
+    def _assert_unused_database_instance_reference(self, registration, evidence_ref):
+        if registration.sudo().operation_ids.filtered(
+            lambda row: row.operation == "instance_begin"
+            and (row.result or {}).get("instance_evidence", {}).get("current", {}).get("evidence_ref") == evidence_ref
+        ):
+            raise ValidationError("PLATFORM_DATABASE_INSTANCE_OPERATION_COMPLETED")
+
     @api.model
     def _begin_database_instance(self, *, database, tenant_key, duty_key=None,
                                  operation, evidence_ref, previous_generation, reset_source=None):
@@ -388,11 +395,8 @@ class ScPlatformNamespace(models.Model):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_ALREADY_GOVERNED")
         if current and not current.get("database_uuid"):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_TRANSITION_PENDING")
-        if operation in ("reset", "restore") and registration.sudo().operation_ids.filtered(
-            lambda row: row.operation == "instance_begin"
-            and (row.result or {}).get("instance_evidence", {}).get("current", {}).get("evidence_ref") == evidence_ref
-        ):
-            raise ValidationError("PLATFORM_DATABASE_INSTANCE_OPERATION_COMPLETED")
+        if operation in ("reset", "restore"):
+            namespace._assert_unused_database_instance_reference(registration, evidence_ref)
         if operation == "reset" and not reset_source:
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_RESET_SOURCE_REQUIRED")
         binding = {
@@ -447,11 +451,15 @@ class ScPlatformNamespace(models.Model):
         return binding
 
     @api.model
-    def _read_database_instance(self, *, database, tenant_key, duty_key=None):
+    def _read_database_instance(self, *, database, tenant_key, duty_key=None, reset_reference=None):
         namespace = self._business_opening_execution_target(
             database=database, tenant_key=tenant_key, duty_key=duty_key,
         )
-        return namespace._registration().sudo().instance_binding or {}
+        registration = namespace._registration()
+        current = registration.sudo().instance_binding or {}
+        if reset_reference and current.get("evidence_ref") != reset_reference:
+            namespace._assert_unused_database_instance_reference(registration, reset_reference)
+        return current
 
     def _assert_business_opening_before_activation(self, registration):
         self.ensure_one()
