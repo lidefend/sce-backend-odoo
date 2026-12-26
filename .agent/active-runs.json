@@ -76,6 +76,7 @@
     "feature/frontend-presentation-state-20261213": ".agent/runs/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213/run.json",
     "feature/frontend-presentation-task-region-titles-18-20261213": ".agent/runs/FRONTEND-PRESENTATION-TASK-REGION-TITLES-18-20261213/run.json",
     "feature/first-auth-04b-03-managed-authorized-role-20261226": ".agent/runs/FIRST-AUTH-04B-03-20261226/run.json",
+    "feature/first-auth-04c-practice-reconciliation-20261227": ".agent/runs/FIRST-AUTH-04C-20261227/run.json",
     "feature/industry-business-model-02-20261123": ".agent/runs/INDUSTRY-BUSINESS-MODEL-02/run.json",
     "feature/init-data-02-project-contract-supplier-20261213": ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json",
     "feature/init-data-03-cost-material-baseline-20261213": ".agent/runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/run.json",

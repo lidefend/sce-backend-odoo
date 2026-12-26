@@ -4,7 +4,7 @@
 
 平台登记先保留世代，再在完成物理库创建和产品安装后监测当前 UUID，将登记世代投影进客户库并完成身份绑定。旧任务不会迁移到新世代。受管开通写入与受管世代投影在客户库使用同一事务锁。开通任务和回执分别核验世代，客户库也核验当前 UUID 和世代投影。开通有效性只看当前绑定的证明。同世代的相同回执可重试，冲突回执或旧任务延迟写回会被拒绝。上轮证明保存在现有追加式数据库操作记录中。同库模块升级、应用重启和源码部署不需要登记实例。
 
-旧版本升级时只新增空的实例绑定。既有在线租户继续维持原生命周期，开通证明显示待核验。未绑定的历史证明不能用于新的激活、恢复或任务认领。核验完成后通过现有 `daily.runtime.tenant.customer_bootstrap` 的授权只读回执模式登记新证明。这个入口要求对应企业的已签名开通资料、当前身份回读和独立核验引用。它不会重跑权限分配。
+旧版本升级时只新增空的实例绑定。既有在线租户继续维持原生命周期，开通证明显示待核验。未绑定的历史证明不能用于新的激活、恢复或任务认领。存量实例完成独立核验后，可以通过 `daily.runtime.tenant.customer_bootstrap` 登记当前数据库身份。旧的开通证明留存在 namespace 和实例登记审计。当次登记只补齐实例世代、当前有效企业登记和管理员身份。
 
 ## 已有入口上的运行参数
 
@@ -12,10 +12,12 @@
 | --- | --- |
 | 平台建库 | 由既有建库任务登记、投影并绑定实例。 |
 | 受管重建 | 由数据库职责重建入口在回收点准备好后、删除物理库以前保留新世代。标准模块安装完成后回读并绑定。 |
-| 存量证明补登记 | 使用 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=readback`、`DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF=1` 和 `DAILY_RUNTIME_TENANT_INSTANCE_RECONCILE_EVIDENCE`，提供已有确认值及签名载体。 |
+| 存量实例补登记 | 使用单一职责和 `tenant_legacy_reconciliation.v1` 签名资料。先运行 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=reconcile-legacy-plan`，复核后用 `reconcile-legacy` 执行。 |
 | 已批准的同租户恢复 | 先以 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=reserve-restore`、独立证据引用及 `DAILY_RUNTIME_TENANT_PREVIOUS_INSTANCE_GENERATION` 保留新世代，完成恢复且核对当前实例后用同一证据引用走只读回执登记。恢复后的 UUID 即使与上轮相同，仍要绑定新世代。 |
 | 复制到其他租户或验收空间 | 按目标职责独立登记。复制件不能使用来源客户库的世代或原开通证明。 |
 | 灾备切换 | 可证实的同实例连续复制可保留世代。备份恢复、重新生成数据或无法证明连续性的目标按新实例登记。 |
+
+存量补登记声明应包含 `tenant_key`、`namespace_id`、当前 `database_uuid`、PostgreSQL `database_oid`、`company_id`、`registration_id`、`admin_id`、`admin_login`、既有开通证明的规范化 `historical_receipt_sha256`、独立 `evidence_ref` 和 UTC 签署有效期。使用已审批的签名载体，并提供精确的 `DAILY_RUNTIME_EXPECTED_SHA`。执行需要 `CONFIRM_DAILY_RUNTIME_TENANT_LEGACY_RECONCILIATION=BIND_VERIFIED_LEGACY_CUSTOMER_INSTANCE`。当前客户身份与旧证明摘要通过校验后才允许保留世代。同一签名可以续办，完成后重复执行只读回。开通激活资格和角色办理仍由各自的现有门禁决定。
 
 新重建使用独立的证据报告路径。同一操作重试时复用该路径和签名资料，待完成世代绑定完整已验签声明的规范化摘要。重建专用计划与实际执行都校验该摘要。重建专用计划核对操作、集群和数据库角色后，允许原库已删除或替代库尚未装完。通用计划继续要求声明中的完整服务。重建入口核对替代库 OID 以后才绑定实例。绑定后先回读是否已经完成业务开通，只对尚未开通的实例执行签名开通。重建和业务开通都完成时，相同操作仅核对绑定、模块、命名空间与开通事实。回执的 `applied` 表示请求模式，`writes` 与远端执行观测一致。开始下一次重建时使用新的报告路径。
 
