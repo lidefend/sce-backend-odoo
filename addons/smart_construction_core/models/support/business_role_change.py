@@ -92,19 +92,24 @@ class BusinessRoleChange(models.Model):
         self.role_id._check_management()
         return self.role_id._workflow_action()
 
-    @api.depends('validation_status', 'review_ids', 'queue_state')
+    @api.depends('state', 'validation_status', 'review_ids', 'queue_state')
     def _compute_approval_progress_text(self):
         labels = {
-            'waiting': _('等待审批'),
-            'pending': _('审批进行中'),
+            'waiting': _('待审批'),
+            'pending': _('待审批'),
             'validated': _('审批已通过'),
-            'rejected': _('审批已驳回'),
+            'rejected': _('已驳回'),
         }
         for change in self:
-            change.approval_progress_text = (
-                _('已提交，等待后台处理') if change.queue_state == 'queued'
-                else labels.get(change.validation_status, False) if change.review_ids else False
-            )
+            if change.state == 'cancelled':
+                progress = _('已取消')
+            elif change.state == 'failed' or change.queue_state == 'failed':
+                progress = _('办理失败')
+            elif change.queue_state == 'queued':
+                progress = _('办理中')
+            else:
+                progress = labels.get(change.validation_status) if change.review_ids else False
+            change.approval_progress_text = progress
 
     def _compute_batch_limit(self):
         for batch in self:

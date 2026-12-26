@@ -272,6 +272,12 @@ class ProductCapabilityContractFacts(TransactionCase):
                     for name in names
                     if name in record._fields
                 }
+                if "context" in names:
+                    values["context"] = dict(record.env.context)
+                for name, value in tuple(values.items()):
+                    field = record._fields.get(name)
+                    if field and field.type == "many2one":
+                        values[name] = value.id or False
                 if safe_eval(
                     invisible,
                     values,
@@ -1740,15 +1746,19 @@ class ProductCapabilityContractFacts(TransactionCase):
                                 view, contract
                             )
                         )
-                    native_buttons = self._native_buttons(
-                        view,
-                        actor=actor,
-                        record=(
-                            record or model.new({})
-                            if view_type == "form"
-                            else None
-                        ),
-                    )
+                    native_record = (record or model.new({})) if view_type == "form" else None
+                    if native_record is not None and model._name == "sc.user.role.assignment" and action.context:
+                        native_record = native_record.with_context(**safe_eval(
+                            action.context,
+                            {
+                                "uid": actor.uid,
+                                "context": dict(actor.context),
+                                "active_id": record.id if record else False,
+                                "active_ids": record.ids if record else [],
+                                "active_model": model._name,
+                            },
+                        ))
+                    native_buttons = self._native_buttons(view, actor=actor, record=native_record)
                     contract_buttons = self._contract_buttons(contract)
                     contract_by_identity = {
                         (button["type"], button["name"]): button

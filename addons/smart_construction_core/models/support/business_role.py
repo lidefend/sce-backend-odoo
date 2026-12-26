@@ -151,7 +151,7 @@ class BusinessRole(models.Model):
         compute='_compute_role_workflow_summary',
     )
     pending_initial_user_count = fields.Integer(
-        '待生效人员', compute='_compute_role_workflow_summary',
+        '未生效人员', compute='_compute_role_workflow_summary',
     )
     initial_capability_group_ids = fields.Many2many(
         'res.groups', string='业务权限',
@@ -1423,12 +1423,12 @@ class UserRoleAssignment(models.Model):
     version_id = fields.Many2one('sc.business.role.version', string='授权依据', required=True, ondelete='restrict')
     user_id = fields.Many2one('res.users', string='用户', required=True, ondelete='restrict')
     company_id = fields.Many2one(related='role_id.company_id', store=True, readonly=True, string='所属公司')
-    role_configuration_state = fields.Selection(
-        related='role_id.configuration_state',
-        string='角色权限状态',
+    role_configuration_state = fields.Char(
+        string='当前状态',
+        compute='_sc_has_pending_grant',
         readonly=True,
     )
-    state = fields.Selection([('draft', '待生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
+    state = fields.Selection([('draft', '未生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
     note = fields.Text('授权说明')
     _sql_constraints = [('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。')]
 
@@ -1512,8 +1512,24 @@ class UserRoleAssignment(models.Model):
                 ], limit=1)
                 if existing.state == "active":
                     continue
-                if existing and existing._sc_has_pending_grant():
-                    continue
+                if existing:
+                    grants = self.env["sc.business.role.change"].sudo().search([
+                        ("assignment_ids", "in", [existing.id]),
+                        ("operation", "=", "grant"),
+                        ("state", "=", "preview"),
+                        ("target_version_id", "=", role.current_version_id.id),
+                    ])
+                    if any(
+                        change.queue_state == "queued"
+                        or (
+                            change.review_ids
+                            and change.validation_status in (
+                                "waiting", "pending", "validated",
+                            )
+                        )
+                        for change in grants
+                    ):
+                        continue
                 assignment = existing or self.create({
                     "role_id": role.id,
                     "user_id": user.id,
@@ -1537,19 +1553,33 @@ class UserRoleAssignment(models.Model):
             "sc_business_role_authorization_summary",
         ])
 
+    @api.depends("state", "user_id", "role_id")
+    @api.depends_context("uid")
     def _sc_has_pending_grant(self):
-        self.ensure_one()
-        grants = self.env["sc.business.role.change"].sudo().search([
-            ("assignment_ids", "in", [self.id]),
-            ("operation", "=", "grant"),
-            ("state", "=", "preview"),
-            ("target_version_id", "=", self.role_id.current_version_id.id),
-        ])
-        return any(
-            change.queue_state == "queued"
-            or (change.review_ids and change.validation_status in ("waiting", "pending", "validated"))
-            for change in grants
-        )
+        for assignment in self:
+            row = None
+            if assignment.user_id and assignment.company_id:
+                user = assignment.user_id.with_company(assignment.company_id)
+                row = next(
+                    (
+                        candidate
+                        for candidate in user._sc_business_role_assignment_rows()
+                        if candidate["assignment"].id == assignment.id
+                    ),
+                    None,
+                )
+            if row:
+                assignment.role_configuration_state = row["state_label"]
+            elif assignment.state == "active":
+                assignment.role_configuration_state = _("已生效")
+            elif assignment.state == "revoked":
+                assignment.role_configuration_state = _("已撤销")
+            elif assignment.user_id == self.env.user:
+                assignment.role_configuration_state = _(
+                    "未提交，需其他授权管理员办理"
+                )
+            else:
+                assignment.role_configuration_state = _("未提交")
 
     def _sc_assert_business_role_grant_outcome(self):
         """Require a real active or pending result for one role assignment."""
@@ -1610,6 +1640,10 @@ class UserRoleAssignment(models.Model):
     def create(self, vals_list):
         _reject_context_defaults(self, {'role_id', 'version_id', 'user_id', 'note'})
         _admin(self.env)
+        if not self.env.su and any(vals.get('user_id') == self.env.uid for vals in vals_list):
+            raise AccessError(
+                _('不能通过普通企业角色分配向本人新增业务授权；请由其他授权管理员办理。')
+            )
         roles = self.env['sc.business.role'].browse(list(dict.fromkeys(v.get('role_id') for v in vals_list))).exists()
         roles._check_management()
         roles.filtered(
@@ -1724,6 +1758,14 @@ class UserRoleAssignment(models.Model):
         self._check_management()
         if len(self.role_id) != 1:
             raise UserError(_('请选择同一角色下需要调整的用户。'))
+        if (
+            operation == 'grant'
+            and not self.env.su
+            and self.env.user in self.user_id
+        ):
+            raise AccessError(
+                _('不能通过普通企业角色分配向本人新增业务授权；请由其他授权管理员办理。')
+            )
         pending = self.filtered(lambda a: a.state != 'active' if operation == 'grant' else a.state == 'active')
         if not pending:
             return True

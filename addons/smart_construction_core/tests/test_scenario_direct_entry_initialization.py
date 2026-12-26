@@ -727,6 +727,34 @@ class TestScenarioDirectInitialization(
             "done": set(),
         }
         observed_views = set()
+        wizard_view = self.env.ref(
+            "smart_construction_core.view_business_role_assignment_wizard_form"
+        )
+        wizard_action = self.env.ref(
+            "smart_construction_core.action_business_role_assignment_wizard"
+        )
+        wizard_model = self.env["sc.business.role.assignment.wizard"]
+        self.assertTrue(ProductCapabilityContractFacts._contract_for(
+            self,
+            self.env,
+            wizard_action,
+            None,
+            "form",
+            model=wizard_model._name,
+            render_profile="edit",
+        ))
+        wizard_native = wizard_model.get_view(
+            view_id=wizard_view.id,
+            view_type="form",
+        )
+        wizard_root = etree.fromstring(wizard_native["arch"].encode())
+        self.assertEqual(
+            int(wizard_native.get("id") or wizard_native.get("view_id") or 0),
+            wizard_view.id,
+        )
+        wizard_users, = wizard_root.xpath("//field[@name='user_ids']")
+        self.assertIn("('id', '!=', uid)", wizard_users.get("domain"))
+        observed_views.add(wizard_view.id)
         with self.env.cr.savepoint() as fixture:
             department = self.env["hr.department"].create({"name": "行政办理验证"})
             for model_name, view_xmlid, facts, field in (
@@ -3614,6 +3642,18 @@ class TestScenarioDirectInitialization(
             secured_user.invalidate_recordset()
             self.assertEqual(role_assignment.state, "revoked")
             self.assertEqual(secured_user.sc_business_role_ids, project_manager_role)
+            self.assertEqual(
+                secured_user.sc_business_role_authorization_state,
+                "mixed",
+            )
+            self.assertIn(
+                "%s：已撤销" % project_member_role.name,
+                secured_user.sc_business_role_authorization_summary,
+            )
+            self.assertIn(
+                "%s：已生效" % project_manager_role.name,
+                secured_user.sc_business_role_authorization_summary,
+            )
             self.assertEqual(secured_user.sc_group_authority_state["sources"], {
                 name: roots for name, roots in original_sources.items() if name != revoked_source
             })
@@ -3673,6 +3713,76 @@ class TestScenarioDirectInitialization(
             ], order="id desc", limit=1)
             self.assertTrue(pending_change)
             self.assertTrue(pending_change.review_ids)
+            pending_assignment.invalidate_recordset()
+            pending_user.invalidate_recordset()
+            self.assertEqual(
+                pending_assignment.role_configuration_state,
+                "未生效；授权待审批",
+            )
+            self.assertEqual(
+                pending_user.sc_business_role_authorization_state,
+                "pending",
+            )
+            self.assertIn(
+                "%s：未生效；授权待审批" % project_manager_role.name,
+                pending_user.sc_business_role_authorization_summary,
+            )
+            preview = Change.with_env(actor_env).create({
+                "name": "New preview must not replace in-flight approval",
+                "role_id": project_manager_role.id,
+                "operation": "grant",
+                "assignment_ids": [(6, 0, pending_assignment.ids)],
+            })
+            preview.action_preview()
+            self.assertFalse(preview.approval_progress_text)
+            pending_user.invalidate_recordset()
+            pending_assignment.invalidate_recordset(["role_configuration_state"])
+            self.assertEqual(pending_assignment.role_configuration_state, "未生效；授权待审批")
+            self.assertIn("授权待审批", pending_user.sc_business_role_authorization_summary)
+
+            Assignments = actor_env["sc.user.role.assignment"]
+            mixed_role = project_member_role.with_env(actor_env)
+            first_grant = Assignments.create({
+                "role_id": mixed_role.id,
+                "user_id": ordinary.id,
+            })
+            mixed = (first_grant | role_assignment).action_activate()
+            batch = Change.browse(mixed["res_id"])
+            self.assertTrue(batch.review_ids)
+            self.assertEqual(batch.approval_progress_text, "待审批")
+            self.assertEqual(first_grant.role_configuration_state, "未生效；授权待审批")
+            self.assertEqual(role_assignment.role_configuration_state, "已撤销；重新授权待审批")
+
+            from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+            self_assignment = Assignments.sudo().create({
+                "role_id": mixed_role.id,
+                "user_id": admin.id,
+            })
+            for xmlid in ("view_user_role_assignment_form", "view_sc_user_business_role_assignment_form"):
+                view = self.env.ref("smart_construction_core." + xmlid)
+                native = view._get_combined_arch()
+                self.assertIn("本人历史记录可查看", " ".join(native.itertext()))
+                for record, visible in ((self_assignment, False), (first_grant, True)):
+                    native_record = record.with_env(actor_env).with_context(uid=admin.id)
+                    names = {
+                        row["name"]
+                        for row in ProductCapabilityContractFacts._native_buttons(
+                            view, actor=actor_env, record=native_record,
+                        )
+                    }
+                    self.assertEqual("action_activate" in names, visible, (xmlid, record.id))
+            with self.env.cr.savepoint() as cross_company:
+                pending_user.write({
+                    "company_id": other_company.id,
+                    "company_ids": [(4, other_company.id)],
+                })
+                self.assertEqual(pending_user.company_id, other_company)
+                pending_assignment.invalidate_recordset(["role_configuration_state"])
+                self.assertEqual(
+                    pending_assignment.role_configuration_state,
+                    "未生效；授权待审批",
+                )
+                cross_company.rollback()
             pending_change.with_user(reviewer).with_context(
                 allowed_company_ids=company.ids,
                 company_id=company.id,
@@ -3682,13 +3792,21 @@ class TestScenarioDirectInitialization(
             pending_user.invalidate_recordset()
             self.assertTrue(pending_user.exists())
             self.assertEqual(pending_assignment.state, "draft")
+            self.assertEqual(
+                pending_assignment.role_configuration_state,
+                "未生效；授权已驳回",
+            )
             self.assertNotIn(
                 project_manager_role,
                 pending_user.sc_business_role_ids,
             )
             self.assertEqual(
                 pending_user.sc_business_role_authorization_state,
-                "failed",
+                "rejected",
+            )
+            self.assertIn(
+                "%s：未生效；授权已驳回" % project_manager_role.name,
+                pending_user.sc_business_role_authorization_summary,
             )
 
             cases = (
