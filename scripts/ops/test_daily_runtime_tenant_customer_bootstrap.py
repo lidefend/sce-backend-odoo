@@ -309,6 +309,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "database_uuid": "00000000-0000-4000-8000-000000000002",
             "first_authorization": {
                 "change_id": 21,
+                "task_id": 5,
+                "origin_generation": "signed-opening-generation",
                 "assignment_id": 22,
                 "beneficiary_id": 13,
                 "role_id": 23,
@@ -369,8 +371,12 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 with self.assertRaisesRegex(bootstrap.BootstrapError, "database instance"):
                     bootstrap.execute(**options)
                 opening.assert_not_called()
-                control.return_value = {"generation": "current", "database_uuid": "witnessed"}
+                control.side_effect = [
+                    {"generation": "current", "database_uuid": "witnessed"},
+                    {"job_id": 7, "receipt_source_task_id": 3},
+                ]
                 bootstrap.execute(**options)
+                self.assertEqual(opening.call_args.args[2]["authorization_task_id"], 3)
                 self.assertEqual(opening.call_args.args[2]["instance_generation"], "current")
                 self.assertEqual(opening.call_args.args[2]["database_uuid"], "witnessed")
                 publish.assert_not_called()
@@ -380,10 +386,17 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         duty = configured["duties"][0]
         payload = {"instance_generation": "witnessed-predecessor", "database_uuid": "same-db",
                    "enterprise_initialization_allowed": True}
-        pending = {"generation": "current", "operation": "restore", "evidence_ref": "restore-1"}
+        pending = {"generation": "current", "operation": "restore", "evidence_ref": "restore-1",
+                   "previous_generation": "witnessed-predecessor"}
         bound = {**pending, "database_uuid": "same-db"}
         with tempfile.TemporaryDirectory() as directory:
-            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            signed = manifest()
+            signed["first_authorization"]["database_uuid"] = "same-db"
+            signed["restore"] = {
+                "evidence_ref": "restore-1", "previous_instance_generation": "witnessed-predecessor",
+                "role_state": "active",
+            }
+            manifest_path, signature, public_key = self.write_manifest(directory, signed)
             options = dict(ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
                            manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
                            operation="readback", publish_platform_proof=True, opening_declaration=configured,
@@ -397,14 +410,17 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 mock.patch.object(bootstrap, "opening_control") as control,
                 mock.patch.object(bootstrap, "project_opening_instance") as project,
             ):
-                control.side_effect = [pending, pending, bound, bound, bound]
+                control.side_effect = [
+                    {"binding": pending, "previous_opening": {}}, bound,
+                    {"binding": bound, "previous_opening": {}},
+                ]
                 bootstrap.execute(**options)
                 project.assert_called_once_with("sc-root", duty, "current", "same-db", "witnessed-predecessor")
                 project.reset_mock()
                 bootstrap.execute(**options)
                 project.assert_not_called()
-                control.side_effect = [{**pending, "operation": "reset"}]
-                with self.assertRaisesRegex(bootstrap.BootstrapError, "only a restore"):
+                control.side_effect = [{"binding": {**pending, "generation": "unrelated"}, "previous_opening": {}}]
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "does not match the reserved instance"):
                     bootstrap.execute(**options)
                 project.assert_not_called()
 
@@ -706,6 +722,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             },
             "first_authorization": {
                 "change_id": 11,
+                "task_id": 5,
+                "origin_generation": "signed-opening-generation",
                 "assignment_id": 12,
                 "beneficiary_id": 7,
                 "role_id": 13,

@@ -245,6 +245,8 @@ verify.business_role.orm: guard.prod.forbid
 .PHONY: verify.first_authorization.orm
 
 verify.first_authorization.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core \
+		TEST_TAGS=/smart_core:TestPlatformDatabaseGovernance.test_customer_opening_receipt_gates_activation
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=first_authorization
 
 .PHONY: verify.role_native_execution.orm

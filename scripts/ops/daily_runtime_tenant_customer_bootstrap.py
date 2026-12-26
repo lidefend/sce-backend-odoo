@@ -115,6 +115,8 @@ def load_manifest(path: Path) -> dict:
     expected = set(common)
     if schema_version == SCHEMA_VERSION:
         expected.add("first_authorization")
+        if "restore" in payload:
+            expected.add("restore")
     if set(payload) != expected:
         raise BootstrapError("bootstrap manifest has an invalid field set")
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
@@ -168,6 +170,15 @@ def load_manifest(path: Path) -> dict:
             raise BootstrapError("first_authorization declaration is invalid: %s" % exc) from exc
         if authorization["role_code"] != FIRST_AUTHORIZATION_ROLE_CODE:
             raise BootstrapError("first_authorization role must be business_config_admin")
+    if "restore" in payload:
+        restore = payload["restore"]
+        if (
+            not isinstance(restore, dict)
+            or set(restore) != {"evidence_ref", "previous_instance_generation", "role_state"}
+            or restore.get("role_state") not in ("active", "revoked")
+            or any(not isinstance(value, str) or not value.strip() or len(value) > 250 for value in restore.values())
+        ):
+            raise BootstrapError("restore authorization binding is invalid")
     models = payload.get("protected_models")
     if (
         not isinstance(models, list)
@@ -449,6 +460,8 @@ password = contract["admin_password"]
 database = env.cr.dbname
 expected_database = contract["database"]
 manifest_schema = contract["manifest_schema_version"]
+restore = contract.get("opening_restore")
+predecessor = restore["previous_opening"] if restore else None
 if database != expected_database:
     raise RuntimeError("TCB_DATABASE_TARGET_MISMATCH")
 if provisioning.environment_role(env) != "customer_production":
@@ -504,6 +517,12 @@ if manifest_schema == "tenant_customer_bootstrap.v2" and contract.get("instance_
         "instance_generation", "database_uuid", "executor_identity_key"
     )):
         raise RuntimeError("TCB_FIRST_AUTHORIZATION_DECLARED_SCOPE_MISMATCH")
+if restore and (
+    operation != "readback"
+    or database_uuid != contract["first_authorization"]["database_uuid"]
+    or instance_generation not in (restore["binding"]["previous_generation"], restore["binding"]["generation"])
+):
+    raise RuntimeError("TCB_FIRST_AUTHORIZATION_RESTORE_INSTANCE_MISMATCH")
 if manifest_schema == "tenant_customer_bootstrap.v2":
     executor = env.ref(contract["executor_identity_key"], raise_if_not_found=False)
     if not executor or executor._name != "res.users" or executor.id == admin.id:
@@ -630,17 +649,25 @@ first_change = None
 if manifest_schema == "tenant_customer_bootstrap.v2":
     first_change_domain = [
         ("authority_source", "=", "verified_opening"),
-        ("first_authorization_instance_generation", "=", instance_generation),
-        ("first_authorization_database_uuid", "=", database_uuid),
+        ("first_authorization_instance_generation", "=", (
+            predecessor["first_authorization_instance_generation"] if predecessor else instance_generation
+        )),
         ("company_id", "=", company.id),
         ("first_authorization_executor_id", "=", executor.id),
         ("assignment_ids.user_id", "=", admin.id),
     ]
+    if predecessor:
+        first_change_domain.append(("id", "=", predecessor["first_authorization_change_id"]))
+    else:
+        first_change_domain.append(("first_authorization_database_uuid", "=", database_uuid))
     first_change = BusinessRoleChange.search(first_change_domain, limit=2)
     if len(first_change) > 1:
         raise RuntimeError("TCB_FIRST_AUTHORIZATION_TASK_NOT_UNIQUE")
     if not first_change:
-        if not registration_created or not contract["opening_task_id"]:
+        if (
+            not registration_created or not contract["opening_task_id"]
+            or contract["authorization_task_id"] != contract["opening_task_id"]
+        ):
             raise RuntimeError("TCB_FIRST_AUTHORIZATION_NEW_MANAGED_OPENING_REQUIRED")
         executor_env = env(
             user=executor.id,
@@ -665,13 +692,41 @@ if manifest_schema == "tenant_customer_bootstrap.v2":
         first_change.invalidate_recordset()
     else:
         first_change = first_change.sudo()
-    if (
-        first_change.first_authorization_schema != "tenant_customer_bootstrap.v2"
-        or first_change.first_authorization_declaration_sha256
-        != contract["canonical_manifest_sha256"]
-    ):
-        raise RuntimeError("TCB_FIRST_AUTHORIZATION_DECLARATION_CONFLICT")
-    assignment = first_change.assignment_ids
+    assignment = first_change.assignment_ids.ensure_one()
+    if predecessor:
+        if (
+            first_change.state != "done"
+            or first_change.first_authorization_task_id != predecessor["first_authorization_task_id"]
+            or first_change.role_id.id != predecessor["first_authorization_role_id"]
+            or first_change.target_version_id.id != predecessor["first_authorization_role_version_id"]
+            or assignment.id != predecessor["first_authorization_assignment_id"]
+            or assignment.first_authorization_change_id != first_change
+            or registration.id != predecessor["registration_id"]
+            or company.id != predecessor["company_id"]
+            or admin.id != predecessor["admin_id"]
+        ):
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_RESTORE_LINEAGE_MISMATCH")
+        if assignment.state != restore["verified_role_state"]:
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_RESTORE_STATE_MISMATCH")
+        version = assignment.version_id
+        if (
+            first_change.role_id.code != "business_config_admin"
+            or (version.source_digest or (version.authority_snapshot or {}).get("native_authority_digest"))
+            != contract["first_authorization"]["role_source_digest"]
+        ):
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_RESTORE_VERSION_MISMATCH")
+    else:
+        if (
+            contract["opening_task_id"]
+            and first_change.first_authorization_task_id != contract["authorization_task_id"]
+        ):
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_TASK_MISMATCH")
+        if (
+            first_change.first_authorization_schema != "tenant_customer_bootstrap.v2"
+            or first_change.first_authorization_declaration_sha256 != contract["canonical_manifest_sha256"]
+        ):
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_DECLARATION_CONFLICT")
+        version = first_change.target_version_id
     if first_change.state in ("failed", "cancelled") or first_change.validation_status == "rejected":
         raise RuntimeError(
             "TCB_FIRST_AUTHORIZATION_TERMINAL:%s:%s"
@@ -693,6 +748,7 @@ if manifest_schema == "tenant_customer_bootstrap.v2":
             "tenant_key": contract["tenant_key"],
             "first_authorization": {
                 "change_id": first_change.id,
+                "task_id": first_change.first_authorization_task_id,
                 "assignment_id": assignment.id,
                 "beneficiary_id": admin.id,
                 "role_id": first_change.role_id.id,
@@ -703,8 +759,11 @@ if manifest_schema == "tenant_customer_bootstrap.v2":
             },
         }, ensure_ascii=False, sort_keys=True))
         raise SystemExit(0)
-    if assignment.state != "active" or assignment.version_id != first_change.target_version_id:
+    revoked_restore = bool(predecessor and assignment.state == "revoked")
+    if not revoked_restore and (assignment.state != "active" or assignment.version_id != version):
         raise RuntimeError("TCB_FIRST_AUTHORIZATION_ASSIGNMENT_NOT_EFFECTIVE")
+else:
+    revoked_restore = False
 
 direct_groups = admin.groups_id
 pending = list(direct_groups.mapped("implied_ids"))
@@ -725,17 +784,20 @@ if any(xmlid in effective_xmlids for xmlid in forbidden_groups):
 if any(xmlid not in effective_xmlids for xmlid in desired_groups):
     raise RuntimeError("TCB_DESIRED_ADMIN_GROUP_NOT_EFFECTIVE")
 if manifest_schema == "tenant_customer_bootstrap.v2":
-    first_change.target_version_id._sc_enterprise_assignment_groups()
-    granted = env["res.groups"].sudo().browse(
-        first_change.target_version_id._grant_roots()
-    )
     sources = verified_sources(admin.sc_group_authority_state)
-    if (
-        set(sources.get(assignment._source(), ())) != set(granted.ids)
-        or set(sources.get("native", ())) != {env.ref("base.group_user").id}
-        or any(group.id not in effective for group in granted)
-    ):
-        raise RuntimeError("TCB_FIRST_AUTHORIZATION_ROLE_NOT_EFFECTIVE")
+    assignment_prefix = "business_role_assignment:%s:version:" % assignment.id
+    if revoked_restore:
+        if any(source.startswith(assignment_prefix) for source in sources):
+            raise RuntimeError("TCB_REVOKED_AUTHORIZATION_SOURCE_PRESENT")
+    else:
+        version._sc_enterprise_assignment_groups()
+        granted = set(version._grant_roots())
+        if (
+            set(sources.get(assignment._source(), ())) != granted
+            or (not predecessor and set(sources.get("native", ())) != {env.ref("base.group_user").id})
+            or not granted <= effective
+        ):
+            raise RuntimeError("TCB_FIRST_AUTHORIZATION_ROLE_NOT_EFFECTIVE")
 try:
     admin.with_user(admin)._check_credentials(
         contract.get("existing_admin_password") or password, {"interactive": False},
@@ -766,11 +828,11 @@ admin_env = env(
     context={**env.context, "allowed_company_ids": [company.id]},
 )
 enterprise_initialization_allowed = bool(
-    menu and menu.action and menu_publication_decision(
+    not revoked_restore and menu and menu.action and menu_publication_decision(
         published_route_authority(admin_env), menu.id, menu.action.id,
     )
 )
-if contract.get("require_enterprise_initialization") and not enterprise_initialization_allowed:
+if contract.get("require_enterprise_initialization") and not (enterprise_initialization_allowed or revoked_restore):
     raise RuntimeError("TCB_ENTERPRISE_INITIALIZATION_NOT_PUBLISHED")
 if operation == "apply":
     env.cr.commit()
@@ -815,13 +877,16 @@ print(__MARKER__ + json.dumps({
     },
     "first_authorization": ({
         "change_id": first_change.id,
+        "task_id": first_change.first_authorization_task_id,
+        "origin_generation": first_change.first_authorization_instance_generation,
         "assignment_id": assignment.id,
         "beneficiary_id": admin.id,
         "role_id": first_change.role_id.id,
         "role_version_id": first_change.target_version_id.id,
         "role_code": first_change.role_id.code,
-        "state": "completed",
-        "effective": True,
+        "state": "revoked" if revoked_restore else "completed",
+        "effective": not revoked_restore,
+        "effective_role_version_id": None if revoked_restore else version.id,
     } if manifest_schema == "tenant_customer_bootstrap.v2" else None),
     "enterprise_initialization_allowed": enterprise_initialization_allowed,
     "before_counts": before_counts,
@@ -902,12 +967,19 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
             raise BootstrapError("administrator readback is invalid")
     else:
         first_authorization = payload.get("first_authorization")
+        revoked_restore = bool(
+            contract.get("opening_restore") and isinstance(first_authorization, dict)
+            and first_authorization.get("state") == "revoked"
+        )
         if (
             not isinstance(first_authorization, dict)
             or first_authorization.get("role_code")
             != FIRST_AUTHORIZATION_ROLE_CODE
-            or first_authorization.get("state") != "completed"
-            or first_authorization.get("effective") is not True
+            or first_authorization.get("state") != ("revoked" if revoked_restore else "completed")
+            or first_authorization.get("effective") is not (not revoked_restore)
+            or type(first_authorization.get("task_id")) is not int
+            or first_authorization["task_id"] <= 0
+            or not first_authorization.get("origin_generation")
             or first_authorization.get("beneficiary_id")
             != (admin.get("id") if isinstance(admin, dict) else None)
             or not isinstance(first_authorization.get("change_id"), int)
@@ -1145,10 +1217,24 @@ def execute(
             evidence_ref=reconcile_instance_evidence, previous_generation=previous_instance_generation,
         )
         return {"status": "PASS", "operation": operation, "duty": duty_name, "instance_binding": binding}
+    restore = None
     if reconcile_instance_evidence:
-        current = opening_control(ssh_host, declaration, duty, "instance_read")
-        if current and current.get("operation") not in ("restore", "reconcile"):
-            raise BootstrapError("only a restore or historical reconciliation can use this readback")
+        signed_restore = manifest.get("restore")
+        if not signed_restore or signed_restore["evidence_ref"] != reconcile_instance_evidence:
+            raise BootstrapError("restore readback requires an independently signed instance transition")
+        restore = opening_control(
+            ssh_host, declaration, duty, "restore_read", evidence_ref=reconcile_instance_evidence,
+        )
+        current = restore["binding"]
+        authorization = first_authorization_policy().validate_declaration(manifest["first_authorization"])
+        if (
+            authorization["instance_generation"] != current["generation"]
+            or signed_restore["previous_instance_generation"] != current["previous_generation"]
+            or (current.get("database_uuid") and authorization["database_uuid"] != current["database_uuid"])
+        ):
+            raise BootstrapError("signed restore does not match the reserved instance")
+    elif manifest.get("restore"):
+        raise BootstrapError("restore authorization requires reviewed instance readback")
     reset_report = None
     remote_operation = operation
     if operation == "reset":
@@ -1177,12 +1263,17 @@ def execute(
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
     contract["managed_opening"] = opening_claim is not None or operation == "reset"
+    if restore:
+        contract["opening_restore"] = {
+            **restore, "verified_role_state": manifest["restore"]["role_state"],
+        }
     contract["canonical_manifest_sha256"] = hashlib.sha256(
         canonical_manifest(manifest)
     ).hexdigest()
     if manifest["schema_version"] == SCHEMA_VERSION:
         contract["executor_identity_key"] = duty_runtime.operator_identity_key(duty)
         contract["opening_task_id"] = int((opening_claim or {}).get("job_id") or 0)
+        contract["authorization_task_id"] = 0
         if contract["executor_identity_key"] != manifest["first_authorization"]["executor_identity_key"]:
             raise BootstrapError("signed first-authorization executor disagrees with duty")
     if (publish_platform_proof or remote_operation == "apply" or manifest["schema_version"] == SCHEMA_VERSION) and not reconcile_instance_evidence:
@@ -1201,6 +1292,11 @@ def execute(
         ):
             raise BootstrapError("the reset receipt belongs to a different database instance")
         contract.update(instance_generation=generation, database_uuid=database_uuid)
+        if opening_claim:
+            scope = opening_control(ssh_host, declaration, duty, "claim_scope", claim=opening_claim)
+            if scope.get("job_id") != contract["opening_task_id"] or not scope.get("receipt_source_task_id"):
+                raise BootstrapError("the platform did not confirm the original opening task")
+            contract["authorization_task_id"] = scope["receipt_source_task_id"]
         if manifest["schema_version"] == SCHEMA_VERSION and remote_operation == "apply" and not reset_report:
             signed_scope = manifest["first_authorization"]
             if (signed_scope["instance_generation"], signed_scope["database_uuid"]) != (generation, database_uuid):
@@ -1256,7 +1352,7 @@ def execute(
             payload = opened
     script = remote_script(remote_operation, contract)
     if payload is None:
-        payload = _run_tenant_opening(ssh_host, duty, contract, script, timeout=600 if opening_claim else None)
+        payload = _run_tenant_opening(ssh_host, duty, contract, script, timeout=600 if (opening_claim or restore) else None)
     if opening_claim and remote_operation == "readback" and payload == {
         "status": "pending", "operation": "readback",
         "database": contract["database"], "tenant_key": contract["tenant_key"],
@@ -1290,25 +1386,11 @@ def execute(
     if reset_report:
         reset_report["business_opening_state"] = "complete"
         reset_report["business_opening_written"] = remote_operation == "apply"
-    if reconcile_instance_evidence:
-        if payload.get("enterprise_initialization_allowed") is not True or not payload.get("database_uuid"):
-            raise BootstrapError("the reviewed tenant did not return a current instance and initialization evidence")
-        binding = opening_control(ssh_host, declaration, duty, "instance_read")
-        if binding:
-            if binding.get("operation") not in ("restore", "reconcile"):
-                raise BootstrapError("only a restore or historical reconciliation can use this readback")
-            if binding.get("evidence_ref") != reconcile_instance_evidence:
-                raise BootstrapError("the reviewed reference differs from the current instance transition")
-            if binding.get("database_uuid") and binding["database_uuid"] != payload["database_uuid"]:
-                raise BootstrapError("the witnessed database is not the bound instance")
-        else:
-            binding = opening_control(
-                ssh_host, declaration, duty, "instance_begin", operation="reconcile",
-                evidence_ref=reconcile_instance_evidence, previous_generation=None,
-            )
+    if restore:
+        binding = restore["binding"]
         if not binding.get("database_uuid"):
             project_opening_instance(
-                ssh_host, duty, binding["generation"], payload["database_uuid"], payload.get("instance_generation"),
+                ssh_host, duty, binding["generation"], payload["database_uuid"], payload["instance_generation"],
             )
             binding = opening_control(
                 ssh_host, declaration, duty, "instance_bind", instance_generation=binding["generation"],
@@ -1322,7 +1404,10 @@ def execute(
     status = "PASS"
     if publish_platform_proof:
         try:
-            proof = publish_opening_proof(ssh_host, declaration, duty, payload, claim=opening_claim)
+            proof = publish_opening_proof(
+                ssh_host, declaration, duty, payload, claim=opening_claim,
+                restore_evidence_ref=reconcile_instance_evidence,
+            ) if restore else publish_opening_proof(ssh_host, declaration, duty, payload, claim=opening_claim)
         except (BootstrapError, subprocess.TimeoutExpired) as error:
             # Tenant changes already committed. Persist the receipt so a retry
             # can complete the platform step without replaying the opening.
@@ -1372,9 +1457,11 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         raise BootstrapError("platform control duty has an invalid binding")
     method = {
         "claim": "_claim_business_opening",
+        "claim_scope": "_inspect_business_opening_claim",
         "failure": "_fail_business_opening",
         "receipt": "_record_business_opening",
         "instance_read": "_read_database_instance",
+        "restore_read": "_read_opening_restore",
         "instance_begin": "_begin_database_instance",
         "instance_bind": "_bind_database_instance",
     }[command_name]
@@ -1409,26 +1496,20 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         raise BootstrapError("platform opening returned invalid data") from error
 
 
-def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dict, *, claim=None) -> dict:
-    """Publish verified completion evidence to the declared platform control duty."""
-    if receipt.get("enterprise_initialization_allowed") is not True:
-        raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
-    authorization = receipt.get("first_authorization")
+def publish_opening_proof(host, declaration, duty, receipt, *, claim=None, restore_evidence_ref="") -> dict:
+    """Publish verified role facts with their original task and instance evidence."""
+    authorization = receipt.get("first_authorization") or {}
+    revoked = bool(restore_evidence_ref and authorization.get("state") == "revoked")
+    ids = ("change_id", "assignment_id", "role_id", "role_version_id", "task_id")
     if (
-        not isinstance(authorization, dict)
+        receipt.get("enterprise_initialization_allowed") is not (not revoked)
+        or authorization.get("state") != ("revoked" if revoked else "completed")
+        or authorization.get("effective") is not (not revoked)
         or authorization.get("role_code") != FIRST_AUTHORIZATION_ROLE_CODE
-        or authorization.get("state") != "completed"
-        or authorization.get("effective") is not True
-        or not isinstance(authorization.get("change_id"), int)
-        or authorization.get("change_id", 0) <= 0
-        or not isinstance(authorization.get("assignment_id"), int)
-        or authorization.get("assignment_id", 0) <= 0
-        or not isinstance(authorization.get("role_id"), int)
-        or authorization.get("role_id", 0) <= 0
-        or not isinstance(authorization.get("role_version_id"), int)
-        or authorization.get("role_version_id", 0) <= 0
+        or any(type(authorization.get(key)) is not int or authorization[key] <= 0 for key in ids)
+        or not authorization.get("origin_generation")
     ):
-        raise BootstrapError("the signed opening did not make the first role effective")
+        raise BootstrapError("the signed opening did not verify the first role and enterprise initialization")
     if not receipt.get("instance_generation") or not receipt.get("database_uuid"):
         raise BootstrapError("opening receipt does not identify the customer database instance")
     proof = {
@@ -1437,16 +1518,23 @@ def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dic
         "company_id": receipt["company"]["id"],
         "registration_id": receipt["registration"]["id"],
         "admin_id": receipt["admin"]["id"],
-        "first_authorization_change_id": authorization["change_id"],
-        "first_authorization_assignment_id": authorization["assignment_id"],
-        "first_authorization_role_id": authorization["role_id"],
-        "first_authorization_role_version_id": authorization["role_version_id"],
-        "enterprise_initialization_allowed": True,
+        **{"first_authorization_" + key: authorization[key] for key in ids},
+        "first_authorization_instance_generation": authorization["origin_generation"],
+        "first_authorization_state": authorization["state"],
+        "enterprise_initialization_allowed": not revoked,
     }
+    if restore_evidence_ref:
+        proof.update(
+            restore_evidence_ref=restore_evidence_ref,
+            effective_role_version_id=authorization.get("effective_role_version_id") or 0,
+        )
     namespace = opening_control(host, declaration, duty, "receipt", proof=proof, claim=claim)
     if not isinstance(namespace, str) or not re.fullmatch(r"ns_[0-9a-f]{12}", namespace):
         raise BootstrapError("platform opening returned an invalid namespace")
-    return {"namespace_id": namespace, "verified": True}
+    result = {"namespace_id": namespace, "verified": True}
+    if restore_evidence_ref:
+        result["first_authorization_state"] = authorization["state"]
+    return result
 
 
 def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_root, expected_sha):

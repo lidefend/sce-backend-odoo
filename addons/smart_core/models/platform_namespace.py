@@ -39,6 +39,19 @@ AUDIENCE_TENANT = "tenant"
 BUSINESS_OPENING_JOB_TYPE = "customer_business_opening"
 BUSINESS_OPENING_LEASE_MINUTES = 15
 BUSINESS_OPENING_PROOF_FIELDS = frozenset({"business_opened_at", "business_opening_proof"})
+OPENING_AUTHORIZATION_IDS = (
+    "company_id", "registration_id", "admin_id",
+    "first_authorization_change_id", "first_authorization_assignment_id",
+    "first_authorization_role_id", "first_authorization_role_version_id",
+    "first_authorization_task_id",
+)
+OPENING_RECEIPT_FIELDS = {
+    *OPENING_AUTHORIZATION_IDS, "instance_generation", "database_uuid",
+    "enterprise_initialization_allowed", "first_authorization_state",
+    "first_authorization_instance_generation",
+}
+RESTORE_RECEIPT_FIELDS = {"restore_evidence_ref", "effective_role_version_id"}
+
 
 LIFECYCLE_STATES = (
     ("declared", "已声明"),
@@ -348,7 +361,23 @@ class ScPlatformNamespace(models.Model):
             raise UserError("DBGOV1_DATABASE_NOT_REGISTERED:%s" % (self.database_name,))
         return registration
 
-    def _has_current_opening_proof(self, registration):
+    @api.model
+    def _is_formal_opening_receipt(self, proof):
+        if not isinstance(proof, dict) or not OPENING_RECEIPT_FIELDS <= proof.keys():
+            return False
+        if not all(type(proof[key]) is int and proof[key] > 0 for key in OPENING_AUTHORIZATION_IDS):
+            return False
+        if not proof["first_authorization_instance_generation"]:
+            return False
+        if proof["first_authorization_state"] == "completed":
+            return proof["enterprise_initialization_allowed"] is True
+        return (
+            proof["first_authorization_state"] == "revoked"
+            and proof["enterprise_initialization_allowed"] is False
+            and bool(proof.get("restore_evidence_ref"))
+        )
+
+    def _has_current_opening_receipt(self, registration):
         self.ensure_one()
         binding = registration.sudo().instance_binding or {}
         proof = self.sudo().business_opening_proof or {}
@@ -356,7 +385,40 @@ class ScPlatformNamespace(models.Model):
             self.business_opened_at and binding.get("database_uuid")
             and proof.get("instance_generation") == binding.get("generation")
             and proof.get("database_uuid") == binding["database_uuid"]
+            and self._is_formal_opening_receipt(proof)
         )
+
+    def _has_current_opening_proof(self, registration):
+        return (
+            self._has_current_opening_receipt(registration)
+            and self.sudo().business_opening_proof["enterprise_initialization_allowed"] is True
+        )
+
+    @api.model
+    def _read_opening_restore(self, *, database, tenant_key, duty_key, evidence_ref):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key,
+        )
+        registration = namespace._registration()
+        binding = registration.sudo().instance_binding or {}
+        if binding.get("operation") != "restore" or binding.get("evidence_ref") != evidence_ref:
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_MISMATCH")
+        witnesses = registration.sudo().operation_ids.filtered(
+            lambda audit: audit.operation == "instance_begin"
+            and (audit.result or {}).get("instance_evidence", {}).get("current", {}).get("generation")
+            == binding["generation"]
+        )
+        if len(witnesses) != 1:
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_EVIDENCE_REQUIRED")
+        evidence = witnesses.result["instance_evidence"]
+        previous = evidence.get("previous_opening")
+        if (
+            not namespace._is_formal_opening_receipt(previous)
+            or previous["instance_generation"] != binding["previous_generation"]
+            or previous["database_uuid"] != (evidence.get("previous") or {}).get("database_uuid")
+        ):
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_PREDECESSOR_REQUIRED")
+        return {"binding": binding, "previous_opening": previous}
 
     def _assert_unused_database_instance_reference(self, registration, evidence_ref):
         if registration.sudo().operation_ids.filtered(
@@ -512,17 +574,35 @@ class ScPlatformNamespace(models.Model):
         )
         self.invalidate_recordset(["business_opened_at", "business_opening_proof", "lifecycle_state", "duty_key", "tenant_key", "audience"])
 
-    def _create_business_opening_job(self, *, resume_receipt=False):
+    def _create_business_opening_job(self, *, receipt_source=None):
         binding = self._registration().sudo().instance_binding or {}
         if not binding.get("database_uuid"):
             raise UserError(_("请先核验并登记当前数据库实例。"))
+        if binding.get("operation") == "restore":
+            raise UserError(_("请先完成已恢复数据库的授权事实对账。"))
+        payload = {"instance_generation": binding["generation"]}
+        if receipt_source:
+            source_payload = receipt_source.payload_json or {}
+            if (
+                receipt_source.namespace_id != self or receipt_source.job_type != BUSINESS_OPENING_JOB_TYPE
+                or receipt_source.status not in ("failed", "canceled")
+                or source_payload.get("instance_generation") != binding["generation"]
+                or not ((receipt_source.result_json or {}).get("failure_stage") == "receipt"
+                        or source_payload.get("resume_receipt") is True)
+            ):
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_RECEIPT_SOURCE_INVALID")
+            payload.update(
+                resume_receipt=True,
+                receipt_source_task_id=source_payload.get("receipt_source_task_id") or receipt_source.id,
+                receipt_retry_of_job_id=receipt_source.id,
+            )
         return self.env["sc.ops.job"].sudo().create({
             "name": _("完成租户业务开通：%s") % self.display_name,
             "job_type": BUSINESS_OPENING_JOB_TYPE,
             "namespace_id": self.id,
             "status": "queued",
             "current_stage": _("等待受管开通"),
-            "payload_json": {"resume_receipt": resume_receipt, "instance_generation": binding["generation"]},
+            "payload_json": payload,
             "status_message": _("等待企业登记、首位管理员及企业初始化入口验证。"),
             "started_at": fields.Datetime.now(),
         })
@@ -544,7 +624,7 @@ class ScPlatformNamespace(models.Model):
                 (job.result_json or {}).get("failure_stage") == "receipt"
                 or (job.payload_json or {}).get("resume_receipt") is True
             ))
-            job = self._create_business_opening_job(resume_receipt=resume_receipt)
+            job = self._create_business_opening_job(receipt_source=job if resume_receipt else None)
         if not job:
             raise UserError(_("当前租户没有业务开通记录。"))
         return job._platform_database_provision_action(title=_("租户业务开通"))
@@ -584,7 +664,7 @@ class ScPlatformNamespace(models.Model):
             return {"state": "idle"}
         registration = namespace._registration()
         binding = registration.sudo().instance_binding or {}
-        if namespace._has_current_opening_proof(registration):
+        if namespace._has_current_opening_receipt(registration):
             return {"state": "done"}
         if not binding.get("database_uuid"):
             return {"state": "idle"}
@@ -611,6 +691,7 @@ class ScPlatformNamespace(models.Model):
             "instance_generation": binding["generation"],
             "database_uuid": binding["database_uuid"],
             "resume_receipt": (job.payload_json or {}).get("resume_receipt") is True,
+            "receipt_source_task_id": (job.payload_json or {}).get("receipt_source_task_id") or job.id,
         }
 
     def _business_opening_claim_matches(self, job, claim):
@@ -621,6 +702,31 @@ class ScPlatformNamespace(models.Model):
             and claim.get("attempt")
             and claim["attempt"] == (job.result_json or {}).get("opening_attempt")
         )
+
+    @api.model
+    def _inspect_business_opening_claim(self, *, database, tenant_key, duty_key, claim):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key,
+        )
+        registration = namespace._registration()
+        binding = registration.sudo().instance_binding or {}
+        job = namespace._business_opening_job()
+        completed_retry = (
+            job and job.status == "done" and namespace._has_current_opening_receipt(registration)
+            and claim.get("job_id") == job.id and claim.get("attempt")
+            and claim["attempt"] == (job.result_json or {}).get("opening_attempt")
+        )
+        if (
+            not (namespace._business_opening_claim_matches(job, claim) or completed_retry)
+            or claim.get("instance_generation") != binding.get("generation")
+            or claim.get("database_uuid") != binding.get("database_uuid")
+        ):
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_CLAIM_MISMATCH")
+        return {
+            "job_id": job.id,
+            "receipt_source_task_id": (job.payload_json or {}).get("receipt_source_task_id") or job.id,
+            "resume_receipt": (job.payload_json or {}).get("resume_receipt") is True,
+        }
 
     @api.model
     def _fail_business_opening(self, *, database, tenant_key, duty_key, claim, stage):
@@ -653,27 +759,9 @@ class ScPlatformNamespace(models.Model):
             database=database, tenant_key=tenant_key, duty_key=duty_key,
         )
         namespace._assert_business_opening_registration()
-        identity = ("company_id", "registration_id", "admin_id")
-        authorization = (
-            "first_authorization_change_id",
-            "first_authorization_assignment_id",
-            "first_authorization_role_id",
-            "first_authorization_role_version_id",
-        )
-        if not isinstance(proof, dict) or set(proof) != {
-            *identity,
-            *authorization,
-            "enterprise_initialization_allowed",
-            "instance_generation",
-            "database_uuid",
-        }:
-            raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
-        if any(
-            type(proof[key]) is not int or proof[key] <= 0
-            for key in (*identity, *authorization)
+        if not self._is_formal_opening_receipt(proof) or set(proof) not in (
+            OPENING_RECEIPT_FIELDS, OPENING_RECEIPT_FIELDS | RESTORE_RECEIPT_FIELDS,
         ):
-            raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
-        if proof["enterprise_initialization_allowed"] is not True:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
         registration = namespace._registration()
         binding = registration.sudo().instance_binding or {}
@@ -682,28 +770,56 @@ class ScPlatformNamespace(models.Model):
             for key, field in (("instance_generation", "generation"), ("database_uuid", "database_uuid"))
         ):
             raise ValidationError("PLATFORM_DATABASE_INSTANCE_GENERATION_MISMATCH")
-        if namespace._has_current_opening_proof(registration):
+        if namespace._has_current_opening_receipt(registration):
+            if claim is not None:
+                namespace._inspect_business_opening_claim(
+                    database=database, tenant_key=tenant_key, duty_key=namespace.duty_key, claim=claim,
+                )
             if namespace.sudo().business_opening_proof != proof:
                 raise ValidationError("PLATFORM_BUSINESS_OPENING_RECEIPT_CONFLICT")
             return namespace.namespace_id
-        job = namespace._business_opening_job()
-        if claim is not None:
+        job = self.env["sc.ops.job"]
+        if binding.get("operation") == "restore":
+            if claim is not None:
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_MISMATCH")
+            predecessor = namespace._read_opening_restore(
+                database=database, tenant_key=tenant_key, duty_key=namespace.duty_key,
+                evidence_ref=proof.get("restore_evidence_ref"),
+            )["previous_opening"]
+            if any(proof[key] != predecessor[key] for key in (
+                *OPENING_AUTHORIZATION_IDS, "first_authorization_instance_generation",
+            )):
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_RESTORE_LINEAGE_MISMATCH")
+            if (
+                type(proof.get("effective_role_version_id")) is not int
+                or proof["effective_role_version_id"] < 0
+                or (proof["first_authorization_state"] == "completed") != (proof["effective_role_version_id"] > 0)
+            ):
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
+        else:
+            if set(proof) != OPENING_RECEIPT_FIELDS or proof["first_authorization_instance_generation"] != binding["generation"]:
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
+            job = namespace._business_opening_job()
             if not namespace._business_opening_claim_matches(job, claim):
                 raise ValidationError("PLATFORM_BUSINESS_OPENING_CLAIM_MISMATCH")
-        elif job and job.status == "running":
-            raise ValidationError("PLATFORM_BUSINESS_OPENING_CLAIM_REQUIRED")
-        elif not job or job.status != "queued":
-            job = namespace._create_business_opening_job()
+            source_task_id = (job.payload_json or {}).get("receipt_source_task_id") or job.id
+            if proof["first_authorization_task_id"] != source_task_id:
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_TASK_MISMATCH")
         super(ScPlatformNamespace, namespace).write({
             "business_opened_at": fields.Datetime.now(),
             "business_opening_proof": proof,
         })
-        job.write({
-            "status": "done", "progress": 100, "finished_at": fields.Datetime.now(),
-            "current_stage": _("已验证"),
-            "result_json": {"enterprise_initialization_allowed": True},
-            "status_message": _("企业登记、首位管理员业务角色及企业初始化入口均已验证。"),
-        })
+        if job:
+            job.write({
+                "status": "done", "progress": 100, "finished_at": fields.Datetime.now(),
+                "current_stage": _("已验证"),
+                "result_json": {
+                    "opening_attempt": (job.result_json or {}).get("opening_attempt"),
+                    "enterprise_initialization_allowed": proof["enterprise_initialization_allowed"],
+                    "first_authorization_task_id": proof["first_authorization_task_id"],
+                },
+                "status_message": _("企业登记、首位管理员业务角色及企业初始化入口均已验证。"),
+            })
         return namespace.namespace_id
 
     def action_open_create_database(self):
