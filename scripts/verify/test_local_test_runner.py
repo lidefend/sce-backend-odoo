@@ -638,6 +638,27 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             ))
 
     def test_template_upgrade_script_is_bounded_to_repository_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for module, payload in {
+                'smart_construction_core': {'depends': ['base']},
+                'smart_construction_scene': {
+                    'depends': ['smart_construction_core', 'web'],
+                },
+            }.items():
+                path = root / 'addons' / module / '__manifest__.py'
+                path.parent.mkdir(parents=True)
+                path.write_text(repr(payload))
+            with patch.object(runner, 'ROOT', root):
+                self.assertEqual(
+                    runner.repository_template_modules(
+                        'smart_construction_scene'
+                    ),
+                    (
+                        'smart_construction_core',
+                        'smart_construction_scene',
+                    ),
+                )
         script = runner.template_upgrade_script(
             ['smart_construction_scene', 'smart_construction_core'],
             'sc_test_123456789abc_abcdef123456',

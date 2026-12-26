@@ -418,6 +418,17 @@ def require_template_coverage(template_module, requested_module):
         )
 
 
+def repository_template_modules(template_module):
+    return tuple(sorted(
+        module
+        for module in module_dependency_closure(template_module)
+        if any(
+            (ROOT / folder / module / '__manifest__.py').is_file()
+            for folder in ('addons', 'demo_addons', 'addons_external')
+        )
+    ))
+
+
 def reusable_template_module(
     root,
     requested_module,
@@ -887,7 +898,7 @@ def main(argv=None):
                     '-e', 'SC_TEST_MODULE=' + template_module,
                     '--entrypoint', 'bash', 'odoo', '-ec',
                     template_upgrade_script(
-                        module_dependency_closure(template_module),
+                        repository_template_modules(template_module),
                         database,
                     ),
                 ]
