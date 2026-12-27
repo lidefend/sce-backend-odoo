@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227
+  status: active
+  title: Govern the supplement of an existing legacy executive-role draft
+  formal_product_layer: P1 role authorization with P4 governed CLI
+  upstream: Native role change, tier approval and authorization sources
+  objective: Bind one independently verified declaration to the existing draft in a reconciled legacy instance.
+  scope:
+    - One standard executive role and one existing draft for the verified beneficiary.
+    - Isolated installation and verification prior to protected rollout.
+  exclusions:
+    - Ordinary self-grant and generalized administrator permissions
+    - Changes to living tenants during candidate verification
+    - Replay of a new-enterprise opening
