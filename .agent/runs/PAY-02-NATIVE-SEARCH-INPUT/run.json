@@ -68,5 +68,13 @@
     ],
     "browser_scope": "Native field identity and persisted value are tested in the browser runtime unit. No authenticated live-site browser run.",
     "limits": "Native input binding applies to list queries. Analysis and saving a favorite while this filter is active are guarded against silently dropping it."
+  },
+  "native_reuse": {
+    "candidate_digest": "fdeb90660d7053ea087a52d3e02468403fc28907d4a6a44cb35af240c5b0a33c",
+    "decision": "Resolve native Search fields from the current Action and effective Search View. Bind the literal input server-side and project the existing localized operator label.",
+    "upstream": "Use the Odoo Action domain, actor-specific Search View projection, native occurrence locator, native filter_domain binding and Record Rules.",
+    "gap": "The previous candidate accepted a browser-provided expression, and explicit ilike bypassed the existing operator label table.",
+    "extension": "Reuse the existing Search View resolver, parser and operator labels; remove expression from the bound request. Retain privileged access only for native Action metadata and the existing field projection. Effective view and record queries use the ordinary actor.",
+    "verification": "Installed ordinary-role fixed Action and fourth-settlement queries; denied related record, wrong/missing view and occurrence, forged expression and removed declaration; Chromium label and outbound identity checks; exact remote integration."
   }
 }
