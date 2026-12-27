@@ -447,6 +447,7 @@
     "fix/style-01-one2many-icon-20261225": ".agent/runs/STYLE-01-MAINLINE-ICON-20261225/run.json",
     "refactor/odoo-test-tooling-r2-20261226": ".agent/runs/ODOO-TEST-TOOLING-R2-20261226/run.json",
     "fix/role-authorization-status-closure-20261226": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
-    "feature/platform-instance-generation-20261226": ".agent/runs/FIRST-AUTH-04A-20261226/run.json"
+    "feature/platform-instance-generation-20261226": ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
+    "feature/role-composition-04a-20261227": ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json"
   }
 }

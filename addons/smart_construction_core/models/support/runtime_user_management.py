@@ -15,11 +15,15 @@ from odoo.addons.smart_core.security import tenant_payload_operator
 from .business_role import MANAGED_GRANT_SOURCES
 
 
+# Company and project anchor paths. A required parent is also an
+# authorization boundary, even when its project matches the detail's project.
 _ROLE_SCOPED_MODELS = {
-    "project.project": "operation_strategy",
-    "construction.contract": "project_id.operation_strategy",
-    "project.cost.ledger": "project_id.operation_strategy",
-    "payment.request": "project_id.operation_strategy",
+    "project.project": ("company_id", "", None),
+    **dict.fromkeys((
+        "construction.contract", "project.cost.ledger", "payment.request",
+        "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
+    ), ("company_id", "project_id.", None)),
+    "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
 }
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
@@ -242,9 +246,13 @@ class ResUsers(models.Model):
         role_operations = {}
         native_acls = self._sc_role_scope_native_acls()
         for companies, strategies, facts in self._sc_business_role_grants(version_overrides):
-            for acl_id, model_name, group_id, *permissions in facts.get("acl", ()):
-                native_permissions = native_acls.get((acl_id, model_name, group_id))
-                if not native_permissions:
+            acl_rows = [(model_name, permissions, native_acls[(acl_id, model_name, group_id)])
+                        for acl_id, model_name, group_id, *permissions in facts.get("acl", ())
+                        if (acl_id, model_name, group_id) in native_acls]
+            readable_models = {model_name for model_name, published, live in acl_rows if published[0] and live[0]}
+            for model_name, permissions, native_permissions in acl_rows:
+                parent_path = _ROLE_SCOPED_MODELS[model_name][2]
+                if parent_path and self.env[model_name]._fields[parent_path].comodel_name not in readable_models:
                     continue
                 for mode, published, current in zip(_ROLE_SCOPE_MODES, permissions, native_permissions):
                     if published and current:
@@ -914,21 +922,34 @@ class IrRule(models.Model):
         native_domain, role_domains = self._sc_role_record_domains(model_name, mode)
         if role_domains is None:
             return native_domain
-        return expression.AND([native_domain, expression.OR([domain for _groups, domain in role_domains])])
+        return expression.AND([native_domain, expression.OR([domain for _grant, _groups, domain in role_domains])])
 
     @api.model
-    def _sc_role_record_domains(self, model_name, mode="read"):
+    def _sc_role_record_domains(self, model_name, mode="read", *, grants=None):
         """Pair each effective role's native groups with its native row bounds."""
         native_domain = super()._compute_domain(model_name, mode)
-        strategy_field = _ROLE_SCOPED_MODELS.get(model_name)
-        if self.env.su or not strategy_field:
+        scope = _ROLE_SCOPED_MODELS.get(model_name)
+        if self.env.su or not scope:
             return native_domain, None
 
+        company_path, project_path, parent_path = scope
+        strategy_field = project_path + "operation_strategy"
         user = self.env.user
-        if not user._sc_has_enforced_role_scope():
+        enforced = grants is not None or user._sc_has_enforced_role_scope()
+        grants = list(user._sc_business_role_grants()) if grants is None and enforced else grants
+
+        if parent_path:
+            parent = self.env[self.env[model_name]._fields[parent_path].comodel_name]
+            if not parent.check_access_rights("read", raise_exception=False):
+                return expression.FALSE_DOMAIN, [] if enforced else None
+            parent_native, parent_roles = self._sc_role_record_domains(parent._name, grants=grants)
+            native_domain = expression.AND([native_domain, [(parent_path, "any", parent_native)]])
+            parent_domains = {grant: domain for grant, _groups, domain in parent_roles or ()}
+
+        if not enforced:
             if model_name == "project.project":
                 return expression.AND([native_domain, [
-                    ("company_id", "in", user._sc_authorized_company_ids()),
+                    (company_path, "in", user._sc_authorized_company_ids()),
                     (strategy_field, "in", _OPERATION_STRATEGIES),
                 ]]), None
             return native_domain, None
@@ -943,27 +964,29 @@ class IrRule(models.Model):
             if rule.groups
         ]
         scoped_domains = []
-        grants = list(user._sc_business_role_grants())
-        for companies, strategies, facts in grants:
+        for grant, (companies, strategies, facts) in enumerate(grants):
+            if parent_path and grant not in parent_domains:
+                continue
             role_groups = {group_id for group_id, _implied in facts.get("graph", ())} & native_groups
             if not any(
                 (acl_id, name, group_id) in live_acls and group_id in role_groups and permissions[mode_index]
                 for acl_id, name, group_id, *permissions in facts.get("acl", ())
             ):
                 continue
-            anchors = [[("company_id", "=", company_id), (strategy_field, "in", strategies)]
+            anchors = [[(company_path, "=", company_id), (strategy_field, "in", strategies)]
                        for company_id in companies]
-            if model_name != "project.project":
+            if project_path:
                 for anchor, company_id in zip(anchors, companies):
-                    anchor.append(("project_id.company_id", "=", company_id))
+                    anchor.append((project_path + "company_id", "=", company_id))
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
-            scoped_domains.append((role_groups, expression.AND([
+            scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),
                 expression.OR(applicable_rules) if applicable_rules else [],
+                [(parent_path, "any", parent_domains[grant])] if parent_path else [],
             ])))
 
         # Configuration-only users need project identities for member assignments.
         # Mixed users use the business role's narrower project rules.
         if not grants and model_name == "project.project" and mode == "read" and user.has_group(_BUSINESS_CONFIG_ADMIN_GROUP):
-            scoped_domains.append((set(), [("company_id", "in", user._sc_data_company_ids())]))
+            scoped_domains.append((None, set(), [("company_id", "in", user._sc_data_company_ids())]))
         return native_domain, scoped_domains

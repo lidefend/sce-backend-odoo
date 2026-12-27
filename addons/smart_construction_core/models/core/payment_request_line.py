@@ -2,13 +2,14 @@
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support import operating_metrics as opm
 
 
 class PaymentRequestLine(models.Model):
     _name = "payment.request.line"
     _description = "Payment Request Line"
-    _inherit = ["sc.delete.guard.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "sc.delete.guard.mixin"]
     _order = "request_id desc, sequence asc, id asc"
 
     request_id = fields.Many2one(
@@ -220,6 +221,7 @@ class PaymentRequestLine(models.Model):
         lines.mapped("request_id")._sync_amount_from_detail_lines()
         return lines
 
+    @check_role_scope_after_write("request_id", enforce_native=True)
     def write(self, vals):
         allocation_basis_fields = {
             "request_id",

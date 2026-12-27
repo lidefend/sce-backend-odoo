@@ -5,6 +5,7 @@ from odoo import _, api, fields, models
 from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support import operating_metrics as opm
 from ..support.state_guard import readiness_blocker, raise_guard
 from ..support.state_machine import ScStateMachine
@@ -13,7 +14,7 @@ from ..support.state_machine import ScStateMachine
 class ScSettlementOrder(models.Model):
     _name = "sc.settlement.order"
     _description = "结算单"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "id desc"
     _rec_names_search = [
         "name",
@@ -140,8 +141,9 @@ class ScSettlementOrder(models.Model):
         currency_field="currency_id",
         compute="_compute_amount_total",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", index=True)
+    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", index=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     contract_subject = fields.Char(
         string="合同名称",
         related="contract_id.subject",
@@ -154,19 +156,20 @@ class ScSettlementOrder(models.Model):
         compute="_compute_contract_snapshot",
         store=True,
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
-    submitted_amount = fields.Monetary(string="送审金额", currency_field="currency_id")
-    approved_amount = fields.Monetary(string="审定金额", currency_field="currency_id")
-    requested_fund_amount = fields.Monetary(string="申请资金金额", currency_field="currency_id")
+    submitted_amount = fields.Monetary(string="送审金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    approved_amount = fields.Monetary(string="审定金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    requested_fund_amount = fields.Monetary(string="申请资金金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     legacy_document_state = fields.Char(string="原始单据状态", index=True)
     legacy_contract_no = fields.Char(string="合同编号", index=True)
     settlement_period_start = fields.Date(string="起始结算日期", index=True)
     settlement_period_end = fields.Date(string="终止结算日期", index=True)
     legacy_payment_state = fields.Char(string="付款状态", index=True)
-    legacy_paid_amount = fields.Monetary(string="原始已付款金额", currency_field="currency_id")
-    legacy_unpaid_amount = fields.Monetary(string="原始未付款金额", currency_field="currency_id")
+    legacy_paid_amount = fields.Monetary(string="原始已付款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    legacy_unpaid_amount = fields.Monetary(string="原始未付款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     legacy_payment_request_state = fields.Char(string="支付申请状态", index=True)
-    legacy_unrequested_amount = fields.Monetary(string="原始未申请金额", currency_field="currency_id")
+    legacy_unrequested_amount = fields.Monetary(string="原始未申请金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     engineering_address = fields.Char(
         string="工程地址",
         compute="_compute_contract_snapshot",
@@ -178,6 +181,7 @@ class ScSettlementOrder(models.Model):
         currency_field="currency_id",
         compute="_compute_adjustment_breakdown",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     unpaid_amount = fields.Monetary(
         string="未付款金额",
@@ -185,6 +189,7 @@ class ScSettlementOrder(models.Model):
         compute="_compute_paid_amounts",
         store=True,
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_description = fields.Text(string="结算说明")
     entry_user_id = fields.Many2one("res.users", string="录入人", default=lambda self: self.env.user, index=True)
@@ -219,6 +224,7 @@ class ScSettlementOrder(models.Model):
         compute="_compute_paid_amounts",
         store=True,
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     remaining_amount = fields.Monetary(
         string="待付款金额",
@@ -226,6 +232,7 @@ class ScSettlementOrder(models.Model):
         compute="_compute_paid_amounts",
         store=True,
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     amount_paid = fields.Monetary(
         string="已付累计",
@@ -234,6 +241,7 @@ class ScSettlementOrder(models.Model):
         store=True,
         compute_sudo=True,
         help="按付款申请的已付口径汇总的金额（状态见 _get_paid_payment_states）。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     amount_payable = fields.Monetary(
         string="可付余额",
@@ -242,6 +250,7 @@ class ScSettlementOrder(models.Model):
         store=True,
         compute_sudo=True,
         help="可付余额 = 结算金额 - 已付累计；为负时代表存在超付风险。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     purchase_order_ids = fields.Many2many(
         comodel_name="purchase.order",
@@ -253,7 +262,7 @@ class ScSettlementOrder(models.Model):
         groups="smart_construction_core.group_sc_cap_purchase_read",
     )
     invoice_ref = fields.Char(string="发票号/票据号")
-    invoice_amount = fields.Monetary(string="发票金额", currency_field="currency_id")
+    invoice_amount = fields.Monetary(string="发票金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     invoice_date = fields.Date(string="发票日期")
     reject_reason = fields.Char(string="驳回原因", readonly=True, copy=False)
     attachment_ids = fields.Many2many("ir.attachment", "sc_settlement_order_attachment_rel", "settlement_id", "attachment_id", string="结算附件")
@@ -334,11 +343,6 @@ class ScSettlementOrder(models.Model):
         "title",
         "settlement_flow_label",
         "settlement_type",
-        "amount_payable",
-        "remaining_amount",
-        "settlement_amount",
-        "amount_total",
-        "currency_id.symbol",
         "project_id.display_name",
         "partner_id.display_name",
         "settlement_unit_id.display_name",
@@ -365,28 +369,13 @@ class ScSettlementOrder(models.Model):
                     or order.contract_id.name
                     or ""
                 )
-            amount_text = order._display_amount_label()
             document_no = (order.name or "").strip()
             parts = [
                 part
-                for part in (flow, project_name, partner_name, contract_label, amount_text, document_no)
+                for part in (flow, project_name, partner_name, contract_label, document_no)
                 if part
             ]
             order.display_name = " / ".join(parts) or document_no or _("结算单")
-
-    def _display_amount_label(self):
-        self.ensure_one()
-        amount = (
-            self.amount_payable
-            or self.remaining_amount
-            or self.settlement_amount
-            or self.amount_total
-            or 0.0
-        )
-        if not amount:
-            return ""
-        symbol = (self.currency_id.symbol or "").strip()
-        return "%s%s" % (symbol, "{:,.2f}".format(amount))
 
     @api.depends("settlement_category_id.name", "expense_contract_category_id.name")
     def _compute_settlement_category_display(self):
@@ -1233,6 +1222,7 @@ class ScSettlementOrder(models.Model):
 
 
 
+    @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
         service_call = self._is_lifecycle_service_call()
         lifecycle_fields = {"state", "reject_reason"}

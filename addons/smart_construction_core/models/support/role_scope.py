@@ -14,14 +14,14 @@ from ...services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
 _AMOUNT_GROUPS = frozenset(PROJECT_AMOUNT_CAPABILITY_GROUPS.values())
 
 
-def check_role_scope_after_write(*anchor_fields):
+def check_role_scope_after_write(*anchor_fields, enforce_native=False):
     """A change to an authorization anchor must also pass the destination rule."""
     def decorate(write):
         @wraps(write)
         def checked_write(self, vals):
             if (
                 self.env.su or not set(anchor_fields).intersection(vals)
-                or not self.env.user._sc_has_enforced_role_scope()
+                or (not enforce_native and not self.env.user._sc_has_enforced_role_scope())
             ):
                 return write(self, vals)
             with self.env.cr.savepoint():
@@ -35,6 +35,18 @@ def check_role_scope_after_write(*anchor_fields):
 class ScopedRoleFields(models.AbstractModel):
     _name = "sc.role.scoped.fields.mixin"
     _description = "Role-scoped Business Fields"
+
+    def _track_filter_for_display(self, tracking_values):
+        native_filter = getattr(super(), "_track_filter_for_display", None)
+        if native_filter:
+            tracking_values = native_filter(tracking_values)
+        # Odoo formats a message with sudo while retaining the reader's UID.
+        reader = self.sudo(False)
+        protected = reader._sc_amount_field_groups(tracking_values.mapped("field_id.name"))
+        policy = reader._sc_amount_policy(protected)
+        hidden = {name for groups, names in protected.items()
+                  if policy is not None and not reader._sc_amount_rows(policy, groups) for name in names}
+        return tracking_values.filtered(lambda value: value.field_id.name not in hidden) if hidden else tracking_values
 
     def _sc_amount_field_groups(self, names):
         if self.env.su:
@@ -60,7 +72,7 @@ class ScopedRoleFields(models.AbstractModel):
         field_groups = self.env.user._sc_resolved_group_ids(group_xmlids)
         domain = expression.AND([
             native,
-            expression.OR([domain for groups, domain in roles if field_groups & groups]),
+            expression.OR([domain for _grant, groups, domain in roles if field_groups & groups]),
         ])
         # Native delegated contract views expose the same owner record.
         relation = next(iter(self._inherits.values()), None)
@@ -149,6 +161,10 @@ class ScopedRoleFields(models.AbstractModel):
         return super()._fetch_field(field)
 
     def _export_rows(self, fields, *, _is_toplevel_call=True):
+        # Native export can skip field fetching for external/database IDs.
+        if self and not self.env.su:
+            self.check_access_rights("read")
+            self.check_access_rule("read")
         protected = self._sc_amount_field_groups(path[0] for path in fields if path)
         policy = self._sc_amount_policy(protected) if self else None
         if policy is not None:

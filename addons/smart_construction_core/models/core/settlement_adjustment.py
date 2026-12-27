@@ -243,12 +243,14 @@ class ScSettlementOrder(models.Model):
         currency_field="currency_id",
         compute="_compute_adjustment_totals",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_after_adjustment = fields.Monetary(
         string="调整后金额",
         currency_field="currency_id",
         compute="_compute_adjustment_totals",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
 
     @api.depends("amount_total", "adjustment_ids.signed_amount", "adjustment_ids.state")
