@@ -101,6 +101,21 @@ def validate_declaration(block, *, now=None, check_window=True) -> dict:
 
 
 SUPPLEMENT_SCHEMA = "tenant_role_supplement.v1"
+
+
+def supplement_subject(declaration, key_digest):
+    """The platform decision binds exact canonical declaration bytes and the PEM digest."""
+    if not isinstance(key_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", key_digest):
+        _fail("ROLE_SUPPLEMENT_PUBLIC_KEY_DIGEST_INVALID")
+
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    return digest({
+        "operation": "role_supplement",
+        "declaration_sha256": digest(declaration),
+        "public_key_sha256": key_digest,
+    })
 SUPPLEMENT_IDS = {"company_id", "registration_id", "beneficiary_id", "assignment_id", "role_version_id"}
 SUPPLEMENT_FIELDS = FIRST_AUTHORIZATION_FIELDS | SUPPLEMENT_IDS | {
     "schema_version", "authorization_id", "tenant_key", "namespace_id", "database_oid", "evidence_ref",

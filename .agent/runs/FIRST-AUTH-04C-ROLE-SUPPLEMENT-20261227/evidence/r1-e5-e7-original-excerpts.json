@@ -1,0 +1,42 @@
+{
+  "head": "b4236ba9b8258125c12dfba403bbf91eb263c72f",
+  "redaction": "Only original result lines and original log hashes are included. All identifiers are isolated fixture identifiers.",
+  "logs": {
+    "E5-c.log": {
+      "source_sha256": "6a01607846fb0ff8d12663268962900c08ac1b59ed3ea3b207971b0bf689c4f0",
+      "original_lines": [
+        {
+          "line": 80,
+          "text": "RuntimeError: TCB_OPENING_ALREADY_IN_PROGRESS"
+        }
+      ]
+    },
+    "E7-response-dropped.log": {
+      "source_sha256": "197e5ef7cfaefebc91c0d5418a3c9db03744579063585ab0a8d417390ed23e98",
+      "original_lines": [
+        {
+          "line": 64,
+          "text": "[daily.runtime.tenant.customer_bootstrap] BLOCKED customer bootstrap failed: isolated test dropped a successful committed customer response"
+        }
+      ]
+    },
+    "committed-response-dropped.log": {
+      "source_sha256": "4ddfcc199b5870ad61c9f57a342704b9d941f5c3d7e03b1eaec345acfd33fdf9",
+      "original_lines": [
+        {
+          "line": 1,
+          "text": "FA1378={\"assignment\": 1, \"state\": \"active\", \"version\": 23, \"changes\": [[1, \"done\", \"verified_supplement\", \"no\", 0]], \"events\": [[1, \"activate\", 1]], \"source_present\": true}"
+        }
+      ]
+    },
+    "after-E7.log": {
+      "source_sha256": "4ddfcc199b5870ad61c9f57a342704b9d941f5c3d7e03b1eaec345acfd33fdf9",
+      "original_lines": [
+        {
+          "line": 1,
+          "text": "FA1378={\"assignment\": 1, \"state\": \"active\", \"version\": 23, \"changes\": [[1, \"done\", \"verified_supplement\", \"no\", 0]], \"events\": [[1, \"activate\", 1]], \"source_present\": true}"
+        }
+      ]
+    }
+  }
+}

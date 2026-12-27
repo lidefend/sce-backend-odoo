@@ -33,4 +33,4 @@
 
 练习或客户开发租户完成历史实例绑定后，可以提交 `tenant_role_supplement.v1` 签名声明。声明限定为已核验首位管理员的已有 `executive` 草稿，包含不可重复消费的 `authorization_id`、独立授权依据、已发布版本及其来源摘要、当前租户与实例身份、独立受管办理身份和有效期。办理身份须与运行职责声明的 `payload_operator.identity_key` 一致，且在整个审批期间保持受管导入资格。签署载体和完整声明由独立安全审批人在现有平台维护审批中按单一操作 `role_supplement` 确认。审批的主题摘要由 `supplement_subject` 计算，同时绑定规范化声明和 PEM 公钥的 SHA-256。审批依据与声明的 `evidence_ref` 一致，审批有效期应覆盖声明有效期。这项批准只适用于角色补办。
 
-使用 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=supplement-role-plan` 对单一职责进行只读核对。执行时改用 `supplement-role`，并设置 `CONFIRM_DAILY_RUNTIME_ROLE_SUPPLEMENT=SUBMIT_VERIFIED_EXISTING_ROLE_DRAFT`。回执分别报告已生效、待审批和未生效，重复提交只读取同一个批次，并以当前授权来源和最近的授权事件分别说明历史办理结果与当前效力。角色版本或实例世代变化时审批回调拒绝生效。撤销沿用企业角色的原办理路径。
+使用 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=supplement-role-plan` 对单一职责进行只读核对。执行时改用 `supplement-role`，并设置 `CONFIRM_DAILY_RUNTIME_ROLE_SUPPLEMENT=SUBMIT_VERIFIED_EXISTING_ROLE_DRAFT`。回执分别报告已生效、待审批和未生效，重复提交只读取同一个批次，并以当前授权来源和最近的授权事件分别说明历史办理结果与当前效力。待审时，企业审批通过只完成业务审批。随后通过同一受管入口重试，重新检查原平台批准是否仍有效，再沿既有授权链生效。批次保留原平台批准 ID、主题摘要及公钥摘要，回执另列本次查询到的批准。原批准被撤销或过期后，新的批准记录不能替代原批准继续原批次。角色版本或实例世代变化时审批回调拒绝生效。撤销沿用企业角色的原办理路径。

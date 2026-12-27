@@ -1081,6 +1081,36 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         with self.assertRaises(UserError):
             self.Access.with_user(self.security_admin).revoke_access(opened["access_id"])
 
+    def test_role_supplement_approval_preserves_original_decisions_and_cannot_mix_operations(self):
+        from odoo.addons.smart_core.security import data_space_provisioning
+        self._activated_database(self.db_name)
+        self.env["ir.config_parameter"].sudo().set_param("sc.platform.control_db", self.env.cr.dbname)
+        self.assertIn("role_supplement", data_space_provisioning.load_declaration()["maintenance_access"]["operations"])
+        scope = dict(
+            requester_id=self.platform_admin.id, evidence_reference=self.EVIDENCE,
+            operator_identity_key="smart_core.dbgov_test_operator", subject_checksum="b" * 64,
+        )
+        with self.assertRaisesRegex(ValidationError, "MUST_STAND_ALONE"):
+            self.Access._request_access(
+                self.db_name, "migrate", "invalid mixed approval",
+                operations=["grant", "role_supplement"], **scope,
+            )
+        reviewer = self.Access.with_user(self.security_admin)
+        first = self.Access._request_access(
+            self.db_name, "migrate", "original review", operations=["role_supplement"], **scope,
+        )["access_id"]
+        reviewer.approve_access(first)
+        reviewer.revoke_access(first, "withdraw the original decision")
+        second = self.Access._request_access(
+            self.db_name, "migrate", "replacement review", operations=["role_supplement"], **scope,
+        )["access_id"]
+        reviewer.approve_access(second)
+        decisions = self.Access.with_user(SUPERUSER_ID)._role_supplement_approval(
+            db_name=self.db_name, subject_checksum=scope["subject_checksum"],
+        )
+        self.assertEqual([(row["access_id"], row["state"]) for row in decisions], [(second, "approved"), (first, "revoked")])
+        self.assertIsNone(self.Access._approved_access_projection(db_name=self.db_name, capability="migrate"))
+
     def test_a_revoked_approval_stops_authorizing(self):
         self._activated_database(self.db_name)
         opened = self._migrate_request()

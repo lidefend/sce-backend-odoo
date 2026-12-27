@@ -504,10 +504,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "access_id": 22, "state": "approved", "db_name": duty["database"], "tenant_key": duty["tenant_key"],
                 "operator_identity_key": signed["executor_identity_key"], "authorized_operations": ["role_supplement"],
                 "subject_checksum": subject, "evidence_reference": signed["evidence_ref"], "approved_by": "reviewer",
-                "requested_by": "requester", "valid_until": (issued + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S"),
+                "requested_by": "requester", "valid_from": issued.strftime("%Y-%m-%d %H:%M:%S"),
+                "valid_until": (issued + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S"),
             }
             control.side_effect = lambda host, declared, duty, method, **kwargs: (
-                scope if method == "legacy_reconciliation" else approval
+                scope if method == "legacy_reconciliation" else [approval]
             )
             inputs = dict(
                 ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
@@ -534,10 +535,24 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 bootstrap.execute(**inputs, operation="supplement-role")
             tenant.assert_not_called()
             witness["admin_id"] = 3
-            tenant.return_value.update(writes=True, batch_id=10, batch_state="preview", approval_status="pending")
+            tenant.return_value.update(
+                writes=True, batch_id=10, batch_state="preview", approval_status="pending",
+                original_platform_approval_active=True,
+            )
             receipt = bootstrap.execute(**inputs, operation="supplement-role")
             self.assertEqual(receipt["status"], "PENDING_AUTHORIZATION")
             self.assertTrue(tenant.call_args.args[2]["maintenance_capability"])
+            self.assertEqual(receipt["queried_platform_approval_id"], 22)
+            approval.update(access_id=23)
+            tenant.return_value.update(
+                writes=False, approval_status="validated", original_platform_approval_active=False,
+                original_platform_approval={"approval_id": 22, "subject_sha256": subject},
+            )
+            receipt = bootstrap.execute(**inputs, operation="supplement-role")
+            self.assertEqual(receipt["status"], "PLATFORM_APPROVAL_INACTIVE")
+            self.assertEqual(receipt["queried_platform_approval_id"], 23)
+            self.assertEqual(receipt["original_platform_approval"]["approval_id"], 22)
+            self.assertFalse(receipt["writes"])
 
     def test_legacy_reconciliation_requires_signed_identity_and_preserves_history(self):
         configured = declaration()

@@ -1319,11 +1319,32 @@ def reconcile_legacy_instance(host, declaration, duty, signed, *, plan, expected
 
 
 def supplement_subject(signed, key_digest):
-    return hashlib.sha256(canonical_manifest({
-        "operation": "role_supplement",
-        "declaration_sha256": hashlib.sha256(canonical_manifest(signed)).hexdigest(),
-        "public_key_sha256": key_digest,
-    })).hexdigest()
+    return first_authorization_policy().supplement_subject(signed, key_digest)
+
+
+def supplement_approval_facts(approvals, duty, signed, subject):
+    if not isinstance(approvals, list):
+        raise BootstrapError("role supplement platform approval response is invalid")
+    matching = [
+        row for row in approvals
+        if isinstance(row, dict) and row.get("db_name") == duty["database"]
+        and row.get("tenant_key") == duty["tenant_key"]
+        and row.get("operator_identity_key") == signed["executor_identity_key"]
+        and row.get("authorized_operations") == ["role_supplement"]
+        and row.get("subject_checksum") == subject
+        and row.get("evidence_reference") == signed["evidence_ref"]
+        and row.get("approved_by") and row.get("requested_by") and row["approved_by"] != row["requested_by"]
+        and type(row.get("access_id")) is int and row["access_id"] > 0
+        and str(row.get("valid_until") or "").replace(" ", "T") + "Z" >= signed["valid_until_utc"]
+    ]
+    if not matching:
+        raise BootstrapError("role supplement signing source has no covering independent platform approval")
+    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    active = [
+        row["access_id"] for row in matching if row.get("state") == "approved"
+        and row.get("valid_from") and row["valid_from"] <= now < row["valid_until"]
+    ]
+    return matching[0]["access_id"], active
 
 
 def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan, expected_sha):
@@ -1335,20 +1356,8 @@ def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan
     assert_exact_deployed_duties(host, declaration, duty, expected_sha)
     scope = opening_control(host, declaration, duty, "legacy_reconciliation")
     subject = supplement_subject(signed, key_digest)
-    approval = opening_control(host, declaration, duty, "supplement_approval", subject_checksum=subject)
-    if (
-        not isinstance(approval, dict) or approval.get("state") != "approved"
-        or approval.get("db_name") != duty["database"] or approval.get("tenant_key") != duty["tenant_key"]
-        or approval.get("operator_identity_key") != executor_key
-        or approval.get("authorized_operations") != ["role_supplement"]
-        or approval.get("subject_checksum") != subject
-        or approval.get("evidence_reference") != signed["evidence_ref"]
-        or not approval.get("approved_by") or not approval.get("requested_by")
-        or approval["approved_by"] == approval["requested_by"]
-        or type(approval.get("access_id")) is not int or approval["access_id"] <= 0
-        or approval.get("valid_until", "").replace(" ", "T") + "Z" < signed["valid_until_utc"]
-    ):
-        raise BootstrapError("role supplement signing source has no covering independent platform approval")
+    approvals = opening_control(host, declaration, duty, "supplement_approval", subject_checksum=subject)
+    query_approval_id, active_approval_ids = supplement_approval_facts(approvals, duty, signed, subject)
     binding = scope["binding"]
     witness = binding.get("reconciliation") or {}
     if (
@@ -1364,7 +1373,8 @@ def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan
     ):
         raise BootstrapError("role supplement does not match the verified legacy instance and administrator")
     capability = "" if plan else secrets.token_hex(32)
-    program = f"scope, plan, database, revision = {(signed, plan, duty['database'], expected_sha)!r}\n" + r"""
+    approval_query = {"key_digest": key_digest, "subject": subject, "active_ids": active_approval_ids}
+    program = f"scope, plan, database, revision, approval_query = {(signed, plan, duty['database'], expected_sha, approval_query)!r}\n" + r"""
 import json
 import os
 
@@ -1384,8 +1394,14 @@ if plan:
     batch, target = operator._read_role_supplement(scope)
     writes = False
 else:
-    batch, writes = operator._create_role_supplement(scope)
+    batch, writes = operator._create_role_supplement(
+        scope, key_digest=approval_query["key_digest"], active_approval_ids=approval_query["active_ids"],
+    )
     target = batch.assignment_ids.ensure_one()
+origin = batch._supplement_origin(approval_query["key_digest"], approval_query["subject"]) if batch else None
+if not origin and not approval_query["active_ids"]:
+    raise RuntimeError("ROLE_SUPPLEMENT_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
+origin_active = origin["approval_id"] in approval_query["active_ids"] if origin else None
 policy = env["sc.approval.policy"].sudo()
 authority = batch._supplement_effectiveness() if batch else {}
 result = {
@@ -1394,7 +1410,8 @@ result = {
     "batch_id": batch.id or None, "batch_state": batch.state if batch else None,
     "approval_status": batch.validation_status if batch else None,
     "approval_required": policy.is_approval_required(change._name, company=target.role_id.company_id),
-    "writes": writes, **authority,
+    "writes": writes, "original_platform_approval": origin,
+    "original_platform_approval_active": origin_active, **authority,
 }
 if not plan:
     env.cr.commit()
@@ -1409,7 +1426,13 @@ if not plan:
         or (not plan and not result.get("batch_id"))
     ):
         raise BootstrapError("role supplement returned no matching receipt")
-    if plan or result.get("supplement_effective") is True:
+    if (
+        result["batch_state"] == "preview"
+        and result["approval_status"] in ("waiting", "pending", "validated")
+        and result.get("original_platform_approval_active") is not True
+    ):
+        status = "PLATFORM_APPROVAL_INACTIVE"
+    elif plan or result.get("supplement_effective") is True:
         status = "PASS"
     elif result["batch_state"] == "preview" and result["approval_status"] in ("waiting", "pending"):
         status = "PENDING_AUTHORIZATION"
@@ -1420,7 +1443,8 @@ if not plan:
         "tenant_key": signed["tenant_key"], "database": duty["database"],
         "instance_generation": signed["instance_generation"],
         "manifest_sha256": hashlib.sha256(canonical_manifest(signed)).hexdigest(),
-        "evidence_ref": signed["evidence_ref"], "approval_id": approval["access_id"],
+        "evidence_ref": signed["evidence_ref"], "queried_platform_approval_id": query_approval_id,
+        "queried_active_approval_ids": active_approval_ids,
         "approved_subject_sha256": subject, "public_key_sha256": key_digest,
     }
 

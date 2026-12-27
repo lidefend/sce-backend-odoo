@@ -9,13 +9,19 @@
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227.yaml",
+    ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-E5-b.json",
+    ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-E7-retry.json",
+    ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-dual-database-acceptance.json",
+    ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-e5-e7-original-excerpts.json",
     ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/run.json",
     "addons/smart_construction_core/models/support/business_role.py",
     "addons/smart_construction_core/models/support/business_role_change.py",
     "addons/smart_construction_core/tests/test_first_authorization.py",
+    "addons/smart_core/data/tenant/database_strategy.v1.json",
     "addons/smart_core/models/platform_database_registry.py",
     "addons/smart_core/security/database_governance.py",
     "addons/smart_core/security/first_authorization.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/platform_tenant_instance_generation.md",
@@ -64,18 +70,39 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run R1 signed supplement through a disposable platform and customer database, then refresh exact Draft PR checks.",
+  "next_exact_step": "Verify the R2 deferred approval, original decision revocation and retry on a disposable platform and customer database.",
   "native_reuse": {
-    "candidate_digest": "56b73794c57a41a49f496b7663bb39af0f82a81d92671dd60f96ca33b764cd22",
+    "candidate_digest": "fbe46765404e38e2699fc0d3758ef888b80198991e53a21717b430326408924a",
     "decision": "Reuse the existing role change, approval, grant and native source projection. Keep context-independent eligibility checks in the role model.",
     "upstream": "sc.business.role.change, sc.user.role.assignment, tier.validation, platform instance registry and signed import executor",
     "gap": "The reconciled practice instance has no independent enterprise config administrator. The existing signed opening can bind only the initial business_config_admin and cannot consume an existing executive draft.",
-    "extension": "Add a single-purpose signed legacy supplement operation bound to the existing draft, physical instance, published role version and qualified non-interactive executor. Use the existing batch as the immutable authority and execution record. The existing tenant transaction fence rejects stale concurrent submissions before creating a new batch. R1 uses a subject-bound existing platform maintenance approval for the role-specific signed carrier, shares submission serialization, and attributes the effective assignment to the latest native lifecycle event.",
+    "extension": "Add a single-purpose signed legacy supplement operation bound to the existing draft, physical instance, published role version and qualified non-interactive executor. Use the existing batch as the immutable authority and execution record. The existing tenant transaction fence rejects stale concurrent submissions before creating a new batch. R1 uses a subject-bound existing platform maintenance approval for the role-specific signed carrier, shares submission serialization, and attributes the effective assignment to the latest native lifecycle event. R2 persists the first approved platform decision on the batch and defers a natively approved supplement to the governed entry for fresh verification of that particular decision.",
     "verification": "Exact signed-bootstrap unit, disposable first-authorization/supplement installed ORM and product fact closure."
   },
   "concurrency_evidence": {
     "status": "verified_serialization_statement",
     "scope": "Real PostgreSQL REPEATABLE READ connections exercising the existing tenant serialization statement. Stale writer gets SQLSTATE 40001, with one committed revision.",
     "receipt": ".runtime/role-supplement/concurrent-serialization.json"
+  },
+  "prior_isolated_acceptance": {
+    "head": "b4236ba9b8258125c12dfba403bbf91eb263c72f",
+    "boundary": "Control database and two disposable customer databases. Formal Make entry with local Docker transport.",
+    "receipt": ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-dual-database-acceptance.json",
+    "sha256": "2bcd8d71c98ba03d3c816502804b44415c64fe23a3fc0975de320a18be38bcec",
+    "scenarios": [
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "E5",
+      "E6",
+      "E7"
+    ],
+    "recheck_in_r2": [
+      "E1 signing approval",
+      "E3 deferred completion and revocation",
+      "E7 original decision readback"
+    ],
+    "source_log_excerpts": ".agent/runs/FIRST-AUTH-04C-ROLE-SUPPLEMENT-20261227/evidence/r1-e5-e7-original-excerpts.json"
   }
 }

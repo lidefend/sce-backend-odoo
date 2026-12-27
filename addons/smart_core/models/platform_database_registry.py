@@ -813,7 +813,7 @@ class ScPlatformMaintenanceAccess(models.Model):
         }
 
     @api.model
-    def _active_access(self, db_name, capability, *, supplement_subject=None):
+    def _active_access(self, db_name, capability):
         """Find an in-window approval for the specific maintenance operation."""
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         now = fields.Datetime.now()
@@ -824,12 +824,8 @@ class ScPlatformMaintenanceAccess(models.Model):
             ("valid_from", "<=", now),
             ("valid_until", ">=", now),
         ]
-        if supplement_subject:
-            domain.append(("subject_checksum", "=", supplement_subject))
-        accesses = self.sudo().search(domain)
-        return accesses.filtered(
-            lambda record: (ROLE_SUPPLEMENT_OPERATION in (record.authorized_operations or []))
-            == bool(supplement_subject)
+        return self.sudo().search(domain).filtered(
+            lambda record: ROLE_SUPPLEMENT_OPERATION not in (record.authorized_operations or [])
         )[:1]
 
     @api.model
@@ -840,8 +836,14 @@ class ScPlatformMaintenanceAccess(models.Model):
             raise AccessError("ROLE_SUPPLEMENT_PLATFORM_OPERATOR_REQUIRED")
         if not re.fullmatch(r"[0-9a-f]{64}", subject_checksum or ""):
             raise ValidationError("ROLE_SUPPLEMENT_SUBJECT_INVALID")
-        access = self._active_access(db_name, "migrate", supplement_subject=subject_checksum)
-        return self._projection(access) if access else None
+        registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
+        accesses = self.sudo().search([
+            ("registration_id", "=", registration.id), ("capability", "=", "migrate"),
+            ("subject_checksum", "=", subject_checksum), ("approved_by", "!=", False),
+        ], order="id desc").filtered(
+            lambda record: record.authorized_operations == [ROLE_SUPPLEMENT_OPERATION]
+        )
+        return [self._projection(record) for record in accesses]
 
     @api.model
     def _approved_access_projection(self, *, db_name, capability):

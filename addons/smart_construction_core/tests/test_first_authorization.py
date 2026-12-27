@@ -394,9 +394,11 @@ class TestFirstAuthorization(BusinessTransactionCase):
         )
         return assignment, declaration
 
-    def _submit_supplement(self, declaration):
+    def _submit_supplement(self, declaration, *, approvals=(20,), key_digest="b" * 64):
         with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": "a" * 64}):
-            return self._executor_env()["sc.business.role.change"]._create_role_supplement(declaration)
+            return self._executor_env()["sc.business.role.change"]._create_role_supplement(
+                declaration, key_digest=key_digest, active_approval_ids=approvals,
+            )
 
     def test_supplement_uses_existing_draft_and_cannot_replay_after_revocation(self):
         assignment, declaration = self._supplement_fixture()
@@ -434,8 +436,19 @@ class TestFirstAuthorization(BusinessTransactionCase):
         with self.assertRaises(AccessError):
             change.with_user(self.executor).write({"assignment_ids": [Command.clear()]})
         change.with_user(reviewer).validate_tier()
+        self.assertEqual(change.validation_status, "validated")
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._submit_supplement(declaration, approvals=()), (change, False))
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
+        self.assertEqual(change.supplement_platform_approval["approval_id"], 20)
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21, 20)), (change, True))
         self.assertEqual(change.state, "done", change.result_text)
         self.assertEqual(assignment.state, "active")
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
+        self.assertEqual(change.supplement_platform_approval["approval_id"], 20)
+        with self.assertRaisesRegex(AccessError, "PLATFORM_APPROVAL_BINDING_MISMATCH"):
+            self._submit_supplement(declaration, key_digest="c" * 64)
 
     def test_supplement_rejects_wrong_target_and_callback_after_generation_drift(self):
         _policy, reviewer = self._approval_policy()
