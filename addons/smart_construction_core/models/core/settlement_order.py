@@ -476,7 +476,18 @@ class ScSettlementOrder(models.Model):
         "invoice_date",
         "amount_total",
     )
+    @api.depends_context("uid", "company")
     def _compute_compliance_summary(self):
+        protected = self._sc_amount_field_groups(("invoice_amount", "amount_total"))
+        requirements = tuple(groups for key in protected for groups in key)
+        policy = self._sc_amount_policy(protected)
+        if policy is not None:
+            comparable = self._sc_amount_rows(policy, requirements)
+        elif all(any(self.env.user.has_group(group) for group in groups) for groups in requirements):
+            comparable = self
+        else:
+            comparable = self.browse()
+
         for rec in self:
             missing = []
             mismatch = []
@@ -507,8 +518,13 @@ class ScSettlementOrder(models.Model):
             if not rec.invoice_ref:
                 warnings.append(_("缺少发票信息"))
             else:
-                if rec.invoice_amount and rec.amount_total and rec.invoice_amount < rec.amount_total:
-                    warnings.append(_("发票金额小于结算金额"))
+                # Compliance uses the original facts and only projects a warning.
+                amounts = rec.sudo()
+                if amounts.invoice_amount and amounts.amount_total and amounts.invoice_amount < amounts.amount_total:
+                    warnings.append(
+                        _("发票金额小于结算金额") if rec in comparable else
+                        _("请由具备结算和资金金额权限的人员核对发票金额")
+                    )
 
             # 汇总状态：block > warn > ok
             if mismatch:
@@ -746,7 +762,8 @@ class ScSettlementOrder(models.Model):
                     _("校验结算单"),
                     reasons=[_("结算单必须维护结算明细")],
                 )
-            if rec.amount_total <= 0:
+            # The validator exposes only a blocking reason, not amount values.
+            if rec.sudo().amount_total <= 0:
                 raise_guard(
                     "SETTLEMENT_INVALID_AMOUNT",
                     f"结算单[{rec.display_name}]",
@@ -761,7 +778,7 @@ class ScSettlementOrder(models.Model):
                         _("校验结算明细"),
                         reasons=[_("结算行数量必须大于0")],
                     )
-                if line.price_unit < 0:
+                if line.sudo().price_unit < 0:
                     raise_guard(
                         "SETTLEMENT_INVALID_LINE_PRICE",
                         f"结算单[{rec.display_name}]",
@@ -1347,6 +1364,7 @@ class ScSettlementOrder(models.Model):
 
 class ScSettlementOrderLine(models.Model):
     _name = "sc.settlement.order.line"
+    _inherit = ["sc.role.scoped.fields.mixin"]
     _description = "结算单明细"
     _order = "id"
 
@@ -1357,6 +1375,10 @@ class ScSettlementOrderLine(models.Model):
             "结算明细只能关联一种合同来源。",
         ),
     ]
+
+    _sc_amount_additional_groups = {
+        "remaining_amount": ("smart_construction_core.group_sc_cap_project_operation_read",),
+    }
 
     settlement_id = fields.Many2one(
         "sc.settlement.order",
@@ -1378,8 +1400,8 @@ class ScSettlementOrderLine(models.Model):
     )
     name = fields.Char(string="名称", required=True)
     qty = fields.Float(string="数量", default=1.0, digits="Product Unit of Measure")
-    price_unit = fields.Monetary(string="单价", currency_field="currency_id", default=0.0)
-    amount = fields.Monetary(string="金额", currency_field="currency_id", compute="_compute_amount", store=True)
+    price_unit = fields.Monetary(string="单价", currency_field="currency_id", default=0.0, groups="smart_construction_core.group_sc_cap_project_operation_read")
+    amount = fields.Monetary(string="金额", currency_field="currency_id", compute="_compute_amount", store=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -1394,6 +1416,7 @@ class ScSettlementOrderLine(models.Model):
         store=True,
         compute_sudo=True,
         help="结算行级资金占用（审批口径）：关联付款申请明细（付款类、submit/approve/approved/done）的本次申请金额合计。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     applied_amount = fields.Monetary(
         string="已申请金额",
@@ -1402,6 +1425,7 @@ class ScSettlementOrderLine(models.Model):
         store=True,
         compute_sudo=True,
         help="结算行级已申请金额（资金执行展示口径）：含草稿在内的所有有效付款申请明细的本次申请金额合计，随付款申请动态一致。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     remaining_amount = fields.Monetary(
         string="剩余可申请",
@@ -1410,6 +1434,7 @@ class ScSettlementOrderLine(models.Model):
         store=True,
         compute_sudo=True,
         help="结算行剩余可申请 = 结算行金额 - 已申请金额（含草稿，不为负）。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
 
     @api.depends("qty", "price_unit")
@@ -1568,6 +1593,7 @@ class ScSettlementOrderLine(models.Model):
             records.mapped("settlement_id")._synchronize_detail_contract_projection()
         return records
 
+    @check_role_scope_after_write("settlement_id", enforce_native=True)
     def write(self, vals):
         parent_ids = set(self.mapped("settlement_id").ids)
         if vals.get("settlement_id"):

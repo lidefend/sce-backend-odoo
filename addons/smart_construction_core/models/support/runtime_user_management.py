@@ -24,6 +24,8 @@ _ROLE_SCOPED_MODELS = {
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
+    "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
+    "sc.settlement.adjustment": ("company_id", "project_id.", "settlement_id"),
 }
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
@@ -252,8 +254,10 @@ class ResUsers(models.Model):
             readable_models = {model_name for model_name, published, live in acl_rows if published[0] and live[0]}
             for model_name, permissions, native_permissions in acl_rows:
                 parent_path = _ROLE_SCOPED_MODELS[model_name][2]
-                if parent_path and self.env[model_name]._fields[parent_path].comodel_name not in readable_models:
-                    continue
+                if parent_path:
+                    relation = self.env[model_name]._fields[parent_path]
+                    if relation.required and relation.comodel_name not in readable_models:
+                        continue
                 for mode, published, current in zip(_ROLE_SCOPE_MODES, permissions, native_permissions):
                     if published and current:
                         role_operations.setdefault(model_name, {}).setdefault(mode, set()).update(
@@ -939,11 +943,17 @@ class IrRule(models.Model):
         grants = list(user._sc_business_role_grants()) if grants is None and enforced else grants
 
         if parent_path:
-            parent = self.env[self.env[model_name]._fields[parent_path].comodel_name]
-            if not parent.check_access_rights("read", raise_exception=False):
-                return expression.FALSE_DOMAIN, [] if enforced else None
-            parent_native, parent_roles = self._sc_role_record_domains(parent._name, grants=grants)
-            native_domain = expression.AND([native_domain, [(parent_path, "any", parent_native)]])
+            relation = self.env[model_name]._fields[parent_path]
+            parent = self.env[relation.comodel_name]
+            unlinked = expression.FALSE_DOMAIN if relation.required else [(parent_path, "=", False)]
+            if parent.check_access_rights("read", raise_exception=False):
+                parent_native, parent_roles = self._sc_role_record_domains(parent._name, grants=grants)
+                native_domain = expression.AND([native_domain, expression.OR([
+                    unlinked, [(parent_path, "any", parent_native)],
+                ])])
+            else:
+                native_domain = expression.AND([native_domain, unlinked])
+                parent_roles = []
             parent_domains = {grant: domain for grant, _groups, domain in parent_roles or ()}
 
         if not enforced:
@@ -965,7 +975,7 @@ class IrRule(models.Model):
         ]
         scoped_domains = []
         for grant, (companies, strategies, facts) in enumerate(grants):
-            if parent_path and grant not in parent_domains:
+            if parent_path and relation.required and grant not in parent_domains:
                 continue
             role_groups = {group_id for group_id, _implied in facts.get("graph", ())} & native_groups
             if not any(
@@ -982,7 +992,9 @@ class IrRule(models.Model):
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),
                 expression.OR(applicable_rules) if applicable_rules else [],
-                [(parent_path, "any", parent_domains[grant])] if parent_path else [],
+                expression.OR([
+                    unlinked, [(parent_path, "any", parent_domains.get(grant, expression.FALSE_DOMAIN))],
+                ]) if parent_path else [],
             ])))
 
         # Configuration-only users need project identities for member assignments.

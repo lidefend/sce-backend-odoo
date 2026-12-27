@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import readiness_blocker
 from odoo.exceptions import UserError
 
@@ -11,7 +12,7 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScSettlementAdjustment(models.Model):
     _name = "sc.settlement.adjustment"
     _description = "结算调整"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "date_adjustment desc, id desc"
     submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
     review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
@@ -69,12 +70,13 @@ class ScSettlementAdjustment(models.Model):
     date_adjustment = fields.Date(string="调整日期", default=fields.Date.context_today, index=True)
     item_name = fields.Char(string="调整事项", index=True)
     account_name = fields.Char(string="扣款账户", index=True)
-    amount = fields.Monetary(string="调整金额", currency_field="currency_id", required=True)
+    amount = fields.Monetary(string="调整金额", currency_field="currency_id", required=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     signed_amount = fields.Monetary(
         string="影响金额",
         currency_field="currency_id",
         compute="_compute_signed_amount",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     currency_id = fields.Many2one(
         "res.currency",
@@ -124,6 +126,7 @@ class ScSettlementAdjustment(models.Model):
                 vals.setdefault("currency_id", settlement.currency_id.id)
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id", "settlement_id", enforce_native=True)
     def write(self, vals):
         authoritative = self.env.context.get("sc_document_state_token") is _DOCUMENT_STATE_TOKEN
         if not authoritative and {"state", "source_origin"}.intersection(vals):
@@ -172,7 +175,7 @@ class ScSettlementAdjustment(models.Model):
         errors = []
         if not self.item_name:
             errors.append(("SETTLEMENT_ADJUSTMENT_MISSING_ITEM", _("结算调整确认前必须维护调整事项。")))
-        if (self.amount or 0.0) <= 0:
+        if (self.sudo().amount or 0.0) <= 0:
             errors.append(("SETTLEMENT_ADJUSTMENT_INVALID_AMOUNT", _("结算调整确认前调整金额必须大于 0。")))
         if not self.settlement_id and not self.contract_id:
             errors.append(("SETTLEMENT_ADJUSTMENT_MISSING_ANCHOR", _("结算调整确认前必须关联结算单或合同。")))

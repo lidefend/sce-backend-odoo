@@ -35,6 +35,7 @@ def check_role_scope_after_write(*anchor_fields, enforce_native=False):
 class ScopedRoleFields(models.AbstractModel):
     _name = "sc.role.scoped.fields.mixin"
     _description = "Role-scoped Business Fields"
+    _sc_amount_additional_groups = {}
 
     def _track_filter_for_display(self, tracking_values):
         native_filter = getattr(super(), "_track_filter_for_display", None)
@@ -56,7 +57,8 @@ class ScopedRoleFields(models.AbstractModel):
             field = self._fields.get(name)
             group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
             if _AMOUNT_GROUPS.intersection(group_xmlids):
-                protected[group_xmlids].append(name)
+                additional = tuple((group,) for group in self._sc_amount_additional_groups.get(name, ()))
+                protected[(group_xmlids,) + additional].append(name)
         return protected
 
     def _sc_amount_policy(self, protected, mode="read"):
@@ -65,22 +67,26 @@ class ScopedRoleFields(models.AbstractModel):
             native, roles = self.env["ir.rule"]._sc_role_record_domains(owner, mode)
             if roles is not None:
                 return native, roles
+            if any(len(requirements) > 1 for requirements in protected):
+                # Legacy native users still need every group for a composite amount.
+                groups = set(self.env.user.sudo().groups_id.ids)
+                return native, [(None, groups, expression.TRUE_DOMAIN)]
         return None
 
-    def _sc_amount_domain(self, policy, group_xmlids):
+    def _sc_amount_domain(self, policy, group_requirements):
         native, roles = policy
-        field_groups = self.env.user._sc_resolved_group_ids(group_xmlids)
+        required_sets = tuple(self.env.user._sc_resolved_group_ids(groups) for groups in group_requirements)
         domain = expression.AND([
             native,
-            expression.OR([domain for _grant, groups, domain in roles if field_groups & groups]),
+            expression.OR([domain for _grant, groups, domain in roles if all(required & groups for required in required_sets)]),
         ])
         # Native delegated contract views expose the same owner record.
         relation = next(iter(self._inherits.values()), None)
         return [(relation, "any", domain)] if relation else domain
 
-    def _sc_amount_rows(self, policy, group_xmlids):
+    def _sc_amount_rows(self, policy, group_requirements):
         return self.with_context(active_test=False).search(expression.AND([
-            [("id", "in", self.ids)], self._sc_amount_domain(policy, group_xmlids),
+            [("id", "in", self.ids)], self._sc_amount_domain(policy, group_requirements),
         ]))
 
     def _field_to_sql(self, alias, fname, query=None):
