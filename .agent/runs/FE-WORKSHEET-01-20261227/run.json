@@ -10,7 +10,8 @@
     ".agent/goals/FE-WORKSHEET-01-20261227.yaml",
     ".agent/runs/FE-WORKSHEET-01-20261227/run.json",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "make/frontend.mk"
+    "make/frontend.mk",
+    "docs/architecture/frontend_contract_basis_ledger.json"
   ],
   "environment": {
     "kind": "offline",
