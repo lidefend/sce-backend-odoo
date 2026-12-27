@@ -42,6 +42,8 @@
                 <field name="tax_payment_certificate_no" optional="show" />
                 <field name="handler_id" />
                 <field name="state" />
+                <field name="source_created_by" readonly="1" />
+                <field name="source_created_at" readonly="1" />
             </tree>
         </field>
     </record>
@@ -88,6 +90,10 @@
                     <group string="预缴税与完税凭证">
                         <field name="prepaid_tax_date" readonly="state in ('completed', 'cancelled')" />
                         <field name="tax_payment_certificate_no" readonly="state in ('completed', 'cancelled')" />
+                    </group>
+                    <group string="来源录入信息">
+                        <field name="source_created_by" readonly="1" />
+                        <field name="source_created_at" readonly="1" />
                     </group>
                     <notebook>
                         <page string="附件">

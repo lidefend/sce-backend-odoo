@@ -457,6 +457,7 @@
     "fix/contract-worksheet-reference": ".agent/runs/CONTRACT-WORKSHEET-REFERENCE-20261227/run.json",
     "fix/settlement-source-contract-search": ".agent/runs/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227/run.json",
     "fix/payment-receipt-basis": ".agent/runs/PAYMENT-RECEIPT-BASIS-20261227/run.json",
-    "feature/native-search-field-input": ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json"
+    "feature/native-search-field-input": ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json",
+    "fix/tax-certificate-entry-metadata": ".agent/runs/TAX-CERTIFICATE-ENTRY-METADATA-1389/run.json"
   }
 }

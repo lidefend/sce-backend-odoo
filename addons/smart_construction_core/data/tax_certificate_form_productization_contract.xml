@@ -11,14 +11,6 @@
              sibling (`tax_deduction_registration_productized_form_v1`) and the
              quality/safety G10 entries.
 
-             Audit note (recorded, not fixed in this batch): the native tree/form still
-             reference `source_created_by` / `source_created_at`, which are not declared
-             on sc.tax.certificate.registration (its sibling sc.tax.deduction.registration
-             opts into the `sc.formal.display.copy.sources` protocol and carries its own
-             display fields).  This is a pre-existing native-view field-resolution risk
-             owned by the model layer, outside this page-contract batch; runtime renderer
-             verification stays NOT_RUN until that question is closed.
-
              Rollback: `git revert` (pure declaration, no data migration). -->
         <record id="business_config_contract_tax_certificate_registration_productized_form_v1" model="ui.business.config.contract">
             <field name="name">tax_certificate_registration_productized_form_v1</field>

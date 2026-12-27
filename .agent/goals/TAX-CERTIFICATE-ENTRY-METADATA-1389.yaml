@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: TAX-CERTIFICATE-ENTRY-METADATA-1389
+  status: active
+  title: 外经证登记显示已有来源录入信息
+  formal_product_layer: P1
+  layer_target: 外经证登记原生列表和表单
+  exclusions: [新增字段, 历史回填, 菜单调整, 权限调整, 部署]
