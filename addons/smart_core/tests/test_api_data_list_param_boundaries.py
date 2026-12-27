@@ -1221,8 +1221,32 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(model.search.call_args.args[0], combined)
         self.assertTrue(result[1]["domain_raw_applied"])
 
+    def test_list_binds_native_filter_input_before_intersecting_domains(self):
+        model = MagicMock()
+        model._name = "x.model"
+        model._fields = {"id": types.SimpleNamespace(type="integer", groups="", store=True)}
+        model.with_context.return_value = model
+        model.search.return_value.read.return_value = [{"id": 1}]
+        self.handler.env = {"x.model": model}
+        fixed_domain = [("type", "=", "pay")]
+        expression = "[('name', 'ilike', self)]"
+        value = "Q'4"
+        bound_domain = [("name", "ilike", value)]
+
+        with patch.object(sys.modules["odoo.osv.expression"], "AND", return_value=["&", *fixed_domain, *bound_domain]) as and_domains:
+            self.handler._safe_eval_with_runtime = Mock(return_value=bound_domain)
+            result = self.handler._op_list("x.model", {
+                "fields": ["id"],
+                "domain": fixed_domain,
+                "filter_domain_raw": [{"expression": expression, "value": value}],
+            }, {}, False)
+        self.assertIsInstance(result, tuple)
+        self.handler._safe_eval_with_runtime.assert_called_once_with(expression, search_input=value)
+        and_domains.assert_called_once_with([fixed_domain, bound_domain])
+
     def test_list_rejects_invalid_filter_domain_expressions(self):
-        for value in ("[]", [False], ["{'not': 'a domain'}"]):
+        for value in ("[]", [False], ["{'not': 'a domain'}"], [{"expression": "[]"}],
+                      [{"expression": "[]", "value": {"self": 1}}]):
             with self.subTest(value=value):
                 result = self.handler._op_list("x.model", {"filter_domain_raw": value}, {}, False)
                 self.assertFalse(result["ok"])

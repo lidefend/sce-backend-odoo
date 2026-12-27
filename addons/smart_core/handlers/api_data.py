@@ -14,6 +14,7 @@ import csv
 import io
 import hashlib
 import json
+import math
 import xml.etree.ElementTree as ET
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -1146,7 +1147,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
         return out
 
-    def _safe_eval_with_runtime(self, raw: str):
+    def _safe_eval_with_runtime(self, raw: str, *, search_input=None):
         if not isinstance(raw, str):
             return None
         text = raw.strip()
@@ -1168,6 +1169,8 @@ class ApiDataHandler(BaseIntentHandler):
             "context_today": lambda: datetime.now().date(),
             "datetime": datetime,
         }
+        if search_input is not None:
+            runtime_env["self"] = search_input
         try:
             return safe_eval(text, runtime_env)
         except Exception:
@@ -2105,9 +2108,24 @@ class ApiDataHandler(BaseIntentHandler):
             return self._err(400, "domain 无效")
         domain_raw = self._get_str(p, "domain_raw", "").strip()
         filter_domain_raw = self._dig(p, "filter_domain_raw", [])
-        if not isinstance(filter_domain_raw, list) or any(not isinstance(raw, str) for raw in filter_domain_raw):
+        if not isinstance(filter_domain_raw, list):
             return self._err(400, "filter_domain_raw 无效")
-        filter_domains = [raw.strip() for raw in filter_domain_raw if raw.strip()]
+        filter_domains = []
+        for layer in filter_domain_raw:
+            if isinstance(layer, str):
+                if layer.strip():
+                    filter_domains.append((layer.strip(), None))
+                continue
+            if not isinstance(layer, dict) or set(layer) != {"expression", "value"}:
+                return self._err(400, "filter_domain_raw 无效")
+            expression, value = layer["expression"], layer["value"]
+            if (
+                not isinstance(expression, str) or not expression.strip()
+                or type(value) not in (str, bool, int, float)
+                or (type(value) is float and not math.isfinite(value))
+            ):
+                return self._err(400, "filter_domain_raw 无效")
+            filter_domains.append((expression.strip(), value))
         context_raw = self._get_str(p, "context_raw", "").strip()
         filter_context = self._dig(p, "filter_context", [])
         if not isinstance(filter_context, list):
@@ -2211,13 +2229,18 @@ class ApiDataHandler(BaseIntentHandler):
             ctx = {**ctx, "group_by": group_by}
 
         domains = [domain]
-        for key, raw in [("domain_raw", domain_raw), *(("filter_domain_raw", raw) for raw in filter_domains)]:
+        raw_domains = [("domain_raw", domain_raw, None)]
+        raw_domains.extend(("filter_domain_raw", raw, value) for raw, value in filter_domains)
+        for key, raw, value in raw_domains:
             if not raw:
                 continue
-            try:
-                parsed = json.loads(raw)
-            except (ValueError, RecursionError):
-                parsed = self._safe_eval_with_runtime(raw)
+            if value is not None:
+                parsed = self._safe_eval_with_runtime(raw, search_input=value)
+            else:
+                try:
+                    parsed = json.loads(raw)
+                except (ValueError, RecursionError):
+                    parsed = self._safe_eval_with_runtime(raw)
             if not isinstance(parsed, list) or not self._is_valid_list_domain(parsed):
                 return self._err(400, f"{key} 无效")
             domains.append(parsed)

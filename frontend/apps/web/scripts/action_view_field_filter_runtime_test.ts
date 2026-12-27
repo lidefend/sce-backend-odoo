@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   buildActionViewFieldFilter,
   parseActionViewFieldFilter,
+  resolveBoundActionViewFieldFilter,
   serializeActionViewFieldFilter,
 } from '../src/app/runtime/actionViewFieldFilterRuntime';
 import {
@@ -34,19 +35,33 @@ const zeroFilter = buildActionViewFieldFilter({
 assert.equal(zeroFilter.domain[0][2], 0);
 assert.equal(parseActionViewFieldFilter(serializeActionViewFieldFilter(zeroFilter))?.value, 0);
 
-assert.throws(
-  () => buildActionViewFieldFilter({
-    field: 'partner_id',
-    occurrenceKey: 'partner@/search[1]/field[3]',
-    label: '客户',
-    type: 'many2one',
-    operator: '=',
-    value: 7,
-    domain: [],
-    queryMode: 'filter_domain',
-  }),
-  (error: unknown) => Boolean(error && typeof error === 'object' && (error as { name?: string }).name === 'ContractGapError'),
-);
+const bindFilter = buildActionViewFieldFilter({
+  field: 'name',
+  occurrenceKey: 'name@/search[1]/field[3]',
+  label: '名称',
+  type: 'char',
+  operator: 'ilike',
+  value: "Q'4",
+  queryMode: 'filter_domain',
+});
+const persisted = parseActionViewFieldFilter(serializeActionViewFieldFilter(bindFilter));
+const nativeField = {
+  occurrence_key: bindFilter.identity,
+  field: 'name',
+  query_mode: 'filter_domain',
+  operator: 'ilike',
+  filter_domain_raw: "[('line_ids', 'any', [('name', 'ilike', self)])]",
+  filter_domain_requires_input: true,
+};
+assert.deepEqual(persisted?.domain, []);
+assert.deepEqual(resolveBoundActionViewFieldFilter(persisted, [nativeField]), {
+  expression: nativeField.filter_domain_raw, value: "Q'4",
+});
+assert.equal(resolveBoundActionViewFieldFilter(booleanFilter, []), null);
+assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, operator: '=' }]));
+assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, occurrence_key: 'stale' }]));
+assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, context_raw: "{'key': self}" }]));
+
 assert.throws(
   () => buildActionViewFieldFilter({
     field: 'name',

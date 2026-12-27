@@ -697,6 +697,7 @@ import { logger } from '../utils/logger';
 import {
   buildActionViewFieldFilter,
   parseActionViewFieldFilter,
+  resolveBoundActionViewFieldFilter,
   sameActionViewFieldFilter,
   serializeActionViewFieldFilter,
   type ActionViewFieldFilter,
@@ -704,6 +705,7 @@ import {
 } from '../app/runtime/actionViewFieldFilterRuntime';
 import { useRoute, useRouter } from 'vue-router';
 import type { ContractV2NormalizedStore } from '../app/contracts/v2';
+import { resolveContractV2SearchContract } from '../app/contracts/v2/store';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScLinkButton from '../components/design-system/ScLinkButton.vue';
 import ScCard from '../components/design-system/ScCard.vue';
@@ -2487,7 +2489,8 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       searchGroup: typeof routeQueryMap.value.analysis_group === 'string'
         ? routeQueryMap.value.analysis_group : routeQueryMap.value.analysis_group_cleared === '1' ? '' : undefined,
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
-      hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
+      hasUnsupportedDomain: Boolean(activeCustomFilter.value?.queryMode === 'filter_domain'
+        || routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
     });
     if (type === 'pivot' && (analysisPivot?.scene !== query.scene_key || analysisPivot.revision !== query.query_revision)) {
@@ -3246,7 +3249,13 @@ const {
   staticInput: () => ({
     listProfile: listProfile.value,
     actionId: actionId.value,
-    resolveFilterDomainExpressions,
+    resolveFilterDomainExpressions: (contract: ContractV2NormalizedStore) => {
+      const expressions = resolveFilterDomainExpressions();
+      const bound = resolveBoundActionViewFieldFilter(
+        activeCustomFilter.value, resolveContractV2SearchContract(contract).fields,
+      );
+      return bound === null ? expressions : [...expressions, bound];
+    },
     resolveEffectiveFilterDomain,
     resolveRouteRequestContext,
     resolveFilterContextLayers,
@@ -3396,7 +3405,9 @@ const collectionToolbarProps = computed(() => ({
   canCreateRecord: false,
   createLabel: toolbarUiLabel('create', '新建'),
   uiLabels: toolbarUiLabels.value,
-  submitFavorite: handleSaveFavorite,
+  submitFavorite: async (payload) => activeCustomFilter.value?.queryMode === 'filter_domain'
+    ? { saved: false, message: '请先清除原生字段筛选，再保存收藏。' }
+    : handleSaveFavorite(payload),
   deleteFavorite: handleDeleteFavorite,
   favoriteContextKey: String(favoriteContextKey.value),
 }));

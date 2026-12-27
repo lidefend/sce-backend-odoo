@@ -244,6 +244,64 @@ class TestUmP2PaymentRelationAggregationOrm(TransactionCase):
             "fields": env[action["res_model"]].fields_get(fields, attributes=["type", "relation"]),
         }, ensure_ascii=False))
 
+    def test_formal_native_filter_finds_the_fourth_detail_settlement(self):
+        request = self._request("pay02", amount=400)
+        settlements = self.settlement_a1 | self.settlement_a2
+        for index in (3, 4):
+            record = self.env["sc.settlement.order"].with_context(self.context).create({
+                "name": f"PAY02-SET-{index}",
+                "project_id": self.project.id,
+                "company_id": self.company.id,
+                "contract_id": self.contract_a.id,
+                "partner_id": self.partners[0].id,
+                "settlement_type": "out",
+                "title": f"PAY02 settlement {index}",
+                "line_ids": [(0, 0, {"name": "PAY02", "qty": 1.0, "price_unit": 100.0})],
+            })
+            record.action_submit()
+            settlements |= record
+        for index, settlement in enumerate(settlements, 1):
+            self._line(request, f"pay02-{index}", settlement)
+        names = request.outflow_line_ids.mapped("settlement_id").mapped("name")
+        self.assertEqual(len(names), 4)
+        self.assertNotIn(names[3], request.line_settlement_summary)
+
+        env = self.caller_env
+        self.assertFalse(env.su)
+        action = self.env.ref("smart_construction_core.menu_sc_user_payment_apply").action.read()[0]
+        page, _versions = PageAssembler(env, env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": action["res_model"], "view_types": ["tree"], "action_id": action["id"], "context": safe_eval(action["context"])},
+            action=action,
+        )
+        native = next(field for field in page["search"]["fields"] if field["name"] == "line_settlement_summary")
+        self.assertEqual(native["query_mode"], "filter_domain")
+        self.assertTrue(native["filter_domain_requires_input"])
+        self.assertEqual(page["domain"], [("type", "=", "pay")])
+        api = ApiDataHandler(env)
+
+        def query(number, scope=None):
+            data, _meta = api.handle(params={
+                "op": "list", "model": "payment.request", "fields": ["name"],
+                "domain": page["domain"] if scope is None else scope,
+                "filter_domain_raw": [{"expression": native["filter_domain_raw"], "value": number}],
+            })
+            return [row["id"] for row in data["records"]]
+
+        self.assertEqual(query(names[0]), request.ids)
+        self.assertEqual(query(names[3]), request.ids)
+        self.assertEqual(query("NO MATCH '"), [])
+        self.assertEqual(query(names[3], [*page["domain"], ("type", "=", "receive")]), [])
+
+        # A number the actor cannot read must not become discoverable via a match.
+        self.env["ir.rule"].create({
+            "name": "PAY-02 hidden settlement",
+            "model_id": self.env["ir.model"]._get_id("sc.settlement.order"),
+            "domain_force": str([("id", "!=", settlements[-1].id)]),
+        })
+        self.assertFalse(env["sc.settlement.order"].search([("id", "=", settlements[-1].id)]))
+        self.assertEqual(query(names[3]), [])
+        self.assertEqual(query(names[0]), request.ids)
+
     def test_multiple_contract_details_preserve_lines_and_empty_execution_contract(self):
         request = self._request("multi-contract-details")
         line_a = self._line(request, "multi-a", self.settlement_a1)

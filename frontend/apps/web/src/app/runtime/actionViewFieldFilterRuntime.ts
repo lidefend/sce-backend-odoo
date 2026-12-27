@@ -1,3 +1,4 @@
+import type { ApiDataListFilterDomain } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
 
 export type ActionViewFieldFilter = {
@@ -9,7 +10,7 @@ export type ActionViewFieldFilter = {
   operator: string;
   value: unknown;
   domain?: unknown[];
-  queryMode: 'domain';
+  queryMode: 'domain' | 'filter_domain';
 };
 
 export type ActionViewFieldFilterPayload = {
@@ -49,14 +50,14 @@ export function buildActionViewFieldFilter(payload: ActionViewFieldFilterPayload
       '字段查询声明不完整，前端不允许猜测查询语义',
     );
   }
-  if (queryMode !== 'domain') {
+  if (queryMode !== 'domain' && (queryMode !== 'filter_domain' || !text(payload.occurrenceKey))) {
     throw contractGapError(
       {
         kind: 'contract_defect',
         missing: 'searchContract.fields[].query_mode',
         requiredDeclarationLayer: 'P0:smart_core:api_data native field query execution',
       },
-      '字段查询声明需要后端绑定输入后执行，当前前端消费路径不得自行求值',
+      '原生字段查询缺少可执行的模式或声明标识',
     );
   }
   const identity = text(payload.occurrenceKey) || `custom:${field}`;
@@ -68,9 +69,34 @@ export function buildActionViewFieldFilter(payload: ActionViewFieldFilterPayload
     relation: text(payload.relation),
     operator,
     value,
-    domain: [[field, operator, value]],
-    queryMode: 'domain',
+    domain: queryMode === 'domain' ? [[field, operator, value]] : [],
+    queryMode,
   };
+}
+
+export function resolveBoundActionViewFieldFilter(
+  filter: ActionViewFieldFilter | null, fields: unknown,
+): ApiDataListFilterDomain | null {
+  if (filter?.queryMode !== 'filter_domain') return null;
+  const rows = Array.isArray(fields) ? fields as Record<string, unknown>[] : [];
+  const row = rows.find(candidate => candidate?.occurrence_key === filter.identity
+    && candidate?.field === filter.field && candidate?.operator === filter.operator
+    && candidate?.query_mode === 'filter_domain');
+  const expression = text(row?.filter_domain_raw);
+  const value = filter.value;
+  if (expression && row?.filter_domain_requires_input === true && !text(row?.context_raw)
+    && (typeof value === 'string' || typeof value === 'boolean'
+      || (typeof value === 'number' && Number.isFinite(value)))) {
+    return { expression, value };
+  }
+  throw contractGapError(
+    {
+      kind: 'contract_defect',
+      missing: 'searchContract.fields[].filter_domain_raw and scalar self input',
+      requiredDeclarationLayer: 'P0:smart_core:app_search_config native field projection',
+    },
+    '当前列表无法执行此原生字段筛选，请清除该筛选后重试',
+  );
 }
 
 export function serializeActionViewFieldFilter(filter: ActionViewFieldFilter | null): string {

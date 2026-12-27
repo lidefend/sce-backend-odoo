@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "id": "PAY-02-NATIVE-SEARCH-INPUT",
+  "branch": "feature/native-search-field-input",
+  "status": "verification_pending",
+  "baseline_sha": "4bffe3dc6f68949f323babe0a14f8bc4ce9c0ca4",
+  "goal": ".agent/goals/PAY-02-NATIVE-SEARCH-INPUT.yaml",
+  "record": ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PAY-02-NATIVE-SEARCH-INPUT.yaml",
+    ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_construction_core/views/core/payment_request_views.xml",
+    "addons/smart_construction_core/tests/test_um_p2_payment_relation_aggregation_orm.py",
+    "frontend/apps/web/src/app/runtime/actionViewFieldFilterRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/api/data.ts",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts"
+  ],
+  "checks": {},
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped synthetic ORM and frontend tests."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.collection_view_semantics.unit",
+      "reason": "Check native field filter consumption and affected tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 request path and P1 native view."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment or formal release."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "blockers": [],
+  "next_exact_step": "Run exact candidate ORM and list filter frontend regression, then publish independent Draft for review.",
+  "acceptance": {
+    "cases": [
+      "first and fourth detail settlement",
+      "no match and apostrophe input",
+      "fixed pay Action domain",
+      "relation record rule hides fourth settlement",
+      "existing contract number and settlement number search"
+    ],
+    "browser_scope": "Native field identity and persisted value are tested in the browser runtime unit. No authenticated live-site browser run.",
+    "limits": "Native input binding applies to list queries. Analysis and saving a favorite while this filter is active are guarded against silently dropping it."
+  }
+}

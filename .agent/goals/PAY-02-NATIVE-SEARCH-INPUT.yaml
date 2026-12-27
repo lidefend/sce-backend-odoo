@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: PAY-02-NATIVE-SEARCH-INPUT
+  title: 完整检索付款申请关联的明细结算单
+  status: active
+  formal_product_layer: P0/P1
+  layer_target: P0 原生 Search 输入绑定和列表域，P1 付款申请 Search View
+  exclusions: [扩大摘要, 冗余存储, 付款专用前端规则, 授权变更, 部署]
