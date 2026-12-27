@@ -107,6 +107,20 @@ class PageAssemblerViewOrchestrationVersionTests(unittest.TestCase):
         })
         self.assertNotIn("default", data["search"]["filters"][0])
 
+    def test_exact_native_identities_win_over_legacy_group_aliases(self):
+        for rows, grouped in (
+            ({"filters": [{"name": "group_project", "domain": [["active", "=", True]]}]}, False),
+            ({"fields": [{"name": "group_project"}]}, False),
+            ({}, True),
+        ):
+            with self.subTest(rows=rows):
+                group = {"name": "by_project", "field": "project_id"}
+                data = {"search": {"group_by": [group], **rows}}
+                self.assembler._apply_action_search_defaults(data, {"search_default_group_project": 1})
+                self.assertEqual(bool(group.get("default")), grouped)
+                if "filters" in rows:
+                    self.assertTrue(rows["filters"][0]["default"])
+
     def test_create_sentinel_does_not_fetch_a_persisted_record(self):
         from unittest.mock import Mock
         for record_id in ("new", "NEW", " new ", None):

@@ -18,7 +18,9 @@
     ".agent/goals/NVC-GAP-01-20261227.yaml",
     ".agent/runs/NVC-GAP-01-20261227/run.json",
     "docs/engineering_convergence/split_plan_queue.md",
-    "docs/frontend_productization/decision-authority-inventory-v1.json"
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "frontend/apps/web/src/app/activityRuntimeQuery.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -58,13 +60,15 @@
         "frontend/apps/web/src/app/runtime/actionViewContractLoadRuntime.ts",
         "frontend/apps/web/src/views/ActionView.vue",
         "scripts/verify/action_view_route_runtime_smoke.js",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+        "frontend/apps/web/src/app/activityRuntimeQuery.ts"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify exact-head CI and submit the supported ordinary-list default consumption for independent review.",
+  "next_exact_step": "Confirm the exact R1 head on all four PR checks before independent review.",
   "id": "NVC-GAP-01-20261227",
   "branch": "fix/nvc-gap-01",
   "status": "verification_pending",
@@ -76,11 +80,20 @@
     "upstream": "Native Action search_default_* and the accessible native Search filter/group declarations own the input. Odoo record rules and existing grouped request path continue to constrain rows.",
     "gap": "The list assembler retained only one context match in iteration order and frontend preflight ignored declared defaults on the ordinary list path.",
     "extension": "Mark and rank matched default groups, publish a single unambiguous named domain filter, and consume both through existing route and selection state. No new configuration model. Nested grouping and combinations are deferred.",
-    "verification": "Assembler regressions, actual route/preflight and list request with the formal general contract Action, explicit overrides, cleared defaults, saved search precedence and exact remote CI."
+    "verification": "Formal treasury Action and Search XML through native parsing, the page assembler and final Contract V2; activity switch, durable reload, fixed Action domain, legacy alias priority, and exact remote CI."
   },
   "acceptance": {
     "baseline": ".runtime/nvc-gap-01/baseline-receipt.json",
     "readback": ".runtime/nvc-gap-01/after-receipt.json",
-    "boundary": "The ordinary grouped list executes its existing first level. The contract retains remaining ranked groups. Field-value and multi-filter defaults are outside this change."
+    "boundary": "The ordinary grouped list executes its existing first level. The contract retains remaining ranked groups. Field-value and multi-filter defaults are outside this change.",
+    "r1": {
+      "reviewed_head": "4b49941d99d3a8cc6805e59f4ac58cc1d91c53d2",
+      "formal_actions": [
+        "action_sc_treasury_ledger_income",
+        "action_sc_treasury_ledger_payment"
+      ],
+      "reproduction": "Both named defaults, the explicit clear marker, and exact native identity precedence over the legacy group alias each failed on the reviewed candidate and pass in the focused offline suites.",
+      "boundary": "The regression loads the checked-in Actions and Search XML, then executes the production parser, orchestration stage and final Contract V2 at the ORM boundary. Route and domain regressions execute the production TypeScript with a serialized activity snapshot."
+    }
   }
 }

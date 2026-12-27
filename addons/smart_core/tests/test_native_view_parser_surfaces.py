@@ -6,6 +6,7 @@ import types
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 
 class _ElementWrapper:
@@ -378,6 +379,57 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(result["filters"][0]["name"], "mine")
         self.assertEqual(result["group_by"], ["user_id"])
         self.assertEqual(result["group_by_fields"][0]["field"], "user_id")
+
+    @patch.dict(sys.modules)
+    def test_treasury_action_defaults_survive_native_search_projection(self):
+        from test_page_assembler_view_orchestration_versions import _load_page_assembler
+
+        assembler_class = _load_page_assembler()
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import assemble_unified_page_contract_v2
+
+        assembler = assembler_class.__new__(assembler_class)
+        xml = ET.parse(
+            Path(__file__).resolve().parents[3] / "addons/smart_construction_core/views/projection/treasury_ledger_views.xml"
+        )
+        for action_id, direction in (
+            ("action_sc_treasury_ledger_income", "in"),
+            ("action_sc_treasury_ledger_payment", "out"),
+        ):
+            with self.subTest(action=action_id):
+                action = xml.find(f".//record[@id='{action_id}']")
+                search_id = action.find("field[@name='search_view_id']").get("ref")
+                arch = xml.find(f".//record[@id='{search_id}']/field[@name='arch']/search")
+                native_search = self.parser._parse_search_from_arch(ET.tostring(arch, encoding="unicode"))
+                raw_filter = next(row for row in native_search["filters"] if row["name"] == f"direction_{direction}")
+                self.assertNotIn("key", raw_filter)
+                domain = ast.literal_eval(action.findtext("field[@name='domain']"))
+                context = ast.literal_eval(action.findtext("field[@name='context']"))
+                model = action.findtext("field[@name='res_model']")
+                data = {
+                    "views": {},
+                    "model": model,
+                    "view_type": "tree",
+                    "domain": domain,
+                    "context": context,
+                    "action_identity": {"action_id": 1, "action_xmlid": f"smart_construction_core.{action_id}"},
+                    "action_view_set": {
+                        "complete": True,
+                        "orderedViews": [
+                            {"viewType": view_type, "projectionStatus": "ready"}
+                            for view_type in action.findtext("field[@name='view_mode']").split(",")
+                        ],
+                    },
+                }
+                assembler._inject_search_view_orchestration(
+                    data, env={"app.view.config": None}, model=model,
+                    view_context={}, search_contract={"search": native_search},
+                )
+                assembler._apply_action_search_defaults(data, context)
+                contract = assemble_unified_page_contract_v2(data, source_type="ui.contract")
+                projected = contract["searchContract"]
+                self.assertEqual([row["key"] for row in projected["filters"] if row.get("default")], [f"direction_{direction}"])
+                self.assertEqual([row["field"] for row in projected["group_by"] if row.get("default")], ["project_id"])
+                self.assertEqual(contract["nativeActionContract"]["actionScope"]["domain"], [("direction", "=", direction)])
 
     def test_search_parser_separates_search_panel_and_duplicate_group_by_occurrences(self):
         result = self.parser._parse_search_from_arch("""

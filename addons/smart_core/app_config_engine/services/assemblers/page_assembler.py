@@ -3230,6 +3230,17 @@ class PageAssembler:
             return
 
         group_rows = search.get("group_by") if isinstance(search.get("group_by"), list) else []
+        filter_rows = search.get("filters") if isinstance(search.get("filters"), list) else []
+        field_rows = search.get("fields") if isinstance(search.get("fields"), list) else []
+        named_filters = [
+            (f"search_default_{str(row.get('key') or row.get('name') or '').strip()}", row)
+            for row in filter_rows if isinstance(row, dict)
+        ]
+        field_tokens = {
+            f"search_default_{str(row.get('name') or row.get('field') or '').strip()}"
+            for row in field_rows if isinstance(row, dict)
+        }
+        exact_search_tokens = field_tokens | {token for token, _row in named_filters}
         matched_rows = []
         matched_ids = set()
         matched_group_tokens = set()
@@ -3256,7 +3267,7 @@ class PageAssembler:
                     f"search_default_group_by_{base_field}",
                     f"search_default_group_by_{semantic_field}",
                 }
-                if alias_row is None and token in candidates:
+                if alias_row is None and token not in exact_search_tokens and token in candidates:
                     alias_row = row
             if exact_rows or alias_row is not None:
                 matched_group_tokens.add(token)
@@ -3271,16 +3282,9 @@ class PageAssembler:
             search["group_by"] = matched_rows + [row for row in group_rows if id(row) not in matched_ids]
 
         filter_tokens = default_tokens.keys() - matched_group_tokens
-        if len(filter_tokens) != 1:
+        if len(filter_tokens) != 1 or filter_tokens & field_tokens:
             return
-        field_rows = search.get("fields") if isinstance(search.get("fields"), list) else []
-        if any(isinstance(row, dict) and f"search_default_{row.get('name') or row.get('field')}" in filter_tokens for row in field_rows):
-            return
-        filter_rows = search.get("filters") if isinstance(search.get("filters"), list) else []
-        matched_filters = [
-            row for row in filter_rows if isinstance(row, dict)
-            and f"search_default_{row.get('key')}" in filter_tokens
-        ]
+        matched_filters = [row for token, row in named_filters if token in filter_tokens]
         if len(matched_filters) == 1:
             row = matched_filters[0]
             if not row.get("date") and (row.get("domain") or row.get("domain_raw")):
