@@ -554,6 +554,28 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(receipt["original_platform_approval"]["approval_id"], 22)
             self.assertFalse(receipt["writes"])
 
+            # The early read still reports the original approval as active.
+            # Only the post-review platform transaction decides consumption.
+            approval.update(access_id=22)
+            readiness = {"approval_id": 22, "review_state": "validated"}
+            prepared = {**tenant.return_value, "readiness": readiness, "original_platform_approval_active": True}
+            timeline = mock.Mock()
+            timeline.attach_mock(control, "platform")
+            timeline.attach_mock(tenant, "customer")
+            timeline.reset_mock()
+            tenant.return_value = prepared
+            control.side_effect = lambda host, declared, duty, method, **kwargs: {
+                "legacy_reconciliation": scope, "supplement_approval": [approval],
+                "supplement_consume": {"status": "inactive"},
+            }[method]
+            receipt = bootstrap.execute(**inputs, operation="supplement-role")
+            self.assertEqual([call[0] for call in timeline.mock_calls], ["platform", "platform", "customer", "platform"])
+            self.assertEqual(control.call_args.args[-1], "supplement_consume")
+            self.assertEqual(control.call_args.kwargs["readiness"], readiness)
+            self.assertEqual(receipt["status"], "PLATFORM_APPROVAL_INACTIVE")
+            self.assertIsNone(receipt["platform_consumption_id"])
+            self.assertFalse(receipt["writes"])
+
     def test_legacy_reconciliation_requires_signed_identity_and_preserves_history(self):
         configured = declaration()
         duty = configured["duties"][0]

@@ -1372,63 +1372,37 @@ def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan
         or witness.get("admin_id") != signed["beneficiary_id"]
     ):
         raise BootstrapError("role supplement does not match the verified legacy instance and administrator")
-    capability = "" if plan else secrets.token_hex(32)
     approval_query = {"key_digest": key_digest, "subject": subject, "active_ids": active_approval_ids}
-    program = f"scope, plan, database, revision, approval_query = {(signed, plan, duty['database'], expected_sha, approval_query)!r}\n" + r"""
-import json
-import os
-
-if env.cr.dbname != database or os.environ.get("SC_SOURCE_REVISION") != revision:
-    raise RuntimeError("ROLE_SUPPLEMENT_DEPLOYED_TARGET_MISMATCH")
-if plan:
-    env.cr.rollback()
-    env.cr.execute("SET TRANSACTION READ ONLY")
-change = env["sc.business.role.change"]
-executor = change._supplement_executor(scope)
-operator = change.with_user(executor).with_context(
-    allowed_company_ids=[scope["company_id"]],
-    sc_tenant_payload_import=True,
-    sc_tenant_payload_maintenance_capability=os.environ["SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY"],
-)
-if plan:
-    batch, target = operator._read_role_supplement(scope)
-    writes = False
-else:
-    batch, writes = operator._create_role_supplement(
-        scope, key_digest=approval_query["key_digest"], active_approval_ids=approval_query["active_ids"],
+    result = run_supplement_customer(
+        host, duty, signed, approval_query, expected_sha, phase="plan" if plan else "prepare",
     )
-    target = batch.assignment_ids.ensure_one()
-origin = batch._supplement_origin(approval_query["key_digest"], approval_query["subject"]) if batch else None
-if not origin and not approval_query["active_ids"]:
-    raise RuntimeError("ROLE_SUPPLEMENT_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
-origin_active = origin["approval_id"] in approval_query["active_ids"] if origin else None
-policy = env["sc.approval.policy"].sudo()
-authority = batch._supplement_effectiveness() if batch else {}
-result = {
-    "authorization_id": scope["authorization_id"], "executor_id": executor.id,
-    "assignment_id": target.id, "assignment_state": target.state,
-    "batch_id": batch.id or None, "batch_state": batch.state if batch else None,
-    "approval_status": batch.validation_status if batch else None,
-    "approval_required": policy.is_approval_required(change._name, company=target.role_id.company_id),
-    "writes": writes, "original_platform_approval": origin,
-    "original_platform_approval_active": origin_active, **authority,
-}
-if not plan:
-    env.cr.commit()
-""" + f"print({MARKER!r} + json.dumps(result))\n"
-    result = _run_tenant_opening(host, duty, {"maintenance_capability": capability}, program, timeout=120)
-    if (
-        not isinstance(result, dict)
-        or result.get("authorization_id") != signed["authorization_id"]
-        or result.get("assignment_id") != signed["assignment_id"]
-        or type(result.get("writes")) is not bool
-        or (plan and result["writes"])
-        or (not plan and not result.get("batch_id"))
-    ):
-        raise BootstrapError("role supplement returned no matching receipt")
+    readiness = result.get("readiness")
+    consumption_id = None
+    if not plan and readiness:
+        consumption = opening_control(
+            host, declaration, duty, "supplement_consume",
+            operator_identity_key=executor_key, readiness=readiness,
+        )
+        if consumption == {"status": "inactive"}:
+            result["original_platform_approval_active"] = False
+        else:
+            if (
+                not isinstance(consumption, dict) or consumption.get("status") != "consumed"
+                or consumption.get("readiness") != readiness
+                or type(consumption.get("operation_id")) is not int or consumption["operation_id"] <= 0
+            ):
+                raise BootstrapError("platform role supplement consumption could not be confirmed")
+            final = run_supplement_customer(
+                host, duty, signed, approval_query, expected_sha, phase="finalize", consumption=consumption,
+            )
+            if final["batch_id"] != result["batch_id"]:
+                raise BootstrapError("role supplement finalized another batch")
+            final["writes"] = final["writes"] or result["writes"]
+            final["original_platform_approval_active"] = True
+            result = final
+            consumption_id = consumption["operation_id"]
     if (
         result["batch_state"] == "preview"
-        and result["approval_status"] in ("waiting", "pending", "validated")
         and result.get("original_platform_approval_active") is not True
     ):
         status = "PLATFORM_APPROVAL_INACTIVE"
@@ -1445,9 +1419,76 @@ if not plan:
         "manifest_sha256": hashlib.sha256(canonical_manifest(signed)).hexdigest(),
         "evidence_ref": signed["evidence_ref"], "queried_platform_approval_id": query_approval_id,
         "queried_active_approval_ids": active_approval_ids,
+        "platform_consumption_id": consumption_id,
         "approved_subject_sha256": subject, "public_key_sha256": key_digest,
     }
 
+
+def run_supplement_customer(host, duty, signed, approval_query, expected_sha, *, phase, consumption=None):
+    capability = "" if phase == "plan" else secrets.token_hex(32)
+    program = (
+        f"scope, phase, database, revision, approval_query, consumption = "
+        f"{(signed, phase, duty['database'], expected_sha, approval_query, consumption)!r}\n"
+    ) + r"""
+import json
+import os
+
+if env.cr.dbname != database or os.environ.get("SC_SOURCE_REVISION") != revision:
+    raise RuntimeError("ROLE_SUPPLEMENT_DEPLOYED_TARGET_MISMATCH")
+if phase == "plan":
+    env.cr.rollback()
+    env.cr.execute("SET TRANSACTION READ ONLY")
+change = env["sc.business.role.change"]
+executor = change._supplement_executor(scope)
+operator = change.with_user(executor).with_context(
+    allowed_company_ids=[scope["company_id"]],
+    sc_tenant_payload_import=True,
+    sc_tenant_payload_maintenance_capability=os.environ["SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY"],
+)
+if phase == "plan":
+    batch, target = operator._read_role_supplement(scope)
+    writes = False
+elif phase == "prepare":
+    batch, writes = operator._create_role_supplement(
+        scope, key_digest=approval_query["key_digest"], active_approval_ids=approval_query["active_ids"],
+    )
+    target = batch.assignment_ids.ensure_one()
+else:
+    batch, writes = operator._finalize_role_supplement(
+        scope, key_digest=approval_query["key_digest"], consumption=consumption,
+    )
+    target = batch.assignment_ids.ensure_one()
+origin = batch._supplement_origin(approval_query["key_digest"], approval_query["subject"]) if batch else None
+if not origin and not approval_query["active_ids"]:
+    raise RuntimeError("ROLE_SUPPLEMENT_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
+authority = batch._supplement_effectiveness() if batch else {}
+result = {
+    "authorization_id": scope["authorization_id"], "executor_id": executor.id,
+    "assignment_id": target.id, "assignment_state": target.state,
+    "batch_id": batch.id or None, "batch_state": batch.state if batch else None,
+    "approval_status": batch.validation_status if batch else None,
+    "approval_required": env["sc.approval.policy"].sudo().is_approval_required(
+        change._name, company=target.role_id.company_id,
+    ),
+    "writes": writes, "original_platform_approval": origin,
+    "original_platform_approval_active": origin["approval_id"] in approval_query["active_ids"] if origin else None,
+    "readiness": batch._supplement_readiness() if batch else None,
+    **authority,
+}
+if phase != "plan":
+    env.cr.commit()
+""" + f"print({MARKER!r} + json.dumps(result))\n"
+    result = _run_tenant_opening(host, duty, {"maintenance_capability": capability}, program, timeout=120)
+    if (
+        not isinstance(result, dict)
+        or result.get("authorization_id") != signed["authorization_id"]
+        or result.get("assignment_id") != signed["assignment_id"]
+        or type(result.get("writes")) is not bool
+        or (phase == "plan" and result["writes"])
+        or (phase != "plan" and not result.get("batch_id"))
+    ):
+        raise BootstrapError("role supplement returned no matching receipt")
+    return result
 
 
 def execute(
@@ -1795,6 +1836,7 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         "restore_read": "_read_opening_restore",
         "legacy_reconciliation": "_read_legacy_reconciliation",
         "supplement_approval": "_role_supplement_approval",
+        "supplement_consume": "_consume_role_supplement_approval",
         "instance_begin": "_begin_database_instance",
         "instance_bind": "_bind_database_instance",
     }[command_name]
@@ -1820,6 +1862,14 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
             "result = env['sc.platform.maintenance.access']._role_supplement_approval(db_name=%r, subject_checksum=%r)\n"
             "print(%r + json.dumps(result))\n"
         ) % (database, duty["database"], values["subject_checksum"], marker)
+    if command_name == "supplement_consume":
+        program = (
+            "import json\n"
+            "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+            "result = env['sc.platform.maintenance.access']._consume_role_supplement_approval(**json.loads(%r))\n"
+            "env.cr.commit()\n"
+            "print(%r + json.dumps(result))\n"
+        ) % (database, json.dumps({"db_name": duty["database"], "tenant_key": duty["tenant_key"], **values}), marker)
     command = shlex.join([
         "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
         "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",

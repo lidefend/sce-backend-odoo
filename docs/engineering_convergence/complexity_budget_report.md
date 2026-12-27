@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5527`
-- Files requiring split plan: `106`
-- Files above warning threshold: `194`
+- Files requiring split plan: `108`
+- Files above warning threshold: `192`
 
 ## Split Plan Required
 
@@ -52,8 +52,8 @@ Generated from repository source files. This report is informational during the 
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2305 | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
-| 2244 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
@@ -109,9 +109,11 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
+| 1542 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1517 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
+| 1507 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 1088 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 927 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
@@ -123,9 +125,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 1493 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
-| 1485 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1481 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1476 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
@@ -243,6 +243,7 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
+| 927 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 924 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 922 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
@@ -263,7 +264,6 @@ Generated from repository source files. This report is informational during the 
 | 877 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
-| 873 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 872 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
@@ -362,8 +362,8 @@ Generated from repository source files. This report is informational during the 
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2305 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
-| 2244 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |

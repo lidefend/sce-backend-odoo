@@ -1,4 +1,6 @@
 """Explicit, bounded authorization changes over native group source projections."""
+import hashlib
+import json
 from copy import deepcopy
 from datetime import datetime
 
@@ -633,7 +635,7 @@ class BusinessRoleChange(models.Model):
 
     @api.model
     def _create_role_supplement(self, declaration, *, key_digest, active_approval_ids):
-        """Consume an independently verified declaration inside the signed-import boundary."""
+        """Prepare the draft and native approval without applying the role."""
         declaration = first_authorization_policy.validate_supplement(declaration)
         executor = first_authorization_policy.assert_signed_import_executor(
             self.env, declaration["executor_identity_key"],
@@ -644,11 +646,11 @@ class BusinessRoleChange(models.Model):
         if existing:
             origin = existing._supplement_origin(key_digest, subject)
             if (
-                origin["approval_id"] in active_approval_ids and existing.state == "preview"
-                and existing.review_ids and existing.validation_status == "validated"
+                existing.state == "preview" and not existing.review_ids
+                and origin["approval_id"] in active_approval_ids
             ):
-                existing.with_env(self.env)._execute_authorized(supplement_origin=origin)
-                return existing, True
+                started = existing.with_env(self.env).sudo()._start_grant_review()
+                return existing, started
             return existing, False
         if not active_approval_ids:
             raise AccessError("ROLE_SUPPLEMENT_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
@@ -669,8 +671,46 @@ class BusinessRoleChange(models.Model):
         })
         batch = batch.with_env(self.env)
         batch.action_preview()
-        batch._execute_authorized(supplement_origin=origin)
+        batch.sudo()._start_grant_review()
         return batch.sudo(), True
+
+    def _supplement_readiness(self):
+        """Witness the exact native decision before requesting platform consumption."""
+        self = self.sudo()
+        self.ensure_one()
+        if self.authority_source != AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT or self.state != "preview":
+            return None
+        if self.review_ids:
+            if self.validation_status != "validated":
+                return None
+        elif self.env["sc.approval.policy"].is_approval_required(self._name, company=self.company_id):
+            return None
+        declaration = self.supplement_declaration
+        origin = self.supplement_platform_approval
+        reviews, _text = self._review_facts()
+        return {
+            "approval_id": origin["approval_id"], "subject_sha256": origin["subject_sha256"],
+            "authorization_id": declaration["authorization_id"], "batch_id": self.id,
+            "assignment_id": self.assignment_ids.id,
+            "instance_generation": declaration["instance_generation"],
+            "database_uuid": declaration["database_uuid"],
+            "review_state": "validated" if reviews else "not_required",
+            "review_sha256": hashlib.sha256(json.dumps(reviews, sort_keys=True).encode()).hexdigest(),
+        }
+
+    @api.model
+    def _finalize_role_supplement(self, declaration, *, key_digest, consumption):
+        first_authorization_policy.validate_supplement(declaration)
+        first_authorization_policy.assert_signed_import_executor(self.env, declaration["executor_identity_key"])
+        data_space_provisioning.lock_customer_opening(self.env)
+        batch, _target = self._read_role_supplement(declaration, lock=True)
+        if not batch:
+            raise AccessError("ROLE_SUPPLEMENT_BATCH_REQUIRED")
+        batch._supplement_origin(key_digest, first_authorization_policy.supplement_subject(declaration, key_digest))
+        if batch.state != "preview":
+            return batch, False
+        batch.with_env(self.env)._execute_confirmed(supplement_consumption=consumption)
+        return batch, True
 
     def _supplement_origin(self, key_digest, subject):
         self.ensure_one()
@@ -1293,9 +1333,6 @@ class BusinessRoleChange(models.Model):
         return True
 
     def action_execute(self):
-        return self._execute_authorized()
-
-    def _execute_authorized(self, *, supplement_origin=None):
         # A single request executes exactly one bounded batch; no internal commits.
         self.ensure_one()
         self._check_execution_management()
@@ -1316,14 +1353,19 @@ class BusinessRoleChange(models.Model):
         if self.review_ids:
             if self.validation_status != 'validated':
                 raise UserError(_('本批审批尚未通过，授权保持不变。'))
-        elif self.env['sc.approval.policy']._start_submission_review(self):
-            if self.authority_source in MANAGED_GRANT_SOURCES and any(
-                not (review.reviewer_ids - self._managed_grant_excluded_reviewers())
-                for review in self.review_ids
-            ):
-                raise UserError("FIRST_AUTHORIZATION_INDEPENDENT_REVIEWER_REQUIRED")
+        elif self._start_grant_review():
             return True
-        return self._execute_confirmed(supplement_origin=supplement_origin)
+        return self._execute_confirmed()
+
+    def _start_grant_review(self):
+        if not self.env['sc.approval.policy']._start_submission_review(self):
+            return False
+        if self.sudo().authority_source in MANAGED_GRANT_SOURCES and any(
+            not (review.reviewer_ids - self._managed_grant_excluded_reviewers())
+            for review in self.sudo().review_ids
+        ):
+            raise UserError("FIRST_AUTHORIZATION_INDEPENDENT_REVIEWER_REQUIRED")
+        return True
 
     def _validate_tier(self, tiers=False):
         self.ensure_one()
@@ -1413,12 +1455,19 @@ class BusinessRoleChange(models.Model):
                 historical_users[original['user_id']] = (baseline, prior_versions)
         return historical_users
 
-    def _execute_confirmed(self, *, supplement_origin=None):
+    def _execute_confirmed(self, *, supplement_consumption=None):
         self.ensure_one()
         self._check_execution_management()
         if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT:
-            if not supplement_origin or supplement_origin != self.sudo().supplement_platform_approval:
-                raise AccessError("ROLE_SUPPLEMENT_LIVE_PLATFORM_APPROVAL_REQUIRED")
+            readiness = self._supplement_readiness()
+            if (
+                not readiness or not isinstance(supplement_consumption, dict)
+                or supplement_consumption.get("status") != "consumed"
+                or type(supplement_consumption.get("operation_id")) is not int
+                or supplement_consumption["operation_id"] <= 0
+                or supplement_consumption.get("readiness") != readiness
+            ):
+                raise AccessError("ROLE_SUPPLEMENT_PLATFORM_CONSUMPTION_REQUIRED")
             first_authorization_policy.assert_signed_import_executor(
                 self.env, self.sudo().supplement_declaration["executor_identity_key"],
             )

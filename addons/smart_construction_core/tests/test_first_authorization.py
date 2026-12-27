@@ -400,10 +400,22 @@ class TestFirstAuthorization(BusinessTransactionCase):
                 declaration, key_digest=key_digest, active_approval_ids=approvals,
             )
 
+    def _finalize_supplement(self, declaration, consumption):
+        with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": "a" * 64}):
+            return self._executor_env()["sc.business.role.change"]._finalize_role_supplement(
+                declaration, key_digest="b" * 64, consumption=consumption,
+            )
+
     def test_supplement_uses_existing_draft_and_cannot_replay_after_revocation(self):
         assignment, declaration = self._supplement_fixture()
         change, writes = self._submit_supplement(declaration)
         self.assertTrue(writes)
+        self.assertEqual(assignment.state, "draft")
+        readiness = change._supplement_readiness()
+        self.assertEqual(readiness["review_state"], "not_required")
+        receipt = {"status": "consumed", "operation_id": 1, "readiness": readiness}
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, True))
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, False))
         self.assertEqual(change.state, "done", change.result_text)
         self.assertEqual(change.assignment_ids, assignment)
         self.assertEqual(change.authority_source, "verified_supplement")
@@ -435,6 +447,7 @@ class TestFirstAuthorization(BusinessTransactionCase):
         self.assertEqual(action["res_id"], change.id)
         with self.assertRaises(AccessError):
             change.with_user(self.executor).write({"assignment_ids": [Command.clear()]})
+        self.assertIsNone(change._supplement_readiness())
         change.with_user(reviewer).validate_tier()
         self.assertEqual(change.validation_status, "validated")
         self.assertEqual(assignment.state, "draft")
@@ -442,7 +455,14 @@ class TestFirstAuthorization(BusinessTransactionCase):
         self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
         self.assertEqual(change.supplement_platform_approval["approval_id"], 20)
         self.assertEqual(assignment.state, "draft")
-        self.assertEqual(self._submit_supplement(declaration, approvals=(21, 20)), (change, True))
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21, 20)), (change, False))
+        readiness = change._supplement_readiness()
+        self.assertEqual(readiness["review_state"], "validated")
+        receipt = {"status": "consumed", "operation_id": 1, "readiness": readiness}
+        with self.assertRaisesRegex(AccessError, "PLATFORM_CONSUMPTION_REQUIRED"):
+            self._finalize_supplement(declaration, {**receipt, "readiness": {**readiness, "review_sha256": "0" * 64}})
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, True))
         self.assertEqual(change.state, "done", change.result_text)
         self.assertEqual(assignment.state, "active")
         self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
