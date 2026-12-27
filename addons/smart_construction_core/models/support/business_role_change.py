@@ -1112,7 +1112,10 @@ class BusinessRoleChange(models.Model):
 
     def _impact_text(self, plan):
         labels = {'read': _('查看'), 'create': _('新建'), 'write': _('修改'), 'unlink': _('删除')}
-        strategy_labels = {'direct': _('仅公司直营'), 'joint': _('仅联营项目'), 'all': _('直营与联营')}
+        strategy_labels = {
+            'direct': _('仅公司直营'), 'joint': _('仅联营项目'), 'all': _('直营与联营'),
+            'company_without_project': _('无项目的公司级记录'),
+        }
         model_labels = {m.model: m.name for m in self.env['ir.model'].sudo().search([])}
         company_labels = {
             company.id: company.name

@@ -39,7 +39,7 @@ Generated from repository source files. This report is informational during the 
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3168 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | Python source | `addons/smart_core/handlers/api_data.py` |
-| 2946 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 3017 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
@@ -106,7 +106,7 @@ Generated from repository source files. This report is informational during the 
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
-| 1583 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
+| 1586 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
@@ -214,9 +214,9 @@ Generated from repository source files. This report is informational during the 
 | 1049 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1026 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
+| 1023 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
-| 1014 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1008 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
@@ -349,7 +349,7 @@ Generated from repository source files. This report is informational during the 
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3168 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
-| 2946 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 3017 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |

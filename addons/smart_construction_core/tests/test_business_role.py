@@ -2493,6 +2493,77 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(allowed.search(domain).ids, allowed.ids)
         self.assertEqual(allowed.read_group(domain, ['amount:sum'], [], lazy=False)[0]['amount'], 41.0)
 
+    def test_company_level_contract_scope_is_previewed_and_read_back(self):
+        self._enable_multi_company_role_scope()
+        user = self._subject('company_level_contract_scope_subject')
+        user.write({'company_ids': [(4, self.other.id)]})
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=self.company.ids, role_codes=['business_config_admin'],
+        )
+        config_role = self.Roles.search([('code', '=', 'business_config_admin'), ('company_id', '=', self.company.id)])
+        self._assignment(config_role, user).action_activate()
+        manager = 'smart_construction_core.group_sc_cap_contract_manager'
+        role = self.Roles.create({'name': 'Direct contract manager', 'code': 'company_contract_direct'})
+        joint_role = self.Roles.create({'name': 'Joint contract manager', 'code': 'company_contract_joint'})
+        for managed_role, strategy in ((role, 'direct'), (joint_role, 'joint')):
+            version = self._version(managed_role)
+            version.write({
+                'company_scope_mode': 'role_company',
+                'operation_strategy_scope': strategy,
+                'capability_group_line_ids': [(5, 0, 0), (0, 0, {'group_xmlid': manager})],
+            })
+            version.action_publish()
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+        joint_assignment = self._assignment(joint_role, user)
+        joint_assignment.action_activate()
+        self.assertEqual(assignment.state, 'active')
+
+        model = self.env['sc.general.contract']
+        contracts = model.create([{
+            'contract_name': 'Company-level contract ' + company.name,
+            'company_id': company.id,
+            'partner_id': company.partner_id.id,
+            'contract_direction': 'neutral',
+            'amount_total': 100,
+        } for company in self.company | self.other])
+        caller = model.with_user(user).with_context(allowed_company_ids=(self.company | self.other).ids)
+        domain = [('id', 'in', contracts.ids)]
+        self.assertFalse(caller.search(domain))
+        before = user._sc_business_role_effective_scope()
+        self.assertEqual(before['company_operation_strategies'], {str(self.company.id): ['direct', 'joint']})
+        expected = [
+            [model._name, mode, self.company.id, 'company_without_project']
+            for mode in ('create', 'read', 'unlink', 'write')
+        ]
+
+        for strategy, key, opposite in (
+            ('all', 'model_operation_scopes_added', 'model_operation_scopes_removed'),
+            ('direct', 'model_operation_scopes_removed', 'model_operation_scopes_added'),
+        ):
+            role.action_new_version()
+            version = role.draft_version_id
+            version.write({'operation_strategy_scope': strategy})
+            action = role.action_review_draft()
+            change = self.Roles.env[action['res_model']].browse(action['res_id'])
+            if strategy == 'all':
+                with self.assertRaisesRegex(AccessError, '角色调整会使本人获得新增权限或数据范围'):
+                    change.with_user(user).action_preview()
+            change.action_preview()
+            row = change.sudo().preview_snapshot['users'][0]
+            self.assertEqual(row['data_scope_delta'][key], expected)
+            self.assertFalse(row['data_scope_delta'][opposite])
+            self.assertEqual(row['before_data_scope']['company_operation_strategies'],
+                             row['after_data_scope']['company_operation_strategies'])
+            self.assertIn('无项目的公司级记录', change.impact_text)
+            change.action_execute()
+            self.assertEqual(change.state, 'done', change.result_text)
+            self.assertEqual(assignment.version_id, version)
+            self.assertEqual(user._sc_business_role_effective_scope(),
+                             change.sudo().execution_snapshot['users'][0]['after_data_scope'])
+            self.assertIn('其中 1 人的数据范围发生变化', change.result_text)
+            self.assertEqual(caller.search(domain).ids, contracts[:1].ids if strategy == 'all' else [])
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
         self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(
