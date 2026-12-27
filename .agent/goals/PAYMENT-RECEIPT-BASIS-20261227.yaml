@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: PAYMENT-RECEIPT-BASIS-20261227
+  status: active
+  title: Show payment and receipt basis on released lists
+  formal_product_layer: P1 construction industry standard product
+  objective: Expose existing payment basis and receipt application declarations on the native list and search surfaces.
+  exclusions:
+    - PAY-02 full detail search, summary semantics, calculation, approval and authorization
+    - Platform contract and frontend runtime changes, deployment and practice tenant writes

@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
+import json
+
 from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 
 
 @tagged("post_install", "-at_install", "admin_vis_p3_project_record_rule_orm")
@@ -148,6 +154,39 @@ class TestUmP2ReceiptRelationAggregationOrm(TransactionCase):
         )
         self.assertEqual(receipt.contract_id, self.visible_contract)
         self.assertEqual(receipt.partner_id, self.partners[0])
+
+    def test_formal_receipt_list_finds_and_opens_its_receive_application(self):
+        self.visible_request.name = "RX-TRACE-00031"
+        env = self.caller_env
+        self.assertFalse(env.su)
+        receipt = env["sc.receipt.income"].create(self._receipt_values(payment_request_id=self.visible_request.id))
+        action = self.env.ref("smart_construction_core.menu_sc_receipt_income").action.read()[0]
+        page, _versions = PageAssembler(env, env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": action["res_model"], "view_types": ["tree"], "action_id": action["id"], "context": safe_eval(action["context"])},
+            action=action,
+        )
+        fields = ["name", "payment_request_id"]
+        labels = {row["name"]: row["label"] for row in page["views"]["tree"]["columns_schema"] if row["name"] in fields}
+        self.assertEqual(labels["payment_request_id"], "收款申请")
+        application = next(row for row in page["search"]["fields"] if row["name"] == "payment_request_id")
+        self.assertEqual(application["operator"], "ilike")
+        self.assertEqual([row["field"] for row in page["search"]["group_by"] if row.get("default")], ["project_id"])
+
+        api = ApiDataHandler(env)
+        result, _meta = api.handle(params={
+            "op": "list", "model": action["res_model"], "fields": fields,
+            "domain": page["domain"], "search_term": self.visible_request.name,
+        })
+        self.assertEqual([row["id"] for row in result["records"]], receipt.ids)
+        detail, _meta = api.handle(params={
+            "op": "read", "model": action["res_model"], "ids": receipt.ids, "fields": fields,
+        })
+        self.assertEqual(detail["records"][0]["payment_request_id"][0], self.visible_request.id)
+        print("PAYMENT_BASIS_BROWSER_FIXTURE=" + json.dumps({
+            "model": action["res_model"], "labels": labels, "recordId": receipt.id,
+            "fields": env[action["res_model"]].fields_get(fields, attributes=["type", "relation"]),
+            "lookups": [{"term": self.visible_request.name, "records": result["records"]}],
+        }, ensure_ascii=False))
 
     def test_contract_is_secondary_and_derives_counterparty(self):
         receipt = self.caller_env["sc.receipt.income"].create(

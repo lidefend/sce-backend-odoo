@@ -14,6 +14,7 @@
                     <field name="contract_id"/>
                     <field name="income_category"/>
                     <field name="receipt_type"/>
+                    <field name="payment_request_id" operator="ilike"/>
                     <filter string="收款收入" name="source_kind_receipt_income" domain="[('source_kind', '=', 'receipt_income')]"/>
                     <filter string="残余收款" name="source_kind_residual_receipt" domain="[('source_kind', '=', 'residual_receipt')]"/>
                     <filter string="已确认" name="state_confirmed" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
@@ -68,6 +69,7 @@
                     <field name="creator_name" optional="show"/>
                     <field name="created_time" optional="show"/>
                     <field name="state"/>
+                    <field name="payment_request_id"/>
                 </tree>
             </field>
         </record>
