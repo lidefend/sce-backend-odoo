@@ -137,7 +137,10 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     setIfDiff(options.searchTerm, routeSearchTerm);
     if (routeOrder || !preserveDefaults) setIfDiff(options.sortValue, routeOrder);
     setIfDiff(options.filterValue, options.resolveRoutePresetActiveFilterValue(routeActiveFilter));
-    setIfDiff(options.activeContractFilterKey, presetFilter);
+    const filterCleared = options.routeQueryMap.value.analysis_filters_cleared === '1';
+    if (presetFilter || !preserveDefaults || filterCleared) {
+      setIfDiff(options.activeContractFilterKey, filterCleared ? '' : presetFilter);
+    }
     const savedFilterCleared = options.routeQueryMap.value.saved_filter_cleared === '1';
     if (savedFilter && !savedFilterCleared) {
       setIfDiff(options.activeSavedFilterKey, options.resolveRoutePresetSavedFilterValue(savedFilter));
@@ -145,7 +148,8 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
       setIfDiff(options.activeSavedFilterKey, '');
     }
     const groupWindowState = options.resolveRoutePresetGroupWindowState({
-      groupBy,
+      groupBy: /^(true|1)$/.test(String(options.routeQueryMap.value.group_by_cleared))
+        ? '' : groupBy || (preserveDefaults ? options.activeGroupByField.value : ''),
       groupOffsetRaw,
       groupFingerprintRaw,
       groupWindowIdRaw,

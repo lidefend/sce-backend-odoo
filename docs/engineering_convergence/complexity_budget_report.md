@@ -23,11 +23,11 @@ Generated from repository source files. This report is informational during the 
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5048 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4892 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4918 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4378 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4084 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 4085 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3978 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3850 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
@@ -234,6 +234,7 @@ Generated from repository source files. This report is informational during the 
 | 980 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
+| 971 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
@@ -241,7 +242,6 @@ Generated from repository source files. This report is informational during the 
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 941 | Python source | `scripts/release/test_production_release_contract.py` |
-| 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 927 | Python source | `addons/smart_core/models/platform_database_registry.py` |
@@ -333,11 +333,11 @@ Generated from repository source files. This report is informational during the 
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5048 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4892 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4918 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4378 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4084 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 4085 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3978 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3850 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |

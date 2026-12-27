@@ -133,6 +133,27 @@ function verifyGroupedListControls(runtime) {
   assert.equal(resolveRouteSelectionState(savedFilterInput).activeSavedFilterKey, 'mine');
   assert.equal(resolveRouteSelectionState({ ...savedFilterInput, routeSavedFilterClearedRaw: '1', routeSavedFilterRaw: 'mine' }).activeSavedFilterKey, '');
 
+  const nativeDefaults = {
+    useNativeDefaults: true,
+    savedFilterChips: [],
+    contractFiltersRaw: [{ key: 'open', default: true }, { key: 'late' }],
+    groupByChips: [{ field: 'state', isDefault: true }, { field: 'project_id', isDefault: true }],
+  };
+  assert.deepEqual({ ...resolveRouteSelectionState(nativeDefaults) }, {
+    activeContractFilterKey: 'open', activeSavedFilterKey: '', activeGroupByField: 'state',
+  }, 'the first list load uses the named filter and highest-priority grouping');
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, routeFilterRaw: 'late', routeGroupByRaw: 'project_id' }),
+  }, { activeContractFilterKey: 'late', activeSavedFilterKey: '', activeGroupByField: 'project_id' });
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, routeFilterClearedRaw: '1', routeGroupClearedRaw: '1' }),
+  }, { activeContractFilterKey: '', activeSavedFilterKey: '', activeGroupByField: '' },
+  'cleared controls suppress defaults on reload');
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, ...savedFilterInput }),
+  }, { activeContractFilterKey: '', activeSavedFilterKey: 'mine', activeGroupByField: '' },
+  'a default favorite owns the saved selection');
+
   const key = { value: 'old-group' };
   const domain = { value: [['name', '=', 'Old']] };
   let commit;

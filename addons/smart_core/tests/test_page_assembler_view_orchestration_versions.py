@@ -76,6 +76,37 @@ class PageAssemblerViewOrchestrationVersionTests(unittest.TestCase):
         self.PageAssembler = _load_page_assembler()
         self.assembler = self.PageAssembler.__new__(self.PageAssembler)
 
+    def test_native_action_defaults_apply_ranked_groups_and_named_filter(self):
+        data = {"search": {
+            "group_by": [
+                {"key": "group_project", "field": "project_id"},
+                {"key": "group_state", "field": "state"},
+                {"key": "group_period", "field": "date:month"},
+            ],
+            "filters": [{"key": "active_only", "domain": [["active", "=", True]]}],
+        }}
+        self.assembler._apply_action_search_defaults(data, {
+            "search_default_group_project": 2,
+            "search_default_group_state": 1,
+            "search_default_active_only": 1,
+        })
+        self.assertEqual(
+            [(row["field"], row["default"]) for row in data["search"]["group_by"]],
+            [("state", True), ("project_id", True), ("date:month", False)],
+        )
+        self.assertTrue(data["search"]["filters"][0]["default"])
+
+    def test_native_action_defaults_do_not_apply_a_partial_filter_set(self):
+        data = {"search": {
+            "filters": [{"key": "active_only", "domain": [["active", "=", True]]}],
+            "fields": [{"name": "partner_id"}],
+        }}
+        self.assembler._apply_action_search_defaults(data, {
+            "search_default_active_only": 1,
+            "search_default_partner_id": 7,
+        })
+        self.assertNotIn("default", data["search"]["filters"][0])
+
     def test_create_sentinel_does_not_fetch_a_persisted_record(self):
         from unittest.mock import Mock
         for record_id in ("new", "NEW", " new ", None):

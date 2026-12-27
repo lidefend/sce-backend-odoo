@@ -128,7 +128,8 @@ export function useActionViewFilterComputedRuntime(options: UseActionViewFilterC
       resolveContractV2SurfacePolicies(options.actionContract.value),
       'filters_max',
     );
-    return rows
+    return [...rows]
+      .sort((left, right) => Number(right?.default === true) - Number(left?.default === true))
       .map((row) => {
         const key = String(row?.key || '').trim();
         const label = String(row?.label || '').trim();

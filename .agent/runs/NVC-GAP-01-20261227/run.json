@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fbf7c201f3d9fe694fad84142b30d44b31cf530b",
+  "scope": [
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py",
+    "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewRoutePresetRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewContractLoadRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/verify/action_view_route_runtime_smoke.js",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    ".agent/active-runs.json",
+    ".agent/goals/NVC-GAP-01-20261227.yaml",
+    ".agent/runs/NVC-GAP-01-20261227/run.json",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Native Action XML, production projection and actual TypeScript default selection and request composition. No tenant access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.unified_page_contract.v2.assembler verify.action_view_runtime_smoke.behavior",
+      "reason": "The affected P0 projection, list route, explicit controls, cache identity and request paths."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact-head integration validates shared producer and consumer changes."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.action_view_runtime_smoke.behavior",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py",
+        "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewRoutePresetRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewContractLoadRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "scripts/verify/action_view_route_runtime_smoke.js",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify exact-head CI and submit the supported ordinary-list default consumption for independent review.",
+  "id": "NVC-GAP-01-20261227",
+  "branch": "fix/nvc-gap-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NVC-GAP-01-20261227.yaml",
+  "record": ".agent/runs/NVC-GAP-01-20261227/run.json",
+  "native_reuse": {
+    "candidate_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "decision": "Consume the existing Odoo Action context through the native search view, assembled search contract, list load preflight and existing route clear controls.",
+    "upstream": "Native Action search_default_* and the accessible native Search filter/group declarations own the input. Odoo record rules and existing grouped request path continue to constrain rows.",
+    "gap": "The list assembler retained only one context match in iteration order and frontend preflight ignored declared defaults on the ordinary list path.",
+    "extension": "Mark and rank matched default groups, publish a single unambiguous named domain filter, and consume both through existing route and selection state. No new configuration model. Nested grouping and combinations are deferred.",
+    "verification": "Assembler regressions, actual route/preflight and list request with the formal general contract Action, explicit overrides, cleared defaults, saved search precedence and exact remote CI."
+  },
+  "acceptance": {
+    "baseline": ".runtime/nvc-gap-01/baseline-receipt.json",
+    "readback": ".runtime/nvc-gap-01/after-receipt.json",
+    "boundary": "The ordinary grouped list executes its existing first level. The contract retains remaining ranked groups. Field-value and multi-filter defaults are outside this change."
+  }
+}
