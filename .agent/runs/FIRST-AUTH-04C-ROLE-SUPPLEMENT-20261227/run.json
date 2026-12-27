@@ -64,7 +64,7 @@
   "blockers": [],
   "next_exact_step": "Verify the isolated installed authorization lifecycle and open a Draft PR for independent review.",
   "native_reuse": {
-    "candidate_digest": "79cc0118cfeac40868190cb01400ea168a8ef78dbedbadef91954a329df6f778",
+    "candidate_digest": "5776387e17b90205d010d4450c303ece17da323a5c6945ecaf01191158072c89",
     "decision": "Reuse the existing role change, approval, grant and native source projection. Keep context-independent eligibility checks in the role model.",
     "upstream": "sc.business.role.change, sc.user.role.assignment, tier.validation, platform instance registry and signed import executor",
     "gap": "The reconciled practice instance has no independent enterprise config administrator. The existing signed opening can bind only the initial business_config_admin and cannot consume an existing executive draft.",
