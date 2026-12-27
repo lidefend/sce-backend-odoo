@@ -263,6 +263,12 @@ class TestPaymentSettlementComponentProfile(TransactionCase):
                     case["navigation_fields"],
                 )
                 self.assertGreater(len(config["sheet"]["columns"]), 5)
+                if case["model"] == "sc.settlement.order":
+                    self.assertIn("source_contract_no", config["sheet"]["fields"])
+                    self.assertEqual(
+                        [column["label"] for column in config["sheet"]["columns"] if column["field"] == "source_contract_no"],
+                        ["来源合同编号"],
+                    )
                 self.assertGreaterEqual(len(config["detail"]["tabs"]), 3)
 
     def test_readers_receive_same_registered_semantic(self):

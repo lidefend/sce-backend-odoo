@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "id": "SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227",
+  "branch": "fix/settlement-source-contract-search",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227.yaml",
+  "record": ".agent/runs/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227/run.json",
+  "baseline_sha": "3584bef2a0bc4012e6c1ffa725ad834cbaf26193",
+  "scope": [
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/tests/test_payment_settlement_component_profile.py",
+    "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227.yaml",
+    ".agent/runs/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "isolated_local",
+    "authority": "Existing local.test profile for installed ORM and Chromium for genuine worksheet components with simulated intent responses."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.hierarchical_worksheet.unit",
+      "reason": "Native worksheet projection, record identity and asynchronous search."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Native views and tests require the protected integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment or formal release requested."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/tests/test_payment_settlement_component_profile.py",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "acceptance": {
+    "baseline": "The compiled action inputs from baseline lack the source contract number on both lists and the shared search view.",
+    "layer_target": "P1 settlement native XML; reuse the stored source contract number and existing search and worksheet behavior.",
+    "install_selectors": [
+      "/smart_construction_core:TestPaymentSettlementComponentProfile",
+      "/smart_construction_core:TestDailyContractSettlement"
+    ],
+    "browser": "Income and expense worksheet selection, source number search across background pagination and fixed Action domain."
+  },
+  "next_exact_step": "Complete installed and Chromium regression, then submit a Draft candidate for independent review."
+}
