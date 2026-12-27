@@ -24,6 +24,29 @@ class MailNotificationProduct(models.Model):
         readonly=True,
     )
 
+    def _sc_notifications_with_hidden_payment_titles(self):
+        messages = self.mapped("mail_message_id").sudo(False)
+        hidden = set(messages._sc_payment_titles_hidden().ids)
+        return self.filtered(lambda notification: notification.mail_message_id.id in hidden)
+
+    def _read_format(self, fnames, load="_classic_read"):
+        result = super()._read_format(fnames, load=load)
+        titles = {"sc_subject", "sc_record_name"}.intersection(fnames)
+        if titles:
+            hidden = set(self._sc_notifications_with_hidden_payment_titles().ids)
+            for row in result:
+                if row["id"] in hidden:
+                    for name in titles:
+                        if row[name]:
+                            row[name] = _("付款申请")
+        return result
+
+    def _export_rows(self, fields, *, _is_toplevel_call=True):
+        if (any(path and path[0] in {"sc_subject", "sc_record_name"} for path in fields)
+                and self._sc_notifications_with_hidden_payment_titles()):
+            raise AccessError(_("当前权限不允许导出包含受限付款消息标题的通知。"))
+        return super()._export_rows(fields, _is_toplevel_call=_is_toplevel_call)
+
     @api.depends("res_partner_id")
     @api.depends_context("uid")
     def _compute_sc_is_current_recipient(self):
@@ -67,9 +90,10 @@ class MailNotificationProduct(models.Model):
         if not target:
             raise AccessError(_("当前企业没有可以打开该关联单据的发布场景。"))
         self.action_sc_mark_read()
+        title = self._read_format(["sc_record_name", "sc_subject"])[0]
         return {
             "type": "ir.actions.act_window",
-            "name": self.sc_record_name or self.sc_subject or _("关联单据"),
+            "name": title["sc_record_name"] or title["sc_subject"] or _("关联单据"),
             "res_model": model_name,
             "res_id": record.id,
             "view_mode": "form",
