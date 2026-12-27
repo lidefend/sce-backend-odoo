@@ -85,13 +85,13 @@ Generated from repository source files. This report is informational during the 
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1817 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
+| 1775 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1757 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1752 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1743 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1734 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1731 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
@@ -395,13 +395,13 @@ Generated from repository source files. This report is informational during the 
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1817 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
+| 1775 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1757 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1752 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1750 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1743 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 
 ## Interpretation
 

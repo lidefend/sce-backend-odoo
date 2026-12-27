@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: CONTRACT-WORKSHEET-REFERENCE-20261227
+  status: active
+  title: Find income and expense contracts by platform contract number
+  formal_product_layer: P1 construction industry standard product
+  objective: Include the platform contract number from the native list in the existing worksheet read and search surface.
+  exclusions:
+    - Contract models, permissions, financial calculations and approval changes
+    - Deployment and practice tenant writes

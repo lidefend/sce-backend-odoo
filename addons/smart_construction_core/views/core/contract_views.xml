@@ -47,6 +47,7 @@
         <field name="arch" type="xml">
             <tree string="收入合同" js_class="smart_hierarchical_worksheet">
                 <field name="subject" string="合同标题" />
+                <field name="name" string="平台合同编号" />
                 <field name="document_status" string="单据状态" />
                 <field name="date_contract" string="合同订立日期" />
                 <field name="archived" string="原件是否归档" />
@@ -80,6 +81,7 @@
                 <field name="partner_id" string="供应商/分包方" />
                 <field name="project_id" />
                 <field name="subject" />
+                <field name="name" string="平台合同编号" />
                 <field name="expense_contract_category_id" />
                 <field name="visible_contract_amount" sum="支出合同金额合计" />
                 <field name="settlement_amount" sum="结算金额合计" />

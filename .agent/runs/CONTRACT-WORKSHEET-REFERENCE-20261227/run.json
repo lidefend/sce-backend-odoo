@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "id": "CONTRACT-WORKSHEET-REFERENCE-20261227",
+  "branch": "fix/contract-worksheet-reference",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-WORKSHEET-REFERENCE-20261227.yaml",
+  "record": ".agent/runs/CONTRACT-WORKSHEET-REFERENCE-20261227/run.json",
+  "baseline_sha": "1eadbf8aa0711268f3d2ef4ad768fd1d0ab3955e",
+  "scope": [
+    "addons/smart_construction_core/views/core/contract_views.xml",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-WORKSHEET-REFERENCE-20261227.yaml",
+    ".agent/runs/CONTRACT-WORKSHEET-REFERENCE-20261227/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Formal Action and native tree projection with a synthetic browser intent response boundary."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.native_advisory.unit verify.frontend.hierarchical_worksheet.unit",
+      "reason": "Known source omission affects native contract number projection and worksheet search."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Native view changes must clear installed and frontend integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No release or deployment requested for the implementation PR."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.native_advisory.unit",
+      "inputs": [
+        "addons/smart_construction_core/views/core/contract_views.xml",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "acceptance": {
+    "baseline": "Formal income Action probe fails because its selected native tree omits name.",
+    "browser_scope": "Six published worksheet profiles in Chromium using simulated intent responses; income and expense test the newly requested field, fixed direction domain, and opening the right record.",
+    "layer_target": "P1 standard income and expense native list XML; reuses the current generic worksheet without altering its runtime."
+  },
+  "next_exact_step": "Verify native views and Chromium, then open the exact candidate as Draft."
+}
