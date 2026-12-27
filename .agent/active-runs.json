@@ -304,6 +304,7 @@
     "fix/main-scheduled-ci-recovery-20261122": ".agent/runs/MAIN-SCHEDULED-CI-20261122/run.json",
     "fix/main-scheduled-frontend-ci-20261212": ".agent/runs/MAIN-SCHEDULED-FRONTEND-CI-20261212/run.json",
     "fix/mainline-performance-02-scene-facts-r2-20261122": ".agent/runs/MAINLINE-PERFORMANCE-02-R1/run.json",
+    "feature/role-composition-02-20261227": ".agent/runs/ROLE-COMPOSITION-02-20261227/run.json",
     "fix/managed-operator-visibility-20261227": ".agent/runs/MANAGED-OPERATOR-VISIBILITY-20261227/run.json",
     "fix/menu-cache-invalidation-closeout-20261017": ".agent/runs/MENU-CACHE-INVALIDATION-CLOSEOUT-20261017/run.json",
     "fix/menu-config-recovery-authority-20261128": ".agent/runs/MENU-CONFIG-RECOVERY-AUTHORITY-20261128/run.json",

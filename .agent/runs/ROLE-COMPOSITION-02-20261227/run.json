@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "id": "ROLE-COMPOSITION-02-20261227",
+  "branch": "feature/role-composition-02-20261227",
+  "baseline_sha": "82f076d2706891ddfd09ffd526d541194447c7cf",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-COMPOSITION-02-20261227.yaml",
+  "record": ".agent/runs/ROLE-COMPOSITION-02-20261227/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-COMPOSITION-02-20261227.yaml",
+    ".agent/runs/ROLE-COMPOSITION-02-20261227/run.json",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/role_scope.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Dedicated disposable Odoo and PostgreSQL profile sc-role-composition-02."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Installed product fact reconciliation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Exact Draft PR checks",
+      "reason": "Shared enterprise data authorization."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Separate mainline release",
+      "reason": "No deployment requested."
+    }
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/role_scope.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml"
+      ]
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "793276ea4873e968ffb3d41763818c13ea50f4df5515bbeb2b94b41e72df2c91",
+    "decision": "Extend native ir.rule, intersecting existing domains with the frozen role ACL and scoped assignment.",
+    "upstream": "Odoo ACL operation permissions, native global and group rules, platform company/data-purpose restrictions and existing published role snapshots.",
+    "gap": "A configuration role can broaden operational scope and native ACL unions can join unrelated role operations and company grants.",
+    "extension": "Use company and strategy pairs from the same role ACL for the quartet, and use those pairs in previews and execution reconciliation.",
+    "verification": "Disposable Odoo read/write/mode checks with non-sudo users, and the installed product-fact reconciliation method."
+  },
+  "blockers": [],
+  "next_exact_step": "Verify role composition, linked records, scope anchors and authorization previews in the isolated product database."
+}

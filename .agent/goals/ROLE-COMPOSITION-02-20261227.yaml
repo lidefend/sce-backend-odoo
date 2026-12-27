@@ -1,0 +1,12 @@
+schema_version: 1
+goal:
+  id: ROLE-COMPOSITION-02-20261227
+  status: active
+  title: Enforce company and strategy scope for each authorized business operation
+  formal_product_layer: P1 standard construction product
+  upstream: Odoo native ACL and record rules, platform data space and enterprise role versions
+  objective: Separate configuration scope and enforce operating role scope on projects, contracts, cost ledger entries and payments.
+  exclusions:
+    - Self-grant policy changes and historical role-supplement workflow changes
+    - Practice tenant changes and deployment
+    - Additional business models beyond read-only coverage inventory

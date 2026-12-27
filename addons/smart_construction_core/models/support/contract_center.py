@@ -5,6 +5,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 
+from .role_scope import check_role_scope_after_write
 from . import operating_metrics as opm
 from .state_machine import ScStateMachine
 from .state_guard import raise_guard
@@ -997,6 +998,7 @@ class ConstructionContract(models.Model):
             record.expense_contract_category_id = record.expense_contract_category_auto_id.id
         return records
 
+    @check_role_scope_after_write("company_id", "project_id", "original_contract_id")
     def write(self, vals):
         vals = dict(vals or {})
         if "state" in vals and not self.env.context.get("allow_transition"):

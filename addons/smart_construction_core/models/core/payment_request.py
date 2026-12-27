@@ -7,6 +7,7 @@ from odoo import _, SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, ValidationError, UserError
 from odoo.tools.float_utils import float_compare
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support import operating_metrics as opm
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
@@ -2096,6 +2097,7 @@ class PaymentRequest(models.Model):
     def _sc_attachment_parent_write_allowed(self, fields):
         return not self._business_fact_fields.intersection(fields) or self._payment_business_facts_editable()
 
+    @check_role_scope_after_write("company_id", "project_id")
     def write(self, vals):
         self._assert_rental_attribution_unchanged(vals)
         self._assert_subcontract_attribution_unchanged(vals)

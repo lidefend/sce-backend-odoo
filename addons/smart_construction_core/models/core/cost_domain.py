@@ -12,6 +12,7 @@ from psycopg2.extras import execute_values
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
 
 
@@ -1267,6 +1268,7 @@ class ProjectCostLedger(models.Model):
             )
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id")
     def write(self, vals):
         install_legacy = self.env.su and self.env.context.get("install_mode")
         service_call = self._is_generated_service_call()
