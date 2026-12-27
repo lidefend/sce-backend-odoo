@@ -13,7 +13,8 @@
     "addons/smart_construction_core/models/support/runtime_user_management.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/security/tenant_payload_operator.py"
   ],
   "environment": {
     "kind": "offline",
@@ -42,18 +43,19 @@
       "target": "verify.product.fact_closure.orm",
       "inputs": [
         "addons/smart_construction_core/models/support/runtime_user_management.py",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/security/tenant_payload_operator.py"
       ]
     }
   },
   "native_reuse": {
-    "candidate_digest": "14f32c142fbcbf2f3e037251eb4f10541ed884748fbcdc35275544ae2f991612",
+    "candidate_digest": "33b1fcf074decd61a5da23becb69a3b6b8280913f37f1d9ba09e714461cd5ab3",
     "decision": "Reuse the installed native action domains and P1 company-user eligibility check.",
-    "upstream": "Odoo user groups and external IDs, managed authorization executor history and native company-user action domains.",
-    "gap": "A managed internal operator remains an internal user when its importer membership is withdrawn.",
-    "extension": "Exclude governed service identities in the existing company-user eligibility method. All existing action domains and target guards use that method.",
+    "upstream": "Existing P0 managed payload operator provisioning, Odoo model-data provenance and enterprise user-management action domains.",
+    "gap": "The caller's valid external ID can have any name allowed by policy and a temporary group does not identify a revoked service account.",
+    "extension": "Existing governed provisioning marks the validated service identity in native model data under the provisioning module identity. The shared company-user eligibility method consumes that provenance and retains verified managed history for pre-existing role operators.",
     "verification": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
   },
   "blockers": [],
-  "next_exact_step": "Run the sole installed product-fact closure on the clean exact candidate."
+  "next_exact_step": "Verify arbitrary declared XML IDs and explicitly withdrawn importer membership through real provisioning and the installed enterprise action domains."
 }

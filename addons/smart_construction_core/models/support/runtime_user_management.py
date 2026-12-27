@@ -8,6 +8,7 @@ from odoo.exceptions import ValidationError
 from odoo.models import fix_import_export_id_paths
 from odoo.tools import email_normalize, file_open
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
+from odoo.addons.smart_core.security import tenant_payload_operator
 
 from .business_role import MANAGED_GRANT_SOURCES
 
@@ -299,11 +300,11 @@ class ResUsers(models.Model):
         # withdrawal of the operator's temporary importer group.
         identities = self.env["ir.model.data"].sudo().search([
             ("model", "=", "res.users"),
-            ("module", "=", "smart_core"),
-            ("name", "=like", r"svc\_tenant\_payload\_operator\_%"),
+            ("module", "=", tenant_payload_operator.__name__),
             ("noupdate", "=", True),
             ("res_id", "in", sorted(user_ids)),
         ])
+        # Existing managed batches identify operators provisioned before the platform recorded its marker.
         managed_changes = self.env["sc.business.role.change"].sudo().search([
             ("authority_source", "in", MANAGED_GRANT_SOURCES),
             ("first_authorization_executor_id", "in", sorted(user_ids)),
