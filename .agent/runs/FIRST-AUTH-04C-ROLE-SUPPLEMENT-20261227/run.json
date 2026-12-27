@@ -22,7 +22,7 @@
     ".agent/active-runs.json"
   ],
   "environment": {
-    "kind": "isolated",
+    "kind": "offline",
     "authority": "Disposable local synthetic installed ORM. Practice is read-only during candidate delivery."
   },
   "verification_responsibility": {
