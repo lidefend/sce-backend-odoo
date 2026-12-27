@@ -5,6 +5,7 @@
     ".agent/active-runs.json",
     ".agent/goals/ROLE-COMPOSITION-04A-20261227.yaml",
     ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/acceptance.json",
+    ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/native-create-compatibility.json",
     ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/r1-settlement.json",
     ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json",
     "addons/smart_construction_core/models/core/invoice_registration.py",
@@ -77,7 +78,7 @@
     "upstream": "Native Odoo ACL, Record Rule and field groups, P1 published role snapshots, and the shared #1380 scope and amount projection.",
     "gap": "Five installed finance and settlement surfaces allowed records outside their granting role, including payment detail when its parent is inaccessible.",
     "extension": "Declare the existing project and company anchors, require the payment detail parent within the same role, and attach existing operation and funding field groups. Check native read rules for identifier-only exports. Apply the same parent scope to settlement lines and linked adjustments. Keep standalone adjustments on their own project. Require both categories in one grant for remaining amounts and project compliance/advisory results without raw amounts.",
-    "verification": "Five non-sudo installed positive and negative surfaces, plus no parent ACL, counts and aggregation, identifier-only and standard exports, company switch, and revocation. R1 demonstrates installed settlement forms for operating, funding, combined, basic and split roles, hidden child records, relationship changes, compatibility guidance, real submit and unchanged validation failures."
+    "verification": "Five non-sudo installed positive and negative surfaces, plus no parent ACL, counts and aggregation, identifier-only and standard exports, company switch, and revocation. R1 demonstrates installed settlement forms for operating, funding, combined, basic and split roles, hidden child records, relationship changes, compatibility guidance, real submit and unchanged validation failures. Native-only finance creation is verified for a single record and a mixed amount batch."
   },
   "acceptance": {
     "baseline": "7705c7d5b3f4a214b9807b2ffae1d92af480e771",
@@ -94,5 +95,9 @@
     "sha256": "1c37d874065a6930a6ee68b6205bbe606b9efd41a6570d02eaa6200d5ecb91dd",
     "baseline_head": "3d43459a736d20acf7b9415b05baaa95e4789d38",
     "settlement_approval_fixture": "Explicitly assigned an active reviewer to the test policy in the isolated database. Two settlement lifecycle methods passed."
+  },
+  "native_create_compatibility": {
+    "artifact": ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/native-create-compatibility.json",
+    "sha256": "31c99db07ef76ea9bc9d36dc29cd2b3430ebd98463f9a35be781d620a0baa662"
   }
 }

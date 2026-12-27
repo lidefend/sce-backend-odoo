@@ -181,7 +181,8 @@ class ScopedRoleFields(models.AbstractModel):
     @api.model_create_multi
     def create(self, vals_list):
         groups_by_values = [self._sc_amount_field_groups(vals) for vals in vals_list]
-        policy = self._sc_amount_policy(any(groups_by_values), "create")
+        requirements = {groups for field_groups in groups_by_values for groups in field_groups}
+        policy = self._sc_amount_policy(requirements, "create")
         if policy is None:
             return super().create(vals_list)
         with self.env.cr.savepoint():

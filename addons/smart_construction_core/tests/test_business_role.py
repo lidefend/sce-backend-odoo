@@ -2419,6 +2419,32 @@ class TestBusinessRole(BusinessTransactionCase):
             operating.ids,
         )
 
+    def test_native_finance_account_creates_single_and_mixed_amount_batch(self):
+        user = self._subject('native_finance_scope_creation')
+        user.write({'groups_id': [
+            (4, self.env.ref('smart_construction_core.group_sc_cap_finance_manager').id),
+            (4, self.env.ref('smart_construction_core.group_sc_cap_project_funding_read').id),
+        ]})
+        self.assertFalse(user._sc_has_enforced_role_scope())
+        fixture = self.env(context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        project = fixture['project.project'].create({
+            'name': 'Native finance amount creation',
+            'company_id': self.company.id,
+        })
+        project.message_subscribe(partner_ids=user.partner_id.ids)
+        partner = fixture['res.partner'].create({'name': 'Native finance counterparty'})
+        executions = fixture['sc.payment.execution'].with_user(user)
+        self.assertFalse(executions.env.su)
+        self.assertTrue(executions.check_access_rights('create', raise_exception=False))
+        base = {'project_id': project.id, 'partner_id': partner.id, 'source_kind': 'actual_outflow'}
+        single = executions.create({**base, 'name': 'Native single amount', 'paid_amount': 37.0})
+        mixed = executions.create([
+            {**base, 'name': 'Native batch with amount', 'paid_amount': 83.0},
+            {**base, 'name': 'Native batch without amount'},
+        ])
+        self.assertEqual(single.paid_amount, 37.0)
+        self.assertEqual(mixed.mapped('paid_amount'), [83.0, 0.0])
+
     def test_finance_detail_obeys_payment_request_scope(self):
         from ..models.support import business_role
 
