@@ -28,7 +28,7 @@
       "onMissing": "stop",
       "stopSymbol": "ContractGapError",
       "regressionGuard": "verify.frontend.scene_contract.consumption.guard",
-      "behaviourTest": "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts"
+      "behaviourTest": "frontend/apps/web/scripts/hierarchical_worksheet_load_stage.test.ts"
     },
     {
       "surface": "ActionView/ListPage 每页条数面",
@@ -759,7 +759,7 @@
       "resolution": "装配层通过受管通道发布 sheet.page_size（profile.page_size → context.hierarchy_page_size → native tree.page_size → 平台缺省 50，并夹取 1..20000，由声明层负责边界）；前端只消费声明值，缺失或非法即停机并报契约缺陷。",
       "closureEvidence": [
         "addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py",
-        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts"
+        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage.test.ts"
       ]
     },
     {
@@ -810,7 +810,7 @@
         "frontend/apps/web/src/app/action_runtime/hierarchicalWorksheetDataSource.ts",
         "frontend/apps/web/src/app/runtime/actionViewLoadResultRuntime.ts",
         "frontend/apps/web/src/pages/ListPage.vue",
-        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts"
+        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage.test.ts"
       ]
     },
     {
