@@ -44,6 +44,12 @@ function loadRuntime(sourcePath = SOURCE) {
       if (name.endsWith('actionViewGroupWindowRuntime')) {
         return { serializeGroupPageOffsets: () => '' };
       }
+      if ([
+        './actionViewGroupRouteSyncRuntime', './actionViewLoadRequestRuntime', '../contract/contractGap',
+        '../app/activityPageRetention', '../app/activityRuntimeQuery',
+      ].includes(name)) {
+        return loadRuntime(path.resolve(path.dirname(sourcePath), `${name}.ts`));
+      }
       if (name.endsWith('contracts/v2/pageEntry')) {
         return {
           buildPageRouteTarget: (sceneKey, query = {}) => ({
@@ -128,10 +134,63 @@ function verifyGroupedListControls(runtime) {
   assert.equal(cleared.analysis_filters, undefined);
   const reopened = new URL(mergeActivityRuntimeRouteQuery('/p/list#board', cleared), 'https://test.invalid');
   assert.equal(reopened.searchParams.get('saved_filter_cleared'), '1');
+  assert.equal(reopened.searchParams.get('analysis_filters_cleared'), '1');
   assert.equal(reopened.hash, '#board');
   const savedFilterInput = { activeSavedFilterKey: 'mine', savedFilterChips: [{ key: 'mine', isDefault: true }] };
   assert.equal(resolveRouteSelectionState(savedFilterInput).activeSavedFilterKey, 'mine');
   assert.equal(resolveRouteSelectionState({ ...savedFilterInput, routeSavedFilterClearedRaw: '1', routeSavedFilterRaw: 'mine' }).activeSavedFilterKey, '');
+
+  const nativeDefaults = {
+    useNativeDefaults: true,
+    savedFilterChips: [],
+    contractFiltersRaw: [{ key: 'open', default: true }, { key: 'late' }],
+    groupByChips: [{ field: 'state', isDefault: true }, { field: 'project_id', isDefault: true }],
+  };
+  assert.deepEqual({ ...resolveRouteSelectionState(nativeDefaults) }, {
+    activeContractFilterKey: 'open', activeSavedFilterKey: '', activeGroupByField: 'state',
+  }, 'the first list load uses the named filter and highest-priority grouping');
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, routeFilterRaw: 'late', routeGroupByRaw: 'project_id' }),
+  }, { activeContractFilterKey: 'late', activeSavedFilterKey: '', activeGroupByField: 'project_id' });
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, routeFilterClearedRaw: '1', routeGroupClearedRaw: '1' }),
+  }, { activeContractFilterKey: '', activeSavedFilterKey: '', activeGroupByField: '' },
+  'cleared controls suppress defaults on reload');
+  const { buildDurableSessionSnapshot, decodeDurableSessionSnapshot } = loadRuntime(
+    path.join(ROOT, 'frontend/apps/web/src/stores/sessionPersistence.ts'),
+  );
+  const savedSnapshot = buildDurableSessionSnapshot({
+    activityPages: [{ key: 'list', kind: 'menu_action', route: '/p/list#board', runtime_query: cleared }],
+  });
+  const restoredPage = decodeDurableSessionSnapshot(JSON.stringify(savedSnapshot)).snapshot.activityPages[0];
+  const reloaded = new URL(mergeActivityRuntimeRouteQuery(restoredPage.route, restoredPage.runtime_query), reopened.origin);
+  const { resolveFilterDomain, mergeSceneDomain } = loadRuntime(modulePath('actionViewRequestRuntime.ts'));
+  const { resolveLoadListDomainState } = loadRuntime(modulePath('actionViewLoadRouteRequestRuntime.ts'));
+  const actionDomain = [['direction', '=', 'in']];
+  const filterChips = [{ key: 'open', domain: [['state', '=', 'posted']] }];
+  const domainInputs = {
+    metaDomainRaw: actionDomain,
+    sceneFiltersRaw: [],
+    mergeSceneDomainFn: mergeSceneDomain,
+    mergeActiveFilterDomainFn: (domain) => domain,
+  };
+  for (const route of [null, reopened, reloaded]) {
+    const selection = resolveRouteSelectionState({
+      ...nativeDefaults,
+      routeFilterClearedRaw: route?.searchParams.get('analysis_filters_cleared'),
+    });
+    assert.equal(selection.activeContractFilterKey, route ? '' : 'open', 'returning to or reloading an activity preserves the explicit clear');
+    const { activeDomain } = resolveLoadListDomainState({
+      ...domainInputs,
+      effectiveFilterDomain: resolveFilterDomain(filterChips, selection.activeContractFilterKey),
+    });
+    assertDeepEqual(activeDomain, route ? actionDomain : [['state', '=', 'posted'], ...actionDomain],
+      'the default narrows the fixed Action domain and clearing it preserves the fixed condition');
+  }
+  assert.deepEqual({
+    ...resolveRouteSelectionState({ ...nativeDefaults, ...savedFilterInput }),
+  }, { activeContractFilterKey: '', activeSavedFilterKey: 'mine', activeGroupByField: '' },
+  'a default favorite owns the saved selection');
 
   const key = { value: 'old-group' };
   const domain = { value: [['name', '=', 'Old']] };

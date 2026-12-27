@@ -31,6 +31,8 @@ export function resolvePreferredActionViewMode(options: {
 
 export function resolveRouteSelectionState(options: {
   routeFilterRaw: unknown;
+  routeFilterClearedRaw?: unknown;
+  useNativeDefaults?: boolean;
   routeSavedFilterRaw: unknown;
   routeSavedFilterClearedRaw?: unknown;
   routeGroupByRaw: unknown;
@@ -48,21 +50,13 @@ export function resolveRouteSelectionState(options: {
   activeGroupByField: string;
 } {
   const routeFilter = String(options.routeFilterRaw || '').trim();
+  const filterCleared = options.routeFilterClearedRaw === '1';
   const routeSavedFilter = String(options.routeSavedFilterRaw || '').trim();
   const savedFilterCleared = options.routeSavedFilterClearedRaw === '1';
   const routeGroupBy = String(options.routeGroupByRaw || '').trim();
-
-  let activeContractFilterKey = String(options.activeContractFilterKey || '').trim();
-  if (!activeContractFilterKey && routeFilter) {
-    activeContractFilterKey = routeFilter;
-  }
-  if (activeContractFilterKey) {
-    const hasFilter = Array.isArray(options.contractFiltersRaw)
-      && options.contractFiltersRaw.some((row) => String((row as { key?: unknown })?.key || '') === activeContractFilterKey);
-    if (!hasFilter) {
-      activeContractFilterKey = '';
-    }
-  }
+  const groupCleared = /^(true|1)$/.test(String(options.routeGroupClearedRaw));
+  const filters = Array.isArray(options.contractFiltersRaw) ? options.contractFiltersRaw : [];
+  const groups = options.groupByChips || [];
 
   let activeSavedFilterKey = savedFilterCleared ? '' : String(options.activeSavedFilterKey || '').trim();
   if (!savedFilterCleared && !activeSavedFilterKey && routeSavedFilter) {
@@ -78,10 +72,22 @@ export function resolveRouteSelectionState(options: {
     if (defaultSaved) activeSavedFilterKey = defaultSaved.key;
   }
 
-  let activeGroupByField = routeGroupBy;
-  if (activeGroupByField) {
-    const hasGroupBy = options.groupByChips.some((item) => item.field === activeGroupByField);
-    if (!hasGroupBy) activeGroupByField = '';
+  let activeContractFilterKey = '';
+  if (!filterCleared) {
+    const requested = routeFilter || String(options.activeContractFilterKey || '').trim();
+    if (requested) {
+      if (filters.some((row) => row?.key === requested)) activeContractFilterKey = requested;
+    } else if (options.useNativeDefaults && !activeSavedFilterKey) {
+      activeContractFilterKey = String(filters.find((row) => row?.default === true)?.key || '');
+    }
+  }
+  let activeGroupByField = '';
+  if (!groupCleared) {
+    if (routeGroupBy) {
+      activeGroupByField = groups.find((item) => item.field === routeGroupBy)?.field || '';
+    } else if (options.useNativeDefaults && !activeSavedFilterKey && !options.routeGroupValueRaw) {
+      activeGroupByField = groups.find((item) => item.isDefault)?.field || '';
+    }
   }
 
   return {

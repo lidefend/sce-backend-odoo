@@ -3221,17 +3221,34 @@ class PageAssembler:
         context = action_context if isinstance(action_context, dict) else {}
         if not context:
             return
-        default_tokens = [
-            str(key).strip()
+        default_tokens = {
+            str(key).strip(): value
             for key, value in context.items()
             if str(key).strip().startswith("search_default_") and value
-        ]
+        }
         if not default_tokens:
             return
 
         group_rows = search.get("group_by") if isinstance(search.get("group_by"), list) else []
-        matched_row = None
-        for token in default_tokens:
+        filter_rows = search.get("filters") if isinstance(search.get("filters"), list) else []
+        field_rows = search.get("fields") if isinstance(search.get("fields"), list) else []
+        named_filters = [
+            (f"search_default_{str(row.get('key') or row.get('name') or '').strip()}", row)
+            for row in filter_rows if isinstance(row, dict)
+        ]
+        field_tokens = {
+            f"search_default_{str(row.get('name') or row.get('field') or '').strip()}"
+            for row in field_rows if isinstance(row, dict)
+        }
+        exact_search_tokens = field_tokens | {token for token, _row in named_filters}
+        matched_rows = []
+        matched_ids = set()
+        matched_group_tokens = set()
+        for token in sorted(default_tokens, key=lambda token: (
+            default_tokens[token] if type(default_tokens[token]) is int else 100
+        )):
+            exact_rows = []
+            alias_row = None
             for row in group_rows:
                 if not isinstance(row, dict):
                     continue
@@ -3239,8 +3256,10 @@ class PageAssembler:
                 key = str(row.get("key") or row.get("name") or field).strip()
                 base_field = field.split(":", 1)[0]
                 semantic_field = base_field[:-3] if base_field.endswith("_id") else base_field
+                if token == f"search_default_{key}":
+                    exact_rows.append(row)
+                    continue
                 candidates = {
-                    f"search_default_{key}",
                     f"search_default_group_{field}",
                     f"search_default_group_{base_field}",
                     f"search_default_group_{semantic_field}",
@@ -3248,17 +3267,28 @@ class PageAssembler:
                     f"search_default_group_by_{base_field}",
                     f"search_default_group_by_{semantic_field}",
                 }
-                if token in candidates:
-                    matched_row = row
-                    break
-            if matched_row is not None:
-                break
-        if matched_row is None:
+                if alias_row is None and token not in exact_search_tokens and token in candidates:
+                    alias_row = row
+            if exact_rows or alias_row is not None:
+                matched_group_tokens.add(token)
+            for row in exact_rows or ([alias_row] if alias_row is not None else []):
+                if id(row) not in matched_ids:
+                    matched_rows.append(row)
+                    matched_ids.add(id(row))
+        if matched_rows:
+            for row in group_rows:
+                if isinstance(row, dict):
+                    row["default"] = id(row) in matched_ids
+            search["group_by"] = matched_rows + [row for row in group_rows if id(row) not in matched_ids]
+
+        filter_tokens = default_tokens.keys() - matched_group_tokens
+        if len(filter_tokens) != 1 or filter_tokens & field_tokens:
             return
-        for row in group_rows:
-            if not isinstance(row, dict):
-                continue
-            row["default"] = row is matched_row
+        matched_filters = [row for token, row in named_filters if token in filter_tokens]
+        if len(matched_filters) == 1:
+            row = matched_filters[0]
+            if not row.get("date") and (row.get("domain") or row.get("domain_raw")):
+                row["default"] = True
 
     @staticmethod
     def _collect_view_field_names(views):

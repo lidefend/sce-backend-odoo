@@ -3055,6 +3055,7 @@ const {
     sessionMenuTree: session.menuTree,
     routeViewModeRaw: routeQueryMap.value.view_mode,
     routeFilterRaw: routeQueryMap.value.preset_filter,
+    routeFilterClearedRaw: routeQueryMap.value.analysis_filters_cleared,
     routeSavedFilterRaw: routeQueryMap.value.saved_filter,
     routeSavedFilterClearedRaw: routeQueryMap.value.saved_filter_cleared,
     routeGroupByRaw: routeQueryMap.value.group_by,
@@ -3791,7 +3792,7 @@ watch(
     }
     const activating = !wasActive;
     if (!activating && retainedRouteFullPath.value === requestedPath && status.value !== 'idle' && status.value !== 'loading') {
-      applyRoutePreset();
+      applyRoutePreset(true);
       return;
     }
     latestLoadGeneration += 1;
