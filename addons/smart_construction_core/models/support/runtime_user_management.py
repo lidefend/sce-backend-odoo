@@ -22,7 +22,7 @@ _ROLE_SCOPED_MODELS = {
     **dict.fromkeys((
         "construction.contract", "project.cost.ledger", "payment.request",
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
-        "sc.general.contract",
+        "sc.general.contract", "purchase.order",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
     "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
@@ -30,8 +30,11 @@ _ROLE_SCOPED_MODELS = {
     "construction.contract.line": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
     "sc.contract.change": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
     "project.cost.period": ("project_id.company_id", "project_id.", None),
+    "purchase.order.line": ("order_id.company_id", "order_id.project_id.", "order_id"),
+    "project.task": ("project_id.company_id", "project_id.", None),
+    "project.progress.entry": ("project_id.company_id", "project_id.", None),
 }
-_COMPANY_LEVEL_ROLE_MODELS = frozenset({"sc.general.contract"})
+_COMPANY_LEVEL_ROLE_MODELS = frozenset({"sc.general.contract", "purchase.order", "purchase.order.line"})
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
@@ -240,6 +243,9 @@ class ResUsers(models.Model):
         })
 
     def _sc_role_scope_native_acls(self, model_name=None):
+        # Odoo's contact task ACL follows internal identity. It does not give
+        # an unrelated enterprise role a construction task capability.
+        internal_group = self.env.ref("base.group_user")
         return {
             (row.id, row.model_id.model, row.group_id.id): (
                 row.perm_read, row.perm_write, row.perm_create, row.perm_unlink,
@@ -249,6 +255,7 @@ class ResUsers(models.Model):
                 ("model_id.model", "in", [model_name] if model_name else list(_ROLE_SCOPED_MODELS)),
                 ("group_id", "!=", False),
             ])
+            if row.model_id.model != "project.task" or row.group_id != internal_group
         }
 
     def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None):
@@ -942,6 +949,23 @@ class IrRule(models.Model):
             return native_domain
         return expression.AND([native_domain, expression.OR([domain for _grant, _groups, domain in role_domains])])
 
+    def _sc_purchase_project_scope(self, model_name, company_id, strategies):
+        if model_name == "purchase.order.line":
+            return expression.OR([
+                [("project_id", "=", False)],
+                [("project_id.company_id", "=", company_id), ("project_id.operation_strategy", "in", strategies)],
+            ])
+        if model_name == "purchase.order":
+            # A total includes every line. Evaluate all actual line projects
+            # so an unreadable detail cannot silently disappear from this test.
+            outside_projects = self.env["purchase.order.line"].sudo()._search([
+                ("project_id", "!=", False), "|",
+                ("project_id.company_id", "!=", company_id),
+                ("project_id.operation_strategy", "not in", strategies),
+            ])
+            return [("order_line", "not in", outside_projects)]
+        return []
+
     @api.model
     def _sc_role_record_domains(self, model_name, mode="read", *, grants=None):
         """Pair each effective role's native groups with its native row bounds."""
@@ -997,16 +1021,18 @@ class IrRule(models.Model):
                 for acl_id, name, group_id, *permissions in facts.get("acl", ())
             ):
                 continue
-            anchors = [[(company_path, "=", company_id), (strategy_field, "in", strategies)]
-                       for company_id in companies]
-            if project_path:
-                for anchor, company_id in zip(anchors, companies):
-                    anchor.append((project_path + "company_id", "=", company_id))
-            if _includes_company_level_records(model_name, strategies):
-                anchors.extend([
-                    [(company_path, "=", company_id), (project_path.rstrip("."), "=", False)]
-                    for company_id in companies
-                ])
+            anchors = []
+            for company_id in companies:
+                company_anchor = [(company_path, "=", company_id)]
+                project_anchor = [(strategy_field, "in", strategies)]
+                if project_path:
+                    project_anchor.append((project_path + "company_id", "=", company_id))
+                if _includes_company_level_records(model_name, strategies):
+                    project_anchor = expression.OR([project_anchor, [(project_path.rstrip("."), "=", False)]])
+                anchors.append(expression.AND([
+                    company_anchor, project_anchor,
+                    self._sc_purchase_project_scope(model_name, company_id, strategies),
+                ]))
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),

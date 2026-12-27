@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: ROLE-COMPOSITION-04C-20261227
+  status: active
+  title: Apply published role scope to procurement, tasks and progress
+  formal_product_layer: P1 standard construction product
+  objective: Protect the three confirmed project scope gaps through the existing native record and published role mechanism.
+  exclusions:
+    - Historical mail cleanup and changes to enterprise self-assignment
+    - Deployment and practice tenant changes

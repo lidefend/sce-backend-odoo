@@ -2,10 +2,12 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from ..support.role_scope import check_role_scope_after_write
+
 
 class PurchaseOrder(models.Model):
     _name = "purchase.order"
-    _inherit = ["purchase.order", "tier.validation"]
+    _inherit = ["sc.role.scoped.fields.mixin", "purchase.order", "tier.validation"]
 
     _state_from = ["draft", "sent"]
     _state_to = ["purchase"]
@@ -36,6 +38,12 @@ class PurchaseOrder(models.Model):
         help="由材料采购申请生成时记录来源申请单。",
     )
     reject_reason = fields.Char(string="驳回原因", readonly=True, copy=False, tracking=True)
+
+    def _filter_access_rules_python(self, operation):
+        # The purchase scope contains an unevaluated relation subquery.
+        if self.env.user._sc_has_enforced_role_scope():
+            return self._filter_access_rules(operation)
+        return super()._filter_access_rules_python(operation)
 
     def button_confirm(self):
         to_confirm = self.browse()
@@ -141,6 +149,7 @@ class PurchaseOrder(models.Model):
         )
         return result
 
+    @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
         scopes = self.order_line.mapped("material_settlement_purchase_scope_ids")
         result = super().write(vals)
@@ -156,7 +165,8 @@ class PurchaseOrder(models.Model):
 
 
 class PurchaseOrderLine(models.Model):
-    _inherit = "purchase.order.line"
+    _name = "purchase.order.line"
+    _inherit = ["purchase.order.line", "sc.role.scoped.fields.mixin"]
     _check_company_auto = True
 
     project_id = fields.Many2one(
@@ -214,6 +224,12 @@ class PurchaseOrderLine(models.Model):
                 vals["project_id"] = order.project_id.id
         return super().create(vals_list)
 
+    def _filter_access_rules_python(self, operation):
+        if self.env.user._sc_has_enforced_role_scope():
+            return self._filter_access_rules(operation)
+        return super()._filter_access_rules_python(operation)
+
+    @check_role_scope_after_write("order_id", "project_id", enforce_native=True)
     def write(self, vals):
         scopes = self.mapped("material_settlement_purchase_scope_ids")
         res = super().write(vals)
