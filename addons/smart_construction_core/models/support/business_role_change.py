@@ -597,6 +597,9 @@ class BusinessRoleChange(models.Model):
         ]).filtered(lambda change: change.validation_status != "rejected")
         if target.state != "draft" or target.first_authorization_change_id or pending:
             raise UserError("ROLE_SUPPLEMENT_DRAFT_UNAVAILABLE")
+        # An older REPEATABLE READ snapshot may miss a pending batch even
+        # after obtaining the advisory lock. A row write fences that snapshot.
+        self.env["sc.tenant.company.registration"]._serialize_tenant_keys([declaration["tenant_key"]])
         batch = super(BusinessRoleChange, self.sudo()).create({
             "name": _("%s：受管历史授权补办", target.role_id.name),
             "role_id": target.role_id.id,
