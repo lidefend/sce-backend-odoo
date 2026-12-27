@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "id": "TAX-CERTIFICATE-ENTRY-METADATA-1389",
+  "branch": "fix/tax-certificate-entry-metadata",
+  "status": "active",
+  "baseline_sha": "e0a5ca92ad9afa209bace922ee63338f0d702e8a",
+  "goal": ".agent/goals/TAX-CERTIFICATE-ENTRY-METADATA-1389.yaml",
+  "record": ".agent/runs/TAX-CERTIFICATE-ENTRY-METADATA-1389/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/TAX-CERTIFICATE-ENTRY-METADATA-1389.yaml",
+    ".agent/runs/TAX-CERTIFICATE-ENTRY-METADATA-1389/run.json",
+    "addons/smart_construction_core/views/core/tax_certificate_registration_views.xml",
+    "addons/smart_construction_core/data/tax_certificate_form_productization_contract.xml",
+    "addons/smart_construction_core/tests/test_tax_certificate_registration.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped local.test data with an existing ordinary finance fixture."
+  },
+  "checks": {
+    "formal_entry_metadata": {
+      "kind": "offline",
+      "target": "verify.formal_entry_metadata.source_contract",
+      "inputs": [
+        "scripts/verify/formal_entry_metadata_contract_guard.py",
+        "scripts/verify/test_formal_entry_metadata_contract_guard.py",
+        "scripts/verify/formal_entry_metadata_audit.py",
+        "addons/smart_construction_core/models/support/formal_entry_metadata_extensions.py",
+        "addons/smart_construction_core/views/",
+        "make/dev_test.mk"
+      ]
+    }
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.formal_entry_metadata.source_contract",
+      "reason": "Issue 1389 concerns the authored fields and their native projection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P1 native business view delivery."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment requested."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "blockers": [],
+  "next_exact_step": "Verify current native Action views and metadata using an isolated finance fixture, then submit a Draft PR."
+}
