@@ -559,7 +559,7 @@ async function commitPatchEdit() {
 
 async function refreshPatchBaseline(lineId: number, owns: () => boolean) {
   try {
-    await reloadWorksheet(owns);
+    if (!await reloadWorksheet(owns)) return;
   } catch {
     if (owns()) patchNotice.value = { kind: 'error', text: '无法读取最新工程量，请刷新工作表。' };
     return;
@@ -595,34 +595,47 @@ function applyWorksheetResult(result: WorksheetLoadResult): void {
  * 因此“可用”不再等价于“已全量加载”。
  */
 async function reloadWorksheet(ownsCaller = () => true): Promise<boolean> {
+  if (!worksheetActive || !ownsCaller()) return false;
   const ticket = patchOwner.begin('worksheet-read');
   const owns = () => worksheetActive && patchOwner.isCurrent(ticket) && ownsCaller();
-  const result = await loadHierarchicalWorksheet(
-    hierarchyConfig.value,
-    applyWorksheetDomainTab(sheetConfig.value, activeDomainTab.value),
-    {
-      ownsOperation: owns,
-      onUsable: (usable) => {
-        if (!owns()) return;
-        // A refresh of an already usable table may find the selected record on a later page.
-        if (loading.value) {
-          const firstLoad = roots.value.length === 0;
-          applyWorksheetResult(usable);
-          expandAll();
-          if (firstLoad) navigationExpandedKeys.value = new Set(navigationRoots.value.map((root) => root.key));
-        }
-        loading.value = false;
-        backgroundLoading.value = true;
-      },
-    },
-  );
-  if (!owns()) return false;
-  applyWorksheetResult(result);
-  if (!selectedNavigationNode.value) selectedNavigationKey.value = '';
-  expandAll();
-  loading.value = false;
+  // A refresh of an already usable table may find the selected record on a later page.
+  const replaceOnFirstBatch = loading.value;
+  errorMessage.value = '';
   backgroundLoading.value = false;
-  return true;
+  try {
+    const result = await loadHierarchicalWorksheet(
+      hierarchyConfig.value,
+      applyWorksheetDomainTab(sheetConfig.value, activeDomainTab.value),
+      {
+        ownsOperation: owns,
+        onUsable: (usable) => {
+          if (!owns()) return;
+          if (replaceOnFirstBatch) {
+            applyWorksheetResult(usable);
+            expandAll();
+            navigationExpandedKeys.value = new Set(navigationRoots.value.map((root) => root.key));
+          }
+          loading.value = false;
+          backgroundLoading.value = true;
+        },
+      },
+    );
+    if (!owns()) return false;
+    applyWorksheetResult(result);
+    if (!selectedNavigationNode.value) selectedNavigationKey.value = '';
+    expandAll();
+    return true;
+  } catch (error) {
+    if (!owns()) return false;
+    if (!replaceOnFirstBatch) throw error;
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+    return false;
+  } finally {
+    if (owns()) {
+      loading.value = false;
+      backgroundLoading.value = false;
+    }
+  }
 }
 
 /** 数据域 tab 切换（G7.3）：换 domain 权威重载，编辑会话/选中态复位避免悬空行 */
@@ -632,17 +645,9 @@ async function selectDomainTab(tabKey: string): Promise<void> {
   activeDomainTab.value = tabKey;
   selectedNavigationKey.value = '';
   selectedRecord.value = null;
-  errorMessage.value = '';
   loading.value = true;
-  const ticket = patchOwner.begin('tab');
-  const owns = () => worksheetActive && patchOwner.isCurrent(ticket);
-  try {
-    await reloadWorksheet(owns);
-  } catch (error) {
-    if (owns()) errorMessage.value = error instanceof Error ? error.message : String(error);
-  } finally {
-    if (owns()) loading.value = false;
-  }
+  applyWorksheetResult({ roots: [], nodesById: new Map(), recordsByNode: new Map(), sourceRows: [], recordCount: 0 });
+  await reloadWorksheet();
 }
 
 function worksheetRowAttributes({ row }: { row: VisibleEntry }) {
@@ -806,12 +811,9 @@ onMounted(async () => {
     viewportMedia.addEventListener('change', onViewportChange);
   }
   loading.value = true;
-  try {
-    activeDomainTab.value = domainTabs.value[0]?.key || '';
-    activeTab.value = detailTabs.value[0]?.key || '';
-    await reloadWorksheet();
-  } catch (error) { errorMessage.value = error instanceof Error ? error.message : String(error); }
-  finally { loading.value = false; }
+  activeDomainTab.value = domainTabs.value[0]?.key || '';
+  activeTab.value = detailTabs.value[0]?.key || '';
+  await reloadWorksheet();
 });
 onActivated(() => { worksheetActive = true; void restoreTableScroll(); });
 onDeactivated(() => { worksheetActive = false; patchOwner.invalidate(); cancelPatchEdit(); });

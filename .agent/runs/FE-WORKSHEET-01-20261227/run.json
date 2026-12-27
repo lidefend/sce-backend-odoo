@@ -51,7 +51,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run exact-head integration checks and submit the Draft PR for independent review.",
+  "next_exact_step": "Read the four exact-head CI results for Draft PR #1386, then submit R1 for independent review.",
   "id": "FE-WORKSHEET-01-20261227",
   "branch": "fix/fe-worksheet-01-verified",
   "status": "verification_pending",
@@ -64,6 +64,7 @@
   },
   "acceptance": {
     "browser_command": "node frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
-    "browser_scope": "Six native action profiles with genuine worksheet UI, simulated intent responses and a mobile drawer. Live tenant UI acceptance is separate."
+    "browser_scope": "Six native action profiles with genuine worksheet UI, simulated intent responses and a mobile drawer. Live tenant UI acceptance is separate.",
+    "r1": "Chromium regressions cover a superseded response succeeding or failing, current first-page usability before its tail completes, and clearing previous data and record actions after a version request fails. Contract models are read from the native action declarations."
   }
 }
