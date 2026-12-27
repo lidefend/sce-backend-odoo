@@ -1,0 +1,42 @@
+{
+  "baseline": "7b568e77cec6e391bf6613b448752d310e9671ba",
+  "checks": [
+    "raw_read",
+    "search_read",
+    "web_read",
+    "derived_title",
+    "search_and_sort",
+    "chatter_search",
+    "native_chatter_format",
+    "shared_sudo_chatter_format",
+    "notification_related_titles",
+    "notification_title_search",
+    "duplicate_payload",
+    "export_denial",
+    "reanchor_denial",
+    "revoke_retains_message_and_masks_title",
+    "ordinary_nonpayment_message",
+    "raw_audit_unchanged"
+  ],
+  "environment": "Isolated PostgreSQL and Odoo 17 with smart_construction_core, ORM and effective native views. No browser or tenant data.",
+  "non_sudo": true,
+  "rolled_back": true,
+  "same_role_funding_scope": {
+    "A_direct": "historical_title_hidden",
+    "B_joint": "historical_title_authorized_before_revocation"
+  },
+  "source_fingerprints": {
+    "smart_construction_core/models/core/payment_request.py": "1cb612b73c3c4915e7f7182f3e844f2853508e8f08b75dae7b83792905b9ab2a",
+    "smart_construction_core/models/support/__init__.py": "9eabc127c86fbcbcf21c18c787c4db5690af57d942c25edef85b8905297ab90c",
+    "smart_construction_core/models/support/mail_message_payment_title.py": "4efef0c7a53b9d84acc6884b869a35be1137846ccacf174a7963aa558c4009fc",
+    "smart_construction_core/models/support/mail_notification_product.py": "0c19652bc9c21c921e8e742eeb2960cf99c3d3475c8152135a5d7841bfd14164",
+    "smart_construction_core/models/support/role_scope.py": "84ef09f2d352105081d323553e0d5895ce601edaf65ff0885b48e6ab5bc639f9",
+    "smart_construction_core/models/support/runtime_user_management.py": "3ef9f1f042e9441a0b236bdffbd289808c94edd76f11defd38ac9ac058f1571c",
+    "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed",
+    "smart_construction_core/views/support/mail_notification_product_views.xml": "74bebd99c8089325c8fa9b4963450c6008ebfdbad67ca72f80a8c7ebb2e61a60"
+  },
+  "targeted_installed_methods": [
+    "TestProductMessageNotification.test_product_entry_uses_native_recipient_notification_authority",
+    "TestProductMessageNotification.test_recipient_filter_and_read_lifecycle"
+  ]
+}

@@ -57,6 +57,7 @@ from . import purchase_order_payment_default
 from . import product_numbering_rule
 from . import product_job
 from . import office_asset
+from . import mail_message_payment_title
 from . import mail_notification_product
 from . import project_capability_roadmap
 from . import formal_list_contract_sync
