@@ -107,7 +107,7 @@ Generated from repository source files. This report is informational during the 
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
-| 1575 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
+| 1582 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
@@ -234,9 +234,9 @@ Generated from repository source files. This report is informational during the 
 | 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
+| 961 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
-| 953 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 951 | Python source | `scripts/dev/local_test_runner.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |

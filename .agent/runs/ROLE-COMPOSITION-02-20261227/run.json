@@ -59,7 +59,7 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "793276ea4873e968ffb3d41763818c13ea50f4df5515bbeb2b94b41e72df2c91",
+    "candidate_digest": "1717be9a2e3c710b8cd2bee313dd4b93dbe81e341682a5e6ce0e43f18fa99bde",
     "decision": "Extend native ir.rule, intersecting existing domains with the frozen role ACL and scoped assignment.",
     "upstream": "Odoo ACL operation permissions, native global and group rules, platform company/data-purpose restrictions and existing published role snapshots.",
     "gap": "A configuration role can broaden operational scope and native ACL unions can join unrelated role operations and company grants.",

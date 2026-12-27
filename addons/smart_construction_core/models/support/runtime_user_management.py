@@ -169,11 +169,17 @@ class ResUsers(models.Model):
                 rows.append((assignment, version))
         return rows
 
-    def _sc_has_enforced_role_scope(self):
-        return bool(self.env["sc.user.role.assignment"].sudo().search_count([
+    def _sc_has_enforced_role_scope(self, *, excluded_assignment_ids=(), group_ids=None):
+        assignments = self.env["sc.user.role.assignment"].sudo().search_count([
             ("user_id", "=", self.id),
             ("state", "in", ("active", "revoked")),
-        ], limit=1)) or self.sudo().has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
+            ("id", "not in", list(excluded_assignment_ids)),
+        ], limit=1)
+        if assignments:
+            return True
+        if group_ids is None:
+            return self.sudo().has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
+        return bool(set(group_ids) & self._sc_resolved_group_ids((_BUSINESS_CONFIG_ADMIN_GROUP,)))
 
     def _sc_business_role_grants(self, version_overrides=None):
         """Pair each published ACL with that same assignment's company and strategy."""
@@ -194,12 +200,14 @@ class ResUsers(models.Model):
                     facts = version.sudo()._resolve_authority()
                 yield sorted(companies), strategies, facts
 
-    def _sc_business_role_scope_by_company(self, version_overrides=None):
+    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None):
         scopes = {}
         for companies, strategies, _facts in self._sc_business_role_grants(version_overrides):
             for company_id in companies:
                 scopes.setdefault(company_id, set()).update(strategies)
-        if not scopes and not version_overrides and not self._sc_has_enforced_role_scope():
+        if enforced is None:
+            enforced = bool(version_overrides) or self._sc_has_enforced_role_scope()
+        if not scopes and not enforced:
             return {company_id: set(_OPERATION_STRATEGIES) for company_id in self._sc_authorized_company_ids()}
         return scopes
 
@@ -228,9 +236,9 @@ class ResUsers(models.Model):
             ])
         }
 
-    def _sc_business_role_effective_scope(self, version_overrides=None):
+    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None):
         self.ensure_one()
-        scopes = self._sc_business_role_scope_by_company(version_overrides)
+        scopes = self._sc_business_role_scope_by_company(version_overrides, enforced=enforced)
         role_operations = {}
         native_acls = self._sc_role_scope_native_acls()
         for companies, strategies, facts in self._sc_business_role_grants(version_overrides):
