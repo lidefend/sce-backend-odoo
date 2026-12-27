@@ -41,8 +41,18 @@ for source, ids in actions.items():
             tree_id = action_record.find("field[@name='view_id']").get("ref")
             number_field = action_document.find(f".//record[@id='{tree_id}']/field[@name='arch']/tree/field[@name='name']")
             assert number_field is not None, f"{action}: the native worksheet omits the contract number"
+            profile["number_field"] = "name"
             profile["number_label"] = number_field.get("string")
             profile["sheet_domain"] = ast.literal_eval(action_record.findtext("field[@name='domain']"))
+        if profile["model"] == "sc.settlement.order":
+            formal = ET.parse(root / "views/support/user_confirmed_formal_list_views.xml")
+            effective_action = formal.find(selector)
+            tree_id = effective_action.find("field[@name='view_id']").get("ref").split(".")[-1]
+            number_field = formal.find(f".//record[@id='{tree_id}']/field[@name='arch']/tree/field[@name='source_contract_no']")
+            assert number_field is not None, f"{action}: the native worksheet omits the source contract number"
+            profile["number_field"] = number_field.get("name")
+            profile["number_label"] = "来源合同编号"
+            profile["sheet_domain"] = ast.literal_eval(effective_action.findtext("field[@name='domain']"))
         profiles[action] = profile
 print(json.dumps(profiles))
 `], { encoding: 'utf8' }));
@@ -99,11 +109,11 @@ async function mountWorksheet(page, profile) {
   await page.addStyleTag({ content: style });
   await page.addScriptTag({ content: output.outputFiles[0].text });
   const column = { field: profile.tree_column, label: '记录', type: 'char', align: 'left', width: 260 };
-  const numberColumn = { ...column, field: 'name', label: profile.number_label };
+  const numberColumn = { ...column, field: profile.number_field, label: profile.number_label };
   await page.evaluate((config) => { window.mountWorksheet(config); }, {
     hierarchy: { ...profile, navigation_depth: profile.navigation_depth ?? 4 },
     sheet: {
-      ...profile, fields: ['id', column.field, ...profile.navigation_groups.map((entry) => entry.field), ...(profile.number_label ? ['name'] : [])],
+      ...profile, fields: ['id', column.field, ...profile.navigation_groups.map((entry) => entry.field), ...(profile.number_field ? [profile.number_field] : [])],
       domain: profile.sheet_domain ?? [], domain_tabs: profile.sheet_domain_tabs ?? [],
       page_size: 3, columns: profile.number_label ? [column, numberColumn] : [column],
     },
@@ -124,7 +134,9 @@ try {
     const field = profile.tree_column;
     const group = (id, label) => boq ? label : [id, label];
     const row = (id, project, partner, title) => ({
-      id, name: profile.number_label ? `HT-2026-${id}` : title, [field]: title,
+      id, name: title, [field]: title,
+      ...(profile.number_field ? { [profile.number_field]: `HT-2026-${id}` } : {}),
+      ...(profile.model === 'sc.settlement.order' ? { source_contract_name: '同名来源合同' } : {}),
       [groups[0].field]: group(project, boq ? `分部 ${project}` : '同名项目'),
       [groups[1].field]: group(partner, '同名单位'),
       [groups[2].field]: 'draft',
@@ -141,7 +153,7 @@ try {
       assert.equal(params.model, profile.model);
       if (profile.number_label) {
         assert.deepEqual(params.domain, profile.sheet_domain, action);
-        assert.ok(params.fields.includes('name'), action);
+        assert.ok(params.fields.includes(profile.number_field), action);
       }
       const editingDomain = params.domain.some(([name, op]) => name === 'version_id.state' && op === 'in');
       if (params.offset) await drain;
@@ -164,10 +176,20 @@ try {
     }
     assert.equal(await grid.getByText('另一项目', { exact: true }).count(), 0, action);
     await grid.getByText('用户所选', { exact: true }).click();
+    const settlementSearch = profile.model === 'sc.settlement.order';
+    if (settlementSearch) {
+      await surface.getByRole('searchbox', { name: '搜索' }).fill('HT-2026-13');
+      await surface.getByRole('heading', { name: '没有符合当前条件的记录' }).waitFor();
+    }
     releaseDrain();
     await page.waitForFunction(() => document.querySelector('.worksheet')?.dataset.loadState === 'ready');
     await grid.getByText('后台续载', { exact: true }).waitFor();
-    assert.equal(await detail.innerText(), '用户所选', action);
+    assert.equal(await detail.innerText(), settlementSearch ? '后台续载' : '用户所选', action);
+    if (settlementSearch) {
+      await surface.locator('[data-semantic-action="record.open"]').click();
+      assert.deepEqual(await page.evaluate(() => window.openedRecords.splice(0)), [13], action);
+      await surface.getByRole('searchbox', { name: '搜索' }).fill('');
+    }
     assert.equal(await grid.getByText('另一项目', { exact: true }).count(), 0, action);
     if (boq) {
       await surface.getByRole('tab', { name: '编制中版本' }).click();

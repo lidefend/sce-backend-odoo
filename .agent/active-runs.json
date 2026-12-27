@@ -454,6 +454,7 @@
     "feature/historical-mail-01-20261227": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/run.json",
     "fix/fe-worksheet-01-verified": ".agent/runs/FE-WORKSHEET-01-20261227/run.json",
     "fix/nvc-gap-01": ".agent/runs/NVC-GAP-01-20261227/run.json",
-    "fix/contract-worksheet-reference": ".agent/runs/CONTRACT-WORKSHEET-REFERENCE-20261227/run.json"
+    "fix/contract-worksheet-reference": ".agent/runs/CONTRACT-WORKSHEET-REFERENCE-20261227/run.json",
+    "fix/settlement-source-contract-search": ".agent/runs/SETTLEMENT-SOURCE-CONTRACT-SEARCH-20261227/run.json"
   }
 }

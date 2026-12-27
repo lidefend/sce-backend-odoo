@@ -426,6 +426,7 @@
                 <field name="attachment_ids" string="附件" widget="many2many_binary" />
                 <field name="entry_user_id" string="录入人" />
                 <field name="create_date" string="录入时间" />
+                <field name="source_contract_no" />
             </tree>
         </field>
     </record>

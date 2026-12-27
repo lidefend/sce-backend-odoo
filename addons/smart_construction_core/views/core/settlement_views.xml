@@ -26,6 +26,7 @@
                     <field name="attachment_count"/>
                     <field name="state"/>
                     <field name="document_date"/>
+                    <field name="source_contract_no"/>
                 </tree>
             </field>
         </record>
@@ -42,6 +43,7 @@
                     <field name="contract_id"/>
                     <field name="general_contract_id"/>
                     <field name="source_contract_name"/>
+                    <field name="source_contract_no" operator="ilike"/>
                     <field name="partner_id"/>
                     <field name="settlement_category_id" string="结算分类"/>
                     <field name="settlement_category_display" string="结算分类"/>

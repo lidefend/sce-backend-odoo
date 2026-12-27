@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
+from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
 from .business_case import BusinessTransactionCase
 
 
@@ -89,6 +92,50 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             contract_surface.contract_json["view_orchestration"]["context"]["contract_source_authority"],
             "sc.general.contract",
         )
+
+    def test_source_contract_number_search_keeps_each_settlement_action_scope(self):
+        daily = self._settlement(self._contract(name="同名来源合同"))
+        another_daily = self._settlement(self._contract(name="同名来源合同"))
+        self.assertEqual(daily.source_contract_name, another_daily.source_contract_name)
+        self.assertNotEqual(daily.source_contract_no, another_daily.source_contract_no)
+
+        settlements = self.env["sc.settlement.order"].with_user(self.contract_user)
+        for contract_type, settlement_type, action_id in (
+            ("out", "in", "action_sc_settlement_order_income"),
+            ("in", "out", "action_sc_settlement_order_expense"),
+        ):
+            contract = self.env["construction.contract"].create({
+                "name": another_daily.source_contract_no,
+                "subject": daily.source_contract_name,
+                "type": contract_type,
+                "project_id": self.project.id,
+                "partner_id": self.partner.id,
+            })
+            order = settlements.create({
+                "contract_id": contract.id,
+                "settlement_type": settlement_type,
+                "project_id": self.project.id,
+                "partner_id": self.partner.id,
+                "title": daily.title,
+            })
+            action = self.env.ref(f"smart_construction_core.{action_id}")
+            domain = safe_eval(action.domain)
+            self.assertEqual(settlements.search(domain + [("source_contract_no", "ilike", order.source_contract_no)]), order)
+            self.assertFalse(settlements.search(domain + [("source_contract_no", "ilike", daily.source_contract_no)]))
+
+        action = self.env.ref("smart_construction_core.action_sc_product_general_contract_settlement_v1").read()[0]
+        context = safe_eval(action["context"])
+        page, _versions = PageAssembler(settlements.env, settlements.env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": settlements._name, "view_types": ["tree"], "action_id": action["id"], "context": context},
+            action=action,
+        )
+        self.assertIn("source_contract_no", [column["name"] for column in page["views"]["tree"]["columns_schema"]])
+        number = next(field for field in page["search"]["fields"] if field["name"] == "source_contract_no")
+        self.assertEqual(number["operator"], "ilike")
+        self.assertEqual([group["field"] for group in page["search"]["group_by"] if group.get("default")], ["project_id"])
+        domain = page["domain"]
+        self.assertEqual(domain, safe_eval(action["domain"]))
+        self.assertEqual(settlements.search(domain + [("source_contract_no", "ilike", another_daily.source_contract_no)]), another_daily)
 
     def test_unknown_direction_is_not_submittable_and_downstream_identity_is_retained(self):
         neutral = self._contract(direction="neutral", name="方向待确认合同")
