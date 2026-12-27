@@ -202,14 +202,16 @@ function buildWorksheet(
     };
     sheetRows.forEach((row) => {
       let parent: WorksheetNode | null = null;
-      let path = '';
+      const path: Array<[string, string | number | null]> = [];
       (hierarchy.navigation_groups || []).forEach((group, depth) => {
-        const label = displayGroupValue(row[group.field], group.empty_label);
-        path = `${path}/${group.field}:${label}`;
-        let node = groupNodes.get(path);
+        const value = row[group.field];
+        const label = displayGroupValue(value, group.empty_label);
+        path.push([group.field, Array.isArray(value) ? relationId(value) || null : value ? String(value) : null]);
+        const key = JSON.stringify(path);
+        let node = groupNodes.get(key);
         if (!node) {
           node = {
-            key: `group:${path}`,
+            key: `group:${key}`,
             id: virtualId--,
             code: '',
             label,
@@ -219,7 +221,7 @@ function buildWorksheet(
             children: [],
             recordIds: [],
           };
-          groupNodes.set(path, node);
+          groupNodes.set(key, node);
           if (parent) parent.children.push(node); else roots.push(node);
         }
         const recordId = Number(row.id || 0);
