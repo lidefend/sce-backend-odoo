@@ -2353,6 +2353,72 @@ class TestBusinessRole(BusinessTransactionCase):
             'state': 'active',
         })
 
+    def test_sensitive_contract_fields_follow_the_granting_role_scope(self):
+        from ..models.support import business_role
+
+        self._enable_multi_company_role_scope()
+        companies = self.company | self.other
+        self.admin.write({'company_ids': [(4, self.other.id)]})
+        user = self._subject('split_contract_amount_scope')
+        user.write({'company_ids': [(4, self.other.id)]})
+        catalog = deepcopy(load_product_default_roles(self.env))
+        settings = {
+            'operation_manager': (self.company, 'direct'),
+            'finance_user': (self.other, 'joint'),
+        }
+        for definition in catalog['roles']:
+            if definition['role_code'] in settings:
+                definition['company_scope_mode'] = 'role_company'
+                definition['operation_strategy_scope'] = settings[definition['role_code']][1]
+        Roles = self.Roles.with_context(allowed_company_ids=companies.ids)
+        with patch.object(business_role, 'load_product_default_roles', return_value=catalog):
+            for code, (company, _strategy) in settings.items():
+                self.env['sc.business.role'].import_product_default_roles(company_ids=company.ids, role_codes=[code])
+                role = Roles.search([('code', '=', code), ('company_id', '=', company.id)])
+                assignment = Roles.env['sc.user.role.assignment'].create({'role_id': role.id, 'user_id': user.id})
+                assignment.action_activate()
+                self.assertEqual(assignment.state, 'active')
+
+        partner = self.env['res.partner'].create({'name': 'Contract amount scope counterparty'})
+        contracts = self.env['construction.contract']
+        for sequence, (company, strategy) in enumerate(settings.values(), start=1):
+            admin_env = self.env(context={**self.env.context, 'allowed_company_ids': company.ids})
+            project = admin_env['project.project'].create({
+                'name': 'Scoped amount project %s' % sequence,
+                'company_id': company.id,
+                'operation_strategy': strategy,
+            })
+            project.message_subscribe(partner_ids=user.partner_id.ids)
+            contract = admin_env['construction.contract'].create({
+                'type': 'in', 'subject': 'Scoped amount contract %s' % sequence,
+                'project_id': project.id, 'company_id': company.id, 'partner_id': partner.id,
+            })
+            admin_env['construction.contract.line'].create({
+                'contract_id': contract.id, 'qty_contract': 1.0, 'price_contract': sequence * 100.0,
+            })
+            contracts |= contract
+
+        caller = contracts.with_user(user).with_context(allowed_company_ids=companies.ids)
+        self.assertFalse(caller.env.su)
+        domain = [('id', 'in', contracts.ids)]
+        rows = {row['id']: row for row in caller.search_read(domain, ['subject', 'amount_total', 'cash_balance'])}
+        self.assertEqual(set(rows), set(contracts.ids))
+        operating, funding = contracts
+        self.assertGreater(operating.amount_total, 0.0)
+        self.assertGreater(funding.cash_balance, 0.0)
+        self.assertEqual(rows[operating.id]['amount_total'], operating.amount_total)
+        self.assertIsNone(rows[operating.id]['cash_balance'])
+        self.assertIsNone(rows[funding.id]['amount_total'])
+        self.assertEqual(rows[funding.id]['cash_balance'], funding.cash_balance)
+        self.assertEqual(
+            caller.read_group(domain, ['amount_total:sum'], [], lazy=False)[0]['amount_total'],
+            operating.amount_total,
+        )
+        self.assertEqual(
+            caller.search(domain + [('amount_total', '>', 0)], order='amount_total').ids,
+            operating.ids,
+        )
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
         self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(

@@ -119,6 +119,7 @@ class PaymentRequest(models.Model):
     _name = "payment.request"
     _description = "付款/收款申请"
     _inherit = [
+        "sc.role.scoped.fields.mixin",
         "mail.thread",
         "mail.activity.mixin",
         "tier.validation",
@@ -2371,11 +2372,16 @@ class PaymentRequest(models.Model):
         return self._get_bool_param("sc.payment.force_block.%s" % code.lower(), False)
 
     def _can_view_payment_amount_details(self):
-        return (
-            self.env.uid == SUPERUSER_ID
-            or self.env.user.has_group(
-                "smart_construction_core.group_sc_cap_project_funding_read"
-            )
+        if self.env.uid == SUPERUSER_ID:
+            return True
+        if not self.env.user.has_group("smart_construction_core.group_sc_cap_project_funding_read"):
+            return False
+        protected = self._sc_amount_field_groups(("amount",))
+        policy = self._sc_amount_policy(protected)
+        if policy is None:
+            return True
+        return bool(self) and self._origin == self and not (
+            self - self._sc_amount_rows(policy, next(iter(protected)))
         )
 
     def _payment_amount_feedback_message(self, reason_code, detailed_message):

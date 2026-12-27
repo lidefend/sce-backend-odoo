@@ -911,10 +911,18 @@ class IrRule(models.Model):
 
     @api.model
     def _compute_domain(self, model_name, mode="read"):
+        native_domain, role_domains = self._sc_role_record_domains(model_name, mode)
+        if role_domains is None:
+            return native_domain
+        return expression.AND([native_domain, expression.OR([domain for _groups, domain in role_domains])])
+
+    @api.model
+    def _sc_role_record_domains(self, model_name, mode="read"):
+        """Pair each effective role's native groups with its native row bounds."""
         native_domain = super()._compute_domain(model_name, mode)
         strategy_field = _ROLE_SCOPED_MODELS.get(model_name)
         if self.env.su or not strategy_field:
-            return native_domain
+            return native_domain, None
 
         user = self.env.user
         if not user._sc_has_enforced_role_scope():
@@ -922,8 +930,8 @@ class IrRule(models.Model):
                 return expression.AND([native_domain, [
                     ("company_id", "in", user._sc_authorized_company_ids()),
                     (strategy_field, "in", _OPERATION_STRATEGIES),
-                ]])
-            return native_domain
+                ]]), None
+            return native_domain, None
 
         native_groups = set(user.sudo().groups_id.ids)
         mode_index = _ROLE_SCOPE_MODES.index(mode)
@@ -949,13 +957,13 @@ class IrRule(models.Model):
                 for anchor, company_id in zip(anchors, companies):
                     anchor.append(("project_id.company_id", "=", company_id))
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
-            scoped_domains.append(expression.AND([
+            scoped_domains.append((role_groups, expression.AND([
                 expression.OR(anchors),
                 expression.OR(applicable_rules) if applicable_rules else [],
-            ]))
+            ])))
 
         # Configuration-only users need project identities for member assignments.
         # Mixed users use the business role's narrower project rules.
         if not grants and model_name == "project.project" and mode == "read" and user.has_group(_BUSINESS_CONFIG_ADMIN_GROUP):
-            scoped_domains.append([("company_id", "in", user._sc_data_company_ids())])
-        return expression.AND([native_domain, expression.OR(scoped_domains)])
+            scoped_domains.append((set(), [("company_id", "in", user._sc_data_company_ids())]))
+        return native_domain, scoped_domains

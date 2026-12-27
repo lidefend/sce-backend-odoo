@@ -1,6 +1,17 @@
 """Keep business writes within the same native record-rule boundary."""
 
+from collections import defaultdict
 from functools import wraps
+
+from odoo import _, api, models
+from odoo.exceptions import AccessError
+from odoo.osv import expression
+from odoo.tools import SQL
+
+from ...services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
+
+
+_AMOUNT_GROUPS = frozenset(PROJECT_AMOUNT_CAPABILITY_GROUPS.values())
 
 
 def check_role_scope_after_write(*anchor_fields):
@@ -19,3 +30,159 @@ def check_role_scope_after_write(*anchor_fields):
                 return result
         return checked_write
     return decorate
+
+
+class ScopedRoleFields(models.AbstractModel):
+    _name = "sc.role.scoped.fields.mixin"
+    _description = "Role-scoped Business Fields"
+
+    def _sc_amount_field_groups(self, names):
+        if self.env.su:
+            return {}
+        protected = defaultdict(list)
+        for name in names:
+            field = self._fields.get(name)
+            if self._name == "payment.request" and name == "amount_uppercase":
+                field = self._fields["amount"]
+            group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
+            if _AMOUNT_GROUPS.intersection(group_xmlids):
+                protected[group_xmlids].append(name)
+        return protected
+
+    def _sc_amount_policy(self, protected, mode="read"):
+        if protected:
+            owner = next(iter(self._inherits), self._name)
+            native, roles = self.env["ir.rule"]._sc_role_record_domains(owner, mode)
+            if roles is not None:
+                return native, roles
+        return None
+
+    def _sc_amount_domain(self, policy, group_xmlids):
+        native, roles = policy
+        field_groups = self.env.user._sc_resolved_group_ids(group_xmlids)
+        domain = expression.AND([
+            native,
+            expression.OR([domain for groups, domain in roles if field_groups & groups]),
+        ])
+        # Native delegated contract views expose the same owner record.
+        relation = next(iter(self._inherits.values()), None)
+        return [(relation, "any", domain)] if relation else domain
+
+    def _sc_amount_rows(self, policy, group_xmlids):
+        return self.with_context(active_test=False).search(expression.AND([
+            [("id", "in", self.ids)], self._sc_amount_domain(policy, group_xmlids),
+        ]))
+
+    def _field_to_sql(self, alias, fname, query=None):
+        value = super()._field_to_sql(alias, fname, query)
+        if getattr(query, "_sc_authorized_amount_fetch", False):
+            return value
+        name = fname.split(".", 1)[0]
+        if self._fields[name].inherited:
+            return value
+        protected = self._sc_amount_field_groups([name])
+        if not protected:
+            return value
+        domains = getattr(query, "_sc_amount_domains", None)
+        if domains is None:
+            domains = {}
+            if query is not None:
+                query._sc_amount_domains = domains
+        key = (self.env.uid, self._name, tuple(self.env.context.get("allowed_company_ids") or ()), next(iter(protected)))
+        if key not in domains:
+            policy = self._sc_amount_policy(protected)
+            if policy is None:
+                domains[key] = None
+            else:
+                domain = self._sc_amount_domain(policy, key[-1])
+                self._flush_search(domain)
+                domains[key] = self._where_calc(domain, active_test=False).subselect()
+        if domains[key] is None:
+            return value
+        return SQL("CASE WHEN %s IN %s THEN %s END", SQL.identifier(alias, "id"), domains[key], value)
+
+    def _fetch_query(self, query, fields):
+        fields = tuple(fields)
+        protected = self._sc_amount_field_groups(field.name for field in fields)
+        policy = self._sc_amount_policy(protected)
+        if policy is None:
+            return super()._fetch_query(query, fields)
+        field_names = {name for group in protected.values() for name in group}
+        records = super()._fetch_query(query, [field for field in fields if field.name not in field_names])
+        if not records:
+            return records
+        for groups, names in protected.items():
+            scope = self.with_context(active_test=False)._search(expression.AND([
+                [("id", "in", records.ids)], self._sc_amount_domain(policy, groups),
+            ]))
+            # The scope limits what enters the native cache. Never cache a
+            # masked value that a later trusted computed field could reuse.
+            scope._sc_authorized_amount_fetch = True
+            super()._fetch_query(scope, [self._fields[name] for name in names])
+        return records
+
+    def _read_format(self, fnames, load="_classic_read"):
+        protected = self._sc_amount_field_groups(fnames)
+        policy = self._sc_amount_policy(protected) if self else None
+        if policy is None:
+            return super()._read_format(fnames, load)
+        hidden = {name for names in protected.values() for name in names}
+        rows = super()._read_format([name for name in fnames if name not in hidden], load)
+        by_id = {row["id"]: row for row in rows}
+        for row in rows:
+            row.update(dict.fromkeys(hidden))
+        for groups, names in protected.items():
+            records = self._sc_amount_rows(policy, groups)
+            for allowed in super(ScopedRoleFields, records)._read_format(names, load):
+                if allowed["id"] in by_id:
+                    by_id[allowed["id"]].update(allowed)
+        return rows
+
+    def _sc_check_amount_rows(self, groups, policy):
+        missing = self - self._sc_amount_rows(policy, groups)
+        if missing.exists():
+            raise AccessError(_("当前角色范围不包含所请求记录的金额权限。"))
+
+    def _fetch_field(self, field):
+        protected = self._sc_amount_field_groups([field.name])
+        policy = self._sc_amount_policy(protected)
+        if policy is not None:
+            self._sc_check_amount_rows(next(iter(protected)), policy)
+        return super()._fetch_field(field)
+
+    def _export_rows(self, fields, *, _is_toplevel_call=True):
+        protected = self._sc_amount_field_groups(path[0] for path in fields if path)
+        policy = self._sc_amount_policy(protected) if self else None
+        if policy is not None:
+            for groups in protected:
+                self._sc_check_amount_rows(groups, policy)
+        return super()._export_rows(fields, _is_toplevel_call=_is_toplevel_call)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        groups_by_values = [self._sc_amount_field_groups(vals) for vals in vals_list]
+        policy = self._sc_amount_policy(any(groups_by_values), "create")
+        if policy is None:
+            return super().create(vals_list)
+        with self.env.cr.savepoint():
+            records = super().create(vals_list)
+            ids_by_groups = defaultdict(list)
+            for record, field_groups in zip(records, groups_by_values):
+                for groups in field_groups:
+                    ids_by_groups[groups].append(record.id)
+            for groups, ids in ids_by_groups.items():
+                self.browse(ids)._sc_check_amount_rows(groups, policy)
+        return records
+
+    def write(self, vals):
+        protected = self._sc_amount_field_groups(vals)
+        policy = self._sc_amount_policy(protected, "write") if self else None
+        if policy is None:
+            return super().write(vals)
+        with self.env.cr.savepoint():
+            for groups in protected:
+                self._sc_check_amount_rows(groups, policy)
+            result = super().write(vals)
+            for groups in protected:
+                self._sc_check_amount_rows(groups, policy)
+        return result

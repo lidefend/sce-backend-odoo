@@ -42,7 +42,8 @@ class ProjectProjectStage(models.Model):
 # 项目扩展
 # =========================
 class ProjectProject(models.Model):
-    _inherit = 'project.project'
+    _name = "project.project"
+    _inherit = ["project.project", "sc.role.scoped.fields.mixin"]
     _description = '项目'
     _FORMAL_SETTLEMENT_PENDING_STATES = ('draft', 'submit', 'approve')
     _FORMAL_SETTLEMENT_ACCOUNTED_STATES = ('approve', 'done')
