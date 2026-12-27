@@ -42,8 +42,6 @@ class ScopedRoleFields(models.AbstractModel):
         protected = defaultdict(list)
         for name in names:
             field = self._fields.get(name)
-            if self._name == "payment.request" and name == "amount_uppercase":
-                field = self._fields["amount"]
             group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
             if _AMOUNT_GROUPS.intersection(group_xmlids):
                 protected[group_xmlids].append(name)

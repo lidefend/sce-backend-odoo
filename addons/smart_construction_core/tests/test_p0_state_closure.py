@@ -527,7 +527,7 @@ class TestP0StateClosure(BusinessTransactionCase):
         self.assertIn("付款申请", pr.display_name)
         self.assertIn(project.name, pr.display_name)
         self.assertIn("实际收款单位A", pr.display_name)
-        self.assertIn("12,345.67", pr.display_name)
+        self.assertNotIn("12,345.67", pr.display_name)
         self.assertIn("PR-DISPLAY-001", pr.display_name)
 
     def test_settlement_order_display_name_is_business_friendly(self):

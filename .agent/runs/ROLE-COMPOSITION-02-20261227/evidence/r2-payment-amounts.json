@@ -1,0 +1,75 @@
+{
+  "reviewed_input_head": "45fa9c66993e540e95c711e11dc19fe00da5cf43",
+  "runtime_source_fingerprints": {
+    "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
+    "smart_construction_core/models/core/payment_request.py": "61d65a31b8ad8f3f29a6e51f74c57043377b7fa9acd7913f2834b85ddebd4cc5",
+    "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+    "smart_construction_core/models/support/business_role_change.py": "207f6137ea027e510a5eccf01972c071cf6783fd188d4d92b66283960a4754ba",
+    "smart_construction_core/models/support/contract_center.py": "51c91024cb587c73b4817fedb8e7796e68306b036745d1558e07bf8fc359e458",
+    "smart_construction_core/models/support/contract_professional.py": "7590612cbb27294b18beda4aa921ab780710119bb1c1c7d24e8520d43d5499ca",
+    "smart_construction_core/models/support/role_scope.py": "2864c985823d29a295b768d58c252944a22b44fe10695421cfbe97389cdc249f",
+    "smart_construction_core/models/support/runtime_user_management.py": "9a71f282007de26794850d27533646e65b9053ca75f151fd210e7b22523809b7",
+    "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed"
+  },
+  "isolated_profile": "sc-role-composition-02",
+  "non_sudo": true,
+  "runtime_receipt_sha256": "b556ba219464f237082e25d73328c7f220b043c8ceac8419e30de9fc234aaada",
+  "matrix": [
+    {
+      "payment_id": 104,
+      "document": "PRQ2600104",
+      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600104",
+      "amount": null,
+      "history_uppercase": null,
+      "list_uppercase": null,
+      "detail_consistency": null
+    },
+    {
+      "payment_id": 107,
+      "document": "PRQ2600107",
+      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600107",
+      "amount": 322.0,
+      "history_uppercase": false,
+      "list_uppercase": "叁佰贰拾贰元整",
+      "detail_consistency": "申请金额 ¥322.00 与付款申请明细合计 ¥180.00 不一致；历史记录不会自动改数，请核对后再提交。"
+    },
+    {
+      "payment_id": 108,
+      "document": "PRQ2600108",
+      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600108",
+      "amount": null,
+      "history_uppercase": null,
+      "list_uppercase": null,
+      "detail_consistency": null
+    },
+    {
+      "payment_id": 109,
+      "document": "PRQ2600109",
+      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600109",
+      "amount": 519.0,
+      "history_uppercase": "历史乙伍佰壹拾玖元整",
+      "list_uppercase": "历史乙伍佰壹拾玖元整",
+      "detail_consistency": false
+    }
+  ],
+  "observed_surfaces": [
+    "custom_form",
+    "custom_list",
+    "native_form",
+    "native_list",
+    "native many2one name_search",
+    "native amount and history search",
+    "native export",
+    "custom CSV export",
+    "payment chatter tracking formatter",
+    "ordinary notes update",
+    "history amount write rejection",
+    "scope and native field-group rejection"
+  ],
+  "same_kind_inspection": {
+    "project.project": "Checked amount projections and record label; monetary projections already declare amount groups.",
+    "construction.contract": "Checked amount projections, native delegated views and the document label; the label uses document identity.",
+    "project.cost.ledger": "Checked the monetary source/current amounts and text label; amounts use the same existing cost capability ACL that controls the ledger row.",
+    "payment.request": "Covered the historical confirmation text, formal uppercase display, detail warning and shared label; native form chatter values use the existing payment-role amount scope."
+  }
+}

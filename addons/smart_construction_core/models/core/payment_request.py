@@ -17,6 +17,7 @@ _FUNDING_BINDING_TOKEN = object()
 _TERMINAL_CASH_SOURCE_CLAIM_TOKEN = object()
 _DETAIL_AMOUNT_SYNC_TOKEN = object()
 _AUTOMATIC_APPROVAL_TOKEN = object()
+_PAYMENT_AMOUNT_GROUP = "smart_construction_core.group_sc_cap_project_funding_read"
 _PAYMENT_AMOUNT_REDACTED_MESSAGES = {
     "PAYMENT_DETAIL_AMOUNT_INCONSISTENT": (
         "申请金额与付款申请明细合计不一致，请核对后再提交。"
@@ -251,14 +252,14 @@ class PaymentRequest(models.Model):
         currency_field="contract_currency_id",
         related="contract_id.paid_amount",
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     contract_unpaid_amount = fields.Monetary(
         string="合同未付余额",
         currency_field="contract_currency_id",
         related="contract_id.unpaid_amount",
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     settlement_id = fields.Many2one(
         "sc.settlement.order",
@@ -344,7 +345,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.paid_amount",
         store=True,
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     settlement_remaining_amount = fields.Monetary(
         string="剩余额度",
@@ -352,7 +353,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.remaining_amount",
         store=True,
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     settlement_amount_payable = fields.Monetary(
         string="可付余额",
@@ -360,7 +361,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.amount_payable",
         store=True,
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     is_overpay_risk = fields.Boolean(
         string="超付风险",
@@ -465,7 +466,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         required=True,
         tracking=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     amount_uppercase = fields.Char(
         string="金额大写",
@@ -473,12 +474,14 @@ class PaymentRequest(models.Model):
         store=True,
         readonly=True,
         index=True,
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     accepted_amount_uppercase = fields.Char(
         string="用户确认金额大写",
         index=True,
         tracking=True,
         help="用户确认验收口径的金额大写；用于历史数据延续和后续业务办理。",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     document_status_display = fields.Char(
         string="单据状态",
@@ -516,7 +519,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     actual_paid_amount_display = fields.Monetary(
         string="实际付款金额",
@@ -524,7 +527,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     cost_type_display = fields.Char(
         string="类型（成本）",
@@ -555,6 +558,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     payee_account_name_display = fields.Char(
         string="户名",
@@ -753,11 +757,11 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_detail_amount_consistency",
         readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     amount_uses_details = fields.Boolean(
         string="按明细填写",
-        compute="_compute_detail_amount_consistency",
+        compute="_compute_amount_uses_details",
         readonly=True,
     )
     detail_amount_consistency_message = fields.Char(
@@ -765,6 +769,7 @@ class PaymentRequest(models.Model):
         compute="_compute_detail_amount_consistency",
         readonly=True,
         sc_ui_usage="interaction",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     receipt_invoice_line_ids = fields.One2many(
         "sc.receipt.invoice.line",
@@ -776,7 +781,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_payment_totals",
         store=False,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
 
     unpaid_amount = fields.Monetary(
@@ -784,7 +789,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_payment_totals",
         store=False,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups=_PAYMENT_AMOUNT_GROUP,
     )
     is_fully_paid = fields.Boolean(
         string="已结清",
@@ -839,8 +844,6 @@ class PaymentRequest(models.Model):
     @api.depends(
         "name",
         "type",
-        "amount",
-        "currency_id.symbol",
         "project_id.display_name",
         "partner_id.display_name",
         "actual_payee_unit",
@@ -859,20 +862,12 @@ class PaymentRequest(models.Model):
                 or record.partner_id.display_name
                 or ""
             ).strip()
-            amount_text = record._display_amount_label()
             document_no = (
                 record.name
                 or ""
             ).strip()
-            parts = [part for part in (flow, project_name, partner_name, amount_text, document_no) if part]
+            parts = [part for part in (flow, project_name, partner_name, document_no) if part]
             record.display_name = " / ".join(parts) or flow
-
-    def _display_amount_label(self):
-        self.ensure_one()
-        if self.amount:
-            symbol = (self.currency_id.symbol or "").strip()
-            return "%s%s" % (symbol, "{:,.2f}".format(self.amount))
-        return ""
 
     @api.depends("outflow_line_ids.source_line_type")
     def _compute_reconciliation_summary(self):
@@ -938,6 +933,11 @@ class PaymentRequest(models.Model):
         symbol = (currency.symbol or "").strip() if currency else ""
         return "%s%s" % (symbol, ("{:,.%df}" % decimals).format(amount or 0.0))
 
+    @api.depends("outflow_line_ids.active")
+    def _compute_amount_uses_details(self):
+        for record in self:
+            record.amount_uses_details = bool(record._active_payment_detail_lines())
+
     @api.depends(
         "amount",
         "currency_id.rounding",
@@ -948,7 +948,6 @@ class PaymentRequest(models.Model):
         for record in self:
             lines = record._active_payment_detail_lines()
             total = record._payment_detail_amount_total() if lines else 0.0
-            record.amount_uses_details = bool(lines)
             record.detail_amount_total = total
             currency = record.currency_id or record.env.company.currency_id
             rounding = currency.rounding if currency else 0.01
@@ -2374,7 +2373,7 @@ class PaymentRequest(models.Model):
     def _can_view_payment_amount_details(self):
         if self.env.uid == SUPERUSER_ID:
             return True
-        if not self.env.user.has_group("smart_construction_core.group_sc_cap_project_funding_read"):
+        if not self.env.user.has_group(_PAYMENT_AMOUNT_GROUP):
             return False
         protected = self._sc_amount_field_groups(("amount",))
         policy = self._sc_amount_policy(protected)
@@ -2383,6 +2382,16 @@ class PaymentRequest(models.Model):
         return bool(self) and self._origin == self and not (
             self - self._sc_amount_rows(policy, next(iter(protected)))
         )
+
+    def _track_filter_for_display(self, tracking_values):
+        tracking_values = super()._track_filter_for_display(tracking_values)
+        # Mail formatting calls this record in sudo while retaining the reader UID.
+        reader = self.sudo(False)
+        protected = reader._sc_amount_field_groups(tracking_values.mapped("field_id.name"))
+        if not protected or reader._can_view_payment_amount_details():
+            return tracking_values
+        names = {name for fields in protected.values() for name in fields}
+        return tracking_values.filtered(lambda value: value.field_id.name not in names)
 
     def _payment_amount_feedback_message(self, reason_code, detailed_message):
         code = str(reason_code or "").strip().upper()
