@@ -39,6 +39,12 @@ class PurchaseOrder(models.Model):
     )
     reject_reason = fields.Char(string="驳回原因", readonly=True, copy=False, tracking=True)
 
+    def _filter_access_rules_python(self, operation):
+        # The purchase scope contains an unevaluated relation subquery.
+        if self.env.user._sc_has_enforced_role_scope():
+            return self._filter_access_rules(operation)
+        return super()._filter_access_rules_python(operation)
+
     def button_confirm(self):
         to_confirm = self.browse()
         requested = False
@@ -218,7 +224,12 @@ class PurchaseOrderLine(models.Model):
                 vals["project_id"] = order.project_id.id
         return super().create(vals_list)
 
-    @check_role_scope_after_write("order_id", enforce_native=True)
+    def _filter_access_rules_python(self, operation):
+        if self.env.user._sc_has_enforced_role_scope():
+            return self._filter_access_rules(operation)
+        return super()._filter_access_rules_python(operation)
+
+    @check_role_scope_after_write("order_id", "project_id", enforce_native=True)
     def write(self, vals):
         scopes = self.mapped("material_settlement_purchase_scope_ids")
         res = super().write(vals)
