@@ -494,7 +494,10 @@ class AppSearchConfig(models.Model):
             operators = self._custom_filter_operators(field_type)
             if explicit_operator:
                 operators = [
-                    {"value": explicit_operator, "label": explicit_operator, "needs_value": True}
+                    next(
+                        (item for item in operators if item["value"] == explicit_operator),
+                        {"value": explicit_operator, "label": explicit_operator, "needs_value": True},
+                    )
                 ]
             elif operators:
                 operators = sorted(

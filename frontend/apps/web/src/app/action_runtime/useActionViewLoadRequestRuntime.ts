@@ -1,4 +1,4 @@
-import type { ApiDataListContextLayer } from '@sc/schema';
+import type { ApiDataListContextLayer, ApiDataListFilterDomain } from '@sc/schema';
 import { resolveContractV2PrimaryDataSource } from '../contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 import { resolveListContextPayload } from '../runtime/actionViewRequestRuntime';
@@ -23,7 +23,7 @@ type ExecuteLoadDataRequestOptions = {
   groupPageOffsets: Record<string, number>;
   routeDomainRaw?: unknown;
   routeContextRaw?: unknown;
-  resolveFilterDomainExpressions: () => string[];
+  resolveFilterDomainExpressions: (contract: ContractV2NormalizedStore) => ApiDataListFilterDomain[];
   resolveEffectiveFilterDomain: () => unknown[];
   resolveRouteRequestContext: () => Dict;
   resolveFilterContextLayers: () => ApiDataListContextLayer[];
@@ -241,7 +241,7 @@ export function useActionViewLoadRequestRuntime() {
       requestPayload.domain = v2PrimaryParams.domain;
     }
     const domainRaw = String(requestPayload.domain_raw || '').trim();
-    const filterDomainRaw = options.resolveFilterDomainExpressions().filter((raw) => raw !== domainRaw);
+    const filterDomainRaw = options.resolveFilterDomainExpressions(options.contract).filter((raw) => raw !== domainRaw);
     if (filterDomainRaw.length) {
       requestPayload.filter_domain_raw = filterDomainRaw;
     }

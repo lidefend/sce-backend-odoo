@@ -570,13 +570,21 @@ export interface UserViewPreferenceContract {
 
 export type ApiDataListContextLayer = Record<string, unknown> | string;
 
+export type ApiDataListFilterDomain = string | {
+  action_id: number;
+  view_id: number;
+  field: string;
+  occurrence_key: string;
+  value: string | number | boolean;
+};
+
 export interface ApiDataListRequest {
   op: 'list';
   model: string;
   fields?: string[] | '*';
   domain?: unknown[] | string;
   domain_raw?: string;
-  filter_domain_raw?: string[];
+  filter_domain_raw?: ApiDataListFilterDomain[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;

@@ -78,7 +78,7 @@ export async function listRecordsRaw(params: {
   fields?: string[] | '*';
   domain?: unknown[];
   domain_raw?: string;
-  filter_domain_raw?: string[];
+  filter_domain_raw?: ApiDataListRequest['filter_domain_raw'];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;
