@@ -31,8 +31,19 @@ for source, ids in actions.items():
     for action, definition in ids.items():
         selector = f".//record[@id='{action}']"
         context = document.find(f"{selector}/field[@name='context']")
-        model = ET.parse(root / definition).find(f"{selector}/field[@name='res_model']").text
-        profiles[action] = {"model": model, **ast.literal_eval(context.get("eval"))["hierarchical_worksheet"]}
+        action_document = ET.parse(root / definition)
+        action_record = action_document.find(selector)
+        profile = {
+            "model": action_record.findtext("field[@name='res_model']"),
+            **ast.literal_eval(context.get("eval"))["hierarchical_worksheet"],
+        }
+        if definition == "views/core/contract_views.xml":
+            tree_id = action_record.find("field[@name='view_id']").get("ref")
+            number_field = action_document.find(f".//record[@id='{tree_id}']/field[@name='arch']/tree/field[@name='name']")
+            assert number_field is not None, f"{action}: the native worksheet omits the contract number"
+            profile["number_label"] = number_field.get("string")
+            profile["sheet_domain"] = ast.literal_eval(action_record.findtext("field[@name='domain']"))
+        profiles[action] = profile
 print(json.dumps(profiles))
 `], { encoding: 'utf8' }));
 
@@ -88,12 +99,13 @@ async function mountWorksheet(page, profile) {
   await page.addStyleTag({ content: style });
   await page.addScriptTag({ content: output.outputFiles[0].text });
   const column = { field: profile.tree_column, label: '记录', type: 'char', align: 'left', width: 260 };
+  const numberColumn = { ...column, field: 'name', label: profile.number_label };
   await page.evaluate((config) => { window.mountWorksheet(config); }, {
     hierarchy: { ...profile, navigation_depth: profile.navigation_depth ?? 4 },
     sheet: {
-      ...profile, fields: ['id', column.field, ...profile.navigation_groups.map((entry) => entry.field)],
+      ...profile, fields: ['id', column.field, ...profile.navigation_groups.map((entry) => entry.field), ...(profile.number_label ? ['name'] : [])],
       domain: profile.sheet_domain ?? [], domain_tabs: profile.sheet_domain_tabs ?? [],
-      page_size: 3, columns: [column],
+      page_size: 3, columns: profile.number_label ? [column, numberColumn] : [column],
     },
     detail: { tabs: [{ key: 'record', label: '详情', fields: [column] }] },
     labels: { ...profile.labels, scope: '当前范围', search: '搜索', total_prefix: '共', total_suffix: '条' },
@@ -112,7 +124,7 @@ try {
     const field = profile.tree_column;
     const group = (id, label) => boq ? label : [id, label];
     const row = (id, project, partner, title) => ({
-      id, name: title, [field]: title,
+      id, name: profile.number_label ? `HT-2026-${id}` : title, [field]: title,
       [groups[0].field]: group(project, boq ? `分部 ${project}` : '同名项目'),
       [groups[1].field]: group(partner, '同名单位'),
       [groups[2].field]: 'draft',
@@ -127,6 +139,10 @@ try {
       const { intent, params } = route.request().postDataJSON();
       assert.equal(intent, 'api.data');
       assert.equal(params.model, profile.model);
+      if (profile.number_label) {
+        assert.deepEqual(params.domain, profile.sheet_domain, action);
+        assert.ok(params.fields.includes('name'), action);
+      }
       const editingDomain = params.domain.some(([name, op]) => name === 'version_id.state' && op === 'in');
       if (params.offset) await drain;
       const records = editingDomain ? editing : params.offset ? extra : initial;
@@ -165,6 +181,15 @@ try {
       await grid.getByText('同名单位另一条', { exact: true }).waitFor();
       assert.equal(await grid.getByText('首条记录', { exact: true }).count(), 0, action);
       assert.equal(await detail.innerText(), '同名单位另一条', action);
+    }
+    if (profile.number_label) {
+      await surface.locator('.navigation-all').click();
+      await surface.getByRole('searchbox', { name: '搜索' }).fill('HT-2026-13');
+      await grid.getByText('HT-2026-13', { exact: true }).waitFor();
+      assert.equal(await grid.getByText('首条记录', { exact: true }).count(), 0, action);
+      assert.equal(await detail.innerText(), '后台续载', action);
+      await surface.locator('[data-semantic-action="record.open"]').click();
+      assert.deepEqual(await page.evaluate(() => window.openedRecords), [13], action);
     }
     assert.deepEqual(errors, [], action);
     console.log(`[hierarchical_worksheet_browser_test] PASS ${action}`);

@@ -431,6 +431,38 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
                 self.assertEqual([row["field"] for row in projected["group_by"] if row.get("default")], ["project_id"])
                 self.assertEqual(contract["nativeActionContract"]["actionScope"]["domain"], [("direction", "=", direction)])
 
+    @patch.dict(sys.modules)
+    def test_contract_worksheets_project_the_native_contract_number(self):
+        from test_page_assembler_view_orchestration_versions import _load_page_assembler
+
+        root = Path(__file__).resolve().parents[2] / "smart_construction_core"
+        views = ET.parse(root / "views/core/contract_views.xml")
+        profiles = ET.parse(root / "data/contract_execution_component_profile_data.xml")
+        assembler_class = _load_page_assembler()
+        assembler = assembler_class.__new__(assembler_class)
+        assembler.env = {}
+        for direction, contract_type in (("income", "out"), ("expense", "in")):
+            with self.subTest(direction=direction):
+                selector = f".//record[@id='action_construction_contract_{direction}']"
+                action = views.find(selector)
+                context = ast.literal_eval(profiles.find(f"{selector}/field[@name='context']").get("eval"))
+                view_id = action.find("field[@name='view_id']").get("ref")
+                arch = views.find(f".//record[@id='{view_id}']/field[@name='arch']/tree")
+                fields_info = {node.get("name"): {"type": "char"} for node in arch.findall("field")}
+                tree = self.tree_form_parser._parse_tree_view(ET.tostring(arch, encoding="unicode"), fields_info)
+                data = {
+                    "head": {"model": action.findtext("field[@name='res_model']")},
+                    "domain": ast.literal_eval(action.findtext("field[@name='domain']")),
+                    "fields": fields_info,
+                    "views": {"tree": tree},
+                }
+                assembler._inject_native_collection_presentation(data, context)
+
+                sheet = tree["collection_presentation"]["config"]["sheet"]
+                self.assertIn("name", sheet["fields"])
+                self.assertEqual(next(col["label"] for col in sheet["columns"] if col["field"] == "name"), "平台合同编号")
+                self.assertEqual(sheet["domain"], [("type", "=", contract_type)])
+
     def test_search_parser_separates_search_panel_and_duplicate_group_by_occurrences(self):
         result = self.parser._parse_search_from_arch("""
             <search>
