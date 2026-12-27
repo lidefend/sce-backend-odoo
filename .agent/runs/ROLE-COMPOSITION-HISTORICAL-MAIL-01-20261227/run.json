@@ -10,7 +10,9 @@
     "addons/smart_construction_core/models/support/mail_message_payment_title.py",
     "addons/smart_construction_core/models/support/__init__.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_construction_core/handlers/my_work_summary.py"
   ],
   "environment": {
     "kind": "offline",
@@ -44,7 +46,9 @@
       "inputs": [
         "addons/smart_construction_core/models/support/mail_notification_product.py",
         "addons/smart_construction_core/models/support/mail_message_payment_title.py",
-        "addons/smart_construction_core/models/support/__init__.py"
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_construction_core/handlers/my_work_summary.py"
       ]
     }
   },
@@ -60,12 +64,12 @@
     "decision": "Reuse native mail visibility and payment amount entitlement for the historical title projection.",
     "upstream": "Odoo mail.message and mail.notification for audience and original audit facts. Payment request's existing amount field group and company/strategy record rules for amount authority.",
     "gap": "Old native payment message subjects and stored record labels included amounts that ordinary recipients could retrieve through raw titles.",
-    "extension": "Use the existing payment amount domain for raw titles, search predicates and recipient projections. Use the current safe label for shared chatter payloads. Preserve stored raw titles and message audience.",
-    "verification": "Isolated non-sudo raw and related reads, search, sorting, notifications, shared chatter payloads, read-only audit facts, reference changes, and entitlement revocation."
+    "extension": "Use the existing payment amount domain for raw titles, search predicates and recipient projections. Use the current safe label for shared chatter payloads, and reuse native message reads and tracking projection in the product endpoints. Preserve stored raw titles and message audience.",
+    "verification": "Isolated non-sudo raw and related reads, search, sorting, notifications, shared chatter payloads, read-only audit facts, reference changes, entitlement revocation and the actual chatter.timeline and my.work.summary product handlers."
   },
   "acceptance": {
     "baseline": "7b568e77cec6e391bf6613b448752d310e9671ba",
     "artifact": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/evidence/acceptance.json",
-    "sha256": "64f006e5a379c53e277080d4ae332d15e20cd8fbe928fd773e54b4ec4b7666cb"
+    "sha256": "891286fffaf2b518a55bd56f09e5d798f44b6faf583d87a8ceff40baf2d6bc98"
   }
 }

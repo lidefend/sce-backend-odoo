@@ -291,7 +291,7 @@ class MyWorkSummaryHandler(BaseIntentHandler):
         try:
             rec = Model.browse(rid).exists()
             if rec:
-                return rec.display_name or fallback
+                return rec.read(["display_name"])[0]["display_name"] or fallback
         except Exception:
             return fallback
         return fallback
@@ -659,20 +659,25 @@ class MyWorkSummaryHandler(BaseIntentHandler):
         return self._attach_targets(rows)
 
     def _load_mention_items(self, partner, limit):
-        Message = self._get_model("mail.message", sudo=True)
+        Message = self._get_model("mail.message")
         if Message is None:
             return []
         if not all(field in Message._fields for field in ("partner_ids", "model", "res_id")):
             return []
         rows = []
         try:
-            records = Message.search([("partner_ids", "in", partner.id)], order="date desc, id desc", limit=limit)
+            records = Message.search_read(
+                [("partner_ids", "in", partner.id)],
+                ["model", "res_id", "subject", "record_name"],
+                order="date desc, id desc",
+                limit=limit,
+            )
             for rec in records:
-                model = rec.model or ""
-                record_id = int(rec.res_id or 0)
-                fallback_title = rec.subject or (rec.record_name or model or ("mail.message#%s" % rec.id))
+                model = rec["model"] or ""
+                record_id = int(rec["res_id"] or 0)
+                fallback_title = rec["subject"] or rec["record_name"] or model or ("mail.message#%s" % rec["id"])
                 rows.append({
-                    "id": rec.id,
+                    "id": rec["id"],
                     "title": self._safe_record_title(model, record_id, fallback_title),
                     "model": model,
                     "record_id": record_id,

@@ -20,12 +20,42 @@
   ],
   "environment": "Isolated PostgreSQL and Odoo 17 with smart_construction_core, ORM and effective native views. No browser or tenant data.",
   "non_sudo": true,
+  "product_endpoints": {
+    "baseline": {
+      "after_revocation_original_payment_timeline_status": 404,
+      "mention_after_revocation_A_exposes_history": true,
+      "mention_after_revocation_B_exposes_history": true,
+      "raw_audit_unchanged": true,
+      "recipient_body_preserved": true,
+      "timeline_basic_reader_keeps_clear_nonsensitive_changes": true,
+      "timeline_basic_reader_shows_amount_old_or_new": true,
+      "timeline_basic_reader_title_exposes_history": true,
+      "timeline_funding_reader_shows_amount_old_and_new": true,
+      "timeline_funding_reader_title_exposes_history": true
+    },
+    "baseline_head": "45d7a02a8ff0762e4200228d3e90f3cae4f5d287",
+    "fixed": {
+      "after_revocation_original_payment_timeline_status": 404,
+      "masked_tracking_event_retains_its_read_only_state": true,
+      "mention_after_revocation_A_exposes_history": false,
+      "mention_after_revocation_B_exposes_history": false,
+      "raw_audit_unchanged": true,
+      "recipient_body_preserved": true,
+      "timeline_basic_reader_keeps_clear_nonsensitive_changes": true,
+      "timeline_basic_reader_shows_amount_old_or_new": false,
+      "timeline_basic_reader_title_exposes_history": false,
+      "timeline_funding_reader_shows_amount_old_and_new": true,
+      "timeline_funding_reader_title_exposes_history": true
+    },
+    "timeline_boundary_tests": 25
+  },
   "rolled_back": true,
   "same_role_funding_scope": {
     "A_direct": "historical_title_hidden",
     "B_joint": "historical_title_authorized_before_revocation"
   },
   "source_fingerprints": {
+    "smart_construction_core/handlers/my_work_summary.py": "c8c6a3882e8faadd55850784b3e5ab859131ee3885313d5577780a40374d8f94",
     "smart_construction_core/models/core/payment_request.py": "1cb612b73c3c4915e7f7182f3e844f2853508e8f08b75dae7b83792905b9ab2a",
     "smart_construction_core/models/support/__init__.py": "9eabc127c86fbcbcf21c18c787c4db5690af57d942c25edef85b8905297ab90c",
     "smart_construction_core/models/support/mail_message_payment_title.py": "4efef0c7a53b9d84acc6884b869a35be1137846ccacf174a7963aa558c4009fc",
@@ -33,7 +63,8 @@
     "smart_construction_core/models/support/role_scope.py": "84ef09f2d352105081d323553e0d5895ce601edaf65ff0885b48e6ab5bc639f9",
     "smart_construction_core/models/support/runtime_user_management.py": "3ef9f1f042e9441a0b236bdffbd289808c94edd76f11defd38ac9ac058f1571c",
     "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed",
-    "smart_construction_core/views/support/mail_notification_product_views.xml": "74bebd99c8089325c8fa9b4963450c6008ebfdbad67ca72f80a8c7ebb2e61a60"
+    "smart_construction_core/views/support/mail_notification_product_views.xml": "74bebd99c8089325c8fa9b4963450c6008ebfdbad67ca72f80a8c7ebb2e61a60",
+    "smart_core/handlers/chatter_timeline.py": "74c2ae3c88aac4a66974236eee13cd59007289aa5f8ae5902a51ebce727f6195"
   },
   "targeted_installed_methods": [
     "TestProductMessageNotification.test_product_entry_uses_native_recipient_notification_authority",

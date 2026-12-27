@@ -246,9 +246,9 @@ Generated from repository source files. This report is informational during the 
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 927 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
+| 924 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 924 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 922 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
-| 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 916 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
@@ -257,12 +257,12 @@ Generated from repository source files. This report is informational during the 
 | 896 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 895 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
+| 890 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 888 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
-| 877 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
