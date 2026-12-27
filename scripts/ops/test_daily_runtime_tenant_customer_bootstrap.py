@@ -458,6 +458,69 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             return mock.Mock(returncode=0, stdout="\n".join([selected["database"], sha, "2.0.0-rc.16"]))
         return observed_version
 
+    def test_signed_role_supplement_is_limited_to_the_verified_legacy_instance(self):
+        configured = declaration()
+        duty = configured["duties"][0]
+        sha = "f" * 40
+        observed_version = self.dispatch_fixture(configured, sha)
+        issued = datetime.utcnow() - timedelta(minutes=1)
+        signed = {
+            "schema_version": "tenant_role_supplement.v1",
+            "authorization_id": "00000000-0000-4000-8000-000000000001",
+            "tenant_key": duty["tenant_key"], "namespace_id": "ns_0123456789ab",
+            "instance_generation": "00000000-0000-4000-8000-000000000002",
+            "database_uuid": "00000000-0000-4000-8000-000000000003", "database_oid": "12345",
+            "company_id": 1, "registration_id": 2, "beneficiary_id": 3,
+            "assignment_id": 4, "role_version_id": 5, "role_code": "executive",
+            "role_source_digest": "a" * 64, "executor_identity_key": "smart_core.isolated_executor",
+            "evidence_ref": "isolated/role-supplement",
+            "issued_at_utc": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "valid_until_utc": (issued + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        witness = {
+            "company_id": 1, "registration_id": 2, "admin_id": 3, "database_oid": "12345",
+            "historical_receipt_sha256": "b" * 64,
+        }
+        scope = {
+            "namespace_id": signed["namespace_id"], "historical_receipt_sha256": "b" * 64,
+            "binding": {"operation": "reconcile", "generation": signed["instance_generation"],
+                        "database_uuid": signed["database_uuid"], "reconciliation": witness},
+        }
+
+        def revision_readback(host, command):
+            result = observed_version(host, command)
+            return mock.Mock(returncode=0, stdout="\n".join(result.stdout.splitlines()[:2]))
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(bootstrap, "_ssh", side_effect=revision_readback),
+            mock.patch.object(bootstrap, "opening_control", return_value=scope),
+            mock.patch.object(bootstrap, "_run_tenant_opening") as tenant,
+            mock.patch.dict(os.environ, {bootstrap.SUPPLEMENT_CONFIRM_ENV: bootstrap.SUPPLEMENT_CONFIRM_VALUE}),
+        ):
+            doc, signature, public_key = self.write_manifest(directory, signed)
+            inputs = dict(
+                ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
+                manifest_path=doc, signature_path=signature, public_key_path=public_key, expected_sha=sha,
+                opening_declaration=configured,
+            )
+            tenant.return_value = {
+                "authorization_id": signed["authorization_id"], "assignment_id": 4,
+                "writes": False, "batch_id": None, "batch_state": None,
+            }
+            self.assertEqual(bootstrap.execute(**inputs, operation="supplement-role-plan")["status"], "PASS")
+            self.assertEqual(tenant.call_args.args[2], {"maintenance_capability": ""})
+            tenant.reset_mock()
+            witness["admin_id"] = 99
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "administrator"):
+                bootstrap.execute(**inputs, operation="supplement-role")
+            tenant.assert_not_called()
+            witness["admin_id"] = 3
+            tenant.return_value.update(writes=True, batch_id=10, batch_state="preview", approval_status="pending")
+            receipt = bootstrap.execute(**inputs, operation="supplement-role")
+            self.assertEqual(receipt["status"], "PENDING_AUTHORIZATION")
+            self.assertTrue(tenant.call_args.args[2]["maintenance_capability"])
+
     def test_legacy_reconciliation_requires_signed_identity_and_preserves_history(self):
         configured = declaration()
         duty = configured["duties"][0]

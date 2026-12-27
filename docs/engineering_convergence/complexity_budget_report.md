@@ -55,6 +55,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
+| 2185 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -62,7 +63,6 @@ Generated from repository source files. This report is informational during the 
 | 2131 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2073 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2039 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
@@ -70,7 +70,7 @@ Generated from repository source files. This report is informational during the 
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
-| 1961 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 1968 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1922 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
@@ -127,14 +127,15 @@ Generated from repository source files. This report is informational during the 
 | 1481 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1476 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
+| 1452 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1415 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1390 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
-| 1389 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
+| 1386 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1361 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
@@ -160,7 +161,6 @@ Generated from repository source files. This report is informational during the 
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1253 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
-| 1239 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1226 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
@@ -365,6 +365,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
+| 2185 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -372,7 +373,6 @@ Generated from repository source files. This report is informational during the 
 | 2131 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2073 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2039 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
@@ -380,7 +380,7 @@ Generated from repository source files. This report is informational during the 
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
-| 1961 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 1968 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1922 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |

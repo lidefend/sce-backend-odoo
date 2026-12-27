@@ -28,3 +28,9 @@
 [隔离验收回执](platform_tenant_instance_generation_acceptance.json) 记录七个场景的执行事件、物理库读回、R3 专项结果、源码摘要及测试接线边界。
 
 本次产品 PR 不迁移具名租户，不替练习租户发布证明，不改变角色权限或审批。证据字段仍限于现有平台管理与审计范围。
+
+### 受管历史角色补办
+
+练习或客户开发租户完成历史实例绑定后，可以提交 `tenant_role_supplement.v1` 签名声明。声明限定为已核验首位管理员的已有 `executive` 草稿，包含不可重复消费的 `authorization_id`、独立授权依据、已发布版本及其来源摘要、当前租户与实例身份、独立受管办理身份和有效期。所用签名载体须获准用于角色授权。办理身份须已获受管导入资格并在整个审批期间有效。
+
+使用 `DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION=supplement-role-plan` 对单一职责进行只读核对。执行时改用 `supplement-role`，并设置 `CONFIRM_DAILY_RUNTIME_ROLE_SUPPLEMENT=SUBMIT_VERIFIED_EXISTING_ROLE_DRAFT`。回执分别报告已生效、待审批和未生效，重复提交只读取同一个批次。角色版本或实例世代变化时审批回调拒绝生效。撤销沿用企业角色的原办理路径。
