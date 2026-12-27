@@ -44,9 +44,9 @@ class BusinessRoleChange(models.Model):
     )
     authority_source = fields.Selection(
         [
-            (AUTHORITY_SOURCE_ENTERPRISE_ADMIN, "企业配置管理员"),
-            (AUTHORITY_SOURCE_VERIFIED_OPENING, "验证企业开通"),
-            (AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT, "受管历史授权补办"),
+            ("enterprise_admin", "企业配置管理员"),
+            ("verified_opening", "验证企业开通"),
+            ("verified_supplement", "受管历史授权补办"),
         ],
         string='授权来源',
         readonly=True,

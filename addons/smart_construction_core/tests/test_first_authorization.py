@@ -16,6 +16,10 @@ from .business_case import BusinessTransactionCase
 @tagged("post_install", "-at_install", "first_authorization")
 class TestFirstAuthorization(BusinessTransactionCase):
     @classmethod
+    def register_business_company(cls, company, *, tenant_key="synthetic_first_authorization"):
+        return super().register_business_company(company, tenant_key=tenant_key)
+
+    @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env.company
