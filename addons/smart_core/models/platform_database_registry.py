@@ -39,6 +39,7 @@ from odoo.addons.smart_core.security.database_governance import (
     MAINTENANCE_ACCESS_OPERATIONS,
     MAINTENANCE_ACCESS_MAX_VALIDITY_HOURS,
     MAINTENANCE_ACCESS_STATE_LABELS,
+    ROLE_SUPPLEMENT_OPERATION,
     maintenance_access_grants_business_data_scope,
     resolve_operation_target_state,
     validate_database_governance_principal,
@@ -48,6 +49,7 @@ from odoo.addons.smart_core.security.database_governance import (
 )
 from odoo.addons.smart_core.security.platform_admin import (
     SECURITY_ADMIN_GROUP,
+    is_declared_platform_control_database,
     user_is_platform_control_admin,
     user_is_security_admin,
 )
@@ -554,6 +556,8 @@ class ScPlatformMaintenanceAccess(models.Model):
                 declared_operations = list(validate_maintenance_operations(operations))
             except ValueError as error:
                 raise ValidationError(str(error)) from error
+        if ROLE_SUPPLEMENT_OPERATION in declared_operations and capability != "migrate":
+            raise ValidationError("ROLE_SUPPLEMENT_MAINTENANCE_CAPABILITY_REQUIRED")
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         record = self.sudo().with_context(sc_platform_database_managed=True).create([{
             "name": "MA-%s-%s" % (registration.db_name, capability),
@@ -809,17 +813,35 @@ class ScPlatformMaintenanceAccess(models.Model):
         }
 
     @api.model
-    def _active_access(self, db_name, capability):
-        """Return the covering approved access, or an empty recordset."""
+    def _active_access(self, db_name, capability, *, supplement_subject=None):
+        """Find an in-window approval for the specific maintenance operation."""
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         now = fields.Datetime.now()
-        return self.sudo().search([
+        domain = [
             ("registration_id", "=", registration.id),
             ("capability", "=", capability),
             ("state", "=", "approved"),
             ("valid_from", "<=", now),
             ("valid_until", ">=", now),
-        ], limit=1)
+        ]
+        if supplement_subject:
+            domain.append(("subject_checksum", "=", supplement_subject))
+        accesses = self.sudo().search(domain)
+        return accesses.filtered(
+            lambda record: (ROLE_SUPPLEMENT_OPERATION in (record.authorized_operations or []))
+            == bool(supplement_subject)
+        )[:1]
+
+    @api.model
+    def _role_supplement_approval(self, *, db_name, subject_checksum):
+        if self.env.uid != SUPERUSER_ID or not self.env.su or not is_declared_platform_control_database(
+            self.env.cr.dbname, self.env,
+        ):
+            raise AccessError("ROLE_SUPPLEMENT_PLATFORM_OPERATOR_REQUIRED")
+        if not re.fullmatch(r"[0-9a-f]{64}", subject_checksum or ""):
+            raise ValidationError("ROLE_SUPPLEMENT_SUBJECT_INVALID")
+        access = self._active_access(db_name, "migrate", supplement_subject=subject_checksum)
+        return self._projection(access) if access else None
 
     @api.model
     def _approved_access_projection(self, *, db_name, capability):

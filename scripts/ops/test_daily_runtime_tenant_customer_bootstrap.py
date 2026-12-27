@@ -472,7 +472,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "database_uuid": "00000000-0000-4000-8000-000000000003", "database_oid": "12345",
             "company_id": 1, "registration_id": 2, "beneficiary_id": 3,
             "assignment_id": 4, "role_version_id": 5, "role_code": "executive",
-            "role_source_digest": "a" * 64, "executor_identity_key": "smart_core.isolated_executor",
+            "role_source_digest": "a" * 64, "executor_identity_key": duty["payload_operator"]["identity_key"],
             "evidence_ref": "isolated/role-supplement",
             "issued_at_utc": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "valid_until_utc": (issued + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -494,11 +494,21 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             mock.patch.object(bootstrap, "_ssh", side_effect=revision_readback),
-            mock.patch.object(bootstrap, "opening_control", return_value=scope),
+            mock.patch.object(bootstrap, "opening_control") as control,
             mock.patch.object(bootstrap, "_run_tenant_opening") as tenant,
             mock.patch.dict(os.environ, {bootstrap.SUPPLEMENT_CONFIRM_ENV: bootstrap.SUPPLEMENT_CONFIRM_VALUE}),
         ):
             doc, signature, public_key = self.write_manifest(directory, signed)
+            subject = bootstrap.supplement_subject(signed, hashlib.sha256(public_key.read_bytes()).hexdigest())
+            approval = {
+                "access_id": 22, "state": "approved", "db_name": duty["database"], "tenant_key": duty["tenant_key"],
+                "operator_identity_key": signed["executor_identity_key"], "authorized_operations": ["role_supplement"],
+                "subject_checksum": subject, "evidence_reference": signed["evidence_ref"], "approved_by": "reviewer",
+                "requested_by": "requester", "valid_until": (issued + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            control.side_effect = lambda host, declared, duty, method, **kwargs: (
+                scope if method == "legacy_reconciliation" else approval
+            )
             inputs = dict(
                 ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
                 manifest_path=doc, signature_path=signature, public_key_path=public_key, expected_sha=sha,
@@ -511,6 +521,14 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(bootstrap.execute(**inputs, operation="supplement-role-plan")["status"], "PASS")
             self.assertEqual(tenant.call_args.args[2], {"maintenance_capability": ""})
             tenant.reset_mock()
+            duty["payload_operator"]["identity_key"] = "smart_core.another_operator"
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "declared duty operator"):
+                bootstrap.execute(**inputs, operation="supplement-role-plan")
+            duty["payload_operator"]["identity_key"] = signed["executor_identity_key"]
+            approval["subject_checksum"] = "0" * 64
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "independent platform approval"):
+                bootstrap.execute(**inputs, operation="supplement-role-plan")
+            approval["subject_checksum"] = subject
             witness["admin_id"] = 99
             with self.assertRaisesRegex(bootstrap.BootstrapError, "administrator"):
                 bootstrap.execute(**inputs, operation="supplement-role")

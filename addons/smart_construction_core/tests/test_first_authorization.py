@@ -411,9 +411,15 @@ class TestFirstAuthorization(BusinessTransactionCase):
         self.assertEqual(assignment.state, "revoked")
         self.assertEqual(self._submit_supplement(declaration), (change, False))
         self.assertEqual(assignment.state, "revoked")
+        assignment.with_user(self.admin).action_activate()
+        self.assertEqual(assignment.state, "active")
+        authority = self._submit_supplement(declaration)[0]._supplement_effectiveness()
+        self.assertFalse(authority["supplement_effective"])
+        self.assertEqual(authority["current_authority_source"], "enterprise_admin")
+        self.assertNotEqual(authority["current_authority_event_id"], authority["historical_activation_event_id"])
         self.assertEqual(self.env["sc.business.role.event"].sudo().search_count([
             ("assignment_id", "=", assignment.id), ("action", "=", "activate"),
-        ]), 1)
+        ]), 2)
 
     def test_supplement_checks_persisted_facts_after_native_approval(self):
         _policy, reviewer = self._approval_policy()
@@ -423,6 +429,8 @@ class TestFirstAuthorization(BusinessTransactionCase):
         self.assertEqual(change.state, "preview")
         self.assertEqual(assignment.state, "draft")
         self.assertEqual(self._submit_supplement(declaration), (change, False))
+        action = assignment.with_user(self.admin).action_activate()
+        self.assertEqual(action["res_id"], change.id)
         with self.assertRaises(AccessError):
             change.with_user(self.executor).write({"assignment_ids": [Command.clear()]})
         change.with_user(reviewer).validate_tier()
@@ -441,3 +449,14 @@ class TestFirstAuthorization(BusinessTransactionCase):
         self.assertEqual(assignment.state, "draft")
         with self.assertRaisesRegex(AccessError, "ROLE_SUPPLEMENT_INSTANCE_MISMATCH"):
             self._submit_supplement(declaration)
+
+
+    def test_supplement_cannot_replace_an_ordinary_pending_grant(self):
+        self._approval_policy()
+        assignment, declaration = self._supplement_fixture()
+        action = assignment.with_user(self.admin).action_activate()
+        change = self.env["sc.business.role.change"].browse(action["res_id"])
+        self.assertIn(change.validation_status, ("pending", "waiting"))
+        with self.assertRaisesRegex(UserError, "ROLE_SUPPLEMENT_DRAFT_UNAVAILABLE"):
+            self._submit_supplement(declaration)
+        self.assertEqual(assignment._submitted_grant_changes().ids, [change.id])

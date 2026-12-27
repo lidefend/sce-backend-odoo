@@ -155,6 +155,7 @@ MAINTENANCE_ACCESS_STATE_LABELS = {
 #: that names only one of them cannot cover the other, and approving "the
 #: import" can never implicitly authorize creating a service identity.
 MAINTENANCE_ACCESS_OPERATIONS = ("provision", "grant")
+ROLE_SUPPLEMENT_OPERATION = "role_supplement"
 MAINTENANCE_ACCESS_MAX_VALIDITY_HOURS = 24
 #: A maintenance authorization has to cite the authority it rests on, so one
 #: ledger row answers "who allowed this, and under which decision" without a
@@ -235,6 +236,8 @@ def validate_maintenance_operations(operations):
     values = operations if isinstance(operations, (list, tuple)) else None
     if not values:
         raise ValueError("DATABASE_GOVERNANCE_MAINTENANCE_OPERATIONS_REQUIRED")
+    if values == [ROLE_SUPPLEMENT_OPERATION] or values == (ROLE_SUPPLEMENT_OPERATION,):
+        return (ROLE_SUPPLEMENT_OPERATION,)
     resolved = []
     for value in values:
         name = value if isinstance(value, str) else None

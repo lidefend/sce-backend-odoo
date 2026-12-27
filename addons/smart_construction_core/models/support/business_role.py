@@ -1778,6 +1778,18 @@ class UserRoleAssignment(models.Model):
             for offset in range(0, len(ordered), AUTHORITY_BATCH_LIMIT)
         ])
 
+    def _submitted_grant_changes(self, *, excluding=None):
+        domain = [
+            ("operation", "=", "grant"), ("assignment_ids", "in", self.ids),
+            ("state", "=", "preview"),
+        ]
+        if excluding:
+            domain.append(("id", "!=", excluding.id))
+        return self.env["sc.business.role.change"].sudo().search(domain).filtered(
+            lambda change: change.queue_state == "queued"
+            or (change.review_ids and change.validation_status in ("waiting", "pending", "validated"))
+        )
+
     def _route_authority_change(self, operation, *, submission_key=None):
         self._check_management()
         if len(self.role_id) != 1:
@@ -1793,6 +1805,15 @@ class UserRoleAssignment(models.Model):
         pending = self.filtered(lambda a: a.state != 'active' if operation == 'grant' else a.state == 'active')
         if not pending:
             return True
+        if operation == 'grant' and pending.role_id.code == SUPPLEMENT_ROLE_CODE:
+            submitted = pending._submitted_grant_changes()
+            if submitted:
+                if len(submitted) == 1 and set(submitted.assignment_ids.ids) == set(pending.ids):
+                    existing = submitted.with_env(self.env)
+                    existing.check_access_rights('read')
+                    existing.check_access_rule('read')
+                    return self._role_change_action(existing, single=True)
+                raise UserError(_("部分人员已提交授权，请查看原办理批次。"))
         if len(pending) > AUTHORITY_BATCH_LIMIT:
             return pending._prepare_change_batches(operation)
         domain = [
@@ -1823,7 +1844,7 @@ class UserRoleAssignment(models.Model):
     def action_revoke(self):
         return self._route_authority_change('revoke')
 
-    def _apply_activation(self, *, managed_grant=None):
+    def _apply_activation(self, *, managed_grant=None, batch=None):
         if len(self) > AUTHORITY_BATCH_LIMIT:
             raise UserError(_("每次最多处理 %s 人，请分批办理。") % AUTHORITY_BATCH_LIMIT)
         if managed_grant:
@@ -1844,7 +1865,10 @@ class UserRoleAssignment(models.Model):
                 assignment.user_id._sc_replace_group_authority_source(assignment._source(version), version._grant_roots())
                 assignment.user_id._sc_explicit_group_roots()
                 super(UserRoleAssignment, assignment).write({'version_id': version.id, 'state': 'active'})
-                assignment.role_id._event('activate', version, assignment)
+                details = {
+                    'batch_id': batch.id, 'authority_source': batch.authority_source,
+                } if batch else None
+                assignment.role_id._event('activate', version, assignment, details)
         self.env.registry.clear_cache()
         return True
 
