@@ -9,6 +9,8 @@ from odoo.models import fix_import_export_id_paths
 from odoo.tools import email_normalize, file_open
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 
+from .business_role import MANAGED_GRANT_SOURCES
+
 
 _USER_IMPORT = object()
 _BUSINESS_CONFIG_ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
@@ -254,6 +256,7 @@ class ResUsers(models.Model):
             "base.group_system",
             "smart_construction_core.group_sc_cap_config_admin",
             "smart_core.group_smart_core_admin",
+            "smart_core.group_smart_core_tenant_payload_importer",
         )
         return self.env["res.groups"].sudo().browse([
             group.id
@@ -292,6 +295,21 @@ class ResUsers(models.Model):
             and (not template_user or request_user.id != template_user.id)
         ):
             user_ids.add(request_user.id)
+        # The provisioning record and managed authorization history survive
+        # withdrawal of the operator's temporary importer group.
+        identities = self.env["ir.model.data"].sudo().search([
+            ("model", "=", "res.users"),
+            ("module", "=", "smart_core"),
+            ("name", "=like", r"svc\_tenant\_payload\_operator\_%"),
+            ("noupdate", "=", True),
+            ("res_id", "in", sorted(user_ids)),
+        ])
+        managed_changes = self.env["sc.business.role.change"].sudo().search([
+            ("authority_source", "in", MANAGED_GRANT_SOURCES),
+            ("first_authorization_executor_id", "in", sorted(user_ids)),
+        ])
+        user_ids.difference_update(identities.mapped("res_id"))
+        user_ids.difference_update(managed_changes.first_authorization_executor_id.ids)
         return sorted(user_ids)
 
     @api.depends_context("uid", "allowed_company_ids")

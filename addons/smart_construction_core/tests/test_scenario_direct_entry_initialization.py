@@ -410,6 +410,27 @@ class TestScenarioDirectInitialization(
                 "employee-role-shortcut-target",
                 internal_group,
             )
+            operator = create_user("managed-operator-visibility-fixture", internal_group)
+            self.env["ir.model.data"].sudo().create({
+                "module": "smart_core",
+                "name": "svc_tenant_payload_operator_visibility_fixture",
+                "model": "res.users",
+                "res_id": operator.id,
+                "noupdate": True,
+            })
+            for action_xmlid in (
+                "action_sc_runtime_user_management",
+                "action_sc_employee_management",
+                "action_sc_product_data_permission_v1",
+            ):
+                user_action = self.env.ref(f"smart_construction_core.{action_xmlid}")
+                listed = self.env["res.users"].with_user(actor).with_context(active_test=False).search(
+                    ast.literal_eval(user_action.domain) + [("id", "in", (target | operator).ids)]
+                )
+                self.assertEqual(listed.ids, target.ids, action_xmlid)
+            self.assertFalse(operator.with_user(actor).sc_runtime_company_maintainable)
+            with self.assertRaises(ValidationError):
+                operator.with_user(actor).action_sc_manage_business_roles()
             action = target.with_user(actor).action_sc_manage_business_roles()
             self.assertEqual(action["type"], "ir.actions.act_window")
             self.assertEqual(action["id"], expected_action.id)

@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "id": "MANAGED-OPERATOR-VISIBILITY-20261227",
+  "branch": "fix/managed-operator-visibility-20261227",
+  "baseline_sha": "9495328d6c37b12af26b289754290ff0f29b035c",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MANAGED-OPERATOR-VISIBILITY-20261227.yaml",
+  "record": ".agent/runs/MANAGED-OPERATOR-VISIBILITY-20261227/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MANAGED-OPERATOR-VISIBILITY-20261227.yaml",
+    ".agent/runs/MANAGED-OPERATOR-VISIBILITY-20261227/run.json",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered disposable Odoo test profile. Practice is read-only during candidate verification."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Existing product-fact method verifies three installed enterprise action domains exclude the operator and retain a normal user."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Exact Draft PR checks",
+      "reason": "Shared P1 management scope."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Separate mainline release",
+      "reason": "This candidate is tracked through protected integration."
+    }
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ]
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "14f32c142fbcbf2f3e037251eb4f10541ed884748fbcdc35275544ae2f991612",
+    "decision": "Reuse the installed native action domains and P1 company-user eligibility check.",
+    "upstream": "Odoo user groups and external IDs, managed authorization executor history and native company-user action domains.",
+    "gap": "A managed internal operator remains an internal user when its importer membership is withdrawn.",
+    "extension": "Exclude governed service identities in the existing company-user eligibility method. All existing action domains and target guards use that method.",
+    "verification": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
+  },
+  "blockers": [],
+  "next_exact_step": "Run the sole installed product-fact closure on the clean exact candidate."
+}
