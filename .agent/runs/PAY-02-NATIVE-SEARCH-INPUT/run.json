@@ -22,7 +22,9 @@
     "frontend/packages/schema/src/index.ts",
     "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts",
     "addons/smart_core/app_config_engine/models/app_search_config.py",
-    "addons/smart_core/tests/test_contract_projection_json_boundaries.py"
+    "addons/smart_core/tests/test_contract_projection_json_boundaries.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "checks": {},
   "environment": {
