@@ -241,6 +241,23 @@ def provision(env, *, declaration: dict, authorization: dict) -> dict:
             }
         )
         created = True
+    # A native provenance row under this lifecycle's module identity is separate
+    # from the external ID supplied by the duty declaration.
+    identities = env["ir.model.data"].sudo()
+    marker = identities.search([
+        ("module", "=", __name__),
+        ("name", "=", str(user.id)),
+    ], limit=1)
+    if not marker:
+        identities.create({
+            "module": __name__,
+            "name": str(user.id),
+            "model": "res.users",
+            "res_id": user.id,
+            "noupdate": True,
+        })
+    elif marker.model != "res.users" or marker.res_id != user.id:
+        _fail("TPO_MANAGED_IDENTITY_MARKER_CONFLICT")
     readback = read_operator(env, identity_xmlid=declared["identity_key"])
     operator = readback["operator"] or {}
     if operator.get("has_native_api_keys"):
@@ -250,7 +267,7 @@ def provision(env, *, declaration: dict, authorization: dict) -> dict:
         _fail("TPO_OPERATOR_HAS_UNMANAGED_API_KEY")
     readback["mode"] = "provision"
     # The readback part of this report wrote nothing; the lifecycle part did.
-    readback["writes"] = 1 if created else 0
+    readback["writes"] = int(created or not marker)
     readback["created"] = created
     readback["plan"] = plan
     readback["authorization"] = approval

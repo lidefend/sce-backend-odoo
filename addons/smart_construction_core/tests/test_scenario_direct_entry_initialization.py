@@ -410,6 +410,42 @@ class TestScenarioDirectInitialization(
                 "employee-role-shortcut-target",
                 internal_group,
             )
+            from odoo.addons.smart_core.security import tenant_payload_operator as lifecycle
+            from odoo.addons.smart_core.tests.test_tenant_payload_operator_lifecycle import (
+                TestTenantPayloadOperatorLifecycle,
+            )
+
+            identity = "smart_core.customer_import_operator"
+            self.env["ir.config_parameter"].sudo().set_param(
+                "sc.tenant.bound_tenant_key", "operator-lifecycle-test",
+            )
+            declaration = TestTenantPayloadOperatorLifecycle.declaration(
+                self, identity_key=identity, login="managed-operator-visibility-fixture",
+            )
+            approval = TestTenantPayloadOperatorLifecycle.authorization(
+                self, operator_identity_key=identity,
+            )
+            lifecycle.provision(self.env, declaration=declaration, authorization=approval)
+            lifecycle.grant_import_scope(self.env, identity_xmlid=identity, authorization=approval)
+            withdrawn = lifecycle.revoke_import_scope(self.env, identity_xmlid=identity)
+            operator = self.env.ref(identity)
+            self.assertFalse(withdrawn["operator"]["is_importer"])
+            self.assertFalse(self.env["sc.business.role.change"].sudo().search_count([
+                ("first_authorization_executor_id", "=", operator.id),
+            ]))
+            for action_xmlid in (
+                "action_sc_runtime_user_management",
+                "action_sc_employee_management",
+                "action_sc_product_data_permission_v1",
+            ):
+                user_action = self.env.ref(f"smart_construction_core.{action_xmlid}")
+                listed = self.env["res.users"].with_user(actor).with_context(active_test=False).search(
+                    ast.literal_eval(user_action.domain) + [("id", "in", (actor | target | operator).ids)]
+                )
+                self.assertEqual(set(listed.ids), {actor.id, target.id}, action_xmlid)
+            self.assertFalse(operator.with_user(actor).sc_runtime_company_maintainable)
+            with self.assertRaises(ValidationError):
+                operator.with_user(actor).action_sc_manage_business_roles()
             action = target.with_user(actor).action_sc_manage_business_roles()
             self.assertEqual(action["type"], "ir.actions.act_window")
             self.assertEqual(action["id"], expected_action.id)
