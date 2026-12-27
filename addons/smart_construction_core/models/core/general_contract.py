@@ -2,6 +2,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
 
@@ -9,11 +10,15 @@ from ..support.state_machine import ScStateMachine
 class ScGeneralContract(models.Model):
     _name = "sc.general.contract"
     _description = "综合合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
     _order = "contract_date desc, id desc"
+    _sc_amount_additional_groups = dict.fromkeys(
+        ("uninvoiced_amount", "unreceived_amount", "unpaid_amount"),
+        ("smart_construction_core.group_sc_cap_project_operation_read",),
+    )
     # Assigned reviewers decide tier.review; they need not edit the contract.
     # Consumed only after fresh work-item assignment/state/company validation.
     _sc_tier_review_record_access_mode = "read"
@@ -93,23 +98,24 @@ class ScGeneralContract(models.Model):
     contract_date = fields.Date(string="合同日期", default=fields.Date.context_today, index=True)
     expected_sign_date = fields.Date(string="合同预计签订日期", index=True)
     completion_date = fields.Date(string="计划交货或完工日期", index=True)
-    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", required=True)
-    amount_untaxed = fields.Monetary(string="不含税金额", currency_field="currency_id")
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id")
-    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id")
-    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    received_amount = fields.Monetary(string="收款金额", currency_field="currency_id")
-    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id")
-    unpaid_amount = fields.Monetary(string="未付款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    prepayment_amount = fields.Monetary(string="预付款", currency_field="currency_id")
-    install_debug_payment = fields.Monetary(string="安装调试款", currency_field="currency_id")
+    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", required=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
+    amount_untaxed = fields.Monetary(string="不含税金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    received_amount = fields.Monetary(string="收款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    unpaid_amount = fields.Monetary(string="未付款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    prepayment_amount = fields.Monetary(string="预付款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    install_debug_payment = fields.Monetary(string="安装调试款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     install_commissioning_payment = fields.Monetary(
         string="安装调试款金额",
         currency_field="currency_id",
         compute="_compute_business_aliases",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
-    warranty_deposit = fields.Monetary(string="质保金", currency_field="currency_id")
+    warranty_deposit = fields.Monetary(string="质保金", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     tax_id = fields.Many2one(
         "account.tax",
         string="税率",
@@ -117,8 +123,8 @@ class ScGeneralContract(models.Model):
         help="合同办理使用的税率百分比。历史税率数值会同步保留。",
     )
     tax_rate = fields.Float(string="税率（数值）", digits=(16, 4))
-    change_amount_total = fields.Monetary(string="累计变更金额", currency_field="currency_id")
-    change_rate = fields.Float(string="变更率(%)", compute="_compute_change_rate", store=True)
+    change_amount_total = fields.Monetary(string="累计变更金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    change_rate = fields.Float(string="变更率(%)", compute="_compute_change_rate", store=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -168,6 +174,7 @@ class ScGeneralContract(models.Model):
             self._sync_tax_vals(vals)
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
         if self._needs_contract_direction_refresh(vals):
             vals = dict(vals)
@@ -401,7 +408,7 @@ class ScGeneralContract(models.Model):
                 raise UserError(_("一般合同（公司）必须填写合同名称。"))
             if not rec.partner_id and not rec.partner_name_text:
                 raise UserError(_("一般合同（公司）必须填写往来单位或合同方文本。"))
-            if rec.amount_total <= 0:
+            if rec.sudo().amount_total <= 0:
                 raise UserError(_("一般合同（公司）合同金额必须大于0。"))
             if rec.contract_direction == "unknown":
                 raise UserError(_("一般合同（公司）必须明确合同方向。"))

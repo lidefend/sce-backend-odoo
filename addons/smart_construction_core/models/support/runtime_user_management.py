@@ -22,11 +22,16 @@ _ROLE_SCOPED_MODELS = {
     **dict.fromkeys((
         "construction.contract", "project.cost.ledger", "payment.request",
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
+        "sc.general.contract",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
     "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
     "sc.settlement.adjustment": ("company_id", "project_id.", "settlement_id"),
+    "construction.contract.line": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
+    "sc.contract.change": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
+    "project.cost.period": ("project_id.company_id", "project_id.", None),
 }
+_COMPANY_LEVEL_ROLE_MODELS = frozenset({"sc.general.contract"})
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
@@ -37,6 +42,10 @@ _NONSTANDARD_USER_IMPORT_ROLE_FIELDS = _LEGACY_GROUP_INPUT_FIELDS | {
     "sc_business_role_ids",
     "sc_business_role_selection_ids",
 }
+
+
+def _includes_company_level_records(model_name, strategies):
+    return model_name in _COMPANY_LEVEL_ROLE_MODELS and strategies == _OPERATION_STRATEGIES
 
 
 class ResGroups(models.Model):
@@ -258,10 +267,15 @@ class ResUsers(models.Model):
                     relation = self.env[model_name]._fields[parent_path]
                     if relation.required and relation.comodel_name not in readable_models:
                         continue
+                scopes_for_grant = strategies
+                if _includes_company_level_records(model_name, strategies):
+                    # This scope requires one fully qualified grant and cannot
+                    # be derived from the union of project strategies.
+                    scopes_for_grant += ("company_without_project",)
                 for mode, published, current in zip(_ROLE_SCOPE_MODES, permissions, native_permissions):
                     if published and current:
                         role_operations.setdefault(model_name, {}).setdefault(mode, set()).update(
-                            (company_id, strategy) for company_id in companies for strategy in strategies
+                            (company_id, scope) for company_id in companies for scope in scopes_for_grant
                         )
         return {
             "company_ids": sorted(scopes),
@@ -988,6 +1002,11 @@ class IrRule(models.Model):
             if project_path:
                 for anchor, company_id in zip(anchors, companies):
                     anchor.append((project_path + "company_id", "=", company_id))
+            if _includes_company_level_records(model_name, strategies):
+                anchors.extend([
+                    [(company_path, "=", company_id), (project_path.rstrip("."), "=", False)]
+                    for company_id in companies
+                ])
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),

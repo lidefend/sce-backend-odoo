@@ -1245,6 +1245,7 @@ class ConstructionContractLine(models.Model):
     """Business contract details with optional BoQ linkage."""
 
     _name = "construction.contract.line"
+    _inherit = ["sc.role.scoped.fields.mixin"]
     _description = "合同明细"
     _order = "sequence, id"
 
@@ -1375,6 +1376,10 @@ class ConstructionContractLine(models.Model):
     )
 
     note = fields.Char("备注")
+
+    @check_role_scope_after_write("contract_id", enforce_native=True)
+    def write(self, vals):
+        return super().write(vals)
 
     @api.depends("qty_contract", "price_contract")
     def _compute_amount_contract(self):
