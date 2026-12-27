@@ -22,11 +22,16 @@ _ROLE_SCOPED_MODELS = {
     **dict.fromkeys((
         "construction.contract", "project.cost.ledger", "payment.request",
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
+        "sc.general.contract",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
     "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
     "sc.settlement.adjustment": ("company_id", "project_id.", "settlement_id"),
+    "construction.contract.line": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
+    "sc.contract.change": ("contract_id.company_id", "contract_id.project_id.", "contract_id"),
+    "project.cost.period": ("project_id.company_id", "project_id.", None),
 }
+_COMPANY_LEVEL_ROLE_MODELS = frozenset({"sc.general.contract"})
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
@@ -988,6 +993,11 @@ class IrRule(models.Model):
             if project_path:
                 for anchor, company_id in zip(anchors, companies):
                     anchor.append((project_path + "company_id", "=", company_id))
+            if model_name in _COMPANY_LEVEL_ROLE_MODELS and strategies == _OPERATION_STRATEGIES:
+                anchors.extend([
+                    [(company_path, "=", company_id), (project_path.rstrip("."), "=", False)]
+                    for company_id in companies
+                ])
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),

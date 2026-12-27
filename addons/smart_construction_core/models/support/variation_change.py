@@ -2,6 +2,8 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
+from .role_scope import check_role_scope_after_write
+
 
 def _advisory_notification(title, advisories):
     suggestions = [item for item in advisories if item]
@@ -305,6 +307,7 @@ class ScContractChange(models.Model):
     _name = "sc.contract.change"
     _description = "合同变更"
     _inherit = [
+        "sc.role.scoped.fields.mixin",
         "mail.thread",
         "mail.activity.mixin",
         "tier.validation",
@@ -349,7 +352,12 @@ class ScContractChange(models.Model):
     reason = fields.Text("变更原因")
     before_summary = fields.Text("变更前内容")
     after_summary = fields.Text("变更后内容")
-    amount_delta = fields.Monetary("价款增减", currency_field="currency_id", tracking=True)
+    amount_delta = fields.Monetary(
+        "价款增减", currency_field="currency_id", tracking=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    sc_change_previous_snapshot = fields.Text(groups="smart_construction_core.group_sc_cap_project_operation_read")
+    sc_change_current_snapshot = fields.Text(groups="smart_construction_core.group_sc_cap_project_operation_read")
     duration_delta_days = fields.Integer("工期增减（天）")
     currency_id = fields.Many2one(
         related="contract_id.currency_id", store=True, readonly=True
@@ -412,6 +420,16 @@ class ScContractChange(models.Model):
             record.processing_advisory = (
                 "；".join(suggestions) if suggestions else ""
             )
+
+    @check_role_scope_after_write("contract_id", enforce_native=True)
+    def write(self, vals):
+        return super().write(vals)
+
+    def _sc_mark_change_effective(self, field_names=None):
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        # Record the original facts after the normal transition, with the same actor.
+        return super(ScContractChange, self.sudo())._sc_mark_change_effective(field_names)
 
     def _sc_change_snapshot_fields(self):
         return (

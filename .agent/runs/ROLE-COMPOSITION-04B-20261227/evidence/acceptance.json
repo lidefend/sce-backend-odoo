@@ -1,0 +1,155 @@
+{
+  "baseline": "2a4585923a9efc994ea709f4832e68b67790c312",
+  "environment": "Isolated PostgreSQL and Odoo 17 with upgraded smart_construction_core, ORM and effective native views. No browser or tenant data.",
+  "non_sudo": true,
+  "outcomes": {
+    "change_settlement_workflow": {
+      "status": "allowed",
+      "value": "source_change_and_adjustment_visible_in_authorized_scope"
+    },
+    "change_snapshot": "same_role_scope_as_amount_delta",
+    "change_workflow": {
+      "status": "allowed",
+      "value": "effective"
+    },
+    "construction.contract.line": {
+      "company_switch": "no_cross_company_records",
+      "formal_nested_form": "passed",
+      "mixed": {
+        "aggregate": 166.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 166.0,
+        "web_csv": 1
+      },
+      "revocation": "denied",
+      "single": {
+        "aggregate": 166.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 166.0,
+        "web_csv": 1
+      }
+    },
+    "native": {
+      "company_contract": "confirmed",
+      "contract_line_amount": 62,
+      "mixed_batch_amounts": [
+        9,
+        0
+      ],
+      "restricted_role_cannot_use_unlinked_contract": true
+    },
+    "period_operation": true,
+    "project.cost.period": {
+      "company_switch": "no_cross_company_records",
+      "mixed": {
+        "aggregate": 1,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": null,
+        "web_csv": 1
+      },
+      "revocation": "denied",
+      "single": {
+        "aggregate": 1,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": null,
+        "web_csv": 1
+      }
+    },
+    "sc.contract.change": {
+      "company_switch": "no_cross_company_records",
+      "formal_form": "passed",
+      "mixed": {
+        "aggregate": 11.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 11.0,
+        "web_csv": 1
+      },
+      "revocation": "denied",
+      "single": {
+        "aggregate": 11.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 11.0,
+        "web_csv": 1
+      }
+    },
+    "sc.general.contract": {
+      "company_switch": "no_cross_company_records",
+      "formal_form": "passed",
+      "mixed": {
+        "aggregate": 93.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 93.0,
+        "web_csv": 1
+      },
+      "revocation": "denied",
+      "scope_escape_via_unlink_project": "denied",
+      "single": {
+        "aggregate": 93.0,
+        "authorized_creation": "allowed",
+        "count": 1,
+        "denied_create": "denied",
+        "negative_records": 3,
+        "qualified_amount": 93.0,
+        "web_csv": 1
+      }
+    },
+    "split_amount": [
+      {
+        "amount_total": 93.0,
+        "contract_name": "RC03 A/direct Synthetic seed",
+        "id": 59,
+        "invoice_amount": null,
+        "uninvoiced_amount": null
+      },
+      {
+        "amount_total": null,
+        "contract_name": "RC03 B/joint Synthetic seed",
+        "id": 62,
+        "invoice_amount": 19.0,
+        "uninvoiced_amount": null
+      }
+    ]
+  },
+  "rolled_back": true,
+  "source_fingerprints": {
+    "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
+    "smart_construction_core/models/core/cost_period.py": "0c835581858362655fac92e1b35674c38598f495df48b1f4a5939f1f756b4663",
+    "smart_construction_core/models/core/general_contract.py": "51f00d25385586ac5ae6b0f712a6051f6c770886a5f03ce66a8a045b2da2d659",
+    "smart_construction_core/models/core/payment_request.py": "1cb612b73c3c4915e7f7182f3e844f2853508e8f08b75dae7b83792905b9ab2a",
+    "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+    "smart_construction_core/models/support/business_role_change.py": "35528aa64e9d091be3f8bdbc3104155ed94a2dec3f083bc70bc8c4d73f400c89",
+    "smart_construction_core/models/support/contract_center.py": "b16aa1e15655904b261c828bd1205dd7c085e86516a852d05334fea4d75d0952",
+    "smart_construction_core/models/support/role_scope.py": "84ef09f2d352105081d323553e0d5895ce601edaf65ff0885b48e6ab5bc639f9",
+    "smart_construction_core/models/support/runtime_user_management.py": "9135144bc80883575a50b7f70e30310f715b199b354041dc3ca6569712373c17",
+    "smart_construction_core/models/support/variation_change.py": "d0d32148a0fe501c160fbc8f6dd82ef67fcad72df5b44c4945ffd70b97affcde",
+    "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed",
+    "smart_construction_core/views/core/general_contract_views.xml": "0ce7664ddad08beb31c24c93487aca72a7b4e9b684bf9626e6d99f354b99e278",
+    "smart_construction_core/views/support/variation_change_views.xml": "dc90afd305eb70e4d3b1ec11e7c63b04ba6ca8ef78eb352cf622594ea55724d7"
+  },
+  "targeted_installed_methods": [
+    "TestP0StateClosure.test_general_contract_confirm_signed_business_flow",
+    "TestBusinessRole.test_finance_detail_obeys_payment_request_scope",
+    "TestBusinessRole.test_native_finance_account_creates_single_and_mixed_amount_batch"
+  ]
+}
