@@ -41,7 +41,7 @@ Generated from repository source files. This report is informational during the 
 | 3049 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
-| 2792 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 2806 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2762 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
@@ -351,7 +351,7 @@ Generated from repository source files. This report is informational during the 
 | 3049 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
-| 2792 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 2806 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2762 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |

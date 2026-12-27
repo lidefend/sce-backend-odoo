@@ -2341,7 +2341,20 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(created.assignment_ids.state, 'active')
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
 
+    def _enable_multi_company_role_scope(self):
+        plan = self.env['sc.subscription.plan'].create({
+            'name': 'Role scope preview plan',
+            'code': 'role_scope_preview',
+            'multi_company_enabled': True,
+        })
+        self.env['sc.subscription'].create({
+            'company_id': self.company.id,
+            'plan_id': plan.id,
+            'state': 'active',
+        })
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
+        self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(
             company_ids=self.company.ids, role_codes=['executive'],
         )
@@ -2397,6 +2410,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertNotIn('公司、项目范围保持不变', batch.result_text)
 
     def test_new_role_rights_can_apply_only_to_future_users_after_approval(self):
+        self._enable_multi_company_role_scope()
         role = self._role()
         previous = self._version(role)
         previous.write({'company_scope_mode': 'authorized_companies'})
