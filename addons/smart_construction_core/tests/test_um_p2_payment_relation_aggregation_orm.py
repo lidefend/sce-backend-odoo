@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
+import json
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 
 
 @tagged("post_install", "-at_install", "admin_vis_p3_project_record_rule_orm")
@@ -200,6 +206,43 @@ class TestUmP2PaymentRelationAggregationOrm(TransactionCase):
         self._line(request, "same-a2", self.settlement_a2)
         execution = self._execution(request)
         self.assertEqual(execution.contract_id, self.contract_a)
+
+    def test_formal_payment_list_finds_and_opens_its_basis(self):
+        request = self._request("basis-lookup", contract_id=self.contract_a.id, settlement_id=self.settlement_a1.id)
+        self._line(request, "basis-lookup", self.settlement_a1)
+        action = self.env.ref("smart_construction_core.menu_sc_user_payment_apply").action.read()[0]
+        env = self.caller_env
+        self.assertFalse(env.su)
+        page, _versions = PageAssembler(env, env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": action["res_model"], "view_types": ["tree"], "action_id": action["id"], "context": safe_eval(action["context"])},
+            action=action,
+        )
+        fields = ["name", "contract_id", "settlement_id", "line_settlement_summary"]
+        labels = {row["name"]: row["label"] for row in page["views"]["tree"]["columns_schema"] if row["name"] in fields}
+        self.assertEqual(set(labels), set(fields))
+        self.assertEqual(page["domain"], [("type", "=", "pay")])
+        self.assertEqual([row["field"] for row in page["search"]["group_by"] if row.get("default")], ["project_id"])
+
+        api = ApiDataHandler(env)
+        lookups = []
+        for term in (self.contract_a.name, self.settlement_a1.name):
+            result, _meta = api.handle(params={
+                "op": "list", "model": action["res_model"], "fields": fields,
+                "domain": page["domain"], "search_term": term,
+            })
+            self.assertEqual([row["id"] for row in result["records"]], request.ids)
+            lookups.append({"term": term, "records": result["records"]})
+        detail, _meta = api.handle(params={
+            "op": "read", "model": action["res_model"], "ids": request.ids, "fields": fields,
+        })
+        record = detail["records"][0]
+        self.assertEqual(record["contract_id"][0], self.contract_a.id)
+        self.assertEqual(record["settlement_id"][0], self.settlement_a1.id)
+        self.assertEqual(record["line_settlement_summary"], self.settlement_a1.name)
+        print("PAYMENT_BASIS_BROWSER_FIXTURE=" + json.dumps({
+            "model": action["res_model"], "labels": labels, "lookups": lookups, "recordId": request.id,
+            "fields": env[action["res_model"]].fields_get(fields, attributes=["type", "relation"]),
+        }, ensure_ascii=False))
 
     def test_multiple_contract_details_preserve_lines_and_empty_execution_contract(self):
         request = self._request("multi-contract-details")

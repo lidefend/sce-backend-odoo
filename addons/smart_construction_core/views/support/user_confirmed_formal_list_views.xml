@@ -274,6 +274,9 @@
                 <field name="attachment_ids" string="附件" widget="many2many_binary" optional="hide" />
                 <field name="source_created_by" string="录入人" optional="hide" />
                 <field name="source_created_at" string="录入时间" optional="hide" />
+                <field name="contract_id" />
+                <field name="settlement_id" />
+                <field name="line_settlement_summary" />
             </tree>
         </field>
     </record>
@@ -349,6 +352,7 @@
                 <field name="receipt_income_attachment_text_display" string="附件" readonly="1" />
                 <field name="creator_name" string="录入人" readonly="1" />
                 <field name="created_time" string="录入时间" readonly="1" />
+                <field name="payment_request_id" string="收款申请" readonly="1" />
             </tree>
         </field>
     </record>

@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-RECEIPT-BASIS-20261227",
+  "branch": "fix/payment-receipt-basis",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PAYMENT-RECEIPT-BASIS-20261227.yaml",
+  "record": ".agent/runs/PAYMENT-RECEIPT-BASIS-20261227/run.json",
+  "baseline_sha": "15054beb452d39834bc708215aaa3c2641aedc46",
+  "scope": [
+    "addons/smart_construction_core/views/core/receipt_income_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+    "addons/smart_construction_core/tests/test_um_p2_payment_relation_aggregation_orm.py",
+    "addons/smart_construction_core/tests/test_um_p2_receipt_relation_aggregation_orm.py",
+    "frontend/apps/web/scripts/list_surface_component_test.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/PAYMENT-RECEIPT-BASIS-20261227.yaml",
+    ".agent/runs/PAYMENT-RECEIPT-BASIS-20261227/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/formal_action_runtime_drift_audit.py",
+    "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+    "scripts/verify/test_formal_action_runtime_drift_audit.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing installed local.test profile, regular users and Chromium rendering of real non-sudo list responses."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.native_view.workflow_action_coverage",
+      "reason": "Validate native declarative product views and preserve the workflow coverage."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Native views and tests require the protected integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment or formal release requested."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "inputs": [
+        "addons/smart_construction_core/views/core/receipt_income_views.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+        "addons/smart_construction_core/tests/test_um_p2_payment_relation_aggregation_orm.py",
+        "addons/smart_construction_core/tests/test_um_p2_receipt_relation_aggregation_orm.py",
+        "frontend/apps/web/scripts/list_surface_component_test.mjs"
+      ],
+      "kind": "offline"
+    },
+    "formal_release_surface": {
+      "target": "verify.daily_dev.acceptance.formal_surface.unit",
+      "inputs": [
+        "scripts/verify/formal_action_runtime_drift_audit.py",
+        "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+        "scripts/verify/test_formal_action_runtime_drift_audit.py",
+        "addons/smart_construction_core/views/",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "make/dev.mk",
+        "scripts/verify/user_formal_field_module_boundary_audit.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "acceptance": {
+    "baseline": "Formal payment list only exposes the basis type, and formal receipt list and search omit payment_request_id.",
+    "layer_target": "P1 native list and search XML; retain existing names, relations, search engine, action scope and groups.",
+    "install_selectors": [
+      "/smart_construction_core:TestUmP2PaymentRelationAggregationOrm",
+      "/smart_construction_core:TestUmP2ReceiptRelationAggregationOrm"
+    ],
+    "browser": "Render the regular-role ApiData response fixtures in the existing list/toolbar browser harness and assert the three search and detail identities."
+  },
+  "next_exact_step": "Review the exact R1 candidate on Draft PR #1391 after the formal surface, regular-role ORM, Chromium and required CI checks."
+}
