@@ -2382,16 +2382,6 @@ class PaymentRequest(models.Model):
             self - self._sc_amount_rows(policy, next(iter(protected)))
         )
 
-    def _track_filter_for_display(self, tracking_values):
-        tracking_values = super()._track_filter_for_display(tracking_values)
-        # Mail formatting calls this record in sudo while retaining the reader UID.
-        reader = self.sudo(False)
-        protected = reader._sc_amount_field_groups(tracking_values.mapped("field_id.name"))
-        if not protected or reader._can_view_payment_amount_details():
-            return tracking_values
-        names = {name for fields in protected.values() for name in fields}
-        return tracking_values.filtered(lambda value: value.field_id.name not in names)
-
     def _payment_amount_feedback_message(self, reason_code, detailed_message):
         code = str(reason_code or "").strip().upper()
         if (

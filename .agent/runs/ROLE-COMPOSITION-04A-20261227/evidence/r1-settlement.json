@@ -1,0 +1,463 @@
+{
+  "baseline": {
+    "basic": {
+      "adjustment": {
+        "status": "allowed",
+        "value": {
+          "amount": 9.0,
+          "id": 1,
+          "item_name": "R1 synthetic adjustment",
+          "signed_amount": -9.0
+        }
+      },
+      "detail": {
+        "status": "allowed",
+        "value": {
+          "amount": 87.0,
+          "applied_amount": 23.0,
+          "id": 29,
+          "name": "RC03 A/direct R1 settlement",
+          "price_unit": 87.0,
+          "remaining_amount": 64.0
+        }
+      },
+      "form": {
+        "status": "allowed",
+        "value": {
+          "adjustment_ids": [
+            {
+              "amount": 9.0,
+              "id": 1,
+              "item_name": "R1 synthetic adjustment",
+              "signed_amount": -9.0
+            }
+          ],
+          "compliance_message": "【缺失】采购订单\n【提示】发票金额小于结算金额",
+          "compliance_state": "warn",
+          "id": 63,
+          "line_ids": [
+            {
+              "amount": 87.0,
+              "applied_amount": 23.0,
+              "id": 29,
+              "name": "RC03 A/direct R1 settlement",
+              "price_unit": 87.0,
+              "remaining_amount": 64.0
+            }
+          ],
+          "name": "RC03 A/direct R1 settlement"
+        }
+      },
+      "main": {
+        "status": "allowed",
+        "value": {
+          "compliance_contract_ok": true,
+          "compliance_message": "【缺失】采购订单\n【提示】发票金额小于结算金额",
+          "compliance_state": "warn",
+          "id": 63,
+          "name": "RC03 A/direct R1 settlement"
+        }
+      }
+    },
+    "both": {
+      "adjustment": {
+        "status": "allowed",
+        "value": {
+          "amount": 9.0,
+          "id": 1,
+          "item_name": "R1 synthetic adjustment",
+          "signed_amount": -9.0
+        }
+      },
+      "detail": {
+        "status": "allowed",
+        "value": {
+          "amount": 87.0,
+          "applied_amount": 23.0,
+          "id": 29,
+          "name": "RC03 A/direct R1 settlement",
+          "price_unit": 87.0,
+          "remaining_amount": 64.0
+        }
+      },
+      "form": {
+        "status": "allowed",
+        "value": {
+          "adjustment_ids": [
+            {
+              "amount": 9.0,
+              "id": 1,
+              "item_name": "R1 synthetic adjustment",
+              "signed_amount": -9.0
+            }
+          ],
+          "amount_total": 87.0,
+          "compliance_message": "【缺失】采购订单\n【提示】发票金额小于结算金额",
+          "compliance_state": "warn",
+          "id": 63,
+          "invoice_amount": 66.0,
+          "line_ids": [
+            {
+              "amount": 87.0,
+              "applied_amount": 23.0,
+              "id": 29,
+              "name": "RC03 A/direct R1 settlement",
+              "price_unit": 87.0,
+              "remaining_amount": 64.0
+            }
+          ],
+          "name": "RC03 A/direct R1 settlement"
+        }
+      },
+      "main": {
+        "status": "allowed",
+        "value": {
+          "amount_total": 87.0,
+          "compliance_contract_ok": true,
+          "compliance_message": "【缺失】采购订单\n【提示】发票金额小于结算金额",
+          "compliance_state": "warn",
+          "id": 63,
+          "invoice_amount": 66.0,
+          "name": "RC03 A/direct R1 settlement"
+        }
+      }
+    },
+    "foreign": {
+      "sc.settlement.adjustment": {
+        "status": "allowed",
+        "value": [
+          {
+            "display_name": "SA2600002",
+            "id": 2
+          }
+        ]
+      },
+      "sc.settlement.order": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "sc.settlement.order.line": {
+        "status": "allowed",
+        "value": [
+          {
+            "display_name": "RC03 B/joint R1 settlement",
+            "id": 30
+          }
+        ]
+      }
+    },
+    "funding": {
+      "adjustment": {
+        "status": "allowed",
+        "value": {
+          "amount": 9.0,
+          "id": 1,
+          "item_name": "R1 synthetic adjustment",
+          "signed_amount": -9.0
+        }
+      },
+      "detail": {
+        "status": "allowed",
+        "value": {
+          "amount": 87.0,
+          "applied_amount": 23.0,
+          "id": 29,
+          "name": "RC03 A/direct R1 settlement",
+          "price_unit": 87.0,
+          "remaining_amount": 64.0
+        }
+      },
+      "form": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "main": {
+        "exception": "AccessError",
+        "status": "denied"
+      }
+    },
+    "operating": {
+      "adjustment": {
+        "status": "allowed",
+        "value": {
+          "amount": 9.0,
+          "id": 1,
+          "item_name": "R1 synthetic adjustment",
+          "signed_amount": -9.0
+        }
+      },
+      "detail": {
+        "status": "allowed",
+        "value": {
+          "amount": 87.0,
+          "applied_amount": 23.0,
+          "id": 29,
+          "name": "RC03 A/direct R1 settlement",
+          "price_unit": 87.0,
+          "remaining_amount": 64.0
+        }
+      },
+      "form": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "main": {
+        "exception": "AccessError",
+        "status": "denied"
+      }
+    }
+  },
+  "baseline_head": "3d43459a736d20acf7b9415b05baaa95e4789d38",
+  "fixed": {
+    "both_comparison_retained": true,
+    "cross_scope_reanchor_refused": true,
+    "forms": {
+      "basic": {
+        "action_guidance": "settlement and adjustment readable",
+        "adjustment_ids": [
+          {
+            "id": 23,
+            "item_name": "R1 synthetic adjustment"
+          }
+        ],
+        "compliance_message": "【缺失】采购订单\n【提示】请由具备结算和资金金额权限的人员核对发票金额",
+        "compliance_state": "warn",
+        "id": 83,
+        "line_ids": [
+          {
+            "id": 49,
+            "name": "RC03 A/direct R1 settlement"
+          }
+        ],
+        "name": "RC03 A/direct R1 settlement"
+      },
+      "both": {
+        "action_guidance": "settlement and adjustment readable",
+        "adjustment_ids": [
+          {
+            "amount": 9.0,
+            "id": 23,
+            "item_name": "R1 synthetic adjustment",
+            "signed_amount": -9.0
+          }
+        ],
+        "amount_total": 87.0,
+        "compliance_message": "【缺失】采购订单\n【提示】发票金额小于结算金额",
+        "compliance_state": "warn",
+        "id": 83,
+        "invoice_amount": 66.0,
+        "line_ids": [
+          {
+            "amount": 87.0,
+            "applied_amount": 23.0,
+            "id": 49,
+            "name": "RC03 A/direct R1 settlement",
+            "price_unit": 87.0,
+            "remaining_amount": 64.0
+          }
+        ],
+        "name": "RC03 A/direct R1 settlement"
+      },
+      "funding": {
+        "action_guidance": "settlement and adjustment readable",
+        "adjustment_ids": [
+          {
+            "id": 23,
+            "item_name": "R1 synthetic adjustment"
+          }
+        ],
+        "compliance_message": "【缺失】采购订单\n【提示】请由具备结算和资金金额权限的人员核对发票金额",
+        "compliance_state": "warn",
+        "id": 83,
+        "invoice_amount": 66.0,
+        "line_ids": [
+          {
+            "applied_amount": 23.0,
+            "id": 49,
+            "name": "RC03 A/direct R1 settlement",
+            "remaining_amount": null
+          }
+        ],
+        "name": "RC03 A/direct R1 settlement"
+      },
+      "operating": {
+        "action_guidance": "settlement and adjustment readable",
+        "adjustment_ids": [
+          {
+            "amount": 9.0,
+            "id": 23,
+            "item_name": "R1 synthetic adjustment",
+            "signed_amount": -9.0
+          }
+        ],
+        "amount_total": 87.0,
+        "compliance_message": "【缺失】采购订单\n【提示】请由具备结算和资金金额权限的人员核对发票金额",
+        "compliance_state": "warn",
+        "id": 83,
+        "line_ids": [
+          {
+            "amount": 87.0,
+            "id": 49,
+            "name": "RC03 A/direct R1 settlement",
+            "price_unit": 87.0
+          }
+        ],
+        "name": "RC03 A/direct R1 settlement"
+      },
+      "separate_roles": {
+        "action_guidance": "settlement and adjustment readable",
+        "adjustment_ids": [
+          {
+            "amount": 9.0,
+            "id": 23,
+            "item_name": "R1 synthetic adjustment",
+            "signed_amount": -9.0
+          }
+        ],
+        "amount_total": 87.0,
+        "compliance_message": "【缺失】采购订单\n【提示】请由具备结算和资金金额权限的人员核对发票金额",
+        "compliance_state": "warn",
+        "id": 83,
+        "invoice_amount": 66.0,
+        "line_ids": [
+          {
+            "amount": 87.0,
+            "applied_amount": 23.0,
+            "id": 49,
+            "name": "RC03 A/direct R1 settlement",
+            "price_unit": 87.0,
+            "remaining_amount": null
+          }
+        ],
+        "name": "RC03 A/direct R1 settlement"
+      }
+    },
+    "funding_compliance_warning_cleared_without_amount_disclosure": true,
+    "invalid_line_guard": {
+      "exception": "UserError",
+      "reason": "[SC_GUARD:SETTLEMENT_CONTRACT_REQUIRED] Settlement Line：Change Contract 被拒绝",
+      "status": "business_or_fixture_constraint"
+    },
+    "legacy_funding_balance_redacted": true,
+    "non_sudo": true,
+    "outside_parent_access": {
+      "sc.settlement.adjustment": "direct read, list, aggregate and identifier export denied",
+      "sc.settlement.order": "direct read, list, aggregate and identifier export denied",
+      "sc.settlement.order.line": "direct read, list, aggregate and identifier export denied"
+    },
+    "rolled_back": true,
+    "settlement_submit": {
+      "status": "allowed",
+      "value": "approve"
+    },
+    "source_fingerprints": {
+      "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
+      "smart_construction_core/models/core/invoice_registration.py": "5332a3061aae07e4cff699ccd446e9deced9664809ca6f6924bf54fece89e54a",
+      "smart_construction_core/models/core/payment_execution.py": "4ba5f57ba687b17c6ce4b1bdef33bfba2db0da8f0c377319dd9269b0ef4aca09",
+      "smart_construction_core/models/core/payment_request.py": "1cb612b73c3c4915e7f7182f3e844f2853508e8f08b75dae7b83792905b9ab2a",
+      "smart_construction_core/models/core/payment_request_line.py": "eb020211add813b1a7406ddd6486859994921474aba5ee5caf30c8499ed52b88",
+      "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+      "smart_construction_core/models/core/receipt_income.py": "506314c4f75ecacc494a77a7e6f90ae54216c11fd8d74bf557e2821a7872bc1c",
+      "smart_construction_core/models/core/settlement_adjustment.py": "99c62bb499ac62fb54d3f810beae590d1937d65229105f4ef610522f9a9f5d3f",
+      "smart_construction_core/models/core/settlement_order.py": "5d55785565832555a9b133e514328afcdb6be85384a090c9d28a28e1557d77e7",
+      "smart_construction_core/models/support/business_role_change.py": "35528aa64e9d091be3f8bdbc3104155ed94a2dec3f083bc70bc8c4d73f400c89",
+      "smart_construction_core/models/support/contract_center.py": "51c91024cb587c73b4817fedb8e7796e68306b036745d1558e07bf8fc359e458",
+      "smart_construction_core/models/support/role_scope.py": "c3f869b20a1aadd80343f7e0fc6cfa31a5b829a328b1aaf69d43be17bde4a159",
+      "smart_construction_core/models/support/runtime_user_management.py": "cdefc11256dd8eb7deb67ccc55f1786830b649e180b1a86051618c6d39e0c05d",
+      "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed",
+      "smart_construction_core/views/core/settlement_views.xml": "15e33a1947fb5984622cf6c6e0416bb86e607ae029012f7cf8bd4e2b47525afd"
+    },
+    "standalone_adjustment_preserved": true,
+    "status": "passed"
+  },
+  "guidance_before_projection_correction": {
+    "basic": {
+      "adjustment": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "settlement": {
+        "exception": "AccessError",
+        "status": "denied"
+      }
+    },
+    "both": {
+      "adjustment": {
+        "status": "allowed",
+        "value": [
+          {
+            "id": 12,
+            "submit_action_guidance": {
+              "blocking": false,
+              "message": "",
+              "method": "action_confirm",
+              "reason_code": "",
+              "requires_confirmation": false,
+              "severity": "none"
+            }
+          }
+        ]
+      },
+      "settlement": {
+        "status": "allowed",
+        "value": [
+          {
+            "id": 71,
+            "submit_action_guidance": {
+              "blocking": false,
+              "message": "",
+              "method": "action_submit",
+              "reason_code": "",
+              "requires_confirmation": false,
+              "severity": "none"
+            }
+          }
+        ]
+      }
+    },
+    "funding": {
+      "adjustment": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "settlement": {
+        "exception": "AccessError",
+        "status": "denied"
+      }
+    },
+    "operating": {
+      "adjustment": {
+        "status": "allowed",
+        "value": [
+          {
+            "id": 12,
+            "submit_action_guidance": {
+              "blocking": false,
+              "message": "",
+              "method": "action_confirm",
+              "reason_code": "",
+              "requires_confirmation": false,
+              "severity": "none"
+            }
+          }
+        ]
+      },
+      "settlement": {
+        "status": "allowed",
+        "value": [
+          {
+            "id": 71,
+            "submit_action_guidance": {
+              "blocking": false,
+              "message": "",
+              "method": "action_submit",
+              "reason_code": "",
+              "requires_confirmation": false,
+              "severity": "none"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: ROLE-COMPOSITION-04A-20261227
+  status: active
+  title: Close five installed finance and settlement role scope gaps
+  formal_product_layer: P1 standard construction product
+  objective: Declare record ownership and use published role scope, native operation ACLs, native rules, and native sensitive field groups.
+  exclusions:
+    - Historical mail store, 04B and 04C
+    - Platform permissions, tenant data, and deployment
+    - Changes to existing enterprise self-assignment authority

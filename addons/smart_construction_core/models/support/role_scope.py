@@ -14,14 +14,14 @@ from ...services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
 _AMOUNT_GROUPS = frozenset(PROJECT_AMOUNT_CAPABILITY_GROUPS.values())
 
 
-def check_role_scope_after_write(*anchor_fields):
+def check_role_scope_after_write(*anchor_fields, enforce_native=False):
     """A change to an authorization anchor must also pass the destination rule."""
     def decorate(write):
         @wraps(write)
         def checked_write(self, vals):
             if (
                 self.env.su or not set(anchor_fields).intersection(vals)
-                or not self.env.user._sc_has_enforced_role_scope()
+                or (not enforce_native and not self.env.user._sc_has_enforced_role_scope())
             ):
                 return write(self, vals)
             with self.env.cr.savepoint():
@@ -35,6 +35,19 @@ def check_role_scope_after_write(*anchor_fields):
 class ScopedRoleFields(models.AbstractModel):
     _name = "sc.role.scoped.fields.mixin"
     _description = "Role-scoped Business Fields"
+    _sc_amount_additional_groups = {}
+
+    def _track_filter_for_display(self, tracking_values):
+        native_filter = getattr(super(), "_track_filter_for_display", None)
+        if native_filter:
+            tracking_values = native_filter(tracking_values)
+        # Odoo formats a message with sudo while retaining the reader's UID.
+        reader = self.sudo(False)
+        protected = reader._sc_amount_field_groups(tracking_values.mapped("field_id.name"))
+        policy = reader._sc_amount_policy(protected)
+        hidden = {name for groups, names in protected.items()
+                  if policy is not None and not reader._sc_amount_rows(policy, groups) for name in names}
+        return tracking_values.filtered(lambda value: value.field_id.name not in hidden) if hidden else tracking_values
 
     def _sc_amount_field_groups(self, names):
         if self.env.su:
@@ -44,7 +57,8 @@ class ScopedRoleFields(models.AbstractModel):
             field = self._fields.get(name)
             group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
             if _AMOUNT_GROUPS.intersection(group_xmlids):
-                protected[group_xmlids].append(name)
+                additional = tuple((group,) for group in self._sc_amount_additional_groups.get(name, ()))
+                protected[(group_xmlids,) + additional].append(name)
         return protected
 
     def _sc_amount_policy(self, protected, mode="read"):
@@ -53,22 +67,26 @@ class ScopedRoleFields(models.AbstractModel):
             native, roles = self.env["ir.rule"]._sc_role_record_domains(owner, mode)
             if roles is not None:
                 return native, roles
+            if any(len(requirements) > 1 for requirements in protected):
+                # Legacy native users still need every group for a composite amount.
+                groups = set(self.env.user.sudo().groups_id.ids)
+                return native, [(None, groups, expression.TRUE_DOMAIN)]
         return None
 
-    def _sc_amount_domain(self, policy, group_xmlids):
+    def _sc_amount_domain(self, policy, group_requirements):
         native, roles = policy
-        field_groups = self.env.user._sc_resolved_group_ids(group_xmlids)
+        required_sets = tuple(self.env.user._sc_resolved_group_ids(groups) for groups in group_requirements)
         domain = expression.AND([
             native,
-            expression.OR([domain for groups, domain in roles if field_groups & groups]),
+            expression.OR([domain for _grant, groups, domain in roles if all(required & groups for required in required_sets)]),
         ])
         # Native delegated contract views expose the same owner record.
         relation = next(iter(self._inherits.values()), None)
         return [(relation, "any", domain)] if relation else domain
 
-    def _sc_amount_rows(self, policy, group_xmlids):
+    def _sc_amount_rows(self, policy, group_requirements):
         return self.with_context(active_test=False).search(expression.AND([
-            [("id", "in", self.ids)], self._sc_amount_domain(policy, group_xmlids),
+            [("id", "in", self.ids)], self._sc_amount_domain(policy, group_requirements),
         ]))
 
     def _field_to_sql(self, alias, fname, query=None):
@@ -149,6 +167,10 @@ class ScopedRoleFields(models.AbstractModel):
         return super()._fetch_field(field)
 
     def _export_rows(self, fields, *, _is_toplevel_call=True):
+        # Native export can skip field fetching for external/database IDs.
+        if self and not self.env.su:
+            self.check_access_rights("read")
+            self.check_access_rule("read")
         protected = self._sc_amount_field_groups(path[0] for path in fields if path)
         policy = self._sc_amount_policy(protected) if self else None
         if policy is not None:
@@ -159,7 +181,8 @@ class ScopedRoleFields(models.AbstractModel):
     @api.model_create_multi
     def create(self, vals_list):
         groups_by_values = [self._sc_amount_field_groups(vals) for vals in vals_list]
-        policy = self._sc_amount_policy(any(groups_by_values), "create")
+        requirements = {groups for field_groups in groups_by_values for groups in field_groups}
+        policy = self._sc_amount_policy(requirements, "create")
         if policy is None:
             return super().create(vals_list)
         with self.env.cr.savepoint():

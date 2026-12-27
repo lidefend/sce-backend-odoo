@@ -1195,7 +1195,8 @@ class BusinessRoleChange(models.Model):
             if pairs:
                 lines.append(_('  %(label)s：%(values)s', label=label, values='；'.join(
                     '%s / %s / %s / %s' % (
-                        model_names[model], mode_labels[mode], company_labels.get(company, str(company)),
+                        model_names.get(model, self.env[model]._description if model in self.env else model),
+                        mode_labels[mode], company_labels.get(company, str(company)),
                         strategy_labels.get(strategy, strategy),
                     )
                     for model, mode, company, strategy in pairs

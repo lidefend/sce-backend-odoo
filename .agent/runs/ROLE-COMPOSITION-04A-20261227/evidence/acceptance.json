@@ -1,0 +1,191 @@
+{
+  "checks": {
+    "payment.request.line": {
+      "after_revoke_count": 0,
+      "after_revoke_outcome": "denied",
+      "after_switch_to_b_count": 0,
+      "executive_count": 4,
+      "mixed": {
+        "aggregate": 41.0,
+        "allowed_id": 34,
+        "amount": 41.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 41.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      },
+      "single": {
+        "aggregate": 41.0,
+        "allowed_id": 34,
+        "amount": 41.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 41.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      }
+    },
+    "required_parent_acl": {
+      "aggregate_count": 0,
+      "child_native_acl": true,
+      "count": 0,
+      "direct": "denied",
+      "export_existing_id": "denied",
+      "export_selection_count": 0,
+      "parent_native_acl": false
+    },
+    "sc.invoice.registration": {
+      "after_revoke_count": 0,
+      "after_revoke_outcome": "denied",
+      "after_switch_to_b_count": 0,
+      "executive_count": 4,
+      "mixed": {
+        "aggregate": 97.0,
+        "allowed_id": 25,
+        "amount": 97.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 97.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      },
+      "single": {
+        "aggregate": 97.0,
+        "allowed_id": 25,
+        "amount": 97.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 97.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      }
+    },
+    "sc.payment.execution": {
+      "after_revoke_count": 0,
+      "after_revoke_outcome": "denied",
+      "after_switch_to_b_count": 0,
+      "executive_count": 4,
+      "mixed": {
+        "aggregate": 67.0,
+        "allowed_id": 33,
+        "amount": 67.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 67.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      },
+      "single": {
+        "aggregate": 67.0,
+        "allowed_id": 33,
+        "amount": 67.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 67.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      }
+    },
+    "sc.receipt.income": {
+      "after_revoke_count": 0,
+      "after_revoke_outcome": "denied",
+      "after_switch_to_b_count": 0,
+      "executive_count": 4,
+      "mixed": {
+        "aggregate": 73.0,
+        "allowed_id": 44,
+        "amount": 73.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 73.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      },
+      "single": {
+        "aggregate": 73.0,
+        "allowed_id": 44,
+        "amount": 73.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 73.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      }
+    },
+    "sc.settlement.order": {
+      "after_revoke_count": 0,
+      "after_revoke_outcome": "denied",
+      "after_switch_to_b_count": 0,
+      "executive_count": 4,
+      "mixed": {
+        "aggregate": 87.0,
+        "allowed_id": 46,
+        "amount": 87.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 87.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      },
+      "single": {
+        "aggregate": 87.0,
+        "allowed_id": 46,
+        "amount": 87.0,
+        "create": "allowed",
+        "create_outside": "denied",
+        "custom_csv_count": 1,
+        "direct_denials": 3,
+        "list_count": 1,
+        "native_export": 87.0,
+        "write": "allowed",
+        "write_outside": "denied"
+      }
+    }
+  },
+  "non_sudo": true,
+  "rolled_back": true,
+  "source_fingerprints": {
+    "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
+    "smart_construction_core/models/core/invoice_registration.py": "5332a3061aae07e4cff699ccd446e9deced9664809ca6f6924bf54fece89e54a",
+    "smart_construction_core/models/core/payment_execution.py": "4ba5f57ba687b17c6ce4b1bdef33bfba2db0da8f0c377319dd9269b0ef4aca09",
+    "smart_construction_core/models/core/payment_request.py": "1cb612b73c3c4915e7f7182f3e844f2853508e8f08b75dae7b83792905b9ab2a",
+    "smart_construction_core/models/core/payment_request_line.py": "eb020211add813b1a7406ddd6486859994921474aba5ee5caf30c8499ed52b88",
+    "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+    "smart_construction_core/models/core/receipt_income.py": "506314c4f75ecacc494a77a7e6f90ae54216c11fd8d74bf557e2821a7872bc1c",
+    "smart_construction_core/models/core/settlement_adjustment.py": "f1e74f33923286bc624d70a4613b383dd2a9a20829d70c5557630717e16bc058",
+    "smart_construction_core/models/core/settlement_order.py": "be0762b87df207a1bcecf0d332839c35a7aa574c9e6b385c2c8cf4794e0e4440",
+    "smart_construction_core/models/support/business_role_change.py": "35528aa64e9d091be3f8bdbc3104155ed94a2dec3f083bc70bc8c4d73f400c89",
+    "smart_construction_core/models/support/contract_center.py": "51c91024cb587c73b4817fedb8e7796e68306b036745d1558e07bf8fc359e458",
+    "smart_construction_core/models/support/role_scope.py": "3d5aaaab7fd06b81ec5a092e593b06700cef6da1f7542f530e6b7488d0f80566",
+    "smart_construction_core/models/support/runtime_user_management.py": "f1b678fae05abd3d473de161f1f719b1a8a2d3b974a5331b41233a4c19407e6f",
+    "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed"
+  }
+}

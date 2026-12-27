@@ -540,7 +540,7 @@ class TestP0StateClosure(BusinessTransactionCase):
         self.assertIn(project.name, settlement.display_name)
         self.assertIn(partner.name, settlement.display_name)
         self.assertIn("P0 Contract", settlement.display_name)
-        self.assertIn("188.00", settlement.display_name)
+        self.assertNotIn("188.00", settlement.display_name)
         self.assertIn(settlement.name, settlement.display_name)
 
         search_result = self.env["sc.settlement.order"].name_search(project.name, [], "ilike", 5)

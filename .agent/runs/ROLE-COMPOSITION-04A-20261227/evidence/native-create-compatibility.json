@@ -1,0 +1,21 @@
+{
+  "native_only": true,
+  "non_sudo": true,
+  "observed": {
+    "batch_paid_amounts": [
+      83.0,
+      0.0
+    ],
+    "single_paid_amount": 37.0
+  },
+  "profile": "sc-role-composition-02",
+  "reviewed_input_head": "2f721da0bf73956171531c71dafeac1de9853186",
+  "scope": "One protected-field policy input correction for record creation.",
+  "source_fingerprints": {
+    "addons/smart_construction_core/models/core/payment_execution.py": "4ba5f57ba687b17c6ce4b1bdef33bfba2db0da8f0c377319dd9269b0ef4aca09",
+    "addons/smart_construction_core/models/support/role_scope.py": "84ef09f2d352105081d323553e0d5895ce601edaf65ff0885b48e6ab5bc639f9",
+    "addons/smart_construction_core/tests/test_business_role.py": "5133f5a52159bb60f5b832b39553405362e651fa4bd9d072a178273af102a149"
+  },
+  "status": "passed",
+  "test": "TestBusinessRole.test_native_finance_account_creates_single_and_mixed_amount_batch"
+}

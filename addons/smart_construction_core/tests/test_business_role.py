@@ -2419,6 +2419,80 @@ class TestBusinessRole(BusinessTransactionCase):
             operating.ids,
         )
 
+    def test_native_finance_account_creates_single_and_mixed_amount_batch(self):
+        user = self._subject('native_finance_scope_creation')
+        user.write({'groups_id': [
+            (4, self.env.ref('smart_construction_core.group_sc_cap_finance_manager').id),
+            (4, self.env.ref('smart_construction_core.group_sc_cap_project_funding_read').id),
+        ]})
+        self.assertFalse(user._sc_has_enforced_role_scope())
+        fixture = self.env(context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        project = fixture['project.project'].create({
+            'name': 'Native finance amount creation',
+            'company_id': self.company.id,
+        })
+        project.message_subscribe(partner_ids=user.partner_id.ids)
+        partner = fixture['res.partner'].create({'name': 'Native finance counterparty'})
+        executions = fixture['sc.payment.execution'].with_user(user)
+        self.assertFalse(executions.env.su)
+        self.assertTrue(executions.check_access_rights('create', raise_exception=False))
+        base = {'project_id': project.id, 'partner_id': partner.id, 'source_kind': 'actual_outflow'}
+        single = executions.create({**base, 'name': 'Native single amount', 'paid_amount': 37.0})
+        mixed = executions.create([
+            {**base, 'name': 'Native batch with amount', 'paid_amount': 83.0},
+            {**base, 'name': 'Native batch without amount'},
+        ])
+        self.assertEqual(single.paid_amount, 37.0)
+        self.assertEqual(mixed.mapped('paid_amount'), [83.0, 0.0])
+
+    def test_finance_detail_obeys_payment_request_scope(self):
+        from ..models.support import business_role
+
+        user = self._subject('finance_detail_parent_scope')
+        user.write({'groups_id': [(4, self.env.ref('base.group_allow_export').id)]})
+        catalog = deepcopy(load_product_default_roles(self.env))
+        definition = next(row for row in catalog['roles'] if row['role_code'] == 'finance_user')
+        definition.update(company_scope_mode='role_company', operation_strategy_scope='direct')
+        with patch.object(business_role, 'load_product_default_roles', return_value=catalog):
+            self.env['sc.business.role'].import_product_default_roles(
+                company_ids=self.company.ids, role_codes=['finance_user'],
+            )
+        role = self.Roles.search([('company_id', '=', self.company.id), ('code', '=', 'finance_user')])
+        assignment = self.Roles.env['sc.user.role.assignment'].create({'role_id': role.id, 'user_id': user.id})
+        assignment.action_activate()
+        self.assertEqual(assignment.state, 'active')
+        context = dict(self.env.context, allowed_company_ids=self.company.ids)
+        fixture = self.env(context=context)
+        partner = fixture['res.partner'].create({'name': 'Finance detail scope counterparty'})
+        lines = fixture['payment.request.line']
+        for strategy in ('direct', 'joint'):
+            project = fixture['project.project'].create({
+                'name': 'Finance detail scope ' + strategy, 'company_id': self.company.id,
+                'operation_strategy': strategy,
+            })
+            project.message_subscribe(partner_ids=user.partner_id.ids)
+            request = fixture['payment.request'].create({
+                'type': 'pay', 'project_id': project.id, 'partner_id': partner.id, 'amount': 41.0,
+            })
+            lines |= fixture['payment.request.line'].create({
+                'request_id': request.id, 'legacy_line_id': strategy, 'legacy_parent_id': 'finance-detail',
+                'amount': 41.0, 'current_pay_amount': 41.0,
+            })
+        allowed, denied = lines.with_user(user)
+        self.assertFalse(allowed.env.su)
+        self.assertEqual(allowed.request_id.read(['name'])[0]['id'], allowed.request_id.id)
+        with self.assertRaises(AccessError):
+            denied.request_id.read(['name'])
+        with self.assertRaises(AccessError):
+            denied.read(['amount'])
+        with self.assertRaises(AccessError):
+            denied.export_data(['amount'])
+        with self.assertRaises(AccessError):
+            denied.export_data(['.id'])
+        domain = [('id', 'in', lines.ids)]
+        self.assertEqual(allowed.search(domain).ids, allowed.ids)
+        self.assertEqual(allowed.read_group(domain, ['amount:sum'], [], lazy=False)[0]['amount'], 41.0)
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
         self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(
