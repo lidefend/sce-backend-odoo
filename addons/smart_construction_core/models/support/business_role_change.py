@@ -581,11 +581,16 @@ class BusinessRoleChange(models.Model):
         existing = self.sudo().search([
             ("supplement_authorization_id", "=", declaration["authorization_id"]),
         ])
+        target = self._supplement_target(declaration)
         if existing:
-            if existing.supplement_declaration != declaration or existing.first_authorization_executor_id.id != executor["id"]:
+            if (
+                existing.supplement_declaration != declaration
+                or existing.first_authorization_executor_id.id != executor["id"]
+                or existing.assignment_ids != target
+                or existing.target_version_id != target.version_id
+            ):
                 raise AccessError("ROLE_SUPPLEMENT_DECLARATION_CONFLICT")
             return existing, False
-        target = self._supplement_target(declaration)
         pending = self.sudo().search([
             ("operation", "=", "grant"), ("assignment_ids", "in", target.ids),
             ("state", "in", ["draft", "preview"]),

@@ -371,6 +371,7 @@ class TestFirstAuthorization(BusinessTransactionCase):
         generation = "00000000-0000-4000-8000-000000000102"
         self.env["ir.config_parameter"].sudo().set_param(data_space_provisioning.OPENING_INSTANCE_PARAM, generation)
         self.env.cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+        database_oid = str(self.env.cr.fetchone()[0])
         declaration = dict(
             self._declaration(role_code=role.code),
             schema_version="tenant_role_supplement.v1",
@@ -378,7 +379,7 @@ class TestFirstAuthorization(BusinessTransactionCase):
             tenant_key=self.tenant_key,
             namespace_id="ns_000000000001",
             instance_generation=generation,
-            database_oid=str(self.env.cr.fetchone()[0]),
+            database_oid=database_oid,
             company_id=self.company.id,
             registration_id=self.registration.id,
             assignment_id=assignment.id,
@@ -434,3 +435,5 @@ class TestFirstAuthorization(BusinessTransactionCase):
         change.with_user(reviewer).validate_tier()
         self.assertEqual(change.state, "failed")
         self.assertEqual(assignment.state, "draft")
+        with self.assertRaisesRegex(AccessError, "ROLE_SUPPLEMENT_INSTANCE_MISMATCH"):
+            self._submit_supplement(declaration)
