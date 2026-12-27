@@ -2,7 +2,7 @@
   "reviewed_input_head": "45fa9c66993e540e95c711e11dc19fe00da5cf43",
   "runtime_source_fingerprints": {
     "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
-    "smart_construction_core/models/core/payment_request.py": "61d65a31b8ad8f3f29a6e51f74c57043377b7fa9acd7913f2834b85ddebd4cc5",
+    "smart_construction_core/models/core/payment_request.py": "674e0d482744af1f0569abf49f5de1c1475c046e7e5dde017b10f8d5b2f024ec",
     "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
     "smart_construction_core/models/support/business_role_change.py": "207f6137ea027e510a5eccf01972c071cf6783fd188d4d92b66283960a4754ba",
     "smart_construction_core/models/support/contract_center.py": "51c91024cb587c73b4817fedb8e7796e68306b036745d1558e07bf8fc359e458",
@@ -13,39 +13,39 @@
   },
   "isolated_profile": "sc-role-composition-02",
   "non_sudo": true,
-  "runtime_receipt_sha256": "b556ba219464f237082e25d73328c7f220b043c8ceac8419e30de9fc234aaada",
+  "runtime_receipt_sha256": "bee280c023b8658e387b2d508c9bd7703f15fc281c78130cee3d54fdd2e23b7d",
   "matrix": [
     {
-      "payment_id": 104,
-      "document": "PRQ2600104",
-      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600104",
+      "payment_id": 119,
+      "document": "PRQ2600118",
+      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600118",
       "amount": null,
       "history_uppercase": null,
       "list_uppercase": null,
       "detail_consistency": null
     },
     {
-      "payment_id": 107,
-      "document": "PRQ2600107",
-      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600107",
+      "payment_id": 122,
+      "document": "PRQ2600121",
+      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600121",
       "amount": 322.0,
       "history_uppercase": false,
       "list_uppercase": "叁佰贰拾贰元整",
       "detail_consistency": "申请金额 ¥322.00 与付款申请明细合计 ¥180.00 不一致；历史记录不会自动改数，请核对后再提交。"
     },
     {
-      "payment_id": 108,
-      "document": "PRQ2600108",
-      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600108",
+      "payment_id": 123,
+      "document": "PRQ2600122",
+      "basic_display_name": "付款申请 / Composition project A/direct / Composition synthetic counterparty / PRQ2600122",
       "amount": null,
       "history_uppercase": null,
       "list_uppercase": null,
       "detail_consistency": null
     },
     {
-      "payment_id": 109,
-      "document": "PRQ2600109",
-      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600109",
+      "payment_id": 124,
+      "document": "PRQ2600123",
+      "basic_display_name": "付款申请 / Composition project B/joint / Composition synthetic counterparty / PRQ2600123",
       "amount": 519.0,
       "history_uppercase": "历史乙伍佰壹拾玖元整",
       "list_uppercase": "历史乙伍佰壹拾玖元整",
@@ -71,5 +71,16 @@
     "construction.contract": "Checked amount projections, native delegated views and the document label; the label uses document identity.",
     "project.cost.ledger": "Checked the monetary source/current amounts and text label; amounts use the same existing cost capability ACL that controls the ledger row.",
     "payment.request": "Covered the historical confirmation text, formal uppercase display, detail warning and shared label; native form chatter values use the existing payment-role amount scope."
+  },
+  "historical_raw_mail": {
+    "fixture": "Historical generated payment label stored in a real native mail message in the isolated database.",
+    "receipt_sha256": "e5896aa0bba1a4bfa3fd85d909ea0c6d3f178a0c3b0c3d63de71c3f6c42ba10b",
+    "findings": {
+      "reader_has_payment_record": true,
+      "reader_cannot_read_payment_amount": true,
+      "native_form_chatter_uses_safe_label": true,
+      "native_mail_raw_record_name_has_legacy_amount": true
+    },
+    "scope": "Pending separate owner decision for historical mail storage and raw record access."
   }
 }

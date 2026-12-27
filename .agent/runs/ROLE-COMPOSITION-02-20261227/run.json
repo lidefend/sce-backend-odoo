@@ -65,7 +65,7 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "503e0f7a81c9611588839cd9113cde67751eea96d58ecf6ce7133a4787f85dd1",
+    "candidate_digest": "72c25b79f989fea0f69d1448b8814602d9cab7df8ff688cf32d589bb20b225ca",
     "decision": "Reuse the installed native row rules, live ACLs, published enterprise role facts and declared native amount groups.",
     "upstream": "Odoo ACL operation permissions, native global and group rules, platform company/data-purpose restrictions and existing published role snapshots.",
     "gap": "Odoo native field groups apply to the account across its roles. A role granting record access could therefore borrow a different role’s protected amount capability.",
@@ -73,7 +73,7 @@
     "verification": "Review the isolated non-sudo field matrix, aggregate, both export paths, delegated contracts, writes, company switching, and the exact product fact closure. Exercise payment history present and absent, formal list and form payloads, names, tracked field reads, search, exports and basic operations in the isolated profile."
   },
   "blockers": [],
-  "next_exact_step": "Review the R2 payment amount receipt, verify exact Draft PR checks and request independent review. The 04A finance models remain outside this PR.",
+  "next_exact_step": "Independently review R2 payment field changes and the exact Draft checks. The historical raw mail label needs a separate scope decision before merge.",
   "installed_scope_verification": {
     "runtime_source_head": "a1fdc04c6651907d2ecae9024e87ba6e35b0b4d1",
     "profile": "sc-role-composition-02",
@@ -122,6 +122,7 @@
   },
   "r2_review_evidence": {
     "runtime": ".agent/runs/ROLE-COMPOSITION-02-20261227/evidence/r2-payment-amounts.json",
-    "runtime_receipt_sha256": "b556ba219464f237082e25d73328c7f220b043c8ceac8419e30de9fc234aaada"
+    "runtime_receipt_sha256": "bee280c023b8658e387b2d508c9bd7703f15fc281c78130cee3d54fdd2e23b7d",
+    "historical_mail_receipt_sha256": "e5896aa0bba1a4bfa3fd85d909ea0c6d3f178a0c3b0c3d63de71c3f6c42ba10b"
   }
 }

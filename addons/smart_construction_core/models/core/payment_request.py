@@ -17,7 +17,6 @@ _FUNDING_BINDING_TOKEN = object()
 _TERMINAL_CASH_SOURCE_CLAIM_TOKEN = object()
 _DETAIL_AMOUNT_SYNC_TOKEN = object()
 _AUTOMATIC_APPROVAL_TOKEN = object()
-_PAYMENT_AMOUNT_GROUP = "smart_construction_core.group_sc_cap_project_funding_read"
 _PAYMENT_AMOUNT_REDACTED_MESSAGES = {
     "PAYMENT_DETAIL_AMOUNT_INCONSISTENT": (
         "申请金额与付款申请明细合计不一致，请核对后再提交。"
@@ -252,14 +251,14 @@ class PaymentRequest(models.Model):
         currency_field="contract_currency_id",
         related="contract_id.paid_amount",
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     contract_unpaid_amount = fields.Monetary(
         string="合同未付余额",
         currency_field="contract_currency_id",
         related="contract_id.unpaid_amount",
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_id = fields.Many2one(
         "sc.settlement.order",
@@ -345,7 +344,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.paid_amount",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_remaining_amount = fields.Monetary(
         string="剩余额度",
@@ -353,7 +352,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.remaining_amount",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_amount_payable = fields.Monetary(
         string="可付余额",
@@ -361,7 +360,7 @@ class PaymentRequest(models.Model):
         related="settlement_id.amount_payable",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     is_overpay_risk = fields.Boolean(
         string="超付风险",
@@ -466,7 +465,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         required=True,
         tracking=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     amount_uppercase = fields.Char(
         string="金额大写",
@@ -474,14 +473,14 @@ class PaymentRequest(models.Model):
         store=True,
         readonly=True,
         index=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     accepted_amount_uppercase = fields.Char(
         string="用户确认金额大写",
         index=True,
         tracking=True,
         help="用户确认验收口径的金额大写；用于历史数据延续和后续业务办理。",
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     document_status_display = fields.Char(
         string="单据状态",
@@ -519,7 +518,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     actual_paid_amount_display = fields.Monetary(
         string="实际付款金额",
@@ -527,7 +526,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     cost_type_display = fields.Char(
         string="类型（成本）",
@@ -558,7 +557,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payee_account_name_display = fields.Char(
         string="户名",
@@ -757,7 +756,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_detail_amount_consistency",
         readonly=True,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     amount_uses_details = fields.Boolean(
         string="按明细填写",
@@ -769,7 +768,7 @@ class PaymentRequest(models.Model):
         compute="_compute_detail_amount_consistency",
         readonly=True,
         sc_ui_usage="interaction",
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     receipt_invoice_line_ids = fields.One2many(
         "sc.receipt.invoice.line",
@@ -781,7 +780,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_payment_totals",
         store=False,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
 
     unpaid_amount = fields.Monetary(
@@ -789,7 +788,7 @@ class PaymentRequest(models.Model):
         currency_field="currency_id",
         compute="_compute_payment_totals",
         store=False,
-        groups=_PAYMENT_AMOUNT_GROUP,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     is_fully_paid = fields.Boolean(
         string="已结清",
@@ -2373,7 +2372,7 @@ class PaymentRequest(models.Model):
     def _can_view_payment_amount_details(self):
         if self.env.uid == SUPERUSER_ID:
             return True
-        if not self.env.user.has_group(_PAYMENT_AMOUNT_GROUP):
+        if not self.env.user.has_group("smart_construction_core.group_sc_cap_project_funding_read"):
             return False
         protected = self._sc_amount_field_groups(("amount",))
         policy = self._sc_amount_policy(protected)
