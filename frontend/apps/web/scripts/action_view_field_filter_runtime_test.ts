@@ -53,14 +53,20 @@ const nativeField = {
   filter_domain_raw: "[('line_ids', 'any', [('name', 'ilike', self)])]",
   filter_domain_requires_input: true,
 };
+const search = { nativeIdentity: { actionId: 12, viewId: 34 }, fields: [nativeField] };
 assert.deepEqual(persisted?.domain, []);
-assert.deepEqual(resolveBoundActionViewFieldFilter(persisted, [nativeField]), {
-  expression: nativeField.filter_domain_raw, value: "Q'4",
+assert.deepEqual(resolveBoundActionViewFieldFilter(persisted, search), {
+  action_id: 12, view_id: 34, field: nativeField.field, occurrence_key: bindFilter.identity, value: "Q'4",
 });
-assert.equal(resolveBoundActionViewFieldFilter(booleanFilter, []), null);
-assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, operator: '=' }]));
-assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, occurrence_key: 'stale' }]));
-assert.throws(() => resolveBoundActionViewFieldFilter(persisted, [{ ...nativeField, context_raw: "{'key': self}" }]));
+assert.equal(resolveBoundActionViewFieldFilter(booleanFilter, {}), null);
+assert.throws(() => resolveBoundActionViewFieldFilter(persisted, { fields: [nativeField] }));
+for (const invalid of [
+  { ...nativeField, operator: '=' },
+  { ...nativeField, occurrence_key: 'stale' },
+  { ...nativeField, context_raw: "{'key': self}" },
+]) {
+  assert.throws(() => resolveBoundActionViewFieldFilter(persisted, { ...search, fields: [invalid] }));
+}
 
 assert.throws(
   () => buildActionViewFieldFilter({

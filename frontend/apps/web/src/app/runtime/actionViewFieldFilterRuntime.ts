@@ -75,24 +75,27 @@ export function buildActionViewFieldFilter(payload: ActionViewFieldFilterPayload
 }
 
 export function resolveBoundActionViewFieldFilter(
-  filter: ActionViewFieldFilter | null, fields: unknown,
+  filter: ActionViewFieldFilter | null, search: Record<string, unknown>,
 ): ApiDataListFilterDomain | null {
   if (filter?.queryMode !== 'filter_domain') return null;
-  const rows = Array.isArray(fields) ? fields as Record<string, unknown>[] : [];
+  const rows = Array.isArray(search.fields) ? search.fields as Record<string, unknown>[] : [];
+  const identity = search.nativeIdentity as { actionId?: unknown; viewId?: unknown } | undefined;
+  const { actionId, viewId } = identity || {};
   const row = rows.find(candidate => candidate?.occurrence_key === filter.identity
     && candidate?.field === filter.field && candidate?.operator === filter.operator
     && candidate?.query_mode === 'filter_domain');
-  const expression = text(row?.filter_domain_raw);
   const value = filter.value;
-  if (expression && row?.filter_domain_requires_input === true && !text(row?.context_raw)
+  if (typeof actionId === 'number' && Number.isSafeInteger(actionId) && actionId > 0
+    && typeof viewId === 'number' && Number.isSafeInteger(viewId) && viewId > 0
+    && row?.filter_domain_requires_input === true && !text(row?.context_raw)
     && (typeof value === 'string' || typeof value === 'boolean'
       || (typeof value === 'number' && Number.isFinite(value)))) {
-    return { expression, value };
+    return { action_id: actionId, view_id: viewId, field: filter.field, occurrence_key: filter.identity, value };
   }
   throw contractGapError(
     {
       kind: 'contract_defect',
-      missing: 'searchContract.fields[].filter_domain_raw and scalar self input',
+      missing: 'searchContract.nativeIdentity and fields[].occurrence_key',
       requiredDeclarationLayer: 'P0:smart_core:app_search_config native field projection',
     },
     '当前列表无法执行此原生字段筛选，请清除该筛选后重试',

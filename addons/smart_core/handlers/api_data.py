@@ -2090,6 +2090,35 @@ class ApiDataHandler(BaseIntentHandler):
             return False
         return True
 
+    def _resolve_native_field_filter(self, model, reference):
+        from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
+
+        action = self.env["ir.actions.act_window"].sudo().browse(reference["action_id"]).exists()
+        if (not action or action.res_model != model
+                or (action.groups_id and not action.groups_id & self.env.user.groups_id)):
+            raise ValueError("action unavailable")
+
+        view, identity = PageAssembler(self.env)._resolve_search_view_projection(
+            env=self.env, model=model,
+            action={"id": action.id, "search_view_id": action.search_view_id.id},
+            view_projection_sources={},
+            view_context={"contract_action_id": action.id, "contract_projection_readonly": True},
+        )
+        if identity.get("viewId") != reference["view_id"]:
+            raise ValueError("search view changed")
+
+        search = self.env["app.search.config"]
+        _, _, fields, _ = search._parse_search_view(view["arch"])
+        for field in search._project_native_search_fields(model, fields):
+            if (field["field"] == reference["field"]
+                    and field["occurrence_key"] == reference["occurrence_key"]
+                    and field["filter_domain_requires_input"]
+                    and not field["context_raw"]
+                    and field["attributes"].get("invisible") in (None, "", "False", "0")):
+                self.env[model].check_field_access_rights("read", [field["field"]])
+                return field["filter_domain_raw"], action.domain or "[]"
+        raise ValueError("search field unavailable")
+
     def _op_list(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         fields, fields_error = self._read_fields_param(p, [])
         if fields_error:
@@ -2111,21 +2140,25 @@ class ApiDataHandler(BaseIntentHandler):
         if not isinstance(filter_domain_raw, list):
             return self._err(400, "filter_domain_raw 无效")
         filter_domains = []
+        native_field_filter = None
         for layer in filter_domain_raw:
             if isinstance(layer, str):
                 if layer.strip():
-                    filter_domains.append((layer.strip(), None))
+                    filter_domains.append(layer.strip())
                 continue
-            if not isinstance(layer, dict) or set(layer) != {"expression", "value"}:
+            if (native_field_filter is not None or sudo or not isinstance(layer, dict)
+                    or layer.keys() != {"action_id", "view_id", "field", "occurrence_key", "value"}):
                 return self._err(400, "filter_domain_raw 无效")
-            expression, value = layer["expression"], layer["value"]
+            value = layer["value"]
             if (
-                not isinstance(expression, str) or not expression.strip()
+                any(type(layer[key]) is not int or layer[key] <= 0 for key in ("action_id", "view_id"))
+                or any(not isinstance(layer[key], str) or not layer[key].strip()
+                       for key in ("field", "occurrence_key"))
                 or type(value) not in (str, bool, int, float)
                 or (type(value) is float and not math.isfinite(value))
             ):
                 return self._err(400, "filter_domain_raw 无效")
-            filter_domains.append((expression.strip(), value))
+            native_field_filter = layer
         context_raw = self._get_str(p, "context_raw", "").strip()
         filter_context = self._dig(p, "filter_context", [])
         if not isinstance(filter_context, list):
@@ -2165,7 +2198,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
-            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or filter_domains or group_by is not None:
+            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or filter_domains or native_field_filter or group_by is not None:
                 return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
@@ -2187,7 +2220,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.project_context import record_in_business_scope
 
-            if context_raw or filter_context or filter_domains or sudo:
+            if context_raw or filter_context or filter_domains or native_field_filter or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
                 field_context, draft_candidate_domain = resolve_candidate_query(
@@ -2229,21 +2262,26 @@ class ApiDataHandler(BaseIntentHandler):
             ctx = {**ctx, "group_by": group_by}
 
         domains = [domain]
-        raw_domains = [("domain_raw", domain_raw, None)]
-        raw_domains.extend(("filter_domain_raw", raw, value) for raw, value in filter_domains)
-        for key, raw, value in raw_domains:
+        for key, raw in [("domain_raw", domain_raw), *(("filter_domain_raw", raw) for raw in filter_domains)]:
             if not raw:
                 continue
-            if value is not None:
-                parsed = self._safe_eval_with_runtime(raw, search_input=value)
-            else:
-                try:
-                    parsed = json.loads(raw)
-                except (ValueError, RecursionError):
-                    parsed = self._safe_eval_with_runtime(raw)
+            try:
+                parsed = json.loads(raw)
+            except (ValueError, RecursionError):
+                parsed = self._safe_eval_with_runtime(raw)
             if not isinstance(parsed, list) or not self._is_valid_list_domain(parsed):
                 return self._err(400, f"{key} 无效")
             domains.append(parsed)
+        if native_field_filter:
+            try:
+                expression, action_domain = self._resolve_native_field_filter(model, native_field_filter)
+            except (AccessError, MissingError, ValueError):
+                return self._err(422, "原生字段筛选声明不可用，请刷新列表", "NATIVE_FIELD_FILTER_UNAVAILABLE")
+            bound = self._safe_eval_with_runtime(expression, search_input=native_field_filter["value"])
+            fixed = self._safe_eval_with_runtime(action_domain)
+            if not all(isinstance(part, list) and self._is_valid_list_domain(part) for part in (fixed, bound)):
+                return self._err(422, "原生字段筛选声明不可用，请刷新列表", "NATIVE_FIELD_FILTER_UNAVAILABLE")
+            domains.extend((fixed, bound))
         if draft_candidate_domain:
             domains.append(draft_candidate_domain)
         if len(domains) > 1:
@@ -2449,7 +2487,7 @@ class ApiDataHandler(BaseIntentHandler):
             "count": len(rows),
             "aggregates": bool(aggregates),
             "fields": read_fields,
-            "domain_raw_applied": bool(domain_raw or filter_domains),
+            "domain_raw_applied": bool(domain_raw or filter_domains or native_field_filter),
             "context_raw_applied": raw_context_applied,
             "group_by": group_by,
             "group_by_field": primary_group_field or None,

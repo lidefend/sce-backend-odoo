@@ -1233,16 +1233,30 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         value = "Q'4"
         bound_domain = [("name", "ilike", value)]
 
-        with patch.object(sys.modules["odoo.osv.expression"], "AND", return_value=["&", *fixed_domain, *bound_domain]) as and_domains:
-            self.handler._safe_eval_with_runtime = Mock(return_value=bound_domain)
+        reference = {"action_id": 12, "view_id": 8, "field": "name", "occurrence_key": "name@/search[1]/field[1]", "value": value}
+        self.handler._resolve_native_field_filter = Mock(return_value=(expression, repr(fixed_domain)))
+        self.handler._safe_eval_with_runtime = Mock(side_effect=[bound_domain, fixed_domain])
+        combined = ["&", "&", *fixed_domain, *fixed_domain, *bound_domain]
+        with patch.object(sys.modules["odoo.osv.expression"], "AND", return_value=combined) as and_domains:
             result = self.handler._op_list("x.model", {
                 "fields": ["id"],
                 "domain": fixed_domain,
-                "filter_domain_raw": [{"expression": expression, "value": value}],
+                "filter_domain_raw": [reference],
             }, {}, False)
         self.assertIsInstance(result, tuple)
-        self.handler._safe_eval_with_runtime.assert_called_once_with(expression, search_input=value)
-        and_domains.assert_called_once_with([fixed_domain, bound_domain])
+        self.handler._resolve_native_field_filter.assert_called_once_with("x.model", reference)
+        self.assertEqual(self.handler._safe_eval_with_runtime.call_args_list[0].kwargs, {"search_input": value})
+        and_domains.assert_called_once_with([fixed_domain, fixed_domain, bound_domain])
+
+    def test_list_never_evaluates_filter_expression_from_request_or_unavailable_identity(self):
+        reference = {"action_id": 12, "view_id": 8, "field": "name", "occurrence_key": "name@/search[1]/field[1]", "value": "Q"}
+        self.handler._resolve_native_field_filter = Mock(side_effect=ValueError("search view changed"))
+        self.handler._safe_eval_with_runtime = Mock()
+        for layer, code in ((reference, 422), ({**reference, "expression": "[]"}, 400)):
+            result = self.handler._op_list("x.model", {"filter_domain_raw": [layer]}, {}, False)
+            self.assertEqual(result["error"]["code"], code)
+        self.handler._resolve_native_field_filter.assert_called_once_with("x.model", reference)
+        self.handler._safe_eval_with_runtime.assert_not_called()
 
     def test_list_rejects_invalid_filter_domain_expressions(self):
         for value in ("[]", [False], ["{'not': 'a domain'}"], [{"expression": "[]"}],

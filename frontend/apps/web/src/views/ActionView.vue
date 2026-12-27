@@ -3252,7 +3252,7 @@ const {
     resolveFilterDomainExpressions: (contract: ContractV2NormalizedStore) => {
       const expressions = resolveFilterDomainExpressions();
       const bound = resolveBoundActionViewFieldFilter(
-        activeCustomFilter.value, resolveContractV2SearchContract(contract).fields,
+        activeCustomFilter.value, resolveContractV2SearchContract(contract),
       );
       return bound === null ? expressions : [...expressions, bound];
     },

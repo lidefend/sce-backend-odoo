@@ -20,7 +20,9 @@
     "frontend/apps/web/src/views/ActionView.vue",
     "frontend/apps/web/src/api/data.ts",
     "frontend/packages/schema/src/index.ts",
-    "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts"
+    "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts",
+    "addons/smart_core/app_config_engine/models/app_search_config.py",
+    "addons/smart_core/tests/test_contract_projection_json_boundaries.py"
   ],
   "checks": {},
   "environment": {
@@ -49,14 +51,18 @@
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "blockers": [],
-  "next_exact_step": "Run exact candidate ORM and list filter frontend regression, then publish independent Draft for review.",
+  "next_exact_step": "Verify the current Search View identity recheck and Chinese operator label on Draft PR #1392.",
   "acceptance": {
     "cases": [
       "first and fourth detail settlement",
       "no match and apostrophe input",
       "fixed pay Action domain",
       "relation record rule hides fourth settlement",
-      "existing contract number and settlement number search"
+      "existing contract number and settlement number search",
+      "wrong Action, Search View and occurrence",
+      "caller expression rejected",
+      "removed native declaration invalidates saved filter identity",
+      "localized native operator"
     ],
     "browser_scope": "Native field identity and persisted value are tested in the browser runtime unit. No authenticated live-site browser run.",
     "limits": "Native input binding applies to list queries. Analysis and saving a favorite while this filter is active are guarded against silently dropping it."

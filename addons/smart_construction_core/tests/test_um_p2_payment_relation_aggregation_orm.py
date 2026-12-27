@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 import json
 
+from lxml import etree
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools.safe_eval import safe_eval
@@ -279,18 +281,38 @@ class TestUmP2PaymentRelationAggregationOrm(TransactionCase):
         self.assertEqual(page["domain"], [("type", "=", "pay")])
         api = ApiDataHandler(env)
 
-        def query(number, scope=None):
-            data, _meta = api.handle(params={
+        self.assertEqual(native["operators"], [{"value": "ilike", "label": "包含", "needs_value": True}])
+        search_identity = page["search"]["nativeIdentity"]
+        reference = {
+            "action_id": search_identity["actionId"], "view_id": search_identity["viewId"],
+            "field": native["field"], "occurrence_key": native["occurrence_key"],
+        }
+
+        def call(number, scope=None, **overrides):
+            return api.handle(params={
                 "op": "list", "model": "payment.request", "fields": ["name"],
                 "domain": page["domain"] if scope is None else scope,
-                "filter_domain_raw": [{"expression": native["filter_domain_raw"], "value": number}],
+                "filter_domain_raw": [{**reference, "value": number, **overrides}],
             })
+
+        def query(number, scope=None):
+            data, _meta = call(number, scope)
             return [row["id"] for row in data["records"]]
 
         self.assertEqual(query(names[0]), request.ids)
         self.assertEqual(query(names[3]), request.ids)
         self.assertEqual(query("NO MATCH '"), [])
         self.assertEqual(query(names[3], [*page["domain"], ("type", "=", "receive")]), [])
+
+        for override in (
+            {"action_id": self.env.ref("smart_construction_core.action_sc_settlement_order_income").id},
+            {"view_id": reference["view_id"] + 1000000},
+            {"field": "name"},
+            {"occurrence_key": "line_settlement_summary@/search[1]/field[200]"},
+        ):
+            error = call(names[3], **override)
+            self.assertEqual(error["error"]["code"], 422)
+        self.assertEqual(call(names[3], expression="[]")["error"]["code"], 400)
 
         # A number the actor cannot read must not become discoverable via a match.
         self.env["ir.rule"].create({
@@ -301,6 +323,13 @@ class TestUmP2PaymentRelationAggregationOrm(TransactionCase):
         self.assertFalse(env["sc.settlement.order"].search([("id", "=", settlements[-1].id)]))
         self.assertEqual(query(names[3]), [])
         self.assertEqual(query(names[0]), request.ids)
+
+        # Removing just the expression leaves the same field, view and occurrence.
+        view = self.env["ir.ui.view"].browse(reference["view_id"])
+        arch = etree.fromstring(view.arch_db.encode())
+        del arch.xpath(".//field[@name='line_settlement_summary']")[0].attrib["filter_domain"]
+        view.write({"arch_db": etree.tostring(arch, encoding="unicode")})
+        self.assertEqual(call(names[0])["error"]["code"], 422)
 
     def test_multiple_contract_details_preserve_lines_and_empty_execution_contract(self):
         request = self._request("multi-contract-details")
