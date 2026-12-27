@@ -39,6 +39,7 @@ from odoo.addons.smart_core.security.database_governance import (
     MAINTENANCE_ACCESS_OPERATIONS,
     MAINTENANCE_ACCESS_MAX_VALIDITY_HOURS,
     MAINTENANCE_ACCESS_STATE_LABELS,
+    ROLE_SUPPLEMENT_OPERATION,
     maintenance_access_grants_business_data_scope,
     resolve_operation_target_state,
     validate_database_governance_principal,
@@ -48,6 +49,7 @@ from odoo.addons.smart_core.security.database_governance import (
 )
 from odoo.addons.smart_core.security.platform_admin import (
     SECURITY_ADMIN_GROUP,
+    is_declared_platform_control_database,
     user_is_platform_control_admin,
     user_is_security_admin,
 )
@@ -554,6 +556,8 @@ class ScPlatformMaintenanceAccess(models.Model):
                 declared_operations = list(validate_maintenance_operations(operations))
             except ValueError as error:
                 raise ValidationError(str(error)) from error
+        if ROLE_SUPPLEMENT_OPERATION in declared_operations and capability != "migrate":
+            raise ValidationError("ROLE_SUPPLEMENT_MAINTENANCE_CAPABILITY_REQUIRED")
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         record = self.sudo().with_context(sc_platform_database_managed=True).create([{
             "name": "MA-%s-%s" % (registration.db_name, capability),
@@ -810,16 +814,90 @@ class ScPlatformMaintenanceAccess(models.Model):
 
     @api.model
     def _active_access(self, db_name, capability):
-        """Return the covering approved access, or an empty recordset."""
+        """Find an in-window approval for the specific maintenance operation."""
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         now = fields.Datetime.now()
-        return self.sudo().search([
+        domain = [
             ("registration_id", "=", registration.id),
             ("capability", "=", capability),
             ("state", "=", "approved"),
             ("valid_from", "<=", now),
             ("valid_until", ">=", now),
-        ], limit=1)
+        ]
+        return self.sudo().search(domain).filtered(
+            lambda record: ROLE_SUPPLEMENT_OPERATION not in (record.authorized_operations or [])
+        )[:1]
+
+    def _assert_role_supplement_control(self):
+        if self.env.uid != SUPERUSER_ID or not self.env.su or not is_declared_platform_control_database(
+            self.env.cr.dbname, self.env,
+        ):
+            raise AccessError("ROLE_SUPPLEMENT_PLATFORM_OPERATOR_REQUIRED")
+
+    @api.model
+    def _role_supplement_approval(self, *, db_name, subject_checksum):
+        self._assert_role_supplement_control()
+        if not re.fullmatch(r"[0-9a-f]{64}", subject_checksum or ""):
+            raise ValidationError("ROLE_SUPPLEMENT_SUBJECT_INVALID")
+        registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
+        accesses = self.sudo().search([
+            ("registration_id", "=", registration.id), ("capability", "=", "migrate"),
+            ("subject_checksum", "=", subject_checksum), ("approved_by", "!=", False),
+        ], order="id desc").filtered(
+            lambda record: record.authorized_operations == [ROLE_SUPPLEMENT_OPERATION]
+        )
+        return [self._projection(record) for record in accesses]
+
+    @api.model
+    def _consume_role_supplement_approval(self, *, db_name, tenant_key, operator_identity_key, readiness):
+        """Serialize the exact post-review consumption against a write revoking the same approval."""
+        self._assert_role_supplement_control()
+        if (
+            not isinstance(readiness, dict)
+            or readiness.get("review_state") not in ("validated", "not_required")
+            or any(type(readiness.get(key)) is not int or readiness[key] <= 0
+                   for key in ("approval_id", "batch_id", "assignment_id"))
+            or not all(re.fullmatch(r"[0-9a-f]{64}", str(readiness.get(key) or ""))
+                       for key in ("subject_sha256", "review_sha256"))
+        ):
+            raise ValidationError("ROLE_SUPPLEMENT_READINESS_REQUIRED")
+        record = self.sudo().browse(readiness["approval_id"]).exists()
+        if not record:
+            return {"status": "inactive"}
+        # Revocation updates this same row. A concurrent change in a stale
+        # REPEATABLE READ transaction causes a serialization failure.
+        self.env.cr.execute("SELECT id FROM sc_platform_maintenance_access WHERE id = %s FOR UPDATE", (record.id,))
+        record.invalidate_recordset()
+        registration = record.registration_id
+        instance = registration.instance_binding or {}
+        if (
+            registration.db_name != db_name or registration.tenant_key != tenant_key
+            or record.capability != "migrate" or record.authorized_operations != [ROLE_SUPPLEMENT_OPERATION]
+            or record.operator_identity_key != operator_identity_key
+            or record.subject_checksum != readiness["subject_sha256"]
+            or not record.approved_by or record.approved_by == record.requested_by
+            or instance.get("operation") != "reconcile"
+            or instance.get("generation") != readiness.get("instance_generation")
+            or instance.get("database_uuid") != readiness.get("database_uuid")
+        ):
+            raise AccessError("ROLE_SUPPLEMENT_PLATFORM_CONSUMPTION_SCOPE_MISMATCH")
+        now = fields.Datetime.now()
+        if record.state != "approved" or not record.valid_from <= now < record.valid_until:
+            return {"status": "inactive"}
+        audit_model = self.env["sc.platform.database.operation"].sudo()
+        operation = "role_supplement_consume"
+        audit = audit_model.search([
+            ("registration_id", "=", registration.id), ("operation", "=", operation),
+        ]).filtered(lambda row: (row.result or {}).get("readiness") == readiness)[:1]
+        if not audit:
+            # Fence concurrent creators with an older snapshot of the audit.
+            self.env["sc.tenant.company.registration"]._serialize_tenant_keys([tenant_key])
+            audit = audit_model.create({
+                "registration_id": registration.id, "operation": operation, "actor_id": self.env.uid,
+                "from_state": registration.lifecycle_state, "to_state": registration.lifecycle_state,
+                "result": {"readiness": readiness},
+            })
+        return {"status": "consumed", "operation_id": audit.id, "readiness": readiness}
 
     @api.model
     def _approved_access_projection(self, *, db_name, capability):

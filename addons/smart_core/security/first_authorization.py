@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timedelta
+from uuid import UUID
 
 
 SCHEMA_VERSION_V1 = "tenant_customer_bootstrap.v1"
@@ -97,6 +98,57 @@ def validate_declaration(block, *, now=None, check_window=True) -> dict:
         "issued_at_utc": issued_at.strftime(UTC_TIMESTAMP),
         "valid_until_utc": valid_until.strftime(UTC_TIMESTAMP),
     }
+
+
+SUPPLEMENT_SCHEMA = "tenant_role_supplement.v1"
+
+
+def supplement_subject(declaration, key_digest):
+    """The platform decision binds exact canonical declaration bytes and the PEM digest."""
+    if not isinstance(key_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", key_digest):
+        _fail("ROLE_SUPPLEMENT_PUBLIC_KEY_DIGEST_INVALID")
+
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    return digest({
+        "operation": "role_supplement",
+        "declaration_sha256": digest(declaration),
+        "public_key_sha256": key_digest,
+    })
+SUPPLEMENT_IDS = {"company_id", "registration_id", "beneficiary_id", "assignment_id", "role_version_id"}
+SUPPLEMENT_FIELDS = FIRST_AUTHORIZATION_FIELDS | SUPPLEMENT_IDS | {
+    "schema_version", "authorization_id", "tenant_key", "namespace_id", "database_oid", "evidence_ref",
+}
+
+
+def validate_supplement(block, *, now=None, check_window=True):
+    """Validate one declared role supplement before reading either database."""
+    if not isinstance(block, dict) or set(block) != SUPPLEMENT_FIELDS or block["schema_version"] != SUPPLEMENT_SCHEMA:
+        _fail("ROLE_SUPPLEMENT_DECLARATION_INVALID")
+    if any(type(block[key]) is not int or block[key] <= 0 for key in SUPPLEMENT_IDS):
+        _fail("ROLE_SUPPLEMENT_TARGET_INVALID")
+    patterns = {
+        "tenant_key": r"[a-z][a-z0-9_]{2,62}",
+        "namespace_id": r"ns_[0-9a-f]{12}",
+        "database_oid": r"[1-9][0-9]{0,9}",
+        "evidence_ref": r"[^\s]{1,250}",
+    }
+    if any(not isinstance(block[key], str) or not re.fullmatch(pattern, block[key])
+           for key, pattern in patterns.items()):
+        _fail("ROLE_SUPPLEMENT_SCOPE_INVALID")
+    for key in ("authorization_id", "instance_generation", "database_uuid"):
+        value = block[key]
+        try:
+            if not isinstance(value, str) or str(UUID(value)) != value:
+                _fail("ROLE_SUPPLEMENT_INSTANCE_INVALID")
+        except ValueError:
+            _fail("ROLE_SUPPLEMENT_INSTANCE_INVALID")
+    authorization = {key: block[key] for key in FIRST_AUTHORIZATION_FIELDS}
+    if validate_declaration(authorization, now=now, check_window=check_window) != authorization:
+        _fail("ROLE_SUPPLEMENT_DECLARATION_INVALID")
+    return dict(block)
+
 
 
 def validate_binding(

@@ -33,6 +33,9 @@ CONFIRM_VALUE = "CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT"
 LEGACY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_LEGACY_RECONCILIATION"
 LEGACY_CONFIRM_VALUE = "BIND_VERIFIED_LEGACY_CUSTOMER_INSTANCE"
 LEGACY_OPERATIONS = ("reconcile-legacy-plan", "reconcile-legacy")
+SUPPLEMENT_OPERATIONS = ("supplement-role-plan", "supplement-role")
+SUPPLEMENT_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_ROLE_SUPPLEMENT"
+SUPPLEMENT_CONFIRM_VALUE = "SUBMIT_VERIFIED_EXISTING_ROLE_DRAFT"
 RESET_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET"
 RESET_CONFIRM_VALUE = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP"
 RESET_SKIP_RECOVERY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY"
@@ -1252,21 +1255,24 @@ print(__MARKER__ + json.dumps({"instance_generation": instance_generation}))
     return result["instance_generation"]
 
 
-def reconcile_legacy_instance(host, declaration, duty, signed, *, plan, expected_sha):
-    if signed["tenant_key"] != duty["tenant_key"]:
-        raise BootstrapError("legacy reconciliation declaration belongs to another tenant")
+def assert_exact_deployed_duties(host, declaration, duty, expected_sha):
     if not FULL_SHA.fullmatch(expected_sha or ""):
-        raise BootstrapError("legacy reconciliation requires the exact deployed revision")
+        raise BootstrapError("tenant operation requires the exact deployed revision")
     controls = [row for row in declaration["duties"] if row.get("duty") == "platform_control"]
     if len(controls) != 1:
         raise BootstrapError("platform control duty is not uniquely declared")
     for target in (*controls, duty):
         project = str((target.get("cluster") or {}).get("compose_project") or "")
         if not COMPOSE_PROJECT.fullmatch(project):
-            raise BootstrapError("legacy reconciliation has an invalid application container")
+            raise BootstrapError("tenant operation has an invalid application container")
         observed = _ssh(host, shlex.join(["docker", "exec", project + "-odoo-1", "printenv", "DB_NAME", "SC_SOURCE_REVISION"]))
         if observed.returncode or observed.stdout.splitlines() != [target["database"], expected_sha]:
-            raise BootstrapError("legacy reconciliation deployed revision or database mismatch")
+            raise BootstrapError("tenant operation deployed revision or database mismatch")
+
+def reconcile_legacy_instance(host, declaration, duty, signed, *, plan, expected_sha):
+    if signed["tenant_key"] != duty["tenant_key"]:
+        raise BootstrapError("legacy reconciliation declaration belongs to another tenant")
+    assert_exact_deployed_duties(host, declaration, duty, expected_sha)
     scope = opening_control(host, declaration, duty, "legacy_reconciliation")
     if any(scope.get(key) != signed[key] for key in ("namespace_id", "historical_receipt_sha256")):
         raise BootstrapError("legacy reconciliation historical proof or namespace mismatch")
@@ -1312,6 +1318,179 @@ def reconcile_legacy_instance(host, declaration, duty, signed, *, plan, expected
     }
 
 
+def supplement_subject(signed, key_digest):
+    return first_authorization_policy().supplement_subject(signed, key_digest)
+
+
+def supplement_approval_facts(approvals, duty, signed, subject):
+    if not isinstance(approvals, list):
+        raise BootstrapError("role supplement platform approval response is invalid")
+    matching = [
+        row for row in approvals
+        if isinstance(row, dict) and row.get("db_name") == duty["database"]
+        and row.get("tenant_key") == duty["tenant_key"]
+        and row.get("operator_identity_key") == signed["executor_identity_key"]
+        and row.get("authorized_operations") == ["role_supplement"]
+        and row.get("subject_checksum") == subject
+        and row.get("evidence_reference") == signed["evidence_ref"]
+        and row.get("approved_by") and row.get("requested_by") and row["approved_by"] != row["requested_by"]
+        and type(row.get("access_id")) is int and row["access_id"] > 0
+        and str(row.get("valid_until") or "").replace(" ", "T") + "Z" >= signed["valid_until_utc"]
+    ]
+    if not matching:
+        raise BootstrapError("role supplement signing source has no covering independent platform approval")
+    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    active = [
+        row["access_id"] for row in matching if row.get("state") == "approved"
+        and row.get("valid_from") and row["valid_from"] <= now < row["valid_until"]
+    ]
+    return matching[0]["access_id"], active
+
+
+def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan, expected_sha):
+    if signed["tenant_key"] != duty["tenant_key"]:
+        raise BootstrapError("role supplement declaration belongs to another tenant")
+    executor_key = duty_runtime.operator_identity_key(duty)
+    if signed["executor_identity_key"] != executor_key:
+        raise BootstrapError("role supplement executor differs from the declared duty operator")
+    assert_exact_deployed_duties(host, declaration, duty, expected_sha)
+    scope = opening_control(host, declaration, duty, "legacy_reconciliation")
+    subject = supplement_subject(signed, key_digest)
+    approvals = opening_control(host, declaration, duty, "supplement_approval", subject_checksum=subject)
+    query_approval_id, active_approval_ids = supplement_approval_facts(approvals, duty, signed, subject)
+    binding = scope["binding"]
+    witness = binding.get("reconciliation") or {}
+    if (
+        scope["namespace_id"] != signed["namespace_id"]
+        or binding.get("operation") != "reconcile"
+        or binding.get("generation") != signed["instance_generation"]
+        or binding.get("database_uuid") != signed["database_uuid"]
+        or witness.get("historical_receipt_sha256") != scope["historical_receipt_sha256"]
+        or witness.get("database_oid") != signed["database_oid"]
+        or witness.get("registration_id") != signed["registration_id"]
+        or witness.get("company_id") != signed["company_id"]
+        or witness.get("admin_id") != signed["beneficiary_id"]
+    ):
+        raise BootstrapError("role supplement does not match the verified legacy instance and administrator")
+    approval_query = {"key_digest": key_digest, "subject": subject, "active_ids": active_approval_ids}
+    result = run_supplement_customer(
+        host, duty, signed, approval_query, expected_sha, phase="plan" if plan else "prepare",
+    )
+    readiness = result.get("readiness")
+    consumption_id = None
+    if not plan and readiness:
+        consumption = opening_control(
+            host, declaration, duty, "supplement_consume",
+            operator_identity_key=executor_key, readiness=readiness,
+        )
+        if consumption == {"status": "inactive"}:
+            result["original_platform_approval_active"] = False
+        else:
+            if (
+                not isinstance(consumption, dict) or consumption.get("status") != "consumed"
+                or consumption.get("readiness") != readiness
+                or type(consumption.get("operation_id")) is not int or consumption["operation_id"] <= 0
+            ):
+                raise BootstrapError("platform role supplement consumption could not be confirmed")
+            final = run_supplement_customer(
+                host, duty, signed, approval_query, expected_sha, phase="finalize", consumption=consumption,
+            )
+            if final["batch_id"] != result["batch_id"]:
+                raise BootstrapError("role supplement finalized another batch")
+            final["writes"] = final["writes"] or result["writes"]
+            final["original_platform_approval_active"] = True
+            result = final
+            consumption_id = consumption["operation_id"]
+    if (
+        result["batch_state"] == "preview"
+        and result.get("original_platform_approval_active") is not True
+    ):
+        status = "PLATFORM_APPROVAL_INACTIVE"
+    elif plan or result.get("supplement_effective") is True:
+        status = "PASS"
+    elif result["batch_state"] == "preview" and result["approval_status"] in ("waiting", "pending"):
+        status = "PENDING_AUTHORIZATION"
+    else:
+        status = "NOT_EFFECTIVE"
+    return {
+        **result, "status": status, "operation": "supplement-role-plan" if plan else "supplement-role",
+        "tenant_key": signed["tenant_key"], "database": duty["database"],
+        "instance_generation": signed["instance_generation"],
+        "manifest_sha256": hashlib.sha256(canonical_manifest(signed)).hexdigest(),
+        "evidence_ref": signed["evidence_ref"], "queried_platform_approval_id": query_approval_id,
+        "queried_active_approval_ids": active_approval_ids,
+        "platform_consumption_id": consumption_id,
+        "approved_subject_sha256": subject, "public_key_sha256": key_digest,
+    }
+
+
+def run_supplement_customer(host, duty, signed, approval_query, expected_sha, *, phase, consumption=None):
+    capability = "" if phase == "plan" else secrets.token_hex(32)
+    program = (
+        f"scope, phase, database, revision, approval_query, consumption = "
+        f"{(signed, phase, duty['database'], expected_sha, approval_query, consumption)!r}\n"
+    ) + r"""
+import json
+import os
+
+if env.cr.dbname != database or os.environ.get("SC_SOURCE_REVISION") != revision:
+    raise RuntimeError("ROLE_SUPPLEMENT_DEPLOYED_TARGET_MISMATCH")
+if phase == "plan":
+    env.cr.rollback()
+    env.cr.execute("SET TRANSACTION READ ONLY")
+change = env["sc.business.role.change"]
+executor = change._supplement_executor(scope)
+operator = change.with_user(executor).with_context(
+    allowed_company_ids=[scope["company_id"]],
+    sc_tenant_payload_import=True,
+    sc_tenant_payload_maintenance_capability=os.environ["SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY"],
+)
+if phase == "plan":
+    batch, target = operator._read_role_supplement(scope)
+    writes = False
+elif phase == "prepare":
+    batch, writes = operator._create_role_supplement(
+        scope, key_digest=approval_query["key_digest"], active_approval_ids=approval_query["active_ids"],
+    )
+    target = batch.assignment_ids.ensure_one()
+else:
+    batch, writes = operator._finalize_role_supplement(
+        scope, key_digest=approval_query["key_digest"], consumption=consumption,
+    )
+    target = batch.assignment_ids.ensure_one()
+origin = batch._supplement_origin(approval_query["key_digest"], approval_query["subject"]) if batch else None
+if not origin and not approval_query["active_ids"]:
+    raise RuntimeError("ROLE_SUPPLEMENT_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
+authority = batch._supplement_effectiveness() if batch else {}
+result = {
+    "authorization_id": scope["authorization_id"], "executor_id": executor.id,
+    "assignment_id": target.id, "assignment_state": target.state,
+    "batch_id": batch.id or None, "batch_state": batch.state if batch else None,
+    "approval_status": batch.validation_status if batch else None,
+    "approval_required": env["sc.approval.policy"].sudo().is_approval_required(
+        change._name, company=target.role_id.company_id,
+    ),
+    "writes": writes, "original_platform_approval": origin,
+    "original_platform_approval_active": origin["approval_id"] in approval_query["active_ids"] if origin else None,
+    "readiness": batch._supplement_readiness() if batch else None,
+    **authority,
+}
+if phase != "plan":
+    env.cr.commit()
+""" + f"print({MARKER!r} + json.dumps(result))\n"
+    result = _run_tenant_opening(host, duty, {"maintenance_capability": capability}, program, timeout=120)
+    if (
+        not isinstance(result, dict)
+        or result.get("authorization_id") != signed["authorization_id"]
+        or result.get("assignment_id") != signed["assignment_id"]
+        or type(result.get("writes")) is not bool
+        or (phase == "plan" and result["writes"])
+        or (phase != "plan" and not result.get("batch_id"))
+    ):
+        raise BootstrapError("role supplement returned no matching receipt")
+    return result
+
+
 def execute(
     *,
     ssh_host: str,
@@ -1333,6 +1512,30 @@ def execute(
     reconcile_instance_evidence: str = "",
     previous_instance_generation: str = "",
 ) -> dict:
+    if operation in SUPPLEMENT_OPERATIONS:
+        if any((opening_claim, publish_platform_proof, reconcile_instance_evidence, previous_instance_generation,
+                existing_admin_password, entry_path, skip_recovery_point, reset_reason)):
+            raise BootstrapError("role supplement is limited to the independently authorized existing draft")
+        if operation == "supplement-role" and os.environ.get(SUPPLEMENT_CONFIRM_ENV) != SUPPLEMENT_CONFIRM_VALUE:
+            raise BootstrapError("%s must equal %s" % (SUPPLEMENT_CONFIRM_ENV, SUPPLEMENT_CONFIRM_VALUE))
+        signed = first_authorization_policy().validate_supplement(
+            json.loads(manifest_path.read_text(encoding="utf-8"))
+        )
+        if public_key_path.is_symlink() or not public_key_path.is_file():
+            raise BootstrapError("role supplement signing key is unavailable")
+        key_bytes = public_key_path.read_bytes()
+        with tempfile.TemporaryDirectory(prefix="role-supplement-key-") as directory:
+            verification_key = Path(directory) / "public.pem"
+            verification_key.write_bytes(key_bytes)
+            verify_signature(signed, signature_path, verification_key)
+        declaration = opening_declaration or duty_identity.load_declaration(
+            declaration_path, instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+        )
+        return execute_role_supplement(
+            ssh_host, declaration, resolve_duty(declaration, duty_name), signed,
+            key_digest=hashlib.sha256(key_bytes).hexdigest(),
+            plan=operation.endswith("-plan"), expected_sha=expected_sha,
+        )
     if operation in LEGACY_OPERATIONS:
         if any((opening_claim, publish_platform_proof, reconcile_instance_evidence, previous_instance_generation,
                 existing_admin_password, entry_path, skip_recovery_point, reset_reason)):
@@ -1632,6 +1835,8 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         "instance_read": "_read_database_instance",
         "restore_read": "_read_opening_restore",
         "legacy_reconciliation": "_read_legacy_reconciliation",
+        "supplement_approval": "_role_supplement_approval",
+        "supplement_consume": "_consume_role_supplement_approval",
         "instance_begin": "_begin_database_instance",
         "instance_bind": "_bind_database_instance",
     }[command_name]
@@ -1649,6 +1854,22 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         "env.cr.commit()\n"
         "print(%r + json.dumps(result))\n"
     ) % (database, method, json.dumps(identity, sort_keys=True), marker)
+    if command_name == "supplement_approval":
+        program = (
+            "import json\n"
+            "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+            "env.cr.rollback()\nenv.cr.execute('SET TRANSACTION READ ONLY')\n"
+            "result = env['sc.platform.maintenance.access']._role_supplement_approval(db_name=%r, subject_checksum=%r)\n"
+            "print(%r + json.dumps(result))\n"
+        ) % (database, duty["database"], values["subject_checksum"], marker)
+    if command_name == "supplement_consume":
+        program = (
+            "import json\n"
+            "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+            "result = env['sc.platform.maintenance.access']._consume_role_supplement_approval(**json.loads(%r))\n"
+            "env.cr.commit()\n"
+            "print(%r + json.dumps(result))\n"
+        ) % (database, json.dumps({"db_name": duty["database"], "tenant_key": duty["tenant_key"], **values}), marker)
     command = shlex.join([
         "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
         "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",
@@ -1930,7 +2151,7 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore", *LEGACY_OPERATIONS), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore", *LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--publish-platform-proof", action="store_true")
     parser.add_argument("--reconcile-instance-evidence", default="",
@@ -1987,8 +2208,8 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
-        if options.operation in LEGACY_OPERATIONS and batch_mode:
-            raise BootstrapError("legacy reconciliation requires one explicit tenant")
+        if options.operation in (*LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS) and batch_mode:
+            raise BootstrapError("legacy reconciliation and role supplement require one explicit tenant")
         if options.operation == "reserve-restore":
             if batch_mode or not options.reconcile_instance_evidence or not options.previous_instance_generation:
                 raise BootstrapError("reserve one restore with an evidence reference and the prior generation")

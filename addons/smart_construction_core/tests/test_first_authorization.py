@@ -16,6 +16,10 @@ from .business_case import BusinessTransactionCase
 @tagged("post_install", "-at_install", "first_authorization")
 class TestFirstAuthorization(BusinessTransactionCase):
     @classmethod
+    def register_business_company(cls, company, *, tenant_key="synthetic_first_authorization"):
+        return super().register_business_company(company, tenant_key=tenant_key)
+
+    @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env.company
@@ -360,3 +364,132 @@ class TestFirstAuthorization(BusinessTransactionCase):
         change.invalidate_recordset()
         self.assertEqual(change.state, "failed")
         self.assertEqual(change.assignment_ids.state, "draft")
+
+    def _supplement_fixture(self):
+        role = self.env["sc.business.role"].search([
+            ("company_id", "=", self.company.id), ("code", "=", "executive"),
+        ]).ensure_one()
+        assignment = self.env["sc.user.role.assignment"].with_user(self.admin).create({
+            "role_id": role.id, "user_id": self.beneficiary.id,
+        }).sudo()
+        generation = "00000000-0000-4000-8000-000000000102"
+        self.env["ir.config_parameter"].sudo().set_param(data_space_provisioning.OPENING_INSTANCE_PARAM, generation)
+        self.env.cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+        database_oid = str(self.env.cr.fetchone()[0])
+        declaration = dict(
+            self._declaration(role_code=role.code),
+            schema_version="tenant_role_supplement.v1",
+            authorization_id="00000000-0000-4000-8000-000000000103",
+            tenant_key=self.tenant_key,
+            namespace_id="ns_000000000001",
+            instance_generation=generation,
+            database_oid=database_oid,
+            company_id=self.company.id,
+            registration_id=self.registration.id,
+            assignment_id=assignment.id,
+            beneficiary_id=self.beneficiary.id,
+            role_version_id=assignment.version_id.id,
+            role_source_digest=assignment.version_id.source_digest,
+            evidence_ref="isolated/role-supplement/review",
+        )
+        return assignment, declaration
+
+    def _submit_supplement(self, declaration, *, approvals=(20,), key_digest="b" * 64):
+        with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": "a" * 64}):
+            return self._executor_env()["sc.business.role.change"]._create_role_supplement(
+                declaration, key_digest=key_digest, active_approval_ids=approvals,
+            )
+
+    def _finalize_supplement(self, declaration, consumption):
+        with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": "a" * 64}):
+            return self._executor_env()["sc.business.role.change"]._finalize_role_supplement(
+                declaration, key_digest="b" * 64, consumption=consumption,
+            )
+
+    def test_supplement_uses_existing_draft_and_cannot_replay_after_revocation(self):
+        assignment, declaration = self._supplement_fixture()
+        change, writes = self._submit_supplement(declaration)
+        self.assertTrue(writes)
+        self.assertEqual(assignment.state, "draft")
+        readiness = change._supplement_readiness()
+        self.assertEqual(readiness["review_state"], "not_required")
+        receipt = {"status": "consumed", "operation_id": 1, "readiness": readiness}
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, True))
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, False))
+        self.assertEqual(change.state, "done", change.result_text)
+        self.assertEqual(change.assignment_ids, assignment)
+        self.assertEqual(change.authority_source, "verified_supplement")
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(self._submit_supplement(declaration), (change, False))
+        assignment.with_user(self.admin).action_revoke()
+        self.assertEqual(assignment.state, "revoked")
+        self.assertEqual(self._submit_supplement(declaration), (change, False))
+        self.assertEqual(assignment.state, "revoked")
+        assignment.with_user(self.admin).action_activate()
+        self.assertEqual(assignment.state, "active")
+        authority = self._submit_supplement(declaration)[0]._supplement_effectiveness()
+        self.assertFalse(authority["supplement_effective"])
+        self.assertEqual(authority["current_authority_source"], "enterprise_admin")
+        self.assertNotEqual(authority["current_authority_event_id"], authority["historical_activation_event_id"])
+        self.assertEqual(self.env["sc.business.role.event"].sudo().search_count([
+            ("assignment_id", "=", assignment.id), ("action", "=", "activate"),
+        ]), 2)
+
+    def test_supplement_checks_persisted_facts_after_native_approval(self):
+        _policy, reviewer = self._approval_policy()
+        assignment, declaration = self._supplement_fixture()
+        change, writes = self._submit_supplement(declaration)
+        self.assertTrue(writes)
+        self.assertEqual(change.state, "preview")
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._submit_supplement(declaration), (change, False))
+        action = assignment.with_user(self.admin).action_activate()
+        self.assertEqual(action["res_id"], change.id)
+        with self.assertRaises(AccessError):
+            change.with_user(self.executor).write({"assignment_ids": [Command.clear()]})
+        self.assertIsNone(change._supplement_readiness())
+        change.with_user(reviewer).validate_tier()
+        self.assertEqual(change.validation_status, "validated")
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._submit_supplement(declaration, approvals=()), (change, False))
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
+        self.assertEqual(change.supplement_platform_approval["approval_id"], 20)
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21, 20)), (change, False))
+        readiness = change._supplement_readiness()
+        self.assertEqual(readiness["review_state"], "validated")
+        receipt = {"status": "consumed", "operation_id": 1, "readiness": readiness}
+        with self.assertRaisesRegex(AccessError, "PLATFORM_CONSUMPTION_REQUIRED"):
+            self._finalize_supplement(declaration, {**receipt, "readiness": {**readiness, "review_sha256": "0" * 64}})
+        self.assertEqual(assignment.state, "draft")
+        self.assertEqual(self._finalize_supplement(declaration, receipt), (change, True))
+        self.assertEqual(change.state, "done", change.result_text)
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(self._submit_supplement(declaration, approvals=(21,)), (change, False))
+        self.assertEqual(change.supplement_platform_approval["approval_id"], 20)
+        with self.assertRaisesRegex(AccessError, "PLATFORM_APPROVAL_BINDING_MISMATCH"):
+            self._submit_supplement(declaration, key_digest="c" * 64)
+
+    def test_supplement_rejects_wrong_target_and_callback_after_generation_drift(self):
+        _policy, reviewer = self._approval_policy()
+        assignment, declaration = self._supplement_fixture()
+        with self.assertRaisesRegex(AccessError, "ROLE_SUPPLEMENT_TARGET_MISMATCH"):
+            self._submit_supplement(dict(declaration, beneficiary_id=self.other.id))
+        change, _writes = self._submit_supplement(declaration)
+        self.env["ir.config_parameter"].sudo().set_param(data_space_provisioning.OPENING_INSTANCE_PARAM, "other")
+        change.with_user(reviewer).validate_tier()
+        self.assertEqual(change.state, "failed")
+        self.assertEqual(assignment.state, "draft")
+        with self.assertRaisesRegex(AccessError, "ROLE_SUPPLEMENT_INSTANCE_MISMATCH"):
+            self._submit_supplement(declaration)
+
+
+    def test_supplement_cannot_replace_an_ordinary_pending_grant(self):
+        self._approval_policy()
+        assignment, declaration = self._supplement_fixture()
+        action = assignment.with_user(self.admin).action_activate()
+        change = self.env["sc.business.role.change"].browse(action["res_id"])
+        self.assertIn(change.validation_status, ("pending", "waiting"))
+        with self.assertRaisesRegex(UserError, "ROLE_SUPPLEMENT_DRAFT_UNAVAILABLE"):
+            self._submit_supplement(declaration)
+        self.assertEqual(assignment._submitted_grant_changes().ids, [change.id])
