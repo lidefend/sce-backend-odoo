@@ -913,8 +913,13 @@ class BusinessRoleChange(models.Model):
                 raise UserError(_('授权来源未确认，不能预览或执行：%s') % error) from error
             before_snapshot = user._sc_authority_review_snapshot()
             prior_versions = {}
+            enforced_before_scope = None
             if historical_users and user.id in historical_users:
                 before_snapshot, prior_versions = historical_users[user.id]
+                enforced_before_scope = user._sc_has_enforced_role_scope(
+                    excluded_assignment_ids=prior_versions,
+                    group_ids=before_snapshot['groups'],
+                )
                 sources = verified_sources(before_snapshot['state'])
                 roots = source_union(sources)
                 before_groups = self.env['res.groups'].sudo().browse(sorted(self._closure(roots)))
@@ -928,11 +933,25 @@ class BusinessRoleChange(models.Model):
                 new_key = assignment._source(target)
                 new_sources = replace_source(new_sources, new_key, target_roots)
             scope_overrides = {**prior_versions, assignment.id: target}
-            before_scope = user._sc_business_role_effective_scope(prior_versions)
+            before_scope = user._sc_business_role_effective_scope(
+                prior_versions, enforced=enforced_before_scope,
+            )
             after_scope = user._sc_business_role_effective_scope(scope_overrides)
             before_company_strategies = before_scope['company_operation_strategies']
             after_company_strategies = after_scope['company_operation_strategies']
+            def model_scope_pairs(scope):
+                return {
+                    (model, mode, company, strategy)
+                    for model, modes in scope['model_operation_scopes'].items()
+                    for mode, pairs in modes.items()
+                    for company, strategy in pairs
+                }
+
+            before_pairs = model_scope_pairs(before_scope)
+            after_pairs = model_scope_pairs(after_scope)
             scope_delta = {
+                'model_operation_scopes_added': [list(pair) for pair in sorted(after_pairs - before_pairs)],
+                'model_operation_scopes_removed': [list(pair) for pair in sorted(before_pairs - after_pairs)],
                 'company_ids_added': sorted(
                     set(after_scope['company_ids'])
                     - set(before_scope['company_ids'])
@@ -1011,6 +1030,7 @@ class BusinessRoleChange(models.Model):
                     scope_delta['company_ids_added']
                     or scope_delta['operation_strategies_added']
                     or scope_delta['company_operation_strategies_added']
+                    or scope_delta['model_operation_scopes_added']
                 )
                 if (
                     added_permissions
@@ -1160,6 +1180,26 @@ class BusinessRoleChange(models.Model):
                 for company, strategies in scopes.items() if strategies
             ]
             lines.append(_('  %(label)s：%(values)s', label=label, values='；'.join(companies) or _('无')))
+        model_names = {
+            'project.project': _('项目'),
+            'construction.contract': _('合同'),
+            'project.cost.ledger': _('成本台账'),
+            'payment.request': _('付款单'),
+        }
+        mode_labels = {'read': _('查看'), 'write': _('修改'), 'create': _('新增'), 'unlink': _('删除')}
+        for label, key in (
+            (_('按业务操作新增范围'), 'model_operation_scopes_added'),
+            (_('按业务操作移除范围'), 'model_operation_scopes_removed'),
+        ):
+            pairs = scope_delta.get(key, [])
+            if pairs:
+                lines.append(_('  %(label)s：%(values)s', label=label, values='；'.join(
+                    '%s / %s / %s / %s' % (
+                        model_names[model], mode_labels[mode], company_labels.get(company, str(company)),
+                        strategy_labels.get(strategy, strategy),
+                    )
+                    for model, mode, company, strategy in pairs
+                )))
         return lines
 
     def action_preview(self):

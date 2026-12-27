@@ -83,6 +83,7 @@ class ConstructionContract(models.Model):
 
 class _ConstructionContractProfessionalMixin(models.AbstractModel):
     _name = "construction.contract.professional.mixin"
+    _inherit = "sc.role.scoped.fields.mixin"
     _description = "专业合同模型公共逻辑"
 
     _contract_type = None

@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "id": "ROLE-COMPOSITION-02-20261227",
+  "branch": "feature/role-composition-02-20261227",
+  "baseline_sha": "82f076d2706891ddfd09ffd526d541194447c7cf",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-COMPOSITION-02-20261227.yaml",
+  "record": ".agent/runs/ROLE-COMPOSITION-02-20261227/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-COMPOSITION-02-20261227.yaml",
+    ".agent/runs/ROLE-COMPOSITION-02-20261227/evidence/follow-up-inventory.json",
+    ".agent/runs/ROLE-COMPOSITION-02-20261227/evidence/r1-field-scope.json",
+    ".agent/runs/ROLE-COMPOSITION-02-20261227/evidence/r2-payment-amounts.json",
+    ".agent/runs/ROLE-COMPOSITION-02-20261227/run.json",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/contract_professional.py",
+    "addons/smart_construction_core/models/support/role_scope.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Dedicated disposable Odoo and PostgreSQL profile sc-role-composition-02."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Installed product fact reconciliation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Exact Draft PR checks",
+      "reason": "Shared enterprise data authorization."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Separate mainline release",
+      "reason": "No deployment requested."
+    }
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/role_scope.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml"
+      ]
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "72c25b79f989fea0f69d1448b8814602d9cab7df8ff688cf32d589bb20b225ca",
+    "decision": "Reuse the installed native row rules, live ACLs, published enterprise role facts and declared native amount groups.",
+    "upstream": "Odoo ACL operation permissions, native global and group rules, platform company/data-purpose restrictions and existing published role snapshots.",
+    "gap": "Odoo native field groups apply to the account across its roles. A role granting record access could therefore borrow a different role’s protected amount capability.",
+    "extension": "Pair the same role’s protected amount group with its existing operation and row domain in the four P1 models and the native delegated contract views. Use the native query builder for projections and native record IDs for bound field reads. Declare payment amount derivatives in the same native funding group, keep shared document labels amount-free, and apply the payment scope at the native tracking display hook.",
+    "verification": "Review the isolated non-sudo field matrix, aggregate, both export paths, delegated contracts, writes, company switching, and the exact product fact closure. Exercise payment history present and absent, formal list and form payloads, names, tracked field reads, search, exports and basic operations in the isolated profile."
+  },
+  "blockers": [],
+  "next_exact_step": "Independently review R2 payment field changes and the exact Draft checks. The historical raw mail label needs a separate scope decision before merge.",
+  "installed_scope_verification": {
+    "runtime_source_head": "a1fdc04c6651907d2ecae9024e87ba6e35b0b4d1",
+    "profile": "sc-role-composition-02",
+    "non_sudo_role_cases": 10,
+    "role_approval_orders_passed": [
+      "company_first",
+      "direct_first"
+    ],
+    "preview_regressions_passed": 2,
+    "native_acl_retained_after_revocation": true,
+    "revoked_operating_record_count": 0,
+    "fixture_rollback_checked": true,
+    "acceptance_sha256": "8b68a144809c4aba234928d4b53dd4a6fb8932c240df9f0f57ce092631ebd48c",
+    "retained_native_acl_receipt_sha256": "a4cb0c9a380e146c6d8006a63f3baba8a87b019ff1cdc41878e93db7cdaff072",
+    "receipts": "https://github.com/lidefend/sce-backend-odoo/pull/1380#receipts"
+  },
+  "r1_review_evidence": {
+    "runtime_source_fingerprints": {
+      "smart_construction_core/models/core/cost_domain.py": "99799a7c2c492cb3143d9cd4a407b0c4eb7ccea5f77b47460339891da2f658b8",
+      "smart_construction_core/models/core/payment_request.py": "ee47bc3beb0e2a3dc3ee990a387f795c1b5c31e95f5738a5041c5e394e868e39",
+      "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+      "smart_construction_core/models/support/business_role_change.py": "207f6137ea027e510a5eccf01972c071cf6783fd188d4d92b66283960a4754ba",
+      "smart_construction_core/models/support/contract_center.py": "51c91024cb587c73b4817fedb8e7796e68306b036745d1558e07bf8fc359e458",
+      "smart_construction_core/models/support/contract_professional.py": "7590612cbb27294b18beda4aa921ab780710119bb1c1c7d24e8520d43d5499ca",
+      "smart_construction_core/models/support/role_scope.py": "1b7fdacea8483587159a2817b86f92763b5d1ff4dd988697f15f81f382ee9a6c",
+      "smart_construction_core/models/support/runtime_user_management.py": "9a71f282007de26794850d27533646e65b9053ca75f151fd210e7b22523809b7",
+      "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed"
+    },
+    "scope_assertions_failed": 0,
+    "runtime_receipt_sha256": "cd17a7485126721672ae361b9d9733ebd49103e4ff6b9f758baf5c8c653d5bf5",
+    "session_receipt_sha256": "9d08bb52500c3cf381787b9f00a10feeffc4201abfc34601f2945a382a5cdf52",
+    "guarded_batch_observation": {
+      "2": {
+        "elapsed_ms": 152.0,
+        "role_fact_resolutions": 19
+      },
+      "12": {
+        "elapsed_ms": 153.3,
+        "role_fact_resolutions": 19
+      }
+    },
+    "delegation": "Both technical contract views use the same underlying business model’s amount scope.",
+    "review_receipts": "https://github.com/lidefend/sce-backend-odoo/pull/1380#receipts",
+    "session_receipt_head": "45fa9c66993e540e95c711e11dc19fe00da5cf43",
+    "session_receipt_section": "最终候选原生会话撤销及兼任维护回执"
+  },
+  "r2_review_evidence": {
+    "runtime": ".agent/runs/ROLE-COMPOSITION-02-20261227/evidence/r2-payment-amounts.json",
+    "runtime_receipt_sha256": "bee280c023b8658e387b2d508c9bd7703f15fc281c78130cee3d54fdd2e23b7d",
+    "historical_mail_receipt_sha256": "e5896aa0bba1a4bfa3fd85d909ea0c6d3f178a0c3b0c3d63de71c3f6c42ba10b"
+  }
+}

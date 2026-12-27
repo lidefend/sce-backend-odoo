@@ -1,0 +1,644 @@
+{
+  "R1-01": {
+    "aggregate": {
+      "search_and_order": [
+        120
+      ],
+      "sum_authorized": 979.71,
+      "sum_unauthorized": false
+    },
+    "batch": {
+      "120": {
+        "amount_total": 979.71,
+        "cash_balance": null,
+        "id": 120,
+        "subject": "Composition contract A/direct"
+      },
+      "123": {
+        "amount_total": null,
+        "cash_balance": 1076.89,
+        "id": 123,
+        "subject": "Composition contract B/joint"
+      }
+    },
+    "batch_observation": {
+      "12": {
+        "elapsed_ms": 153.3,
+        "role_fact_resolutions": 19
+      },
+      "2": {
+        "elapsed_ms": 152.0,
+        "role_fact_resolutions": 19
+      }
+    },
+    "company_switch": [
+      {
+        "amount_total": null,
+        "cash_balance": 1076.89,
+        "id": 123,
+        "subject": "Composition contract B/joint"
+      }
+    ],
+    "custom_csv": {
+      "Composition contract A/direct": [
+        "979.71",
+        ""
+      ],
+      "Composition contract B/joint": [
+        "",
+        "1076.89"
+      ]
+    },
+    "delegated_contract_surface": {
+      "120": {
+        "funding": null,
+        "operating": 979.71
+      },
+      "123": {
+        "funding": 1076.89,
+        "operating": null
+      }
+    },
+    "export": {
+      "allowed": {
+        "datas": [
+          [
+            979.71
+          ]
+        ]
+      },
+      "denied": {
+        "allowed": false,
+        "denial": "AccessError"
+      },
+      "identity_data": {
+        "datas": [
+          [
+            "Composition contract A/direct"
+          ],
+          [
+            "Composition contract B/joint"
+          ]
+        ]
+      }
+    },
+    "payments": {
+      "create_authorized": {
+        "allowed": true
+      },
+      "create_unauthorized": {
+        "allowed": false,
+        "denial": "AccessError"
+      },
+      "feedback_scope_enforced": true,
+      "uppercase_masked": true,
+      "write_authorized": {
+        "allowed": true
+      },
+      "write_unauthorized": {
+        "allowed": false,
+        "denial": "AccessError"
+      }
+    },
+    "pivot": {
+      "46": 979.71,
+      "47": false
+    }
+  },
+  "R1-02": {
+    "finance_user": {
+      "all_frozen_contract_acls_match_live": true,
+      "applied_native_rules": [
+        "SC Contract - allowed companies",
+        "SC Contract Read - construction.contract ALL",
+        "SC Contract User - construction.contract ALL",
+        "SC Contract Manager - construction.contract ALL",
+        "SC Finance Read - construction.contract ALL"
+      ],
+      "contract_acl": [
+        [
+          819,
+          "construction.contract",
+          118,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          820,
+          "construction.contract",
+          119,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          822,
+          "construction.contract",
+          94,
+          true,
+          false,
+          false,
+          false
+        ]
+      ],
+      "effective_read_domain": [
+        "&",
+        "&",
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        "|",
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          46
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "direct"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          46
+        ],
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          47
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "joint"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          47
+        ]
+      ],
+      "effective_write_domain": [
+        "&",
+        "&",
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          46
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "direct"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          46
+        ]
+      ],
+      "frozen_groups_present": [
+        1,
+        6,
+        7,
+        18,
+        22,
+        26,
+        49,
+        73,
+        80,
+        82,
+        83,
+        86,
+        89,
+        90,
+        91,
+        94,
+        118,
+        119,
+        130,
+        158
+      ],
+      "native_roots": {
+        "118": "smart_construction_core.group_sc_cap_finance_read",
+        "119": "smart_construction_core.group_sc_cap_finance_user",
+        "130": "smart_construction_core.group_sc_cap_data_read",
+        "158": "smart_construction_core.group_sc_role_finance_user",
+        "89": "smart_construction_core.group_sc_cap_project_read",
+        "94": "smart_construction_core.group_sc_cap_material_read"
+      },
+      "preview_matches_execution": true,
+      "scope": [
+        "role_company",
+        "joint"
+      ],
+      "sensitive_categories": [
+        "funding"
+      ]
+    },
+    "operation_manager": {
+      "all_frozen_contract_acls_match_live": true,
+      "applied_native_rules": [
+        "SC Contract - allowed companies",
+        "SC Contract Read - construction.contract ALL",
+        "SC Contract User - construction.contract ALL",
+        "SC Contract Manager - construction.contract ALL",
+        "SC Finance Read - construction.contract ALL"
+      ],
+      "contract_acl": [
+        [
+          817,
+          "construction.contract",
+          122,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          818,
+          "construction.contract",
+          123,
+          true,
+          true,
+          true,
+          true
+        ],
+        [
+          830,
+          "construction.contract",
+          121,
+          true,
+          false,
+          false,
+          false
+        ]
+      ],
+      "effective_read_domain": [
+        "&",
+        "&",
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        "|",
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          46
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "direct"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          46
+        ],
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          47
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "joint"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          47
+        ]
+      ],
+      "effective_write_domain": [
+        "&",
+        "&",
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        [
+          "company_id",
+          "in",
+          [
+            46,
+            47
+          ]
+        ],
+        "&",
+        "&",
+        [
+          "company_id",
+          "=",
+          46
+        ],
+        [
+          "project_id.operation_strategy",
+          "in",
+          [
+            "direct"
+          ]
+        ],
+        [
+          "project_id.company_id",
+          "=",
+          46
+        ]
+      ],
+      "frozen_groups_present": [
+        1,
+        6,
+        7,
+        9,
+        18,
+        26,
+        49,
+        73,
+        80,
+        82,
+        83,
+        85,
+        89,
+        90,
+        91,
+        121,
+        122,
+        123,
+        127,
+        128,
+        129,
+        130,
+        131,
+        152
+      ],
+      "native_roots": {
+        "121": "smart_construction_core.group_sc_cap_contract_read",
+        "122": "smart_construction_core.group_sc_cap_contract_user",
+        "123": "smart_construction_core.group_sc_cap_contract_manager",
+        "127": "smart_construction_core.group_sc_cap_settlement_read",
+        "128": "smart_construction_core.group_sc_cap_settlement_user",
+        "129": "smart_construction_core.group_sc_cap_settlement_manager",
+        "130": "smart_construction_core.group_sc_cap_data_read",
+        "131": "smart_construction_core.group_sc_cap_contact_manager",
+        "152": "smart_construction_core.group_sc_role_operation_manager",
+        "89": "smart_construction_core.group_sc_cap_project_read"
+      },
+      "preview_matches_execution": true,
+      "scope": [
+        "role_company",
+        "direct"
+      ],
+      "sensitive_categories": [
+        "operating"
+      ]
+    }
+  },
+  "R1-03": {
+    "config": {
+      "member_maintenance": {
+        "allowed": true
+      },
+      "ordinary_choices": [
+        [
+          78,
+          "Composition project A/direct"
+        ],
+        [
+          79,
+          "Composition project A/joint"
+        ],
+        [
+          80,
+          "Composition project B/direct"
+        ],
+        [
+          81,
+          "Composition project B/joint"
+        ]
+      ],
+      "project_lookup": {
+        "fields": [
+          "name"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "name": "Composition project B/joint"
+        }
+      }
+    },
+    "mixed": {
+      "member_maintenance": {
+        "allowed": false,
+        "denial": "AccessError"
+      },
+      "ordinary_choices": [
+        [
+          78,
+          "Composition project A/direct"
+        ]
+      ],
+      "project_lookup": {
+        "fields_readable": true,
+        "model_read": true,
+        "read": false,
+        "refusal": "AccessError"
+      }
+    }
+  },
+  "R1-04": {
+    "candidate": "cdb60ff2a8410f9b5ad9f83bf8bd4bb4df6b650a",
+    "distinct_session_ids": true,
+    "entrypoint": "Stock res.users.authenticate and Odoo session validation in its transactional test cursor",
+    "initial_login_authenticated": true,
+    "new_login_after_revoke": {
+      "allowed": false,
+      "denial": "AccessError"
+    },
+    "new_login_authenticated": true,
+    "old_session_after_revoke": {
+      "allowed": false,
+      "denial": "AccessError"
+    },
+    "old_session_token_still_valid": true,
+    "rolled_back": true,
+    "source_fingerprints": {
+      "smart_construction_core/models/core/cost_domain.py": "883c28c0f361ca5772c732db332379a69e4e3450142dcf96e14a05a5c805eb7f",
+      "smart_construction_core/models/core/payment_request.py": "5ed0c3026f15327f52c150deefeb047c8bd797fdda7b00d1de4151639ea03d69",
+      "smart_construction_core/models/core/project_core.py": "1d6f40ca52624d2fd323f34d5b900cd2d54fb4940b07df20bc7ea208129ddb30",
+      "smart_construction_core/models/support/business_role_change.py": "207f6137ea027e510a5eccf01972c071cf6783fd188d4d92b66283960a4754ba",
+      "smart_construction_core/models/support/contract_center.py": "00e9e6dcf089fcd18a9d2f0dab9fa00cf1246ea674004804c40291191d83aaac",
+      "smart_construction_core/models/support/role_scope.py": "705c1a06ed86f6b00392b8635d78ff06048e97f0d3e3eeb69939d274acbaad89",
+      "smart_construction_core/models/support/runtime_user_management.py": "260a04089513af5f2bb22ae4264dd621812b5cb7e67213616426f891b17214ee",
+      "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed"
+    },
+    "unrevoked_company_scope_readable": true
+  },
+  "R1-05": {
+    "contract": {
+      "allowed": false,
+      "denial": "AccessError",
+      "original_unchanged": true,
+      "source_write_allowed": true
+    },
+    "payment": {
+      "allowed": false,
+      "denial": "AccessError",
+      "original_unchanged": true,
+      "source_write_allowed": true
+    },
+    "project": {
+      "allowed": false,
+      "denial": "AccessError",
+      "original_unchanged": true,
+      "source_write_allowed": true
+    }
+  },
+  "R1-06": {
+    "A/direct": {
+      "funding": {
+        "fields": [
+          "cash_balance"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "cash_balance": 979.71
+        }
+      },
+      "identity": {
+        "fields": [
+          "subject"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "subject": "Composition contract A/direct"
+        }
+      },
+      "operating": {
+        "fields": [
+          "amount_total"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "amount_total": 979.71
+        }
+      }
+    },
+    "B/joint": {
+      "funding": {
+        "fields": [
+          "cash_balance"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "cash_balance": 1076.89
+        }
+      },
+      "identity": {
+        "fields": [
+          "subject"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "subject": "Composition contract B/joint"
+        }
+      },
+      "operating": {
+        "fields": [
+          "amount_total"
+        ],
+        "fields_readable": true,
+        "model_read": true,
+        "read": true,
+        "values": {
+          "amount_total": 1076.89
+        }
+      }
+    }
+  },
+  "baseline": "cdb60ff2a8410f9b5ad9f83bf8bd4bb4df6b650a",
+  "classification": "R1-01 confirmed and fixed in the isolated runtime. User authorized extending the existing P1 row scope to protected fields."
+}

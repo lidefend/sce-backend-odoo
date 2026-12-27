@@ -5,6 +5,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 
+from .role_scope import check_role_scope_after_write
 from . import operating_metrics as opm
 from .state_machine import ScStateMachine
 from .state_guard import raise_guard
@@ -31,7 +32,7 @@ class ConstructionContract(models.Model):
 
     _name = "construction.contract"
     _description = "项目合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin", "sc.approval.draft.form.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin", "sc.approval.draft.form.mixin", "sc.role.scoped.fields.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
@@ -997,6 +998,7 @@ class ConstructionContract(models.Model):
             record.expense_contract_category_id = record.expense_contract_category_auto_id.id
         return records
 
+    @check_role_scope_after_write("company_id", "project_id", "original_contract_id")
     def write(self, vals):
         vals = dict(vals or {})
         if "state" in vals and not self.env.context.get("allow_transition"):

@@ -8,6 +8,7 @@ from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo import models, fields, api
 from odoo.tools.float_utils import float_compare
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -41,7 +42,8 @@ class ProjectProjectStage(models.Model):
 # 项目扩展
 # =========================
 class ProjectProject(models.Model):
-    _inherit = 'project.project'
+    _name = "project.project"
+    _inherit = ["project.project", "sc.role.scoped.fields.mixin"]
     _description = '项目'
     _FORMAL_SETTLEMENT_PENDING_STATES = ('draft', 'submit', 'approve')
     _FORMAL_SETTLEMENT_ACCOUNTED_STATES = ('approve', 'done')
@@ -1917,6 +1919,7 @@ class ProjectProject(models.Model):
         self.write({'lifecycle_state': target_state})
         return True
 
+    @check_role_scope_after_write("company_id", "operation_strategy")
     def write(self, vals):
         # Reject before any write or related-field side effect: callers may
         # catch ValidationError and continue the surrounding transaction.

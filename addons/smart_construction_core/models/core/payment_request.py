@@ -7,6 +7,7 @@ from odoo import _, SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, ValidationError, UserError
 from odoo.tools.float_utils import float_compare
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support import operating_metrics as opm
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
@@ -118,6 +119,7 @@ class PaymentRequest(models.Model):
     _name = "payment.request"
     _description = "付款/收款申请"
     _inherit = [
+        "sc.role.scoped.fields.mixin",
         "mail.thread",
         "mail.activity.mixin",
         "tier.validation",
@@ -471,12 +473,14 @@ class PaymentRequest(models.Model):
         store=True,
         readonly=True,
         index=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     accepted_amount_uppercase = fields.Char(
         string="用户确认金额大写",
         index=True,
         tracking=True,
         help="用户确认验收口径的金额大写；用于历史数据延续和后续业务办理。",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     document_status_display = fields.Char(
         string="单据状态",
@@ -553,6 +557,7 @@ class PaymentRequest(models.Model):
         compute="_compute_payment_apply_formal_visible_fields",
         store=True,
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payee_account_name_display = fields.Char(
         string="户名",
@@ -755,7 +760,7 @@ class PaymentRequest(models.Model):
     )
     amount_uses_details = fields.Boolean(
         string="按明细填写",
-        compute="_compute_detail_amount_consistency",
+        compute="_compute_amount_uses_details",
         readonly=True,
     )
     detail_amount_consistency_message = fields.Char(
@@ -763,6 +768,7 @@ class PaymentRequest(models.Model):
         compute="_compute_detail_amount_consistency",
         readonly=True,
         sc_ui_usage="interaction",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     receipt_invoice_line_ids = fields.One2many(
         "sc.receipt.invoice.line",
@@ -837,8 +843,6 @@ class PaymentRequest(models.Model):
     @api.depends(
         "name",
         "type",
-        "amount",
-        "currency_id.symbol",
         "project_id.display_name",
         "partner_id.display_name",
         "actual_payee_unit",
@@ -857,20 +861,12 @@ class PaymentRequest(models.Model):
                 or record.partner_id.display_name
                 or ""
             ).strip()
-            amount_text = record._display_amount_label()
             document_no = (
                 record.name
                 or ""
             ).strip()
-            parts = [part for part in (flow, project_name, partner_name, amount_text, document_no) if part]
+            parts = [part for part in (flow, project_name, partner_name, document_no) if part]
             record.display_name = " / ".join(parts) or flow
-
-    def _display_amount_label(self):
-        self.ensure_one()
-        if self.amount:
-            symbol = (self.currency_id.symbol or "").strip()
-            return "%s%s" % (symbol, "{:,.2f}".format(self.amount))
-        return ""
 
     @api.depends("outflow_line_ids.source_line_type")
     def _compute_reconciliation_summary(self):
@@ -936,6 +932,11 @@ class PaymentRequest(models.Model):
         symbol = (currency.symbol or "").strip() if currency else ""
         return "%s%s" % (symbol, ("{:,.%df}" % decimals).format(amount or 0.0))
 
+    @api.depends("outflow_line_ids.active")
+    def _compute_amount_uses_details(self):
+        for record in self:
+            record.amount_uses_details = bool(record._active_payment_detail_lines())
+
     @api.depends(
         "amount",
         "currency_id.rounding",
@@ -946,7 +947,6 @@ class PaymentRequest(models.Model):
         for record in self:
             lines = record._active_payment_detail_lines()
             total = record._payment_detail_amount_total() if lines else 0.0
-            record.amount_uses_details = bool(lines)
             record.detail_amount_total = total
             currency = record.currency_id or record.env.company.currency_id
             rounding = currency.rounding if currency else 0.01
@@ -2096,6 +2096,7 @@ class PaymentRequest(models.Model):
     def _sc_attachment_parent_write_allowed(self, fields):
         return not self._business_fact_fields.intersection(fields) or self._payment_business_facts_editable()
 
+    @check_role_scope_after_write("company_id", "project_id")
     def write(self, vals):
         self._assert_rental_attribution_unchanged(vals)
         self._assert_subcontract_attribution_unchanged(vals)
@@ -2369,12 +2370,27 @@ class PaymentRequest(models.Model):
         return self._get_bool_param("sc.payment.force_block.%s" % code.lower(), False)
 
     def _can_view_payment_amount_details(self):
-        return (
-            self.env.uid == SUPERUSER_ID
-            or self.env.user.has_group(
-                "smart_construction_core.group_sc_cap_project_funding_read"
-            )
+        if self.env.uid == SUPERUSER_ID:
+            return True
+        if not self.env.user.has_group("smart_construction_core.group_sc_cap_project_funding_read"):
+            return False
+        protected = self._sc_amount_field_groups(("amount",))
+        policy = self._sc_amount_policy(protected)
+        if policy is None:
+            return True
+        return bool(self) and self._origin == self and not (
+            self - self._sc_amount_rows(policy, next(iter(protected)))
         )
+
+    def _track_filter_for_display(self, tracking_values):
+        tracking_values = super()._track_filter_for_display(tracking_values)
+        # Mail formatting calls this record in sudo while retaining the reader UID.
+        reader = self.sudo(False)
+        protected = reader._sc_amount_field_groups(tracking_values.mapped("field_id.name"))
+        if not protected or reader._can_view_payment_amount_details():
+            return tracking_values
+        names = {name for fields in protected.values() for name in fields}
+        return tracking_values.filtered(lambda value: value.field_id.name not in names)
 
     def _payment_amount_feedback_message(self, reason_code, detailed_message):
         code = str(reason_code or "").strip().upper()

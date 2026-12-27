@@ -1,0 +1,178 @@
+{
+  "basis": "Static inspection of smart_construction_core Python Many2one fields and XML rule declarations.",
+  "direct_project_relation_model_count_outside_initial_four": 164,
+  "limitation": "Missing static matches are candidates for installed verification. This inventory does not demonstrate accessible out-of-scope records.",
+  "priority_models": [
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "construction.contract.line",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {},
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_construction_contract_line"
+      ],
+      "verify_relation": "The project is carried through the contract relation."
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.contract.change",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {},
+      "rule_identifiers_detected": [
+        "rule_sc_contract_change_company"
+      ],
+      "verify_relation": "The project is carried through the contract relation."
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.general.contract",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/general_contract.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_sc_general_contract",
+        "rule_sc_business_initiator_general_contract",
+        "rule_sc_contract_read_general_contract",
+        "rule_sc_contract_user_general_contract",
+        "rule_sc_contract_manager_general_contract",
+        "rule_sc_general_contract_finance_assigned_review"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.settlement.order",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/settlement_order.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_sc_settlement_order",
+        "rule_sc_settlement_read_order",
+        "rule_sc_settlement_user_order",
+        "rule_sc_settlement_manager_order"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.invoice.registration",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/invoice_registration.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_invoice_registration_company",
+        "rule_sc_finance_read_invoice_registration",
+        "rule_sc_finance_user_invoice_registration",
+        "rule_sc_finance_manager_invoice_registration",
+        "rule_sc_business_initiator_invoice_registration"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.payment.execution",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/payment_execution.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_sc_payment_execution",
+        "rule_sc_business_initiator_payment_execution",
+        "rule_sc_finance_read_payment_execution",
+        "rule_sc_assigned_reviewer_payment_execution_read",
+        "rule_sc_finance_user_payment_execution",
+        "rule_sc_finance_manager_payment_execution"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "payment.request.line",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/payment_request_line.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_project_manager_payment_request_line",
+        "rule_sc_business_initiator_payment_request_line",
+        "rule_sc_finance_manager_payment_request_line"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "project.cost.period",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/cost_period.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_project_cost_period"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "purchase.order",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/purchase_extend.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": []
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "project.task",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {},
+      "rule_identifiers_detected": [
+        "rule_sc_super_admin_project_task_all",
+        "rule_sc_project_read_project_task",
+        "rule_sc_project_user_project_task",
+        "rule_sc_project_manager_project_task"
+      ],
+      "verify_relation": "The core project addon provides the inherited project relation."
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "sc.receipt.income",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/receipt_income.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_data_scope_sc_receipt_income",
+        "rule_sc_business_initiator_receipt_income",
+        "rule_sc_finance_read_receipt_income",
+        "rule_sc_finance_user_receipt_income",
+        "rule_sc_finance_manager_receipt_income"
+      ]
+    },
+    {
+      "explicit_company_strategy_role_terms": [],
+      "model": "project.progress.entry",
+      "next_checks": "Verify native field relation, inherited rules, direct and grouped reads, operation-specific ACLs, and related-model access in an isolated installation.",
+      "project_field_locations_detected": {
+        "addons/smart_construction_core/models/core/progress_entry.py": [
+          "project_id"
+        ]
+      },
+      "rule_identifiers_detected": [
+        "rule_sc_project_progress_entry_company"
+      ]
+    }
+  ]
+}

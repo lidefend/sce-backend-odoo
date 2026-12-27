@@ -6,13 +6,23 @@ from hashlib import sha256
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.models import fix_import_export_id_paths
+from odoo.osv import expression
 from odoo.tools import email_normalize, file_open
+from odoo.tools.safe_eval import safe_eval
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 from odoo.addons.smart_core.security import tenant_payload_operator
 
 from .business_role import MANAGED_GRANT_SOURCES
 
 
+_ROLE_SCOPED_MODELS = {
+    "project.project": "operation_strategy",
+    "construction.contract": "project_id.operation_strategy",
+    "project.cost.ledger": "project_id.operation_strategy",
+    "payment.request": "project_id.operation_strategy",
+}
+_ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
+_OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
 _BUSINESS_CONFIG_ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
 _LEGACY_GROUP_INPUT_FIELDS = {"sc_user_permission_group_ids", "sc_user_role_group_ids"}
@@ -159,73 +169,97 @@ class ResUsers(models.Model):
                 rows.append((assignment, version))
         return rows
 
-    def _sc_business_role_company_ids(self, company_id=0, version_overrides=None):
-        """Return companies where this user has an active role scope."""
-        self.ensure_one()
-        user_companies = set(self.company_ids.ids)
-        rows = self._sc_business_role_scope_rows(version_overrides)
-        if not rows:
-            return sorted(user_companies)
-        if any(
-            version.company_scope_mode == "authorized_companies"
-            for _assignment, version in rows
-        ):
-            return sorted(user_companies)
-        assignment_companies = {
-            assignment.company_id.id
-            for assignment, _version in rows
-            if assignment.company_id.id in user_companies
-        }
-        selected = int(company_id or 0)
-        if selected:
-            return [selected] if selected in assignment_companies else []
-        return sorted(assignment_companies)
+    def _sc_has_enforced_role_scope(self, *, excluded_assignment_ids=(), group_ids=None):
+        assignments = self.env["sc.user.role.assignment"].sudo().search_count([
+            ("user_id", "=", self.id),
+            ("state", "in", ("active", "revoked")),
+            ("id", "not in", list(excluded_assignment_ids)),
+        ], limit=1)
+        if assignments:
+            return True
+        if group_ids is None:
+            return self.sudo().has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
+        return bool(set(group_ids) & self._sc_resolved_group_ids((_BUSINESS_CONFIG_ADMIN_GROUP,)))
 
-    def _sc_business_role_operation_strategies(
-        self,
-        company_id=0,
-        version_overrides=None,
-    ):
-        """Return project operation strategies authorized by active role scope."""
-        self.ensure_one()
-        all_strategies = ["direct", "joint"]
-        rows = self._sc_business_role_scope_rows(version_overrides)
-        if not rows:
-            return all_strategies
-        selected = int(company_id or 0)
-        applicable = [
-            version
-            for assignment, version in rows
-            if (
-                version.company_scope_mode
-                == "authorized_companies"
-                or not selected
-                or assignment.company_id.id == selected
+    def _sc_business_role_grants(self, version_overrides=None):
+        """Pair each published ACL with that same assignment's company and strategy."""
+        licensed_companies = set(self._sc_authorized_company_ids())
+        for assignment, version in self._sc_business_role_scope_rows(version_overrides):
+            if (assignment.role_id.source_key or assignment.role_id.code) == "business_config_admin":
+                continue
+            companies = licensed_companies
+            if version.company_scope_mode != "authorized_companies":
+                companies = licensed_companies & {assignment.company_id.id}
+            strategies = (
+                _OPERATION_STRATEGIES if version.operation_strategy_scope == "all"
+                else (version.operation_strategy_scope,)
             )
-        ]
-        if not applicable:
-            return []
-        scopes = {version.operation_strategy_scope for version in applicable}
-        if "all" in scopes:
-            return all_strategies
-        return [value for value in all_strategies if value in scopes]
+            if companies:
+                facts = version.sudo().authority_snapshot
+                if version.state == "draft":
+                    facts = version.sudo()._resolve_authority()
+                yield sorted(companies), strategies, facts
 
-    def _sc_business_role_effective_scope(self, version_overrides=None):
-        self.ensure_one()
-        company_ids = self._sc_business_role_company_ids(
-            version_overrides=version_overrides,
-        )
+    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None):
+        scopes = {}
+        for companies, strategies, _facts in self._sc_business_role_grants(version_overrides):
+            for company_id in companies:
+                scopes.setdefault(company_id, set()).update(strategies)
+        if enforced is None:
+            enforced = bool(version_overrides) or self._sc_has_enforced_role_scope()
+        if not scopes and not enforced:
+            return {company_id: set(_OPERATION_STRATEGIES) for company_id in self._sc_authorized_company_ids()}
+        return scopes
+
+    def _sc_business_role_company_ids(self, company_id=0, version_overrides=None):
+        scopes = self._sc_business_role_scope_by_company(version_overrides)
+        return sorted(key for key in scopes if not company_id or key == int(company_id))
+
+    def _sc_business_role_operation_strategies(self, company_id=0, version_overrides=None):
+        scopes = self._sc_business_role_scope_by_company(version_overrides)
+        return sorted({
+            strategy
+            for key, strategies in scopes.items()
+            if not company_id or key == int(company_id)
+            for strategy in strategies
+        })
+
+    def _sc_role_scope_native_acls(self, model_name=None):
         return {
-            "company_ids": company_ids,
-            "operation_strategies": self._sc_business_role_operation_strategies(
-                version_overrides=version_overrides,
-            ),
+            (row.id, row.model_id.model, row.group_id.id): (
+                row.perm_read, row.perm_write, row.perm_create, row.perm_unlink,
+            )
+            for row in self.env["ir.model.access"].sudo().search([
+                ("active", "=", True),
+                ("model_id.model", "in", [model_name] if model_name else list(_ROLE_SCOPED_MODELS)),
+                ("group_id", "!=", False),
+            ])
+        }
+
+    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None):
+        self.ensure_one()
+        scopes = self._sc_business_role_scope_by_company(version_overrides, enforced=enforced)
+        role_operations = {}
+        native_acls = self._sc_role_scope_native_acls()
+        for companies, strategies, facts in self._sc_business_role_grants(version_overrides):
+            for acl_id, model_name, group_id, *permissions in facts.get("acl", ()):
+                native_permissions = native_acls.get((acl_id, model_name, group_id))
+                if not native_permissions:
+                    continue
+                for mode, published, current in zip(_ROLE_SCOPE_MODES, permissions, native_permissions):
+                    if published and current:
+                        role_operations.setdefault(model_name, {}).setdefault(mode, set()).update(
+                            (company_id, strategy) for company_id in companies for strategy in strategies
+                        )
+        return {
+            "company_ids": sorted(scopes),
+            "operation_strategies": sorted(set().union(*scopes.values())),
             "company_operation_strategies": {
-                str(company_id): self._sc_business_role_operation_strategies(
-                    company_id=company_id,
-                    version_overrides=version_overrides,
-                )
-                for company_id in company_ids
+                str(company_id): sorted(scopes[company_id]) for company_id in sorted(scopes)
+            },
+            "model_operation_scopes": {
+                model_name: {mode: sorted([list(pair) for pair in modes[mode]]) for mode in sorted(modes)}
+                for model_name, modes in sorted(role_operations.items())
             },
         }
 
@@ -870,3 +904,66 @@ class ResUsers(models.Model):
             })
         result["messages"] = messages
         return result
+
+
+class IrRule(models.Model):
+    _inherit = "ir.rule"
+
+    @api.model
+    def _compute_domain(self, model_name, mode="read"):
+        native_domain, role_domains = self._sc_role_record_domains(model_name, mode)
+        if role_domains is None:
+            return native_domain
+        return expression.AND([native_domain, expression.OR([domain for _groups, domain in role_domains])])
+
+    @api.model
+    def _sc_role_record_domains(self, model_name, mode="read"):
+        """Pair each effective role's native groups with its native row bounds."""
+        native_domain = super()._compute_domain(model_name, mode)
+        strategy_field = _ROLE_SCOPED_MODELS.get(model_name)
+        if self.env.su or not strategy_field:
+            return native_domain, None
+
+        user = self.env.user
+        if not user._sc_has_enforced_role_scope():
+            if model_name == "project.project":
+                return expression.AND([native_domain, [
+                    ("company_id", "in", user._sc_authorized_company_ids()),
+                    (strategy_field, "in", _OPERATION_STRATEGIES),
+                ]]), None
+            return native_domain, None
+
+        native_groups = set(user.sudo().groups_id.ids)
+        mode_index = _ROLE_SCOPE_MODES.index(mode)
+        live_acls = {key for key, perms in user._sc_role_scope_native_acls(model_name).items() if perms[mode_index]}
+        eval_context = self._eval_context()
+        group_rules = [
+            (set(rule.groups.ids), safe_eval(rule.domain_force, eval_context) if rule.domain_force else [])
+            for rule in self._get_rules(model_name, mode=mode).sudo()
+            if rule.groups
+        ]
+        scoped_domains = []
+        grants = list(user._sc_business_role_grants())
+        for companies, strategies, facts in grants:
+            role_groups = {group_id for group_id, _implied in facts.get("graph", ())} & native_groups
+            if not any(
+                (acl_id, name, group_id) in live_acls and group_id in role_groups and permissions[mode_index]
+                for acl_id, name, group_id, *permissions in facts.get("acl", ())
+            ):
+                continue
+            anchors = [[("company_id", "=", company_id), (strategy_field, "in", strategies)]
+                       for company_id in companies]
+            if model_name != "project.project":
+                for anchor, company_id in zip(anchors, companies):
+                    anchor.append(("project_id.company_id", "=", company_id))
+            applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
+            scoped_domains.append((role_groups, expression.AND([
+                expression.OR(anchors),
+                expression.OR(applicable_rules) if applicable_rules else [],
+            ])))
+
+        # Configuration-only users need project identities for member assignments.
+        # Mixed users use the business role's narrower project rules.
+        if not grants and model_name == "project.project" and mode == "read" and user.has_group(_BUSINESS_CONFIG_ADMIN_GROUP):
+            scoped_domains.append((set(), [("company_id", "in", user._sc_data_company_ids())]))
+        return native_domain, scoped_domains
