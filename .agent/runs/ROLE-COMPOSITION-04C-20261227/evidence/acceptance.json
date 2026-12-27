@@ -1,0 +1,138 @@
+{
+  "baseline": "b451cde0cc609849532654445786ab61c0924cfa",
+  "baseline_purchase_line": {
+    "direct_native_read_before_parent_fix": "allowed",
+    "synthetic_price_unit": 53.0
+  },
+  "environment": "Isolated PostgreSQL and Odoo 17 with smart_construction_core, ORM and effective native views. No browser or tenant data.",
+  "non_sudo": true,
+  "outcomes": {
+    "company_level_purchase": "only_full_scope_grant",
+    "native_compatibility": "authorized_creation_on_all_three_models",
+    "project.progress.entry": {
+      "mixed": {
+        "aggregate": 1,
+        "authorized_record_ids": [
+          28
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      },
+      "native_form": "passed",
+      "revoked": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "single": {
+        "aggregate": 1,
+        "authorized_record_ids": [
+          28
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      }
+    },
+    "project.task": {
+      "mixed": {
+        "aggregate": 1,
+        "authorized_record_ids": [
+          50
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      },
+      "native_form": "passed",
+      "revoked": {
+        "status": "allowed",
+        "value": 0
+      },
+      "single": {
+        "aggregate": 1,
+        "authorized_record_ids": [
+          50
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      }
+    },
+    "purchase.order": {
+      "mixed": {
+        "aggregate": 106.0,
+        "authorized_record_ids": [
+          59
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      },
+      "native_form": "passed",
+      "revoked": {
+        "exception": "AccessError",
+        "status": "denied"
+      },
+      "single": {
+        "aggregate": 106.0,
+        "authorized_record_ids": [
+          59
+        ],
+        "company_switch": "no_records",
+        "create": "allowed_inside_denied_outside",
+        "export": "native_and_custom_csv",
+        "negative_read_write_and_id_export": 3,
+        "strategy_change": "denied_and_rolled_back",
+        "write": "allowed_inside_denied_outside"
+      }
+    },
+    "purchase_line_boundary": {
+      "direct_export_and_aggregate": "no_outside_amount",
+      "exception": "AccessError",
+      "status": "denied"
+    },
+    "task_amount_scope": [
+      null,
+      94.0
+    ],
+    "workflows": {
+      "progress_entry": "draft",
+      "purchase_order": "cancel",
+      "task": "in_progress"
+    }
+  },
+  "rolled_back": true,
+  "source_fingerprints": {
+    "smart_construction_core/models/core/progress_entry.py": "22fc93108fd7357573a639e25ef8b493395ba45924eeb44f2b8d00f7c370c97c",
+    "smart_construction_core/models/core/project_core.py": "2cfcfe8702211d27886efbde318b0e769646db125abb07f9c06aae33616b00ae",
+    "smart_construction_core/models/core/purchase_extend.py": "9369f3a82a57e24b0c8c1f5b977704e238e1eb9a02a851695a55d28b01320315",
+    "smart_construction_core/models/support/business_role_change.py": "2e8b1ab81f79ee0c68f25714d1ec31ce04f53835fc83946075485672d25e0351",
+    "smart_construction_core/models/support/role_scope.py": "84ef09f2d352105081d323553e0d5895ce601edaf65ff0885b48e6ab5bc639f9",
+    "smart_construction_core/models/support/runtime_user_management.py": "3e6e007abc742fade508ec49e8f61be4d86794e9488aea68646b8010d4ccab7d",
+    "smart_construction_core/models/support/task_extend.py": "284863bc325c00cfae86efa64beb0ad11e42f44756ae6811dc1ebb5d48c17778",
+    "smart_construction_core/security/sc_record_rules.xml": "980057caeb4be8890e6581c312ab424149e8b029e20eb652f3e84cb0e938beed",
+    "smart_construction_core/views/core/cost_domain_views.xml": "ed0c69f1762558e7d7dbd1ca95f0366900125934f0d72ef3b0047c6bf8aee34b",
+    "smart_construction_core/views/core/purchase_extend_views.xml": "668fdfb076d80a80413c391dec95d0ef04c7623342baa53334752e219fbb20fa"
+  },
+  "targeted_installed_methods": [
+    "TestP0StateClosure.test_project_progress_entry_submit_business_flow",
+    "TestP0StateClosure.test_project_progress_entry_blocks_invalid_anchor_or_state",
+    "TestBusinessRole.test_company_level_contract_scope_is_previewed_and_read_back"
+  ]
+}

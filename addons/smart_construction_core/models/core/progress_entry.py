@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
 
+from ..support.role_scope import check_role_scope_after_write
+
 from ..support.state_guard import raise_guard, require_draft_creation
 
 
@@ -10,7 +12,7 @@ _PROGRESS_TRANSITION = object()
 class ProjectProgressEntry(models.Model):
     _name = "project.progress.entry"
     _description = "项目进度计量记录"
-    _inherit = ["mail.thread", "mail.activity.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "date desc, id desc"
 
     state = fields.Selection(
@@ -125,6 +127,7 @@ class ProjectProgressEntry(models.Model):
             )
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id")
     def write(self, vals):
         self._ensure_no_direct_state_write(vals)
         self._ensure_immutable("Write")

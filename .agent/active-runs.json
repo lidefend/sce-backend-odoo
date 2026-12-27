@@ -449,6 +449,7 @@
     "fix/role-authorization-status-closure-20261226": ".agent/runs/ROLE-AUTHORIZATION-STATUS-20261226/run.json",
     "feature/platform-instance-generation-20261226": ".agent/runs/FIRST-AUTH-04A-20261226/run.json",
     "feature/role-composition-04a-20261227": ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json",
-    "feature/role-composition-04b-20261227": ".agent/runs/ROLE-COMPOSITION-04B-20261227/run.json"
+    "feature/role-composition-04b-20261227": ".agent/runs/ROLE-COMPOSITION-04B-20261227/run.json",
+    "feature/role-composition-04c-20261227": ".agent/runs/ROLE-COMPOSITION-04C-20261227/run.json"
   }
 }
