@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b44eef1a7bbfe530a191a0fb5093ae61c98bfffb",
+  "scope": [
+    "frontend/apps/web/src/app/action_runtime/hierarchicalWorksheetDataSource.ts",
+    "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+    "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts",
+    "frontend/apps/web/scripts/hierarchical_worksheet_browser_test.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/FE-WORKSHEET-01-20261227.yaml",
+    ".agent/runs/FE-WORKSHEET-01-20261227/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Local tests run real Vue in Chromium against synthetic intent responses with the six native action profiles. No tenant writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.hierarchical_worksheet.unit",
+      "reason": "Verify native worksheet facts and generic worksheet data and selection behaviour."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact-head integration validates the two generic frontend runtime consumers."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/action_runtime/hierarchicalWorksheetDataSource.ts",
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser_test.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run exact-head integration checks and submit the Draft PR for independent review.",
+  "id": "FE-WORKSHEET-01-20261227",
+  "branch": "fix/fe-worksheet-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FE-WORKSHEET-01-20261227.yaml",
+  "record": ".agent/runs/FE-WORKSHEET-01-20261227/run.json",
+  "native_reuse": {
+    "decision": "reuse existing native many2one IDs and text values in the worksheet projection",
+    "owner": "P0 shared worksheet renderer",
+    "reason": "Native action configuration already supplies relationships and domains, but cannot reconcile the frontend selection after paginated responses."
+  },
+  "acceptance": {
+    "browser_command": "node frontend/apps/web/scripts/hierarchical_worksheet_browser_test.mjs",
+    "browser_scope": "Six native action profiles with genuine worksheet UI, simulated intent responses and a mobile drawer. Live tenant UI acceptance is separate."
+  }
+}

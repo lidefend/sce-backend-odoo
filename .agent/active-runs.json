@@ -451,6 +451,7 @@
     "feature/role-composition-04a-20261227": ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json",
     "feature/role-composition-04b-20261227": ".agent/runs/ROLE-COMPOSITION-04B-20261227/run.json",
     "feature/role-composition-04c-20261227": ".agent/runs/ROLE-COMPOSITION-04C-20261227/run.json",
-    "feature/historical-mail-01-20261227": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/run.json"
+    "feature/historical-mail-01-20261227": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/run.json",
+    "fix/fe-worksheet-01": ".agent/runs/FE-WORKSHEET-01-20261227/run.json"
   }
 }
