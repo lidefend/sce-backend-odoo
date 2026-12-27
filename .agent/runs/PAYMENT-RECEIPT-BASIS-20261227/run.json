@@ -16,10 +16,13 @@
     ".agent/goals/PAYMENT-RECEIPT-BASIS-20261227.yaml",
     ".agent/runs/PAYMENT-RECEIPT-BASIS-20261227/run.json",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/formal_action_runtime_drift_audit.py",
+    "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+    "scripts/verify/test_formal_action_runtime_drift_audit.py"
   ],
   "environment": {
-    "kind": "isolated_local",
+    "kind": "runtime",
     "authority": "Existing installed local.test profile, regular users and Chromium rendering of real non-sudo list responses."
   },
   "verification_responsibility": {
@@ -54,6 +57,20 @@
         "frontend/apps/web/scripts/list_surface_component_test.mjs"
       ],
       "kind": "offline"
+    },
+    "formal_release_surface": {
+      "target": "verify.daily_dev.acceptance.formal_surface.unit",
+      "inputs": [
+        "scripts/verify/formal_action_runtime_drift_audit.py",
+        "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+        "scripts/verify/test_formal_action_runtime_drift_audit.py",
+        "addons/smart_construction_core/views/",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "make/dev.mk",
+        "scripts/verify/user_formal_field_module_boundary_audit.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
@@ -66,5 +83,5 @@
     ],
     "browser": "Render the regular-role ApiData response fixtures in the existing list/toolbar browser harness and assert the three search and detail identities."
   },
-  "next_exact_step": "Verify contract assembly, regular-role searches, and Chromium before opening a Draft candidate."
+  "next_exact_step": "Review the exact R1 candidate on Draft PR #1391 after the formal surface, regular-role ORM, Chromium and required CI checks."
 }

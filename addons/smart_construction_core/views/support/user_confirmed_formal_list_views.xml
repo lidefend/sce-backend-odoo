@@ -352,7 +352,7 @@
                 <field name="receipt_income_attachment_text_display" string="附件" readonly="1" />
                 <field name="creator_name" string="录入人" readonly="1" />
                 <field name="created_time" string="录入时间" readonly="1" />
-                <field name="payment_request_id" readonly="1" />
+                <field name="payment_request_id" string="收款申请" readonly="1" />
             </tree>
         </field>
     </record>
