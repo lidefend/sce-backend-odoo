@@ -214,6 +214,7 @@
                 role="alert"
                 :data-field-fail-closed="String(field.componentRenderer || '')"
               >{{ failClosedRendererText(field) }}</div>
+              <span v-else-if="field.password && field.readonly" class="readonly-value">{{ field.value ? '••••••••' : '—' }}</span>
               <NativeTaxTotals
                 v-else-if="usesNativeTaxTotals(field)"
                 :value="field.value" :readonly="field.readonly"
@@ -419,7 +420,8 @@
                   :required="field.required"
                   :status="field.invalid ? 'error' : 'default'"
                   :described-by="fieldDescribedBy(field)"
-                  :type="inputType(field.type)"
+                  :type="field.password ? 'password' : inputType(field.type)"
+                  :autocomplete="field.password ? 'new-password' : undefined"
                   :max-length="field.maxLength"
                   :placeholder="field.inputPlaceholder || inputPlaceholderText(field)"
                   @update:model-value="emitFieldChange(field, $event)"

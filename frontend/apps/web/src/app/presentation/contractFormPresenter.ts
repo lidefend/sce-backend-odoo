@@ -366,6 +366,9 @@ function fieldFromWidget(
   });
   const hasRuntimeValue = Boolean(runtimeValues)
     && Object.prototype.hasOwnProperty.call(runtimeValues, widget.fieldCode);
+  const password = fieldType === 'char' && ['1', 'true'].includes(
+    String(container.attributes?.password ?? '').trim().toLowerCase(),
+  );
   const fieldSemantics = fieldSemanticIdentity(widget, container, structure);
   const selectorStatus = resolveSelectorStatus([
     widget.widgetId,
@@ -448,6 +451,7 @@ function fieldFromWidget(
       : {}),
     componentConfig: Object.freeze(componentConfig),
     fieldDescriptor: Object.freeze({ ...(widget.fieldDescriptor || {}) }),
+    password,
   };
 }
 
