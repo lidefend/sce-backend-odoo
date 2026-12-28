@@ -1146,9 +1146,15 @@
             "settlement.approve",
             "settlement.operate",
             "settlement.view",
+            "site_variation.manage",
+            "site_variation.operate",
+            "site_variation.view",
             "subcontract.approve",
             "subcontract.operate",
-            "subcontract.view"
+            "subcontract.view",
+            "subcontract_variation.manage",
+            "subcontract_variation.operate",
+            "subcontract_variation.view"
           ],
           "exclusive_surface": true,
           "group_xmlids": [
@@ -1211,7 +1217,9 @@
             "material.view",
             "project.view",
             "purchase.view",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.view",
+            "subcontract_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_executive"
@@ -1244,7 +1252,9 @@
             "general_contract.view",
             "project.view",
             "settlement.operate",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.view",
+            "subcontract_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_owner"
@@ -1285,7 +1295,10 @@
             "project.operate",
             "project.view",
             "settlement.operate",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.manage",
+            "site_variation.operate",
+            "site_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_manager"
@@ -1785,7 +1798,9 @@
           "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "project.operate",
-            "project.view"
+            "project.view",
+            "site_variation.operate",
+            "site_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_user"

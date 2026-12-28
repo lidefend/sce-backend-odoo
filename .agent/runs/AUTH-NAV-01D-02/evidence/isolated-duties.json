@@ -1,0 +1,115 @@
+{
+  "environment": "sc_org01_clean",
+  "fixture_changes": "rolled_back",
+  "baseline": "ff7932a2ab4640274a83a438ecd2df48da6b7ce5",
+  "source_sha256": {
+    "addons/smart_construction_core/data/business_capability_group_metadata.xml": "3161c7663ab09aad656e1a7713dbf2e1b8c8105a67e380c11bdf66612a8fc030",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json": "c27e7489e81bcc646571201d156e9701e771171f81918d518452368e90ba8490",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256": "8fce199e4decec82b6129b5f976c7d08eca7cf4f0ce21378a41cdf9af2cb63db",
+    "addons/smart_construction_core/data/product_menu_source.json": "f57a1a7d32283584bc1c0234b53e8005a88ee66b9bf7cfc6e5a9c451bc05e01c",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml": "8ca1289cfab4a0635fc2a7ad357abe1f5e42fc6d9742303d6d02f9fec838a587",
+    "addons/smart_construction_core/models/support/business_role.py": "2bf1c69fca1f207bde8b0f14ec953c0dd8ae83e30e4b868141ff0890444cb51e",
+    "addons/smart_construction_core/models/support/variation_change.py": "1522ca6af189b9cebdad5fae11dd995ffeae2dca1d5bfaa33bbb267df798d17c",
+    "addons/smart_construction_core/security/action_groups_patch.xml": "337903ae34c233a3b3cc356996bdee751b6ec451efed58f6879e91bd4f549098",
+    "addons/smart_construction_core/security/ir.model.access.csv": "9a2145bab633a847cdc561e0bc031277ba77cb02dc7abe517a4fa457f274ac0d",
+    "addons/smart_construction_core/security/sc_capability_groups.xml": "775cf820d27d800436920a503130a946ea925b999e978462be1c808b37527391",
+    "addons/smart_construction_core/security/sc_record_rules.xml": "de69620f31624e529d04aaac05778f2b8696e6714b1cfdd3a9f8a07b0d40ff90",
+    "addons/smart_construction_core/security/sc_role_groups.xml": "fdf65ab4a868f3ed3762b02674ddf3b2b57d6aa997b9db3c9ce285e95ef98e49",
+    "addons/smart_construction_core/tests/test_variation_change_chain.py": "ab60746d8af90a11c552a436ce56fa3ee172a6b355b38c57d107d535efe716c9",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml": "b953960b59f436c68b11322a6f60dc4ccea4f2ef633899c7b30a51e96aca4ca3",
+    "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml": "a315e03527e063ce40a04bca5b8a420a5a6f020af21779e450bbf4ca39a47387",
+    "addons/smart_construction_core/views/support/variation_change_views.xml": "c158057d31fc1af43145c8270f848bcaaa3ceda044491089f3228d2558c7b8da"
+  },
+  "checks": {
+    "specialized": {
+      "log": "01d-02-run-specialized-final.log",
+      "sha256": "6eea7762229ba5c4c2b32de430bfaadd27c156a42b27e6e68958d5e8b2ff6ab7",
+      "lines": [
+        "NAV01D02 test_site_variation_preserves_enterprise_project_scope PASS",
+        "NAV01D02 test_site_fact_contract_change_and_settlement_adjustment_are_distinct PASS",
+        "NAV01D02 test_signature_duty_category_and_snapshot_boundaries PASS",
+        "NAV01D02 test_signature_assigned_read_only_reviewer PASS"
+      ]
+    },
+    "general_company_scope": {
+      "log": "01d-02-cross-company.log",
+      "sha256": "73d1256697c57c875a4940d2ca0683a5172cd048e2ba12ec3bf63b325ed7d748",
+      "lines": [
+        "NAV01D02_COMPANY_SCOPE native_license=A,B native_data_space=A,B role_company=A role_strategy=direct",
+        "NAV01D02_COMPANY_ALLOWED A-direct-create-list-read; B-switch-no-widening",
+        "NAV01D02_COMPANY_DENIED A-joint-read",
+        "NAV01D02_COMPANY_DENIED A-joint-write",
+        "NAV01D02_COMPANY_DENIED A-joint-create",
+        "NAV01D02_COMPANY_DENIED B-direct-read",
+        "NAV01D02_COMPANY_DENIED B-direct-write",
+        "NAV01D02_COMPANY_DENIED B-direct-create",
+        "NAV01D02_COMPANY_PERSISTED A-joint original_project_company_subject=true sql_and_orm=true",
+        "NAV01D02_COMPANY_PERSISTED B-direct original_project_company_subject=true sql_and_orm=true",
+        "NAV01D02_COMPANY_CROSS_COMPANY_PASS",
+        "NAV01D02_COMPANY_FIXTURE_ROLLED_BACK"
+      ]
+    },
+    "subcontract_company_scope": {
+      "log": "01d-02-subcontract-cross-company.log",
+      "sha256": "e22699c551a9cdffec0abb06b81b0a7d2dd42ee7236f4dc80ee2f80f59085086",
+      "lines": [
+        "NAV01D02_SUBCONTRACT_COMPANY_SCOPE native_license=A,B native_data_space=A,B role_company=A role_strategy=direct",
+        "NAV01D02_SUBCONTRACT_COMPANY_ALLOWED A-direct-create-list-read; B-switch-no-widening",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED A-joint-read",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED A-joint-write",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED A-joint-create",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED B-direct-read",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED B-direct-write",
+        "NAV01D02_SUBCONTRACT_COMPANY_DENIED B-direct-create",
+        "NAV01D02_SUBCONTRACT_COMPANY_PERSISTED A-joint original_project_company_subject=true sql_and_orm=true",
+        "NAV01D02_SUBCONTRACT_COMPANY_PERSISTED B-direct original_project_company_subject=true sql_and_orm=true",
+        "NAV01D02_SUBCONTRACT_COMPANY_CROSS_COMPANY_PASS",
+        "NAV01D02_SUBCONTRACT_COMPANY_FIXTURE_ROLLED_BACK"
+      ]
+    },
+    "navigation": {
+      "log": "01d-02-delivery.log",
+      "sha256": "f14dad38ed6aa9e28330544a50782c2d9f74c660eeebddc630ffb73664a6c988",
+      "lines": [
+        "NAV01D02_NAV {\"final_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": false}, \"identity\": \"restricted\", \"native_visible\": {\"site_variation_v1\": true, \"subcontract_variation_v1\": false}, \"release\": \"OK\", \"selected\": [\"site_variation_user\"]}",
+        "NAV01D02_NAV {\"final_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": false}, \"identity\": \"restricted\", \"native_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": true}, \"release\": \"OK\", \"selected\": [\"subcontract_variation_user\"]}",
+        "NAV01D02_NAV {\"final_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": false}, \"identity\": \"restricted\", \"native_visible\": {\"site_variation_v1\": true, \"subcontract_variation_v1\": true}, \"release\": \"OK\", \"selected\": [\"site_variation_user\", \"subcontract_variation_read\"]}",
+        "NAV01D02_NAV {\"final_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": false}, \"identity\": \"restricted\", \"native_visible\": {\"site_variation_v1\": false, \"subcontract_variation_v1\": false}, \"release\": \"OK\", \"selected\": [\"contract_read\"]}"
+      ]
+    },
+    "scene_and_identity": {
+      "log": "01d-02-static.log",
+      "sha256": "b0a6584be8e6b723bfe98439ba1db6b5766ee10efc7107759fb086dcc3b28847",
+      "lines": [
+        "....................",
+        "----------------------------------------------------------------------",
+        "Ran 20 tests in 0.979s",
+        "",
+        "OK",
+        ".............",
+        "----------------------------------------------------------------------",
+        "Ran 13 tests in 0.506s",
+        "",
+        "OK"
+      ]
+    },
+    "role_authority": {
+      "log": "01d-02-role-catalog.log",
+      "sha256": "e3efc5ac5568e1b9a22ff7cde80a99632789bf50c7e6065a21b05cb29ea4a0b1",
+      "lines": [
+        ".............",
+        "----------------------------------------------------------------------",
+        "Ran 13 tests in 0.291s",
+        "",
+        "OK",
+        "role_capability_group_authority_guard PASS: role identities only compose capability groups; no parallel menu visibility authority remains",
+        "..............",
+        "----------------------------------------------------------------------",
+        "Ran 14 tests in 0.235s",
+        "",
+        "OK",
+        "[role_surface_exposure_declaration_guard] PASS roles=24 excluded=1 universe=144 pending=0 narrowed=41 no_role=0"
+      ]
+    }
+  }
+}

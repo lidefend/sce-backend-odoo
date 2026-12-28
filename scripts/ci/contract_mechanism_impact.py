@@ -26,7 +26,7 @@ from scripts.test.product_fact_scope_transport import encode_scope
 
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
-NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
+NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view', 'ir.actions.server',
                  'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups', 'sc.dictionary'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = (
@@ -47,6 +47,9 @@ INITIALIZATION_PATHS = frozenset({
     f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
 })
 INITIALIZATION_FUNCTIONS = {
+    'sc.approval.policy': {
+        'sync_all_tier_definitions': 0,
+    },
     'ir.config_parameter': {
         'set_param': 2,
     },
@@ -1411,6 +1414,38 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     def source(path, revision):
         return source_bytes(path, revision).decode('utf-8')
 
+    def action_group_owner(identity, declared):
+        """Resolve an exact surviving replacement for a withdrawn group overlay."""
+        owners = []
+        expected_id = identity.removeprefix(f'{CONFIG_MODULE}.')
+        for relative in declared:
+            if not relative.endswith('.xml'):
+                continue
+            owner = f'addons/{CONFIG_MODULE}/{relative}'
+            tree = ElementTree.fromstring(source(owner, head))
+            for container in (tree, *tree.iter('data')):
+                for node in container:
+                    if (
+                        node.tag != 'record'
+                        or (node.get('id') or '').removeprefix(f'{CONFIG_MODULE}.') != expected_id
+                    ):
+                        continue
+                    groups = node.find("field[@name='groups_id']")
+                    if (
+                        node.get('model') != 'ir.actions.act_window'
+                        or node.find("field[@name='res_model']") is None
+                        or groups is None
+                        or not re.fullmatch(
+                            r'\s*\[\s*\(\s*6\s*,\s*0\s*,\s*\[[^\[\]]*\]\s*\)\s*\]\s*',
+                            groups.get('eval', ''),
+                        )
+                        or container.get('noupdate', tree.get('noupdate', '0')).lower()
+                        not in ('0', 'false', 'no', 'n', 'f')
+                    ):
+                        return None
+                    owners.append((owner, node.get('id')))
+        return owners[0] if len(owners) == 1 else None
+
     def configuration(text):
         tree = ElementTree.fromstring(text)
         if tree.tag != 'odoo':
@@ -1438,7 +1473,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             elif node.tag == 'delete':
                 if (
                     set(node.attrib) != {'model', 'search'}
-                    or node.get('model') not in NATIVE_MODELS
+                    or node.get('model') != 'ir.ui.menu'
                     or list(node)
                 ):
                     raise ValueError(
@@ -1516,6 +1551,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     try:
         records = {}
         deletions = {}
+        retired_acls = {}
+        restored_action_groups = {}
         changed_values = {}
         authorization_paths = []
         def values(text, *, allow_native_update=False):
@@ -1628,9 +1665,6 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 new_functions,
                 new_security,
             ) = configuration(new_text)
-            # Existing declarations have an exact persisted-record identity.
-            if not set(old_records).issubset(set(new_records)):
-                return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
             old_function_identities = Counter(
                 tuple(row['identity']) for row in old_functions
             )
@@ -1652,6 +1686,27 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             allow_native_update = path.endswith('.xml')
             before = values(old_text, allow_native_update=allow_native_update)
             after = values(new_text, allow_native_update=allow_native_update)
+            for identity, model in sorted(set(old_records) - set(new_records)):
+                fields = before[identity]
+                if path.endswith('/security/ir.model.access.csv') and model == 'ir.model.access':
+                    retired_acls.setdefault(path, []).append({
+                        'identity': identity,
+                        'model_ref': ElementTree.fromstring(fields['model_id']).get('ref'),
+                        'group_ref': ElementTree.fromstring(fields['group_id']).get('ref'),
+                    })
+                    continue
+                owner = action_group_owner(identity, declared) if (
+                    model == 'ir.actions.act_window' and set(fields) == {'groups_id'}
+                ) else None
+                if not owner:
+                    return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
+                owner_path, owner_identity = owner
+                restored_action_groups.setdefault(path, []).append({
+                    'identity': identity,
+                    'owner_path': owner_path,
+                    'owner_identity': owner_identity,
+                    'owner_sha256': hashlib.sha256(source_bytes(owner_path, head)).hexdigest(),
+                })
             changed_values[path] = {}
             for identity, fields in after.items():
                 if set(before.get(identity, {})) - set(fields):
@@ -1685,6 +1740,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         'initialization_functions': initialization_functions,
         'record_identities': records,
         'deletions': deletions,
+        'retired_acls': retired_acls,
+        'restored_action_groups': restored_action_groups,
         'base': base,
         'head': head,
         'changed_values': changed_values,
