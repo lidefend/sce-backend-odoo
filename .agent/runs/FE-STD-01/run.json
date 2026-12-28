@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验收表与产品声明逐项校验，保留原审计记录。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "FE-STD-01",
+  "branch": "feature/fe-std-01a",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01.yaml",
+  "record": ".agent/goals/FE-STD-01.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FE-STD-01.yaml",
+    ".agent/runs/FE-STD-01/run.json",
+    "docs/ops/iterations/fe-std-01a.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "scripts/verify/business_entry_matrix_universe_guard.py",
+    "scripts/verify/test_business_entry_matrix_universe_guard.py",
+    "scripts/ci/personal_data_false_positives.json",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "仅已验证主线源码与受管离线前端测试"
+  },
+  "baseline_sha": "ff7932a2ab4640274a83a438ecd2df48da6b7ce5",
+  "checks": {
+    "basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py"
+      ]
+    },
+    "entry": {
+      "target": "verify.frontend.business_entry.evidence_scope.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "scripts/verify/released_navigation_target.mjs",
+        "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+        "scripts/verify/business_entry_matrix_reuse_identity.test.mjs",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/business_entry_matrix_overlay.json",
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "A-R2 只读专页面板与企业目录回读，验证全部动作入口及默认待验子集，更新 #1425 并保持 Draft。",
+  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档（运行 52294505633）。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。 A-R1 依据正式发布策略、#1423 安装态归档（运行 52297635981） 及入口验证目标核对验收身份。"
+}
