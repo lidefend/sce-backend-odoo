@@ -110,7 +110,11 @@ class TestOrganizationTemplate(TransactionCase):
         line.department_id = foreign
         with self.assertRaises(AccessError):
             wizard.action_preview()
+        second.active = False
         line.department_id = second
+        wizard.action_preview()
+        self.assertEqual(wizard.preview["D01"]["status"], "conflict")
+        line.allow_inactive = True
         wizard.line_ids.filtered(lambda row: row.code == "GOV-001").allow_inactive = True
         wizard.line_ids.filtered(lambda row: row.code == "GOV-002").selected = False
         wizard.action_preview()
@@ -119,6 +123,7 @@ class TestOrganizationTemplate(TransactionCase):
         self.assertEqual(self._records("sc.organization.template.department").filtered(
             lambda row: row.template_code == "D01",
         ).department_id, second)
+        self.assertFalse(second.active)
         self.assertEqual(existing.department_id, first)
         self.assertFalse(existing.active)
         self.assertEqual(set(self._records("hr.department", self.other).filtered(lambda row: row.name == "总经办").ids), {foreign.id})
@@ -189,8 +194,11 @@ class TestOrganizationTemplate(TransactionCase):
                 denied = regular_model.get_view(view.id, "tree")["arch"]
                 self.assertFalse(etree.fromstring(denied).xpath(f"./header/button[@name='{action.id}']"))
         arch = self.env[action.res_model].with_user(self.admin).get_view(action.view_id.id, "form")["arch"]
+        form = etree.fromstring(arch)
+        self.assertEqual(set(form.xpath("./footer/button/@name")), {"action_preview", "action_apply"})
         self.assertEqual(
-            set(etree.fromstring(arch).xpath("./footer/button/@name")), {"action_preview", "action_apply"},
+            set(form.xpath("./field[@name='line_ids']/tree/field[@force_save='1']/@name")),
+            {"kind", "code", "label", "department_label"},
         )
 
     def test_contract_projects_both_native_launchers(self):
