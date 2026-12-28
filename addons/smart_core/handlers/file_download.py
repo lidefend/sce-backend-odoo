@@ -332,7 +332,9 @@ class FileDownloadHandler(BaseIntentHandler):
         """Apply the same native action and template checks at discovery and execution."""
         if not report or getattr(report, "active", True) is False:
             return 404, "报表动作不存在"
-        if report.model != model or report.binding_model_id.model != model or report.binding_type != "report":
+        if report.model != model:
+            return 403, "报表与业务模型不匹配"
+        if report.binding_model_id.model != model or report.binding_type != "report":
             return 403, "报表绑定模型不匹配"
         if not any(item["id"] == report.id for item in bindings):
             return 403, "当前用户无报表访问权限"
