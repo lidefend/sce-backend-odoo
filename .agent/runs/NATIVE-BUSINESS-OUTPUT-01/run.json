@@ -389,5 +389,5 @@
       "limits": "Temporary test transport removed after acceptance. Native CSS served by a test-only local asset server to avoid transaction lock. Physical printing, persistent deployment and remote CI not performed."
     }
   },
-  "next_exact_step": "R2 approved on R1 632813ff0. Use the native document layout wizard, QWeb and company fields, project its input contract on the existing enterprise settings button. Validate non-persistent preview, current-company access, PDF, browser and integration. Independent review only."
+  "next_exact_step": "R3-01 on 94c53ef41. Verify initial native footer and company details, explicit blank, custom layout and single-field edits in the existing product fact and PDF tests. Independent final review only."
 }

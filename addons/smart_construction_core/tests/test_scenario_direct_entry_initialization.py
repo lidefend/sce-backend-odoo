@@ -4020,6 +4020,30 @@ class TestScenarioDirectInitialization(
                     for field in ("font", "primary_color", "secondary_color", "report_footer", "layout_background"):
                         self.assertEqual(after["values"][field], draft[field])
                     self.assertTrue(after["values"]["logo"] and after["values"]["layout_background_image"])
+            # A company may have its own QWeb view without a report.layout row.
+            custom = self.env["ir.ui.view"].create({
+                "name": "测试企业自有布局", "type": "qweb", "key": "smart_construction_core.test_company_layout",
+                "arch": '<t t-name="smart_construction_core.test_company_layout"><t t-call="web.external_layout_boxed"><t t-out="0"/></t></t>',
+            })
+            self.env["ir.model.data"].create({
+                "module": "smart_construction_core", "name": "test_company_layout",
+                "model": custom._name, "res_id": custom.id,
+            })
+            original.write({"external_report_layout_id": custom.id, "report_footer": "<p><strong>自有页脚</strong></p>",
+                            "company_details": "<p><em>企业资料</em></p>"})
+            untouched = ["external_report_layout_id", "company_details", "report_footer", "report_header",
+                         "logo", "layout_background_image", "layout_background", "primary_color", "secondary_color"]
+            snapshot = original.read(untouched)
+            self.assertIn("o_report_layout_boxed", execute("preview", font="Lato")["preview"])
+            self.assertTrue(execute("save", font="Lato")["saved"])
+            self.assertEqual(original.font, "Lato")
+            self.assertEqual(original.read(untouched), snapshot)
+            paper = self.env["report.paperformat"].create({"name": "企业单项纸张验证", "format": "A5"})
+            self.assertTrue(execute("save", paperformat_id=paper.id)["saved"])
+            self.assertEqual(original.paperformat_id, paper)
+            self.assertEqual(original.read(untouched), snapshot)
+            self.assertIn("o_report_layout_boxed", execute("open")["preview"])
+            print("DOCUMENT_SINGLE_FIELD_ALIGNMENT custom_layout=preserved rich_text=preserved images=preserved")
             print("DOCUMENT_LAYOUT_ALIGNMENT layouts=4 preview=isolated current_company=verified")
             fixture.rollback()
 
@@ -4137,6 +4161,46 @@ class TestScenarioDirectInitialization(
                 )])],
             })
             administrator = company.with_user(manager).with_context(allowed_company_ids=company.ids)
+            def layout(operation, **values):
+                return administrator.action_sc_document_layout({"operation": operation, "values": values})["params"]
+
+            def verify_footer(present):
+                from pdfminer.high_level import extract_text
+                with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+                    streams = [layout("sample")["pdf"], download()["data"]["datas"]]
+                for stream in streams:
+                    text = "".join(extract_text(BytesIO(base64.b64decode(stream))).split())
+                    self.assertEqual(contact in text, present)
+                    self.assertIn(address, text)
+                return streams
+
+            contact, address = "76420583", "Office7308"
+            stored = administrator.sudo()
+            stored.write({"phone": contact, "street": address, "company_details": False,
+                          "report_footer": False, "external_report_layout_id": False})
+            defaults = layout("open")["values"]
+            self.assertIn(contact, defaults["report_footer"])
+            self.assertIn(address, defaults["company_details"])
+            first = {"report_layout_id": self.env.ref("web.report_layout_boxed").id}
+            self.assertIn(contact, layout("preview", **first)["preview"])
+            self.assertIs(stored.report_footer, False)
+            self.assertIs(stored.company_details, False)
+            self.assertTrue(layout("save", **first)["saved"])
+            stored.invalidate_recordset()
+            self.assertIn(contact, stored.report_footer)
+            self.assertIn(address, stored.company_details)
+            reopened = layout("open")
+            for field in ("report_footer", "company_details"):
+                self.assertEqual(reopened["values"][field], defaults[field])
+            default_pdfs = verify_footer(True)
+            self.assertTrue(layout("save", report_footer="")["saved"])
+            stored.invalidate_recordset()
+            self.assertEqual(stored.report_footer, "")
+            reopened = layout("open")
+            self.assertEqual(reopened["values"]["report_footer"], "")
+            self.assertNotIn(contact, reopened["preview"])
+            cleared_pdfs = verify_footer(False)
+            print("DOCUMENT_DEFAULT_ALIGNMENT layout_only=initialized cleared=preserved sample=verified payment=verified")
             paper = self.env["report.paperformat"].create({
                 "name": "测试横向纸张", "format": "A4", "orientation": "Landscape",
                 "margin_top": 40, "margin_bottom": 25, "header_spacing": 25,
@@ -4161,6 +4225,8 @@ class TestScenarioDirectInitialization(
         replay = Path("/tmp/payment-print-replay")
         if (os.environ.get("SC_ENVIRONMENT") == "test" and os.environ.get("SC_TEST_DB_NAME") == self.env.cr.dbname
                 and replay.is_dir() and not replay.is_symlink()):
+            with (replay / "defaults.json").open("x", encoding="utf-8") as output:
+                json.dump([default_pdfs, cleared_pdfs], output)
             with (replay / "landscape.json").open("x", encoding="utf-8") as output:
                 json.dump([sample, printed], output)
             with (replay / "payment.json").open("x", encoding="utf-8") as output:

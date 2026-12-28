@@ -51,6 +51,14 @@ def _choices(env, wizard):
         view = env.ref("web.external_layout_" + key)
         if row.view_id == view and view.active and view.type == "qweb":
             layouts.append((row.id, label))
+    current = wizard.company_id.external_report_layout_id
+    if not current:
+        # web.external_layout uses standard when the company has no layout.
+        wizard.report_layout_id = env.ref("web.report_layout_standard")
+    elif current != wizard.report_layout_id.view_id or wizard.report_layout_id.id not in dict(layouts):
+        # Native onchange can substitute the first report.layout when a custom
+        # QWeb view has no matching row. Zero means keep the company's own view.
+        layouts.append((0, "保留当前企业布局"))
     papers = env["report.paperformat"].search([("report_ids", "=", False)])
     # A company can already use a paper format also pinned by another report.
     papers |= wizard.company_id.paperformat_id
@@ -77,15 +85,18 @@ def _draft(wizard, values, choices):
             if not isinstance(value, str) or len(value) > 2000:
                 raise ValidationError(_("页眉、企业信息和页脚每项最多 2000 字。"))
             value = plaintext2html(value) if value else ""
+        if name == "report_layout_id" and value == 0:
+            continue
         wizard[name] = value
-    if wizard.report_layout_id.id not in dict(choices["report_layout_id"]):
-        raise ValidationError(_("请选择受支持的单据布局。"))
-    wizard._onchange_report_layout_id()
+    if values.get("report_layout_id") or not wizard.company_id.external_report_layout_id:
+        if wizard.report_layout_id.id not in dict(choices["report_layout_id"]):
+            raise ValidationError(_("请选择受支持的单据布局。"))
+        wizard._onchange_report_layout_id()
     if "logo" in values and not set(_COLORS).intersection(values):
         wizard._onchange_logo()
 
 
-def _field_values(wizard):
+def _field_values(wizard, choices):
     values = {}
     for name in _EDITABLE:
         value = wizard[name]
@@ -96,6 +107,9 @@ def _field_values(wizard):
         elif wizard._fields[name].type == "many2one":
             value = value.id
         values[name] = value
+    if 0 in dict(choices["report_layout_id"]) and (
+            wizard.external_report_layout_id == wizard.company_id.external_report_layout_id):
+        values["report_layout_id"] = 0
     return values
 
 
@@ -169,15 +183,24 @@ def company_document_layout(company, request):
             raise ValidationError(_("请选择自定义背景图片。"))
         # Preserve native rich text and images that were not edited.
         updates = {name: wizard[name] for name in values if name != "report_layout_id"}
-        updates.update(external_report_layout_id=wizard.external_report_layout_id.id,
-                       primary_color=wizard.primary_color, secondary_color=wizard.secondary_color)
+        current = wizard.company_id
+        # Native Html distinguishes an unset value (False) from an intentional
+        # blank (""). Persist the wizard defaults once, without flattening HTML.
+        for name in ("report_footer", "company_details"):
+            if name not in values and not isinstance(current[name], str) and wizard[name]:
+                updates[name] = wizard[name]
+        if values.get("report_layout_id"):
+            updates["external_report_layout_id"] = wizard.external_report_layout_id.id
+        for name in _COLORS:
+            if not current[name] or ("logo" in values and wizard[name] != current[name]):
+                updates[name] = wizard[name]
         if "paperformat_id" in updates:
             updates["paperformat_id"] = wizard.paperformat_id.id
         with company.env.cr.savepoint():
-            env["res.company"].browse(company.id).write(updates)
+            current.write(updates)
         return {"type": "ir.actions.client", "tag": "document_layout", "params": {"saved": True}}
 
-    result = {"preview": _preview(wizard), "values": _field_values(wizard)}
+    result = {"preview": _preview(wizard), "values": _field_values(wizard, choices)}
     if operation == "open":
         view = env.ref("web.view_base_document_layout")
         arch = view._get_combined_arch()
