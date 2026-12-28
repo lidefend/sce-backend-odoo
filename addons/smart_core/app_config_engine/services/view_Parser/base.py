@@ -15,7 +15,7 @@ import json
 
 _logger = logging.getLogger(__name__)
 SOURCE_KIND = "odoo_view_parser_base_projection"
-SOURCE_AUTHORITIES = ("ir.ui.view", "ir.model.fields", "odoo.get_view")
+SOURCE_AUTHORITIES = ("ir.ui.view", "ir.model.fields", "odoo.get_views", "odoo.get_view")
 NO_BUSINESS_FACT_AUTHORITY = True
 
 
@@ -28,6 +28,49 @@ def source_authority_contract():
         "no_business_fact_authority": NO_BUSINESS_FACT_AUTHORITY,
         "runtime_carrier": "app_config_engine.view_parser_base",
     }
+
+
+def fetch_native_view_data(model, view_type, *, view_id=False):
+    """Fetch one composed native view without dropping Odoo 17 bindings.
+
+    Odoo 17 ``get_view`` does not attach contextual actions. ``get_views``
+    attaches ``toolbar`` only when ``options['toolbar']`` is true, and returns
+    field metadata separately under ``models``. Preserve that native fact here
+    so both the main page assembler and legacy parser consume the same source.
+    """
+    get_views = getattr(model, "get_views", None)
+    if callable(get_views):
+        # Odoo 17 resolves list architecture as tree but attaches actions to
+        # the requested "list" key. Keep the internal view type unchanged.
+        request_type = "list" if view_type == "tree" else view_type
+        result = get_views(
+            [(view_id or False, request_type)],
+            options={"toolbar": True},
+        )
+        if isinstance(result, dict):
+            views = result.get("views")
+            if isinstance(views, dict):
+                raw = views.get(request_type)
+                if not isinstance(raw, dict) and len(views) == 1:
+                    raw = next(iter(views.values()))
+                if isinstance(raw, dict) and raw.get("arch"):
+                    payload = dict(raw)
+                    returned_models = result.get("models")
+                    if isinstance(returned_models, dict):
+                        payload["models"] = returned_models
+                        model_fields = returned_models.get(getattr(model, "_name", ""))
+                        if not payload.get("fields") and isinstance(model_fields, dict):
+                            payload["fields"] = dict(model_fields)
+                    return payload
+
+    get_view = getattr(model, "get_view", None)
+    if callable(get_view):
+        return get_view(view_id=view_id or False, view_type=view_type)
+
+    fields_view_get = getattr(model, "fields_view_get", None)
+    if callable(fields_view_get):
+        return fields_view_get(view_type=view_type, toolbar=True)
+    return None
 
 
 class _BaseViewParserMixin:
@@ -56,7 +99,8 @@ class _BaseViewParserMixin:
     def _safe_get_view_data(self, model, view_type):
         """
         兼容不同 Odoo 版本：
-        - 新：model.get_view(view_type=view_type)
+        - 新：model.get_views(..., options={'toolbar': True})
+        - 兼容：model.get_view(view_type=view_type)
         - 旧：model.fields_view_get(view_type=view_type, toolbar=True)
         返回：{"arch":str,"fields":dict,"toolbar":dict}
         """
@@ -71,13 +115,17 @@ class _BaseViewParserMixin:
                         if view_spec and len(view_spec) >= 2 and view_spec[1] == view_type:
                             view_id = view_spec[0]
                             break
-            data = model.get_view(view_id=view_id, view_type=view_type) if view_id else model.get_view(view_type=view_type)
+            data = fetch_native_view_data(model, view_type, view_id=view_id)
             if isinstance(data, dict) and data.get('arch'):
                 payload = {
                     "arch": data.get('arch'),
                     "fields": data.get('fields', {}),
                     "toolbar": data.get('toolbar', {}),
                 }
+                if isinstance(data.get('models'), dict):
+                    payload["models"] = data.get('models')
+                if data.get('id') not in (None, False, ''):
+                    payload["_source_view_id"] = data.get('id')
                 self._view_root(payload)
                 return payload
         except Exception:
@@ -207,28 +255,62 @@ class _BaseViewParserMixin:
         tb = {"header": [], "sidebar": [], "footer": []}
         raw = toolbar_raw or {}
 
-        def _coerce(items, level='header'):
+        def _string_list(value):
+            if isinstance(value, str):
+                return [part.strip() for part in value.split(',') if part.strip()]
+            if isinstance(value, (list, tuple, set)):
+                return [str(part).strip() for part in value if str(part).strip()]
+            return []
+
+        def _coerce(items, level='header', source_group='action', default_kind='open'):
             out = []
             for it in (items or []):
+                native_type = str(it.get('type') or '').strip()
+                action_kind = (
+                    'report'
+                    if source_group == 'print' or native_type == 'ir.actions.report'
+                    else default_kind
+                )
+                raw_groups = it.get('groups')
+                if raw_groups in (None, False, ''):
+                    raw_groups = it.get('groups_id')
+                payload = {
+                    "action_id": it.get('id'),
+                    "xml_id": it.get('xml_id'),
+                    "context_raw": it.get('context'),
+                    "domain_raw": it.get('domain'),
+                    "groups_xmlids": _string_list(raw_groups),
+                    "native_type": native_type,
+                    "binding_type": it.get('binding_type') or '',
+                    "binding_view_types": _string_list(it.get('binding_view_types')),
+                }
+                for native_key in (
+                    "report_name",
+                    "report_type",
+                    "report_file",
+                    "print_report_name",
+                    "res_model",
+                    "sequence",
+                ):
+                    if it.get(native_key) not in (None, False, ''):
+                        payload[native_key] = it.get(native_key)
                 entry = {
                     "key": it.get('xml_id') or (it.get('id') and f"id:{it['id']}") or (it.get('name') or ''),
                     "label": it.get('name') or it.get('string') or it.get('help') or '',
-                    "kind": "open",
+                    "kind": action_kind,
                     "level": level,
                     "intent": "open",
-                    "payload": {
-                        "action_id": it.get('id'),
-                        "xml_id": it.get('xml_id'),
-                        "context_raw": it.get('context'),
-                        "domain_raw": it.get('domain'),
-                        "groups_xmlids": [g.strip() for g in (it.get('groups') or '').split(',') if g.strip()]
-                    }
+                    "source_group": source_group,
+                    "payload": payload,
                 }
                 out.append(entry)
             return out
 
-        tb["header"]  = _coerce(raw.get('action'), 'header') + _coerce(raw.get('print'), 'header')
-        tb["sidebar"] = _coerce(raw.get('relate'), 'sidebar')
+        tb["header"] = (
+            _coerce(raw.get('action'), 'header', source_group='action', default_kind='open')
+            + _coerce(raw.get('print'), 'header', source_group='print', default_kind='open')
+        )
+        tb["sidebar"] = _coerce(raw.get('relate'), 'sidebar', source_group='relate', default_kind='open')
         tb["footer"]  = []
         return tb
 

@@ -74,6 +74,7 @@ export type RecordActionInvocation = {
 };
 
 type UseActionViewActionRuntimeOptions = {
+  downloadReport?: (id: string, ids: number[], owns: () => boolean) => Promise<void>;
   selectedIds: Ref<number[]>;
   batchBusy: Ref<boolean>;
   batchMessage: Ref<string>;
@@ -197,6 +198,18 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
   ) {
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
+    if (kind === 'report') {
+      try {
+        const ids = [...options.selectedIds.value];
+        if (invocation || !options.downloadReport || !action.contractActionId || selection !== 'multi' || !ids.length) {
+          throw new Error('请先选择报表记录');
+        }
+        await options.downloadReport(action.contractActionId, ids, ownsOperation);
+      } catch (error) {
+        if (ownsOperation()) options.batchMessage.value = error instanceof Error ? error.message : '报表下载失败';
+      }
+      return;
+    }
     if (kind === 'open') {
       if (Object.keys(actionParams).length) {
         options.batchMessage.value = '页面导航无法接收动作参数';

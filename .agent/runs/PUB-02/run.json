@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c75729ce39933c9113a4190765f0bad18b4a59df",
+  "baseline_sha": "d84b4e6131ca159a71794744c33fceec38db1bf8",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PUB-02.yaml",

@@ -3119,14 +3119,24 @@ class TestScenarioDirectInitialization(
                 if button["rule"].get("sourceChannel") == "native_form_layout_button"
             ]
             system_users = self.env.ref("smart_construction_core.action_sc_runtime_user_management")
-            self.assertCountEqual(
-                settings_entries,
-                [
-                    ("object", "action_sc_open_enterprise_profile"),
-                    ("action", str(system_users.id)),
-                ],
-                repr(settings_entries[:12]),
-            )
+            # Compare against Odoo's effective form for this actor, including
+            # inherited entries and group filtering. Never mirror the menu here.
+            effective = actor_company.get_view(view_id=menu.action.view_id.id, view_type="form")
+            form = etree.fromstring(effective["arch"].encode())
+            expected = []
+            for node in form.xpath(".//sheet//button[not(ancestor::field) and @type and @name]"):
+                kind, name = node.get("type"), node.get("name")
+                if kind == "object":
+                    self.assertTrue(callable(getattr(actor_company, name, None)), name)
+                elif kind == "action":
+                    self.assertTrue(actor_env["ir.actions.actions"].browse(int(name)).exists(), name)
+                else:
+                    continue
+                expected.append((kind, name))
+            self.assertTrue(expected)
+            self.assertCountEqual(settings_entries, expected)
+            layout_rule = next(row["rule"] for row in native_buttons if row["name"] == "action_sc_document_layout")
+            self._assert_document_layout(actor_company, ordinary, layout_rule, menu, settings_target["scene_key"])
             system_user_contract = ProductCapabilityContractFacts._contract_for(
                 self, actor_env, system_users, None, "tree",
             )
@@ -3937,6 +3947,294 @@ class TestScenarioDirectInitialization(
             "project_initiation_after_role_assignment": True,
         }
 
+    def _assert_document_layout(self, admin_company, ordinary, rule, menu, scene):
+        from io import BytesIO
+        from PIL import Image
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        self.assertEqual(rule.get("required_params"), ["document_layout"], rule)
+        self.assertTrue(rule["allowed"] and rule["enabled"])
+        def execute(operation, **values):
+            response = ExecuteButtonHandler(
+                env=admin_company.env, su_env=self.env,
+                context={"allowed_company_ids": admin_company.ids},
+                payload={
+                    "meta": {"action_id": menu.action.id, "menu_id": menu.id, "scene_key": scene},
+                    "params": {
+                        "model": "res.company", "res_id": admin_company.id,
+                        "button": {
+                            "type": "object", "name": "action_sc_document_layout",
+                            "action_id": rule["actionId"], "backend_identity": rule["backendIdentity"],
+                            "source_widget_id": rule["sourceWidgetId"], "source_channel": rule["sourceChannel"],
+                        },
+                        "action_params": {"document_layout": {"operation": operation, "values": values}},
+                    },
+                },
+            ).handle()
+            self.assertTrue(response["ok"], response.get("error"))
+            return response["data"]["result"]["raw_action"]["params"]
+
+        with self.env.cr.savepoint() as fixture:
+            original = admin_company.sudo()
+            before = original.read(["logo", "report_header", "report_footer", "company_details", "font",
+                                    "primary_color", "layout_background", "external_report_layout_id", "paperformat_id"])
+            with self.assertRaises(AccessError):
+                admin_company.with_user(ordinary).action_sc_document_layout({"operation": "save"})
+            with self.assertRaises(AccessError):
+                self.env.company.with_env(admin_company.env).action_sc_document_layout({"operation": "save"})
+            for change in ({"company_id": self.env.company.id}, {"external_report_layout_id": 1},
+                           {"primary_color": "not a color"}, {"report_layout_id": -1}, {"logo": "invalid"}):
+                with self.assertRaises(ValidationError):
+                    admin_company.action_sc_document_layout({"operation": "save", "values": change})
+            opened = execute("open")
+            fields = {row["name"]: row for row in opened["fields"]}
+            self.assertEqual(len(fields["report_layout_id"]["choices"]), 4)
+            self.assertEqual(fields["primary_color"]["widget"], "color")
+            buffer = BytesIO()
+            Image.new("RGB", (80, 36), (25, 94, 172)).save(buffer, "PNG")
+            image = base64.b64encode(buffer.getvalue()).decode()
+            draft = dict(primary_color="#154586", secondary_color="#3870B1", font="Roboto",
+                         logo=image, report_header="测试企业标语", report_footer="正式页脚",
+                         company_details="测试企业资料", layout_background="Custom", layout_background_image=image)
+            preview = execute("preview", **draft)
+            self.assertIn("data:font/ttf;base64,", preview["preview"])
+            self.assertIn(".container", preview["preview"])
+            self.assertNotIn("<link", preview["preview"])
+            geometric = execute("preview", layout_background="Geometric")
+            self.assertIn("data:image/jpeg;base64,", geometric["preview"])
+            self.assertNotIn("/base/static/img/bg_background_template.jpg", geometric["preview"])
+            self.assertIn("测试企业标语", preview["preview"])
+            self.assertIn("正式页脚", preview["preview"])
+            self.assertIn("测试企业资料", preview["preview"])
+            self.assertIn("#154586", preview["preview"].upper())
+            self.assertIn("Roboto", preview["preview"])
+            self.assertIn("data:image", preview["preview"])
+            self.assertEqual(original.read(list(set(before[0]) - {"id"})), before)
+            self.assertEqual(execute("open")["values"], opened["values"])
+            with self.assertRaises(ValidationError):
+                admin_company.action_sc_document_layout({"operation": "sample", "values": draft})
+            for key, label in fields["report_layout_id"]["choices"]:
+                with self.subTest(layout=label):
+                    self.assertTrue(execute("save", report_layout_id=key, **draft)["saved"])
+                    after = execute("open")
+                    self.assertEqual(after["values"]["report_layout_id"], key)
+                    self.assertIn(original.external_report_layout_id.key.split(".")[-1].replace("external_layout", "o_report_layout"), after["preview"])
+                    for field in ("font", "primary_color", "secondary_color", "report_footer", "layout_background"):
+                        self.assertEqual(after["values"][field], draft[field])
+                    self.assertTrue(after["values"]["logo"] and after["values"]["layout_background_image"])
+            # A company may have its own QWeb view without a report.layout row.
+            custom = self.env["ir.ui.view"].create({
+                "name": "测试企业自有布局", "type": "qweb", "key": "smart_construction_core.test_company_layout",
+                "arch": '<t t-name="smart_construction_core.test_company_layout"><t t-call="web.external_layout_boxed"><t t-out="0"/></t></t>',
+            })
+            self.env["ir.model.data"].create({
+                "module": "smart_construction_core", "name": "test_company_layout",
+                "model": custom._name, "res_id": custom.id,
+            })
+            original.write({"external_report_layout_id": custom.id, "report_footer": "<p><strong>自有页脚</strong></p>",
+                            "company_details": "<p><em>企业资料</em></p>"})
+            untouched = ["external_report_layout_id", "company_details", "report_footer", "report_header",
+                         "logo", "layout_background_image", "layout_background", "primary_color", "secondary_color"]
+            snapshot = original.read(untouched)
+            self.assertIn("o_report_layout_boxed", execute("preview", font="Lato")["preview"])
+            self.assertTrue(execute("save", font="Lato")["saved"])
+            self.assertEqual(original.font, "Lato")
+            self.assertEqual(original.read(untouched), snapshot)
+            paper = self.env["report.paperformat"].create({"name": "企业单项纸张验证", "format": "A5"})
+            self.assertTrue(execute("save", paperformat_id=paper.id)["saved"])
+            self.assertEqual(original.paperformat_id, paper)
+            self.assertEqual(original.read(untouched), snapshot)
+            self.assertIn("o_report_layout_boxed", execute("open")["preview"])
+            print("DOCUMENT_SINGLE_FIELD_ALIGNMENT custom_layout=preserved rich_text=preserved images=preserved")
+            print("DOCUMENT_LAYOUT_ALIGNMENT layouts=4 preview=isolated current_company=verified")
+            fixture.rollback()
+
+    def _assert_payment_print_contract(self, payment, actor, company):
+        from io import BytesIO
+        from PyPDF2 import PdfFileReader
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            iter_published_entries, published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.file_download import FileDownloadHandler
+
+        self._ensure_published_scenario_fixture()
+        env = company.with_user(actor).with_context(allowed_company_ids=company.ids).env
+        report = self.env.ref("smart_construction_core.action_report_payment_request")
+        menu = self.env.ref("smart_construction_core.menu_sc_user_payment_apply")
+        entries = [row for row in iter_published_entries(published_route_authority(env))
+                   if row.get("menu_id") == menu.id]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        params = {
+            "model": payment._name, "res_id": payment.id, "view_type": "form",
+            "report_action_id": report.id, "scene_key": entry["scene_key"],
+            "menu_id": menu.id, "action_id": entry["action_id"],
+        }
+
+        def download():
+            payload = {"intent": "file.download", "params": params}
+            return FileDownloadHandler(env, payload=payload).run(payload=payload)
+
+        def contract():
+            response = UiContractV2Handler(env).handle({"params": {
+                "source_type": "scene_contract", "scene_key": entry["scene_key"],
+                "view_type": "form", "record_id": payment.id, "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }}).to_legacy_dict()
+            self.assertTrue(response["ok"], response.get("error"))
+            page = response["data"]
+            rules = page["actionContract"]["actionRuleList"]
+            self.assertTrue(any(rule["intent"] == "window.print" for rule in rules))
+            return page, [
+                rule["intent"] for rule in rules if rule.get("target", {}).get("report_action_id") == report.id
+            ]
+
+        self.assertEqual(contract()[1], [])
+        denied = download()
+        self.assertEqual(denied.get("code"), 403)
+        self.assertNotIn("data", denied)
+        actor.write({"groups_id": [(4, self.env.ref(
+            "smart_construction_core.group_sc_cap_project_funding_read"
+        ).id)]})
+        receipt = env[payment._name].with_context(default_type="receive").get_views(
+            [(False, "form")], options={"toolbar": True},
+        )
+        self.assertNotIn(report.id, [item["id"] for item in
+                         receipt["views"]["form"]["toolbar"].get("print", [])])
+        self.env["payment.request.line"].sudo().with_company(company).create([{
+            "request_id": payment.id, "sequence": 11 + i, "legacy_line_id": f"PRINT-{i}",
+            "legacy_parent_id": "INIT-DATA-05C-PARENT", "contract_id": payment.contract_id.id,
+            "source_document_no": f"结算-{i:03d}", "amount": 10.25, "current_pay_amount": 10.25,
+        } for i in range(64)])
+        page_contract, actions = contract()
+        data = page_contract["dataContract"]["mainData"]
+        self.assertEqual(actions, ["file.download"])
+        self.assertEqual(data["amount"], 756.0)
+        self.assertEqual(data["detail_amount_total"], data["amount"])
+        template = self.env.ref("smart_construction_core.report_payment_request")
+        template.active = False
+        without_template, unavailable_actions = contract()
+        self.assertEqual(unavailable_actions, [])
+        with patch.object(type(report), "_render_qweb_pdf") as blocked_render:
+            self.assertEqual(download().get("code"), 403)
+            blocked_render.assert_not_called()
+        template.active = True
+        self.assertEqual(contract()[1], ["file.download"])
+        reports = env["ir.actions.report"]
+        html, _ = reports._render_qweb_html(report.id, payment.ids)
+        document = etree.HTML(html.decode())
+        self.assertIn(data["amount_uppercase"], "".join(document.itertext()))
+        self.assertEqual(
+            ["".join(cell.itertext()).strip() for cell in document.xpath("//td[starts-with(., '结算-')]")],
+            [f"结算-{i:03d}" for i in range(64)],
+        )
+        self.assertEqual(len(document.xpath("//*[contains(@class, 'money')][contains(., '756')]")), 2)
+
+        # Odoo substitutes HTML in test mode. Force the real renderer only at this test boundary.
+        render = type(reports)._render_qweb_pdf
+
+        def render_pdf(model, *args, **kwargs):
+            self.assertFalse(model.env.su)
+            return render(model.with_context(force_report_rendering=True), *args, **kwargs)
+
+        with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+            result = download()
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertEqual(result["data"]["mimetype"], "application/pdf")
+        pdf = PdfFileReader(BytesIO(base64.b64decode(result["data"]["datas"])))
+        self.assertGreater(pdf.getNumPages(), 1)
+        print("PAYMENT_PRINT_ALIGNMENT pages=%s lines=%s denied=%s" % (
+            pdf.getNumPages(), len(payment._active_payment_detail_lines()), denied["code"],
+        ))
+        for page in pdf.pages:
+            fonts = page["/Resources"]["/Font"]
+            self.assertTrue(any("CJK" in str(font.getObject()["/BaseFont"]) for font in fonts.values()))
+
+        self.assertFalse(report.paperformat_id)
+        self.assertAlmostEqual(float(pdf.pages[0].mediaBox.getWidth()), 595, delta=3)
+        with self.env.cr.savepoint() as paper_fixture:
+            manager = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+                "name": "打印样式管理员", "login": "print.layout.admin",
+                "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, [self.env.ref(key).id for key in (
+                    "base.group_user", "smart_core.group_smart_core_non_customer_data_user",
+                    "smart_construction_core.group_sc_cap_business_config_admin",
+                )])],
+            })
+            administrator = company.with_user(manager).with_context(allowed_company_ids=company.ids)
+            def layout(operation, **values):
+                return administrator.action_sc_document_layout({"operation": operation, "values": values})["params"]
+
+            def verify_footer(present):
+                from pdfminer.high_level import extract_text
+                with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+                    streams = [layout("sample")["pdf"], download()["data"]["datas"]]
+                for stream in streams:
+                    text = "".join(extract_text(BytesIO(base64.b64decode(stream))).split())
+                    self.assertEqual(contact in text, present)
+                    self.assertIn(address, text)
+                return streams
+
+            contact, address = "76420583", "Office7308"
+            stored = administrator.sudo()
+            stored.write({"phone": contact, "street": address, "company_details": False,
+                          "report_footer": False, "external_report_layout_id": False})
+            defaults = layout("open")["values"]
+            self.assertIn(contact, defaults["report_footer"])
+            self.assertIn(address, defaults["company_details"])
+            first = {"report_layout_id": self.env.ref("web.report_layout_boxed").id}
+            self.assertIn(contact, layout("preview", **first)["preview"])
+            self.assertIs(stored.report_footer, False)
+            self.assertIs(stored.company_details, False)
+            self.assertTrue(layout("save", **first)["saved"])
+            stored.invalidate_recordset()
+            self.assertIn(contact, stored.report_footer)
+            self.assertIn(address, stored.company_details)
+            reopened = layout("open")
+            for field in ("report_footer", "company_details"):
+                self.assertEqual(reopened["values"][field], defaults[field])
+            default_pdfs = verify_footer(True)
+            self.assertTrue(layout("save", report_footer="")["saved"])
+            stored.invalidate_recordset()
+            self.assertEqual(stored.report_footer, "")
+            reopened = layout("open")
+            self.assertEqual(reopened["values"]["report_footer"], "")
+            self.assertNotIn(contact, reopened["preview"])
+            cleared_pdfs = verify_footer(False)
+            print("DOCUMENT_DEFAULT_ALIGNMENT layout_only=initialized cleared=preserved sample=verified payment=verified")
+            paper = self.env["report.paperformat"].create({
+                "name": "测试横向纸张", "format": "A4", "orientation": "Landscape",
+                "margin_top": 40, "margin_bottom": 25, "header_spacing": 25,
+            })
+            administrator.action_sc_document_layout({"operation": "save", "values": {
+                "paperformat_id": paper.id, "report_footer": "企业打印验证",
+                "report_header": "正式页眉", "company_details": "企业配置验证",
+                "report_layout_id": self.env.ref("web.report_layout_boxed").id,
+            }})
+            with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+                sample = administrator.action_sc_document_layout({"operation": "sample"})["params"]["pdf"]
+                printed = download()["data"]["datas"]
+            for stream in (printed, sample):
+                landscape = PdfFileReader(BytesIO(base64.b64decode(stream)))
+                self.assertAlmostEqual(float(landscape.pages[0].mediaBox.getWidth()), 842, delta=3)
+            self.assertIn("企业打印验证", reports._render_qweb_html(report.id, payment.ids)[0].decode())
+            print("DOCUMENT_PAPER_ALIGNMENT sample=landscape payment=landscape actor=other")
+            paper_fixture.rollback()
+
+        # Optional Chromium replay from this exact disposable test transaction.
+        # No HTTP listener, credentials or persistent business records are involved.
+        replay = Path("/tmp/payment-print-replay")
+        if (os.environ.get("SC_ENVIRONMENT") == "test" and os.environ.get("SC_TEST_DB_NAME") == self.env.cr.dbname
+                and replay.is_dir() and not replay.is_symlink()):
+            with (replay / "defaults.json").open("x", encoding="utf-8") as output:
+                json.dump([default_pdfs, cleared_pdfs], output)
+            with (replay / "landscape.json").open("x", encoding="utf-8") as output:
+                json.dump([sample, printed], output)
+            with (replay / "payment.json").open("x", encoding="utf-8") as output:
+                json.dump([page_contract, params, result["data"], without_template], output,
+                          default=str, ensure_ascii=False)
+
     def _assert_payment_amount_permission_safety(self):
         fixture = self.env.cr.savepoint()
         try:
@@ -4033,12 +4331,21 @@ class TestScenarioDirectInitialization(
                 })],
             })
             baseline.action_activate()
+            restricted_payment = payment.with_user(payment_actor).with_company(company).with_context(
+                allowed_company_ids=company.ids
+            )
             with self.assertRaises(AccessError):
-                payment.with_user(
-                    payment_actor
-                ).with_company(company).with_context(
-                    allowed_company_ids=company.ids
-                ).read(["amount"])
+                restricted_payment.read(["amount"])
+
+            try:
+                with self.env.cr.savepoint() as printing:
+                    self._assert_payment_print_contract(payment, payment_actor, company)
+                    printing.rollback()
+            finally:
+                # SQL rollback alone does not evict the temporary actor's cached group membership.
+                self.env.registry.clear_cache()
+            with self.assertRaises(AccessError):
+                restricted_payment.read(["amount"])
 
             zero_payment = Payment.with_company(company).create({
                 "name": "INIT-DATA-05C-PAYMENT-ZERO",

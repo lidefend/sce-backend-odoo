@@ -352,9 +352,32 @@ def schema_fingerprint(env, *, include_migrations=False):
     return digest.hexdigest()
 
 
-def product_template_installation_sources(env):
+def installation_test_directories():
+    """Only exclude first-party test packages we can hide from the installer."""
+    return tuple(sorted(
+        path.relative_to(ROOT).as_posix()
+        for path in (ROOT / 'addons').glob('*/tests')
+        if path.is_dir() and not path.is_symlink() and not path.parent.is_symlink()
+        and re.fullmatch('[a-z][a-z0-9_]*', path.parent.name)
+    ))
+
+
+def installation_test_mounts(output, directories):
+    empty = output / 'empty-tests'
+    empty.mkdir()
+    return [
+        arg for directory in directories
+        for arg in ('-v', f"{empty}:/mnt/source-addons/{directory.removeprefix('addons/')}:ro")
+    ]
+
+
+def product_template_installation_sources(env, hidden_tests=()):
     paths = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
-    return template_archive.installation_source_fingerprint(ROOT, sorted(set(paths) - {''}))
+    prefixes = tuple(directory + '/' for directory in hidden_tests)
+    visible = sorted(name for name in set(paths) if name and not name.startswith(prefixes))
+    sources = template_archive.installation_source_fingerprint(ROOT, visible)
+    # Bind the exact mount layout too, including additions/removals of test packages.
+    return hashlib.sha256(json.dumps([sources, hidden_tests]).encode()).hexdigest()
 
 
 def upgrade_schema_fingerprint(env):
@@ -698,7 +721,8 @@ def main(argv=None):
                 )
                 else None
             )
-            installation_sources = product_template_installation_sources(env) if args.reuse_database else None
+            hidden_tests = installation_test_directories() if args.reuse_database else ()
+            installation_sources = product_template_installation_sources(env, hidden_tests) if args.reuse_database else None
             shared_identity = None
             pg = dc + ['exec', '-T', 'db']
             if shared_archive is not None:
@@ -806,6 +830,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         '-e', 'DB_NAME=' + database,
                         '-e', 'ODOO_DBFILTER=^' + database + '$',
                         '-e', 'SC_TEST_DB_NAME=' + database,
+                        *installation_test_mounts(output, hidden_tests),
                         '-e', 'SC_TEST_MODULE=' + template_module,
                         '--entrypoint', 'bash', 'odoo', '-ec', prepare_script,
                     ]

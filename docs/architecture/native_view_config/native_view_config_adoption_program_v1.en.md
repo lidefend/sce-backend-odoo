@@ -237,6 +237,26 @@ view with another.
 `NVC-04` begins only after those three yield an actionable conclusion. This PR does not claim
 that any business entry has passed installed-runtime or browser verification.
 
+### 6.1 Business Information Presentation and Formal Document Output Extension
+
+The configuration-adoption route remains `NVC-00` through `NVC-05`. This program also extends
+to two expressions of the same business facts, without building another read-only form engine
+or PDF layout system:
+
+| Batch | Single objective | Exit condition |
+| --- | --- | --- |
+| `NVC-FORM-01` | Audit the native-capability closure for read-only detail | Trace entry presentation intent, native View declarations, Contract V2, the generic frontend and executable actions; record the first lost fact and separate display mode from permission readonly |
+| `NVC-FORM-02` | Complete presentation pilots for project initiation, contract management and payment requests | Prefer native Form View and existing contract consumption; close a missing generic capability in its owning layer instead of creating a business-specific detail page |
+| `NVC-PRINT-01` | Audit the complete native QWeb Report chain | Inventory installed `ir.actions.report`, and verify view bindings, action semantics, Contract V2, controlled execution, file delivery, paper and PDF runtime, and authorization boundaries |
+| `NVC-PRINT-02` | Complete a formal payment-request printing loop | Deliver a native QWeb template and report action through Scenes and Contract V2 to preview, download and print, with multi-page Chinese output, consistency and permission counterexamples |
+
+The form command prints the visible native form through the browser, including a draft indication for unsaved changes. It requires no QWeb report. Formal documents require an authorized native print binding and an active QWeb template. Contract V2 carries the action identity, and the server rechecks the record selection before rendering.
+
+These batches extend the existing NVC route and do not replace `NVC-00` through `NVC-05`.
+They use the same evidence chain: native declaration → Scene and authorization → Contract V2
+→ generic frontend → actual execution and readback. The current source audit is
+[Native Business Presentation and Formal Document Output: NVC-FORM/NVC-PRINT source audit](../../ops/iterations/native_business_output_01_source_audit_20261228.md).
+
 ## 7. Priority Evaluation Areas
 
 The first studies follow the order below; the table orders future evidence and is not an

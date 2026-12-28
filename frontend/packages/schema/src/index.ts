@@ -747,8 +747,14 @@ export interface FileDownloadRequest {
   model?: string;
   res_model?: string;
   res_id?: number;
+  res_ids?: number[];
   record_id?: number;
   name?: string;
+  report_action_id?: number;
+  scene_key?: string;
+  action_id?: number;
+  menu_id?: number;
+  view_type?: string;
 }
 
 export interface FileDownloadResponse {
@@ -761,6 +767,9 @@ export interface FileDownloadResponse {
   legacy_url?: string;
   res_model: string;
   res_id: number;
+  res_ids?: number[];
+  report_action_id?: number;
+  report_type?: string;
 }
 
 export interface LoadViewRequest {

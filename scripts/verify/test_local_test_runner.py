@@ -10,6 +10,68 @@ from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_only_masked_test_packages_are_excluded_from_installation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module = root / 'addons/example'
+            test = module / 'tests/test_payment.py'
+            test.parent.mkdir(parents=True)
+            test.write_text('version = 1')
+            inputs = [module / name for name in (
+                '__manifest__.py', 'handler.py', 'view.xml', 'models/tests/example.py',
+                'tests_extra/test.py', 'static/tests/report.js',
+            )]
+            for path in inputs:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('{}')
+            names = '\0'.join(str(p.relative_to(root)) for p in [test, *inputs]) + '\0'
+            with patch.object(runner, 'ROOT', root), patch.object(
+                runner, 'command', return_value=SimpleNamespace(stdout=names)
+            ), patch('scripts.dev.local_test_inputs.subprocess.run', return_value=SimpleNamespace(stdout=names.encode())):
+                hidden = runner.installation_test_directories()
+                self.assertEqual(hidden, ('addons/example/tests',))
+                self.assertEqual(runner.installation_test_mounts(root, hidden), [
+                    '-v', f'{root}/empty-tests:/mnt/source-addons/example/tests:ro',
+                ])
+                before = runner.product_template_installation_sources({}, hidden)
+                surface = runner.test_surface_fingerprint(root, 'example')
+                source = runner.source_fingerprint({})
+                test.write_text('version = 2')
+                self.assertEqual(before, runner.product_template_installation_sources({}, hidden))
+                self.assertNotEqual(surface, runner.test_surface_fingerprint(root, 'example'))
+                self.assertNotEqual(source, runner.source_fingerprint({}))
+                self.assertNotEqual(before, runner.product_template_installation_sources({}))
+                for path in inputs:
+                    with self.subTest(path=path):
+                        path.write_text('changed')
+                        self.assertNotEqual(before, runner.product_template_installation_sources({}, hidden))
+                        path.write_text('{}')
+
+    def test_ci_installation_witness_matches_local_masked_sources(self):
+        from scripts.ci import prepare_product_template_identity as prepare
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test = root / 'addons/example/tests/test_record.py'
+            test.parent.mkdir(parents=True)
+            test.write_text('test_only = True')
+            args = SimpleNamespace(profile=root / 'profile', odoo_image='app', postgres_image='db',
+                                   odoo_base_image='odoo@sha256:' + '1' * 64)
+            with patch.object(runner, 'ROOT', root), patch.object(
+                runner, 'command', return_value=SimpleNamespace(stdout='addons/example/tests/test_record.py')
+            ), patch.object(prepare.argparse.ArgumentParser, 'parse_args', return_value=args), patch.object(
+                runner, 'profile', return_value={}
+            ), patch.object(prepare.archive, 'archive_directory', return_value=root / 'cache'), patch.object(
+                prepare.archive, 'odoo_runtime_fingerprint', return_value='2' * 64
+            ), patch.object(prepare.subprocess, 'check_output', side_effect=['app', 'db']), patch('builtins.print'):
+                prepare.main()
+                test.write_text('test_only = False')
+                source = runner.product_template_installation_sources({}, runner.installation_test_directories())
+                self.assertEqual(prepare.archive.installation_witness(
+                    root / 'cache', odoo_image_id='app', postgres_image_id='db',
+                    base_image=args.odoo_base_image, source_sha256=source,
+                ), '2' * 64)
+
     def test_explicit_network_skips_host_routes_docker_subnets_and_concurrent_leases(self):
         project = "sc-local-test-0123456789ab"
         commands = []

@@ -1129,6 +1129,10 @@ class _TreeFormParserMixin:
                 base["kind"] = "object"
                 base["intent"] = "execute"
                 base["payload"]["method"] = final_method
+                required = native_options.get("required_params") if isinstance(native_options, dict) else None
+                if isinstance(required, list) and all(isinstance(key, str) and key.isidentifier() and not key.startswith("_")
+                                                      for key in required):
+                    base["required_params"] = required
                 if not (base["label"] or '').strip():
                     base["label"] = final_method
                 return _finalize(base, btype)
