@@ -90,5 +90,24 @@
     "assertions": "普通字段、隐藏关系、完整关联集合、合法材料投影、回滚和删除保护",
     "product_gate_selector": "/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
     "browser_scope": "隔离账号、采购导航、订单保存、原生页面与自定义前端配对、未授权模型拒绝"
+  },
+  "native_reuse": {
+    "candidate_digest": "f97f6e3b399614eeaa1d9fa58663388e579a1bb14e8e625f86003efdb45fd224",
+    "decision": "原生采购 ACL、记录规则和 Action 继续执行。P1 限定材料结算关系读取。",
+    "upstream": "purchase.order、purchase.order.line 与现有 ir.ui.menu 和 ir.actions.act_window，行业角色目录和既有场景发布链。",
+    "gap": "原生写入没有行业材料结算关联；当前 P1 扩展在写入普通字段之前读取结算范围，导致合法采购写入被其他业务 ACL 阻断。",
+    "extension": "普通字段沿原生 write；归属变更及删除在检查采购本身操作权限后读取完整逆向关系。结算投影更新仍以调用者身份写入，异常回滚。正式入口与身份映射由既有产品事实声明。",
+    "verification": "已通过正式入口、身份、场景和发布清单定向静态检查。受管独立安装态采购断言、产品事实 ORM 和隔离 Chromium 单独记录。"
+  },
+  "validation_summary": {
+    "offline_status": "passed",
+    "offline_targets": [
+      "verify.capability.identity_boundary.unit",
+      "verify.frontend.business_entry.matrix.universe",
+      "verify.nav01.native_authority.unit",
+      "verify.frontend.role_surface_exposure_declaration.guard",
+      "verify.product.menu.release_manifest_v2.guard"
+    ],
+    "release_state": "not_requested"
   }
 }
