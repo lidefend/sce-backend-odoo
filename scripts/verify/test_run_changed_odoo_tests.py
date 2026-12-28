@@ -128,12 +128,28 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             self.assertEqual(env["LOCAL_TEST_TEMPLATE_MODULE"], "smart_core")
             self.assertEqual(env["LOCAL_TEST_REUSE_DATABASE"], "1")
 
+    def test_runtime_distinguishes_product_fact_modes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profile = root / "profile"
+            profile.touch()
+            identity = runner.local.test_identity(root)
+            with mock.patch.dict(os.environ, LOCAL_TEST_ENV_FILE=str(profile)), mock.patch.object(
+                runner.local, "managed_runtime", return_value=({}, identity, "profile", {}, [], {}),
+            ), mock.patch.object(runner.local, "image_identity", return_value="image"):
+                for mode in ("iteration", "release"):
+                    with mock.patch.dict(os.environ, SC_PRODUCT_FACT_RELEASE_MODE=mode):
+                        self.assertEqual(runner.current_runtime(root, "example")["product_fact_release_mode"], mode)
+
     @staticmethod
     def valid_execution():
         return dict(
             head_unchanged=True, frozen_inputs=True, fresh_database=True, transient_application_state=True,
             process_status=0, guard_status=0, cleanup="absent", upgrade_rehearsal=[],
-            cases=["smart_core.tests.test_one:TestOne.test_case"], attempt_database="attempt",
+            order="forward", seed=20261026, product_fact_release_mode="iteration",
+            cases=["smart_core.tests.test_one:TestOne.test_a", "smart_core.tests.test_one:TestOne.test_b"],
+            execution_order=["smart_core.tests.test_one:TestOne.test_a", "smart_core.tests.test_one:TestOne.test_b"],
+            attempt_database="attempt",
             packages_sha256="1" * 64, profile_sha256="2" * 64, image_id="test-image",
         )
 
@@ -143,7 +159,12 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             root = Path(directory)
             log = root / ".runtime/test-baseline/1/odoo.log"
             log.parent.mkdir(parents=True)
-            log.write_text("LOCAL_TEST_PACKAGES=" + "1" * 64 + "\n INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_case ...\n")
+            log.write_text(
+                "LOCAL_TEST_PACKAGES=" + "1" * 64 + "\nLOCAL_TEST_RELEASE_MODE=iteration\n"
+                "LOCAL_TEST_ORDER=forward seed=20261026\n"
+                " INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_a ...\n"
+                " INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_b ...\n"
+            )
             receipt = root / ".runtime/test-baseline/1/receipt.json"
             payload = {
                 **self.valid_execution(),
@@ -157,7 +178,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 "image_unchanged": True,
                 "module": "smart_core",
                 "tags": "/smart_core:TestOne",
-                "count": 1,
+                "count": 2,
                 "log": ".runtime/test-baseline/1/odoo.log",
                 "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
             }
@@ -182,9 +203,27 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                         root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
                         test_surface_fingerprint="b" * 64,
                     )), allowed)
+            # A rewritten receipt may match the requested runtime but must also match the log.
+            for fields in ({"order": "reverse"}, {"seed": 1234}, {"product_fact_release_mode": "release"},
+                           {"execution_order": list(reversed(payload["execution_order"]))}):
+                with self.subTest(fields=fields):
+                    runtime.return_value = fields
+                    receipt.write_text(json.dumps({**payload, **fields}))
+                    self.assertFalse(runner.reusable_receipt(
+                        root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
+                        test_surface_fingerprint="b" * 64,
+                    ))
+            runtime.return_value = {"profile_sha256": "2" * 64, "image_id": "test-image",
+                                    "product_fact_release_mode": "release"}
+            receipt.write_text(json.dumps(payload))
+            self.assertFalse(runner.reusable_receipt(
+                root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
+                test_surface_fingerprint="b" * 64,
+            ))
+            runtime.return_value["product_fact_release_mode"] = "iteration"
             for key, changed in (("test_surface_fingerprint", "f" * 64), ("head_unchanged", False), ("source_unchanged", False),
                                  ("image_id", "other"), ("profile_sha256", "3" * 64),
-                                 ("frozen_inputs", False), ("count", True), ("count", 2),
+                                 ("frozen_inputs", False), ("count", True), ("count", 1),
                                  ("packages_sha256", "missing"), ("attempt_database", "other"),
                                  ("test_surface_unchanged", False), ("tags", "/smart_core:TestTwo"),
                                  ("cleanup", "failed"), ("guard_status", 1), ("log", "../other")):
@@ -213,7 +252,12 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             root = Path(directory)
             log = root / ".runtime/test-baseline/1/odoo.log"
             log.parent.mkdir(parents=True)
-            log.write_text("LOCAL_TEST_PACKAGES=" + "1" * 64 + "\n INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_case ...\n")
+            log.write_text(
+                "LOCAL_TEST_PACKAGES=" + "1" * 64 + "\nLOCAL_TEST_RELEASE_MODE=iteration\n"
+                "LOCAL_TEST_ORDER=forward seed=20261026\n"
+                " INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_a ...\n"
+                " INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_b ...\n"
+            )
             receipt = root / ".runtime/test-baseline/1/receipt.json"
             receipt.write_text(json.dumps({
                 **self.valid_execution(),
@@ -227,7 +271,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 "image_unchanged": True,
                 "module": "smart_core",
                 "tags": "/smart_core:TestOne",
-                "count": 1,
+                "count": 2,
                 "log": ".runtime/test-baseline/1/odoo.log",
                 "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
             }))

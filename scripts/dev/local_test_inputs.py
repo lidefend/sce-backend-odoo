@@ -31,6 +31,13 @@ MODULE_FILE_INPUTS = {
 }
 
 
+# Resolve the mounted OCA add-ons at the same depth as Odoo's --addons-path.
+ADDON_ROOTS = ("addons", "demo_addons", "addons_external/oca_server_ux", "addons_external")
+ADDON_PATH = re.compile(
+    r"(?:" + "|".join(map(re.escape, ADDON_ROOTS)) + r")/([a-z][a-z0-9_]*)/(.*)"
+)
+
+
 def module_dependencies(root: Path, module: str) -> set[str]:
     seen: set[str] = set()
     pending = [module]
@@ -44,20 +51,59 @@ def module_dependencies(root: Path, module: str) -> set[str]:
         manifest = next(
             (
                 root / folder / current / "__manifest__.py"
-                for folder in ("addons", "demo_addons", "addons_external")
+                for folder in ADDON_ROOTS
                 if (root / folder / current / "__manifest__.py").is_file()
             ),
             None,
         )
         if manifest is None:
             continue
-        payload = ast.literal_eval(manifest.read_text(encoding="utf-8"))
+        try:
+            payload = ast.literal_eval(manifest.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError) as exc:
+            raise ValueError("invalid module manifest: " + current) from exc
+        if not isinstance(payload, dict):
+            raise ValueError("module manifest must be an object: " + current)
         depends = payload.get("depends", [])
         if not isinstance(depends, (list, tuple)) or any(
             not isinstance(dep, str) for dep in depends
         ):
             raise ValueError("invalid module dependencies")
         pending.extend(depends)
+    return seen
+
+
+def imported_test_packages(root, module, paths):
+    """Include imported fixture packages transitively, including their package initializers."""
+    sources = {}
+    for name in paths:
+        match = ADDON_PATH.fullmatch(name)
+        if match and match[2].startswith("tests/") and name.endswith(".py"):
+            sources.setdefault(match[1], []).append(root / name)
+    pending = [module]
+    seen = set()
+    while pending:
+        owner = pending.pop()
+        if owner in seen:
+            continue
+        seen.add(owner)
+        for path in sources.get(owner, ()):
+            if not path.is_file():
+                continue
+            source = path.read_bytes()
+            if b"addons." not in source or b"tests" not in source:
+                continue
+            for node in ast.walk(ast.parse(source, filename=str(path))):
+                if isinstance(node, ast.ImportFrom):
+                    names = [(node.module or "") + "." + alias.name for alias in node.names]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                else:
+                    continue
+                for name in names:
+                    match = re.match(r"(?:odoo\.)?addons\.([a-z][a-z0-9_]*)\.tests(?:\.|$)", name)
+                    if match:
+                        pending.append(match[1])
     return seen
 
 
@@ -69,20 +115,18 @@ def fingerprint(root: Path, module: str) -> str:
         capture_output=True,
     )
     digest = hashlib.sha256()
-    modules = module_dependencies(root, module)
-    for raw in sorted(set(result.stdout.split(b"\0")) - {b""}):
-        name = raw.decode("utf-8", errors="surrogateescape")
-        match = re.match(
-            r"(addons|demo_addons|addons_external)/([a-z][a-z0-9_]*)/(.*)$",
-            name,
-        )
+    paths = sorted(set(result.stdout.split(b"\0")) - {b""})
+    packages = imported_test_packages(root, module, map(os.fsdecode, paths))
+    modules = set()
+    for owner in packages:
+        modules.update(module_dependencies(root, owner))
+    for raw in paths:
+        name = os.fsdecode(raw)
+        match = ADDON_PATH.fullmatch(name)
         include = name in INCLUDE_PATHS or name in MODULE_FILE_INPUTS.get(module, set())
         if match:
-            folder, owner, relative = match.groups()
-            if owner == module:
-                include = True
-            elif owner in modules and not relative.startswith("tests/"):
-                include = True
+            owner, relative = match.groups()
+            include = owner in packages or (owner in modules and not relative.startswith("tests/"))
         if not include:
             continue
         digest.update(owner.encode() + b"\0" if match else b"\0")

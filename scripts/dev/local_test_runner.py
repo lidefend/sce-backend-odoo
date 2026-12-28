@@ -9,7 +9,6 @@ template for that worktree. The template never records a test verdict.
 """
 from __future__ import annotations
 import argparse
-import ast
 from contextlib import ExitStack, nullcontext
 import fcntl
 import hashlib
@@ -27,7 +26,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev.local_test_inputs import (
-    fingerprint as test_surface_fingerprint, freeze_inputs, frozen_path, observe_install, runtime_candidates,
+    fingerprint as test_surface_fingerprint, freeze_inputs, frozen_path, module_dependencies, observe_install, runtime_candidates,
 )
 from scripts.dev import product_test_template_archive as template_archive
 from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
@@ -281,6 +280,10 @@ def compose_config(config: dict, identity: dict | None = None) -> None:
             raise ValueError('stale candidate bind mount')
 
 
+def execution_order(log: str, database: str) -> list[str]:
+    return [f"{m}:{case}" for db, m, case in START.findall(log) if db == database]
+
+
 def outcome(log: str, module: str, database: str) -> list[str]:
     rows = START.findall(log)
     databases = {row[0] for row in rows}
@@ -446,37 +449,7 @@ def template_marker(template_module):
 
 def module_dependency_closure(template_module):
     """Return in-repository dependencies of a module using its manifest."""
-    closure = set()
-    pending = [template_module]
-    while pending:
-        module = pending.pop()
-        if module in closure:
-            continue
-        closure.add(module)
-        manifest = next(
-            (
-                ROOT / folder / module / '__manifest__.py'
-                for folder in ('addons', 'demo_addons')
-                if (ROOT / folder / module / '__manifest__.py').is_file()
-            ),
-            None,
-        )
-        if manifest is None:
-            continue
-        try:
-            payload = ast.literal_eval(manifest.read_text(encoding='utf-8'))
-        except (OSError, SyntaxError, ValueError) as exc:
-            raise ValueError('invalid module manifest: ' + module) from exc
-        if not isinstance(payload, dict):
-            raise ValueError('module manifest must be an object: ' + module)
-        depends = payload.get('depends', [])
-        if not isinstance(depends, (list, tuple)) or any(
-            not isinstance(dep, str) or not re.fullmatch('[a-z][a-z0-9_]*', dep)
-            for dep in depends
-        ):
-            raise ValueError('invalid module dependencies: ' + module)
-        pending.extend(depends)
-    return frozenset(closure)
+    return frozenset(module_dependencies(ROOT, template_module))
 
 
 def require_template_coverage(template_module, requested_module):
@@ -693,6 +666,7 @@ def main(argv=None):
                 native_field_scope,
                 scope_sha256,
             ) = test_scope_receipt_values()
+            release_mode = product_fact_release_mode()
             template_module = str(
                 os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
             ).strip()
@@ -974,6 +948,7 @@ done
 python3 -m pip install -q -r /mnt/config/requirements-test.txt
 python3 -c 'import importlib.metadata as m,hashlib; print("LOCAL_TEST_PACKAGES="+hashlib.sha256("\\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())).encode()).hexdigest())'
 python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"; print("LOCAL_TEST_IDENTITY=__ENVIRONMENT__")'
+echo "LOCAL_TEST_RELEASE_MODE=$SC_PRODUCT_FACT_RELEASE_MODE"
 exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -i "$SC_TEST_MODULE" --without-demo=all --no-http --workers=0 --max-cron-threads=0 --test-enable --test-tags="$SC_TEST_TAGS" --stop-after-init --log-level=test
 '''
             script = script.replace('__ATTEMPT_DATABASE__', database)
@@ -1040,10 +1015,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 attempt_database=database,
                 configuration_fact_scope=configuration_fact_scope,
                 native_field_scope=native_field_scope,
-                scope_sha256=scope_sha256,
+                scope_sha256=scope_sha256, product_fact_release_mode=release_mode,
                 test_surface_fingerprint=test_surface_before,
                 test_surface_unchanged=test_surface_before == test_surface_after,
-                profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=[f'{m}:{case}' for db,m,case in START.findall(text) if db == database], packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,
+                profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=execution_order(text, database), packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,
                 database_template_reused=template_reused, schema_fingerprint=schema_sha,
                 upgrade_schema_fingerprint=upgrade_schema_sha,
                 template_module=template_module, template_database=template_database,

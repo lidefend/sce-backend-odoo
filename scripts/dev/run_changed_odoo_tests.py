@@ -165,8 +165,24 @@ def current_runtime(root: Path, module: str) -> dict:
         "profile_sha256": profile_sha, "image_id": local.image_identity(config, env),
         "scope_sha256": local.test_scope_receipt_values()[2], "template_module": module,
         "order": os.environ.get("LOCAL_TEST_ORDER") or "forward", "seed": 20261026,
+        "product_fact_release_mode": local.product_fact_release_mode(),
         "extension_matrix": os.environ.get("SC_EXTENSION_LIFECYCLE_MATRIX", "0"),
     }
+
+
+def logged_execution_matches(text: str, receipt: dict) -> bool:
+    # outcome() normalizes the case set. Keep the original method sequence as
+    # a separate witness, including across multiple selected classes.
+    markers = {
+        "LOCAL_TEST_ORDER=": f"LOCAL_TEST_ORDER={receipt['order']} seed={receipt['seed']}",
+        "LOCAL_TEST_RELEASE_MODE=": "LOCAL_TEST_RELEASE_MODE=" + receipt["product_fact_release_mode"],
+        "LOCAL_TEST_PACKAGES=": "LOCAL_TEST_PACKAGES=" + receipt["packages_sha256"],
+    }
+    lines = text.splitlines()
+    return (
+        local.execution_order(text, receipt["attempt_database"]) == receipt["execution_order"]
+        and all([line for line in lines if line.startswith(key)] == [value] for key, value in markers.items())
+    )
 
 
 def reusable_receipt(
@@ -239,7 +255,7 @@ def reusable_receipt(
                         for case in cases if case.startswith(module + ".tests.")}
             if (executed != set(tags) or cases != receipt.get("cases") or len(cases) != receipt["count"]
                     or not re.fullmatch("[a-f0-9]{64}", receipt["packages_sha256"])
-                    or "LOCAL_TEST_PACKAGES=" + receipt["packages_sha256"] not in text.splitlines()):
+                    or not logged_execution_matches(text, receipt)):
                 continue
             if runtime is None:
                 runtime = current_runtime(root, module)

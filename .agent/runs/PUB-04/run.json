@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "6a0b2ef9260de0feb81487b2e21df3b3366cb6b2",
+  "baseline_sha": "cd0bcd0e8517beea6bf72cdc81cc05826ffb2dde",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PUB-04.yaml",
@@ -104,11 +104,11 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Freeze clean candidate against #1406, run ci.local.iteration, publish draft for #1402 and wait for independent review. No merge or deployment.",
+  "next_exact_step": "Draft #1409 R1. Verify exact head after #1408, refresh evidence and wait for independent review without merge or deployment.",
   "id": "PUB-04",
   "branch": "feature/pub-04-orm-candidate",
   "status": "active",
   "goal": ".agent/goals/PUB-04.yaml",
   "record": ".agent/goals/PUB-04.yaml",
-  "validation_trace": "Test registered company record access in TestP0ContractDescriptorConformanceEvidence.test_scene_record_open_derives_form_view_from_record_identity via verify.p0_contract_producer.p0a.descriptor_conformance (p0_contract_descriptor_conformance_evidence) and verify template reuse after test-only drift. Formal preflight and drift -> test_formal_candidate_requires_clean_exact_head, test_candidate_snapshot_and_drift_before_execution, test_install_reads_bind_helpers_and_defer_only_unopened_code, test_receipt_reuse_requires_exact_selection_source_and_log_bytes -> verify.changed.odoo.tests.unit. Cold preparation and warm execution drift -> TestFileDownloadAuthorization via verify.smart_core.file_download.orm. Existing inputs and run receipts belong to local.test. Reuse requires frozen sources and valid evidence."
+  "validation_trace": "Test registered company record access in TestP0ContractDescriptorConformanceEvidence.test_scene_record_open_derives_form_view_from_record_identity via verify.p0_contract_producer.p0a.descriptor_conformance (p0_contract_descriptor_conformance_evidence) and verify template reuse after test-only drift. Formal preflight and drift -> test_formal_candidate_requires_clean_exact_head, test_candidate_snapshot_and_drift_before_execution, test_install_reads_bind_helpers_and_defer_only_unopened_code, test_receipt_reuse_requires_exact_selection_source_and_log_bytes -> verify.changed.odoo.tests.unit. Cold preparation and warm execution drift -> TestFileDownloadAuthorization via verify.smart_core.file_download.orm. Existing inputs and run receipts belong to local.test. Reuse requires frozen sources and valid evidence. R1-01 dependency changes -> test_imported_fixture_and_nested_oca_dependencies. R1-02 log order, seed and methods -> test_receipt_reuse_requires_exact_selection_source_and_log_bytes. R1-03 iteration/release isolation -> test_runtime_distinguishes_product_fact_modes. All via verify.changed.odoo.tests.unit plus forward/reverse verify.smart_core.file_download.orm. Retain product fact selector via ci.local.iteration."
 }
