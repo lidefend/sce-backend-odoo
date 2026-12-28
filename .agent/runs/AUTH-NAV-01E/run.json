@@ -67,7 +67,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "落地角色快照来源区分，复验签证、结算和实际读取，提交原 Draft 精确 HEAD。",
+  "next_exact_step": "核对最终精确 HEAD 四项 CI，公开普通账号与 Chromium 原始回执，保持 Draft 提交独立终审。",
   "id": "AUTH-NAV-01E",
   "branch": "feature/auth-nav-01e-publication",
   "status": "active",
@@ -110,5 +110,13 @@
       "练习租户及部署"
     ],
     "cache_identity": "契约受管指纹涵盖 P1 投影输入，同步刷新既有缓存版本和校验钉。"
+  },
+  "native_reuse": {
+    "candidate_digest": "fedb760f82dc8c3671482efb801d1f62e7653d190088a484ff30d48fa38caf66",
+    "decision": "复用原生窗口动作、ACL、记录规则和现有企业角色同范围记录域；按已选定的办理入口限定场景授权产生的签证类别。",
+    "upstream": "Odoo ir.ui.menu、ir.actions.act_window、ir.model.access、ir.rule 与 P1 已发布角色快照。原生父菜单组负责通行；动作组、窗口默认业务类别及发布角色负责对应的办理条件。",
+    "gap": "真实普通账号仅选质量、安全或项目计划场景时，祖先菜单权限组展开后导致两类签证的正式路由及记录读取得以通过。原生组成员关系本身无法区分场景授权入口与祖先通行资格。",
+    "extension": "在既有身份投影槽输出精确菜单资格和禁止发现的菜单；在已有签证同角色记录域中使用其已选场景的原生签证类别过滤。读取窗口动作采用既有原生元数据路径，实际记录仍以当前普通账号 ACL 和记录规则执行。结算仅修正原有两条入口的场景判定。",
+    "verification": "verify.role_surface.landing.contract.unit 的快照来源反例；verify.unified_page_contract.v2.assembler；唯一产品事实 ORM；专用隔离库普通账号、Chrome 正常侧栏与详情请求、撤权即时回读及原 11 组回归。"
   }
 }
