@@ -531,7 +531,7 @@ class TestScenarioDirectInitialization(
         self.assertNotIn("公司资料存档", office["description"])
         return definitions, {role.code: role for role in materialized}
 
-    def _assert_configurable_role_amount_access(self, default_cost_role):
+    def _assert_configurable_role_amount_access(self):
         from ..services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
 
         with self.env.cr.savepoint() as fixture:
@@ -559,6 +559,13 @@ class TestScenarioDirectInitialization(
             role.write({"draft_amount_operating": False, "draft_amount_funding": True})
             self.assertEqual(role.draft_version_id._resolve_authority()["project_amount_access"], ["funding"])
             self.assertEqual(version._grant_roots(), roots)
+            company = self.env["res.company"].create({"name": "Product fact amount role company"})
+            company_roles = role_model.with_company(company)
+            company_roles.import_product_default_roles(company_ids=company.ids, role_codes=["cost"])
+            default_cost_role = company_roles.search([
+                ("company_id", "=", company.id),
+                ("code", "=", "cost"),
+            ])
             previous = default_cost_role.current_version_id
             default_cost_role.action_new_version()
             self.assertIn("cost_profit", default_cost_role.draft_version_id._resolve_authority()["project_amount_access"])
@@ -1828,7 +1835,7 @@ class TestScenarioDirectInitialization(
             self._assert_product_default_role_materialization()
         )
         self.assertIn("office_admin", role_definitions)
-        self._assert_configurable_role_amount_access(materialized_roles["cost"])
+        self._assert_configurable_role_amount_access()
         self._assert_office_admin_document_scope()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
