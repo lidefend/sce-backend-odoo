@@ -56,10 +56,48 @@ class CapabilityIdentityBoundaryTest(unittest.TestCase):
             for node in ElementTree.parse(module / name).iterfind(".//record[@model='res.groups']")
             if node.get("id") and node.find("./field[@name='name']") is not None
         }
+        group_owners = {}
         for role, groups in bound.items():
             self.assertTrue(groups, (role, "empty capability bindings"))
             self.assertEqual(len(groups), len(set(groups)), (role, "duplicate group binding"))
             self.assertFalse(set(groups) - native_groups, (role, "undeclared native group", groups))
+            for group in groups:
+                # Each declared fallback group has one identity. Effective group
+                # inheritance can still legitimately match multiple identities.
+                self.assertNotIn(group, group_owners, (
+                    "shared fallback group", group, group_owners.get(group), role,
+                ))
+                group_owners[group] = role
+
+    def _assert_purchase_operator_binding(self, catalog):
+        role = next(row for row in catalog["default_roles"] if row["role_code"] == "purchase_user")
+        self.assertEqual(
+            role["capability_group_xmlids"],
+            ["smart_construction_core.group_sc_cap_purchase_user"],
+            "purchase operator capability binding",
+        )
+        self.assertNotIn("purchase_user", catalog["capability_role_codes"])
+
+    def test_purchase_operator_capability_participates_in_published_role_resolution(self):
+        self._assert_purchase_operator_binding(self._published_role_catalog())
+
+    def test_existing_group_cannot_be_assigned_to_the_wrong_identity(self):
+        catalog = self._published_role_catalog()
+        for group, shared in (
+            ("smart_construction_core.group_sc_cap_finance_user", True),
+            ("smart_construction_core.group_sc_cap_contract_read", False),
+        ):
+            with self.subTest(group=group):
+                broken = deepcopy(catalog)
+                purchase = next(row for row in broken["default_roles"] if row["role_code"] == "purchase_user")
+                purchase["capability_group_xmlids"].append(group)
+                if shared:
+                    with self.assertRaisesRegex(AssertionError, "shared fallback group"):
+                        self._assert_complete_fallback_bindings(broken)
+                else:
+                    self._assert_complete_fallback_bindings(broken)
+                with self.assertRaisesRegex(AssertionError, "purchase operator capability binding"):
+                    self._assert_purchase_operator_binding(broken)
 
     def test_published_role_catalog_has_complete_fallback_bindings(self):
         self._assert_complete_fallback_bindings(self._published_role_catalog())
