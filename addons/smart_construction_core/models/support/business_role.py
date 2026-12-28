@@ -510,6 +510,7 @@ class BusinessRole(models.Model):
             'res_id': False,
             'context': {
                 **self.env.context,
+                'uid': self.env.uid,
                 'default_role_id': self.id,
             },
         })

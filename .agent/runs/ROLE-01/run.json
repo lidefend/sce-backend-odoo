@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "dca1fb53078237f837f88ef443d1ddd5c1472f78",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-01.yaml",
+    ".agent/runs/ROLE-01/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped local.test ORM and a dedicated local.clean browser rehearsal; no Practice or shared data writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the native role form, optional people selection, approval and ordinary account business access."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run four required checks on the exact integration candidate against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "local_role_orm": {
+      "status": "passed",
+      "count": 8,
+      "head": "9ef9823268a5a872db6f517a2c8cdaf64bc655e8",
+      "runtime_source_reuse": true
+    },
+    "chromium": {
+      "status": "passed",
+      "scope": "已验收创建、补分配、新增权限发布及普通用户操作。R1 审批前后浏览器回读按新候选复验。"
+    },
+    "procurement_follow_up": {
+      "status": "registered",
+      "issue": "https://github.com/lidefend/sce-backend-odoo/issues/1397"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "R1 文案与实际待办入口对齐，完成审批前后浏览器回读并等待精确 HEAD CI。",
+  "id": "ROLE-01",
+  "branch": "fix/role-01-custom-role-journey",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-01.yaml",
+  "record": ".agent/goals/ROLE-01.yaml"
+}

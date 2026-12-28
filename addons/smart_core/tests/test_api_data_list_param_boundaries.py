@@ -119,6 +119,31 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.module = _load_handler()
         self.handler = self.module.ApiDataHandler(env={})
 
+    def test_one2many_creation_keeps_readonly_company_under_native_owner(self):
+        company = types.SimpleNamespace(related="version_id.company_id", readonly=True)
+        partner = types.SimpleNamespace(related=None, readonly=False)
+        child = Mock()
+        child.with_context.return_value = child
+        child._fields = {"company_id": company, "partner_id": partner}
+        self.handler.env = type("ContextEnv", (dict,), {"context": {}})({"x.line": child})
+        self.handler._prepare_create_vals = Mock(side_effect=lambda model, vals: vals)
+        self.handler._record_field_value_for_child = Mock(
+            side_effect=lambda parent, field: {"company_id": 3, "partner_id": 5}.get(field),
+        )
+        relation = types.SimpleNamespace(comodel_name="x.line", inverse_name=None)
+        record = types.SimpleNamespace(id=7)
+
+        incoming = {"group_xmlid": "x.group"}
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, incoming),
+            {"group_xmlid": "x.group", "partner_id": 5},
+        )
+        self.handler._record_field_value_for_child.assert_called_once_with(record, "partner_id")
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, {"company_id": 9}),
+            {"company_id": 9, "partner_id": 5},
+        )
+
     def test_create_defaults_do_not_materialize_unsupplied_readonly_fields(self):
         policy_path = Path(__file__).resolve().parents[1] / "core" / "api_data_execution_policy.py"
         spec = importlib.util.spec_from_file_location("create_default_policy_under_test", policy_path)

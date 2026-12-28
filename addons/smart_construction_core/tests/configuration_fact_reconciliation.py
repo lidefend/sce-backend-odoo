@@ -86,6 +86,10 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
             "该模型不进入本轮正式产品页面矩阵。"
         ),
     },
+    "sc.business.role.assignment.wizard": {
+        "models": ("sc.business.role",),
+        "reason": "企业业务角色详情的分配人员操作打开原生向导，承接选人及授权确认。",
+    },
     "sc.organization.template.department": {
         "models": ("hr.department", "hr.job"),
         "reason": "组织架构和岗位管理中的模板采用向导读取并保存当前公司的部门匹配。",

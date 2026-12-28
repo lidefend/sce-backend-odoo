@@ -1952,9 +1952,13 @@ class ApiDataHandler(BaseIntentHandler):
 
         # Copy same-name backend-owned fields for child records when a subview
         # omits hidden required values; this preserves ORM facts and does not
-        # classify partners or infer customer/supplier semantics.
+        # classify partners or infer customer/supplier semantics. A readonly
+        # related field derives its value from the record that owns the relation.
         for name in ("company_id", "currency_id", "partner_id"):
-            if name in child_model._fields and vals.get(name) in (None, False, ""):
+            field = child_model._fields.get(name)
+            if field is None or (getattr(field, "related", None) and getattr(field, "readonly", False)):
+                continue
+            if vals.get(name) in (None, False, ""):
                 parent_value = self._record_field_value_for_child(parent, name)
                 if parent_value:
                     vals[name] = parent_value
