@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Static contract audit for the five enterprise initialization entries."""
+"""Static contract audit for the enterprise settings entries."""
 import ast
 import csv
 import json
@@ -195,12 +195,22 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             ['enterprise_bootstrap'],
         )
         buttons = view.findall('.//button')
-        self.assertEqual(len(buttons), 2, "enterprise settings exposes exactly two entries")
-        self.assertEqual(len({b.get('name') for b in buttons}), len(buttons))
+        self.assertEqual(
+            [(b.get('type'), b.get('name'), b.get('string')) for b in buttons],
+            [
+                ('object', 'action_sc_open_enterprise_profile', '企业信息'),
+                ('action', '%(action_sc_runtime_user_management)d', '系统用户'),
+                ('object', 'action_sc_document_layout', '打印样式'),
+            ],
+        )
+        self.assertEqual(ast.literal_eval(buttons[2].get('options')), {'required_params': ['document_layout']})
+        menu = _root('views/support/enterprise_initialization_views.xml').find(
+            ".//menuitem[@id='menu_sc_enterprise_initialization']"
+        )
+        self.assertEqual(menu.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
         for button in buttons:
             self.assertIn(button.get('type'), {'action', 'object'})
             if button.get('type') == 'object':
-                self.assertEqual(button.get('name'), 'action_sc_open_enterprise_profile')
                 continue
             name = button.get('name')
             self.assertTrue(name.startswith('%(') and name.endswith(')d'))
