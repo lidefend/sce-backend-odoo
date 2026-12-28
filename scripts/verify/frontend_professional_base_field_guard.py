@@ -100,7 +100,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         "const setBooleanField=(name:string,checked:boolean,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
         "const queryMany2oneInline=(name:string,_descriptor:FieldDescriptor|undefined,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
         "const setSelectionField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
-        "const setTextField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
+        "const setTextField=(name:string,value:string|Record<string,unknown>,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
     ):
         # Whitespace-normalized on both sides: the assertion still requires the
         # declaration signature to be immediately followed by the fail-closed
