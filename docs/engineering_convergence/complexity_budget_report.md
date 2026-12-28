@@ -204,6 +204,7 @@ Generated from repository source files. This report is informational during the 
 | 1092 | TypeScript source | `frontend/apps/web/src/composables/useScenarioActivation.ts` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
 | 1082 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
+| 1078 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
@@ -213,7 +214,7 @@ Generated from repository source files. This report is informational during the 
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
 | 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
-| 1049 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
+| 1051 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1049 | Python source | `scripts/dev/local_test_runner.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
@@ -232,7 +233,6 @@ Generated from repository source files. This report is informational during the 
 | 988 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 985 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 983 | Python source | `scripts/ci/ci_risk_classifier.py` |
-| 982 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 981 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |

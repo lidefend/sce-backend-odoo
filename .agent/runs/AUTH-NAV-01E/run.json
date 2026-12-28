@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
   "scope": [
     ".agent/active-runs.json",
     ".agent/runs/AUTH-NAV-01D-02/run.json",
@@ -17,11 +17,13 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-    "addons/smart_construction_core/views/support/variation_change_views.xml"
+    "addons/smart_construction_core/views/support/variation_change_views.xml",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "scripts/release/test_locked_menu_policy_contract.py"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "任务阶段为只读审计，附既有受管隔离库 sc_org01_clean 的普通账号对照及事务回滚证据。"
+    "authority": "R1 正在实施，普通账号的实际记录范围和浏览器验收使用受管专用隔离库 sc_nav01e_clean。"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -65,17 +67,17 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "回读修正后的原生继承视图和正式 Chromium 办理。等待当前 Draft 精确 HEAD 四项检查后移交终审。",
+  "next_exact_step": "落地角色快照来源区分，复验签证、结算和实际读取，提交原 Draft 精确 HEAD。",
   "id": "AUTH-NAV-01E",
   "branch": "feature/auth-nav-01e-publication",
   "status": "active",
   "goal": ".agent/goals/AUTH-NAV-01E.yaml",
   "record": ".agent/goals/AUTH-NAV-01E.yaml",
   "execution_evidence": {
-    "phase": "ordinary_user_audit_and_design",
+    "phase": "r1_authority_provenance",
     "baseline_evidence": ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
     "unit_tests_passed": 235,
-    "boundary": "既有公开场景、同角色业务与数据范围、Odoo ACL 共同约束精确入口。运行身份负责首页及排序。当前批只读审计，无产品源码修改。",
+    "boundary": "本轮是 P1 实施。既有角色快照提供明确职责，原生记录权限与正式路由复用该事实；保留独立审批和企业场景裁决。",
     "finding": "工程签证最终父菜单缺少本类查看组。分包签证通过原生检查后仍未交付正式路由。按现有机制临时补齐原生菜单和精确入口后，双签证职责普通账号原生按钮提交 2/2，事务回滚。",
     "ordinary_navigation_evidence": ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
     "historical_pair_evidence": ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
@@ -91,12 +93,13 @@
       "head": "8d81510a653b0ae0cbf11ba622763abb131865ac",
       "public_guard": "旧审计提交中的 GitHub Actions 产物编号触发全历史手机号模式。替代分支保留证据和工作流链接。"
     },
-    "browser_found": "签证导航和初始 V2 契约已交付。详情版本化读取在合同变更列表字段触发关联模型 ACL。原生字段声明复用已有读取组。"
+    "browser_found": "签证导航和初始 V2 契约已交付。详情版本化读取在合同变更列表字段触发关联模型 ACL。原生字段声明复用已有读取组。",
+    "r1_baseline": "原候选以普通账号复现仅质量、安全、项目计划场景均产生两条签证正式路由，且能够直接读取两类签证样本。"
   },
   "layer_boundary": {
     "layer": "P1",
     "module": "smart_construction_core",
-    "target": "role surface projection and final native variation parent menu",
+    "target": "P1 既有角色范围以及原生正式入口投影的职责来源",
     "reason": "施工产品标准入口来自既有场景及 Odoo 安装动作组，交付继续使用已有 P0 投影槽。",
     "exclusions": [
       "P0 权限、契约、导航引擎",

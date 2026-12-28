@@ -12,6 +12,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -43,6 +44,8 @@ def _load_role_surface_contract_module():
     for name in (
         "odoo",
         "odoo.addons",
+        "odoo.addons.smart_core",
+        "odoo.addons.smart_core.delivery",
         "odoo.addons.smart_construction_core",
         "odoo.addons.smart_construction_core.services",
     ):
@@ -50,6 +53,13 @@ def _load_role_surface_contract_module():
     sys.modules[
         "odoo.addons.smart_construction_core.services.locked_menu_policy_contract"
     ] = CONTRACT
+    identity_name = "odoo.addons.smart_core.delivery.scene_identity"
+    identity_spec = importlib.util.spec_from_file_location(
+        identity_name, ROOT / "addons/smart_core/delivery/scene_identity.py"
+    )
+    identity = importlib.util.module_from_spec(identity_spec)
+    identity_spec.loader.exec_module(identity)
+    sys.modules[identity_name] = identity
     spec = importlib.util.spec_from_file_location("role_surface_contract", ROLE_SURFACE_MODULE_PATH)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -376,6 +386,92 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             provider.load_database_role_contract = original
             self.assertEqual(receipt["contract_status"], "unavailable")
         self.assertEqual(overrides["pm"]["landing_scene_candidates"], ["workspace.home", "portal.dashboard"])
+
+    def test_role_entry_projection_respects_frozen_handling_sources(self):
+        module = _load_role_surface_contract_module()
+        prefix = "smart_construction_core."
+        role_groups = {
+            prefix + "group_sc_cap_site_variation_read": 1,
+            prefix + "group_sc_cap_subcontract_variation_read": 2,
+            prefix + "group_sc_cap_settlement_user": 3,
+        }
+        entries = [
+            (prefix + "menu_sc_product_site_variation_v1", "project.delivery_record",
+             "sc.site.variation", {"default_variation_scope": "general"}, [1]),
+            (prefix + "menu_sc_product_subcontract_variation_v1", "resource.subcontract",
+             "sc.site.variation", {"default_variation_scope": "subcontract"}, [2]),
+            (prefix + "menu_sc_p1_income_settlement", "contract.settlement",
+             "sc.settlement.order", {"default_settlement_type": "in"}, [3]),
+            (prefix + "menu_sc_p1_expense_settlement", "contract.settlement",
+             "sc.settlement.order", {"default_settlement_type": "out"}, [3]),
+        ]
+        menus = {}
+        scenes = {}
+        for menu_id, scene, model, context, groups in entries:
+            action = types.SimpleNamespace(
+                _name="ir.actions.act_window", res_model=model, context=repr(context),
+                groups_id=types.SimpleNamespace(ids=groups),
+            )
+            menus[menu_id] = types.SimpleNamespace(
+                _name="ir.ui.menu", sudo=lambda action=action: types.SimpleNamespace(action=action),
+            )
+            scenes.setdefault(scene, {"key": scene, "active": True, "intents": {"handle": []}})
+            scenes[scene]["intents"]["handle"].append(menu_id)
+        acl = {(10, "sc.site.variation", 1): (True,), (20, "sc.site.variation", 2): (True,)}
+        acl_rows = [(*identity, True) for identity in acl]
+        grants = []
+        user = types.SimpleNamespace(
+            _sc_business_role_grants=lambda: grants,
+            _sc_role_scope_native_acls=lambda model: acl,
+            _sc_resolved_group_ids=lambda names: {role_groups[name] for name in names},
+            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
+            has_group=lambda name: name in role_groups,
+        )
+        env = types.SimpleNamespace(
+            user=user, company=types.SimpleNamespace(id=7),
+            ref=lambda xmlid, raise_if_not_found=True: menus.get(xmlid),
+        )
+        projection = types.SimpleNamespace(
+            load_published_runtime_surface=lambda env: {"scenarios": list(scenes.values())},
+        )
+        roles = "odoo.addons.smart_construction_core.services.scenario_surface_projection"
+        all_roots = {
+            "capability_group_xmlids": list(role_groups),
+            "acl": acl_rows,
+            "graph": [(1, []), (2, []), (3, [])],
+        }
+
+        def scene_role(key, *menu_ids):
+            return {
+                **all_roots,
+                "handling_capability_keys": [key],
+                "handling_capability_facts": {
+                    key: {"entry_scene_keys": [module.native_delegate_scene_key(menu_xmlid=menu_id) for menu_id in menu_ids]},
+                },
+            }
+
+        general, subcontract, income, expense = menus
+        direct_general = {**all_roots, "capability_group_xmlids": [next(iter(role_groups))]}
+        quality = scene_role("project.quality", prefix + "menu_sc_quality_issue")
+        cases = [
+            ("ancestor groups alone", [([7], ("direct",), quality)], []),
+            ("mixed direct selection", [([7], ("direct",), quality), ([7], ("direct",), direct_general)], [general]),
+            ("wrong-company independent duty", [([7], ("direct",), quality), ([8], ("direct",), direct_general)], []),
+            ("exact variation entry", [([7], ("direct",), scene_role("resource.subcontract", subcontract))], [subcontract]),
+            ("exact settlement entries", [([7], ("direct",), scene_role("contract.settlement", income, expense))], [income, expense]),
+            ("frozen product default", [([7], ("direct",), {
+                **direct_general, "source_kind": "product_default", "handling_capability_keys": ["project.quality"],
+            })], [general]),
+        ]
+        with patch.dict(sys.modules, {roles: projection}):
+            for label, source, expected in cases:
+                with self.subTest(label=label):
+                    grants[:] = source
+                    self.assertEqual(module.principal_primary_menu_xmlids(env), expected)
+        self.assertEqual(module.variation_handling_scope_domain(env, quality), [("variation_scope", "in", [])])
+        self.assertEqual(module.variation_handling_scope_domain(env, scene_role("project.delivery_record", general)),
+                         [("variation_scope", "in", ["general"])])
+        self.assertEqual(module.variation_handling_scope_domain(env, direct_general), [])
 
     def test_code_role_surface_maps_mirror_the_released_contract(self):
         contract = CONTRACT.load_locked_menu_policy_contract(self.baseline, self.checksum)
