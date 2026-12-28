@@ -14,7 +14,7 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "existing local Make tools; no database or service access"
+    "authority": "existing Make tools and disposable, worktree-scoped installation for R2"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -63,7 +63,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "核验精确候选的唯一产品事实 ORM 与四项远端 CI，交独立评审。",
+  "next_exact_step": "验证 R2 精确候选唯一产品事实 ORM 与四项远端 CI，补交原始证据并交独立终审。",
   "id": "PUB-02",
   "branch": "feature/pub-02-native-widget-impact",
   "status": "verification_pending",
@@ -72,6 +72,7 @@
   "execution_evidence": {
     "tests": "37 项原有发布预检及 1 项新增专项，加上精准选测 247 项。",
     "installed_probe": "隔离只读探查：新增采购及 Action 各 1/145，继承视图 5/145，共用合同子视图 2/145，无法核对时明确扩大。原有控件通过，注入历史两个控件均拒绝。",
-    "orm_target": "verify.product.fact_closure.orm /smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
+    "orm_target": "verify.product.fact_closure.orm /smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+    "r2_target_probe": "RFQ view, Action and purchase-plus-view preserve 145 formal entries and the real RFQ Action. Existing preflight accepts the installed form and rejects an unknown widget injected in a rolled-back savepoint."
   }
 }

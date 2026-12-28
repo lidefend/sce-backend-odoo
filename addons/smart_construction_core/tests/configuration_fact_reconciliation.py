@@ -283,9 +283,12 @@ class ConfigurationFactReconciliationMixin:
         targets = {}
         relation_cache = {}
         resolutions = []
+        unresolved_native_targets = []
         for expected_model, xmlid in sorted(requirements):
             record = self.env.ref(xmlid, raise_if_not_found=False)
             matches = []
+            native_actions = []
+            native_problem = None
             detail = "unresolved_installed_record"
             if record and record.exists() and record._name == expected_model:
                 if expected_model == "ir.ui.menu":
@@ -304,18 +307,16 @@ class ConfigurationFactReconciliationMixin:
                 elif expected_model in {"ir.actions.act_window", "ir.actions.act_window.view"}:
                     action = record if expected_model == "ir.actions.act_window" else record.act_window_id
                     matches = [page for page, installed in installed_pages if installed == action]
-                    if not matches and action and action.res_model in self.env and self.env[action.res_model]._transient:
+                    if not action or action.res_model not in self.env:
+                        native_problem = "unresolved_window_action"
+                    elif not matches and self.env[action.res_model]._transient:
+                        native_actions = [action]
                         auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(action.res_model, {})
-                        owners = [
+                        matches = [
                             page for page, installed in installed_pages
                             if installed and installed._name == "ir.actions.act_window"
                             and installed.res_model in auxiliary.get("models", ())
                         ]
-                        if owners:
-                            matches = owners + [{
-                                "page_key": xmlid, "action_xmlid": action.get_external_id().get(action.id),
-                                "action_id": action.id, "res_model": action.res_model,
-                            }]
                     detail = "action_without_proven_formal_consumer"
                 elif record.model:
                     model = record.model
@@ -345,24 +346,38 @@ class ConfigurationFactReconciliationMixin:
                             if relation_cache[key]:
                                 matches.append(page)
                     detail = "view_without_proven_formal_consumer"
-                    if matches and self.env[model]._transient:
-                        actions = self.env["ir.actions.act_window"].search([("res_model", "=", model)])
-                        if not actions:
-                            reason = reason or "unresolved_auxiliary_widget_action"
-                        for action in actions:
-                            matches.append({
-                                "page_key": action.get_external_id().get(action.id) or f"action:{action.id}",
-                                "action_xmlid": action.get_external_id().get(action.id),
-                                "action_id": action.id, "res_model": model,
-                            })
+                    if model not in self.env:
+                        native_problem = "unresolved_view_model"
+                    elif self.env[model]._transient:
+                        native_actions = self.env["ir.actions.act_window"].search([("res_model", "=", model)])
+                        if not native_actions:
+                            native_problem = "unresolved_wizard_action"
                 else:
                     detail = "unresolved_view_model"
+                    if expected_model == "ir.ui.view":
+                        native_problem = detail
+            elif expected_model in {"ir.ui.view", "ir.actions.act_window", "ir.actions.act_window.view"}:
+                native_problem = detail
 
             for page in matches:
                 key = page.get("menu_xmlid") or f"action:{page.get('action_id')}"
                 targets[key] = page
+            for action in native_actions:
+                action_xmlid = action.get_external_id().get(action.id)
+                key = f"action:{action.id}"
+                targets[key] = {
+                    "page_key": action_xmlid or key,
+                    "action_xmlid": action_xmlid,
+                    "action_id": action.id,
+                    "res_model": action.res_model,
+                }
             status = "mapped" if matches else detail
-            resolutions.append({"xmlid": xmlid, "model": expected_model, "status": status})
+            resolution = {"xmlid": xmlid, "model": expected_model, "status": status}
+            if native_actions:
+                resolution["window_action_ids"] = [action.id for action in native_actions]
+            if native_problem:
+                unresolved_native_targets.append({**resolution, "reason": native_problem})
+            resolutions.append(resolution)
             if status not in {"mapped", "no_formal_consumer"}:
                 reason = reason or status
 
@@ -379,10 +394,13 @@ class ConfigurationFactReconciliationMixin:
             "entries": len(targets),
             "total": len(pages),
             "menus": [page.get("menu_xmlid") for page in targets],
+            "standalone_actions": [page["page_key"] for page in targets if not page.get("menu_xmlid")],
+            "unresolved_native_targets": unresolved_native_targets,
             "elapsed_ms": round((perf_counter() - started) * 1000, 1),
             "issues": issues,
         }
         print("NATIVE_WIDGET_IMPACT=" + json.dumps(result, ensure_ascii=False, sort_keys=True), flush=True)
+        self.assertFalse(unresolved_native_targets, json.dumps(unresolved_native_targets, ensure_ascii=False))
         self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
         return result
 

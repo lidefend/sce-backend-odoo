@@ -35,6 +35,8 @@ class ContractMechanismImpactTests(unittest.TestCase):
             files = {
                 "views/purchase.xml": ("fixture_purchase", "ir.actions.act_window", "purchase.order"),
                 "wizard/organization.xml": ("fixture_org_wizard", "ir.ui.view", "sc.organization.template.wizard"),
+                "wizard/rfq.xml": ("fixture_rfq_wizard", "ir.ui.view", "material.plan.to.rfq.wizard"),
+                "wizard/rfq_action.xml": ("fixture_rfq_action", "ir.actions.act_window", "material.plan.to.rfq.wizard"),
                 "native/inherited.xml": ("fixture_inherited", "ir.ui.view", "purchase.order"),
             }
             def write_manifest(names):
@@ -50,7 +52,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     '</record></odoo>'
                 )
 
-            first = list(files)[:2]
+            first = list(files)[:-1]
             for path in files:
                 write_xml(path, "before")
             write_manifest(first)
@@ -58,13 +60,16 @@ class ContractMechanismImpactTests(unittest.TestCase):
             git("commit", "-qm", "baseline")
             base = git("rev-parse", "HEAD")
 
-            for changed, manifest_data, expected in (
-                ([first[0]], first, {"fixture_purchase"}),
-                ([first[1]], first, {"fixture_org_wizard"}),
-                (first, first, {"fixture_purchase", "fixture_org_wizard"}),
-                ([], list(files), {"fixture_inherited"}),
-                ([], list(reversed(first)), {"fixture_purchase", "fixture_org_wizard"}),
-                ([], first[:1], {"fixture_org_wizard"}),
+            for changed, manifest_data, expected, expanded in (
+                ([first[0]], first, {"fixture_purchase"}, False),
+                ([first[1]], first, {"fixture_org_wizard"}, False),
+                (first[:2], first, {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([first[2]], first, {"fixture_rfq_wizard"}, False),
+                ([first[3]], first, {"fixture_rfq_action"}, False),
+                ([first[0], first[2]], first, {"fixture_purchase", "fixture_rfq_wizard"}, False),
+                ([], list(files), {"fixture_inherited"}, False),
+                ([], [first[1], first[0], *first[2:]], {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([], [first[0], *first[2:]], {"fixture_org_wizard"}, True),
             ):
                 with self.subTest(changed=changed, manifest_data=manifest_data):
                     for path in files:
@@ -79,7 +84,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     self.assertEqual(configuration["target"], impact.CONFIG_TARGET)
                     widget = configuration["native_widget_impact"]
                     self.assertEqual({row[0].split(".")[-1] for row in widget["records"]}, expected)
-                    self.assertEqual(bool(widget.get("expand")), manifest_data == first[:1])
+                    self.assertEqual(bool(widget.get("expand")), expanded)
 
             (root / module / first[1]).write_text("<invalid")
             paths = [f"{module}/{first[0]}", f"{module}/{first[1]}"]
@@ -98,12 +103,13 @@ class ContractMechanismImpactTests(unittest.TestCase):
         entry = next(node for node in mixin.body if isinstance(node, ast.FunctionDef)
                      and node.name == "assert_incremental_native_widget_support")
         scope = {"perf_counter": lambda: 0, "json": json, "CONFIGURATION_MODULE": impact.CONFIG_MODULE,
+                 "CONFIGURATION_AUXILIARY_CONSUMERS": {},
                  "print": Mock()}
         exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
         purchase = "fixture.purchase"
         home = "fixture.home"
         unknown = "fixture.missing"
-        action = SimpleNamespace(_name="ir.actions.act_window")
+        action = SimpleNamespace(_name="ir.actions.act_window", res_model="purchase.order")
         menus = {
             purchase: SimpleNamespace(_name="ir.ui.menu", action=action, exists=lambda: True),
             home: SimpleNamespace(_name="ir.ui.menu", action=False, exists=lambda: True),
@@ -114,21 +120,52 @@ class ContractMechanismImpactTests(unittest.TestCase):
         policy.__len__.return_value = 1
         policy.to_runtime_dict.return_value = {}
         env.__getitem__.return_value.search.return_value = policy
+        wizard_model = "material.plan.to.rfq.wizard"
+        wizard_view = "smart_construction_core.view_material_plan_to_rfq_wizard"
+        wizard_action = "smart_construction_core.action_material_plan_to_rfq_wizard"
+        rfq = SimpleNamespace(_name="ir.actions.act_window", id=98, res_model=wizard_model,
+                              exists=lambda: True, get_external_id=lambda: {98: wizard_action})
+        menus[wizard_action] = rfq
+        menus[wizard_view] = SimpleNamespace(_name="ir.ui.view", model=wizard_model, exists=lambda: True)
+        env.registry.models = {}
+        env.__contains__.side_effect = lambda model: model == wizard_model
+        env[wizard_model]._transient = True
+        action_model = Mock()
+        action_model.search.return_value = [rfq]
+        env.__getitem__.side_effect = lambda model: (
+            action_model if model == "ir.actions.act_window" else env.__getitem__.return_value
+        )
         service = Mock()
         service._widget_release_targets.return_value = [{"menu_xmlid": purchase}, {"menu_xmlid": home}]
         service._source_target_issues.return_value = []
         renderer = "odoo.addons.smart_core.delivery.edition_release_snapshot_service"
         with patch.dict(sys.modules, {renderer: SimpleNamespace(EditionReleaseSnapshotService=lambda env: service)}):
-            for inputs, expected in (([purchase], ("incremental", 1)),
-                                     ([unknown], ("expanded", 2)),
-                                     ([purchase, unknown], ("expanded", 2)),
-                                     ([purchase, home], ("incremental", 1)),
-                                     ([home], ("no_formal_consumer", 0))):
-                with self.subTest(inputs=inputs):
+            for inputs, records, expected, standalone in (
+                ([purchase], [], ("incremental", 1), []),
+                ([unknown], [], ("expanded", 2), []),
+                ([purchase, unknown], [], ("expanded", 2), []),
+                ([purchase, home], [], ("incremental", 1), []),
+                ([home], [], ("no_formal_consumer", 0), []),
+                ([], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+                ([], [[wizard_action, "ir.actions.act_window"]], ("expanded", 3), [wizard_action]),
+                ([purchase], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+            ):
+                with self.subTest(inputs=inputs, records=records):
                     probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
                                             assertTrue=self.assertTrue, assertFalse=self.assertFalse)
-                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs}})
+                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs, "records": records}})
                     self.assertEqual((result["mode"], result["entries"]), expected)
+                    self.assertEqual(result["standalone_actions"], standalone)
+            action_model.search.return_value = []
+            with self.assertRaisesRegex(AssertionError, "unresolved_wizard_action"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_view, "ir.ui.view"]],
+                }})
+            menus.pop(wizard_action)
+            with self.assertRaisesRegex(AssertionError, f"{wizard_action}.*unresolved_installed_record"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_action, "ir.actions.act_window"]],
+                }})
 
     def test_new_or_changed_formal_entry_selects_its_menu_identity(self):
         from xml.sax.saxutils import quoteattr
