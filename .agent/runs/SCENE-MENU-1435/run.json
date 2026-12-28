@@ -52,7 +52,7 @@
     "kind": "runtime",
     "authority": "local.test"
   },
-  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
+  "baseline_sha": "b7ecc645266ebcbcb3f13818f57c7905db2b6280",
   "checks": {
     "scene": {
       "target": "verify.scene.shell_compiler.unit",
