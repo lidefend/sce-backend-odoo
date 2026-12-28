@@ -31,7 +31,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         owner.contract_submitter = TestApprovalContractClosure._create_user(
             owner,
             "synthetic_approval_contract_submitter",
-            owner.env.ref("smart_construction_core.group_sc_cap_contract_user"),
+            owner.env.ref("smart_construction_core.group_sc_cap_general_contract_user"),
         )
         owner.payment_submitter = TestApprovalContractClosure._create_user(
             owner,

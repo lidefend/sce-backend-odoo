@@ -1824,7 +1824,12 @@ class TestScenarioDirectInitialization(
 
         from .test_user_feedback_business_views import assert_supplier_business_fields
 
+        from .contract_duties import assert_contract_duties
         from .contract_settlement_authority import assert_contract_settlement_authority
+
+        with self.env.cr.savepoint() as duties_fixture:
+            assert_contract_duties(self)
+            duties_fixture.rollback()
 
         with self.env.cr.savepoint() as authority_fixture:
             assert_contract_settlement_authority(self)

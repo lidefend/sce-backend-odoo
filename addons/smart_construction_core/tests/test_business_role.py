@@ -2523,7 +2523,7 @@ class TestBusinessRole(BusinessTransactionCase):
         )
         config_role = self.Roles.search([('code', '=', 'business_config_admin'), ('company_id', '=', self.company.id)])
         self._assignment(config_role, user).action_activate()
-        manager = 'smart_construction_core.group_sc_cap_contract_manager'
+        manager = 'smart_construction_core.group_sc_cap_general_contract_manager'
         role = self.Roles.create({'name': 'Direct contract manager', 'code': 'company_contract_direct'})
         joint_role = self.Roles.create({'name': 'Joint contract manager', 'code': 'company_contract_joint'})
         for managed_role, strategy in ((role, 'direct'), (joint_role, 'joint')):

@@ -86,7 +86,7 @@ def _editable_capabilities(env, snapshot):
     for key in tuple(selected):
         group = env.ref(key).sudo()
         code = group.sc_business_capability_code or ''
-        if code.startswith(('contract.', 'settlement.')) and group.id not in direct:
+        if code.startswith(('contract.', 'settlement.', 'general_contract.', 'contract_change.')) and group.id not in direct:
             selected.remove(key)
     return selected
 
