@@ -1,0 +1,114 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cd0bcd0e8517beea6bf72cdc81cc05826ffb2dde",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PUB-04.yaml",
+    ".agent/runs/PUB-04/run.json",
+    "docs/ops/iterations/pub-04-orm-candidate.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_inputs.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
+    "scripts/verify/test_product_test_template_archive.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Offline targeted runner guards. Runtime verification uses only the existing worktree-scoped local.test profile and disposable attempts."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "PUB-04 安装态候选冻结、安装模板与测试回执复用"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确候选四项集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.changed.odoo.tests.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "make/dev.mk",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/ci/prepare_product_template_identity.py",
+        "scripts/test/odoo_ordered_tests.py",
+        "scripts/ci/orm_result_guard.sh"
+      ]
+    },
+    "file_download_orm": {
+      "target": "verify.smart_core.file_download.orm",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "make/dev.mk",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/ci/prepare_product_template_identity.py",
+        "scripts/test/odoo_ordered_tests.py",
+        "scripts/ci/orm_result_guard.sh",
+        "make/ci.mk",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/tests/test_file_download_authorization.py"
+      ]
+    },
+    "descriptor_orm": {
+      "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+        "addons/smart_construction_core/tests/business_case.py",
+        "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+        "scripts/dev/local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Draft #1409 R1. Verify exact head after #1408, refresh evidence and wait for independent review without merge or deployment.",
+  "id": "PUB-04",
+  "branch": "feature/pub-04-orm-candidate",
+  "status": "active",
+  "goal": ".agent/goals/PUB-04.yaml",
+  "record": ".agent/goals/PUB-04.yaml",
+  "validation_trace": "Test registered company record access in TestP0ContractDescriptorConformanceEvidence.test_scene_record_open_derives_form_view_from_record_identity via verify.p0_contract_producer.p0a.descriptor_conformance (p0_contract_descriptor_conformance_evidence) and verify template reuse after test-only drift. Formal preflight and drift -> test_formal_candidate_requires_clean_exact_head, test_candidate_snapshot_and_drift_before_execution, test_install_reads_bind_helpers_and_defer_only_unopened_code, test_receipt_reuse_requires_exact_selection_source_and_log_bytes -> verify.changed.odoo.tests.unit. Cold preparation and warm execution drift -> TestFileDownloadAuthorization via verify.smart_core.file_download.orm. Existing inputs and run receipts belong to local.test. Reuse requires frozen sources and valid evidence. R1-01 dependency changes -> test_imported_fixture_and_nested_oca_dependencies. R1-02 log order, seed and methods -> test_receipt_reuse_requires_exact_selection_source_and_log_bytes. R1-03 iteration/release isolation -> test_runtime_distinguishes_product_fact_modes. All via verify.changed.odoo.tests.unit plus forward/reverse verify.smart_core.file_download.orm. Retain product fact selector via ci.local.iteration."
+}

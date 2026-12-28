@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PUB-04",
+    "title": "PUB-04 安装态候选冻结、安装模板与测试回执复用",
+    "status": "active",
+    "formal_product_layer": "P4 delivery validation",
+    "layer_target": "既有隔离 Odoo 测试执行器",
+    "module": [
+      "scripts"
+    ],
+    "standard_vs_user_specific": "标准产品验证",
+    "objective": "PUB-04 安装态候选冻结、安装模板与测试回执复用",
+    "why_here": "在受管执行入口核对实际安装、测试和环境输入，防止候选漂移和不安全复用。",
+    "why_not_elsewhere": [
+      "不改变产品和 Odoo 的实际业务加载逻辑。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/PUB-04.yaml",
+        ".agent/runs/PUB-04/run.json",
+        "docs/ops/iterations/pub-04-orm-candidate.md",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py"
+      ],
+      "product_behavior": "仅影响测试准备和回执判定。"
+    },
+    "acceptance": [
+      "verify.changed.odoo.tests.unit",
+      "verify.smart_core.file_download.orm",
+      "verify.p0_contract_producer.p0a.descriptor_conformance"
+    ],
+    "exclusions": [
+      "业务改动、部署、跨工作树共享数据库或替代远端门禁"
+    ],
+    "rollback": "回退 PUB-04，按安装指纹重新准备模板。",
+    "run": ".agent/runs/PUB-04/run.json"
+  }
+}

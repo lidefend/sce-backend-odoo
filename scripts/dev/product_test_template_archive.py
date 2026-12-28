@@ -102,16 +102,19 @@ def odoo_runtime_fingerprint(image_id):
     })
 
 
+INSTALL_FILES = {
+    "Dockerfile", "docker-compose.yml", "docker-compose.test-isolation.yml",
+    "requirements-odoo.txt", "config/requirements-test.txt",
+    "scripts/dev/local_test_runner.py", "scripts/dev/product_test_template_archive.py",
+    "scripts/dev/local_test_inputs.py", "VERSION",
+}
+
+
 def installation_source_fingerprint(root, paths):
     """Include mounted add-ons and tools that define the synthetic install."""
-    inputs = {
-        "Dockerfile", "docker-compose.yml", "docker-compose.test-isolation.yml",
-        "requirements-odoo.txt", "config/requirements-test.txt",
-        "scripts/dev/local_test_runner.py", "scripts/dev/product_test_template_archive.py",
-    }
     entries = {}
     for name in paths:
-        if name not in inputs and not name.startswith(("addons/", "demo_addons/", "addons_external/")):
+        if name not in INSTALL_FILES and not name.startswith(("addons/", "demo_addons/", "addons_external/")):
             continue
         path = root / name
         if path.is_symlink():

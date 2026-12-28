@@ -13,7 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.dev import changed_odoo_tests
+from scripts.dev import changed_odoo_tests, local_test_runner as local
 from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
 from scripts.ops.agent_run_context import resolve_run
 from scripts.verify.frontend_dev_incremental import TEST_AUXILIARY_PREFIXES, iteration_scope
@@ -69,6 +69,8 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
         capture_output=True,
         check=True,
     ).stdout.strip()
+    if local.formal_candidate() and local.candidate_head(os.environ) != current_head:
+        raise ValueError("formal candidate changed before selection")
     total = 0
     reused = 0
     executed = 0
@@ -152,6 +154,37 @@ def receipt_count(root: Path, relative: str) -> int:
     return count
 
 
+def current_runtime(root: Path, module: str) -> dict:
+    """Compare with today's governed worktree, not just the previous run's flags."""
+    profile = Path(os.environ.get("LOCAL_TEST_ENV_FILE") or local.PROFILE)
+    _, identity, profile_sha, env, _, config = local.managed_runtime(profile)
+    if identity != local.test_identity(root):
+        raise ValueError("different local.test worktree")
+    return {
+        "schema": "local-test-execution/v1", "purpose": "test", "profile": identity,
+        "profile_sha256": profile_sha, "image_id": local.image_identity(config, env),
+        "scope_sha256": local.test_scope_receipt_values()[2], "template_module": module,
+        "order": os.environ.get("LOCAL_TEST_ORDER") or "forward", "seed": 20261026,
+        "product_fact_release_mode": local.product_fact_release_mode(),
+        "extension_matrix": os.environ.get("SC_EXTENSION_LIFECYCLE_MATRIX", "0"),
+    }
+
+
+def logged_execution_matches(text: str, receipt: dict) -> bool:
+    # outcome() normalizes the case set. Keep the original method sequence as
+    # a separate witness, including across multiple selected classes.
+    markers = {
+        "LOCAL_TEST_ORDER=": f"LOCAL_TEST_ORDER={receipt['order']} seed={receipt['seed']}",
+        "LOCAL_TEST_RELEASE_MODE=": "LOCAL_TEST_RELEASE_MODE=" + receipt["product_fact_release_mode"],
+        "LOCAL_TEST_PACKAGES=": "LOCAL_TEST_PACKAGES=" + receipt["packages_sha256"],
+    }
+    lines = text.splitlines()
+    return (
+        local.execution_order(text, receipt["attempt_database"]) == receipt["execution_order"]
+        and all([line for line in lines if line.startswith(key)] == [value] for key, value in markers.items())
+    )
+
+
 def reusable_receipt(
     root: Path,
     module: str,
@@ -161,6 +194,9 @@ def reusable_receipt(
     test_surface_fingerprint: str,
 ) -> str:
     """Return an unchanged passed local.test receipt for this exact selection."""
+    if os.environ.get("LOCAL_TEST_UPGRADE_SCENARIO"):
+        return ""
+    runtime = None
     for path in sorted(
         (root / ".runtime/test-baseline").glob("*/receipt.json"),
         key=lambda item: item.stat().st_mtime,
@@ -168,7 +204,13 @@ def reusable_receipt(
     ):
         try:
             receipt = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(receipt, dict) or path.is_symlink() or path.parent.is_symlink():
+                continue
             receipt_head = receipt.get("head")
+            if local.formal_candidate() and (
+                receipt_head != head or receipt.get("formal_candidate") is not True or receipt.get("dirty") != ""
+            ):
+                continue
             if not (
                 receipt.get("status") == "passed"
                 and receipt.get("test_surface_fingerprint") == test_surface_fingerprint
@@ -178,7 +220,14 @@ def reusable_receipt(
                 and receipt.get("image_unchanged") is True
                 and receipt.get("module") == module
                 and receipt.get("tags") == ",".join(tags)
-                and isinstance(receipt.get("count"), int)
+                and receipt.get("frozen_inputs") is True
+                and receipt.get("head_unchanged") is True
+                and receipt.get("fresh_database") is True
+                and receipt.get("transient_application_state") is True
+                and receipt.get("cleanup") in ("absent", "removed_exact_carrier")
+                and receipt.get("process_status") == receipt.get("guard_status") == 0
+                and receipt.get("upgrade_rehearsal") == []
+                and type(receipt.get("count")) is int
                 and receipt.get("count") > 0
                 and isinstance(receipt_head, str)
                 and re.fullmatch(r"[0-9a-f]{40}", receipt_head)
@@ -192,13 +241,30 @@ def reusable_receipt(
                 )
                 if ancestor.returncode:
                     continue
-            log = root / str(receipt["log"])
-            if (
-                not log.is_file()
-                or hashlib.sha256(log.read_bytes()).hexdigest()
-                != receipt.get("log_sha256")
-            ):
+            log = path.parent / "odoo.log"
+            if receipt.get("log") != log.relative_to(root).as_posix() or log.is_symlink():
                 continue
+            if not log.is_file():
+                continue
+            contents = log.read_bytes()
+            if hashlib.sha256(contents).hexdigest() != receipt.get("log_sha256"):
+                continue
+            text = contents.decode()
+            cases = local.outcome(text, module, receipt["attempt_database"])
+            executed = {f"/{module}:" + case.partition(":")[2].partition(".")[0]
+                        for case in cases if case.startswith(module + ".tests.")}
+            if (executed != set(tags) or cases != receipt.get("cases") or len(cases) != receipt["count"]
+                    or not re.fullmatch("[a-f0-9]{64}", receipt["packages_sha256"])
+                    or not logged_execution_matches(text, receipt)):
+                continue
+            if runtime is None:
+                runtime = current_runtime(root, module)
+            if local.formal_candidate() and local.candidate_head(os.environ) != head:
+                return ""
+            if any(receipt.get(k) != value for k, value in runtime.items()):
+                continue
+        except subprocess.SubprocessError:
+            return ""
         except (OSError, ValueError, TypeError, KeyError):
             continue
         return path.relative_to(root).as_posix()
