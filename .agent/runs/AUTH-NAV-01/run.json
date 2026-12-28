@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3f1fbda57779f59d03eb25921e27972c1c4fd754",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/AUTH-NAV-01.yaml",
+    ".agent/runs/AUTH-NAV-01/run.json",
+    "docs/ops/iterations/auth-nav-01-role-entry-coverage.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "只读原件、受管主线源码与离线 Make 校验。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.capability.identity_boundary.unit verify.navigation.publication_consumers.unit",
+      "reason": "核对身份边界、原生导航以及发布消费。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "如提交独立 PR，由精确 HEAD 的集成门禁验证。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "scripts/verify/test_capability_identity_boundary.py",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml"
+      ]
+    },
+    "identity": {
+      "target": "verify.capability.identity_boundary.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_capability_identity_boundary.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "首批隔离核对 contract.operate 的两个正式主路由，验证日常合同和继承结算组不自动扩权，保留 #1408 正例，覆盖跨企业、显式禁用及同会话撤权。",
+  "id": "AUTH-NAV-01",
+  "branch": "audit/nav-01-role-entry-coverage",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01.yaml",
+  "record": ".agent/goals/AUTH-NAV-01.yaml",
+  "validation_trace": "业务能力与菜单别名分离 → CapabilityIdentityBoundaryTest.test_menu_row_remains_entry_alias_identity → verify.capability.identity_boundary.unit。场景和菜单发布消费 → verify.navigation.publication_consumers.unit 原有导航与场景回归。",
+  "execution_evidence": {
+    "baseline": "3f1fbda57779f59d03eb25921e27972c1c4fd754",
+    "source": "#1410 两份原始 CSV 校验通过。6,380 对联合键完整，237 对与主线场景声明相符。",
+    "report": "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
+    "offline": "verify.capability.identity_boundary.unit + verify.navigation.publication_consumers.unit 259 passed",
+    "runtime": "not_run"
+  }
+}
