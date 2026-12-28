@@ -94,7 +94,9 @@
       "public_guard": "旧审计提交中的 GitHub Actions 产物编号触发全历史手机号模式。替代分支保留证据和工作流链接。"
     },
     "browser_found": "签证导航和初始 V2 契约已交付。详情版本化读取在合同变更列表字段触发关联模型 ACL。原生字段声明复用已有读取组。",
-    "r1_baseline": "原候选以普通账号复现仅质量、安全、项目计划场景均产生两条签证正式路由，且能够直接读取两类签证样本。"
+    "r1_baseline": "原候选以普通账号复现仅质量、安全、项目计划场景均产生两条签证正式路由，且能够直接读取两类签证样本。",
+    "r1_delivery": "场景快照的精确入口用于生成投影及现有导航拒绝清单。普通导航发现无法绕过快照裁决。结算一并对照，同一公司内仅合同登记场景曾错误获得两条收支结算入口。",
+    "r1_repeatable_check": "verify.role_surface.landing.contract.unit / test_role_entry_projection_respects_frozen_handling_sources"
   },
   "layer_boundary": {
     "layer": "P1",

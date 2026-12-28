@@ -903,9 +903,17 @@ def smart_core_identity_profile(env):
         return _role_catalog_contract.load_database_role_contract(env)
 
     role_catalog_maps, _receipt = _contract_role_catalog_maps(env, load_contract=load_contract)
+    role_surfaces = _contract_role_surface_overrides(env, load_contract=load_contract)
+    principal_menus, denied_menus = _role_surface_contract.principal_duty_menu_xmlids(env)
+    if denied_menus:
+        for surface in role_surfaces.values():
+            surface["denied_menu_xmlids"] = list(dict.fromkeys([
+                *(surface.get("denied_menu_xmlids") or ()),
+                *denied_menus,
+            ]))
     return {
-        "role_surface_map": _contract_role_surface_overrides(env, load_contract=load_contract),
-        "principal_primary_menu_xmlids": _role_surface_contract.principal_primary_menu_xmlids(env),
+        "role_surface_map": role_surfaces,
+        "principal_primary_menu_xmlids": principal_menus,
         "role_groups_explicit": role_catalog_maps.get("role_groups_explicit") or ROLE_GROUPS_EXPLICIT,
         "role_groups_capability_fallback": role_catalog_maps.get("role_groups_capability_fallback")
         or ROLE_GROUPS_CAPABILITY_FALLBACK,

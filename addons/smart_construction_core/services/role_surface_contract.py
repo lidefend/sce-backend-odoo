@@ -139,18 +139,16 @@ def variation_handling_scope_domain(env, facts):
     return [("variation_scope", "in", sorted(categories))]
 
 
-def principal_primary_menu_xmlids(env):
-    """Project precise primary entries for independent duties in the approved scope."""
+def principal_duty_menu_xmlids(env):
+    """Return allowed duties and prevent scene carrier groups from rediscovering them."""
     from .scenario_surface_projection import load_published_runtime_surface
 
     user = env.user
     company_id = env.company.id
-    grants = [
-        facts for companies, strategies, facts in user._sc_business_role_grants()
-        if company_id in companies and strategies and (facts or {}).get("capability_group_xmlids")
-    ]
+    grants = list(user._sc_business_role_grants())
     if not grants:
-        return []
+        return [], []
+    has_scene_grant = any(_handling_entry_scene_keys(facts) is not None for _, _, facts in grants)
 
     variation_model = "sc.site.variation"
     settlement_model = "sc.settlement.order"
@@ -158,8 +156,10 @@ def principal_primary_menu_xmlids(env):
     native_variation_acls = user._sc_role_scope_native_acls(variation_model)
     effective_groups = set(user.groups_id.ids)
     qualified_grants = []
-    for facts in grants:
-        selected_xmlids = facts["capability_group_xmlids"]
+    for companies, strategies, facts in grants:
+        if company_id not in companies or not strategies:
+            continue
+        selected_xmlids = facts.get("capability_group_xmlids", ())
         selected = user._sc_resolved_group_ids(selected_xmlids) & effective_groups
         pending = [
             group_id for acl_id, model, group_id, readable, *_ in facts.get("acl", ())
@@ -180,8 +180,8 @@ def principal_primary_menu_xmlids(env):
                 variation_groups & effective_groups,
                 settlement_allowed,
             ))
-    if not qualified_grants:
-        return []
+    if not qualified_grants and not has_scene_grant:
+        return [], []
 
     models_by_scene = {
         "project.delivery_record": variation_model,
@@ -190,6 +190,7 @@ def principal_primary_menu_xmlids(env):
     }
     surface = load_published_runtime_surface(env) or {}
     entries = []
+    denied = []
     for scene in surface.get("scenarios", ()):
         model = models_by_scene.get(scene.get("key"))
         if not model or not scene.get("active"):
@@ -212,4 +213,6 @@ def principal_primary_menu_xmlids(env):
                 for scene_keys, variation, settlement in qualified_grants
             ):
                 entries.append(xmlid)
-    return list(dict.fromkeys(entries))
+            elif has_scene_grant:
+                denied.append(xmlid)
+    return list(dict.fromkeys(entries)), list(dict.fromkeys(denied))

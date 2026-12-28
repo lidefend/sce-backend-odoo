@@ -467,7 +467,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             for label, source, expected in cases:
                 with self.subTest(label=label):
                     grants[:] = source
-                    self.assertEqual(module.principal_primary_menu_xmlids(env), expected)
+                    allowed, denied = module.principal_duty_menu_xmlids(env)
+                    self.assertEqual(allowed, expected)
+                    scene_grant = any(module._handling_entry_scene_keys(facts) is not None for _, _, facts in source)
+                    self.assertEqual(set(denied), set(menus) - set(expected) if scene_grant else set())
         self.assertEqual(module.variation_handling_scope_domain(env, quality), [("variation_scope", "in", [])])
         self.assertEqual(module.variation_handling_scope_domain(env, scene_role("project.delivery_record", general)),
                          [("variation_scope", "in", ["general"])])
