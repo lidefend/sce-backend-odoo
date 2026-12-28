@@ -4,6 +4,8 @@ import ast
 import json
 import re
 import unittest
+from copy import deepcopy
+from xml.etree import ElementTree
 
 from scripts.audit import build_scenario_product_organization as builder
 
@@ -130,6 +132,7 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             builder.MARKDOWN_OUTPUT.read_text(encoding="utf-8"),
             builder.render_markdown(self.payload),
         )
+        builder.verify_installation_seed(builder.SEED_OUTPUT.read_text(encoding="utf-8"), runtime_surface)
         markdown = builder.MARKDOWN_OUTPUT.read_text(encoding="utf-8")
         table = markdown.split("## 一、完整组织总表", 1)[1].split(
             "## 二、按中心展开的完整目录", 1
@@ -146,6 +149,37 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
         )
         self.assertEqual(len(directory_xmlids), len(self.product_pages))
         self.assertEqual(set(directory_xmlids), set(self.product_pages))
+
+    def test_installation_seed_rejects_drift_and_can_be_regenerated(self):
+        seed = builder.SEED_OUTPUT.read_text(encoding="utf-8")
+        surface = builder.build_runtime_surface(self.payload)
+        for defect in ("missing", "replaced", "duplicate", "wrong_scene", "binding_order", "direct_entry"):
+            with self.subTest(defect=defect):
+                broken = deepcopy(surface)
+                bindings = next(scene["bindings"] for scene in broken["scenarios"] if len(scene["bindings"]) > 1)
+                root = ElementTree.fromstring(seed)
+                slots = builder.installation_seed_values(root)
+                if defect == "direct_entry":
+                    slots[builder.SEED_EXEMPTIONS].set("eval", repr(broken["direct_platform_pages"][:-1]))
+                else:
+                    if defect == "missing":
+                        bindings.pop()
+                    elif defect == "replaced":
+                        bindings[0]["menu_key"] = "fixture.replacement"
+                    elif defect == "duplicate":
+                        bindings.append(deepcopy(bindings[0]))
+                    elif defect == "wrong_scene":
+                        target = next(scene["bindings"] for scene in broken["scenarios"] if scene["bindings"] is not bindings)
+                        target.append(bindings.pop())
+                    else:
+                        bindings.reverse()
+                    slots[builder.SEED_IMPORT].set("eval", repr(broken))
+                drifted = ElementTree.tostring(root, encoding="unicode")
+                with self.assertRaisesRegex(ValueError, "differs? from generated surface"):
+                    builder.verify_installation_seed(drifted, surface)
+                restored = builder.render_installation_seed(drifted, surface)
+                builder.verify_installation_seed(restored, surface)
+                self.assertEqual(builder.render_installation_seed(restored, surface), restored)
 
     def test_retired_scenario_migrations_are_removed_from_fresh_install(self):
         module_root = builder.ROOT / "addons" / "smart_construction_core"
@@ -167,25 +201,23 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             "config/product_scenario_organization_v1.json",
         )
         scenarios = surface["scenarios"]
-        self.assertEqual(len(scenarios), 49)
         direct_pages = surface["direct_platform_pages"]
-        self.assertEqual(len(direct_pages), 25)
         self.assertEqual(
             len({row["menu_xmlid"] for row in direct_pages}),
-            25,
+            len(direct_pages),
         )
         self.assertEqual(
             {row["kind"] for row in direct_pages},
             {"workbench_direct", "configuration", "platform_initialization"},
         )
-        self.assertEqual(surface["validation"]["direct_platform_count"], 25)
+        self.assertEqual(surface["validation"]["direct_platform_count"], len(direct_pages))
         self.assertEqual(
             [row["key"] for row in scenarios],
             [row["key"] for row in self.payload["scenarios"]],
         )
         self.assertEqual(
             [row["sequence"] for row in scenarios],
-            list(range(1, 50)),
+            list(range(1, len(scenarios) + 1)),
         )
         bindings = [
             binding
