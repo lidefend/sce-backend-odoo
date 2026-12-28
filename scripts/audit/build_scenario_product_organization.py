@@ -2284,15 +2284,30 @@ def render_markdown(payload):
 
 def installation_seed_values(root):
     """Locate the actual Odoo loader arguments in installation order."""
-    functions = [
-        node for node in root.findall("./data/function")
-        if node.get("model") == "sc.product.scenario"
-    ]
-    names = [node.get("name") for node in functions]
+    containers = {"odoo", "data", "openerp"}
     required = (SEED_EXEMPTIONS, SEED_IMPORT, SEED_VALIDATE)
-    if any(names.count(name) != 1 for name in required) or [
-        name for name in names if name in required
-    ] != list(required):
+
+    def calls(container, noupdate=False):
+        value = container.get("noupdate", "").strip().lower()
+        if value:
+            noupdate = value not in {"0", "false", "off"}
+        for node in container:
+            if node.tag in containers:
+                yield from calls(node, noupdate)
+            elif (
+                node.tag == "function"
+                and node.get("model") == "sc.product.scenario"
+                and node.get("name") in required
+            ):
+                if noupdate:
+                    raise ValueError(f"installation seed call skipped on upgrade: {node.get('name')}")
+                yield node
+
+    if root.tag not in containers:
+        raise ValueError("invalid installation seed root")
+    functions = list(calls(root))
+    names = [node.get("name") for node in functions]
+    if names != list(required):
         raise ValueError("installation seed calls must be unique and ordered")
     slots = {}
     for name in (SEED_EXEMPTIONS, SEED_IMPORT):
@@ -2303,7 +2318,20 @@ def installation_seed_values(root):
     return slots
 
 
+def validate_seed_manifest():
+    manifest = ast.literal_eval((MODULE / "__manifest__.py").read_text(encoding="utf-8"))
+    registrations = [
+        section
+        for section in ("data", "demo", "init_xml", "update_xml", "demo_xml")
+        for filename in manifest.get(section, ())
+        if (MODULE / filename).resolve() == SEED_OUTPUT.resolve()
+    ]
+    if registrations != ["data"]:
+        raise ValueError("installation seed must be registered exactly once in manifest data")
+
+
 def verify_installation_seed(seed, surface):
+    validate_seed_manifest()
     slots = installation_seed_values(ElementTree.fromstring(seed))
     if ast.literal_eval(slots[SEED_IMPORT].get("eval")) != surface:
         raise ValueError("installation scenario surface differs from generated surface")
@@ -2312,6 +2340,7 @@ def verify_installation_seed(seed, surface):
 
 
 def render_installation_seed(seed, surface):
+    validate_seed_manifest()
     root = ElementTree.fromstring(seed)
     slots = installation_seed_values(root)
     expected = {SEED_EXEMPTIONS: surface["direct_platform_pages"], SEED_IMPORT: surface}

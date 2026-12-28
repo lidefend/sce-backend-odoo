@@ -49,7 +49,7 @@ Generated from repository source files. This report is informational during the 
 | 2485 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2414 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
-| 2358 | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2387 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
@@ -359,7 +359,7 @@ Generated from repository source files. This report is informational during the 
 | 2485 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2414 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
-| 2358 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2387 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |

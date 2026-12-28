@@ -5,6 +5,9 @@ import json
 import re
 import unittest
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from scripts.audit import build_scenario_product_organization as builder
@@ -180,6 +183,61 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
                 restored = builder.render_installation_seed(drifted, surface)
                 builder.verify_installation_seed(restored, surface)
                 self.assertEqual(builder.render_installation_seed(restored, surface), restored)
+
+    def test_installation_seed_rejects_skipped_and_duplicate_loader_calls(self):
+        seed = builder.SEED_OUTPUT.read_text(encoding="utf-8")
+        surface = builder.build_runtime_surface(self.payload)
+        for defect, error in (
+            ("data_noupdate", "skipped on upgrade"),
+            ("root_noupdate", "skipped on upgrade"),
+            ("duplicate_at_root", "unique and ordered"),
+        ):
+            with self.subTest(defect=defect):
+                root = ElementTree.fromstring(seed)
+                data = root.find("data")
+                if defect == "data_noupdate":
+                    data.set("noupdate", "1")
+                elif defect == "root_noupdate":
+                    root.set("noupdate", "true")
+                    data.attrib.pop("noupdate", None)
+                else:
+                    root.append(deepcopy(data.find(f"./function[@name='{builder.SEED_IMPORT}']")))
+                with self.assertRaisesRegex(ValueError, error):
+                    builder.verify_installation_seed(ElementTree.tostring(root, encoding="unicode"), surface)
+
+    def test_installation_seed_accepts_root_calls_and_explicit_noupdate_override(self):
+        root = ElementTree.fromstring(builder.SEED_OUTPUT.read_text(encoding="utf-8"))
+        surface = builder.build_runtime_surface(self.payload)
+        data = root.find("data")
+        root.set("noupdate", "1")
+        data.set("noupdate", "off")
+        builder.verify_installation_seed(ElementTree.tostring(root, encoding="unicode"), surface)
+        root.set("noupdate", "0")
+        for node in list(data):
+            data.remove(node)
+            root.append(node)
+        builder.verify_installation_seed(ElementTree.tostring(root, encoding="unicode"), surface)
+
+    def test_installation_seed_requires_single_manifest_data_registration(self):
+        manifest_path = builder.MODULE / "__manifest__.py"
+        seed_path = builder.SEED_OUTPUT.relative_to(builder.MODULE)
+        seed = builder.SEED_OUTPUT.read_text(encoding="utf-8")
+        manifest = ast.literal_eval(manifest_path.read_text(encoding="utf-8"))
+        surface = builder.build_runtime_surface(self.payload)
+        for defect in ("missing", "duplicated", "demo_only", "data_and_demo"):
+            with self.subTest(defect=defect), TemporaryDirectory() as directory:
+                module = Path(directory)
+                broken = deepcopy(manifest)
+                if defect in {"missing", "demo_only"}:
+                    broken["data"].remove(seed_path.as_posix())
+                if defect == "duplicated":
+                    broken["data"].append("./" + seed_path.as_posix())
+                if defect in {"demo_only", "data_and_demo"}:
+                    broken.setdefault("demo", []).append(seed_path.as_posix())
+                (module / manifest_path.name).write_text(repr(broken), encoding="utf-8")
+                with patch.object(builder, "MODULE", module), patch.object(builder, "SEED_OUTPUT", module / seed_path):
+                    with self.assertRaisesRegex(ValueError, "registered exactly once in manifest data"):
+                        builder.verify_installation_seed(seed, surface)
 
     def test_retired_scenario_migrations_are_removed_from_fresh_install(self):
         module_root = builder.ROOT / "addons" / "smart_construction_core"
