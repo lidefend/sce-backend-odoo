@@ -74,7 +74,7 @@ CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
 
 
 def _editable_capabilities(env, snapshot):
-    """Keep explicit contract and settlement choices separate from read dependencies."""
+    """Keep explicitly chosen duties separate from implied read dependencies."""
     selected = set(snapshot.get('capability_group_xmlids') or ())
     if snapshot.get('source_kind') != PRODUCT_DEFAULT_SOURCE or not snapshot.get('group_xmlids'):
         return selected
@@ -86,7 +86,10 @@ def _editable_capabilities(env, snapshot):
     for key in tuple(selected):
         group = env.ref(key).sudo()
         code = group.sc_business_capability_code or ''
-        if code.startswith(('contract.', 'settlement.', 'general_contract.', 'contract_change.')) and group.id not in direct:
+        if group.id not in direct and code.startswith((
+            'contract.', 'settlement.', 'general_contract.', 'contract_change.',
+            'site_variation.', 'subcontract_variation.',
+        )):
             selected.remove(key)
     return selected
 

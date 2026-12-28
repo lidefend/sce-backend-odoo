@@ -245,6 +245,37 @@
             ])]"/>
         </record>
 
+        <record id="group_sc_cap_site_variation_read" model="res.groups">
+            <field name="name">SC 能力 - 工程签证查看</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]"/>
+        </record>
+        <record id="group_sc_cap_site_variation_user" model="res.groups">
+            <field name="name">SC 能力 - 工程签证经办</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_cap_site_variation_read'))]"/>
+        </record>
+        <record id="group_sc_cap_site_variation_manager" model="res.groups">
+            <field name="name">SC 能力 - 工程签证管理</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_cap_site_variation_user'))]"/>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_read" model="res.groups">
+            <field name="name">SC 能力 - 分包签证查看</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]"/>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_user" model="res.groups">
+            <field name="name">SC 能力 - 分包签证经办</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_cap_subcontract_variation_read'))]"/>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_manager" model="res.groups">
+            <field name="name">SC 能力 - 分包签证管理</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(4, ref('smart_construction_core.group_sc_cap_subcontract_variation_user'))]"/>
+        </record>
+
         <!-- =========================
              分包中心
         ========================== -->
@@ -259,6 +290,7 @@
             <field name="name">SC 能力 - 分包中心经办</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_subcontract_variation_user'),
                 ref('smart_construction_core.group_sc_cap_subcontract_read')
             ])]"/>
         </record>
@@ -266,6 +298,7 @@
             <field name="name">SC 能力 - 分包中心审批</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_subcontract_variation_manager'),
                 ref('smart_construction_core.group_sc_cap_subcontract_user')
             ])]"/>
         </record>
@@ -561,6 +594,8 @@
             <field name="name">SC 能力 - 业务全功能能力包</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_site_variation_manager'),
+                ref('smart_construction_core.group_sc_cap_subcontract_variation_manager'),
                 ref('smart_construction_core.group_sc_cap_project_manager'),
                 ref('smart_construction_core.group_sc_cap_general_contract_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_change_manager'),
