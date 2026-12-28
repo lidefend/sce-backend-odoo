@@ -228,6 +228,8 @@ class LocalTestRunnerTest(unittest.TestCase):
                 lifecycle = []
 
                 def command(argv, env):
+                    if argv == ["git", "rev-parse", "HEAD"]:
+                        return SimpleNamespace(stdout=os.environ.get("LOCAL_TEST_EXPECTED_HEAD", "a" * 40))
                     if argv[:3] == ["git", "rev-parse", "--git-common-dir"]:
                         return SimpleNamespace(stdout=root)
                     if argv[:3] == ["docker", "ps", "--filter"]:
