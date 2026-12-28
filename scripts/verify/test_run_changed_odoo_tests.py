@@ -121,14 +121,25 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             self.assertEqual(env["LOCAL_TEST_TEMPLATE_MODULE"], "smart_core")
             self.assertEqual(env["LOCAL_TEST_REUSE_DATABASE"], "1")
 
-    def test_receipt_reuse_requires_exact_selection_source_and_log_bytes(self):
+    @staticmethod
+    def valid_execution():
+        return dict(
+            head_unchanged=True, frozen_inputs=True, fresh_database=True, transient_application_state=True,
+            process_status=0, guard_status=0, cleanup="absent", upgrade_rehearsal=[],
+            cases=["smart_core.tests.test_one:TestOne.test_case"], attempt_database="attempt",
+            packages_sha256="1" * 64, profile_sha256="2" * 64, image_id="test-image",
+        )
+
+    @mock.patch.object(runner, "current_runtime", return_value={"profile_sha256": "2" * 64, "image_id": "test-image"})
+    def test_receipt_reuse_requires_exact_selection_source_and_log_bytes(self, runtime):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             log = root / ".runtime/test-baseline/1/odoo.log"
             log.parent.mkdir(parents=True)
-            log.write_text("ok\n")
+            log.write_text("LOCAL_TEST_PACKAGES=" + "1" * 64 + "\n INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_case ...\n")
             receipt = root / ".runtime/test-baseline/1/receipt.json"
             payload = {
+                **self.valid_execution(),
                 "status": "passed",
                 "head": "a" * 40,
                 "source_fingerprint": "b" * 64,
@@ -154,6 +165,19 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 ),
                 ".runtime/test-baseline/1/receipt.json",
             )
+            for key, changed in (("head_unchanged", False), ("source_unchanged", False),
+                                 ("image_id", "other"), ("profile_sha256", "3" * 64),
+                                 ("frozen_inputs", False), ("count", True), ("count", 2),
+                                 ("packages_sha256", "missing"), ("attempt_database", "other"),
+                                 ("test_surface_unchanged", False), ("tags", "/smart_core:TestTwo"),
+                                 ("cleanup", "failed"), ("guard_status", 1), ("log", "../other")):
+                with self.subTest(key=key, changed=changed):
+                    receipt.write_text(json.dumps({**payload, key: changed}))
+                    self.assertEqual(runner.reusable_receipt(
+                        root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
+                        test_surface_fingerprint="b" * 64,
+                    ), "")
+            receipt.write_text(json.dumps(payload))
             log.write_text("changed\n")
             self.assertEqual(
                 runner.reusable_receipt(
@@ -166,14 +190,16 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 "",
             )
 
-    def test_receipt_can_survive_a_descendant_commit_with_the_same_test_surface(self):
+    @mock.patch.object(runner, "current_runtime", return_value={"profile_sha256": "2" * 64, "image_id": "test-image"})
+    def test_receipt_can_survive_a_descendant_commit_with_the_same_test_surface(self, runtime):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             log = root / ".runtime/test-baseline/1/odoo.log"
             log.parent.mkdir(parents=True)
-            log.write_text("ok\n")
+            log.write_text("LOCAL_TEST_PACKAGES=" + "1" * 64 + "\n INFO attempt odoo.addons.smart_core.tests.test_one: Starting TestOne.test_case ...\n")
             receipt = root / ".runtime/test-baseline/1/receipt.json"
             receipt.write_text(json.dumps({
+                **self.valid_execution(),
                 "status": "passed",
                 "head": "a" * 40,
                 "source_fingerprint": "c" * 64,
