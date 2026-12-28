@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/auth-nav-01d-entry-duties": ".agent/runs/AUTH-NAV-01D-02/run.json",
     "feature/auth-nav-01d-variation-scope": ".agent/runs/AUTH-NAV-01D/run.json",
     "fix/settlement-01-draft-contract": ".agent/runs/SETTLEMENT-01/run.json",
     "audit/BASELINE-EVIDENCE-01-20261123": ".agent/runs/BASELINE-EVIDENCE-01/run.json",

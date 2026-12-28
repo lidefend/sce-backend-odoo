@@ -1,0 +1,81 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ff7932a2ab4640274a83a438ecd2df48da6b7ce5",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/AUTH-NAV-01D-02.yaml",
+    ".agent/runs/AUTH-NAV-01D-02/run.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/variation_change.py",
+    "addons/smart_construction_core/security/action_groups_patch.xml",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/tests/test_variation_change_chain.py",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+    "addons/smart_construction_core/views/support/variation_change_views.xml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing isolated Odoo profile and managed local verification"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "按项目与分包业务职责交付各自正式入口，复用企业角色范围与金额授权，审批使用实际审批实例。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Confirm exact-head build and owned contract validation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/variation_change.py",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/tests/test_variation_change_chain.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+        "addons/smart_construction_core/views/support/variation_change_views.xml"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Align the two published Actions with their business duties and enforce record category, existing project scope, amount access and review origin together. Verify isolated non-sudo operation and denial.",
+  "id": "AUTH-NAV-01D-02",
+  "branch": "feature/auth-nav-01d-entry-duties",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01D-02.yaml",
+  "record": ".agent/goals/AUTH-NAV-01D-02.yaml",
+  "execution_evidence": {
+    "baseline": "Four disposable non-sudo role combinations exercised native model ACLs and formal Action group admission on the existing isolated database.",
+    "entry_gap": "Project operation has create/read/write ACL but misses both Actions. Subcontract operation has neither Action admission nor model ACL. Contract read qualifies for both Action groups but lacks a model ACL.",
+    "amount_gap": "A non-sudo project operator without business amount permission was denied the monetary field but could read the same synthetic amount from the effective-change snapshot. The isolated transaction was rolled back."
+  }
+}

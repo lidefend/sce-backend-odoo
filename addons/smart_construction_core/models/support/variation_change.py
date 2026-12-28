@@ -25,6 +25,7 @@ class ScSiteVariation(models.Model):
     _name = "sc.site.variation"
     _description = "工程签证与现场变更"
     _inherit = [
+        "sc.role.scoped.fields.mixin",
         "mail.thread",
         "mail.activity.mixin",
         "tier.validation",
@@ -83,6 +84,12 @@ class ScSiteVariation(models.Model):
         "预计价款影响",
         currency_field="currency_id",
         tracking=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    sc_change_previous_snapshot = fields.Text(
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    sc_change_current_snapshot = fields.Text(
         groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     estimated_duration_days = fields.Integer("预计工期影响（天）")
@@ -196,6 +203,13 @@ class ScSiteVariation(models.Model):
             "estimated_duration_days",
             "signer_ids",
         )
+
+    def _sc_mark_change_effective(self, field_names=None):
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        # The state transition is already authorized. Audit the original amount
+        # under the same user without requiring that user to view the amount.
+        return super(ScSiteVariation, self.sudo())._sc_mark_change_effective(field_names)
 
     def _check_project_operator(self):
         if self.env.su or self.env.user.has_group(
