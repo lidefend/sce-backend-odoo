@@ -92,7 +92,7 @@ def apply_contract_role_landing(role_surface_overrides: dict | None, env=None, *
     return base, receipt
 
 
-def apply_settlement_navigation(env, surfaces):
+def settlement_primary_menu_xmlids(env):
     """Project the published settlement handling entries for an effective grant."""
     group = "smart_construction_core.group_sc_cap_settlement_user"
     user = env.user
@@ -101,7 +101,7 @@ def apply_settlement_navigation(env, surfaces):
         and group in (facts or {}).get("capability_group_xmlids", ())
         for companies, strategies, facts in user._sc_business_role_grants()
     ):
-        return
+        return []
 
     from .scenario_surface_projection import load_runtime_surface
 
@@ -123,14 +123,4 @@ def apply_settlement_navigation(env, surfaces):
                 continue
             if isinstance(context, dict) and context.get("default_settlement_type") in {"in", "out"}:
                 entries.append(xmlid)
-    if not entries:
-        return
-
-    for code in ("restricted", "project_member"):
-        role_surface = surfaces.get(code)
-        if role_surface is None:
-            continue
-        role_surface["primary_menu_xmlids"] = list(dict.fromkeys([
-            *role_surface.get("primary_menu_xmlids", ()), *entries,
-        ]))
-        role_surface["deny_all_navigation"] = False
+    return list(dict.fromkeys(entries))

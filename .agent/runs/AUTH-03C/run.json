@@ -10,7 +10,9 @@
     "addons/smart_construction_core/core_extension.py",
     "addons/smart_construction_core/services/role_surface_contract.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/identity/identity_resolver.py",
+    "scripts/verify/test_capability_identity_boundary.py"
   ],
   "environment": {
     "kind": "offline",
@@ -52,7 +54,9 @@
         "addons/smart_core/delivery/menu_service.py",
         "addons/smart_core/tests/test_delivery_menu_entry_target.py",
         "addons/smart_construction_core/core_extension.py",
-        "addons/smart_construction_core/services/role_surface_contract.py"
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "scripts/verify/test_capability_identity_boundary.py"
       ]
     },
     "contract_cache": {
@@ -68,7 +72,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "冻结导航候选，复查收入和支出结算、撤权及远端四项检查，提交独立评审。",
+  "next_exact_step": "核对成本管理兼任、跨公司与撤权，归档金额字段实测，提交 #1408 R1 独立复审。",
   "id": "AUTH-03C",
   "branch": "feature/auth-03c-settlement-navigation",
   "status": "verification_pending",
