@@ -3117,15 +3117,22 @@ class TestScenarioDirectInitialization(
                 if button["rule"].get("sourceChannel") == "native_form_layout_button"
             ]
             system_users = self.env.ref("smart_construction_core.action_sc_runtime_user_management")
-            self.assertCountEqual(
-                settings_entries,
-                [
-                    ("object", "action_sc_open_enterprise_profile"),
-                    ("object", "action_sc_document_layout"),
-                    ("action", str(system_users.id)),
-                ],
-                repr(settings_entries[:12]),
-            )
+            # Compare against Odoo's effective form for this actor, including
+            # inherited entries and group filtering. Never mirror the menu here.
+            effective = actor_company.get_view(view_id=menu.action.view_id.id, view_type="form")
+            form = etree.fromstring(effective["arch"].encode())
+            expected = []
+            for node in form.xpath(".//sheet//button[not(ancestor::field) and @type and @name]"):
+                kind, name = node.get("type"), node.get("name")
+                if kind == "object":
+                    self.assertTrue(callable(getattr(actor_company, name, None)), name)
+                elif kind == "action":
+                    self.assertTrue(actor_env["ir.actions.actions"].browse(int(name)).exists(), name)
+                else:
+                    continue
+                expected.append((kind, name))
+            self.assertTrue(expected)
+            self.assertCountEqual(settings_entries, expected)
             layout_rule = next(row["rule"] for row in native_buttons if row["name"] == "action_sc_document_layout")
             self._assert_document_layout(actor_company, ordinary, layout_rule, menu, settings_target["scene_key"])
             system_user_contract = ProductCapabilityContractFacts._contract_for(
