@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -13,6 +14,12 @@ from scripts.dev import run_changed_odoo_tests as runner
 
 
 class RunChangedOdooTestsTest(unittest.TestCase):
+    def setUp(self):
+        env = mock.patch.dict(os.environ, GITHUB_ACTIONS="false")
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("LOCAL_TEST_EXPECTED_HEAD", None)
+
     def test_verified_iteration_scope_reaches_actual_class_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -165,7 +172,17 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 ),
                 ".runtime/test-baseline/1/receipt.json",
             )
-            for key, changed in (("head_unchanged", False), ("source_unchanged", False),
+            with mock.patch.dict(os.environ, GITHUB_ACTIONS="true"), mock.patch.object(
+                runner.local, "candidate_head", return_value="a" * 40,
+            ):
+                for fields, allowed in (({}, False), ({"formal_candidate": True, "dirty": "modified"}, False),
+                                        ({"formal_candidate": True, "dirty": ""}, True)):
+                    receipt.write_text(json.dumps({**payload, **fields}))
+                    self.assertEqual(bool(runner.reusable_receipt(
+                        root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
+                        test_surface_fingerprint="b" * 64,
+                    )), allowed)
+            for key, changed in (("test_surface_fingerprint", "f" * 64), ("head_unchanged", False), ("source_unchanged", False),
                                  ("image_id", "other"), ("profile_sha256", "3" * 64),
                                  ("frozen_inputs", False), ("count", True), ("count", 2),
                                  ("packages_sha256", "missing"), ("attempt_database", "other"),

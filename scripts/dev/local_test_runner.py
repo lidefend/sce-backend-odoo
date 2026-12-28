@@ -406,8 +406,22 @@ def prior_unread_inputs(marker, snapshot):
     return ()
 
 
+def formal_candidate():
+    return os.environ.get("GITHUB_ACTIONS") == "true" or "LOCAL_TEST_EXPECTED_HEAD" in os.environ
+
+
+def candidate_head(env):
+    head = command(["git", "rev-parse", "HEAD"], env).stdout.strip()
+    if formal_candidate():
+        if os.environ.get("LOCAL_TEST_EXPECTED_HEAD", head) != head:
+            raise ValueError("formal candidate HEAD mismatch")
+        if command(["git", "status", "--porcelain", "--untracked-files=normal"], env).stdout:
+            raise ValueError("formal candidate requires a clean worktree")
+    return head
+
+
 def check_frozen(env, head, source, snapshot=None):
-    if (command(['git', 'rev-parse', 'HEAD'], env).stdout.strip() != head
+    if (candidate_head(env) != head
             or source_fingerprint(env, snapshot) != source):
         raise ValueError("test candidate changed before execution; freeze inputs and retry")
 
@@ -689,6 +703,8 @@ def main(argv=None):
         if args.upgrade_scenario and args.action != 'test':
             raise ValueError('upgrade rehearsal is only a fresh test attempt')
         values, identity, profile_sha, env, dc, config = managed_runtime(args.env_file)
+        if args.action == "test":
+            head_before = candidate_head(env)
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
@@ -751,7 +767,8 @@ def main(argv=None):
                 raise ValueError('upgrade rehearsal requires a fresh database attempt')
             log = output / 'odoo.log'
             image_id = image_identity(config, env)
-            head_before = command(['git', 'rev-parse', 'HEAD'], env).stdout.strip()
+            if candidate_head(env) != head_before:
+                raise ValueError('candidate changed during prerequisites')
             source_before = source_fingerprint(env)
             test_surface_before = test_surface_fingerprint(ROOT, module)
             names = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
@@ -970,6 +987,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 for value in selected_test_scope_environment()
                 for part in ('-e', value)
             ]
+            check_frozen(env, head_before, source_before)
             run = frozen_dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(snapshot / ORDER_DRIVER.relative_to(ROOT)) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(snapshot / SCOPE_TRANSPORT.relative_to(ROOT)) + ':/tmp/product_fact_scope_transport.py:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
             template_ready_at = time.monotonic()
             process_status = 1
@@ -998,7 +1016,8 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 if values.get(key): text = text.replace(values[key], '[REDACTED]')
             log.write_text(text)
             guard_env = dict(runtime_env, orm_expect_database=database, orm_expect_identity=module + '.tests.')
-            guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=ROOT, env=guard_env, capture_output=True, text=True)
+            guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=snapshot, env=guard_env, capture_output=True, text=True)
+            dirty = command(["git", "status", "--porcelain", "--untracked-files=normal"], env).stdout
             head_after = command(['git', 'rev-parse', 'HEAD'], env).stdout.strip()
             source_after = source_fingerprint(env)
             test_surface_after = test_surface_fingerprint(ROOT, module)
@@ -1012,12 +1031,12 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 rehearsal = upgrade_rehearsal_outcome(text, args.upgrade_scenario, database)
                 stable = (head_before == head_after and source_before == source_after
                           and test_surface_before == test_surface_after and image_id == image_after
-                          and profile_unchanged)
+                          and profile_unchanged and not (formal_candidate() and dirty))
                 cases = outcome(text, module, database) if guard.returncode == 0 and stable else []
             except ValueError:
                 cases = []
             receipt = dict(schema='local-test-execution/v1', head=head_before, head_unchanged=head_before == head_after, frozen_inputs=True, source_fingerprint=source_before, source_unchanged=source_before == source_after, cleanup=cleanup,
-                dirty=command(['git','status','--porcelain'],env).stdout, profile=identity, purpose='test',
+                dirty=dirty, formal_candidate=formal_candidate(), profile=identity, purpose='test',
                 attempt_database=database,
                 configuration_fact_scope=configuration_fact_scope,
                 native_field_scope=native_field_scope,

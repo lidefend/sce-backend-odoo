@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 import tempfile
@@ -10,6 +11,28 @@ from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_formal_candidate_requires_clean_exact_head(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(runner, "ROOT", Path(directory)):
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=directory, text=True).strip()
+            git("init", "-q")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "--allow-empty", "-qm", "base")
+            head = git("rev-parse", "HEAD")
+            with patch.dict(os.environ, LOCAL_TEST_EXPECTED_HEAD=head):
+                self.assertEqual(runner.candidate_head({}), head)
+                with patch.dict(os.environ, LOCAL_TEST_EXPECTED_HEAD="0" * 40):
+                    with self.assertRaisesRegex(ValueError, "HEAD mismatch"):
+                        runner.candidate_head({})
+                (Path(directory) / "pending").write_text("draft")
+                with patch.object(runner, "managed_runtime", return_value=({}, {}, "", {}, [], {})), \
+                        patch.object(runner, "require_template_coverage"), patch.object(runner, "test_network") as runtime:
+                    self.assertEqual(runner.main(["test", "--module", "example", "--tags", "/example"]), 2)
+                    runtime.assert_not_called()
+                git("add", "pending")
+                with self.assertRaisesRegex(ValueError, "clean worktree"):
+                    runner.candidate_head({})
+
     def test_candidate_snapshot_and_drift_before_execution(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as dest:
             root, snapshot = Path(directory), Path(dest)
@@ -34,7 +57,7 @@ class LocalTestRunnerTest(unittest.TestCase):
                 test.write_text("edited")
                 self.assertEqual((snapshot / test.relative_to(root)).read_text(), "original")
                 self.assertNotEqual(initial, runner.source_fingerprint({}))
-                with patch.object(runner, "command", return_value=SimpleNamespace(stdout="new")):
+                with patch.object(runner, "candidate_head", return_value="old"):
                     with self.assertRaisesRegex(ValueError, "candidate changed"):
                         runner.check_frozen({}, "old", initial)
 
@@ -69,6 +92,7 @@ class LocalTestRunnerTest(unittest.TestCase):
                 self.assertEqual(before, identity())
                 self.assertNotEqual(exact, runner.product_template_installation_sources({}))
                 self.assertNotEqual(surface, runner.test_surface_fingerprint(root, "example"))
+                self.assertNotEqual(before, runner.product_template_installation_sources({}, unread=unverified))
                 for path in (loaded, model, manifest):
                     path.write_text("{'changed': True}")
                     self.assertNotEqual(before, identity())

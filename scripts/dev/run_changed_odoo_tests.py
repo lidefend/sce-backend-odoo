@@ -69,6 +69,8 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
         capture_output=True,
         check=True,
     ).stdout.strip()
+    if local.formal_candidate() and local.candidate_head(os.environ) != current_head:
+        raise ValueError("formal candidate changed before selection")
     total = 0
     reused = 0
     executed = 0
@@ -189,6 +191,10 @@ def reusable_receipt(
             if not isinstance(receipt, dict) or path.is_symlink() or path.parent.is_symlink():
                 continue
             receipt_head = receipt.get("head")
+            if local.formal_candidate() and (
+                receipt_head != head or receipt.get("formal_candidate") is not True or receipt.get("dirty") != ""
+            ):
+                continue
             if not (
                 receipt.get("status") == "passed"
                 and receipt.get("test_surface_fingerprint") == test_surface_fingerprint
@@ -237,6 +243,8 @@ def reusable_receipt(
                 continue
             if runtime is None:
                 runtime = current_runtime(root, module)
+            if local.formal_candidate() and local.candidate_head(os.environ) != head:
+                return ""
             if any(receipt.get(k) != value for k, value in runtime.items()):
                 continue
         except subprocess.SubprocessError:
