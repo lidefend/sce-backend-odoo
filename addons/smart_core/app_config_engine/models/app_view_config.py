@@ -22,6 +22,9 @@ from odoo.addons.smart_core.app_config_engine.services.parse_fallback_service im
 from odoo.addons.smart_core.app_config_engine.services.contract_governance_filter import (
     ContractGovernanceFilterService,
 )
+from odoo.addons.smart_core.app_config_engine.services.view_Parser.base import (
+    fetch_native_view_data,
+)
 from odoo.addons.smart_core.core.view_orchestrator import ViewOrchestrator
 from odoo.addons.smart_core.utils.native_modifier import normalize_native_modifier
 from odoo.addons.smart_core.utils.native_collection_presentation import (
@@ -37,7 +40,13 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
     _rec_name = 'name'
     _order = 'model, view_type'
     SOURCE_KIND = "odoo_native_view_projection"
-    SOURCE_AUTHORITIES = ("ir.ui.view", "ir.model.fields", "ir.actions.act_window")
+    SOURCE_AUTHORITIES = (
+        "ir.ui.view",
+        "ir.model.fields",
+        "ir.actions.act_window",
+        "odoo.get_views",
+        "odoo.get_view",
+    )
 
     # ========= 基础信息 =========
     name = fields.Char('Name', required=True)
@@ -693,7 +702,8 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
     def _safe_get_view_data(self, model_name, view_type, carrier=None):
         """
         兼容不同 Odoo 版本：
-        - 新：env[model].get_view(view_type=...)
+        - 新：env[model].get_views(..., options={'toolbar': True})
+        - 兼容：env[model].get_view(view_type=...)
         - 旧：env[model].fields_view_get(view_type=..., toolbar=True)
         返回 Odoo 原生 arch、fields、toolbar 及 models 字段需求集合。
         """
@@ -774,7 +784,11 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
                 return cached
             if view_id:
                 _logger.debug("使用指定视图ID %s 加载 %s.%s 视图", view_id, model_name, view_type)
-                data = Model.with_context(load_all_views=True).get_view(view_id=view_id, view_type=view_type)
+                data = fetch_native_view_data(
+                    Model.with_context(load_all_views=True),
+                    view_type,
+                    view_id=view_id,
+                )
                 prepared = _prepared_view_data(data)
                 if prepared:
                     return prepared
@@ -788,7 +802,7 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
 
         # b) 标准方式（按类型）
         try:
-            data = Model.get_view(view_type=view_type)
+            data = fetch_native_view_data(Model, view_type)
             prepared = _prepared_view_data(data)
             if prepared:
                 root = prepared.get('_arch_root')

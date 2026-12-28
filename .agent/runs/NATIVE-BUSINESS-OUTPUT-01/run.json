@@ -1,0 +1,374 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-BUSINESS-OUTPUT-01",
+  "branch": "feature/native-report-projection-01",
+  "baseline_sha": "7d0b78d3c25c6d61dbe6088f181bf9e12479d945",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
+  "record": "docs/ops/iterations/native_report_projection_01_source_supply_20261228.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
+    ".agent/runs/NATIVE-BUSINESS-OUTPUT-01/run.json",
+    "addons/smart_core/app_config_engine/models/app_view_config.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "docs/architecture/native_view_config/native_view_config_adoption_program_v1.md",
+    "docs/architecture/native_view_config/native_view_config_adoption_program_v1.en.md",
+    "docs/ops/iterations/native_business_output_01_source_audit_20261228.md",
+    "docs/ops/iterations/native_report_projection_01_source_supply_20261228.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/handlers/file_download.py",
+    "addons/smart_core/tests/test_file_download_authorization.py",
+    "addons/smart_core/tests/test_file_download_locator_policy.py",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/apps/web/src/app/presentation/actionRuleDerivation.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/api/files.ts",
+    "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "frontend/apps/web/src/utils/filePreview.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/views/core/payment_request_report.xml",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/ci/prepare_product_template_identity.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/module_dependency_map.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Source-bound Odoo 17 contract projection, pure parser tests and existing offline contract guards. The persistent local environment upgrade and installed report inventory remain recorded as external_state evidence."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "NVC-PRINT-02 P1: install native report and compare current authorized product contract, payment facts and native output in the single product fact closure selector. Prior P0 checks remain historical evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A published candidate must be checked against the current protected target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification belongs to an exact mainline scheduled or operator full audit and is not claimed by this incremental P0 supply candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "documentation_links": {
+      "target": "verify.docs.links",
+      "kind": "offline",
+      "inputs": [
+        ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
+        ".agent/runs/NATIVE-BUSINESS-OUTPUT-01/run.json",
+        "docs/architecture/native_view_config/native_view_config_adoption_program_v1.md",
+        "docs/architecture/native_view_config/native_view_config_adoption_program_v1.en.md",
+        "docs/ops/iterations/native_business_output_01_source_audit_20261228.md",
+        "docs/ops/iterations/native_report_projection_01_source_supply_20261228.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
+        ".agent/runs/NATIVE-BUSINESS-OUTPUT-01/run.json",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    },
+    "native_view_parser_contract": {
+      "target": "verify.native_advisory.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/app_config_engine/models/app_view_config.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+        "make/contract.mk",
+        "make/frontend.mk"
+      ]
+    },
+    "unified_page_contract_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/app_config_engine/models/app_view_config.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "make",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
+      ]
+    },
+    "file_download_unit": {
+      "target": "verify.smart_core.file_download.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/tests/test_file_download_locator_policy.py",
+        "make/ci.mk",
+        "make/dev.mk"
+      ]
+    },
+    "file_download_orm": {
+      "target": "verify.smart_core.file_download.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/tests/test_file_download_authorization.py",
+        "make/ci.mk",
+        "make/dev.mk",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/native_action_view_set.py",
+        "addons/smart_core/models/release_management.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
+      ]
+    },
+    "payment_print_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/views/core/payment_request_report.xml",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/models/core/payment_request_line.py",
+        "addons/smart_construction_core/views/core/payment_request_views.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/tests/test_file_download_authorization.py",
+        "make/ci.mk",
+        "make/dev.mk",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/native_action_view_set.py",
+        "addons/smart_core/models/release_management.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/test/odoo_ordered_tests.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/native-report-projection-01/pr-fact-closure.json"
+      }
+    },
+    "template_reuse_unit": {
+      "target": "verify.changed.odoo.tests.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/dev/local_test_inputs.py",
+        "make/dev.mk",
+        "scripts/ci/prepare_product_template_identity.py"
+      ]
+    },
+    "payment_browser_http": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/views/core/payment_request_report.xml",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/models/core/payment_request_line.py",
+        "addons/smart_construction_core/views/core/payment_request_views.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/tests/test_file_download_authorization.py",
+        "make/ci.mk",
+        "make/dev.mk",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/native_action_view_set.py",
+        "addons/smart_core/models/release_management.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/test/odoo_ordered_tests.py",
+        "addons/smart_core/tests/entry_namespace_test_support.py",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/api/files.ts",
+        "frontend/apps/web/src/utils/filePreview.ts",
+        "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
+      ]
+    }
+  },
+  "blockers": [],
+  "environment_limitations": [],
+  "pre_existing_baseline_failures": [
+    {
+      "target": "make ci.local.iteration",
+      "blocking_target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "classification": "unrelated_pre_existing_mainline_test_or_authorization_fixture_failure",
+      "detail": "Thirteen affected targets passed, then TestP0ContractDescriptorConformanceEvidence.test_scene_record_open_derives_form_view_from_record_identity raised AccessError because uid 7 could not read project.project under the mainline record rules. The failure was first observed before runtime code changes; the current P0 native-view supply changes do not touch project access, record rules, the failing test, or the authorization path.",
+      "log": ".runtime/native-business-output-01/ci-local-iteration-after-installed-audit.log"
+    }
+  ],
+  "external_state": {
+    "persistent_local_upgrade": {
+      "source_sha": "874ce6948863bdd8ff8adc40555f600beb1dcfbe",
+      "project": "sc-local-dev",
+      "database": "sc_dev_demo",
+      "pre_upgrade_snapshot": "artifacts/local-dev/snapshots/20261228T012919Z",
+      "module_versions": {
+        "smart_core": "17.0.1.1.19",
+        "smart_construction_core": "17.0.0.199",
+        "smart_construction_portal": "17.0.1.1",
+        "smart_construction_seed": "17.0.0.2.3",
+        "smart_construction_bootstrap": "17.0.0.1.0"
+      },
+      "frontend_build_sha256": "d076df5e63e02d546f74fb3e2319587eb63d600db2c82bc89bc1357f32c90717",
+      "frontend_built_at": "2026-12-28T01:34:08.209Z",
+      "upgrade_log": ".runtime/native-business-output-01/persistent-local-upgrade-latest-main.log",
+      "post_upgrade_failure": "local.dev.verify_authority failed only because smart_construction_demo is intentionally uninstalled; module upgrades and registry loading completed"
+    },
+    "installed_report_inventory": {
+      "total_reports": 40,
+      "project_owned_reports": 0,
+      "construction_core_business_model_report_bindings": 0,
+      "report_types": {
+        "qweb-pdf": 34,
+        "qweb-text": 5,
+        "qweb-html": 1
+      },
+      "artifact": ".runtime/native-business-output-01/report-inventory-current-main.json",
+      "log": ".runtime/native-business-output-01/report-inventory-current-main.log"
+    },
+    "controlled_report_delivery": {
+      "failure": ".runtime/test-baseline/1798424313662923937/receipt.json",
+      "diagnosis": "PIT-081: missing docs iteration and optional project model in isolated smart_core fixture. No historical pending agent receipt, original ORM log retained.",
+      "passed_orm": ".runtime/test-baseline/1798424580746458993/receipt.json",
+      "passed_unit": ".runtime/native-report-projection-01/download-unit-1798424566.log",
+      "schema": "frontend/apps/web/node_modules/.bin/tsc --noEmit --target ES2022 --moduleResolution node frontend/packages/schema/src/index.ts passed",
+      "limits": "Isolated QWeb HTML only. No scene-bound Contract V2 execution, production template, PDF or browser validation.",
+      "scene_authorization": {
+        "failed_orm": ".runtime/test-baseline/1798425175364706752/receipt.json",
+        "diagnosis": "PIT-085: Odoo 17 get_views attaches toolbar bindings to list, not tree. Map the requested key in the shared loader.",
+        "passed_orm": ".runtime/test-baseline/1798425259279281571/receipt.json",
+        "passed_unit": ".runtime/native-report-projection-01/scene-unit-1798425243.log",
+        "parser": ".runtime/native-report-projection-01/native_view_parser_contract-1798425248.log",
+        "assembler": ".runtime/native-report-projection-01/unified_page_contract_assembler-1798425305.log",
+        "limits": "Test publication supplied at sc.product.policy. Real window, menu, toolbar, action domain and restricted field in isolated HTML renderer. No installed construction project or end-to-end published route proof."
+      }
+    },
+    "print_actions_v335": {
+      "layer": "P0 native Odoo 17 metadata, Contract V2, generic web client",
+      "native_reuse": "Use current document and browser printing for the visible form. Native toolbar, published route, ir.actions.report, active ir.ui.view and Odoo renderer own formal output. Only window/report metadata use administrative reads. No custom document model or PDF layout.",
+      "failed_attempts": {
+        "1798426230105201287": "PIT-005: relation projection re-read administrative window metadata with actor ACL. Reuse existing resolved actions while retaining actor group and model checks.",
+        "1798426301650578932": "PIT-057: source changed while testing. Discarded despite nonzero ORM summary."
+      },
+      "orm": ".runtime/test-baseline/1798426616370898565/receipt.json",
+      "log_root": ".runtime/native-report-projection-01/",
+      "passed": {
+        "file_download_unit-1798426626.log": 25,
+        "unified_page_contract_assembler-1798426626.log": 69,
+        "print-node-validation.log": 290,
+        "print-typecheck.log": "verify.frontend.typecheck.strict",
+        "print-actions.log": "verify.p0_c_fix01.action_id.unit and verify.frontend.contract_header_action.unit",
+        "actions-335.log": "relation entry guard and 36 tests",
+        "browser5.log": "generated rule to mounted header and print media, 100 rows over 3 pages",
+        "document-browser.log": "transport stub: PDF preview, scope mismatch and empty selection"
+      },
+      "limits": "Isolated publication fixture and QWeb partner template. Browser probes exercised the real header with sample content, and a mocked download transport separately. No persistent deployment, live construction template, Chinese pagination or physical printer acceptance."
+    },
+    "payment_print": {
+      "layer": "P1 payment.request native QWeb, native action binding and payment window toolbar",
+      "check": "make verify.product.fact_closure.orm",
+      "proof": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "receipt": ".runtime/test-baseline/1798428394955335346/receipt.json",
+      "failed_attempts": {
+        "1798426952530308608": "PIT-083 persistence check counted local print",
+        "1798427239007646873": "PIT-083 source cells contain spans",
+        "1798427750990877511": "PIT-005 clear test group cache on rollback"
+      },
+      "result": "65 lines, 3 pages with CJK fonts, 756 total, unauthorized download 403, no receipt toolbar binding",
+      "limits": "Isolated published test snapshot. No deployment or live browser-to-printer acceptance."
+    },
+    "template_reuse": {
+      "cold": ".runtime/test-baseline/1798429088568434123/receipt.json",
+      "warm": ".runtime/test-baseline/1798429923254096767/receipt.json",
+      "measured_template_seconds": [
+        275.144,
+        3.667
+      ],
+      "unit": ".runtime/native-report-projection-01/template_reuse_unit-1798429654.log",
+      "interrupted": "1798429680501642483 host SIGTERM, test container ended with 0 errors, no receipt. Excluded from comparison. Managed rerun verified, independent receipt readback follows.",
+      "browser": ".runtime/native-report-projection-01/payment-chromium.log",
+      "boundary": "Isolated Odoo fixture replayed through the real header, browser preview and download. No live HTTP session or printer."
+    },
+    "payment_browser_http": {
+      "scope": "Synthetic login via test namespace, live HTTP, current built Vue app, window.print observed and print media captured, native wkhtmltopdf, live preview and popup fallback",
+      "receipt": ".runtime/test-baseline/1798431396855162071/receipt.json",
+      "logs": ".runtime/native-report-projection-01/{full.log,page2.log,form-review/verified.log,form-review/page2.log,live-types3.log,live-header3.log,live-build3.log}",
+      "failed_attempts": {
+        "1798430290256834954": "Legacy URL and HTTP test cursor contention",
+        "1798430605447795588": "Browser flow passed but PDF-specific CSS not cached by test asset server",
+        "1798431075712924092": "Temporary HTTP fixture name shadowing"
+      },
+      "limits": "Temporary test transport removed after acceptance. Native CSS served by a test-only local asset server to avoid transaction lock. Physical printing, persistent deployment and remote CI not performed."
+    }
+  },
+  "next_exact_step": "Verify rebased candidate against main, open the PR and review native report authority, form printing and isolated template reuse."
+}

@@ -4471,12 +4471,12 @@ class PageAssembler:
             visible_menu_ids = set(self.env["ir.ui.menu"]._visible_menu_ids())
         except Exception:
             visible_menu_ids = set()
-        candidate_action_ids = []
+        candidate_actions = {}
         resolved_actions = None
         if visible_menu_ids:
             action_model = self.env["ir.actions.act_window"].sudo()
             actions = action_model.search([("res_model", "in", relation_models)])
-            candidate_action_ids = sorted(actions.ids)
+            candidate_actions = {action.id: action for action in actions}
             if not action_model._active_name or not action_model.env.context.get("active_test", True):
                 resolved_actions = actions
         published_pairs, published_open_by_model = self._relation_open_authority(
@@ -4492,10 +4492,10 @@ class PageAssembler:
         # 但候选集被缩小到 action.res_model 命中的菜单；选择顺序与原有
         # (sequence, id) 排序完全一致。
         candidate_menus = []
-        if candidate_action_ids:
+        if candidate_actions:
             candidate_menu_ids = self.env["ir.ui.menu"].sudo().search([
                 ("id", "in", sorted(visible_menu_ids)),
-                ("action", "in", ["ir.actions.act_window,%d" % action_id for action_id in candidate_action_ids]),
+                ("action", "in", ["ir.actions.act_window,%d" % action_id for action_id in sorted(candidate_actions)]),
             ]).ids
             candidate_menus = self.env["ir.ui.menu"].browse(
                 sorted(candidate_menu_ids)
@@ -4506,7 +4506,10 @@ class PageAssembler:
             act = menu.action
             if not act or act._name != "ir.actions.act_window":
                 continue
-            if not _allowed_by_groups(menu) or not _allowed_by_groups(act):
+            # Reuse the already resolved metadata. The actor still owns menu
+            # visibility, group membership and every business-model ACL.
+            act = candidate_actions.get(act.id)
+            if not act or not _allowed_by_groups(menu) or not _allowed_by_groups(act):
                 continue
             model_name = str(act.res_model or "").strip()
             if model_name not in relation_models or model_name in action_by_model:

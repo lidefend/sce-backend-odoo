@@ -3935,6 +3935,98 @@ class TestScenarioDirectInitialization(
             "project_initiation_after_role_assignment": True,
         }
 
+    def _assert_payment_print_contract(self, payment, actor, company):
+        from io import BytesIO
+        from PyPDF2 import PdfFileReader
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            iter_published_entries, published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.file_download import FileDownloadHandler
+
+        self._ensure_published_scenario_fixture()
+        env = company.with_user(actor).with_context(allowed_company_ids=company.ids).env
+        report = self.env.ref("smart_construction_core.action_report_payment_request")
+        menu = self.env.ref("smart_construction_core.menu_sc_user_payment_apply")
+        entries = [row for row in iter_published_entries(published_route_authority(env))
+                   if row.get("menu_id") == menu.id]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        params = {
+            "model": payment._name, "res_id": payment.id, "view_type": "form",
+            "report_action_id": report.id, "scene_key": entry["scene_key"],
+            "menu_id": menu.id, "action_id": entry["action_id"],
+        }
+
+        def download():
+            payload = {"intent": "file.download", "params": params}
+            return FileDownloadHandler(env, payload=payload).run(payload=payload)
+
+        def contract():
+            response = UiContractV2Handler(env).handle({"params": {
+                "source_type": "scene_contract", "scene_key": entry["scene_key"],
+                "view_type": "form", "record_id": payment.id, "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }}).to_legacy_dict()
+            self.assertTrue(response["ok"], response.get("error"))
+            page = response["data"]
+            rules = page["actionContract"]["actionRuleList"]
+            self.assertTrue(any(rule["intent"] == "window.print" for rule in rules))
+            return page["dataContract"]["mainData"], [
+                rule["intent"] for rule in rules if rule.get("target", {}).get("report_action_id") == report.id
+            ]
+
+        self.assertEqual(contract()[1], [])
+        denied = download()
+        self.assertEqual(denied.get("code"), 403)
+        self.assertNotIn("data", denied)
+        actor.write({"groups_id": [(4, self.env.ref(
+            "smart_construction_core.group_sc_cap_project_funding_read"
+        ).id)]})
+        receipt = env[payment._name].with_context(default_type="receive").get_views(
+            [(False, "form")], options={"toolbar": True},
+        )
+        self.assertNotIn(report.id, [item["id"] for item in
+                         receipt["views"]["form"]["toolbar"].get("print", [])])
+        self.env["payment.request.line"].sudo().with_company(company).create([{
+            "request_id": payment.id, "sequence": 11 + i, "legacy_line_id": f"PRINT-{i}",
+            "legacy_parent_id": "INIT-DATA-05C-PARENT", "contract_id": payment.contract_id.id,
+            "source_document_no": f"结算-{i:03d}", "amount": 10.25, "current_pay_amount": 10.25,
+        } for i in range(64)])
+        data, actions = contract()
+        self.assertEqual(actions, ["file.download"])
+        self.assertEqual(data["amount"], 756.0)
+        self.assertEqual(data["detail_amount_total"], data["amount"])
+        reports = env["ir.actions.report"]
+        html, _ = reports._render_qweb_html(report.id, payment.ids)
+        document = etree.HTML(html.decode())
+        self.assertIn(data["amount_uppercase"], "".join(document.itertext()))
+        self.assertEqual(
+            ["".join(cell.itertext()).strip() for cell in document.xpath("//td[starts-with(., '结算-')]")],
+            [f"结算-{i:03d}" for i in range(64)],
+        )
+        self.assertEqual(len(document.xpath("//*[contains(@class, 'money')][contains(., '756')]")), 2)
+
+        # Odoo substitutes HTML in test mode. Force the real renderer only at this test boundary.
+        render = type(reports)._render_qweb_pdf
+
+        def render_pdf(model, *args, **kwargs):
+            self.assertFalse(model.env.su)
+            return render(model.with_context(force_report_rendering=True), *args, **kwargs)
+
+        with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+            result = download()
+        self.assertTrue(result["ok"], result.get("error"))
+        self.assertEqual(result["data"]["mimetype"], "application/pdf")
+        pdf = PdfFileReader(BytesIO(base64.b64decode(result["data"]["datas"])))
+        self.assertGreater(pdf.getNumPages(), 1)
+        print("PAYMENT_PRINT_ALIGNMENT pages=%s lines=%s denied=%s" % (
+            pdf.getNumPages(), len(payment._active_payment_detail_lines()), denied["code"],
+        ))
+        for page in pdf.pages:
+            fonts = page["/Resources"]["/Font"]
+            self.assertTrue(any("CJK" in str(font.getObject()["/BaseFont"]) for font in fonts.values()))
+
     def _assert_payment_amount_permission_safety(self):
         fixture = self.env.cr.savepoint()
         try:
@@ -4031,12 +4123,21 @@ class TestScenarioDirectInitialization(
                 })],
             })
             baseline.action_activate()
+            restricted_payment = payment.with_user(payment_actor).with_company(company).with_context(
+                allowed_company_ids=company.ids
+            )
             with self.assertRaises(AccessError):
-                payment.with_user(
-                    payment_actor
-                ).with_company(company).with_context(
-                    allowed_company_ids=company.ids
-                ).read(["amount"])
+                restricted_payment.read(["amount"])
+
+            try:
+                with self.env.cr.savepoint() as printing:
+                    self._assert_payment_print_contract(payment, payment_actor, company)
+                    printing.rollback()
+            finally:
+                # SQL rollback alone does not evict the temporary actor's cached group membership.
+                self.env.registry.clear_cache()
+            with self.assertRaises(AccessError):
+                restricted_payment.read(["amount"])
 
             zero_payment = Payment.with_company(company).create({
                 "name": "INIT-DATA-05C-PAYMENT-ZERO",

@@ -52,7 +52,8 @@ export function resolveActionExecutionShape(row: Record<string, unknown>): Actio
       : canonicalRegion === 'stat_buttons'
         ? 'smart'
         : 'body';
-  const kind = ['ui.local_mode', 'ui.mode'].includes(intent)
+  const localPrint = intent === 'window.print' && row.dispatchMode === 'local' && declaredExecutionScope === 'context';
+  const kind = intent === 'file.download' ? 'report' : localPrint || ['ui.local_mode', 'ui.mode'].includes(intent)
     ? 'client'
     : buttonType === 'server' || buttonType === 'server_action'
       ? 'server'
@@ -80,7 +81,7 @@ export function resolveActionExecutionShape(row: Record<string, unknown>): Actio
     requiresPersistedRecord: ['navigation', 'context'].includes(declaredExecutionScope)
       ? false
       : ['record', 'recordset'].includes(declaredExecutionScope)
-        && ['object', 'server', 'action', 'mutation'].includes(effectiveKind)
+        && ['object', 'server', 'action', 'mutation', 'report'].includes(effectiveKind)
         ? true
         : ['object', 'server', 'mutation'].includes(effectiveKind)
           || ['row', 'smart'].includes(level),

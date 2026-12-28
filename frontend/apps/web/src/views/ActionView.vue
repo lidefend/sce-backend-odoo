@@ -748,6 +748,7 @@ import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendar
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
+import { previewContractReport } from '../utils/filePreview';
 import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
 import {
   analysisSearchIdentity,
@@ -2809,6 +2810,7 @@ function runCollectionRowAction(
 }
 
 const { runContractAction } = useActionViewActionRuntime({
+  downloadReport: (id, ids, owns) => previewContractReport(actionContract.value?.snapshot, id, ids, owns),
   isActionCurrent: (action) => contractActionButtons.value.some(current => current === action),
   requestConfirmation: (prompt) => batchConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
   requestReason: (prompt) => contractReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),

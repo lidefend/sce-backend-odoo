@@ -1,0 +1,92 @@
+schema_version: 1
+goal:
+  id: NATIVE-BUSINESS-OUTPUT-01
+  title: 契约驱动的只读业务查阅与正式单据输出
+  status: active
+  formal_product_layer: cross_layer_P0_P1_frontend_research_and_delivery
+  layer_target:
+    - odoo_native_form_view_and_qweb_report
+    - smart_core_contract_projection_and_controlled_execution
+    - smart_construction_core_business_views_and_report_templates
+    - generic_frontend_contract_consumption_and_file_preview
+  module:
+    - addons/smart_core
+    - addons/smart_construction_core
+    - frontend
+  baseline:
+    branch: origin/main
+    full_sha: 7d0b78d3c25c6d61dbe6088f181bf9e12479d945
+  objective: >-
+    Extend the contract-driven business-handling system so the same business facts and
+    authorization support edit handling, read-only review and formal QWeb document output
+    without creating dedicated detail-page, layout or PDF engines.
+  product_boundary:
+    standard_vs_user_specific: reusable_platform_and_construction_product_standard
+    why_here: >-
+      The result crosses native Odoo declarations, P0 contract projection and execution,
+      P1 business views and report templates, and generic frontend presentation and file
+      preview, so source and acceptance evidence must follow one end-to-end chain.
+    why_not_elsewhere:
+      - no construction-specific read-only renderer in smart_core
+      - no payment-request-specific detail page in the frontend
+      - no frontend QWeb interpretation, PDF layout engine or arbitrary report URL
+      - no second permission model for display or printing
+  current_increment:
+    id: NVC-PRINT-02-payment-request
+    status: isolated_orm_verified
+    result:
+      - find contract and record-entry render-profile authority
+      - distinguish presentation intent from permission readonly
+      - confirm the Odoo 17 toolbar option and current unrequested main path
+      - confirm toolbar.print semantic loss in the legacy parser
+      - confirm old report inventory and assembler paths exist
+      - establish the baseline gap in Contract V2 and browser consumption
+      - confirm no formal ir.actions.report business-document declaration exists in the construction module at baseline
+      - inventory the current-main installed database: 40 native reports, 0 project-owned reports and 0 report bindings on core construction business models
+      - record deployed browser acceptance as not run
+      - preserve Odoo 17 get_views(toolbar=True) native projection in the shared platform loader
+      - preserve action/print source, view binding scope and report kind without exposing an unexecutable Contract V2 action
+      - bump the assembled-contract cache identity to v333 and re-pin its guarded source digest
+      - reuse Odoo action bindings and current-user QWeb rendering through file.download with per-record scope checks
+      - verify HTML bytes and actor identity in an isolated smart_core database
+      - revalidate scene, window, view, native print toolbar and batch domain, deny restricted QWeb fields and saved output reuse
+      - request list toolbar for tree views and refresh assembled cache identity to v334
+      - deliver local browser printing of the rendered form independent of report templates
+      - deliver authorized native print bindings through Contract V2 with cache v335 and verify current form and selected-list consumption
+      - render a real PDF with the native Odoo renderer in an isolated partner fixture
+      - verify the installed payment request action, V2 projection, restricted download and 65-line native PDF in isolated product fact closure
+      - separate masked test packages from template installation inputs and retain full attempt fingerprinting
+      - compare verified rebuild and reuse receipts and replay synthetic payment output in Chromium
+      - verify real login, live form and download intents, native PDF and current-page printing in Chromium with a temporary isolated HTTP fixture
+      - correct print-only table sizing, wrapping, record subtitle and page breaks in the shared form shell
+  batches:
+    - id: NVC-FORM-01
+      title: read_only_detail_native_capability_audit
+      status: active
+    - id: NVC-FORM-02
+      title: project_contract_and_payment_display_pilots
+      status: planned
+    - id: NVC-PRINT-01
+      title: native_qweb_report_end_to_end_audit
+      status: active
+    - id: NVC-PRINT-02
+      title: payment_request_formal_printing_loop
+      status: active
+  acceptance:
+    - print the currently visible form through the browser without a report declaration, separate from authorized formal documents
+    - presentation intent does not replace ACL, record rules, field authorization or action eligibility
+    - no dedicated business detail page is created when native Form View and generic consumption can carry the result
+    - native Form View attributes are verified by final placement and browser behavior rather than parser presence
+    - report identity comes from native ir.actions.report and controlled Contract V2, not a client-selected template
+    - execution checks record, company, scene, Report group, binding view type and field output authorization
+    - preview, download and print use the same authorization boundary
+    - QWeb, paper format, Chinese font, pagination and PDF rendering remain native Odoo responsibilities
+    - payment-request printing proves screen/print data consistency and permission counterexamples
+  exclusions:
+    - persistent deployment and customer-specific acceptance
+    - customer-specific templates or preferences
+  rollback: >-
+    Revert the scoped platform, schema and test changes together. Remove the audit record, this goal, its run, the current active-run binding and the
+    bilingual NVC plan section. The user-requested persistent local upgrade can be restored
+    from artifacts/local-dev/snapshots/20261228T012919Z if required.
+  run: .agent/runs/NATIVE-BUSINESS-OUTPUT-01/run.json

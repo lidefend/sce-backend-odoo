@@ -24,6 +24,8 @@ type SceneMutationInput = {
 };
 
 export function useFormActionRuntime(params: {
+  printCurrentForm?: () => void;
+  downloadReport?: (id: string, recordId: number, owns: () => boolean) => Promise<void>;
   beginActionFeedback?: () => ActionFeedbackOwner;
   actionId: () => number;
   applyClientMode: (mode: string, toggle?: boolean) => boolean | void;
@@ -58,10 +60,29 @@ export function useFormActionRuntime(params: {
 
   async function runAction(action: ContractAction) {
     if (!action.enabled || params.busyKind.value) return;
+    if (action.intent === 'window.print') {
+      if (action.kind === 'client' && action.executionScope === 'context' && action.authorizationAllowed === true) {
+        params.printCurrentForm?.();
+      }
+      return;
+    }
     if (params.validateSubmissionRequirements?.(action) === false) return;
     const owner = params.beginActionFeedback?.();
     const ownsOperation = () => owner?.owns() !== false;
     if (!ownsOperation() || !await params.confirmActionSafety(action) || !ownsOperation()) return;
+    if (action.intent === 'file.download') {
+      const recordId = params.recordId();
+      if (!recordId || !action.authorityActionId || !params.downloadReport) return;
+      const release = beginFormRuntimeBusy(params, 'runAction', 'action', activityIdentity(action));
+      try {
+        await params.downloadReport(action.authorityActionId, recordId, ownsOperation);
+      } catch (error) {
+        if (ownsOperation()) params.errorMessage.value = error instanceof Error ? error.message : '报表下载失败';
+      } finally {
+        release();
+      }
+      return;
+    }
     const plan = buildFormActionExecutionPlan({
       action,
       modelName: params.modelName(),

@@ -52,6 +52,33 @@ DEFAULT_LEGACY_FILE_ROOTS = (
     "/opt/sce/legacy-files",
 )
 LEGACY_ONLINE_ATTACHMENT_FALLBACK_ENV = "SC_LEGACY_ONLINE_ATTACHMENT_FALLBACK"
+NATIVE_REPORT_RENDERERS = {
+    "qweb-pdf": ("_render_qweb_pdf", "application/pdf", "pdf"),
+    "qweb-html": ("_render_qweb_html", "text/html", "html"),
+    "qweb-text": ("_render_qweb_text", "text/plain", "txt"),
+}
+NATIVE_REPORT_SOURCE_KIND = "odoo_native_report_execution"
+NATIVE_REPORT_SOURCE_AUTHORITIES = (
+    "ir.actions.report",
+    "sc.product.policy",
+    "ir.actions.act_window",
+    "ir.ui.view",
+    "ir.rule",
+    "ir.model.access",
+    "record_context_model",
+    "odoo.qweb",
+)
+
+
+def native_report_source_authority_contract():
+    return {
+        "kind": NATIVE_REPORT_SOURCE_KIND,
+        "authorities": list(NATIVE_REPORT_SOURCE_AUTHORITIES),
+        "projection_only": True,
+        "rebuildable": True,
+        "no_business_fact_authority": True,
+        "runtime_carrier": "file.download",
+    }
 
 
 def allowed_file_download_models(env):
@@ -90,12 +117,13 @@ class FileDownloadHandler(BaseIntentHandler):
     """
     Intent: file.download
     - 按 allowlist 限定可下载附件 model
+    - 受控执行当前用户已授权且绑定到业务记录的原生 Odoo 报表
     """
     EXECUTION_POLICIES = ('read', 'read_subject_mutation')
     EXECUTION_FAMILY = "file_transport"
 
     INTENT_TYPE = "file.download"
-    DESCRIPTION = "Portal Shell file download intent"
+    DESCRIPTION = "Portal Shell attachment and native report download intent"
     VERSION = "0.1.0"
     ETAG_ENABLED = False
 
@@ -106,6 +134,11 @@ class FileDownloadHandler(BaseIntentHandler):
     @classmethod
     def execution_policy_for(cls, params=None):
         params = params or {}
+        nested = params.get("params") if isinstance(params, dict) else None
+        policy_params = nested if isinstance(nested, dict) else params
+        if isinstance(policy_params, dict) and not _is_empty_param(policy_params.get("report_action_id")):
+            # Native QWeb rendering may materialize report attachments.
+            return "read_subject_mutation"
         attachment_id = params.get("id") if "id" in params else params.get("attachment_id")
         if not _is_empty_param(attachment_id):
             return "read"
@@ -145,9 +178,9 @@ class FileDownloadHandler(BaseIntentHandler):
             params.update(self.params)
         return params
 
-    def _authorize_download_subject(self, model, res_id, params):
+    def _authorize_subject(self, model, res_id, params, *, enforce_model_allowlist):
         """Authorize the actor before resolving or materializing derived files."""
-        if model not in self._allowed_models():
+        if enforce_model_allowlist and model not in self._allowed_models():
             return self._err(403, "附件不可访问"), {}
         if model not in self.env:
             return self._err(404, "附件业务模型不存在"), {}
@@ -167,9 +200,310 @@ class FileDownloadHandler(BaseIntentHandler):
         except AccessError:
             return self._err(403, "无下载权限"), {}
 
+    def _authorize_download_subject(self, model, res_id, params):
+        return self._authorize_subject(
+            model,
+            res_id,
+            params,
+            enforce_model_allowlist=True,
+        )
+
+    def _report_scene_context(self, params, model, view, record_ids):
+        from odoo.osv.expression import AND
+        from ..app_config_engine.services.view_Parser.base import fetch_native_view_data
+        from ..core.native_action_view_set import (
+            build_action_view_set, canonical_view_type, resolve_requested_action_view,
+        )
+        from ..core.project_context import apply_business_scope_domain, project_scope_domain, selected_business_scope_from_context
+        from ..delivery.runtime_route_authority import (
+            evaluate_published_action_data_scope, iter_published_entries, published_route_authority,
+        )
+        from .ui_contract_v2_authority import scene_native_target_admitted
+
+        scene = params.get("scene_key")
+        action_id, action_error = parse_positive_int(params.get("action_id"))
+        menu_id, menu_error = parse_positive_int(params.get("menu_id"), allow_empty=True)
+        if not isinstance(scene, str) or not scene.strip() or action_error or menu_error or self.env.su:
+            raise AccessError("REPORT_SCENE_REQUIRED")
+        company = self.env.company.id
+        authority = published_route_authority(self.env)
+        entries = [
+            row for row in iter_published_entries(authority)
+            if (row.get("scene_key") == scene or any(
+                ref.get("scene_key") == scene for ref in row.get("scene_references") or []
+                if isinstance(ref, dict)
+            ))
+            and row.get("allowed") is not False and row.get("allowed_operation") in {"read", "write"}
+        ]
+        if len(entries) != 1:
+            raise AccessError("REPORT_SCENE_NOT_AUTHORIZED")
+        entry = entries[0]
+        source_menu = entry.get("menu_id") or 0
+        if (
+            entry.get("action_model") != "ir.actions.act_window" or entry.get("model") != model
+            or entry.get("action_id") != action_id or (menu_id and menu_id != source_menu)
+            or entry.get("context_requirements")
+            or not scene_native_target_admitted(authority, company, source_menu, action_id)
+            or canonical_view_type(view) not in {canonical_view_type(v) for v in entry.get("view_modes") or []}
+        ):
+            raise AccessError("REPORT_ACTION_MISMATCH")
+
+        # Resolve the actual View ID from the admitted window, never from the caller.
+        window = self.env["ir.actions.act_window"].sudo().browse(action_id).exists()
+        if not window or window.res_model != model:
+            raise AccessError("REPORT_WINDOW_MISMATCH")
+        decision = resolve_requested_action_view(
+            build_action_view_set(views=window.views, view_mode=window.view_mode),
+            requested_view_type=view,
+        )
+        if not decision.get("allowed") or decision["view"]["viewType"] != canonical_view_type(view):
+            raise AccessError("REPORT_VIEW_MISMATCH")
+
+        # Only the published action supplies rendering context and domain.
+        env = self.env(context={"allowed_company_ids": [company], "lang": self.env.lang,
+                                "tz": self.env.user.tz or "UTC"})
+        context, domain, action_context = evaluate_published_action_data_scope(
+            env, entry, record_id=record_ids[0] if len(record_ids) == 1 else 0,
+        )
+        if action_context.get("sc_web_surface"):
+            raise AccessError("REPORT_NATIVE_VIEW_REQUIRED")
+        scope = {"company_id": company}
+        for source in (params, params.get("context"), self.context, self.env.context, context):
+            for key, value in selected_business_scope_from_context(source).items():
+                if value and scope.setdefault(key, value) != value:
+                    raise AccessError("REPORT_SCOPE_MISMATCH")
+        records = env[model].with_context(context)
+        project = scope.pop("project_id", 0)
+        if project:
+            if not project_scope_domain(records, project):
+                raise AccessError("REPORT_PROJECT_SCOPE_UNAVAILABLE")
+            scope["current_project_id"] = project
+        scoped, _ = apply_business_scope_domain(records, domain, scope, context)
+        if record_ids and records.search_count(AND([scoped, [("id", "in", record_ids)]])) != len(record_ids):
+            raise AccessError("REPORT_RECORD_OUTSIDE_ACTION")
+        native = fetch_native_view_data(
+            records, canonical_view_type(view), view_id=decision["view"].get("viewId"),
+        )
+        toolbar = (native or {}).get("toolbar") or {}
+        return context, toolbar.get("print") or []
+
+    def native_print_actions(self, contract):
+        """Refresh per-actor native print bindings after the structural cache."""
+
+        page = contract.get("pageInfo") or {}
+        scene = contract.get("sceneEnvelope") or {}
+        target = scene.get("nativeTarget") or {}
+        model, view = page.get("model"), page.get("viewType")
+        if view not in ("form", "tree", "list") or not model or target.get("model") != model:
+            return
+        record_id = ((contract.get("dataContract") or {}).get("mainData") or {}).get("id")
+        if view == "form" and (type(record_id) is not int or record_id <= 0):
+            return
+        params = {
+            "scene_key": (scene.get("identity") or {}).get("key"),
+            "action_id": target.get("actionId"), "menu_id": target.get("menuId") or None,
+        }
+        if not params["scene_key"] or not params["action_id"] or self.env.su:
+            return
+        if not self.env["ir.actions.actions"].get_bindings(model).get("report"):
+            return
+        try:
+            _, rows = self._report_scene_context(
+                params, model, view, [record_id] if view == "form" else [],
+            )
+        except (AccessError, TypeError, ValueError, KeyError):
+            return
+        report_ids = list(dict.fromkeys(row["id"] for row in rows if row.get("id")))
+        for report in self.env["ir.actions.report"].sudo().browse(report_ids).exists():
+            if (report.model != model or report.binding_model_id.model != model
+                    or report.binding_type != "report" or report.attachment_use
+                    or report.report_type not in NATIVE_REPORT_RENDERERS
+                    or getattr(report, "active", True) is False
+                    or (view == "form" and report.multi)
+                    or ("list" if view == "tree" else view) not in self._report_view_types(report)):
+                continue
+            try:
+                template = self.env["ir.ui.view"].sudo()._get(report.report_name).exists()
+            except (ValueError, AssertionError, KeyError):
+                continue
+            if not template or not template.active or template.type != "qweb":
+                continue
+            yield {
+                "key": f"report.{report.id}", "label": f"单据打印 · {report.name}" if report.report_type == "qweb-pdf" else f"下载单据 · {report.name}",
+                "intent": "file.download", "target": {"report_action_id": report.id},
+                "execution_scope": "record" if view == "form" else "recordset",
+                "selection": "none" if view == "form" else "multi",
+                "visible_profiles": ["readonly", "edit"],
+                "source_channel": "native_form_toolbar.header" if view == "form" else "native_tree_toolbar_action",
+                "backend_identity": f"ir.actions.report:{report.id}",
+            }
+
+    @staticmethod
+    def _report_view_types(report):
+        raw = str(getattr(report, "binding_view_types", "") or "")
+        out = []
+        for item in raw.split(","):
+            normalized = item.strip().lower()
+            normalized = "list" if normalized == "tree" else normalized
+            if normalized and normalized not in out:
+                out.append(normalized)
+        return out
+
+    @staticmethod
+    def _report_record_ids(params):
+        if "res_ids" in params and params.get("res_ids") is not None:
+            if "res_id" in params and not _is_empty_param(params.get("res_id")):
+                return [], "res_id 与 res_ids 只能提供其一"
+            raw_ids = params.get("res_ids")
+            if not isinstance(raw_ids, (list, tuple)) or not raw_ids:
+                return [], "res_ids 必须是正整数列表"
+        else:
+            raw_ids = [params.get("res_id") if "res_id" in params else params.get("record_id")]
+            if _is_empty_param(raw_ids[0]):
+                return [], "缺少报表记录参数 res_id"
+        record_ids = []
+        for raw_id in raw_ids:
+            record_id, error = parse_positive_int(raw_id)
+            if error:
+                return [], "res_id 无效"
+            if record_id not in record_ids:
+                record_ids.append(record_id)
+        return record_ids, ""
+
+    def _handle_native_report(self, params):
+        trace_id = self.context.get("trace_id") or "" if isinstance(self.context, dict) else ""
+        report_id, report_id_error = parse_positive_int(params.get("report_action_id"))
+        if report_id_error:
+            return self._err(400, "report_action_id 无效")
+        model = str(params.get("model") or params.get("res_model") or "").strip()
+        if not model:
+            return self._err(400, "缺少报表模型")
+        if model not in self.env:
+            return self._err(404, "报表业务模型不存在")
+        record_ids, record_ids_error = self._report_record_ids(params)
+        if record_ids_error:
+            return self._err(400, record_ids_error)
+
+        report = self.env["ir.actions.report"].sudo().browse(report_id).exists()
+        if not report or getattr(report, "active", True) is False:
+            return self._err(404, "报表动作不存在")
+        report_model = str(getattr(report, "model", "") or "").strip()
+        if report_model != model:
+            return self._err(403, "报表与业务模型不匹配")
+        binding_model = str(getattr(getattr(report, "binding_model_id", False), "model", "") or "").strip()
+        if binding_model != model or report.binding_type != "report":
+            return self._err(403, "报表绑定模型不匹配")
+        bindings = self.env["ir.actions.actions"].get_bindings(model)
+        if not any(item["id"] == report.id for item in bindings.get("report", [])):
+            return self._err(403, "当前用户无报表访问权限")
+
+        requested_view = str(params.get("view_type") or "").strip().lower()
+        requested_view = "list" if requested_view == "tree" else requested_view
+        bound_views = self._report_view_types(report)
+        if not requested_view or requested_view not in bound_views:
+            return self._err(403, "报表不适用于当前视图")
+        if requested_view == "form" and report.multi:
+            return self._err(403, "报表不适用于当前视图")
+        if requested_view == "form" and len(record_ids) > 1:
+            return self._err(400, "该报表不支持多记录")
+
+        report_type = str(getattr(report, "report_type", "") or "").strip().lower()
+        renderer = NATIVE_REPORT_RENDERERS.get(report_type)
+        if not renderer:
+            return self._err(400, "不支持的报表类型")
+
+        # A saved PDF may have been rendered under a different actor.
+        if report.attachment_use:
+            return self._err(403, "不能复用已保存的报表")
+        try:
+            render_context, rows = self._report_scene_context(params, model, requested_view, record_ids)
+            if not any(row.get("id") == report_id for row in rows):
+                raise AccessError("REPORT_NOT_IN_NATIVE_TOOLBAR")
+        except (AccessError, TypeError, ValueError, KeyError):
+            return self._err(403, "当前场景未授权该报表记录")
+
+        scope_by_record = {}
+        for record_id in record_ids:
+            subject_params = dict(params, model=model, res_id=record_id)
+            denied, scope_meta = self._authorize_subject(
+                model, record_id, subject_params, enforce_model_allowlist=False,
+            )
+            if denied is not None:
+                return denied
+            scope_by_record[str(record_id)] = scope_meta
+
+        render_method, mimetype, extension = renderer
+        try:
+            runtime_report = self.env["ir.actions.report"].with_context(render_context)
+            rendered = getattr(runtime_report, render_method)(report.id, record_ids)
+        except AccessError:
+            return self._err(403, "无报表执行权限")
+        except Exception as exc:
+            # QWeb wraps field-level AccessError in a template exception.
+            if isinstance(exc.__cause__, AccessError):
+                return self._err(403, "无报表执行权限")
+            _logger.exception("file.download native report failed action=%s model=%s", report_id, model)
+            return self._err(500, "报表生成失败")
+        raw = rendered[0] if isinstance(rendered, tuple) and rendered else rendered
+        if raw is None:
+            return self._err(500, "报表未生成内容")
+        if isinstance(raw, str):
+            raw = raw.encode("utf-8")
+        if not isinstance(raw, (bytes, bytearray)) or not raw:
+            return self._err(500, "报表输出格式无效")
+        if report_type == "qweb-pdf" and not raw.startswith(b"%PDF-"):
+            return self._err(500, "报表未生成 PDF 文件")
+
+        report_name = str(getattr(report, "name", "") or getattr(report, "report_name", "") or "report")
+        report_name = report_name.replace("/", "_").replace("\\", "_")
+        data = {
+            "id": 0,
+            "name": f"{report_name}.{extension}",
+            "mimetype": mimetype,
+            "datas": base64.b64encode(bytes(raw)).decode("ascii"),
+            "type": "report",
+            "url": "",
+            "res_model": model,
+            "res_id": record_ids[0],
+            "res_ids": record_ids,
+            "report_action_id": report.id,
+            "report_type": report_type,
+        }
+        record_scope = (
+            scope_by_record[str(record_ids[0])]
+            if len(record_ids) == 1
+            else scope_by_record
+        )
+        return {
+            "ok": True,
+            "data": data,
+            "meta": {
+                "trace_id": trace_id,
+                "source": "portal-shell",
+                "source_authority": native_report_source_authority_contract(),
+                "record_scope": record_scope,
+                "report_action_id": report.id,
+                "view_type": requested_view,
+            },
+        }
+
     def handle(self, payload=None, ctx=None):
         payload = payload or {}
         params = self._collect_params(payload)
+
+        report_action_id = params.get("report_action_id")
+        attachment_locator = (
+            params.get("id")
+            if "id" in params
+            else params.get("attachment_id")
+        )
+        if not _is_empty_param(report_action_id):
+            if (
+                not _is_empty_param(attachment_locator)
+                or not _is_empty_param(params.get("url"))
+            ):
+                return self._err(400, "附件与报表下载参数不能混用")
+            return self._handle_native_report(params)
 
         attachment_id = params.get("id") if "id" in params else params.get("attachment_id")
         attachment_url = str(params.get("url") or "").strip()

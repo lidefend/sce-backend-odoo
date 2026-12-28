@@ -66,7 +66,10 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
     const rowButton = sourceChannel === 'native_tree_row_action' && action.executionScope === 'record'
       && button.type === 'object';
     if (sourceChannel === 'native_tree_row_action' && !rowButton) continue;
-    const nativeButton = rowButton || !isOpen && (intent === 'execute_button' || sourceChannel === 'native_tree_toolbar_action');
+    const report = intent === 'file.download';
+    if (report && (declaredSelection !== 'multi' || executionScope !== 'recordset' || action.authorizationAllowed !== true
+      || action.entitlementEvaluated !== true || action.allowed !== true || action.enabled !== true || action.disabled !== false)) continue;
+    const nativeButton = rowButton || !report && !isOpen && (intent === 'execute_button' || sourceChannel === 'native_tree_toolbar_action');
     if (sourceChannel === 'native_tree_toolbar_action' && !declaredSelection) {
       throw contractGapError(
         {
@@ -86,7 +89,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
         && action.entitlementEvaluated === true && action.businessAvailable !== false,
       enabled: action.enabled !== false && action.disabled !== true && action.businessAvailable !== false,
       reason_message: action.reasonMessage || action.reasonCode,
-      kind: isOpen ? 'open' : String(button.type || ''),
+      kind: report ? 'report' : isOpen ? 'open' : String(button.type || ''),
       action_safety: action.actionSafety,
       required_params: action.required_params,
       requires_reason: action.requires_reason,

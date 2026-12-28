@@ -1,4 +1,4 @@
-import { downloadFile } from '../api/files';
+import { downloadContractReport, downloadFile } from '../api/files';
 import type { FileDownloadRequest, FileDownloadResponse } from '@sc/schema';
 
 const INLINE_MIMETYPE_PREFIXES = ['image/', 'text/'];
@@ -108,6 +108,28 @@ export function openDownloadedFile(payload: FileDownloadResponse, fallbackName?:
   }
   previewWindow?.close();
   downloadBlob(blob, name);
+}
+
+export async function previewContractReport(...args: Parameters<typeof downloadContractReport>) {
+  const preview = window.open('', '_blank');
+  try {
+    if (preview) {
+      preview.opener = null;
+      preview.document.title = '单据打印';
+      preview.document.body.textContent = '正在生成单据…';
+    }
+    const file = await downloadContractReport(...args);
+    if (file?.mimetype === 'application/pdf' && preview && !preview.closed) {
+      openDownloadedFile(file, file.name, preview);
+      return;
+    }
+    preview?.close();
+    // Never run returned HTML in a same-origin preview.
+    if (file) downloadBlob(base64ToBlob(file.datas, file.mimetype), file.name);
+  } catch (error) {
+    preview?.close();
+    throw error;
+  }
 }
 
 export async function previewOrDownloadFile(params: FileDownloadRequest, fallbackName?: string) {

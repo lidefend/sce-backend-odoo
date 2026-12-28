@@ -80,6 +80,41 @@ def _load_handler():
 
 
 class TestFileDownloadLocatorPolicy(unittest.TestCase):
+    def test_native_report_request_uses_controlled_subject_mutation_policy(self):
+        module = _load_handler()
+        policy = module.FileDownloadHandler.execution_policy_for({
+            "params": {
+                "report_action_id": 7,
+                "model": "payment.request",
+                "res_id": 8,
+                "view_type": "form",
+            },
+        })
+        self.assertEqual(policy, "read_subject_mutation")
+
+    def test_attachment_and_report_locators_cannot_be_mixed(self):
+        module = _load_handler()
+        env = _Env()
+        handler = module.FileDownloadHandler(
+            env=env,
+            params={"report_action_id": 7, "id": 19},
+        )
+
+        result = handler.handle()
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 400)
+        self.assertEqual(result["error"]["message"], "附件与报表下载参数不能混用")
+        self.assertEqual(env.attachment_lookup_count, 0)
+
+    def test_native_report_source_authority_is_report_specific(self):
+        module = _load_handler()
+        source = module.native_report_source_authority_contract()
+        self.assertEqual(source["kind"], "odoo_native_report_execution")
+        self.assertIn("ir.actions.report", source["authorities"])
+        self.assertIn("odoo.qweb", source["authorities"])
+        self.assertTrue(source["no_business_fact_authority"])
+
     def test_denied_subject_never_reaches_privileged_attachment_locator(self):
         for denial in ("acl", "rule", "scope", "missing"):
             for url in ("", "legacy-file://private.pdf"):

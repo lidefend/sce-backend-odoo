@@ -3,6 +3,7 @@
   <LayoutShell
     :content-layout="recordContentLayoutMode"
     :class="['sc-page', 'sc-product-workspace-stack', { 'contract-form-native-shell': useNativeFormTree }]"
+    :data-printable-form="status === 'ok' && !isConfigurationPreview && !showCurrentFormFieldConfigScope && !recordMissing && !renderErrorMessage || undefined"
     data-product-page-mode="form" data-semantic-component="ContractFormPage"
     :data-state="status"
     :data-form-model="model"
@@ -35,6 +36,12 @@
     <h1 v-if="initialFormLoading" class="sc-visually-hidden">{{ pageDisplayTitle }}</h1>
     <ScInlineState v-if="recordId && primarySubmitAction && route.query.create_recovery === 'upload'" state="error" label="单据已保存，附件上传未完成。请在当前单据重新选择附件后提交。" />
     <ScInlineState v-else-if="recordId && primarySubmitAction && route.query.create_recovery === 'submit'" state="error" label="单据已保存，提交未完成。请在当前单据核对后重试。" />
+    <div ref="printHeading" class="form-print-heading">
+      <strong>{{ pageDisplayTitle }}</strong>
+      <span v-if="pageDisplaySubtitle && pageDisplaySubtitle !== pageDisplayTitle">{{ pageDisplaySubtitle }}</span>
+      <span v-if="nativeStatusbar.visible">{{ nativeStatusbar.states.find(item => item.value === nativeStatusbar.current)?.label }}</span>
+      <span v-if="hasChanges || !recordId">未保存草稿</span>
+    </div>
     <ContractFormProductHeader
       v-if="!initialFormLoading && !recordMissing && !renderErrorMessage && status !== 'error'"
       :title="pageDisplayTitle" :subtitle="pageDisplaySubtitle" :prefer-page-title="Boolean(actionEntryHeading)" :hide-title="!isConfigurationPreview && suppressPageHeaderTitle" :show-hud="showHud"
@@ -701,6 +708,7 @@ import { relationActionOrigin, workItemActionOrigin } from './contractForm/relat
 import { useActionResponseNavigation } from './contractForm/useActionResponseNavigation';
 import { usePrimaryFormActionRuntime } from './contractForm/usePrimaryFormActionRuntime';
 import { submissionRequirementErrors } from './contractForm/submissionRequirements';
+import { previewContractReport } from '../utils/filePreview';
 import { useFormActionRuntime } from './contractForm/useFormActionRuntime';
 import { useFormConfigSaveRuntime } from './contractForm/useFormConfigSaveRuntime';
 import { applyFormRuntimeStatusEvent } from './contractForm/runtimeStateApplier';
@@ -767,6 +775,42 @@ import {
 } from './contractForm/contractRuntimeVm';
 import { useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
 markCreateTiming('form_setup');
+// Single-line controls cannot wrap in print. Keep only the visible display text
+// for the duration of the native print dialog, including browser-initiated print.
+const printHeading = ref<HTMLElement | null>(null);
+const printControls = new Set<HTMLElement>();
+function clearPrintValues() {
+  for (const control of printControls) delete control.dataset.printValue;
+  printControls.clear();
+}
+function preparePrintValues() {
+  clearPrintValues();
+  const form = printHeading.value?.closest('[data-printable-form]');
+  const inputs = form?.querySelectorAll<HTMLInputElement>(
+    '[data-workspace-primary-content] .t-input > input[type="text"]',
+  );
+  inputs?.forEach((input) => {
+    const control = input.parentElement;
+    if (!control || !input.value || !input.getClientRects().length
+      || input.closest('[hidden], [aria-hidden="true"]') || input.checkVisibility?.({ checkOpacity: true }) === false) return;
+    const style = getComputedStyle(input);
+    if (style.visibility !== 'visible' || style.opacity === '0'
+      || (style.getPropertyValue('-webkit-text-security') || 'none') !== 'none') return;
+    control.dataset.printValue = input.value;
+    printControls.add(control);
+  });
+}
+onMounted(() => {
+  window.addEventListener('beforeprint', preparePrintValues);
+  window.addEventListener('afterprint', clearPrintValues);
+});
+onScopeDispose(() => {
+  if (typeof window === 'undefined') return;
+  window.removeEventListener('beforeprint', preparePrintValues);
+  window.removeEventListener('afterprint', clearPrintValues);
+  clearPrintValues();
+});
+
 onMounted(() => markCreateTiming('form_mounted'));
 
 const route = useRoute();
@@ -1447,6 +1491,13 @@ const {
 const {
   runAction,
 } = useFormActionRuntime({
+  printCurrentForm: () => {
+    if (status.value === 'ok' && !isConfigurationPreview.value && !showCurrentFormFieldConfigScope.value) window.print();
+  },
+  downloadReport: async (id, record, owns) => {
+    if (hasChanges.value) throw new Error('请先保存更改，再下载报表');
+    return previewContractReport(v2ContractStore.value?.snapshot, id, [record], owns);
+  },
   beginActionFeedback: actionFeedback.begin,
   validateSubmissionRequirements,
   actionId: () => actionId.value || 0,
@@ -2482,4 +2533,100 @@ const boundFormDesignerSnapshot = computed(() => {
 </script><style scoped src="./contractForm/ContractFormPage.css"></style>
 <style scoped>
 .configuration-preview-banner { border: 2px solid var(--sc-app-info-border); }
+</style>
+<style>
+.form-print-heading { display: none; }
+@media print {
+  /* Print only the active form subtree, retaining native field visibility. */
+  body:has([data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])),
+  [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]),
+  [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell,
+    [data-professional-collaboration-component="panel"], .submission-feedback, .sc-table-scroll-tools,
+    button:not([role="combobox"], [role="switch"], [role="tab"]), [role="tab"][aria-selected="false"]) {
+    display: none !important;
+  }
+  html:has([data-printable-form]), body:has([data-printable-form]),
+  body :has([data-printable-form]), [data-printable-form], [data-printable-form] > [data-workspace-primary-content] {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  body:has([data-printable-form]) { margin: 10mm !important; }
+  [data-printable-form] .form-print-heading {
+    display: flex;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+    align-items: baseline;
+    gap: 1em;
+    border-bottom: 1pt solid currentColor;
+    margin-bottom: 5mm;
+    padding-bottom: 3mm;
+  }
+  .form-print-heading strong { font-size: 16pt; }
+  [data-printable-form] :is(div, section, article, main, fieldset) {
+    overflow: visible !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
+    overflow-wrap: anywhere;
+  }
+  [data-printable-form] textarea { field-sizing: content; height: auto !important; }
+  /* Grid fragmentation can place the next group over a multipage collection. */
+  [data-printable-form] :is(.form-grid, .product-page-pattern, .sc-native-contract-page, .native-form-tree, .native-container, .template-form-section-grid):not([hidden]):has([data-detail-collection-content]) {
+    display: block;
+    height: auto !important;
+  }
+  [data-printable-form] .field:not(:has([data-detail-collection-content])) { break-inside: avoid; }
+  [data-printable-form] :is(.t-input, .t-select__wrap) {
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  [data-printable-form] :is(input, textarea)::placeholder { color: transparent !important; }
+  [data-printable-form] :is(.t-input__suffix-icon, .t-input[data-print-value] > input) { display: none !important; }
+  [data-printable-form] .t-input[data-print-value] {
+    display: block !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    line-height: 1.2 !important;
+  }
+  [data-printable-form] .t-input[data-print-value]::before { content: attr(data-print-value); }
+  [data-printable-form] :is(.t-table__content, .t-input, .t-input__wrap, .t-select__wrap, .o2m-cell-editor) {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  [data-printable-form] table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; }
+  [data-printable-form] col { width: auto !important; }
+  [data-printable-form] :is(td, th, tfoot) {
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    font-size: 8pt !important;
+    padding: 2pt !important;
+    white-space: normal !important;
+    vertical-align: top;
+    overflow-wrap: anywhere !important;
+  }
+  [data-printable-form] table :is(input, div, span) {
+    font-size: 8pt !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+  }
+  [data-printable-form] table .t-input[data-print-value] { word-break: break-all; }
+  [data-printable-form] tfoot { display: table-row-group; }
+  [data-printable-form] [data-detail-collection-pagination]::before { content: "当前明细页 "; }
+  [data-printable-form] tr { break-inside: avoid; }
+  [data-printable-form] thead { display: table-header-group; }
+  [data-printable-form] :is(h1,h2,h3,h4) { break-after: avoid; }
+}
 </style>

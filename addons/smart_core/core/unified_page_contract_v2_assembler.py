@@ -5801,6 +5801,28 @@ def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: st
         })
 
 
+def project_print_actions(contract: dict[str, Any], reports) -> None:
+    """Local printing consumes the rendered form. Only documents require a report."""
+    rows = []
+    if _dict(contract.get("pageInfo")).get("viewType") == "form":
+        rows.append({
+            "key": "form.print", "label": "打印当前表单", "intent": "window.print",
+            "backend_identity": "contract_action:form.print", "source_channel": "platform_form_action",
+            "execution_scope": "context", "selection": "none", "dispatch_mode": "local",
+            "visible_profiles": ["create", "edit", "readonly"], "presentation": {"tier": "secondary"},
+        })
+    rows.extend(reports)
+    for row in rows:
+        _append_actions(contract, [{
+            **row, "allowed": True, "enabled": True, "disabled": False,
+            "authorization_allowed": True, "entitlement_evaluated": True,
+        }], source_widget_id="page.header")
+        rule = contract["actionContract"]["actionRuleList"][-1]
+        rule.update(backendIdentity=row["backend_identity"], refreshMode="none",
+                    dispatchMode=row.get("dispatch_mode", "server"))
+        contract["statusContract"]["buttonStatus"][-1]["backendIdentity"] = row["backend_identity"]
+
+
 def project_runtime_business_actions(contract: dict[str, Any], *, work_item: bool = False) -> dict[str, Any]:
     """Promote extension business actions into the canonical V2 action authority."""
     runtime = _dict(contract.get("runtimeContract"))
@@ -7383,6 +7405,9 @@ def _append_ui_contract_actions(
         enabled_when = _dict(policy.get("enabled_when") or policy.get("enabledWhen"))
         kind = _text(row.get("kind") or row.get("type"))
         payload = _dict(row.get("payload"))
+        # Print bindings are refreshed at delivery, never window navigation.
+        if kind == "report" or row.get("source_group") == "print" or payload.get("native_type") == "ir.actions.report":
+            continue
         intent = _text(row.get("intent"))
         badge = _dict(row.get("badge"))
         display_label = _text(row.get("displayLabel") or row.get("display_label"))
