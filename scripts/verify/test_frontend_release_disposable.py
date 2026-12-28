@@ -38,6 +38,25 @@ class DisposableReleaseTest(unittest.TestCase):
         self.assertNotEqual(runner.runtime_declarations(before, 'other'), runner.runtime_declarations(after, 'other'))
         self.assertNotEqual(runner.runtime_declarations(before, path), runner.runtime_declarations('OTHER = 1', path))
 
+    def test_retire_only_owned_stopped_purchase_replacements(self):
+        env = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                   CONFIRM_ACCEPTANCE_CARRIER_DISCARD='DISCARD_MANAGED_ACCEPTANCE_CARRIER')
+        cid = 'a' * 64
+        facts = f"/{env['BACKEND_ACCEPTANCE_NAME']}-rollback-{cid[:12]}|exited|sc-fe-local-purchase|odoo|{ROOT}"
+        with patch.object(runner, 'command') as invoke:
+            with self.assertRaises(ValueError):
+                runner.discard_purchase_backups(dict(env, SC_DISPOSABLE_PURPOSE='release'))
+            invoke.assert_not_called()
+            for invalid in [facts.replace('exited', 'running'), facts + '/other',
+                            facts.replace(cid[:12], '0' * 12), facts.replace('purchase|', 'other|')]:
+                invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=value) for value in [cid, invalid]]
+                with self.assertRaises(ValueError):
+                    runner.discard_purchase_backups(env)
+                self.assertFalse(any(call.args[0][:2] == ['docker', 'rm'] for call in invoke.call_args_list))
+            invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=value) for value in [cid, facts, '']]
+            runner.discard_purchase_backups(env)
+            invoke.assert_called_with(['docker', 'rm', cid], env)
+
     def test_purchase_requires_disposable_database_and_excludes_probe(self):
         with self.assertRaises(ValueError):
             runner.main(probe=True, purchase=True)

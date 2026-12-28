@@ -133,6 +133,33 @@ def check_purchase_installation(installed, head, env):
             raise ValueError('installed purchase declarations differ from candidate')
 
 
+def discard_purchase_backups(env):
+    """Retire stopped replacements only after successful disposable purchase acceptance."""
+    if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
+            or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
+            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-purchase'
+            or env.get('BACKEND_ACCEPTANCE_NAME') != 'sc-backend-odoo-local-purchase'
+            or env.get('ODOO_DATA') != 'sc_fe_local_purchase_odoo'
+            or env.get('DB_NAME') != 'sc_frontend_acceptance'
+            or env.get('CONFIRM_ACCEPTANCE_CARRIER_DISCARD') != 'DISCARD_MANAGED_ACCEPTANCE_CARRIER'):
+        raise ValueError('purchase cleanup requires confirmed disposable ownership')
+    ids = command(['docker', 'ps', '-aq', '--no-trunc', '--filter', 'volume=' + env['ODOO_DATA'],
+                   '--filter', 'label=com.docker.compose.oneoff=True'], env, capture=True).stdout.split()
+    for cid in ids:
+        if not re.fullmatch('[a-f0-9]{64}', cid):
+            raise ValueError('invalid purchase backup id')
+        fmt = ('{{.Name}}|{{.State.Status}}|{{index .Config.Labels "com.docker.compose.project"}}|'
+               '{{index .Config.Labels "com.docker.compose.service"}}|'
+               '{{index .Config.Labels "com.docker.compose.project.working_dir"}}')
+        facts = command(['docker', 'inspect', '--format', fmt, cid], env, capture=True).stdout.strip()
+        expected = f"/{env['BACKEND_ACCEPTANCE_NAME']}-rollback-{cid[:12]}|exited|sc-fe-local-purchase|odoo|{ROOT}"
+        if facts != expected:
+            raise ValueError('purchase backup ownership mismatch')
+    for cid in ids:
+        command(['docker', 'rm', cid], env)
+    print(f'[purchase.cleanup] retired={len(ids)}', flush=True)
+
+
 def purchase_draft(env, *, snapshot=False):
     if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
             or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
@@ -269,6 +296,14 @@ def main(probe=False, purchase=False):
             targets = ('frontend.acceptance.down', 'backend.acceptance.down',
                        'acceptance.runtime.carrier.discard') if result == 0 and not probe else ()
             for target in targets:
+                if purchase and target == 'acceptance.runtime.carrier.discard':
+                    if any(item['status'] for item in cleanup):
+                        break
+                    try:
+                        discard_purchase_backups(env)
+                    except (ValueError, OSError, subprocess.CalledProcessError):
+                        cleanup.append(dict(target='purchase.backups', status=1))
+                        break
                 status = command(['make', '--no-print-directory', target], env, check=False).returncode
                 cleanup.append(dict(target=target, status=status))
             absent = False
