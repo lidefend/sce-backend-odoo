@@ -76,12 +76,15 @@ class OrganizationTemplateWizard(models.TransientModel):
         if "line_ids" in field_names:
             departments, jobs, mapping = _template_rows()
             values["line_ids"] = [
-                Command.create({"code": code, "label": label, "department_label": label, "kind": "department"})
+                Command.create({
+                    "code": code, "label": label, "department_label": label,
+                    "kind": "department", "selected": True,
+                })
                 for code, label in departments.items()
             ] + [
                 Command.create({
                     "code": code, "label": job["name"], "department_label": departments[mapping[code]],
-                    "kind": "job",
+                    "kind": "job", "selected": True,
                 })
                 for code, job in jobs.items()
             ]

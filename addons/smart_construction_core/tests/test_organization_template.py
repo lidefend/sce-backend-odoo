@@ -218,6 +218,10 @@ class TestOrganizationTemplate(TransactionCase):
         )
         self.assertEqual(wizard["runtimeContract"]["interactionMode"], "wizard")
         self.assertIn("action_preview", {row["name"] for row in ProductCapabilityContractFacts._contract_buttons(wizard)})
+        defaults = actor[wizard_action.res_model].default_get(["company_id", "line_ids"])
+        self.assertEqual(defaults["company_id"], self.company.id)
+        self.assertEqual(len(defaults["line_ids"]), 43)
+        self.assertTrue(all(values["selected"] for _op, _id, values in defaults["line_ids"]))
 
 
 
