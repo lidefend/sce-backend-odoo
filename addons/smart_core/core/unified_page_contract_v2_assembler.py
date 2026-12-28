@@ -7405,6 +7405,16 @@ def _append_ui_contract_actions(
         enabled_when = _dict(policy.get("enabled_when") or policy.get("enabledWhen"))
         kind = _text(row.get("kind") or row.get("type"))
         payload = _dict(row.get("payload"))
+        # Odoo view toolbars and app.action.config project model bindings.
+        # Their carriers do not create an XML button occurrence.
+        model_binding = (
+            _dict(row.get("source_authority")).get("kind") == "odoo_native_bound_action_projection"
+            or (
+                row.get("source_group") in ("action", "relate")
+                and _positive_int(payload.get("action_id"), 0) > 0
+                and bool(_list(payload.get("binding_view_types")))
+            )
+        )
         # Print bindings are refreshed at delivery, never window navigation.
         if kind == "report" or row.get("source_group") == "print" or payload.get("native_type") == "ir.actions.report":
             continue
@@ -7579,7 +7589,9 @@ def _append_ui_contract_actions(
                 ),
                 "permission_constraints": permission_constraints,
                 "entitlement_evaluated": entitlement_evaluated,
-                "source_channel": source_channel,
+                "source_channel": (
+                    "bound_model_action" if model_binding and not native_identity else source_channel
+                ),
                 "presentation_priority": _positive_int(
                     policy.get("presentation_priority")
                     or row.get("presentation_priority")

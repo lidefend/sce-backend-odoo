@@ -3043,6 +3043,53 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(rule["button"], {"name": "338", "type": "action"})
         self.assertEqual(rule["target"]["action_id"], 338)
 
+    def test_model_binding_keeps_identity_across_view_carriers(self):
+        binding = {
+            "key": "id:338",
+            "kind": "open",
+            "label": "Bound action",
+            "payload": {"action_id": 338},
+            "source_authority": {"kind": "odoo_native_bound_action_projection"},
+        }
+        native_toolbar_binding = {
+            "key": "id:338",
+            "kind": "open",
+            "label": "Bound action",
+            "source_group": "action",
+            "payload": {"action_id": 338, "binding_view_types": ["list", "form"]},
+        }
+        for view_type, surface, contents in (
+            ("form", "buttons", [binding]),
+            ("form", "toolbar", {"sidebar": [binding]}),
+            ("tree", "actions", [binding]),
+            ("tree", "toolbar", {"header": [native_toolbar_binding]}),
+            ("form", "toolbar", {"header": [native_toolbar_binding]}),
+        ):
+            with self.subTest(view_type=view_type, surface=surface):
+                source = {
+                    "model": "x.document",
+                    "view_type": view_type,
+                    "fields": {},
+                    "buttons": [binding],
+                    "views": {view_type: {surface: contents}},
+                }
+                contract = assembler.assemble_unified_page_contract_v2(
+                    source, source_type="ui.contract", client_type="web_pc",
+                    request_id="test.model.binding.carrier",
+                )
+                rule, = [
+                    row for row in contract["actionContract"]["actionRuleList"]
+                    if row["backendIdentity"] == "window_action:338"
+                ]
+                self.assertEqual(rule["sourceChannel"], "bound_model_action")
+                self.assertNotIn("nativeIdentity", rule)
+                self.assertEqual(rule["target"]["action_id"], 338)
+                self.assertEqual(len(rule["sourceTrace"]), 2)
+                self.assertTrue(all(
+                    trace["sourceChannel"] == "bound_model_action"
+                    for trace in rule["sourceTrace"]
+                ))
+
     def test_window_action_xmlid_refs_do_not_collapse_without_numeric_id(self):
         source = {
             "model": "res.partner",
