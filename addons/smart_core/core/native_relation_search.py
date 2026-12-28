@@ -452,9 +452,8 @@ def prepare_relation_search(handler, model, search, params, context):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
     from .project_context import record_in_business_scope
 
-    source = {key: value for key, value in search["source"].items() if key != "entry"}
-    _field_context, parent_domain = resolve_candidate_query(
-        parent.env, source, model, params, context, record_in_business_scope,
+    parent_domain = resolve_candidate_query(
+        parent, node, search["source"]["field"], params, record_in_business_scope,
         handler._dig(params, "domain", []),
     )
     domain = AND([parent_domain, entry.get("domain") or [], _select_filters(target, filters, definitions),

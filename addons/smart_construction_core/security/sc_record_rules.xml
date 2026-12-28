@@ -662,9 +662,8 @@
 
         <!-- =========================================================
              财务中心：付款申请 record rules
-             - 普通企业结算经办角色：按有效角色与数据范围
-             - 原生经办组：沿用负责或关注范围
-             - manager: 允许公司范围
+             - read/user: 仅限负责或关注的项目
+             - manager: 放行全部
         ========================================================== -->
         <record id="rule_sc_project_manager_payment_request" model="ir.rule">
             <field name="name">SC Project Manager - payment.request for managed projects</field>
@@ -1019,9 +1018,8 @@
 
         <!-- =========================================================
              财务中心：资金台账 record rules
-             - 普通企业结算经办角色：按有效角色与数据范围
-             - 原生经办组：沿用负责或关注范围
-             - manager: 允许公司范围
+             - read/user: 仅限负责或关注的项目
+             - manager: 放行全部
         ========================================================== -->
         <record id="rule_sc_comprehensive_cost_summary_source_scope" model="ir.rule">
             <field name="name">SC Actual cost report source scope</field>

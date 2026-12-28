@@ -684,16 +684,16 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
 
             query = [("project_id", "=", 7)]
             scope = Mock(return_value=(True, {}))
-            self.assertEqual(native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query),
-                             ({}, [["project_id", "=", 7]]))
+            self.assertEqual(native.resolve_candidate_query(parent, occurrence, "target_id", {}, scope, query),
+                             [["project_id", "=", 7]])
             project.browse.assert_called_once_with(7)
             scope.assert_called_once_with(project, 7, {}, {})
             project.browse.return_value.exists.return_value.check_access_rule.assert_called_once_with("read")
 
             with self.assertRaises(native.NativeRelationDraftContextRequired):
-                native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query + [("project_id", "=", 8)])
+                native.resolve_candidate_query(parent, occurrence, "target_id", {}, scope, query + [("project_id", "=", 8)])
             with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
-                native.resolve_candidate_query({}, reference, "x.target", {}, {}, Mock(return_value=(False, {})), query)
+                native.resolve_candidate_query(parent, occurrence, "target_id", {}, Mock(return_value=(False, {})), query)
 
     def test_draft_project_binds_with_server_default_company(self):
         from xml.etree import ElementTree
@@ -731,19 +731,17 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(declared["draft_input"], {
             "carrier": "domain", "parent_field": "project_id", "target_field": "project_id", "operator": "=",
         })
-        source = {"record_id": 0, "field": "target_id"}
         occurrence = ElementTree.Element("field", {"domain": domain})
-        with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
-            allowed = Mock(return_value=(True, {}))
-            self.assertEqual(native.resolve_candidate_query(
-                {}, source, "x.target", {}, {}, allowed, [("project_id", "=", 77), ("company_id", "=", 9)],
-            ), ({}, [["project_id", "=", 77], ["company_id", "=", 3]]))
-            with self.assertRaises(native.NativeRelationDraftContextRequired):
-                native.resolve_candidate_query({}, source, "x.target", {}, {}, allowed, [])
-            with self.assertRaises(native.NativeRelationContextError):
-                native.resolve_candidate_query(
-                    {}, source, "x.target", {}, {}, Mock(return_value=(False, {})), [("project_id", "=", 77)],
-                )
+        allowed = Mock(return_value=(True, {}))
+        self.assertEqual(native.resolve_candidate_query(
+            parent, occurrence, "target_id", {}, allowed, [("project_id", "=", 77), ("company_id", "=", 9)],
+        ), [["project_id", "=", 77], ["company_id", "=", 3]])
+        with self.assertRaises(native.NativeRelationDraftContextRequired):
+            native.resolve_candidate_query(parent, occurrence, "target_id", {}, allowed, [])
+        with self.assertRaises(native.NativeRelationContextError):
+            native.resolve_candidate_query(
+                parent, occurrence, "target_id", {}, Mock(return_value=(False, {})), [("project_id", "=", 77)],
+            )
         self.assertEqual(native.candidate_dependency_status(
             parent, 0, "target_id", "{}", "['|',('project_id','=',project_id),('company_id','=',company_id)]",
         ), ("requires_saved_parent", None))
@@ -766,12 +764,10 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             with self.subTest(record_id=record_id, domain=domain):
                 parent.__bool__.return_value = bool(record_id)
                 parent.id = record_id
-                source = {"record_id": record_id, "field": "target_id"}
                 occurrence = ElementTree.Element("field", {"domain": domain})
-                with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
-                    self.assertEqual(native.resolve_candidate_query(
-                        {}, source, "x.target", {}, {}, Mock(), [],
-                    ), ({}, expected))
+                self.assertEqual(native.resolve_candidate_query(
+                    parent, occurrence, "target_id", {}, Mock(), [],
+                ), expected)
         parent.read.assert_called_once_with(["company_id"])
 
     def test_virtual_draft_defaults_resolve_native_many2one_domains_without_saving(self):
@@ -2428,19 +2424,37 @@ class TestNativeRelationSearch(unittest.TestCase):
         node = {"type": "field", "fieldInfo": info, "attributes": {"context": raw}}
         contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
                     "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}}}
+        contract["dataContract"] = {
+            "dataMeta": {"sourceContext": {"context": {"default_direction": "out"}}},
+        }
         self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
         entry = info["relation_entry"]
         spec = entry["search_dialog"]["execution"]
         self.assertTrue(spec["filters"][0]["available"])
-        native = ElementTree.Element("field", {"context": raw, "domain": "[('state', '=', 'enabled')]"})
+        native = ElementTree.Element("field", {
+            "context": raw,
+            "domain": "[('direction', '=', context.get('default_direction', 'unset'))]",
+        })
         params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
         handler = self.module.ApiDataHandler()
         from odoo.addons.smart_core.core import native_relation_context
         with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)), \
-                patch.object(native_relation_context, "candidate_source", return_value=(parent, native)):
-            returned, domain, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
-            self.assertEqual(returned.env.context["search_mode"], "customer")
-            self.assertEqual(domain[1][0], [["state", "=", "enabled"]])
+                patch.object(native_relation_context, "candidate_source") as reopen:
+            for request_context in ({}, {"default_direction": "in"}, {"default_direction": "out"}):
+                with self.subTest(request_context=request_context):
+                    apply_context(request_context)
+                    returned, domain, *_ = self.search.prepare_relation_search(
+                        handler, "x.target", params, {}, request_context,
+                    )
+                    self.assertEqual(returned.env.context["search_mode"], "customer")
+                    self.assertEqual(domain[1][0], [["direction", "=", "out"]])
+                    self.assertEqual(
+                        native_relation_context.resolve_candidate_query(
+                            parent, native, "target_id", {}, Mock(), [],
+                        ),
+                        domain[1][0],
+                    )
+            reopen.assert_not_called()
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", params, {}, {})

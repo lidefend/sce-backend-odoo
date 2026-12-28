@@ -12,11 +12,14 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_construction_core/security/sc_record_rules.xml",
-    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "existing local Make tools; no database or service access"
+    "kind": "isolated-local",
+    "authority": "Managed isolated Odoo tests and local Make tools"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -59,7 +62,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify authorized role-scoped incoming and outgoing settlements without project membership and reject out-of-scope records.",
+  "next_exact_step": "Verify the effective entry context, the scoped settlement workflow and the product fact closure on the exact candidate.",
   "id": "SETTLEMENT-01",
   "branch": "fix/settlement-01-draft-contract",
   "status": "active",

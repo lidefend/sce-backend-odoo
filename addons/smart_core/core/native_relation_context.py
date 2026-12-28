@@ -296,27 +296,25 @@ def _normalize_existing_relation_id(value):
 
 
 
-def resolve_candidate_query(env, source, target_model, params, context, in_scope, domain):
-    parent, node = candidate_source(env, source, target_model, params, context, in_scope)
-    record_id, field_name = source["record_id"], source["field"]
-    resolved_context = record_context(parent, record_id, node.get("context") or "{}")
+def resolve_candidate_query(parent, node, field_name, params, in_scope, domain):
+    """Evaluate the native domain of the already authorized field occurrence."""
     raw_domain = _domain_source(parent, field_name, node.get("domain"))
     try:
-        return resolved_context, _evaluate_domain(parent, raw_domain)
+        return _evaluate_domain(parent, raw_domain)
     except NativeRelationDraftContextRequired:
-        if record_id:
+        if parent:
             raise
         defaults = _draft_domain_default_values(parent, field_name, raw_domain)
         if defaults is not None:
             try:
-                return resolved_context, _evaluate_domain(parent, raw_domain, defaults)
+                return _evaluate_domain(parent, raw_domain, defaults)
             except NativeRelationDraftContextRequired:
                 pass
         binding = _draft_domain_binding(parent, field_name, raw_domain)
         if not binding:
             raise
-        values = _draft_domain_values(parent, binding, domain, params, context, in_scope)
-        return resolved_context, _evaluate_domain(parent, raw_domain, values)
+        values = _draft_domain_values(parent, binding, domain, params, dict(parent.env.context), in_scope)
+        return _evaluate_domain(parent, raw_domain, values)
 
 
 def _domain_source(parent, field_name, raw):
