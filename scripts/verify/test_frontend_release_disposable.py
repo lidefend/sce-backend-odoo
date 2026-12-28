@@ -14,6 +14,60 @@ import frontend_release_disposable as runner
 
 
 class DisposableReleaseTest(unittest.TestCase):
+    def test_purchase_line_readbacks(self):
+        # Import the exact verifier used after both reload and navigation back to the draft.
+        subprocess.run(['node', '--input-type=module'], cwd=Path(__file__).parent,
+                       check=True, text=True, input=r"""
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readLine } from './purchase_draft_browser_readback.mjs';
+
+const first = { product: 1, unit: 1, qty: 3, price: 17, subtotal: 51, date: '2027-01-05 00:00:00' };
+const row = (id, data) => ({
+  id, product_id: [data.product, 'material'], product_uom: [data.unit, 'unit'],
+  product_qty: data.qty, price_unit: data.price, price_subtotal: data.subtotal, date_planned: data.date,
+});
+const response = records => ({ ok: () => true, json: async () => ({ ok: true, data: { records } }) });
+
+for (const existing of [false, true]) {
+  const kind = existing ? 'existing' : 'empty';
+  const expected = existing
+    ? { product: 2, unit: 1, qty: 5, price: 11, subtotal: 55, date: '2027-02-02 01:00:00' }
+    : { ...first, product: 2, date: '2027-02-01 00:00:00' };
+  const draft = { comparison: { native_form: expected, product: 2, unit: 1,
+    original: existing ? { id: 8, expected: first } : undefined } };
+  const records = () => existing ? [row(9, expected), row(8, first)] : [row(9, expected)];
+  const verify = (rows, id) => readLine(response(rows), draft, existing, id);
+  test(kind + ' checks both reads regardless of row order', async () => {
+    const id = await verify(records());
+    assert.equal(id, 9);
+    assert.equal(await verify(records().reverse(), id), id);
+    await assert.rejects(verify(records(), 19), assert.AssertionError);
+  });
+  for (const index of existing ? [0, 1] : [0]) {
+    for (const [key, value] of Object.entries({
+      price_subtotal: 999, date_planned: '2030-01-01 00:00:00', product_id: 123, product_uom: 42,
+      product_qty: 8, price_unit: 77, id: 0,
+    })) {
+      test(kind + ' rejects wrong ' + key + ' on row ' + index + ' at either read', async () => {
+        const bad = records();
+        bad[index][key] = value;
+        await assert.rejects(verify(bad), assert.AssertionError);
+        await assert.rejects(verify(bad, 9), assert.AssertionError);
+      });
+    }
+  }
+  test(kind + ' forbids extra or missing rows', async () => {
+    await assert.rejects(verify(records().slice(0, -1)), assert.AssertionError);
+    await assert.rejects(verify([...records(), row(25, first)]), assert.AssertionError);
+    if (existing) {
+      await assert.rejects(verify([row(9, expected), row(18, first)]), assert.AssertionError);
+      await assert.rejects(verify([row(8, expected), row(8, first)]), assert.AssertionError);
+    }
+  });
+}
+""")
+
     def test_purchase_installation_preserves_install_inputs(self):
         with patch.object(runner, 'command') as invoke:
             for path in ['addons/smart_core/models/a.py', 'addons/smart_core/views/a.xml',

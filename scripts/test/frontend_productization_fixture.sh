@@ -111,9 +111,11 @@ def prepare_purchase(env):
 
 
 def seed_draft(env, buyer, supplier, project, product):
+    from odoo import fields
     orders = env["purchase.order"]
     order = orders.with_user(buyer).create({
         "partner_id": supplier.id, "project_id": project.id, "partner_ref": "FE-PO-01",
+        "date_order": fields.Datetime.now().replace(second=0, microsecond=0),
         "order_line": [(0, 0, dict(product_id=product.id, name=product.name, product_qty=2,
                                    price_unit=15, product_uom=product.uom_po_id.id,
                                    date_planned="2027-01-05 00:00:00"))],
@@ -121,7 +123,7 @@ def seed_draft(env, buyer, supplier, project, product):
     return order
 
 
-def native_comparison(env, draft):
+def native_comparison(env, draft, *, existing):
     from odoo.tests import Form
     buyer = env.ref(fx.MODULE + ".fe_user_po_buyer")
     order = draft.with_user(buyer).with_context(allowed_company_ids=draft.company_id.ids)
@@ -145,19 +147,29 @@ def native_comparison(env, draft):
                             ['product_id'], spec)['value']
     info = dict(uid=buyer.id, vendor=vendor.id, product=product.id, unit=product.uom_po_id.id,
                 order_date=parent['date_order'], defaults=describe(defaults), init=describe(initial), change=describe(change))
-    try:
-        with env.cr.savepoint():
-            form = Form(order)
-            form.partner_id = vendor
-            form.project_id = project
-            line = form.order_line.new()
-            line.product_id = product
-            line.product_qty = 3
-            line.price_unit = 17
-            info['native_form'] = dict(date=str(line.date_planned), unit=line.product_uom.id,
-                                       product=line.product_id.id, subtotal=line.price_subtotal)
-    except Exception as exc:
-        info['form_error'] = type(exc).__name__ + ': ' + str(exc)[:220]
+    def expectation(line):
+        if not line.date_planned:
+            raise RuntimeError("native Form returned no arrival date")
+        return dict(date=str(line.date_planned), unit=line.product_uom.id,
+                    product=line.product_id.id, qty=line.product_qty,
+                    price=line.price_unit, subtotal=line.price_subtotal)
+
+    if len(order.order_line) != int(existing):
+        raise RuntimeError("unexpected purchase fixture line count")
+    # Exercise the same header and row edits as the buyer without saving the Form.
+    form = Form(order)
+    form.partner_id = vendor
+    form.project_id = project
+    if existing:
+        with form.order_line.edit(0) as original:
+            original.product_qty = 3
+            original.price_unit = 17
+            info['original'] = dict(id=order.order_line.id, expected=expectation(original))
+    line = form.order_line.new()
+    line.product_id = product
+    line.product_qty = 5 if existing else 3
+    line.price_unit = 11 if existing else 17
+    info['native_form'] = expectation(line)
     from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec, onchange_native_child, initialize_native_child
     from odoo.addons.smart_core.core.native_onchange_spec import normalize_native_onchange_values
     parent_spec, view, _ = build_native_onchange_spec(order, include_view_id=True)
@@ -189,11 +201,13 @@ orders = env['purchase.order'].with_user(buyer).with_context(allowed_company_ids
 empty = orders.create(dict(partner_id=draft.partner_id.id, project_id=draft.project_id.id,
                            date_order=draft.date_order.replace(second=0, microsecond=0),
                            partner_ref='FE-PO-01'))
-comparison = native_comparison(env, empty)
-if comparison.get('native_form', {}).get('subtotal') != 51:
-    raise RuntimeError('native Form did not compute expected line')
+comparison = native_comparison(env, empty, existing=False)
+retained = native_comparison(env, draft, existing=True)
+if comparison['native_form']['subtotal'] != 51 or retained['native_form']['subtotal'] != 55:
+    raise RuntimeError('native Form did not compute expected lines')
 env.cr.commit()
-print("FE_PURCHASE_DRAFT=" + json.dumps(dict(id=empty.id, name=empty.name, comparison=comparison, existing=dict(id=draft.id, name=draft.name))))
+print("FE_PURCHASE_DRAFT=" + json.dumps(dict(id=empty.id, name=empty.name, comparison=comparison,
+    existing=dict(id=draft.id, name=draft.name, comparison=retained))))
 DRAFT
   exit 0
 fi

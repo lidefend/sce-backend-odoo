@@ -52,8 +52,7 @@
     ".agent/runs/PREVIEW-1434/run.json",
     "scripts/verify/contract_form_side_effect_regression_guard.py",
     "scripts/verify/test_frontend_standard_preview.py",
-    "scripts/verify/purchase_draft_browser_readback.mjs",
-    "scripts/verify/purchase_draft_browser_readback.test.mjs"
+    "scripts/verify/purchase_draft_browser_readback.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -91,8 +90,7 @@
         "scripts/verify/test_frontend_release_disposable.py",
         "config/ci/path_ownership_v1.json",
         "scripts/ci/test_ci_path_ownership.py",
-        "scripts/verify/purchase_draft_browser_readback.mjs",
-        "scripts/verify/purchase_draft_browser_readback.test.mjs"
+        "scripts/verify/purchase_draft_browser_readback.mjs"
       ]
     },
     "purchase": {
@@ -109,8 +107,7 @@
         "scripts/verify/test_frontend_release_disposable.py",
         "config/ci/path_ownership_v1.json",
         "scripts/ci/test_ci_path_ownership.py",
-        "scripts/verify/purchase_draft_browser_readback.mjs",
-        "scripts/verify/purchase_draft_browser_readback.test.mjs"
+        "scripts/verify/purchase_draft_browser_readback.mjs"
       ]
     }
   },

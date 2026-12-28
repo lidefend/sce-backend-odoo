@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readLine } from './purchase_draft_browser_readback.mjs';
 import { launchChromium } from './playwright_runtime.mjs';
 import { matrixLoginUrl } from './business_entry_matrix_model.mjs';
 import { attachCapture, navigateEntry, releasedNavigationLeaves } from './business_entry_matrix_browser.mjs';
@@ -9,7 +10,7 @@ assert.equal(env.DB_NAME, 'sc_frontend_acceptance');
 assert.equal(env.FRONTEND_URL, 'http://127.0.0.1:' + env.FRONTEND_ACCEPTANCE_PORT);
 assert.ok(env.SC_ACCEPTANCE_FIXTURE_PASSWORD);
 const fixture = JSON.parse(env.FE_PURCHASE_DRAFT);
-console.log('[purchase] native', JSON.stringify(fixture.comparison));
+console.log('[purchase] native', JSON.stringify([fixture.comparison, fixture.existing.comparison]));
 const browser = await launchChromium({ headless: true });
 let page;
 
@@ -210,26 +211,7 @@ async function exercise(draft, existing) {
   for (const [key, expected] of [['product_qty', [3, 5]], ['price_unit', [17, 11]]]) {
     assert.deepEqual(await cells(key).evaluateAll(nodes => nodes.map(n => Number(n.querySelector('input')?.value || n.innerText))), expected.slice(0, index + 1));
   }
-  async function readLine(response) {
-    const records = (await response.json()).data.records;
-    const idOf = value => Array.isArray(value) ? value[0] : value;
-    const wanted = records.filter(r => idOf(r.product_id) === fixture.comparison.product);
-    assert.equal(wanted.length, 1);
-    const line = wanted[0];
-    console.log('[purchase] readback', JSON.stringify({ id: line.id, product: line.product_id,
-      unit: line.product_uom, date: line.date_planned, qty: line.product_qty,
-      price: line.price_unit, subtotal: line.price_subtotal }));
-    assert.ok(Number.isSafeInteger(line.id) && line.id > 0);
-    assert.equal(idOf(line.product_uom), fixture.comparison.native_form.unit);
-    assert.ok(line.date_planned);
-    if (!existing) {
-      assert.equal(line.date_planned, fixture.comparison.native_form.date);
-      assert.equal(line.price_subtotal, 51);
-      assert.equal(records.length, 1);
-    }
-    return line.id;
-  }
-  const savedId = await readLine(await refreshed);
+  const savedId = await readLine(await refreshed, draft, existing);
   console.log('[purchase] persisted header, supplier, project, qty and price', { blocked });
   await button(/^返回$/).click();
   await row.waitFor();
@@ -240,7 +222,7 @@ async function exercise(draft, existing) {
   const reopened = lineRead();
   await row.click();
   await field('partner_id').waitFor();
-  assert.equal(await readLine(await reopened), savedId);
+  assert.equal(await readLine(await reopened, draft, existing, savedId), savedId);
   console.log('[purchase] buyer PASS', draft.name, savedId);
   await page.close();
   return { readerConflict, denial: reader.state.denial, record: draft.id };
