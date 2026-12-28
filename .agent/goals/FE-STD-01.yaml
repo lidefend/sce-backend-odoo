@@ -11,13 +11,18 @@
         ".agent/active-runs.json",
         ".agent/goals/FE-STD-01.yaml",
         ".agent/runs/FE-STD-01/run.json",
-        "docs/ops/iterations/fe-std-01a.md"
+        "docs/ops/iterations/fe-std-01a.md",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py"
       ],
       "product_behavior": "只读审计，不改变产品",
       "validation": "契约、视图、驱动与行为检查"
     },
     "acceptance": [
-      "verify.frontend.contract_basis.unit"
+      "verify.frontend.contract_basis.unit",
+      "verify.frontend.business_entry.evidence_scope.unit",
+      "ci.local.iteration"
     ],
     "exclusions": [
       "后端事实与权限、租户写入、产品源码修改、合并部署"

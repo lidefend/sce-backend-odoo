@@ -1,233 +1,253 @@
 # FE-STD-01A　正式入口与前端渲染审计
 
-主线 `514eb04916442e5159618cfdb883ee663c5a9425`。只读范围覆盖正式菜单、原生动作、契约消费、视图分派和组件。未修改业务配置或前端实现。以下为一次性审计快照，不参与授权、路由和运行时配置。
+主线 `ff7932a2ab4640274a83a438ecd2df48da6b7ce5`。只读范围覆盖正式菜单、原生动作、契约消费、视图分派和组件。未修改业务配置或前端实现。以下为一次性审计快照，不参与授权、路由和运行时配置。
 
 ## 结论与复验顺序
 
 [场景清单](../../../config/product_scenario_organization_v1.json)与[入口验收表](../../product/frontend_business_entry_acceptance_v1.csv)按菜单 XMLID 对账。145 个入口包括 144 个动作入口和一个角色首页。数据总览与项目报表共用动作，去重后有 143 个动作。两处入口仍需分别验证上下文与返回路径。
 
-[旧报告](../../frontend_productization/domain-rollout/systemwide-coverage-audit-v1.json)中 93 行有 87 行在本期同名命中，6 行只见于旧版。本期另有 58 行未命中。按当前入口验收表交叉核对如下。表内通过仅为历史标记，本轮没有执行租户级验收。
+[旧报告](../../frontend_productization/domain-rollout/systemwide-coverage-audit-v1.json)中 93 行有 87 行按菜单 XMLID 命中，6 行只见于旧版。本期另有 58 行未命中。按当前入口验收表交叉核对如下。表内通过仅为历史标记，本轮没有执行租户级验收。
 
 |旧报告|历史通过|历史待验|纯场景|合计|
 |---|---:|---:|---:|---:|
 |命中|81|6|0|87|
 |未命中|2|55|1|58|
 
-1. 先核准“业务场景”的验收目标。[企业菜单](../../../addons/smart_construction_core/views/support/product_scenario_views.xml#L71)指向 `action_sc_product_scenario_business_scope`，原生仅 tree，配置面为 `enterprise_business_scope`。[共享维护库](../../../addons/smart_construction_core/core_extension.py#L1403)使用 `action_sc_product_scenario`，与验收表一致。两者同模型、用途不同。前端验收应分别核对实际入口和只读配置上下文，若发布契约与菜单不一致再交后端。当前仅判定验收映射差异。
+1. 已纠正“业务场景”验收目标。[企业菜单](../../../addons/smart_construction_core/views/support/product_scenario_views.xml#L71)指向 `action_sc_product_scenario_business_scope`，由 [平台路由](../../../addons/smart_core/core/navigation_entry_target.py#L16) 交付 [专用管理页](../../../frontend/apps/web/src/views/EnterpriseInitializationView.vue)。需在 [ScenarioActivationPanel](../../../frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue) 验证企业启停、配置保存、目录生效与公司隔离。已保存未生效应保留提示。[共享维护库](../../../addons/smart_construction_core/core_extension.py#L1403) 继续使用 `action_sc_product_scenario`。两个动作没有改动。
 2. 优先验证采购订单的列表、表单及明细回读。该入口在当前菜单与安装态范围均存在，旧报告缺行，验收表待验。另核对数据总览、项目报表和成本报表的动作变化，以及税务报表从 pivot,graph,tree 增加 form 后的明细返回路径。历史通过不覆盖新组合。
 3. 逐项比对验收表渲染描述和 XML。项目台账还声明 kanban，快速创建项目仅声明 form，企业角色授权记录还声明 form。描述差异不能直接推导页面缺陷。配置专页、我的工作优先核对已发布入口目标。两项 account 外部动作仅有验收表视图依据，留给同一次登录验收回读。
 4. 组件检查未发现必须立即替换的依据。下轮优先补证多选键盘交互和报告入口，按结果决定 B～E 顺序。仅在 F 批统一跑真实租户，复用同一条记录与证据。不得用前端判断补充后端业务语义。
+
+## R1 验收映射修正
+
+以 [正式策略](../../../addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json) 的 construction.standard 菜单为基准。用相同菜单 XMLID 关联验收行，逐项核对 action_xmlid、res_model、label 和 group_label。按 [导航匹配函数](../../../scripts/verify/released_navigation_target.mjs) 静态回放，原表命中 143/144，修正后 144/144。回放使用合成正整数 ID，未模拟人员授权。
+
+|验收对象|变动及待验内容|
+|---|---|
+|业务场景|由共享维护动作改为企业范围专页，按企业回读启用项和生效目录|
+|项目看板 → 项目驾驶仓|按项目阶段浏览，回读详情及操作后的看板|
+|人员档案 → 系统用户|区分登录账号与员工档案，核对启停、公司和角色|
+|企业初始化 → 企业设置|只读入口经企业信息、系统用户、打印样式子动作办理|
+|预算类型 → 成本科目|核对原生层级、上下级关系、编码和回读|
+|供应商档案、客商黑名单|项目中心移至供应链与资源中心的采购与供应商组，黑名单禁止新增和删除|
+|材料入库、材料出库、材料退货|同样移至供应链与资源中心，保留材料收发组，空态不能证明办理|
+
+仅更新这十行。五个中心变更的验收菜单链取自[供应链层级](../../../addons/smart_construction_core/views/menu_product_project_wave1.xml)和[材料收发层级](../../../addons/smart_construction_core/views/menu_product_navigation_v2.xml)。未改变角色投影。其余行的原生组继承未纳入本轮授权审查。验收状态和历史证据原样保留。入口守卫补充同数量下的身份漂移、重复菜单和场景目标反例，未写死菜单或数量。
 
 ## 渲染依据
 
 按两个模块的 manifest 顺序解析菜单 action、窗口动作 res_model、view_mode、context。先按菜单 XMLID 连接，再比较动作和有序视图。纯场景单列。视图来自原生声明，专页来自入口声明。列表、看板、分析与活动经 [ActionView](../../../frontend/apps/web/src/views/ActionView.vue) 分派，表单经 [pageEntry](../../../frontend/apps/web/src/app/contracts/v2/pageEntry.ts) 与 ContractFormPage。层级工作表标注来自验收表，实际形态仍以当前记录契约为准。
 
-复用 [#1422 安装态归档](https://github.com/lidefend/sce-backend-odoo/actions/runs/52294505633/artifacts/18051261355)。核对 Git 树、执行日志摘要和 NATIVE_WIDGET_IMPACT 菜单全集，145 项一致，未解析目标与问题列表均为空。该检查证明安装态控件检查范围，不证明每个入口的浏览器交付。
+首轮基线 514eb0491 复用 [#1422 安装态归档](https://github.com/lidefend/sce-backend-odoo/actions/runs/52294505633/artifacts/18051261355)。核对 Git 树、执行日志摘要和 NATIVE_WIDGET_IMPACT 菜单全集，145 项一致，未解析目标与问题列表均为空。该检查证明安装态控件检查范围，不证明每个入口的浏览器交付。
 
 ### 逐项对账
 
-下表省略 smart_construction_core 命名空间。点击动作查看原生声明文件。旧版列只比较旧覆盖报告。历史列来自入口验收表。外部模块以原命名空间显示。
+[主线安装态归档](https://github.com/lidefend/sce-backend-odoo/actions/runs/52297635981/artifacts/18051811614) 的候选 ae8df674f 与 ff7932a2a 源码树相同。已复算归档与日志摘要。CONFIG_FACT_ALIGNMENT 为 matched，包含 11 个中心、49 个场景和 145 个入口。[安装态断言](../../../addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py#L2010) 对账菜单、场景键、动作、模型及发布状态。名称和中心由正式策略静态核对。该次 published_snapshot_checked 为 false，未覆盖在线发布快照和按账号可见性。
 
+- 静态列的“已核”指正式声明和验收表对账。外部模块的视图组合仅按表载记录。
+- 安装列的“入口”仅指上述入口契约一致。未逐页验证字段、按钮和动态数据。
+- 浏览器与办理列按本期证据独立判定。“待验”表示没有本期可绑定的完整证据，不表示检查失败。隔离组件夹具与旧浏览器报告不能替代本期登录和业务回读。历史通过 83 行、待验 61 行，另有一个纯场景。原始范围见验收表 evidence 和 gap 列。
+- 已知差异或特殊复验点单列。其余待验项需按角色验证页面与办理边界，纯展示页仅核对查询与返回。下表省略 smart_construction_core 命名空间，动作链接指向原生声明。
 
 #### 产品配置
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|企业设置|menu_sc_enterprise_initialization|[action_sc_enterprise_initialization](../../../addons/smart_construction_core/views/support/enterprise_initialization_views.xml)|res.company|form|表单|未收录|待验|
-|数据字典|menu_sc_dictionary|[action_sc_dictionary_manage](../../../addons/smart_construction_core/views/support/sc_dictionary_views.xml)|sc.dictionary|tree,form|列表/表单|未收录|待验|
-|成本科目|menu_sc_project_cost_code|[action_project_cost_code](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.cost.code|tree,form|列表/表单|未收录|待验|
-|阶段要求配置|menu_sc_project_stage_requirement_items|[action_sc_project_stage_requirement_items](../../../addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml)|sc.project.stage.requirement.item|tree,form|列表/表单|未收录|待验|
-|企业业务角色|menu_business_role|[action_business_role](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role|tree,form|列表/表单|未收录|待验|
-|企业角色分配|menu_user_role_assignment|[action_user_role_assignment](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.user.role.assignment|tree,form|列表/表单|未收录|待验|
-|数据权限|menu_sc_product_data_permission_v1|[action_sc_product_data_permission_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|res.users|tree,form|列表/表单|一致|通过|
-|角色授权调整|menu_business_role_change|[action_business_role_change](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role.change|tree,form|列表/表单|未收录|待验|
-|企业角色授权记录|menu_business_role_event|[action_business_role_event](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role.event|tree,form|列表/表单|未收录|待验|
-|审批岗位人员|menu_sc_approval_scope|[action_sc_approval_scope](../../../addons/smart_construction_core/views/support/approval_scope_views.xml)|sc.approval.scope|tree,form|列表/表单|未收录|待验|
-|流程审批配置|menu_sc_approval_policy|[action_sc_approval_policy](../../../addons/smart_construction_core/views/support/approval_policy_views.xml)|sc.approval.policy|tree,form|列表/表单|一致|通过|
-|业务场景|menu_sc_product_scenario_business_config|[action_sc_product_scenario_business_scope](../../../addons/smart_construction_core/views/support/product_scenario_views.xml)|sc.product.scenario|tree|enterprise_business_scope|未收录|待验|
-|表单配置|menu_sc_business_config_workbench|[action_sc_business_config_workbench](../../../addons/smart_construction_core/views/support/business_config_workbench_views.xml)|ui.business.config.contract|tree,form|business_config|一致|通过|
-|字段管理|menu_ui_form_field_policy_business_config|[action_ui_form_field_policy_business_config](../../../addons/smart_construction_core/views/support/form_field_policy_views.xml)|ui.form.field.policy|tree,form|列表/表单|一致|通过|
-|菜单配置|menu_ui_menu_config_policy_business_config|[smart_core.action_ui_menu_config_policy](../../../addons/smart_core/views/ui_menu_config_policy_views.xml)|ui.menu.config.policy|tree,form|menu_config|未收录|待验|
-|系统参数|menu_sc_product_system_parameter_v1|[action_sc_product_system_parameter_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.product.system.settings|form|system_parameters|一致|通过|
-|编码规则|menu_sc_product_numbering_rule_v1|[action_sc_product_numbering_rule_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|ir.sequence|tree,form|列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|企业设置|menu_sc_enterprise_initialization|[action_sc_enterprise_initialization](../../../addons/smart_construction_core/views/support/enterprise_initialization_views.xml)|res.company|form|只读设置入口|未收录|待验|已核|入口|待验|待验|只读入口及子动作|
+|数据字典|menu_sc_dictionary|[action_sc_dictionary_manage](../../../addons/smart_construction_core/views/support/sc_dictionary_views.xml)|sc.dictionary|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|成本科目|menu_sc_project_cost_code|[action_project_cost_code](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.cost.code|tree,form|层级规划/表单|未收录|待验|已核|入口|待验|待验|层级维护|
+|阶段要求配置|menu_sc_project_stage_requirement_items|[action_sc_project_stage_requirement_items](../../../addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml)|sc.project.stage.requirement.item|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|企业业务角色|menu_business_role|[action_business_role](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|企业角色分配|menu_user_role_assignment|[action_user_role_assignment](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.user.role.assignment|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|数据权限|menu_sc_product_data_permission_v1|[action_sc_product_data_permission_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|res.users|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|角色授权调整|menu_business_role_change|[action_business_role_change](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role.change|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|企业角色授权记录|menu_business_role_event|[action_business_role_event](../../../addons/smart_construction_core/views/support/business_role_views.xml)|sc.business.role.event|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|表单回读|
+|审批岗位人员|menu_sc_approval_scope|[action_sc_approval_scope](../../../addons/smart_construction_core/views/support/approval_scope_views.xml)|sc.approval.scope|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|流程审批配置|menu_sc_approval_policy|[action_sc_approval_policy](../../../addons/smart_construction_core/views/support/approval_policy_views.xml)|sc.approval.policy|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|业务场景|menu_sc_product_scenario_business_config|[action_sc_product_scenario_business_scope](../../../addons/smart_construction_core/views/support/product_scenario_views.xml)|sc.product.scenario|tree|企业范围管理专页|未收录|待验|已核|入口|待验|待验|企业启停与生效目录|
+|表单配置|menu_sc_business_config_workbench|[action_sc_business_config_workbench](../../../addons/smart_construction_core/views/support/business_config_workbench_views.xml)|ui.business.config.contract|tree,form|business_config|一致|通过|已核|入口|待验|待验|—|
+|字段管理|menu_ui_form_field_policy_business_config|[action_ui_form_field_policy_business_config](../../../addons/smart_construction_core/views/support/form_field_policy_views.xml)|ui.form.field.policy|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|菜单配置|menu_ui_menu_config_policy_business_config|[smart_core.action_ui_menu_config_policy](../../../addons/smart_core/views/ui_menu_config_policy_views.xml)|ui.menu.config.policy|tree,form|menu_config|未收录|待验|已核|入口|待验|待验|—|
+|系统参数|menu_sc_product_system_parameter_v1|[action_sc_product_system_parameter_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.product.system.settings|form|system_parameters|一致|通过|已核|入口|待验|待验|—|
+|编码规则|menu_sc_product_numbering_rule_v1|[action_sc_product_numbering_rule_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|ir.sequence|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
 
 #### 会计账务中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|会计科目表|menu_sc_account_chart_foundation|[action_sc_account_chart_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.account|tree,form|列表/表单|未收录|待验|
-|日记账|menu_sc_account_journal_foundation|[action_sc_account_journal_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.journal|tree,form|列表/表单|一致|通过|
-|分析账户|menu_sc_analytic_account_foundation|[action_sc_analytic_account_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.analytic.account|tree,form|列表/表单|一致|通过|
-|分析分配模型|menu_sc_analytic_distribution_foundation|[action_sc_analytic_distribution_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.analytic.distribution.model|tree,form|列表/表单|一致|通过|
-|日记账分录|account.menu_action_move_journal_line_form|account.action_move_journal_line|account.move|tree,kanban,form,activity（表载）|列表/看板/表单/活动|未收录|通过|
-|日记账项目|account.menu_action_account_moves_all|account.action_account_moves_all|account.move.line|tree,kanban,pivot,graph（表载）|列表/看板/透视/图表|未收录|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|会计科目表|menu_sc_account_chart_foundation|[action_sc_account_chart_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.account|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|日记账|menu_sc_account_journal_foundation|[action_sc_account_journal_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.journal|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|分析账户|menu_sc_analytic_account_foundation|[action_sc_analytic_account_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.analytic.account|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|分析分配模型|menu_sc_analytic_distribution_foundation|[action_sc_analytic_distribution_foundation](../../../addons/smart_construction_core/views/menu_product_accounting_foundation.xml)|account.analytic.distribution.model|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|日记账分录|account.menu_action_move_journal_line_form|account.action_move_journal_line|account.move|tree,kanban,form,activity（表载）|列表/看板/表单/活动|未收录|通过|已核|入口|待验|待验|外部动作视图回读|
+|日记账项目|account.menu_action_account_moves_all|account.action_account_moves_all|account.move.line|tree,kanban,pivot,graph（表载）|列表/看板/透视/图表|未收录|通过|已核|入口|待验|待验|外部动作视图回读|
 
 #### 供应链与资源中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|供应商档案|menu_sc_supplier_partner|[action_sc_supplier_partner](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|res.partner|tree,form|列表/表单|一致|通过|
-|客商黑名单|menu_sc_product_partner_blacklist_v1|[action_sc_product_partner_blacklist_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|res.partner|tree,form|列表/表单|一致|通过|
-|材料档案|menu_sc_material_catalog|[action_sc_material_product_template](../../../addons/smart_construction_core/views/support/product_extend_views.xml)|sc.material.catalog|tree,form|列表/表单|未收录|待验|
-|材料计划|menu_project_material_plan|[action_project_material_plan](../../../addons/smart_construction_core/views/core/material_plan_views.xml)|project.material.plan|tree,form|列表/表单|未收录|待验|
-|采购申请|menu_sc_material_purchase_request|[action_sc_material_purchase_request](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.purchase.request|tree,form|列表/表单|未收录|待验|
-|询比价|menu_sc_material_rfq|[action_sc_material_rfq](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.rfq|tree,form|列表/表单|未收录|待验|
-|材料进场验收|menu_sc_material_acceptance|[action_sc_material_acceptance](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.acceptance|tree,form|列表/表单|未收录|待验|
-|采购订单|menu_sc_purchase_order|[action_sc_purchase_order](../../../addons/smart_construction_core/views/core/purchase_extend_views.xml)|purchase.order|tree,form|列表/表单|未收录|待验|
-|材料入库|menu_sc_material_inbound|[action_sc_material_inbound_handling](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.inbound|tree,form|列表/表单|一致|通过|
-|材料出库|menu_sc_material_outbound|[action_sc_material_outbound](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml)|sc.material.outbound|tree,form|列表/表单|一致|通过|
-|材料调拨|menu_sc_material_transfer|[action_sc_material_transfer](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.outbound|tree,form|列表/表单|未收录|待验|
-|材料退货|menu_sc_product_material_return_v1|[action_sc_material_supplier_return](../../../addons/smart_construction_core/views/core/material_supplier_return_views.xml)|sc.material.supplier.return|tree,form|列表/表单|一致|通过|
-|材料损耗|menu_sc_material_loss|[action_sc_material_loss](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.outbound|tree,form|列表/表单|未收录|待验|
-|材料结算|menu_sc_material_settlement|[action_sc_material_settlement](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.settlement|tree,form|列表/表单|未收录|待验|
-|劳务计划|menu_sc_labor_plan|[action_sc_labor_plan](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.plan|tree,form|列表/表单|未收录|待验|
-|劳务申请|menu_sc_labor_request|[action_sc_labor_request](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.request|tree,form|列表/表单|未收录|待验|
-|劳务结算|menu_sc_labor_settlement|[action_sc_labor_settlement](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.settlement|tree,form|列表/表单|未收录|待验|
-|设备计划|menu_sc_equipment_plan|[action_sc_equipment_plan](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.plan|tree,form|列表/表单|未收录|待验|
-|设备申请|menu_sc_equipment_request|[action_sc_equipment_request](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.request|tree,form|列表/表单|未收录|待验|
-|设备结算|menu_sc_equipment_settlement|[action_sc_equipment_settlement](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.settlement|tree,form|列表/表单|未收录|待验|
-|租赁计划|menu_sc_material_rental_plan|[action_sc_material_rental_plan](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.plan|tree,form|列表/表单|未收录|待验|
-|租赁单|menu_sc_material_rental_order|[action_sc_material_rental_order](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.order|tree,form|列表/表单|未收录|待验|
-|租赁结算|menu_sc_material_rental_settlement|[action_sc_material_rental_settlement](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.settlement|tree,form|列表/表单|未收录|待验|
-|分包计划|menu_sc_subcontract_plan|[action_sc_subcontract_plan](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.plan|tree,form|列表/表单|未收录|待验|
-|分包申请|menu_sc_subcontract_request|[action_sc_subcontract_request](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.request|tree,form|列表/表单|未收录|待验|
-|分包结算|menu_sc_subcontract_settlement|[action_sc_subcontract_settlement](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.settlement|tree,form|列表/表单|未收录|待验|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|供应商档案|menu_sc_supplier_partner|[action_sc_supplier_partner](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|res.partner|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|客商黑名单|menu_sc_product_partner_blacklist_v1|[action_sc_product_partner_blacklist_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|res.partner|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|材料档案|menu_sc_material_catalog|[action_sc_material_product_template](../../../addons/smart_construction_core/views/support/product_extend_views.xml)|sc.material.catalog|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|材料计划|menu_project_material_plan|[action_project_material_plan](../../../addons/smart_construction_core/views/core/material_plan_views.xml)|project.material.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|采购申请|menu_sc_material_purchase_request|[action_sc_material_purchase_request](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.purchase.request|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|询比价|menu_sc_material_rfq|[action_sc_material_rfq](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.rfq|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|材料进场验收|menu_sc_material_acceptance|[action_sc_material_acceptance](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.acceptance|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|采购订单|menu_sc_purchase_order|[action_sc_purchase_order](../../../addons/smart_construction_core/views/core/purchase_extend_views.xml)|purchase.order|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|订单与明细|
+|材料入库|menu_sc_material_inbound|[action_sc_material_inbound_handling](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.inbound|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|材料出库|menu_sc_material_outbound|[action_sc_material_outbound](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml)|sc.material.outbound|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|材料调拨|menu_sc_material_transfer|[action_sc_material_transfer](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.outbound|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|材料退货|menu_sc_product_material_return_v1|[action_sc_material_supplier_return](../../../addons/smart_construction_core/views/core/material_supplier_return_views.xml)|sc.material.supplier.return|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|材料损耗|menu_sc_material_loss|[action_sc_material_loss](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.outbound|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|材料结算|menu_sc_material_settlement|[action_sc_material_settlement](../../../addons/smart_construction_core/views/core/material_acceptance_views.xml)|sc.material.settlement|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|劳务计划|menu_sc_labor_plan|[action_sc_labor_plan](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|劳务申请|menu_sc_labor_request|[action_sc_labor_request](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.request|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|劳务结算|menu_sc_labor_settlement|[action_sc_labor_settlement](../../../addons/smart_construction_core/views/core/labor_management_views.xml)|sc.labor.settlement|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|设备计划|menu_sc_equipment_plan|[action_sc_equipment_plan](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|设备申请|menu_sc_equipment_request|[action_sc_equipment_request](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.request|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|设备结算|menu_sc_equipment_settlement|[action_sc_equipment_settlement](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.settlement|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|租赁计划|menu_sc_material_rental_plan|[action_sc_material_rental_plan](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|租赁单|menu_sc_material_rental_order|[action_sc_material_rental_order](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.order|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|租赁结算|menu_sc_material_rental_settlement|[action_sc_material_rental_settlement](../../../addons/smart_construction_core/views/core/material_rental_views.xml)|sc.material.rental.settlement|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|分包计划|menu_sc_subcontract_plan|[action_sc_subcontract_plan](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|分包申请|menu_sc_subcontract_request|[action_sc_subcontract_request](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.request|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|分包结算|menu_sc_subcontract_settlement|[action_sc_subcontract_settlement](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.settlement|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
 
 #### 合同中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|收入合同|menu_sc_p1_income_contract|[action_construction_contract_income](../../../addons/smart_construction_core/data/contract_execution_component_profile_data.xml)|construction.contract.income|tree,form|层级工作表/表单|一致|通过|
-|支出合同|menu_sc_p1_expense_contract|[action_construction_contract_expense](../../../addons/smart_construction_core/data/contract_execution_component_profile_data.xml)|construction.contract.expense|tree,form|层级工作表/表单|一致|通过|
-|日常合同|menu_sc_p1_daily_contract|[action_sc_general_contract](../../../addons/smart_construction_core/views/core/general_contract_views.xml)|sc.general.contract|tree,form|列表/表单|一致|通过|
-|合同变更|menu_sc_p1_contract_change|[action_sc_contract_change](../../../addons/smart_construction_core/views/support/variation_change_views.xml)|sc.contract.change|tree,form|列表/表单|一致|通过|
-|收入结算|menu_sc_p1_income_settlement|[action_sc_settlement_order_income](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.settlement.order|tree,form|层级工作表/表单|一致|通过|
-|支出结算|menu_sc_p1_expense_settlement|[action_sc_settlement_order_expense](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.settlement.order|tree,form|层级工作表/表单|一致|通过|
-|日常合同结算|menu_sc_product_general_contract_settlement_v1|[action_sc_product_general_contract_settlement_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.settlement.order|tree,form|列表/表单|一致|通过|
-|结算单|menu_sc_settlement_order|[action_sc_settlement_order](../../../addons/smart_construction_core/views/core/settlement_views.xml)|sc.settlement.order|tree,form|列表/表单|未收录|待验|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|收入合同|menu_sc_p1_income_contract|[action_construction_contract_income](../../../addons/smart_construction_core/data/contract_execution_component_profile_data.xml)|construction.contract.income|tree,form|层级工作表/表单|一致|通过|已核|入口|待验|待验|—|
+|支出合同|menu_sc_p1_expense_contract|[action_construction_contract_expense](../../../addons/smart_construction_core/data/contract_execution_component_profile_data.xml)|construction.contract.expense|tree,form|层级工作表/表单|一致|通过|已核|入口|待验|待验|—|
+|日常合同|menu_sc_p1_daily_contract|[action_sc_general_contract](../../../addons/smart_construction_core/views/core/general_contract_views.xml)|sc.general.contract|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|合同变更|menu_sc_p1_contract_change|[action_sc_contract_change](../../../addons/smart_construction_core/views/support/variation_change_views.xml)|sc.contract.change|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|收入结算|menu_sc_p1_income_settlement|[action_sc_settlement_order_income](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.settlement.order|tree,form|层级工作表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|支出结算|menu_sc_p1_expense_settlement|[action_sc_settlement_order_expense](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.settlement.order|tree,form|层级工作表/表单|一致|通过|已核|入口|待验|待验|—|
+|日常合同结算|menu_sc_product_general_contract_settlement_v1|[action_sc_product_general_contract_settlement_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.settlement.order|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|结算单|menu_sc_settlement_order|[action_sc_settlement_order](../../../addons/smart_construction_core/views/core/settlement_views.xml)|sc.settlement.order|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
 
 #### 工作台
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|角色首页|menu_sc_workspace_home|—|—|workspace.home|工作台|未收录|场景|
-|我的工作|menu_sc_my_work|[action_sc_my_work](../../../addons/smart_construction_core/views/support/my_work_views.xml)|project.project|tree,form|我的工作|未收录|待验|
-|待办事项|menu_sc_workbench_my_todo_fact|[action_sc_workbench_task_center](../../../addons/smart_construction_core/views/menu_product_workbench_wave1.xml)|sc.workbench.item|tree,form|列表/表单|一致|通过|
-|消息通知|menu_sc_product_message_notification_v1|[action_sc_product_message_notification_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|mail.notification|tree,form|列表/表单|一致|通过|
-|数据总览|menu_sc_operating_metrics_project|[action_sc_product_operating_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.operating.metrics.project|tree,form,pivot|列表/表单/透视|动作变化|待验|
-|项目驾驶仓|menu_sc_project_kanban|[action_project_dashboard](../../../addons/smart_construction_core/actions/project_native_action_overrides.xml)|project.project|kanban,tree,form|看板/列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|角色首页|menu_sc_workspace_home|—|—|workspace.home|工作台|未收录|场景|已核|入口|待验|待验|场景直达|
+|我的工作|menu_sc_my_work|[action_sc_my_work](../../../addons/smart_construction_core/views/support/my_work_views.xml)|project.project|tree,form|我的工作|未收录|待验|已核|入口|待验|待验|—|
+|待办事项|menu_sc_workbench_my_todo_fact|[action_sc_workbench_task_center](../../../addons/smart_construction_core/views/menu_product_workbench_wave1.xml)|sc.workbench.item|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|消息通知|menu_sc_product_message_notification_v1|[action_sc_product_message_notification_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|mail.notification|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|数据总览|menu_sc_operating_metrics_project|[action_sc_product_operating_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.operating.metrics.project|tree,form,pivot|列表/表单/透视|动作变化|待验|已核|入口|待验|待验|新动作与返回路径|
+|项目驾驶仓|menu_sc_project_kanban|[action_project_dashboard](../../../addons/smart_construction_core/actions/project_native_action_overrides.xml)|project.project|kanban,tree,form|看板/列表/表单|一致|通过|已核|入口|待验|待验|阶段与看板|
 
 #### 成本中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|目标成本计划|menu_sc_p1_project_budget|[action_project_budget](../../../addons/smart_construction_core/views/core/project_budget_views.xml)|project.cost.plan|tree,form|列表/表单|一致|待验|
-|成本计划编制|menu_sc_p1_cost_plan|[action_project_cost_plan](../../../addons/smart_construction_core/views/core/cost_plan_views.xml)|project.cost.plan|tree,form|列表/表单|一致|通过|
-|成本归集|menu_sc_p1_cost_ledger|[action_project_cost_ledger](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.cost.ledger|tree,form,pivot,graph|列表/表单/透视/图表|一致|通过|
-|项目盈亏分析|menu_sc_p1_profit_analysis|[action_project_profit_compare](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.profit.compare|tree,form,pivot|列表/表单/透视|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|目标成本计划|menu_sc_p1_project_budget|[action_project_budget](../../../addons/smart_construction_core/views/core/project_budget_views.xml)|project.cost.plan|tree,form|列表/表单|一致|待验|已核|入口|待验|待验|—|
+|成本计划编制|menu_sc_p1_cost_plan|[action_project_cost_plan](../../../addons/smart_construction_core/views/core/cost_plan_views.xml)|project.cost.plan|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|成本归集|menu_sc_p1_cost_ledger|[action_project_cost_ledger](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.cost.ledger|tree,form,pivot,graph|列表/表单/透视/图表|一致|通过|已核|入口|待验|待验|有数据时复验|
+|项目盈亏分析|menu_sc_p1_profit_analysis|[action_project_profit_compare](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.profit.compare|tree,form,pivot|列表/表单/透视|一致|通过|已核|入口|待验|待验|有数据时复验|
 
 #### 报表中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|项目报表|menu_sc_project_operation_statistics_report|[action_sc_product_operating_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.operating.metrics.project|tree,form,pivot|列表/表单/透视|动作变化|待验|
-|成本报表|menu_sc_comprehensive_cost_statistics_report|[action_sc_product_actual_cost_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.comprehensive.cost.summary|tree,form,pivot,graph|列表/表单/透视/图表|动作变化|待验|
-|资金报表|menu_sc_fund_daily_summary|[action_sc_fund_daily_summary](../../../addons/smart_construction_core/views/projection/fund_daily_views.xml)|sc.fund.daily.summary|tree,form,pivot,graph|列表/表单/透视/图表|一致|待验|
-|税务报表|menu_sc_product_tax_report_v1|[action_sc_product_tax_report_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.filing|pivot,graph,tree,form|透视/图表/列表/表单|视图变化|通过|
-|劳务分包报表|menu_sc_product_labor_subcontract_report_v1|[action_sc_product_labor_subcontract_report_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.subcontract.report|pivot,graph,tree,form|透视/图表/列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|项目报表|menu_sc_project_operation_statistics_report|[action_sc_product_operating_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.operating.metrics.project|tree,form,pivot|列表/表单/透视|动作变化|待验|已核|入口|待验|待验|新动作与返回路径|
+|成本报表|menu_sc_comprehensive_cost_statistics_report|[action_sc_product_actual_cost_report](../../../addons/smart_construction_core/views/menu_product_reporting_wave1.xml)|sc.comprehensive.cost.summary|tree,form,pivot,graph|列表/表单/透视/图表|动作变化|待验|已核|入口|待验|待验|新动作与返回路径|
+|资金报表|menu_sc_fund_daily_summary|[action_sc_fund_daily_summary](../../../addons/smart_construction_core/views/projection/fund_daily_views.xml)|sc.fund.daily.summary|tree,form,pivot,graph|列表/表单/透视/图表|一致|待验|已核|入口|待验|待验|—|
+|税务报表|menu_sc_product_tax_report_v1|[action_sc_product_tax_report_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.filing|pivot,graph,tree,form|透视/图表/列表/表单|视图变化|通过|已核|入口|待验|待验|有数据时复验|
+|劳务分包报表|menu_sc_product_labor_subcontract_report_v1|[action_sc_product_labor_subcontract_report_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.subcontract.report|pivot,graph,tree,form|透视/图表/列表/表单|一致|通过|已核|入口|待验|待验|—|
 
 #### 税务中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|外经证|menu_sc_tax_certificate_registration_user|[action_sc_tax_certificate_registration_user](../../../addons/smart_construction_core/views/core/tax_certificate_registration_views.xml)|sc.tax.certificate.registration|tree,form|列表/表单|一致|通过|
-|预缴登记|menu_sc_invoice_prepaid_tax_user|[action_sc_invoice_prepaid_tax_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|
-|开票申请|menu_sc_invoice_application_user|[action_sc_invoice_application_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|
-|销项开票|menu_sc_invoice_registration_user|[action_sc_invoice_registration_user](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|
-|发票红冲|menu_sc_output_invoice_change_registration|[action_sc_output_invoice_change_registration](../../../addons/smart_construction_core/views/core/output_invoice_adjustment_views.xml)|sc.output.invoice.adjustment|tree,form|列表/表单|一致|通过|
-|进项发票|menu_sc_invoice_input|[action_sc_invoice_input](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|
-|税额抵扣|menu_sc_tax_deduction_registration_user|[action_sc_tax_deduction_registration_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.tax.deduction.registration|tree,form|列表/表单|一致|通过|
-|项目专项抵扣|menu_sc_product_project_tax_deduction_v1|[action_sc_product_project_tax_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.deduction.registration|tree,form|列表/表单|一致|通过|
-|税务申报|menu_sc_product_tax_filing_v1|[action_sc_product_tax_filing_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.filing|tree,form|列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|外经证|menu_sc_tax_certificate_registration_user|[action_sc_tax_certificate_registration_user](../../../addons/smart_construction_core/views/core/tax_certificate_registration_views.xml)|sc.tax.certificate.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|预缴登记|menu_sc_invoice_prepaid_tax_user|[action_sc_invoice_prepaid_tax_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|开票申请|menu_sc_invoice_application_user|[action_sc_invoice_application_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|销项开票|menu_sc_invoice_registration_user|[action_sc_invoice_registration_user](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|发票红冲|menu_sc_output_invoice_change_registration|[action_sc_output_invoice_change_registration](../../../addons/smart_construction_core/views/core/output_invoice_adjustment_views.xml)|sc.output.invoice.adjustment|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|进项发票|menu_sc_invoice_input|[action_sc_invoice_input](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.invoice.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|税额抵扣|menu_sc_tax_deduction_registration_user|[action_sc_tax_deduction_registration_user](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.tax.deduction.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|项目专项抵扣|menu_sc_product_project_tax_deduction_v1|[action_sc_product_project_tax_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.deduction.registration|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|税务申报|menu_sc_product_tax_filing_v1|[action_sc_product_tax_filing_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.tax.filing|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
 
 #### 行政中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|部门管理|menu_sc_organization_department|[action_sc_organization_department](../../../addons/smart_construction_core/views/support/organization_department_views.xml)|hr.department|tree,form|列表/表单|一致|通过|
-|岗位管理|menu_sc_product_job_management_v1|[action_sc_product_job_management_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|hr.job|tree,form|列表/表单|一致|通过|
-|员工档案|menu_sc_employee_management|[action_sc_employee_management](../../../addons/smart_construction_core/views/support/runtime_user_management_views.xml)|res.users|tree,form|列表/表单|未收录|待验|
-|系统用户|menu_sc_runtime_user_management|[action_sc_runtime_user_management](../../../addons/smart_construction_core/views/support/runtime_user_management_views.xml)|res.users|tree,form|列表/表单|一致|通过|
-|社保公积|menu_sc_product_social_fund_v1|[action_sc_product_social_fund_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|
-|工资薪酬|menu_sc_payroll_management|[action_sc_payroll_management](../../../addons/smart_construction_core/views/menu_product_administration_wave1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|
-|证书管理|menu_sc_certificate_registration|[action_sc_certificate_registration](../../../addons/smart_construction_core/views/core/document_admin_document_views.xml)|sc.document.admin.document|tree,form|列表/表单|一致|通过|
-|制度文件|menu_sc_product_policy_document_v1|[action_sc_product_policy_document_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.document.admin.document|tree,form|列表/表单|一致|通过|
-|办公资产|menu_sc_product_office_asset_v1|[action_sc_product_office_asset_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.office.asset|tree,form|列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|部门管理|menu_sc_organization_department|[action_sc_organization_department](../../../addons/smart_construction_core/views/support/organization_department_views.xml)|hr.department|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|岗位管理|menu_sc_product_job_management_v1|[action_sc_product_job_management_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|hr.job|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|员工档案|menu_sc_employee_management|[action_sc_employee_management](../../../addons/smart_construction_core/views/support/runtime_user_management_views.xml)|res.users|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|系统用户|menu_sc_runtime_user_management|[action_sc_runtime_user_management](../../../addons/smart_construction_core/views/support/runtime_user_management_views.xml)|res.users|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|账号与角色|
+|社保公积|menu_sc_product_social_fund_v1|[action_sc_product_social_fund_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|工资薪酬|menu_sc_payroll_management|[action_sc_payroll_management](../../../addons/smart_construction_core/views/menu_product_administration_wave1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|证书管理|menu_sc_certificate_registration|[action_sc_certificate_registration](../../../addons/smart_construction_core/views/core/document_admin_document_views.xml)|sc.document.admin.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|制度文件|menu_sc_product_policy_document_v1|[action_sc_product_policy_document_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.document.admin.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|办公资产|menu_sc_product_office_asset_v1|[action_sc_product_office_asset_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.office.asset|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
 
 #### 财务中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|收款登记|menu_sc_receipt_income|[action_sc_receipt_income](../../../addons/smart_construction_core/views/core/receipt_income_views.xml)|sc.receipt.income|tree,form|列表/表单|一致|通过|
-|公司收入|menu_sc_user_income|[action_sc_receipt_income_user_income](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.receipt.income|tree,form|列表/表单|一致|通过|
-|工程进度款收入登记|menu_sc_engineering_progress_income|[action_sc_receipt_income_engineering_progress](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.receipt.income|tree,form|列表/表单|未收录|待验|
-|付款申请|menu_sc_user_payment_apply|[action_payment_request_user_payment_apply](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|payment.request|tree,form|列表/表单|一致|通过|
-|实付登记|menu_sc_payment_execution|[action_sc_payment_execution_actual_outflow](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.payment.execution|tree,form|层级工作表/表单|一致|通过|
-|公司支出|menu_sc_company_finance_expense|[action_sc_payment_execution_company_finance_expense](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.payment.execution|tree,form|列表/表单|一致|通过|
-|费用报销|menu_sc_reimbursement_request|[action_sc_expense_claim_reimbursement_request](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|
-|备用金|menu_sc_advance_fund|[action_sc_expense_claim_advance_fund](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|
-|公司&项目扣款|menu_sc_deduction_bill|[action_sc_expense_claim_deduction_bill](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|
-|往来款登记|menu_sc_product_current_account_v1|[action_sc_product_current_account_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.current.account.workspace|form|表单|一致|通过|
-|公司&项目退款|menu_sc_product_company_project_refund_v1|[action_sc_product_company_project_refund_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.company.project.refund.workspace|form|表单|一致|通过|
-|资金汇总|menu_sc_funding_plan_summary|[action_project_funding_baseline_summary](../../../addons/smart_construction_core/views/core/funding_baseline_views.xml)|project.funding.baseline|tree,form|列表/表单|一致|通过|
-|支付台账|menu_payment_ledger|[action_payment_ledger](../../../addons/smart_construction_core/views/core/payment_ledger_views.xml)|payment.ledger|tree,form|列表/表单|一致|待验|
-|资金台账|menu_sc_treasury_ledger|[action_sc_treasury_ledger](../../../addons/smart_construction_core/views/projection/treasury_ledger_views.xml)|sc.treasury.ledger|tree,form|列表/表单|未收录|待验|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|收款登记|menu_sc_receipt_income|[action_sc_receipt_income](../../../addons/smart_construction_core/views/core/receipt_income_views.xml)|sc.receipt.income|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|公司收入|menu_sc_user_income|[action_sc_receipt_income_user_income](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.receipt.income|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|工程进度款收入登记|menu_sc_engineering_progress_income|[action_sc_receipt_income_engineering_progress](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.receipt.income|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|付款申请|menu_sc_user_payment_apply|[action_payment_request_user_payment_apply](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|payment.request|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|实付登记|menu_sc_payment_execution|[action_sc_payment_execution_actual_outflow](../../../addons/smart_construction_core/data/payment_settlement_component_profile_data.xml)|sc.payment.execution|tree,form|层级工作表/表单|一致|通过|已核|入口|待验|待验|—|
+|公司支出|menu_sc_company_finance_expense|[action_sc_payment_execution_company_finance_expense](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.payment.execution|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|费用报销|menu_sc_reimbursement_request|[action_sc_expense_claim_reimbursement_request](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|备用金|menu_sc_advance_fund|[action_sc_expense_claim_advance_fund](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|公司&项目扣款|menu_sc_deduction_bill|[action_sc_expense_claim_deduction_bill](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|sc.expense.claim|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|往来款登记|menu_sc_product_current_account_v1|[action_sc_product_current_account_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.current.account.workspace|form|表单|一致|通过|已核|入口|待验|待验|—|
+|公司&项目退款|menu_sc_product_company_project_refund_v1|[action_sc_product_company_project_refund_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.company.project.refund.workspace|form|表单|一致|通过|已核|入口|待验|待验|—|
+|资金汇总|menu_sc_funding_plan_summary|[action_project_funding_baseline_summary](../../../addons/smart_construction_core/views/core/funding_baseline_views.xml)|project.funding.baseline|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|支付台账|menu_payment_ledger|[action_payment_ledger](../../../addons/smart_construction_core/views/core/payment_ledger_views.xml)|payment.ledger|tree,form|列表/表单|一致|待验|已核|入口|待验|待验|—|
+|资金台账|menu_sc_treasury_ledger|[action_sc_treasury_ledger](../../../addons/smart_construction_core/views/projection/treasury_ledger_views.xml)|sc.treasury.ledger|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
 
 #### 项目中心
 
-|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|
-|---|---|---|---|---|---|---|---|
-|客户档案|menu_sc_customer_partner|[action_sc_customer_partner](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|res.partner|tree,form|列表/表单|一致|通过|
-|新项目立项|menu_sc_project_initiation|[action_project_initiation](../../../addons/smart_construction_core/views/menu.xml)|project.project|form|表单|一致|通过|
-|快速创建项目|menu_sc_project_quick_create|[action_project_initiation_quick](../../../addons/smart_construction_core/views/menu.xml)|project.project|form|表单|未收录|待验|
-|项目启停管理|menu_sc_product_project_lifecycle_v1|[action_sc_product_project_lifecycle_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|project.project|tree,form|列表/表单|一致|通过|
-|项目台账|menu_sc_project_project|[action_sc_project_list](../../../addons/smart_construction_core/actions/project_list_actions.xml)|project.project|tree,kanban,form|列表/看板/表单|一致|通过|
-|招标信息|menu_sc_product_tender_information_v1|[action_sc_product_tender_information_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|tender.opportunity|tree,form|列表/表单|一致|通过|
-|投标项目|menu_sc_project_tender|[action_tender_bid](../../../addons/smart_construction_core/views/support/tender_views.xml)|tender.bid|tree,form|列表/表单|一致|通过|
-|标书管理|menu_sc_product_tender_document_v1|[action_sc_product_tender_document_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|tender.document|tree,form|列表/表单|一致|通过|
-|投标报名费申请|menu_sc_tender_registration_fee|[action_sc_tender_registration_fee](../../../addons/smart_construction_core/views/support/tender_views.xml)|tender.doc.purchase|tree,form|列表/表单|未收录|待验|
-|投标保证金|menu_sc_tender_guarantee|[action_sc_tender_guarantee](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.guarantee|tree,form|列表/表单|一致|通过|
-|开标记录|menu_sc_tender_opening|[action_sc_tender_opening](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.opening|tree,form|列表/表单|未收录|待验|
-|中标管理|menu_sc_tender_won|[action_sc_tender_won](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.bid|tree,form|列表/表单|一致|通过|
-|计划管理|menu_sc_plan|[action_sc_plan](../../../addons/smart_construction_core/views/core/plan_management_views.xml)|sc.plan|tree,form|列表/表单|未收录|待验|
-|计划汇报|menu_sc_plan_report|[action_sc_plan_report](../../../addons/smart_construction_core/views/core/plan_management_views.xml)|sc.plan.report|tree,form|列表/表单|未收录|待验|
-|施工日志|menu_sc_construction_diary|[action_sc_construction_diary](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.construction.diary|tree,form|列表/表单|一致|通过|
-|施工进度|menu_sc_construction_progress|[action_project_progress_entry](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.progress.entry|tree,form|列表/表单|一致|通过|
-|工程资料|menu_sc_project_documents|[action_sc_project_document](../../../addons/smart_construction_core/views/support/document_views.xml)|sc.project.document|tree,form|列表/表单|一致|通过|
-|签证变更|menu_sc_product_site_variation_v1|[action_sc_product_site_variation_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.site.variation|tree,form|列表/表单|一致|通过|
-|质量标准|menu_sc_quality_standard_v2|[action_sc_check_standard](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.check.standard|tree,form|列表/表单|未收录|待验|
-|质量验收|menu_sc_product_quality_acceptance_v1|[action_sc_product_quality_acceptance_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.quality.acceptance|tree,form|列表/表单|一致|通过|
-|质量检查|menu_sc_quality_issue|[action_sc_quality_issue](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.issue|tree,form|列表/表单|未收录|待验|
-|现场影像|menu_sc_quality_site_photo_v2|[action_sc_site_photo_batch](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.site.photo.batch|tree,form|列表/表单|未收录|待验|
-|质量整改|menu_sc_quality_rectification|[action_sc_quality_rectification](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.rectification|tree,form|列表/表单|未收录|待验|
-|质量复验|menu_sc_quality_recheck|[action_sc_quality_recheck](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.recheck|tree,form|列表/表单|未收录|待验|
-|风险库|menu_sc_safety_risk_library_v2|[action_sc_risk_library](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.risk.library|tree,form|列表/表单|未收录|待验|
-|危险源|menu_sc_safety_hazard_source_v2|[action_sc_hazard_source](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.hazard.source|tree,form|列表/表单|未收录|待验|
-|安全方案|menu_sc_safety_plan_v2|[action_sc_safety_plan](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.plan|tree,form|列表/表单|未收录|待验|
-|安全交底|menu_sc_safety_disclosure_v2|[action_sc_safety_disclosure](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.disclosure|tree,form|列表/表单|未收录|待验|
-|安全巡检|menu_sc_safety_patrol_v2|[action_sc_safety_patrol_task](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.patrol.task|tree,form|列表/表单|未收录|待验|
-|安全检查|menu_sc_safety_issue|[action_sc_safety_issue](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.issue|tree,form|列表/表单|一致|通过|
-|安全整改|menu_sc_safety_rectification|[action_sc_safety_rectification](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.rectification|tree,form|列表/表单|未收录|待验|
-|安全复验|menu_sc_safety_recheck|[action_sc_safety_recheck](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.recheck|tree,form|列表/表单|未收录|待验|
-|劳务实名制|menu_sc_product_labor_realname_v1|[action_sc_product_labor_realname_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.worker|tree,form|列表/表单|一致|通过|
-|劳务成本登记|menu_sc_product_labor_cost_v1|[action_sc_product_labor_cost_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.usage|tree,form|列表/表单|一致|通过|
-|劳务扣款明细|menu_sc_product_labor_deduction_v1|[action_sc_product_labor_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.deduction|tree,form|列表/表单|一致|通过|
-|机械台班登记|menu_sc_product_equipment_shift_v1|[action_sc_equipment_usage](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.usage|tree,form|列表/表单|一致|通过|
-|分包登记与成本确认（原菜单：分包成本登记）|menu_sc_product_subcontract_cost_v1|[action_sc_subcontract_register](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.register|tree,form|列表/表单|一致|通过|
-|分包签证费用|menu_sc_product_subcontract_variation_v1|[action_sc_product_subcontract_variation_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.site.variation|tree,form|列表/表单|一致|通过|
-|班组借/扣款登记|menu_sc_product_team_loan_deduction_v1|[action_sc_product_team_loan_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.team.loan.deduction.workspace|form|表单|一致|通过|
-|薪资核算清单|menu_sc_product_project_payroll_v1|[action_sc_product_project_payroll_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|
-|薪资发放登记|menu_sc_product_project_salary_payment_v1|[action_sc_product_project_salary_payment_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.salary.payment|tree,form|列表/表单|一致|通过|
+|入口|菜单|动作|模型|原生视图或场景|前端承载|旧版|历史|静态|安装|浏览器|办理|复验重点|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|客户档案|menu_sc_customer_partner|[action_sc_customer_partner](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|res.partner|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|新项目立项|menu_sc_project_initiation|[action_project_initiation](../../../addons/smart_construction_core/views/menu.xml)|project.project|form|表单|一致|通过|已核|入口|待验|待验|—|
+|快速创建项目|menu_sc_project_quick_create|[action_project_initiation_quick](../../../addons/smart_construction_core/views/menu.xml)|project.project|form|表单|未收录|待验|已核|入口|待验|待验|独立表单|
+|项目启停管理|menu_sc_product_project_lifecycle_v1|[action_sc_product_project_lifecycle_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|project.project|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|项目台账|menu_sc_project_project|[action_sc_project_list](../../../addons/smart_construction_core/actions/project_list_actions.xml)|project.project|tree,kanban,form|列表/看板/表单|一致|通过|已核|入口|待验|待验|看板切换|
+|招标信息|menu_sc_product_tender_information_v1|[action_sc_product_tender_information_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|tender.opportunity|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|投标项目|menu_sc_project_tender|[action_tender_bid](../../../addons/smart_construction_core/views/support/tender_views.xml)|tender.bid|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|标书管理|menu_sc_product_tender_document_v1|[action_sc_product_tender_document_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|tender.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|投标报名费申请|menu_sc_tender_registration_fee|[action_sc_tender_registration_fee](../../../addons/smart_construction_core/views/support/tender_views.xml)|tender.doc.purchase|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|投标保证金|menu_sc_tender_guarantee|[action_sc_tender_guarantee](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.guarantee|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|开标记录|menu_sc_tender_opening|[action_sc_tender_opening](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.opening|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|中标管理|menu_sc_tender_won|[action_sc_tender_won](../../../addons/smart_construction_core/views/menu_business_taxonomy.xml)|tender.bid|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|计划管理|menu_sc_plan|[action_sc_plan](../../../addons/smart_construction_core/views/core/plan_management_views.xml)|sc.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|计划汇报|menu_sc_plan_report|[action_sc_plan_report](../../../addons/smart_construction_core/views/core/plan_management_views.xml)|sc.plan.report|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|施工日志|menu_sc_construction_diary|[action_sc_construction_diary](../../../addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml)|sc.construction.diary|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|施工进度|menu_sc_construction_progress|[action_project_progress_entry](../../../addons/smart_construction_core/views/core/cost_domain_views.xml)|project.progress.entry|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|工程资料|menu_sc_project_documents|[action_sc_project_document](../../../addons/smart_construction_core/views/support/document_views.xml)|sc.project.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|签证变更|menu_sc_product_site_variation_v1|[action_sc_product_site_variation_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.site.variation|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|质量标准|menu_sc_quality_standard_v2|[action_sc_check_standard](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.check.standard|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|质量验收|menu_sc_product_quality_acceptance_v1|[action_sc_product_quality_acceptance_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.quality.acceptance|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|质量检查|menu_sc_quality_issue|[action_sc_quality_issue](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.issue|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|现场影像|menu_sc_quality_site_photo_v2|[action_sc_site_photo_batch](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.site.photo.batch|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|质量整改|menu_sc_quality_rectification|[action_sc_quality_rectification](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.rectification|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|质量复验|menu_sc_quality_recheck|[action_sc_quality_recheck](../../../addons/smart_construction_core/views/core/quality_management_views.xml)|sc.quality.recheck|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|风险库|menu_sc_safety_risk_library_v2|[action_sc_risk_library](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.risk.library|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|危险源|menu_sc_safety_hazard_source_v2|[action_sc_hazard_source](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.hazard.source|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|安全方案|menu_sc_safety_plan_v2|[action_sc_safety_plan](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.plan|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|安全交底|menu_sc_safety_disclosure_v2|[action_sc_safety_disclosure](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.disclosure|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|安全巡检|menu_sc_safety_patrol_v2|[action_sc_safety_patrol_task](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.patrol.task|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|安全检查|menu_sc_safety_issue|[action_sc_safety_issue](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.issue|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|安全整改|menu_sc_safety_rectification|[action_sc_safety_rectification](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.rectification|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|安全复验|menu_sc_safety_recheck|[action_sc_safety_recheck](../../../addons/smart_construction_core/views/core/safety_management_views.xml)|sc.safety.recheck|tree,form|列表/表单|未收录|待验|已核|入口|待验|待验|—|
+|劳务实名制|menu_sc_product_labor_realname_v1|[action_sc_product_labor_realname_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.worker|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|劳务成本登记|menu_sc_product_labor_cost_v1|[action_sc_product_labor_cost_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.usage|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|—|
+|劳务扣款明细|menu_sc_product_labor_deduction_v1|[action_sc_product_labor_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.labor.deduction|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|机械台班登记|menu_sc_product_equipment_shift_v1|[action_sc_equipment_usage](../../../addons/smart_construction_core/views/core/equipment_management_views.xml)|sc.equipment.usage|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|分包成本登记|menu_sc_product_subcontract_cost_v1|[action_sc_subcontract_register](../../../addons/smart_construction_core/views/core/subcontract_management_views.xml)|sc.subcontract.register|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|分包签证费用|menu_sc_product_subcontract_variation_v1|[action_sc_product_subcontract_variation_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.site.variation|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|班组借/扣款登记|menu_sc_product_team_loan_deduction_v1|[action_sc_product_team_loan_deduction_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.team.loan.deduction.workspace|form|表单|一致|通过|已核|入口|待验|待验|—|
+|薪资核算清单|menu_sc_product_project_payroll_v1|[action_sc_product_project_payroll_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.payroll.document|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
+|薪资发放登记|menu_sc_product_project_salary_payment_v1|[action_sc_product_project_salary_payment_v1](../../../addons/smart_construction_core/views/menu_product_contract_completion_v1.xml)|sc.hr.salary.payment|tree,form|列表/表单|一致|通过|已核|入口|待验|待验|有数据时复验|
 
 旧版独有项为付款分摊审计、历史业务主体对照、合同执行态势、成本台账、执行结构、资金计划实际付款分配。未据此推断删除或回归。
 
@@ -303,4 +323,13 @@
 - verify.frontend.component_driver_takeover.unit、verify.frontend.view_type_render_coverage.guard、verify.frontend.contract_consumption_verdicts.unit、verify.frontend.product_page_pattern.unit 和 verify.frontend.professional_component_registry.unit 对账驱动与渲染能力。
 - 补跑 verify.frontend.contract_v2_runtime_policy.unit、verify.frontend.hierarchical_worksheet.unit 和 verify.frontend.contract_header_action.unit，覆盖来源台账与检查目标间接引用的行为测试。
 
-后端 #1423 在独立工作树推进。前端不修改其权限、审批、场景或契约生产。共享任务登记按分支键串行合并，下一轮仅复核有变化的输入。尚未取得外部任务书正文，本审计依据主线文件和已给出的批次标准。
+## 原始回执定位
+
+保留首轮提交 `db05dc963238d7b06fc0f0a4095f406b84342d1d`，原回执只证明首轮候选。19 个增量目标通过，隔离库契约复验 9 项通过，已清理。R1 验证独立记录在 PR 正文。
+
+|原回执|文件 SHA-256|
+|---|---|
+|.runtime/frontend-dev-validation/executions/20261228T125954Z-3863681-721634061/receipt.json|`5a630ebb494e82006838365f528bb30ee769fcbde5d0332a95c761862c368b3a`|
+|.runtime/test-baseline/1798464034001709369/receipt.json|`f4a81ce71452cc7e8f43d347ceb823c4cc3843ce230d59f6ea5804a170d7b0e0`|
+
+已同步 #1423 并保留两线登记。未改动产品源码。后续 B 批只读追踪组件调用，租户验收统一调度。

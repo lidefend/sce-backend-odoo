@@ -3,8 +3,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "verify.frontend.contract_basis.unit",
-      "reason": "契约消费来源及缺口处理"
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验收表与产品声明逐项校验，保留原审计记录。"
     },
     "remote_integration": {
       "status": "required",
@@ -37,13 +37,16 @@
     ".agent/active-runs.json",
     ".agent/goals/FE-STD-01.yaml",
     ".agent/runs/FE-STD-01/run.json",
-    "docs/ops/iterations/fe-std-01a.md"
+    "docs/ops/iterations/fe-std-01a.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "scripts/verify/business_entry_matrix_universe_guard.py",
+    "scripts/verify/test_business_entry_matrix_universe_guard.py"
   ],
   "environment": {
     "kind": "offline",
     "authority": "仅已验证主线源码与受管离线前端测试"
   },
-  "baseline_sha": "514eb04916442e5159618cfdb883ee663c5a9425",
+  "baseline_sha": "ff7932a2ab4640274a83a438ecd2df48da6b7ce5",
   "checks": {
     "basis": {
       "target": "verify.frontend.contract_basis.unit",
@@ -53,9 +56,23 @@
         "scripts/verify/frontend_contract_basis_guard.py",
         "scripts/verify/test_frontend_contract_basis_guard.py"
       ]
+    },
+    "entry": {
+      "target": "verify.frontend.business_entry.evidence_scope.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "scripts/verify/released_navigation_target.mjs",
+        "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+        "scripts/verify/business_entry_matrix_reuse_identity.test.mjs"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "独立复核 A 批，优先核准业务场景验收映射、采购订单与四项报表差异。后端 #1423 独立推进。",
-  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档 18051261355。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。"
+  "next_exact_step": "A-R1 修复验收映射，核对覆盖等级与增量门禁，独立 Draft PR 终审。",
+  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档 18051261355。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。 A-R1 依据正式发布策略、#1423 安装态归档 18051811614 及入口验证目标核对验收身份。"
 }
