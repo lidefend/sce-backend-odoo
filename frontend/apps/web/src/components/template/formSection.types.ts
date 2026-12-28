@@ -24,6 +24,7 @@ export type FormSectionFieldSchema = {
   name: string;
   label: string;
   hideLabel?: boolean;
+  password?: boolean;
   type: TemplateFieldType;
   widget?: string;
   nativeLocator?: string;
