@@ -80,7 +80,7 @@
             @click="beginAction(item, action)"
           >{{ action.label }}</ScButton>
           <ScDropdown
-            v-if="resolveProductMyWorkDetail(item) && overflowActions(item).length"
+            v-if="overflowActions(item).length"
             class="more-actions"
             :items="overflowActions(item).map((action) => ({ value: action.key, label: action.label, disabled: busy }))"
             @select="(selected) => selectOverflowAction(item, selected.value)"
@@ -97,16 +97,16 @@
         <p v-if="dialogError" class="feedback error" role="alert">{{ dialogError }}</p>
         <CanonicalNativeFormSurface
           v-if="reviewDetail"
-          :native-bridge="reviewDetail"
-          :section-links="reviewDetail.sectionLinks"
+          :native-bridge="reviewDetail.bridge"
+          :section-links="reviewDetail.bridge.sectionLinks"
           render-mode="readonly"
           :visible-actions="[]"
           :direct-actions="[]"
           :overflow-actions="[]"
           effective-primary-key=""
         />
-        <ScActionBar v-if="reviewDetail" label="审批操作">
-          <ScButton v-for="action in pendingItem.actions" :key="action.key" variant="secondary" @click="beginAction(pendingItem, action)">
+        <ScActionBar v-if="reviewDetail?.decisions.length" label="审批操作">
+          <ScButton v-for="action in reviewDetail.decisions" :key="action.key" variant="secondary" @click="beginAction(pendingItem, action)">
             {{ action.label }}
           </ScButton>
         </ScActionBar>
@@ -134,6 +134,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { resolveNativeRecordAction } from '../../app/contract/nativeRecordAction';
 import { loadModelContractV2 } from '../../app/contracts/v2/client';
 import { createContractV2Store } from '../../app/contracts/v2/store';
 import { presentContractV2Form } from '../../app/presentation/contractFormPresenter';
@@ -188,7 +189,10 @@ const dialogOpen = ref(false);
 const reasonRef = ref<{ focus: () => void } | null>(null);
 let actionTrigger: HTMLElement | null = null;
 const preparedAction = shallowRef<Awaited<ReturnType<typeof prepareProductMyWorkAction>>>();
-const reviewDetail = shallowRef<ReturnType<typeof buildCanonicalNativeFormBridge>>();
+const reviewDetail = shallowRef<{
+  bridge: ReturnType<typeof buildCanonicalNativeFormBridge>;
+  decisions: ProductMyWorkAction[];
+}>();
 const actionOwner = createContextRequestOwner(() => ({
   page: router.currentRoute.value.fullPath,
   item: pendingItem.value?.key,
@@ -310,8 +314,27 @@ async function openItem(item: ProductMyWorkItem) {
     if (snapshot.pageInfo.model !== model || Number(snapshot.dataContract.mainData.id) !== recordId) {
       throw new Error('当前事项的详情与审批记录不一致。');
     }
+    const decisions: ProductMyWorkAction[] = [];
+    for (const rule of snapshot.actionContract.actionRuleList) {
+      const method = rule.button?.name;
+      // A tier review origin authorizes native tier decisions, not unrelated form buttons.
+      if (!method || rule.button?.type !== 'object'
+        || (method !== 'validate_tier' && method !== 'reject_tier')) continue;
+      const reference = { model, recordId, method, actionId: rule.actionId, backendIdentity: rule.backendIdentity };
+      try {
+        const decision = resolveNativeRecordAction(snapshot, reference);
+        decisions.push({
+          key: decision.actionId, label: decision.label, intent: 'execute_button',
+          params: { model, res_id: recordId, button: {
+            type: 'object', name: method, action_id: decision.actionId, backend_identity: decision.backendIdentity,
+          }, meta: { work_item_origin: origin } },
+        });
+      } catch {
+        // The current contract does not grant this action on the reviewed record.
+      }
+    }
     const form = presentContractV2Form(createContractV2Store(snapshot), 'readonly');
-    reviewDetail.value = buildCanonicalNativeFormBridge({ ...form, actionBar: [] });
+    reviewDetail.value = { bridge: buildCanonicalNativeFormBridge({ ...form, actionBar: [] }), decisions };
   } catch (error) {
     if (owns()) dialogError.value = error instanceof Error ? error.message : '当前事项的详情不可用。';
   } finally {

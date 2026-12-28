@@ -2380,16 +2380,16 @@ class TestBusinessRole(BusinessTransactionCase):
 
         non_reviewer = UiContractV2Handler(self.Roles.env, su_env=self.env).handle(request)
         self.assertFalse(non_reviewer.ok)
-        declared = next(action for action in item['actions'] if action['key'] == 'validate_tier')
+        self.assertFalse(item['actions'])
         action = next(rule for rule in result.data['actionContract']['actionRuleList']
-                      if rule.get('button', {}).get('name') == declared['key'])
-        params = declared['params']
+                      if rule.get('button', {}).get('name') == 'validate_tier')
+        self.assertTrue(action['allowed'] and action['enabled'])
         payload = {
-            'params': {**params, 'button': {
-                **params['button'], 'action_id': action['actionId'],
+            'params': {'model': batch._name, 'res_id': batch.id, 'button': {
+                'type': 'object', 'name': 'validate_tier', 'action_id': action['actionId'],
                 'backend_identity': action['backendIdentity'], 'source_widget_id': action['sourceWidgetId'],
             }},
-            'meta': params['meta'],
+            'meta': {'work_item_origin': origin},
         }
         approval = ExecuteButtonHandler(reviewer_env, payload=payload).handle()
         self.assertTrue(approval.get('ok'), approval)
