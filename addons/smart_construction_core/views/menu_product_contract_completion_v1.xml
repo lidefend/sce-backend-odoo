@@ -143,7 +143,7 @@
       <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
       <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_data_read')])]"/>
     </record>
-    <record id="view_sc_product_job_tree_v1" model="ir.ui.view"><field name="name">hr.job.sc.product.tree.v1</field><field name="model">hr.job</field><field name="arch" type="xml"><tree string="岗位管理" delete="0"><field name="sc_job_code"/><field name="name"/><field name="department_id"/><field name="company_id"/><field name="no_of_employee"/><field name="expected_employees"/><field name="active"/></tree></field></record>
+    <record id="view_sc_product_job_tree_v1" model="ir.ui.view"><field name="name">hr.job.sc.product.tree.v1</field><field name="model">hr.job</field><field name="arch" type="xml"><tree string="岗位管理" delete="0"><header><button name="%(smart_construction_core.action_sc_organization_template_wizard)d" type="action" string="采用标准组织模板" display="always" groups="smart_construction_core.group_sc_cap_business_config_admin"/></header><field name="sc_job_code"/><field name="name"/><field name="department_id"/><field name="company_id"/><field name="no_of_employee"/><field name="expected_employees"/><field name="active"/></tree></field></record>
     <!-- U-C4 G11: 883 岗位管理（menu 705 / action `action_sc_product_job_management_v1`）
          的原生承载。业务分组带稳定 `data-sc-anchor`，消费方按它生成本入口的业务章节与章节
          导航（`nativeBusinessSectionIdentity` 要求 group 同时具备锚点与业务标题）。

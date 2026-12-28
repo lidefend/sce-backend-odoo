@@ -201,6 +201,7 @@
         'views/support/approval_policy_views.xml',
         'views/support/approval_scope_views.xml',
         'views/core/construction_diary_views.xml',
+        'wizard/organization_template_views.xml',
         'views/support/organization_department_views.xml',
         'views/support/business_entity_views.xml',
         'views/support/runtime_user_management_views.xml',

@@ -206,3 +206,5 @@ from . import test_configuration_pack_execution
 from . import test_configuration_fact_validity
 
 from . import test_intent_runtime_first_batch
+
+from . import test_organization_template

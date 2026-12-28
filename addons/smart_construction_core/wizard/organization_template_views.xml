@@ -1,0 +1,59 @@
+<odoo>
+    <record id="rule_sc_organization_template_department_company" model="ir.rule">
+        <field name="name">标准组织模板匹配仅限当前公司</field>
+        <field name="model_id" ref="model_sc_organization_template_department"/>
+        <field name="domain_force">[('company_id', '=', company_id)]</field>
+    </record>
+
+    <record id="view_sc_organization_template_wizard" model="ir.ui.view">
+        <field name="name">sc.organization.template.wizard.form</field>
+        <field name="model">sc.organization.template.wizard</field>
+        <field name="arch" type="xml">
+            <form string="采用标准组织模板">
+                <group>
+                    <field name="state" invisible="1"/>
+                    <field name="company_id"/>
+                    <field name="departments_only" readonly="state == 'done'"/>
+                </group>
+                <group invisible="state == 'select'">
+                    <field name="create_count"/>
+                    <field name="reuse_count"/>
+                    <field name="conflict_count"/>
+                    <field name="skip_count"/>
+                </group>
+                <field name="line_ids" readonly="state == 'done'">
+                    <tree editable="bottom" create="0" delete="0">
+                        <field name="selected"/>
+                        <field name="kind" force_save="1"/>
+                        <field name="code" force_save="1"/>
+                        <field name="label" force_save="1"/>
+                        <field name="department_label" force_save="1"/>
+                        <field name="responsibility" force_save="1" optional="hide"/>
+                        <field name="qualification" force_save="1" optional="hide"/>
+                        <field name="department_id" domain="[('company_id', '=', parent.company_id)]"
+                               context="{'active_test': False}" options="{'no_create': True, 'no_open': True}"
+                               readonly="kind != 'department'"/>
+                        <field name="allow_inactive"/>
+                        <field name="status_label"/>
+                    </tree>
+                </field>
+                <footer>
+                    <button name="action_preview" type="object" string="检查已有数据" class="oe_highlight"
+                            invisible="state == 'done'"/>
+                    <button name="action_apply" type="object" string="确认采用" class="oe_highlight"
+                            invisible="state != 'preview' or conflict_count != 0"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_sc_organization_template_wizard" model="ir.actions.act_window">
+        <field name="name">采用标准组织模板</field>
+        <field name="res_model">sc.organization.template.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sc_organization_template_wizard"/>
+        <field name="target">new</field>
+        <field name="groups_id" eval="[(6, 0, [ref('group_sc_cap_business_config_admin')])]"/>
+    </record>
+</odoo>
