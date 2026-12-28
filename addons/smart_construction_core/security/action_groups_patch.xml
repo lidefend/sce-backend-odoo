@@ -47,12 +47,6 @@
     <record id="action_sc_organization_department" model="ir.actions.act_window">
         <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]" />
     </record>
-    <record id="action_sc_product_site_variation_v1" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_contract_read'), ref('smart_construction_core.group_sc_cap_contract_user'), ref('smart_construction_core.group_sc_cap_contract_manager')])]" />
-    </record>
-    <record id="action_sc_product_subcontract_variation_v1" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_contract_read'), ref('smart_construction_core.group_sc_cap_contract_user'), ref('smart_construction_core.group_sc_cap_contract_manager')])]" />
-    </record>
     <record id="action_project_budget" model="ir.actions.act_window">
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_cost_user')),                                       (4, ref('smart_construction_core.group_sc_cap_cost_manager'))]" />
     </record>
@@ -504,10 +498,10 @@
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_contract_read')), (4, ref('smart_construction_core.group_sc_cap_contract_user')), (4, ref('smart_construction_core.group_sc_cap_contract_manager'))]" />
     </record>
     <record id="server_action_site_variation_on_approved" model="ir.actions.server">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_site_variation_read'), ref('smart_construction_core.group_sc_cap_subcontract_variation_read')])]"/>
     </record>
     <record id="server_action_site_variation_on_rejected" model="ir.actions.server">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_site_variation_read'), ref('smart_construction_core.group_sc_cap_subcontract_variation_read')])]"/>
     </record>
     <record id="server_action_plan_on_approved" model="ir.actions.server">
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />

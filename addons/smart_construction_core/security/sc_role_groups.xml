@@ -34,6 +34,8 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_site_variation_read'),
+                ref('smart_construction_core.group_sc_cap_subcontract_variation_read'),
                 ref('smart_construction_core.group_sc_cap_general_contract_read'),
                 ref('smart_construction_core.group_sc_cap_contract_change_read'),
                 ref('smart_construction_core.group_sc_cap_contract_read'),
@@ -55,6 +57,8 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_site_variation_read'),
+                ref('smart_construction_core.group_sc_cap_subcontract_variation_read'),
                 ref('smart_construction_core.group_sc_cap_general_contract_read'),
                 ref('smart_construction_core.group_sc_cap_contract_change_read'),
                 ref('smart_construction_core.group_sc_cap_contract_read'),
@@ -72,6 +76,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_site_variation_user'),
                 ref('smart_construction_core.group_sc_cap_project_user')
             ])]"/>
         </record>
@@ -81,6 +86,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_site_variation_manager'),
                 ref('smart_construction_core.group_sc_cap_general_contract_read'),
                 ref('smart_construction_core.group_sc_cap_contract_change_read'),
                 ref('smart_construction_core.group_sc_cap_contract_read'),

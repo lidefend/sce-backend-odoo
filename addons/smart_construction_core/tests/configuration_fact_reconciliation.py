@@ -21,6 +21,7 @@ NATIVE_CONFIGURATION_MODELS = {
     "ir.ui.menu",
     "ir.actions.act_window",
     "ir.actions.act_window.view",
+    "ir.actions.server",
     "ui.business.config.contract",
     "ir.model.access",
     "ir.rule",
@@ -34,6 +35,9 @@ POLICY_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_policy_menu_sync.xml"
 )
 INITIALIZATION_FUNCTIONS = {
+    "sc.approval.policy": {
+        "sync_all_tier_definitions": 0,
+    },
     "ir.config_parameter": {
         "set_param": ("literal", "literal"),
     },
@@ -440,6 +444,7 @@ class ConfigurationFactReconciliationMixin:
         initialization_functions = scope.get("initialization_functions") or {}
         previous_scope = getattr(self, "fact_scope", None)
         self.fact_scope = scope
+        self._installed_tier_callback_groups = {}
         try:
             for path in scope["paths"]:
                 if not path.startswith(CONFIGURATION_PREFIX):
@@ -463,6 +468,21 @@ class ConfigurationFactReconciliationMixin:
                         continue
                 identities = scope.get("record_identities", {}).get(path, [])
                 if relative.endswith(".csv"):
+                    for retired in scope.get("retired_acls", {}).get(path, []):
+                        identity = retired["identity"]
+                        xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+                        self.assertFalse(self.env.ref(xmlid, raise_if_not_found=False), xmlid)
+                        model_ref = retired["model_ref"]
+                        group_ref = retired["group_ref"]
+                        def resolve_ref(value):
+                            return self.env.ref(value if "." in value else f"{CONFIGURATION_MODULE}.{value}").id
+
+                        remaining = self.env["ir.model.access"].sudo().with_context(active_test=False).search([
+                            ("model_id", "=", resolve_ref(model_ref)),
+                            ("group_id", "=", resolve_ref(group_ref) if group_ref else False),
+                        ])
+                        self.assertFalse(remaining, (xmlid, "retired ACL model and group remain", remaining.ids))
+                        checked += 1
                     for identity, model in identities:
                         xmlid = (
                             identity
@@ -528,6 +548,24 @@ class ConfigurationFactReconciliationMixin:
                     sorted(identities),
                     (path, "installed record identities differ from plan"),
                 )
+                for restored in scope.get("restored_action_groups", {}).get(path, []):
+                    owner_path = restored["owner_path"]
+                    self.assertTrue(owner_path.startswith(CONFIGURATION_PREFIX), restored)
+                    owner = owner_path.removeprefix(CONFIGURATION_PREFIX)
+                    self.assertIn(owner, manifest["data"], restored)
+                    owner_bytes = (root / owner).read_bytes()
+                    self.assertEqual(hashlib.sha256(owner_bytes).hexdigest(), restored["owner_sha256"], owner)
+                    identity = restored["owner_identity"]
+                    group, = etree.fromstring(owner_bytes).xpath(
+                        "//record[@id=$identity and @model='ir.actions.act_window']/field[@name='groups_id']",
+                        identity=identity,
+                    )
+                    xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+                    record = self.env.ref(xmlid)
+                    self.assertEqual(record._name, "ir.actions.act_window", xmlid)
+                    self._assert_source_values(owner, identity, record, {"groups_id": etree.tostring(group, encoding="unicode")})
+                    changed_records.append((owner_path, identity, record._name))
+                    checked += 1
                 declared_deletions = []
                 for declaration in tree.xpath("//delete"):
                     self.assertEqual(
@@ -590,7 +628,7 @@ class ConfigurationFactReconciliationMixin:
 
     def _configuration_consumer_rows(self, scope, changed_records, verified_native_views=()):
         requirements = []
-        for path, identity, model in changed_records:
+        for path, identity, model in dict.fromkeys(changed_records):
             xmlid = (
                 identity
                 if "." in identity
@@ -608,7 +646,7 @@ class ConfigurationFactReconciliationMixin:
             elif model == "sc.dictionary":
                 models.add(model)
                 target_model = model
-            elif model in {"ir.model.access", "ir.rule"}:
+            elif model in {"ir.model.access", "ir.rule", "ir.actions.server"}:
                 if record.model_id:
                     models.add(record.model_id.model)
                     target_model = record.model_id.model
@@ -623,6 +661,10 @@ class ConfigurationFactReconciliationMixin:
                 target_model = record.res_model or ""
                 if xmlid == "smart_construction_core.action_sc_enterprise_company":
                     menus.add("smart_construction_core.menu_sc_enterprise_initialization")
+                if xmlid == "smart_construction_core.action_sc_site_variation":
+                    # The auxiliary native action uses the same model and views as
+                    # the formally delivered general variation action.
+                    actions.add("smart_construction_core.action_sc_product_site_variation_v1")
                 if xmlid == "smart_construction_core.action_sc_employee_work_phone":
                     menus.add("smart_construction_core.menu_sc_employee_management")
             elif model == "ir.actions.act_window.view":
@@ -979,6 +1021,8 @@ class ConfigurationFactReconciliationMixin:
                 self.assertTrue(rows)
                 self.assertTrue(all(rows.mapped("noupdate")))
                 checked += len(rows)
+            elif model == "sc.approval.policy" and name == "sync_all_tier_definitions":
+                checked += self._assert_synced_tier_definitions()
         self.assertEqual(
             functions,
             expected,
@@ -986,6 +1030,51 @@ class ConfigurationFactReconciliationMixin:
         )
         self.assertGreater(checked, 0)
         return checked
+
+    def _assert_synced_tier_definitions(self):
+        policies = self.env["sc.approval.policy"].sudo().search([])
+        steps = self.env["sc.approval.step"].sudo()
+        pending = self.env["tier.review"].sudo().search([
+            ("model", "in", policies.mapped("target_model")),
+            ("status", "in", ["waiting", "pending"]),
+            ("reviewer_group_id", "!=", False),
+        ])
+        for model in sorted(set(policies.mapped("target_model"))):
+            callbacks = policies._tier_server_action_xmlids(model)
+            if not callbacks[0]:
+                continue
+            groups = steps.search([
+                ("policy_id.target_model", "=", model),
+                ("approve_group_id", "!=", False),
+            ]).mapped("approve_group_id")
+            groups |= pending.filtered(lambda review: review.model == model).mapped("reviewer_group_id")
+            if groups:
+                for xmlid in callbacks:
+                    action = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+                    if action:
+                        self._installed_tier_callback_groups[action.id] = set(groups.ids)
+
+        for action_id, groups in self._installed_tier_callback_groups.items():
+            action = self.env["ir.actions.server"].browse(action_id)
+            self.assertEqual(set(action.groups_id.ids), groups, (action.name, "installed tier callback groups"))
+
+        for policy in policies:
+            policy_steps = steps.with_context(active_test=False).search(
+                [("policy_id", "=", policy.id)], order="sequence, id",
+            )
+            if not policy._tier_sync_supported():
+                self.assertFalse(policy_steps.mapped("tier_definition_id").filtered("active"), policy.code)
+                continue
+            self.assertEqual(policy.runtime_state, "tier_validation", policy.code)
+            active_steps = policy_steps.filtered(lambda step: step.active and step.approve_group_id)
+            self.assertFalse((policy_steps - active_steps).mapped("tier_definition_id"), policy.code)
+            for index, run in enumerate(policy._coalesced_tier_step_runs(active_steps), start=1):
+                definition, = {step.tier_definition_id for step in run}
+                self.assertTrue(definition, policy.code)
+                expected = policy._tier_definition_vals(run[0], tier_index=index)
+                self.assertEqual(definition.active, expected["active"], policy.code)
+                self.assertFalse(policy._tier_definition_semantics_changed(definition, expected), policy.code)
+        return len(policies) + len(self._installed_tier_callback_groups)
 
     def _assert_direct_platform_declarations(self, declarations):
         self.assertIsInstance(declarations, list)
@@ -1234,12 +1323,18 @@ class ConfigurationFactReconciliationMixin:
                 checked += 1
         return checked
 
-    def _assert_source_values(self, relative, identity, record):
+    def _assert_source_values(self, relative, identity, record, changes=None):
         if not self.fact_scope:
             return
         path = CONFIGURATION_PREFIX + relative
-        changes = self.fact_scope["changed_values"][path][identity]
+        if changes is None:
+            changes = self.fact_scope["changed_values"][path][identity]
         for name, source in changes.items():
+            if record._name == "ir.actions.server" and name == "groups_id":
+                groups = getattr(self, "_installed_tier_callback_groups", {}).get(record.id)
+                if groups is not None:
+                    self.assertEqual(set(record.groups_id.ids), groups, identity)
+                    continue
             if record._name == "ir.ui.menu" and not source.startswith("<field"):
                 field_name = {"parent": "parent_id"}.get(name, name)
                 expected = source
@@ -1392,6 +1487,7 @@ class ConfigurationFactReconciliationMixin:
                                 self.assertEqual(
                                     set(record[name].ids),
                                     set(command[2]),
+                                    (identity, name, "installed relation differs from source"),
                                 )
                             elif command[0] in (3, 4):
                                 self.assertEqual(
