@@ -41,7 +41,9 @@
     "docs/product/frontend_business_entry_acceptance_v1.csv",
     "scripts/verify/business_entry_matrix_universe_guard.py",
     "scripts/verify/test_business_entry_matrix_universe_guard.py",
-    "scripts/ci/personal_data_false_positives.json"
+    "scripts/ci/personal_data_false_positives.json",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs"
   ],
   "environment": {
     "kind": "offline",
@@ -69,11 +71,15 @@
         "config/product_scenario_organization_v1.json",
         "scripts/verify/released_navigation_target.mjs",
         "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
-        "scripts/verify/business_entry_matrix_reuse_identity.test.mjs"
+        "scripts/verify/business_entry_matrix_reuse_identity.test.mjs",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/business_entry_matrix_overlay.json",
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "复核 #1425 的归档编号误报与精确提交 CI，保持 Draft。",
+  "next_exact_step": "A-R2 只读专页面板与企业目录回读，验证全部动作入口及默认待验子集，更新 #1425 并保持 Draft。",
   "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档（运行 52294505633）。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。 A-R1 依据正式发布策略、#1423 安装态归档（运行 52297635981） 及入口验证目标核对验收身份。"
 }
