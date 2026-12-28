@@ -602,7 +602,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
             pair for pair in business_menu_pairs
             if pair[0] in direct_kinds
         }
-        self.assertEqual(len(business_menu_pairs), 127)
+        self.assertEqual(len(business_menu_pairs), 128)
+        self.assertIn(("smart_construction_core.menu_sc_purchase_order", "supply.procurement"), business_menu_pairs)
         self.assertEqual(len(direct_business_menus), 8)
         with patch.object(
             scenario_surface,

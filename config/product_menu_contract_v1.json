@@ -461,6 +461,11 @@
               "release_state": "released"
             },
             {
+              "name": "采购订单",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
               "name": "材料进场验收",
               "delivery": "RELEASED_FOUNDATION",
               "release_state": "released"
