@@ -16,7 +16,8 @@
     "addons/smart_construction_core/core_extension.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "addons/smart_construction_core/views/support/variation_change_views.xml"
   ],
   "environment": {
     "kind": "offline",
@@ -64,7 +65,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "修正最终父菜单并实施同一角色职责和范围下的精确入口投影，按影响选择本地和远端检查。",
+  "next_exact_step": "回读修正后的原生继承视图和正式 Chromium 办理。等待当前 Draft 精确 HEAD 四项检查后移交终审。",
   "id": "AUTH-NAV-01E",
   "branch": "feature/auth-nav-01e-publication",
   "status": "active",
@@ -89,7 +90,8 @@
       "pr": 1431,
       "head": "8d81510a653b0ae0cbf11ba622763abb131865ac",
       "public_guard": "旧审计提交中的 GitHub Actions 产物编号触发全历史手机号模式。替代分支保留证据和工作流链接。"
-    }
+    },
+    "browser_found": "签证导航和初始 V2 契约已交付。详情版本化读取在合同变更列表字段触发关联模型 ACL。原生字段声明复用已有读取组。"
   },
   "layer_boundary": {
     "layer": "P1",
