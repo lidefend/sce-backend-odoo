@@ -1508,19 +1508,6 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
-      "decisionKey": "R4_business_state_literal|independent|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
-      "rule": "R4_business_state_literal",
-      "literal": "independent",
-      "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
-      "lines": [
-        320
-      ],
-      "occurrences": 1,
-      "classification": "contract-derived",
-      "evidence": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:571",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
       "decisionKey": "R4_business_state_literal|requires_draft_values|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "rule": "R4_business_state_literal",
       "literal": "requires_draft_values",
@@ -1977,19 +1964,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 172,
-    "distinctDecisions": 136,
+    "totalFindings": 171,
+    "distinctDecisions": 135,
     "byRule": {
       "R2_intent_literal": 27,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 134
+      "R4_business_state_literal": 133
     },
     "byClassification": {
-      "contract-derived": 89,
+      "contract-derived": 88,
       "excluded-render-interaction": 83
     },
     "unclassified": 0,
-    "contractDerived": 89,
+    "contractDerived": 88,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 83

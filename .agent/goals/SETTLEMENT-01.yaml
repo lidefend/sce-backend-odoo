@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: SETTLEMENT-01
+  status: active
+  title: Select a contract and complete settlement within granted scope
+  formal_product_layer: P0 native relation delivery and P1 settlement rules
+  objective: Preserve native relation domains in the effective entry context and allow an authorized enterprise settlement role to operate within its declared company and strategy without requiring project membership.
+  exclusions:
+    - Additional contract-operator capabilities and unrelated record-rule changes
+    - Parallel relationship configuration, new protocol properties, and historical migrations
+    - Practice deployment before joint acceptance

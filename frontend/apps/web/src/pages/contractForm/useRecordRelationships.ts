@@ -317,7 +317,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     }
     let domain = mergedRelationDomain(
       name, descriptor,
-      policy?.status === 'independent' ? policy.defaults ?? {} : {},
+      policy?.defaults ?? {},
     );
     if (widgetId && !dependencyError) {
       try {
@@ -419,13 +419,15 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     if (!model || entry?.canRead !== true) return null;
     const nativeContext = relationContextForOccurrence(name, widgetId, descriptor);
     const fieldInfo = resolveNativeRelationField(v2ContractStore.value, name, widgetId)?.fieldInfo;
+    const candidate = relationCandidateRequest(name, widgetId);
     return {
       owner: relationOccurrenceOwner(name, widgetId),
       model,
       fieldInfo,
       dialog: relationSearchDialogContract(descriptor),
       nativeContext,
-      domain: mergedRelationDomain(name, descriptor),
+      domain: candidate?.request.domain,
+      dependencyError: candidate?.dependencyError,
       context: resolveContractFormReadContext(v2ContractStore.value),
       createMode: relationCreateMode(descriptor),
       createTarget: { sceneKey: entry.sceneKey, defaults: entry.defaultVals },
@@ -447,7 +449,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   async function fetchRelationSearchRows(name: string, keyword: string) {
     const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);
     if (!source) return [];
-    const { dialog, model, domain, context, nativeContext, fieldInfo } = source;
+    const { dialog, model, domain, context, nativeContext, fieldInfo, dependencyError } = source;
+    if (dependencyError) throw new Error(dependencyError);
     if (nativeContext === null) {
       throw contractGapError({
         kind: 'contract_defect',
@@ -469,6 +472,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       context,
       ...(request ? {
         relation_search: request,
+        ...(!recordId.value ? { domain } : {}),
         ...(request.group_by ? {
           group_offset: selection.groupOffset,
           group_page_offsets: selection.rowOffsets,
