@@ -2357,7 +2357,43 @@ class TestBusinessRole(BusinessTransactionCase):
         batch = self.env[action['res_model']].browse(action['res_id'])
         self.assertIn(batch.validation_status, ('waiting', 'pending'))
         self.assertIn('等待审批人办理', batch.next_step_text)
-        batch.with_user(reviewer).validate_tier()
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from ..services.review_work_item_service import CurrentWorkItemService
+
+        reviewer_env = self.env(user=reviewer, context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        self.assertFalse(reviewer_env[batch._name].check_access_rights('write', False))
+        workspace = CurrentWorkItemService(reviewer_env).build()
+        todo = next(section for section in workspace['sections'] if section['key'] == 'todo')
+        item = next(row for row in todo['items'] if row['key'] == f'{batch._name}:{batch.id}')
+        origin = item['target']['work_item_origin']
+        request = {
+            'op': 'model', 'model': batch._name, 'record_id': batch.id,
+            'view_type': 'form', 'render_profile': 'readonly', 'work_item_origin': origin,
+            'delivery_profile': 'full', 'client_type': 'web_pc', 'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        result = UiContractV2Handler(reviewer_env, su_env=self.env).handle(request)
+        self.assertTrue(result.ok, result.to_legacy_dict())
+        self.assertEqual(result.data['dataContract']['mainData']['id'], batch.id)
+
+        non_reviewer = UiContractV2Handler(self.Roles.env, su_env=self.env).handle(request)
+        self.assertFalse(non_reviewer.ok)
+        declared = next(action for action in item['actions'] if action['key'] == 'validate_tier')
+        action = next(rule for rule in result.data['actionContract']['actionRuleList']
+                      if rule.get('button', {}).get('name') == declared['key'])
+        params = declared['params']
+        payload = {
+            'params': {**params, 'button': {
+                **params['button'], 'action_id': action['actionId'],
+                'backend_identity': action['backendIdentity'], 'source_widget_id': action['sourceWidgetId'],
+            }},
+            'meta': params['meta'],
+        }
+        approval = ExecuteButtonHandler(reviewer_env, payload=payload).handle()
+        self.assertTrue(approval.get('ok'), approval)
+        self.assertFalse(ExecuteButtonHandler(reviewer_env, payload=payload).handle().get('ok'))
         self.assertEqual(created.assignment_ids.state, 'active')
         self.assertFalse(batch.next_step_text)
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
