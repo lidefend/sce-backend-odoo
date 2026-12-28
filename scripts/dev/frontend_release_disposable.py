@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import errno
+import time
 import fcntl
 import hashlib
 import re
@@ -44,6 +46,20 @@ def require_absent(profile, env):
     for key in ('ODOO_PORT', 'BACKEND_ACCEPTANCE_PORT', 'FRONTEND_ACCEPTANCE_PORT'):
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', int(profile[key])))
+
+
+def wait_purchase_absent(profile, env):
+    from local_test_runner import test_network
+    deadline = time.monotonic() + 75
+    while True:
+        try:
+            require_absent(profile, env)
+            return test_network(profile['COMPOSE_PROJECT_NAME'], env) is None
+        except OSError as exc:
+            # Browser connections may still be in TCP TIME_WAIT after teardown.
+            if exc.errno != errno.EADDRINUSE or time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 
 
 def write_credentials(path, head):
@@ -189,7 +205,9 @@ def purchase_draft(env, *, snapshot=False):
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 
-def main(probe=False, purchase=False):
+def main(probe=False, purchase=False, cleanup_only=False):
+    if cleanup_only and not purchase:
+        raise ValueError('only purchase supports cleanup verification')
     if probe and purchase:
         raise ValueError('purchase is independent of release probes')
     purpose = 'purchase' if purchase else 'release'
@@ -211,6 +229,8 @@ def main(probe=False, purchase=False):
             raise ValueError('retained environment belongs to another checkout or profile')
         if owner and owner.get('purpose', 'release') != purpose:
             raise ValueError('retained environment belongs to another purpose')
+        if cleanup_only and not owner:
+            raise ValueError("no retained purchase")
         if owner is None:
             require_absent(profile, env)
         # Docker creates a missing bind source as root. Prepare host evidence
@@ -232,6 +252,22 @@ def main(probe=False, purchase=False):
             content = credential_path.read_text()
             if hashlib.sha256(content.encode()).hexdigest() != owner.get('credential_sha256'):
                 raise ValueError('retained credential authority changed')
+            if cleanup_only:
+                receipt = json.loads(receipt_path.read_text())
+                targets = ('frontend.acceptance.down', 'backend.acceptance.down', 'acceptance.runtime.carrier.discard')
+                if (receipt.get('head') != owner['head'] or receipt.get('project') != profile['COMPOSE_PROJECT_NAME']
+                        or receipt.get('database') != profile['DB_NAME'] or receipt.get('purchase_status') != 0
+                        or receipt.get('source_unchanged') is not True
+                        or receipt.get('cleanup') != [dict(target=t, status=0) for t in targets]
+                        or not wait_purchase_absent(profile, env)):
+                    raise ValueError('purchase teardown is not verified')
+                credential_path.unlink()
+                owner_path.unlink()
+                proof = dict(verified_head=owner['head'], verifier=head, resources_absent=True,
+                             receipt_sha256=hashlib.sha256(receipt_path.read_bytes()).hexdigest())
+                (STATE / 'purchase-cleanup.json').write_text(json.dumps(proof) + '\n')
+                print('[purchase.cleanup] verified absence', proof)
+                return 0
             credentials = {}
             for line in content.splitlines():
                 if not re.fullmatch(r'[A-Z_]+=[a-zA-Z0-9_]+', line):
@@ -309,8 +345,11 @@ def main(probe=False, purchase=False):
             absent = False
             if result == 0 and not probe:
                 try:
-                    require_absent(profile, env)
-                    absent = not purchase or test_network(profile['COMPOSE_PROJECT_NAME'], env) is None
+                    if purchase:
+                        absent = wait_purchase_absent(profile, env)
+                    else:
+                        require_absent(profile, env)
+                        absent = True
                 except (ValueError, OSError):
                     pass
             receipt = dict(head=head, project=profile['COMPOSE_PROJECT_NAME'],
@@ -334,9 +373,10 @@ if __name__ == '__main__':
     try:
         if len(sys.argv) > 2 and sys.argv[1] == '--stage':
             raise SystemExit(offline_stage(sys.argv[2], sys.argv[3:]))
-        if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"]):
+        if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
             raise ValueError("unknown disposable mode")
-        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] == ["--purchase-draft"]))
+        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
+                              cleanup_only=sys.argv[1:] == ["--purchase-cleanup"]))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         # Never print subprocess argv/environment: it can contain credentials.
         print('[release.disposable] FAIL ' + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

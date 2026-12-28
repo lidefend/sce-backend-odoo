@@ -57,6 +57,22 @@ class DisposableReleaseTest(unittest.TestCase):
             runner.discard_purchase_backups(env)
             invoke.assert_called_with(['docker', 'rm', cid], env)
 
+    def test_purchase_absence_retries_only_busy_ports_with_deadline(self):
+        p = {'COMPOSE_PROJECT_NAME': 'sc-fe-local-purchase'}
+        busy = OSError(runner.errno.EADDRINUSE, 'busy')
+        with patch.object(runner, 'require_absent') as check, patch('local_test_runner.test_network', return_value=None), \
+                patch.object(runner.time, 'sleep') as sleep:
+            check.side_effect = [busy, None]
+            self.assertTrue(runner.wait_purchase_absent(p, {}))
+            sleep.assert_called_once()
+            check.side_effect = busy
+            with patch.object(runner.time, 'monotonic', side_effect=[0, 76]), self.assertRaises(OSError):
+                runner.wait_purchase_absent(p, {})
+            check.side_effect = ValueError('volume remains')
+            with self.assertRaises(ValueError):
+                runner.wait_purchase_absent(p, {})
+            sleep.assert_called_once()
+
     def test_purchase_requires_disposable_database_and_excludes_probe(self):
         with self.assertRaises(ValueError):
             runner.main(probe=True, purchase=True)
