@@ -36,7 +36,7 @@ class TestVariationChangeChain(TransactionCase):
         context = {"allowed_company_ids": company.ids}
         prefix = "smart_construction_core.group_sc_cap_"
         admin = self._user("variation_scope_admin", prefix + "business_config_admin")
-        operator = self._user("variation_scope_operator")
+        operator = self._user("variation_scope_operator", "base.group_allow_export")
         native = self._user("variation_scope_native", prefix + "site_variation_user")
         group = self.env.ref(prefix + "site_variation_user")
         configuration = self.env(user=admin, context=context)
@@ -275,23 +275,28 @@ class TestVariationChangeChain(TransactionCase):
         self.assertFalse(unanchored_subcontract_variation.review_ids)
         self.assertEqual(unanchored_subcontract_variation.state, "confirmed")
 
-        with self.assertRaises(ValidationError):
-            self.env["sc.site.variation"].with_user(subcontract_operator).create(
-                {
-                    "project_id": project.id,
-                    "contract_id": contract.id,
-                    "variation_scope": "subcontract",
-                    "subject": "错误归入分包费用的普通合同签证",
-                }
-            )
+        wrong_contract = {
+            "project_id": project.id,
+            "contract_id": contract.id,
+            "variation_scope": "subcontract",
+            "subject": "错误归入分包费用的普通合同签证",
+        }
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            self.env["sc.site.variation"].with_user(subcontract_operator).create(wrong_contract)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.env["sc.site.variation"].create(wrong_contract)
 
     def test_signature_duty_category_and_snapshot_boundaries(self):
         prefix = "smart_construction_core.group_sc_cap_"
         actor = self._user(
-            "signature_two_duties", prefix + "site_variation_user", prefix + "subcontract_variation_read"
+            "signature_two_duties", prefix + "site_variation_user", prefix + "subcontract_variation_read",
+            "base.group_allow_export",
         )
         reader = self._user("signature_only_read", prefix + "site_variation_read")
         manager = self._user("signature_manager", prefix + "site_variation_manager")
+        joint_operator = self._user(
+            "signature_both_operators", prefix + "site_variation_user", prefix + "subcontract_variation_user",
+        )
         contract_actor = self._user("signature_only_contract", prefix + "contract_user")
         project = self.env["project.project"].create({
             "name": "Signature category project", "company_id": self.env.company.id,
@@ -318,9 +323,10 @@ class TestVariationChangeChain(TransactionCase):
             self.assertEqual({key for key, menu in menu_ids.items() if menu.id in visible}, expected)
         for category, record in (("general", site), ("subcontract", subcontract)):
             menu = menu_ids[category]
+            scene = "entry." + menu.get_external_id()[menu.id]
             response = UiContractV2Handler(record.with_user(actor).env, su_env=self.env).handle({
                 "op": "model", "model": record._name, "record_id": record.id,
-                "menu_id": menu.id, "action_id": menu.action.id, "view_type": "form",
+                "menu_id": menu.id, "action_id": menu.action.id, "view_type": "form", "scene_key": scene,
                 "delivery_profile": "full", "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
                 "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
@@ -332,6 +338,10 @@ class TestVariationChangeChain(TransactionCase):
         with self.assertRaises(AccessError):
             site.with_user(actor).write({"variation_scope": "subcontract"})
         self.assertEqual(site.variation_scope, "general")
+        subcontract.with_user(joint_operator).write({"subject": "Subcontract handled"})
+        site.with_user(joint_operator).write({"subject": "Site handled"})
+        disposable = model.with_user(manager).create({"project_id": project.id, "subject": "Draft to remove"})
+        disposable.unlink()
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             model.with_user(actor).with_context(default_variation_scope="subcontract").create({
                 "project_id": project.id, "subject": "Wrong category",
@@ -353,11 +363,16 @@ class TestVariationChangeChain(TransactionCase):
 
     def test_signature_assigned_read_only_reviewer(self):
         prefix = "smart_construction_core.group_sc_cap_"
-        operator = self._user("signature_approval_submitter", prefix + "site_variation_user")
-        reader = self._user(
-            "signature_approval_reader", prefix + "site_variation_read", prefix + "finance_manager"
+        operator = self._user(
+            "signature_approval_submitter", prefix + "site_variation_user", prefix + "subcontract_variation_user",
         )
-        manager = self._user("signature_unassigned_manager", prefix + "site_variation_manager")
+        reader = self._user(
+            "signature_approval_reader", prefix + "site_variation_read", prefix + "subcontract_variation_read",
+            prefix + "finance_manager",
+        )
+        manager = self._user(
+            "signature_unassigned_manager", prefix + "site_variation_manager", prefix + "subcontract_variation_manager",
+        )
         project = self.env["project.project"].create({
             "name": "Signature approval project", "company_id": self.env.company.id,
             "operation_strategy": "direct",
@@ -374,9 +389,12 @@ class TestVariationChangeChain(TransactionCase):
         })
         model = self.env["sc.site.variation"]
         self.assertFalse(model.with_user(reader).check_access_rights("write", raise_exception=False))
-        for decision, final_state in (("validate_tier", "confirmed"), ("reject_tier", "rejected")):
+        for category, decision, final_state in (
+            ("general", "validate_tier", "confirmed"),
+            ("subcontract", "reject_tier", "rejected"),
+        ):
             document = model.with_user(operator).create({
-                "project_id": project.id, "subject": final_state,
+                "project_id": project.id, "subject": final_state, "variation_scope": category,
             })
             document.action_submit()
             self.assertEqual(document.state, "submitted")
