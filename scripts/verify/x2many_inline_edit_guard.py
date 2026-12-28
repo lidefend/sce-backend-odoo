@@ -111,6 +111,82 @@ def _editor_counterexamples(source: str) -> list[str]:
     return errors
 
 
+def _creation_errors(files: dict[str, str]) -> list[str]:
+    """Follow the key and the distinct no-control branch in their owning files."""
+    required = {
+        'renderer': (
+            '@click="sectionCreateControls.length ? adapter.addOne2manyRow(field.name, control.key) '
+            ': adapter.addOne2manyRow(field.name)"',
+        ),
+        'adapter': ('addOne2manyRow: (name: string, createControlKey?: string) => void;',),
+        'presentation': (
+            'addOne2manyRow: (fieldName: string, createControlKey?: string) => { '
+            'if (!one2manyCanCreate(fieldName)) return; addOne2manyRow(fieldName, createControlKey);',
+        ),
+        'runtime': (
+            'function addRow(name: string, createControlKey?: string)',
+            'loadDefaults?: (fieldName: string, requestIsCurrent: () => boolean, createControlKey?: string)',
+            'await params.loadDefaults(name, ownsRequest, createControlKey)',
+        ),
+        'page': (
+            'addRow: addOne2manyRow,',
+            'useRecordActionPresentation({',
+            'loadDefaults: (fieldName, requestIsCurrent, createControlKey) => '
+            'loadOne2manyCreateDefaults( fieldName, one2manyParentDraftRequest(), requestIsCurrent, createControlKey, )',
+        ),
+        'defaults': (
+            'requestIsCurrent: () => boolean = () => true, createControlKey?: string)',
+            'const control = createControlKey === undefined ? undefined : '
+            'one2manyCreateControls(subview).find(option => option.key === createControlKey);',
+            'if (createControlKey !== undefined && !control) throw',
+            '...(fieldContext as Record<string, unknown> | undefined), ...control?.context',
+            'defaultContractFormRecord)({ model, fields, context })',
+        ),
+    }
+    errors = []
+    for owner, checks in required.items():
+        code = re.sub(r'<!--.*?-->|/\*.*?\*/|//[^\n]*', '', files[owner], flags=re.S)
+        compact = re.sub(r'\s+', '', code)
+        if owner == 'page':
+            props = compact.partition('useRecordActionPresentation({')[2].partition('});')[0]
+            if not re.search(r'(?:^|,)addOne2manyRow,', props):
+                errors.append('presentation adapter missing runtime addRow')
+        for check in checks:
+            if re.sub(r'\s+', '', check) not in compact:
+                errors.append(f'create control lost in {owner}: {check}')
+    return errors
+
+
+def _creation_counterexamples(files: dict[str, str]) -> list[str]:
+    mutations = (
+        ('renderer', 'field.name, control.key)', 'field.name)'),
+        ('renderer', ': adapter.addOne2manyRow(field.name)', ': undefined'),
+        ('adapter', ', createControlKey?: string', ''),
+        ('presentation', ', createControlKey?: string', ''),
+        ('presentation', 'addOne2manyRow(fieldName, createControlKey)', 'addOne2manyRow(fieldName)'),
+        ('page', 'addRow: addOne2manyRow,', ''),
+        ('page', ',addOne2manyRow,', ','),
+        ('runtime', 'addRow(name: string, createControlKey?: string)', 'addRow(name: string)'),
+        ('runtime', 'boolean, createControlKey?: string)', 'boolean)'),
+        ('runtime', 'loadDefaults(name, ownsRequest, createControlKey)', 'loadDefaults(name, ownsRequest)'),
+        ('page', 'requestIsCurrent, createControlKey) =>', 'requestIsCurrent) =>'),
+        ('page', 'requestIsCurrent, createControlKey,', 'requestIsCurrent,'),
+        ('defaults', ', createControlKey?: string', ''),
+        ('defaults', 'option.key === createControlKey', 'true'),
+        ('defaults', ', ...control?.context', ''),
+        ('defaults', 'model, fields, context })', 'model, fields })'),
+    )
+    errors = []
+    for owner, fragment, replacement in mutations:
+        pattern = r'\s*'.join(map(re.escape, re.sub(r'\s+', '', fragment)))
+        modified = re.sub(pattern, replacement, files[owner], count=1)
+        if modified == files[owner] or not _creation_errors({**files, owner: modified}):
+            errors.append(f'undetected create-control removal in {owner}: {fragment}')
+    if not errors:
+        print(f'- create control transfer counterexamples: {len(mutations)}')
+    return errors
+
+
 def main() -> int:
     errors = _detector_counterexample_errors()
     try:
@@ -119,6 +195,14 @@ def main() -> int:
         relation_renderer = _read(RELATION_RENDERER)
         relation_cell_editor = _read(RELATION_CELL_EDITOR)
         relation_adapter = _read(RELATION_ADAPTER)
+        pages = ROOT / 'frontend/apps/web/src/pages'
+        creation = {
+            'renderer': relation_renderer, 'adapter': relation_adapter,
+            'presentation': _read(pages / 'contractForm/useRecordActionPresentation.ts'),
+            'page': _read(pages / 'ContractFormPage.vue'),
+            'runtime': _read(pages / 'contractForm/useOne2manyRuntime.ts'),
+            'defaults': _read(pages / 'contractForm/useRecordRelationshipFields.ts'),
+        }
     except FileNotFoundError as exc:
         print('[FAIL] x2many_inline_edit_guard')
         print(f'- {exc}')
@@ -179,8 +263,8 @@ def main() -> int:
         errors.append('relation_renderer must reuse one cell editor for desktop and mobile')
     errors.extend(_editor_errors(relation_cell_editor))
     errors.extend(_editor_counterexamples(relation_cell_editor))
-    if 'params.loadDefaults(name, ownsRequest, createControlKey)' not in form:
-        errors.append('row creation must forward the selected create control')
+    errors.extend(_creation_errors(creation))
+    errors.extend(_creation_counterexamples(creation))
 
     adapter_markers = [
         "one2manyCanCreate: (name: string) => boolean;",

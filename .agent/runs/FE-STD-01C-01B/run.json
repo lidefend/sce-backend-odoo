@@ -47,13 +47,19 @@
     "kind": "offline",
     "authority": "仅已验证主线源码与受管离线前端测试"
   },
-  "baseline_sha": "ce1d61f9115b89dcf266cfe6eec49931a72023ab",
+  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
   "checks": {
     "inline": {
       "target": "verify.frontend.x2many_inline_edit.guard",
       "kind": "offline",
       "inputs": [
-        "scripts/verify/x2many_inline_edit_guard.py"
+        "scripts/verify/x2many_inline_edit_guard.py",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/relationField.types.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts"
       ]
     },
     "header": {
@@ -73,6 +79,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "在精确 HEAD 核对增量门禁并提交独立 Draft。",
-  "validation_trace": "P4 标准验证工具。明细各编辑分支权限与新增控件参数、表头间距与事件隔离。验证旧断言偏离，不改产品、配置、权限或租户。 明细逐分支破坏性反例 → x2many_inline_edit.guard，列头交互及样式反例 → collection_navigation_controls.unit，实际 Chromium 表头事件与几何 → professional_workflow.unit。"
+  "next_exact_step": "核对同步后参数传递反例、精确 HEAD 的增量验证和原 Draft PR 四项 CI。",
+  "validation_trace": "P4 标准验证工具。明细各编辑分支权限与新增控件参数、表头间距与事件隔离。验证旧断言偏离，不改产品、配置、权限或租户。 明细逐分支破坏性反例 → x2many_inline_edit.guard，列头交互及样式反例 → collection_navigation_controls.unit，实际 Chromium 表头事件与几何 → professional_workflow.unit。 R1 新增按钮、适配器、运行时、表单、默认上下文逐处移除参数，以及普通新增正例 → verify.frontend.x2many_inline_edit.guard。"
 }
