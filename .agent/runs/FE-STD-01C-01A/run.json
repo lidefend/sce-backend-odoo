@@ -45,7 +45,7 @@
     "kind": "offline",
     "authority": "frontend"
   },
-  "baseline_sha": "a2b302bb2d2f4e05b3066c84f63c488fcfc0650e",
+  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
   "checks": {
     "relation": {
       "target": "verify.frontend.professional_relation_lifecycle.unit",
