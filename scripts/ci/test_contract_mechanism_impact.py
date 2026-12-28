@@ -19,6 +19,35 @@ from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_large_configuration_scope_survives_real_child_process(self):
+        from scripts.test.product_fact_scope_transport import encode_scope
+        root = Path(__file__).resolve().parents[2]
+        source = root / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+        reader = next(node for node in ast.parse(source.read_text()).body
+                      if isinstance(node, ast.FunctionDef) and node.name == "configuration_fact_scope")
+        raw = json.dumps({"paths": ["配置审批"] * 20000}, ensure_ascii=False)
+        wire = encode_scope(raw)
+        self.assertGreater(len(raw.encode()), 131072)
+        self.assertLess(len(wire.encode()), 65536)
+        driver = root / "scripts/test/odoo_ordered_tests.py"
+        # Execute the actual driver with a stub CLI. Process creation would
+        # raise E2BIG if the driver re-exported the uncompressed value.
+        code = """
+import json, os, runpy, subprocess, sys, types
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+def main():
+    assert configuration_fact_scope() == {"paths": ["配置审批"] * 20000}
+    subprocess.run([sys.executable, "-c", "pass"], check=True)
+odoo = types.ModuleType("odoo")
+odoo.cli = types.ModuleType("odoo.cli")
+odoo.cli.main = main
+sys.modules.update({"odoo": odoo, "odoo.cli": odoo.cli})
+runpy.run_path(sys.argv[1], run_name="__main__")
+"""
+        subprocess.run([sys.executable, "-c", ast.unparse(reader) + "\n" + code, str(driver)],
+                       env={"SC_CONFIGURATION_FACT_SCOPE": wire, "SC_TEST_ORDER": "forward",
+                            "SC_TEST_ORDER_SEED": "1"}, check=True)
+
     def test_native_widget_scope_follows_installed_record_types_and_manifest(self):
         self.assertIsNone(impact.product_fact_closure_scope(["docs/product/notes.md"]))
         with tempfile.TemporaryDirectory() as directory:

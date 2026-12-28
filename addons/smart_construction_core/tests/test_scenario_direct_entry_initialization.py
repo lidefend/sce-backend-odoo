@@ -46,6 +46,7 @@ from odoo.addons.smart_core.tests.native_model_field_reconciliation import (
     NativeModelFieldReconciliationMixin,
 )
 from .configuration_fact_reconciliation import (
+    configuration_fact_scope,
     ConfigurationFactReconciliationMixin,
 )
 
@@ -1859,9 +1860,7 @@ class TestScenarioDirectInitialization(
         self._assert_payment_reject_action_inputs()
         verified_native_views.update(self._assert_native_issue_and_fund_operations())
 
-        configuration_scope = json.loads(
-            os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
-        )
+        configuration_scope = configuration_fact_scope()
         self.assert_incremental_native_widget_support(configuration_scope)
         if configuration_scope is not None and not configuration_scope.get("widget_only"):
             stage_views = (

@@ -32,7 +32,10 @@
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/test_approval_contract_closure.py",
     "addons/smart_construction_core/views/menu_contract_product_release.xml",
-    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "scripts/test/odoo_ordered_tests.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_construction_core/tests/test_configuration_fact_validity.py"
   ],
   "environment": {
     "kind": "offline",
@@ -88,7 +91,7 @@
   "status": "active",
   "goal": ".agent/goals/AUTH-NAV-01C.yaml",
   "record": ".agent/goals/AUTH-NAV-01C.yaml",
-  "validation_trace": "角色声明 → verify.role_capability_group_authority.unit。原生组、企业配置、ACL、办理与审批 → TestScenarioDirectInitialization.test_installed_database_facts_match_contract → verify.product.fact_closure.orm。",
+  "validation_trace": "角色声明 → verify.role_capability_group_authority.unit。原生组、企业配置、ACL、办理与审批 → TestScenarioDirectInitialization.test_installed_database_facts_match_contract → verify.product.fact_closure.orm。 配置范围传输 → verify.contract.mechanism_impact.unit 和真实付款 PDF。",
   "native_reuse": {
     "candidate_digest": "0b92f277bcf92b0b3a343e078d9252e32ba3225f8d107c8e904368c0b0175e09",
     "decision": "沿用 Odoo 17 原生权限组、ACL、记录规则和现有 OCA 审批。",

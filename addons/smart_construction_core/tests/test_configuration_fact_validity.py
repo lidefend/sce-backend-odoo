@@ -2,13 +2,13 @@
 import ast
 import hashlib
 import json
-import os
 from pathlib import Path
 from unittest.mock import patch
 from lxml import etree
 
 from odoo.tests import tagged
 from .configuration_fact_reconciliation import (
+    configuration_fact_scope,
     ConfigurationFactReconciliationMixin,
     select_configuration_consumer_rows,
 )
@@ -29,8 +29,7 @@ class TestConfigurationFactValidity(
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        raw = os.environ.get('SC_CONFIGURATION_FACT_SCOPE', '')
-        cls.fact_scope = json.loads(raw) if raw else None
+        cls.fact_scope = configuration_fact_scope()
         cls.configuration_models = set()
         cls.configuration_actions = set()
         cls.configuration_menus = set()

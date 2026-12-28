@@ -4,6 +4,7 @@ import ast
 import csv
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from time import perf_counter
@@ -116,6 +117,16 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
         ),
     },
 }
+
+
+def configuration_fact_scope():
+    raw = os.environ.get("SC_CONFIGURATION_FACT_SCOPE", "")
+    if raw.startswith("zlib-base64:"):
+        # Supplied alongside the governed order driver. Plain Odoo test runs
+        # without a transported scope have no dependency on runner scripts.
+        from product_fact_scope_transport import decode_scope
+        raw = decode_scope(raw)
+    return json.loads(raw) if raw else None
 
 
 def select_configuration_consumer_rows(
