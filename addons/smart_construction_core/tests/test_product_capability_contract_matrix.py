@@ -351,7 +351,13 @@ class ProductCapabilityContractFacts(TransactionCase):
             and (
                 rule.get("actionId") == "form.save"
                 or rule.get("actionKey") == "form.save"
-                or rule.get("sourceChannel") == "platform_form_action"
+                or (
+                    rule.get("sourceChannel") == "platform_form_action"
+                    and (
+                        (rule.get("actionSemantics") or {}).get("kind") == "persistence"
+                        or (rule.get("actionSemantics") or {}).get("executor") == "record.save"
+                    )
+                )
             )
         ]
         if not expected_available:

@@ -1,3 +1,4 @@
+import { buildContractFormActions } from '../src/pages/contractForm/contractActionPresentation';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -210,7 +211,9 @@ assert.deepEqual(built.button, requestFixture);
 
 let captured: unknown = null;
 const batchMessage = ref('');
+const reports: Array<[string, number[]]> = [];
 const runtime = useActionViewActionRuntime({
+  downloadReport: async (id, ids) => { reports.push([id, ids]); },
   captureOperation: () => () => true,
   selectedIds,
   batchBusy: ref(false),
@@ -308,3 +311,34 @@ await missingRuntime.runContractAction({ ...action, contractActionId: '' });
 assert.equal(missingActionExecuted, false, 'missing canonical actionId must stop before execute_button');
 
 console.log('P0_C_FIX01_ACTION_ID_CHAIN=PASS');
+
+const printRule = decodeContractV2ActionRule({
+  ...treeToolbarRule, actionKey: 'report.32', actionId: 'action.report.32', label: 'Partner report',
+  intent: 'file.download', backendIdentity: 'ir.actions.report:32', executionScope: 'recordset',
+  target: { report_action_id: 32 }, button: {},
+});
+const reportStore = structuredClone(store);
+reportStore.snapshot.actionContract.actionRuleList = [printRule];
+const [reportRow] = normalizeV2ActionRows(reportStore);
+selectedIds.value = [];
+const noSelection = buttonRuntime.toContractActionButton(reportRow, new Set());
+assert.equal(noSelection?.enabled, false);
+selectedIds.value = [12, 21];
+const printAction = buttonRuntime.toContractActionButton(reportRow, new Set());
+assert.ok(printAction?.enabled);
+assert.equal(printAction.kind, 'report');
+await runtime.runContractAction(printAction);
+assert.deepEqual(reports, [[printRule.actionId, [12, 21]]]);
+reportStore.snapshot.actionContract.actionRuleList = [{ ...printRule, authorizationAllowed: false }];
+assert.deepEqual(normalizeV2ActionRows(reportStore), []);
+const formReports = buildContractFormActions({
+  model: 'res.partner', renderProfile: 'readonly', recordId: 12,
+  v2ButtonStatus: { 'btn.report.32': { btnId: 'btn.report.32', visible: true, disabled: false,
+    backendIdentity: printRule.backendIdentity } },
+  v2ActionRuleList: [{ ...printRule, sourceChannel: 'native_form_toolbar.header',
+    executionScope: 'record', selection: 'none' }],
+});
+assert.equal(formReports.length, 1);
+assert.equal(formReports[0].kind, 'report');
+assert.equal(formReports[0].enabled, true);
+assert.equal(formReports[0].authorityActionId, printRule.actionId);

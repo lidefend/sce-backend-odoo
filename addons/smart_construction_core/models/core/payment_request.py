@@ -884,6 +884,29 @@ class PaymentRequest(models.Model):
         for record in self:
             record.amount_uppercase = _amount_to_chinese_upper(record.amount)
 
+    @api.model
+    def get_views(self, views, options=None):
+        result = super().get_views(views, options=options)
+        # Receipts and payments share the model, but only payment windows own this form.
+        if (options or {}).get("toolbar") and self.env.context.get("default_type") != "pay":
+            report = self.env.ref(
+                "smart_construction_core.action_report_payment_request", raise_if_not_found=False
+            )
+            if report:
+                for view in result["views"].values():
+                    toolbar = view.get("toolbar") or {}
+                    if toolbar.get("print"):
+                        toolbar["print"] = [item for item in toolbar["print"] if item["id"] != report.id]
+        return result
+
+    def _payment_print_documents(self):
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        self.check_field_access_rights("read", ["amount", "amount_uppercase", "detail_amount_total"])
+        if any(record.type != "pay" for record in self):
+            raise UserError(_("付款申请单只能打印付款申请。"))
+        return self
+
     def _active_payment_detail_lines(self):
         self.ensure_one()
         return self.with_context(active_test=False).outflow_line_ids.filtered("active")

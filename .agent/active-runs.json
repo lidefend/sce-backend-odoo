@@ -464,6 +464,7 @@
     "fix/role-01-custom-role-journey": ".agent/runs/ROLE-01/run.json",
     "feature/pur-01-purchase-operator": ".agent/runs/PUR-01/run.json",
     "feature/pub-03-role-identity": ".agent/runs/PUB-03/run.json",
-    "feature/pub-01-scenario-seed": ".agent/runs/PUB-01/run.json"
+    "feature/pub-01-scenario-seed": ".agent/runs/PUB-01/run.json",
+    "feature/native-report-projection-01": ".agent/runs/NATIVE-BUSINESS-OUTPUT-01/run.json"
   }
 }

@@ -17,6 +17,7 @@
     :model-value="modelValue"
     :input-class="['sc-input__control', `sc-input__control--${appearance}`]"
     :type="tdesignType"
+    :data-sensitive="type === 'password' || undefined"
     :align="align"
     :size="normalizePrimitiveSize(size)"
     :status="status"
@@ -107,7 +108,7 @@ const props = withDefaults(defineProps<{
   readonly?: boolean;
   required?: boolean;
   loading?: boolean;
-  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time';
+  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time' | 'color';
   placeholder?: string;
   name?: string;
   inputMode?: 'text' | 'decimal' | 'numeric';

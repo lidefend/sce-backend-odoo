@@ -31,7 +31,9 @@ def main():
                                 text=True, timeout=30).strip()
         for image in (args.odoo_image, args.postgres_image)
     ]
-    sources = runner.product_template_installation_sources(os.environ.copy())
+    sources = runner.product_template_installation_sources(
+        os.environ.copy(), runner.installation_test_directories(),
+    )
     runtime = archive.odoo_runtime_fingerprint(image_id)
     key = archive.archive_identity(
         schema=sources, odoo_runtime=runtime, postgres_image=postgres_id, base_image=args.odoo_base_image,

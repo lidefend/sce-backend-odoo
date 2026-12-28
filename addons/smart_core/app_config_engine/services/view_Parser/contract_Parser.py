@@ -48,7 +48,7 @@ class OdooViewParser(_BaseViewParserMixin,
     _name = 'app.view.parser'
     _description = 'Lossless Odoo View Parser (Contract 2.0)'
     SOURCE_KIND = "odoo_view_contract_parser_projection"
-    SOURCE_AUTHORITIES = ("ir.ui.view", "ir.model.fields", "odoo.get_view")
+    SOURCE_AUTHORITIES = ("ir.ui.view", "ir.model.fields", "odoo.get_views", "odoo.get_view")
     NO_BUSINESS_FACT_AUTHORITY = True
 
     @api.model
@@ -89,7 +89,8 @@ class OdooViewParser(_BaseViewParserMixin,
     def _get_and_parse_view(self, model_name, view_type, *, view_data=None):
         """
         获取最终视图（已合并继承）并解析为标准化结构
-        - 首选 model.get_view(view_type=...)
+        - 首选 model.get_views(..., options={'toolbar': True})
+        - 兼容 model.get_view(view_type=...)
         - 兼容回退 fields_view_get(view_type=..., toolbar=True)
         """
         # Use the current user for view composition. Odoo's get_view applies

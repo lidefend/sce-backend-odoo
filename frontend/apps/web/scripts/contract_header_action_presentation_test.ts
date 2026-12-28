@@ -483,6 +483,27 @@ const disabledConfigurationRuntime = useFormActionRuntime({
 await disabledConfigurationRuntime.runAction(configurationDoesNotClaimPrimary.configuration[0] as never);
 assert.equal(disabledConfigurationIo, 0);
 
+const formPrint = rule('form.print', 'page.header', 'page', {
+  intent: 'window.print', dispatchMode: 'local', executionScope: 'context',
+  backendIdentity: 'contract_action:form.print', button: {}, authorizationAllowed: true,
+  presentation: { tier: 'secondary' }, visibleProfiles: ['create', 'edit', 'readonly'],
+});
+let localPrints = 0;
+const localPrintRuntime = useFormActionRuntime({
+  busyKind: { value: null }, printCurrentForm: () => { localPrints += 1; },
+} as never);
+for (const profile of ['readonly', 'edit', 'create'] as const) {
+  const [localPrint] = buildContractFormActions({
+    model: 'res.partner', recordId: profile === 'create' ? 0 : 7, renderProfile: profile,
+    v2ButtonStatus: explicitStatuses(formPrint), v2ActionRuleList: [formPrint],
+  });
+  assert.equal(localPrint.enabled, true);
+  assert.equal(localPrint.kind, 'client');
+  await localPrintRuntime.runAction(localPrint);
+  await localPrintRuntime.runAction({ ...localPrint, enabled: false });
+}
+assert.equal(localPrints, 3);
+
 const normalizedWinnerRule = rule('same-action', 'page.root', 'page', {
   label: 'Normalized winner',
   backendIdentity: 'button:object:action_same',

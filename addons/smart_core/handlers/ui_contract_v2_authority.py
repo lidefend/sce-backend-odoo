@@ -1015,6 +1015,14 @@ def seal_runtime_contract(
     # are complete.  Every fresh, cached and scene delivery crosses this single
     # runtime boundary, so reject an incomplete final contract here instead of
     # waiting for the first user click to discover the missing declaration.
+    if (contract.get("pageInfo") or {}).get("viewType") in ("form", "tree", "list"):
+        from ..core.unified_page_contract_v2_assembler import project_print_actions
+
+        reports = ()
+        if contract.get("sceneEnvelope") and action_id:
+            from .file_download import FileDownloadHandler
+            reports = FileDownloadHandler(owner.env, context=getattr(owner, "context", None)).native_print_actions(contract)
+        project_print_actions(contract, reports)
     validate_contract_v2_delivery_requirements(contract)
     # The cached page is structural authority, not a snapshot of user favorites.
     # Both source-cache and assembled-cache paths pass through this boundary.

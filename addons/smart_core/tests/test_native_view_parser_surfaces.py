@@ -307,6 +307,102 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.tree_form_parser = _TreeFormParserProbe()
         self.base_parser = _BaseParserProbe()
 
+    def test_normalize_toolbar_preserves_action_and_print_semantics(self):
+        toolbar = self.base_parser._normalize_toolbar({
+            "action": [{
+                "id": 12,
+                "type": "ir.actions.act_window",
+                "name": "Open records",
+                "binding_type": "action",
+                "binding_view_types": "list,form",
+                "groups_id": "smart_construction_core.group_sc_role_project_manager,base.group_user",
+            }],
+            "print": [{
+                "id": 21,
+                "type": "ir.actions.report",
+                "name": "Payment request",
+                "binding_type": "report",
+                "binding_view_types": "form,list",
+                "groups_id": "smart_construction_core.group_sc_role_finance_user",
+                "report_name": "smart_construction_core.report_payment_request",
+                "report_type": "qweb-pdf",
+            }],
+        })
+
+        self.assertEqual([row["kind"] for row in toolbar["header"]], ["open", "report"])
+        self.assertEqual([row["source_group"] for row in toolbar["header"]], ["action", "print"])
+        action_payload = toolbar["header"][0]["payload"]
+        self.assertEqual(action_payload["native_type"], "ir.actions.act_window")
+        self.assertEqual(action_payload["binding_type"], "action")
+        self.assertEqual(action_payload["binding_view_types"], ["list", "form"])
+        self.assertEqual(action_payload["groups_xmlids"], [
+            "smart_construction_core.group_sc_role_project_manager",
+            "base.group_user",
+        ])
+        report_payload = toolbar["header"][1]["payload"]
+        self.assertEqual(report_payload["native_type"], "ir.actions.report")
+        self.assertEqual(report_payload["binding_type"], "report")
+        self.assertEqual(report_payload["binding_view_types"], ["form", "list"])
+        self.assertEqual(report_payload["report_name"], "smart_construction_core.report_payment_request")
+        self.assertEqual(report_payload["report_type"], "qweb-pdf")
+
+    def test_safe_get_view_data_requests_native_toolbar_with_get_views(self):
+        class _NativeViewModel:
+            _name = "demo.native.view"
+
+            def __init__(self):
+                self.get_views_calls = []
+
+            def get_views(self, views, options=None):
+                self.get_views_calls.append((views, options))
+                return {
+                    "views": {
+                        "form": {
+                            "id": 77,
+                            "model": self._name,
+                            "arch": "<form><field name=\"name\"/></form>",
+                            "toolbar": {
+                                "print": [{
+                                    "id": 21,
+                                    "type": "ir.actions.report",
+                                    "name": "Payment request",
+                                    "binding_view_types": "form,list",
+                                }],
+                            },
+                        },
+                    },
+                    "models": {
+                        self._name: {
+                            "name": {"type": "char", "string": "Name"},
+                        },
+                    },
+                }
+
+            def get_view(self, *args, **kwargs):
+                raise AssertionError("get_view must not bypass Odoo 17 toolbar-aware get_views")
+
+        model = _NativeViewModel()
+        self.base_parser.env = types.SimpleNamespace(context={})
+        result = self.base_parser._safe_get_view_data(model, "form")
+
+        self.assertEqual(model.get_views_calls, [
+            ([(False, "form")], {"toolbar": True}),
+        ])
+        self.assertEqual(result["_source_view_id"], 77)
+        self.assertEqual(result["fields"]["name"]["type"], "char")
+        self.assertEqual(result["toolbar"]["print"][0]["id"], 21)
+
+    def test_tree_requests_odoo_list_toolbar_key(self):
+        class NativeList:
+            def get_views(self, views, options=None):
+                key = views[0][1]
+                toolbar = {"print": [{"id": 21}]} if key == "list" and options.get("toolbar") else {}
+                return {"views": {key: {"arch": "<tree/>", "type": "tree", "toolbar": toolbar}}}
+
+        self.base_parser.env = types.SimpleNamespace(context={})
+        result = self.base_parser._safe_get_view_data(NativeList(), "tree")
+        self.assertEqual(result["toolbar"]["print"], [{"id": 21}])
+
     def test_analysis_fields_use_native_metadata_and_xml_label_precedence(self):
         metadata = {
             "state": {"string": "状态", "type": "selection", "selection": [("draft", "草稿")]},
@@ -1366,6 +1462,13 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         action = self.tree_form_parser._button_to_action(element, level="header")
 
         self.assertEqual(action["presentation"]["tier"], "secondary")
+
+    def test_object_button_projects_declared_public_parameters(self):
+        for key in ("document_layout", "_private", "invalid.name"):
+            options = repr({"required_params": [key]})
+            element = _parse_test_xml(f'<button type="object" name="action_settings" string="Settings" options="{options}"/>')
+            action = self.tree_form_parser._button_to_action(element, level="header")
+            self.assertEqual(action.get("required_params", []), [key] if key == "document_layout" else [])
 
     def test_smart_button_projects_to_authoritative_stat_region(self):
         element = _parse_test_xml(

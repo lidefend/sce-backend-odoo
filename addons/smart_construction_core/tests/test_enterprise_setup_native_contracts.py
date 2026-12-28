@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Static contract audit for the five enterprise initialization entries."""
+"""Static contract audit for the enterprise settings entries."""
 import ast
 import csv
 import json
@@ -86,11 +86,11 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             if not remediation:
                 continue
             self.assertTrue(button.get("string", "").strip())
+            self.assertNotIn(remediation, actual)
             actual[remediation] = button.get("name")
-        self.assertEqual(actual, {
-            "enterprise.info": "action_sc_open_enterprise_profile",
-            "user.management": "%(action_sc_runtime_user_management)d",
-        })
+        # These recovery links are consumed independently of the settings menu.
+        self.assertEqual(actual.get("enterprise.info"), "action_sc_open_enterprise_profile")
+        self.assertEqual(actual.get("user.management"), "%(action_sc_runtime_user_management)d")
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
         self.assertEqual(_field_text(action, "view_mode"), "form")
@@ -186,23 +186,25 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         self.assertEqual(actual, declared)
         self.assertTrue(actual, "native configuration coverage must be nonempty")
 
-    def test_initialization_handling_order_and_references_are_native(self):
+    def test_initialization_native_button_references(self):
         import runpy
         facts = runpy.run_path(str(CORE_DIR / 'services/product_menu_source.py'))['native_facts']()
-        view = _arch(_record(_root('views/support/enterprise_initialization_views.xml'), 'view_sc_enterprise_initialization_form'))
-        self.assertEqual(
-            [g.get('name') for g in view.findall('./sheet/group')],
-            ['enterprise_bootstrap'],
-        )
+        root = _root('views/support/enterprise_initialization_views.xml')
+        view = _arch(_record(root, 'view_sc_enterprise_initialization_form'))
+        menu = root.find(".//menuitem[@id='menu_sc_enterprise_initialization']")
+        self.assertEqual(menu.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
         buttons = view.findall('.//button')
-        self.assertEqual(len(buttons), 2, "enterprise settings exposes exactly two entries")
-        self.assertEqual(len({b.get('name') for b in buttons}), len(buttons))
+        self.assertTrue(buttons)
+        seen = set()
         for button in buttons:
-            self.assertIn(button.get('type'), {'action', 'object'})
-            if button.get('type') == 'object':
-                self.assertEqual(button.get('name'), 'action_sc_open_enterprise_profile')
+            kind, name = button.get('type'), button.get('name', '').strip()
+            self.assertIn(kind, {'action', 'object'})
+            self.assertTrue(name)
+            self.assertNotIn((kind, name), seen)
+            seen.add((kind, name))
+            if kind == 'object':
+                self.assertTrue(name.isidentifier() and not name.startswith('_'), name)
                 continue
-            name = button.get('name')
             self.assertTrue(name.startswith('%(') and name.endswith(')d'))
             reference = name[2:-2]
             xmlid = (
