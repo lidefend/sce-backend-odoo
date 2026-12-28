@@ -27,6 +27,7 @@
     "docs/product/frontend_business_entry_acceptance_v1.csv",
     "docs/product/product_scenario_organization_v1.md",
     "docs/product/pur01_capability_audit.md",
+    "scripts/audit/test_build_scenario_product_organization.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/test_capability_identity_boundary.py"
@@ -86,7 +87,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "完成隔离买方 Chromium、单能力只读排查及精准安装态证据，按当前 HEAD 回读 Draft CI。",
+  "next_exact_step": "在原 Draft #1398 复验真实采购明细及邮件提示，回读四项远端检查。",
   "id": "PUR-01",
   "branch": "feature/pur-01-purchase-operator",
   "status": "verification_pending",
@@ -103,7 +104,7 @@
     "decision": "原生采购 ACL、记录规则和 Action 继续执行。P1 限定材料结算关系读取。",
     "upstream": "purchase.order、purchase.order.line 与现有 ir.ui.menu 和 ir.actions.act_window，行业角色目录和既有场景发布链。",
     "gap": "原生写入没有行业材料结算关联；当前 P1 扩展在写入普通字段之前读取结算范围，导致合法采购写入被其他业务 ACL 阻断。",
-    "extension": "普通字段沿原生 write；归属变更及删除在检查采购本身操作权限后读取完整逆向关系。结算投影更新仍以调用者身份写入，异常回滚。正式入口与身份映射由既有产品事实声明。 原生采购提醒继续调用既有邮件预览，由标准通知动作回传。去掉准时到货率字段的专用整数渲染声明，保留无小数显示和原报表动作。",
+    "extension": "普通字段沿原生 write；归属变更及删除在检查采购本身操作权限后读取完整逆向关系。结算投影更新仍以调用者身份写入，异常回滚。正式入口与身份映射由既有产品事实声明。 原生采购提醒继续调用既有邮件预览，由标准通知动作回传。去掉准时到货率字段的专用整数渲染声明，保留无小数显示和原报表动作。 收货提醒按钮明确告知邮件发送行为。隐藏发票关系以原生显式只读子视图约束字段联动范围，继续保留发票入口及财务 ACL。",
     "verification": "已通过正式入口、身份、场景和发布清单定向静态检查。受管独立安装态采购断言、产品事实 ORM 和隔离 Chromium 单独记录。"
   },
   "validation_summary": {
@@ -114,8 +115,19 @@
       "verify.nav01.native_authority.unit",
       "verify.frontend.role_surface_exposure_declaration.guard",
       "verify.product.menu.release_manifest_v2.guard",
-      "verify.navigation.publication_consumers.unit"
+      "verify.navigation.publication_consumers.unit",
+      "verify.product.scenario.organization.unit"
     ],
     "release_state": "not_requested"
+  },
+  "frozen_acceptance": {
+    "head": "1a5ae1f3281a90de9f0baeedf6d27090e0ddd999",
+    "manifest_sha256": "66eb80cc38aba0425e877c4865d46d7a8e23027cfae5451bacf576184a2fdf4b",
+    "orm": {
+      "count": 4,
+      "source_unchanged": true,
+      "log_sha256": "5ddb91b08a49622ec2922a6db9124ca17384dd7a0749e750a2311186895e0361"
+    },
+    "browser": "普通采购账号从正式入口编辑主单，原生和自定义前端配对通过；采购明细联动因隐含进入付款交易视图被拒。"
   }
 }

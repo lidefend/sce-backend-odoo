@@ -192,8 +192,15 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             for scenario in scenarios
             for binding in scenario["bindings"]
         ]
-        self.assertEqual(len(bindings), 144)
-        self.assertEqual(len({row["menu_key"] for row in bindings}), 144)
+        self.assertEqual(len(bindings), len(self.product_pages))
+        self.assertEqual(len({row["menu_key"] for row in bindings}), len(bindings))
+        purchase_scene_keys = [
+            scene["key"]
+            for scene in scenarios
+            for binding in scene["bindings"]
+            if binding["menu_key"] == "smart_construction_core.menu_sc_purchase_order"
+        ]
+        self.assertEqual(purchase_scene_keys, ["supply.procurement"])
         self.assertEqual(
             {row["menu_key"] for row in bindings},
             set(self.product_pages),
