@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SCENE-PREDICATE-GUARD",
+    "title": "修正类型谓词对象声明的模块边界识别",
+    "status": "active",
+    "formal_product_layer": "P4 verification",
+    "objective": "独立处理场景桥接守卫误报，保留模块执行语句反例，不改产品。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/runs/SCENE-PREDICATE-GUARD/run.json",
+        ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+        "scripts/verify/frontend_scene_component_bridge_guard.py"
+      ],
+      "product_behavior": "独立处理场景桥接守卫误报，保留模块执行语句反例，不改产品。"
+    }
+  }
+}
