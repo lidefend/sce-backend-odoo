@@ -46,7 +46,8 @@
         "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/test_approval_contract_closure.py",
-        "addons/smart_construction_core/views/menu_contract_product_release.xml"
+        "addons/smart_construction_core/views/menu_contract_product_release.xml",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
       ],
       "product_behavior": "日常合同及合同变更职责、关联办理动作和企业角色选择"
     },

@@ -51,6 +51,10 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "construction.contract": {
+        "models": ("construction.contract.income", "construction.contract.expense", "sc.contract.change"),
+        "reason": "收支合同通过 contract_id 委托原合同，合同变更通过 contract_id 引用同一主记录。",
+    },
     "purchase.order": {
         "models": ("project.material.plan", "sc.material.acceptance"),
         "reason": "材料计划的采购单按钮及材料进场验收的来源采购单均读取原生订单。",
@@ -665,6 +669,7 @@ class ConfigurationFactReconciliationMixin:
         self.assertTrue(matrix_path, "formal product entry matrix is unavailable")
         with matrix_path.open(encoding="utf-8", newline="") as handle:
             all_rows = list(csv.DictReader(handle))
+        self._resolve_related_menu_consumers(requirements, all_rows)
         try:
             return select_configuration_consumer_rows(
                 all_rows,
@@ -673,6 +678,36 @@ class ConfigurationFactReconciliationMixin:
             )
         except ValueError as exc:
             self.fail(str(exc))
+
+    def _resolve_related_menu_consumers(self, requirements, rows):
+        """Match containers and alternate menus against installed entry facts.
+
+        A shared model alone does not prove shared access. Require the exact
+        action and groups for an alias, or an actual ancestor for a container.
+        Leave unresolved requirements intact for the strict selector.
+        """
+        formal = {row["menu_xmlid"] for row in rows}
+        for requirement in requirements:
+            source = requirement["source"]
+            xmlid = source["xmlid"]
+            if source["record_model"] != "ir.ui.menu" or xmlid in formal:
+                continue
+            menu = self.env.ref(xmlid)
+            consumers = set()
+            for row in rows:
+                entry = self.env.ref(row["menu_xmlid"])
+                if menu.action:
+                    if entry.action != menu.action or entry.groups_id != menu.groups_id:
+                        continue
+                    self.assertEqual(entry.action, self.env.ref(row["action_xmlid"]))
+                else:
+                    parent = entry.parent_id
+                    while parent and parent != menu:
+                        parent = parent.parent_id
+                    if not parent:
+                        continue
+                consumers.add(row["menu_xmlid"])
+            requirement["menus"] = sorted(set(requirement["menus"]) | consumers)
 
     def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=()):
         import unittest
