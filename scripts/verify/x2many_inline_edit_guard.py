@@ -54,6 +54,63 @@ def _detector_counterexample_errors() -> list[str]:
     return errors
 
 
+def _editor_errors(source: str) -> list[str]:
+    """Check each live editable branch independently, including relation helpers."""
+    source = re.sub(r'<!--.*?-->', '', source, flags=re.S)
+    template = source.partition('<script')[0]
+    errors = []
+    authority = {'column.readonly', '!adapter.one2manyCanInlineEdit(fieldName)'}
+    for component, discriminator, policy in (
+        ('NativeColorPicker', 'color_picker', 'color'),
+        ('ScCheckbox', 'boolean', 'field'),
+        ('ScSelect', 'many2one', 'field'),
+        ('ScSelect', 'selection', 'field'),
+        ('ScTextarea', 'section_and_note_text', 'field'),
+        ('ScInput', 'v-else', 'field'),
+        ('ScButton', 'toggleTag', 'relation'),
+        ('ScRelationField', 'availableTags', 'relation'),
+        ('ScRelationField', 'barcodeRelation', 'relation'),
+        ('NativeRelationBarcodeScan', 'selectBarcode', 'relation'),
+    ):
+        tags = [tag for tag in re.findall(r'<' + component + r'\b(?:[^">]|"[^"]*")*>', template)
+                if discriminator in tag]
+        if len(tags) != 1:
+            errors.append(f'{component} {discriminator}: missing or ambiguous editor')
+            continue
+        attrs = dict(re.findall(r':(disabled|readonly)="([^"]*)"', tags[0]))
+        disabled = {term.strip() for term in attrs.get('disabled', '').split('||')}
+        if policy == 'color':
+            readonly = {term.strip() for term in attrs.get('readonly', '').split('||')}
+            valid = readonly == authority and disabled == {'adapter.busy'}
+        elif policy == 'relation':
+            valid = disabled == {'!canEditRelation'}
+        else:
+            valid = disabled == authority | {'adapter.busy'}
+        if not valid:
+            errors.append(f'{component} {discriminator}: lost readonly, inline authority or busy guard')
+    relation = ('const canEditRelation = computed(() => !props.column.readonly '
+                '&& props.adapter.one2manyCanInlineEdit(props.fieldName) && !props.adapter.busy);')
+    if relation not in ' '.join(source.split()):
+        errors.append('relation editor must combine readonly, edit authority and busy state')
+    return errors
+
+
+def _editor_counterexamples(source: str) -> list[str]:
+    """Removing any one restriction must fail even when other controls stay intact."""
+    errors = []
+    bindings = r':(?:readonly|disabled)="[^"]*"|const canEditRelation = computed\([^;]+;'
+    terms = r'column\.readonly|adapter\.one2manyCanInlineEdit|adapter\.busy|canEditRelation'
+    for binding in re.finditer(bindings, source):
+        for term in re.finditer(terms, binding.group()):
+            if binding.group().startswith('const ') and term.group() == 'canEditRelation':
+                continue
+            start = binding.start() + term.start()
+            broken = source[:start] + 'removed' + source[start + len(term.group()):]
+            if not _editor_errors(broken):
+                errors.append(f'editor counterexample undetected at {start}: {term.group()}')
+    return errors
+
+
 def main() -> int:
     errors = _detector_counterexample_errors()
     try:
@@ -83,7 +140,7 @@ def main() -> int:
         'const one2manyValidation = computed(() => collectOne2manyDraftValidation());',
         'function one2manyColumns(name: string): One2ManyColumn[] {',
         'export function one2manyColumnInputType(column: One2ManyColumn)',
-        'function addRow(name: string)',
+        'function addRow(name: string, createControlKey?: string)',
         'function setRowField(fieldName: string, rowKey: string, column: One2ManyColumn, value: unknown)',
         'function removeRow(fieldName: string, rowKey: string)',
         'function restoreRow(fieldName: string, rowKey: string)',
@@ -120,14 +177,16 @@ def main() -> int:
 
     if relation_renderer.count('<One2ManyCellEditor') != 2:
         errors.append('relation_renderer must reuse one cell editor for desktop and mobile')
-    if relation_cell_editor.count('!adapter.one2manyCanInlineEdit(fieldName)') != 4:
-        errors.append('relation_cell_editor does not apply inline-edit authority to every editable control')
+    errors.extend(_editor_errors(relation_cell_editor))
+    errors.extend(_editor_counterexamples(relation_cell_editor))
+    if 'params.loadDefaults(name, ownsRequest, createControlKey)' not in form:
+        errors.append('row creation must forward the selected create control')
 
     adapter_markers = [
         "one2manyCanCreate: (name: string) => boolean;",
         "one2manyCanInlineEdit: (name: string) => boolean;",
         "one2manyCreateLabel: (name: string, fieldLabel?: string) => string;",
-        "addOne2manyRow: (name: string) => void;",
+        "addOne2manyRow: (name: string, createControlKey?: string) => void;",
         "setOne2manyRowField: (name: string, rowKey: string, column: RelationFieldColumn, value: unknown) => void;",
         "removeOne2manyRow: (name: string, rowKey: string) => void;",
         "restoreOne2manyRow: (name: string, rowKey: string) => void;",
