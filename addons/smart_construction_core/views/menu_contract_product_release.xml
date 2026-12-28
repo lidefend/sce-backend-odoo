@@ -40,9 +40,7 @@
         <record id="menu_sc_general_contract" model="ir.ui.menu">
             <field name="groups_id" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_business_initiator'),
-                ref('smart_construction_core.group_sc_cap_contract_read'),
-                ref('smart_construction_core.group_sc_cap_contract_user'),
-                ref('smart_construction_core.group_sc_cap_contract_manager')
+                ref('smart_construction_core.group_sc_cap_general_contract_read')
             ])]"/>
         </record>
         <record id="menu_sc_contract_expense" model="ir.ui.menu">

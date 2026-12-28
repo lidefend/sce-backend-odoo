@@ -474,6 +474,7 @@
     "feature/auth-03c-settlement-navigation": ".agent/runs/AUTH-03C/run.json",
     "feature/auth-nav-01-role-entry-coverage": ".agent/runs/AUTH-NAV-01/run.json",
     "feature/auth-04c-role-amount-access": ".agent/runs/AUTH-04C/run.json",
+    "feature/auth-nav-01c-contract-duties": ".agent/runs/AUTH-NAV-01C/run.json",
     "feature/auth-nav-01b-contract-settlement": ".agent/runs/AUTH-NAV-01B/run.json",
     "fix/approval-01-assigned-review": ".agent/runs/APPROVAL-01/run.json",
     "fix/role-02-assignee-search": ".agent/runs/ROLE-02/run.json",

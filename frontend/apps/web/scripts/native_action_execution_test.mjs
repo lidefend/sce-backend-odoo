@@ -78,6 +78,9 @@ test('contextual native record execution', async (t) => {
   for (const [name, options, expected] of [
     ['missing rule', { rules: [] }, /AUTHORITY_AMBIGUOUS/],
     ['ambiguous rule', { rules: [rule, rule] }, /AUTHORITY_AMBIGUOUS/],
+    ['non-execution intent', { rules: [{ ...rule, intent: 'open' }] }, /AUTHORITY_AMBIGUOUS/],
+    ['duplicate object action across intents', { rules: [rule, { ...rule, intent: 'execute' }] }, /AUTHORITY_AMBIGUOUS/],
+    ['disabled native object', { rules: [{ ...rule, intent: 'execute', enabled: false }] }, /ACTION_NOT_ALLOWED/],
     ['missing identity', { rules: [{ ...rule, backendIdentity: '' }] }, /AUTHORITY_MISSING/],
     ['unresolved entitlement', { rules: [{ ...rule, entitlementEvaluated: false }] }, /ACTION_NOT_ALLOWED/],
     ['missing status', { statuses: [] }, /ACTION_NOT_ALLOWED/],
@@ -190,7 +193,7 @@ test('contextual native record execution', async (t) => {
 
   await t.test('assigned work item uses its origin, reads once and exposes published confirmation', async () => {
     fixture({ rules: [{
-      ...rule, required_params: ['reason'],
+      ...rule, intent: 'execute', required_params: ['reason'],
       actionSafety: { classification: 'danger', requiresConfirm: true, confirmMessage: '核对审批意见' },
       refreshPolicy: { on_success: ['scene_projection'] },
     }] });

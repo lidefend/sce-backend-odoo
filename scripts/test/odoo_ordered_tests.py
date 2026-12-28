@@ -7,9 +7,10 @@ import unittest
 
 from product_fact_scope_transport import decode_scope
 
-for scope_name in ("SC_CONFIGURATION_FACT_SCOPE", "SC_NATIVE_FIELD_SCOPE"):
-    if scope_name in os.environ:
-        os.environ[scope_name] = decode_scope(os.environ[scope_name])
+# Configuration scopes can exceed Linux MAX_ARG_STRLEN after decoding.
+# Keep their wire representation for child processes (including wkhtmltopdf).
+if "SC_NATIVE_FIELD_SCOPE" in os.environ:
+    os.environ["SC_NATIVE_FIELD_SCOPE"] = decode_scope(os.environ["SC_NATIVE_FIELD_SCOPE"])
 
 order = os.environ['SC_TEST_ORDER']
 seed = int(os.environ['SC_TEST_ORDER_SEED'])

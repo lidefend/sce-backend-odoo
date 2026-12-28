@@ -142,6 +142,7 @@
       "addons/smart_construction_core/views/core/contract_event_views.xml",
       "addons/smart_construction_core/views/core/general_contract_views.xml",
       "addons/smart_construction_core/views/core/payment_request_views.xml",
+      "addons/smart_construction_core/views/core/payment_request_report.xml",
       "addons/smart_construction_core/views/core/project_overview_views.xml",
       "addons/smart_construction_core/actions/project_actions_views.xml",
       "addons/smart_construction_core/views/core/settlement_views.xml",
