@@ -7,11 +7,14 @@
     ".agent/goals/AUTH-NAV-01D-02.yaml",
     ".agent/goals/AUTH-NAV-01E.yaml",
     ".agent/runs/AUTH-NAV-01E/run.json",
-    ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json"
+    ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "docs/product/auth-nav-01e-entry-admission-audit.md",
+    ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "复用既有普通账号隔离回执，回放主线导航选择器。"
+    "authority": "任务阶段为只读审计，附既有受管隔离库 sc_org01_clean 的普通账号对照及事务回滚证据。"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -55,17 +58,20 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "逐项对账原生菜单、明确有效职责、场景启用、身份曝光、最终路由及业务动作。先证明可复用的通用路径，再按普通账号正反例验证修复。",
+  "next_exact_step": "审定精确入口的业务授权资格。先补工程签证最终父菜单声明，再用统一投影验证单职责、兼任、撤权和企业禁用。237 对分级仅限审计。",
   "id": "AUTH-NAV-01E",
   "branch": "audit/auth-nav-01e",
   "status": "active",
   "goal": ".agent/goals/AUTH-NAV-01E.yaml",
   "record": ".agent/goals/AUTH-NAV-01E.yaml",
   "execution_evidence": {
-    "phase": "baseline_and_ownership_audit",
+    "phase": "ordinary_user_audit_and_design",
     "baseline_evidence": ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
     "unit_tests_passed": 235,
     "boundary": "既有公开场景、同角色业务与数据范围、Odoo ACL 共同约束精确入口。运行身份负责首页及排序。当前批只读审计，无产品源码修改。",
-    "finding": "普通双签证职责已授予，两处正式执行仍返回 403。P1 当前只为结算提供 principal_primary_menu_xmlids；主线的既有精确入口投影可独立交付单个入口且继续拒绝显式禁用。"
+    "finding": "工程签证最终父菜单缺少本类查看组。分包签证通过原生检查后仍未交付正式路由。按现有机制临时补齐原生菜单和精确入口后，双签证职责普通账号原生按钮提交 2/2，事务回滚。",
+    "ordinary_navigation_evidence": ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
+    "historical_pair_evidence": ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    "design": "docs/product/auth-nav-01e-entry-admission-audit.md"
   }
 }
