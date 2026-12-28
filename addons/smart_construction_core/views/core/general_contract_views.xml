@@ -232,6 +232,6 @@
                   parent="smart_construction_core.menu_sc_contract_center"
                   action="action_sc_general_contract"
                   sequence="15"
-                  groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_general_contract_user,smart_construction_core.group_sc_cap_general_contract_manager"/>
+                  groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_general_contract_read"/>
     </data>
 </odoo>
