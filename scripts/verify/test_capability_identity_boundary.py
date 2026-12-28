@@ -184,6 +184,20 @@ class CapabilityIdentityBoundaryTest(unittest.TestCase):
         read_only = "smart_construction_core.group_sc_cap_purchase_read"
         self.assertEqual(resolver.resolve_role_codes_with_evidence({read_only})[0], [resolver.terminal_role_code])
 
+        granted = "fixture.active_assignment_menu"
+        blocked = "fixture.denied_menu"
+        with patch.object(resolver_module.IdentityResolver, "_load_extension_identity_profile", return_value={
+            **profile,
+            "role_surface_map": {"cost": {"denied_menu_xmlids": [blocked]}},
+            "principal_primary_menu_xmlids": [granted, blocked, granted],
+        }):
+            qualified = resolver_module.IdentityResolver()
+        cost_groups = set(resolution["bindings"]["cost"])
+        surface = qualified.build_role_surface(cost_groups, [], set())
+        self.assertEqual(surface["role_codes"], resolver.resolve_role_codes_with_evidence(cost_groups)[0])
+        self.assertEqual(surface["primary_menu_xmlids"], [granted])
+        self.assertEqual(surface["denied_menu_xmlids"], [blocked])
+
     def test_unclassified_and_legacy_alias_rows_fail_closed(self):
         rows = _load_capability_rows()
         alias = rows.normalize_capability_row({"key": "construction.menu.example"})
