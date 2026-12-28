@@ -17,6 +17,7 @@
     :model-value="modelValue"
     :input-class="['sc-input__control', `sc-input__control--${appearance}`]"
     :type="tdesignType"
+    :data-sensitive="type === 'password' || undefined"
     :align="align"
     :size="normalizePrimitiveSize(size)"
     :status="status"

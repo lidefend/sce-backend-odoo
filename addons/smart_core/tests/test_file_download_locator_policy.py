@@ -6,6 +6,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 
 class _BaseIntentHandler:
@@ -80,6 +81,34 @@ def _load_handler():
 
 
 class TestFileDownloadLocatorPolicy(unittest.TestCase):
+    def test_native_report_rechecks_template_before_render(self):
+        module = _load_handler()
+        reports, actions, views = Mock(), Mock(), Mock()
+        report = types.SimpleNamespace(
+            id=7, model="res.partner", binding_model_id=types.SimpleNamespace(model="res.partner"),
+            binding_type="report", binding_view_types="form", multi=False, attachment_use=False,
+            report_type="qweb-pdf", report_name="example.document",
+        )
+        reports.sudo.return_value.browse.return_value.exists.return_value = report
+        actions.get_bindings.return_value = {"report": [{"id": report.id}]}
+        handler = module.FileDownloadHandler(env={
+            "ir.actions.report": reports, "ir.actions.actions": actions,
+            "ir.ui.view": views, report.model: Mock(),
+        })
+        handler._report_scene_context = Mock(return_value=({}, [{"id": report.id}]))
+        handler._authorize_subject = Mock(return_value=(None, {}))
+        lookup = views.sudo.return_value._get
+        for template in (types.SimpleNamespace(type="qweb", active=False),
+                         types.SimpleNamespace(type="form", active=True), None):
+            with self.subTest(template=template):
+                lookup.return_value.exists.return_value = template
+                result = handler._handle_native_report({
+                    "report_action_id": report.id, "model": report.model, "view_type": "form", "res_ids": [1],
+                })
+                reports.with_context.return_value._render_qweb_pdf.assert_not_called()
+                self.assertEqual(result["code"], 403)
+                lookup.assert_called_with(report.report_name)
+
     def test_native_report_request_uses_controlled_subject_mutation_policy(self):
         module = _load_handler()
         policy = module.FileDownloadHandler.execution_policy_for({

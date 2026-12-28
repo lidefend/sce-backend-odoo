@@ -3972,7 +3972,7 @@ class TestScenarioDirectInitialization(
             page = response["data"]
             rules = page["actionContract"]["actionRuleList"]
             self.assertTrue(any(rule["intent"] == "window.print" for rule in rules))
-            return page["dataContract"]["mainData"], [
+            return page, [
                 rule["intent"] for rule in rules if rule.get("target", {}).get("report_action_id") == report.id
             ]
 
@@ -3993,10 +3993,20 @@ class TestScenarioDirectInitialization(
             "legacy_parent_id": "INIT-DATA-05C-PARENT", "contract_id": payment.contract_id.id,
             "source_document_no": f"结算-{i:03d}", "amount": 10.25, "current_pay_amount": 10.25,
         } for i in range(64)])
-        data, actions = contract()
+        page_contract, actions = contract()
+        data = page_contract["dataContract"]["mainData"]
         self.assertEqual(actions, ["file.download"])
         self.assertEqual(data["amount"], 756.0)
         self.assertEqual(data["detail_amount_total"], data["amount"])
+        template = self.env.ref("smart_construction_core.report_payment_request")
+        template.active = False
+        without_template, unavailable_actions = contract()
+        self.assertEqual(unavailable_actions, [])
+        with patch.object(type(report), "_render_qweb_pdf") as blocked_render:
+            self.assertEqual(download().get("code"), 403)
+            blocked_render.assert_not_called()
+        template.active = True
+        self.assertEqual(contract()[1], ["file.download"])
         reports = env["ir.actions.report"]
         html, _ = reports._render_qweb_html(report.id, payment.ids)
         document = etree.HTML(html.decode())
@@ -4026,6 +4036,15 @@ class TestScenarioDirectInitialization(
         for page in pdf.pages:
             fonts = page["/Resources"]["/Font"]
             self.assertTrue(any("CJK" in str(font.getObject()["/BaseFont"]) for font in fonts.values()))
+
+        # Optional Chromium replay from this exact disposable test transaction.
+        # No HTTP listener, credentials or persistent business records are involved.
+        replay = Path("/tmp/payment-print-replay")
+        if (os.environ.get("SC_ENVIRONMENT") == "test" and os.environ.get("SC_TEST_DB_NAME") == self.env.cr.dbname
+                and replay.is_dir() and not replay.is_symlink()):
+            with (replay / "payment.json").open("x", encoding="utf-8") as output:
+                json.dump([page_contract, params, result["data"], without_template], output,
+                          default=str, ensure_ascii=False)
 
     def _assert_payment_amount_permission_safety(self):
         fixture = self.env.cr.savepoint()

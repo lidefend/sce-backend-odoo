@@ -110,14 +110,19 @@ export function openDownloadedFile(payload: FileDownloadResponse, fallbackName?:
   downloadBlob(blob, name);
 }
 
+function openPreviewWindow(message: string) {
+  const previewWindow = window.open('', '_blank');
+  if (previewWindow) {
+    previewWindow.opener = null;
+    previewWindow.document.documentElement.lang = document.documentElement.lang;
+    previewWindow.document.body.textContent = message;
+  }
+  return previewWindow;
+}
+
 export async function previewContractReport(...args: Parameters<typeof downloadContractReport>) {
-  const preview = window.open('', '_blank');
+  const preview = openPreviewWindow('正在生成单据…');
   try {
-    if (preview) {
-      preview.opener = null;
-      preview.document.title = '单据打印';
-      preview.document.body.textContent = '正在生成单据…';
-    }
     const file = await downloadContractReport(...args);
     if (file?.mimetype === 'application/pdf' && preview && !preview.closed) {
       openDownloadedFile(file, file.name, preview);
@@ -133,13 +138,8 @@ export async function previewContractReport(...args: Parameters<typeof downloadC
 }
 
 export async function previewOrDownloadFile(params: FileDownloadRequest, fallbackName?: string) {
-  const previewWindow = window.open('', '_blank');
+  const previewWindow = openPreviewWindow('附件加载中...');
   try {
-    if (previewWindow) {
-      previewWindow.opener = null;
-      previewWindow.document.title = fallbackName || '附件预览';
-      previewWindow.document.body.textContent = '附件加载中...';
-    }
     const payload = await downloadFile(params);
     openDownloadedFile(payload, fallbackName, previewWindow);
   } catch (err) {

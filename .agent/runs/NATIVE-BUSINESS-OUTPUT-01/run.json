@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "NATIVE-BUSINESS-OUTPUT-01",
   "branch": "feature/native-report-projection-01",
-  "baseline_sha": "7d0b78d3c25c6d61dbe6088f181bf9e12479d945",
+  "baseline_sha": "82e6df8f0dff8712ae5a40846dc0703c49ebf93c",
   "status": "active",
   "goal": ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
   "record": "docs/ops/iterations/native_report_projection_01_source_supply_20261228.md",
@@ -50,7 +50,9 @@
     "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
-    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/index.html",
+    "frontend/apps/web/src/components/design-system/ScInput.vue"
   ],
   "environment": {
     "kind": "offline",
@@ -195,7 +197,7 @@
         "scripts/test/odoo_ordered_tests.py"
       ],
       "readback": {
-        "artifact": ".runtime/native-report-projection-01/pr-fact-closure.json"
+        "artifact": ".runtime/native-report-projection-01/r1-fact-closure.json"
       }
     },
     "template_reuse_unit": {
@@ -247,7 +249,9 @@
         "frontend/apps/web/src/utils/filePreview.ts",
         "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
         "frontend/apps/web/src/pages/ContractFormPage.vue",
-        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/index.html",
+        "frontend/apps/web/src/components/design-system/ScInput.vue"
       ]
     }
   },
@@ -370,5 +374,5 @@
       "limits": "Temporary test transport removed after acceptance. Native CSS served by a test-only local asset server to avoid transaction lock. Physical printing, persistent deployment and remote CI not performed."
     }
   },
-  "next_exact_step": "Verify rebased candidate against main, open the PR and review native report authority, form printing and isolated template reuse."
+  "next_exact_step": "R1 on PR #1403: verify frozen HEAD with file download ORM, fresh product facts and Chromium print previews. Await independent review without merge or deployment."
 }

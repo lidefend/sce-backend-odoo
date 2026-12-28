@@ -305,7 +305,8 @@ class FileDownloadHandler(BaseIntentHandler):
         }
         if not params["scene_key"] or not params["action_id"] or self.env.su:
             return
-        if not self.env["ir.actions.actions"].get_bindings(model).get("report"):
+        bindings = self.env["ir.actions.actions"].get_bindings(model).get("report") or []
+        if not bindings:
             return
         try:
             _, rows = self._report_scene_context(
@@ -315,18 +316,7 @@ class FileDownloadHandler(BaseIntentHandler):
             return
         report_ids = list(dict.fromkeys(row["id"] for row in rows if row.get("id")))
         for report in self.env["ir.actions.report"].sudo().browse(report_ids).exists():
-            if (report.model != model or report.binding_model_id.model != model
-                    or report.binding_type != "report" or report.attachment_use
-                    or report.report_type not in NATIVE_REPORT_RENDERERS
-                    or getattr(report, "active", True) is False
-                    or (view == "form" and report.multi)
-                    or ("list" if view == "tree" else view) not in self._report_view_types(report)):
-                continue
-            try:
-                template = self.env["ir.ui.view"].sudo()._get(report.report_name).exists()
-            except (ValueError, AssertionError, KeyError):
-                continue
-            if not template or not template.active or template.type != "qweb":
+            if self._report_unavailable(report, model, view, bindings):
                 continue
             yield {
                 "key": f"report.{report.id}", "label": f"单据打印 · {report.name}" if report.report_type == "qweb-pdf" else f"下载单据 · {report.name}",
@@ -337,6 +327,30 @@ class FileDownloadHandler(BaseIntentHandler):
                 "source_channel": "native_form_toolbar.header" if view == "form" else "native_tree_toolbar_action",
                 "backend_identity": f"ir.actions.report:{report.id}",
             }
+
+    def _report_unavailable(self, report, model, view, bindings):
+        """Apply the same native action and template checks at discovery and execution."""
+        if not report or getattr(report, "active", True) is False:
+            return 404, "报表动作不存在"
+        if report.model != model or report.binding_model_id.model != model or report.binding_type != "report":
+            return 403, "报表绑定模型不匹配"
+        if not any(item["id"] == report.id for item in bindings):
+            return 403, "当前用户无报表访问权限"
+        view = "list" if view == "tree" else view
+        if view not in self._report_view_types(report) or (view == "form" and report.multi):
+            return 403, "报表不适用于当前视图"
+        if report.report_type not in NATIVE_REPORT_RENDERERS:
+            return 400, "不支持的报表类型"
+        # A saved PDF may have been rendered under a different actor.
+        if report.attachment_use:
+            return 403, "不能复用已保存的报表"
+        try:
+            template = report.report_name and self.env["ir.ui.view"].sudo()._get(report.report_name).exists()
+        except (ValueError, AssertionError, KeyError, AccessError):
+            template = False
+        if not template or not template.active or template.type != "qweb":
+            return 403, "当前报表模板不可用"
+        return None
 
     @staticmethod
     def _report_view_types(report):
@@ -385,36 +399,15 @@ class FileDownloadHandler(BaseIntentHandler):
             return self._err(400, record_ids_error)
 
         report = self.env["ir.actions.report"].sudo().browse(report_id).exists()
-        if not report or getattr(report, "active", True) is False:
-            return self._err(404, "报表动作不存在")
-        report_model = str(getattr(report, "model", "") or "").strip()
-        if report_model != model:
-            return self._err(403, "报表与业务模型不匹配")
-        binding_model = str(getattr(getattr(report, "binding_model_id", False), "model", "") or "").strip()
-        if binding_model != model or report.binding_type != "report":
-            return self._err(403, "报表绑定模型不匹配")
-        bindings = self.env["ir.actions.actions"].get_bindings(model)
-        if not any(item["id"] == report.id for item in bindings.get("report", [])):
-            return self._err(403, "当前用户无报表访问权限")
-
         requested_view = str(params.get("view_type") or "").strip().lower()
         requested_view = "list" if requested_view == "tree" else requested_view
-        bound_views = self._report_view_types(report)
-        if not requested_view or requested_view not in bound_views:
-            return self._err(403, "报表不适用于当前视图")
-        if requested_view == "form" and report.multi:
-            return self._err(403, "报表不适用于当前视图")
+        bindings = self.env["ir.actions.actions"].get_bindings(model).get("report") or []
+        denied = self._report_unavailable(report, model, requested_view, bindings)
+        if denied:
+            return self._err(*denied)
         if requested_view == "form" and len(record_ids) > 1:
             return self._err(400, "该报表不支持多记录")
 
-        report_type = str(getattr(report, "report_type", "") or "").strip().lower()
-        renderer = NATIVE_REPORT_RENDERERS.get(report_type)
-        if not renderer:
-            return self._err(400, "不支持的报表类型")
-
-        # A saved PDF may have been rendered under a different actor.
-        if report.attachment_use:
-            return self._err(403, "不能复用已保存的报表")
         try:
             render_context, rows = self._report_scene_context(params, model, requested_view, record_ids)
             if not any(row.get("id") == report_id for row in rows):
@@ -432,7 +425,8 @@ class FileDownloadHandler(BaseIntentHandler):
                 return denied
             scope_by_record[str(record_id)] = scope_meta
 
-        render_method, mimetype, extension = renderer
+        report_type = report.report_type
+        render_method, mimetype, extension = NATIVE_REPORT_RENDERERS[report_type]
         try:
             runtime_report = self.env["ir.actions.report"].with_context(render_context)
             rendered = getattr(runtime_report, render_method)(report.id, record_ids)

@@ -15,7 +15,7 @@ goal:
     - frontend
   baseline:
     branch: origin/main
-    full_sha: 7d0b78d3c25c6d61dbe6088f181bf9e12479d945
+    full_sha: 82e6df8f0dff8712ae5a40846dc0703c49ebf93c
   objective: >-
     Extend the contract-driven business-handling system so the same business facts and
     authorization support edit handling, read-only review and formal QWeb document output

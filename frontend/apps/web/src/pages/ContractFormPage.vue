@@ -792,7 +792,8 @@ function preparePrintValues() {
   inputs?.forEach((input) => {
     const control = input.parentElement;
     if (!control || !input.value || !input.getClientRects().length
-      || input.closest('[hidden], [aria-hidden="true"]') || input.checkVisibility?.({ checkOpacity: true }) === false) return;
+      || input.matches('[autocomplete~="current-password"], [autocomplete~="new-password"], [autocomplete~="one-time-code"]')
+      || input.closest('[hidden], [aria-hidden="true"], [data-sensitive="true"]') || input.checkVisibility?.({ checkOpacity: true }) === false) return;
     const style = getComputedStyle(input);
     if (style.visibility !== 'visible' || style.opacity === '0'
       || (style.getPropertyValue('-webkit-text-security') || 'none') !== 'none') return;
@@ -2538,29 +2539,30 @@ const boundFormDesignerSnapshot = computed(() => {
 .form-print-heading { display: none; }
 @media print {
   /* Print only the active form subtree, retaining native field visibility. */
-  body:has([data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])),
-  [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]),
-  [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell,
+  body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])),
+  #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]),
+  #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell,
     [data-professional-collaboration-component="panel"], .submission-feedback, .sc-table-scroll-tools,
-    button:not([role="combobox"], [role="switch"], [role="tab"]), [role="tab"][aria-selected="false"]) {
-    display: none !important;
+    [data-sensitive="true"], input[type="password"], input[autocomplete~="current-password"], input[autocomplete~="new-password"],
+    input[autocomplete~="one-time-code"], button:not([role="combobox"], [role="switch"], [role="tab"]), [role="tab"][aria-selected="false"]) {
+    display: none;
   }
-  html:has([data-printable-form]), body:has([data-printable-form]),
-  body :has([data-printable-form]), [data-printable-form], [data-printable-form] > [data-workspace-primary-content] {
-    position: static !important;
-    display: block !important;
-    height: auto !important;
-    max-height: none !important;
-    width: auto !important;
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: visible !important;
-    box-shadow: none !important;
-    background: white !important;
+  html:has([data-printable-form]), body:has(#app [data-printable-form]),
+  body #app:has([data-printable-form]), #app :has([data-printable-form]), #app [data-printable-form], #app [data-printable-form] > [data-workspace-primary-content] {
+    position: static;
+    display: block;
+    height: auto;
+    max-height: none;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    box-shadow: none;
+    background: white;
   }
-  body:has([data-printable-form]) { margin: 10mm !important; }
-  [data-printable-form] .form-print-heading {
+  body:has(#app [data-printable-form]) { margin: 10mm; }
+  #app [data-printable-form] .form-print-heading {
     display: flex;
     flex-wrap: wrap;
     overflow-wrap: anywhere;
@@ -2571,62 +2573,63 @@ const boundFormDesignerSnapshot = computed(() => {
     padding-bottom: 3mm;
   }
   .form-print-heading strong { font-size: 16pt; }
-  [data-printable-form] :is(div, section, article, main, fieldset) {
-    overflow: visible !important;
-    max-height: none !important;
-    min-width: 0 !important;
-    box-shadow: none !important;
+  #app [data-printable-form] :is(div, section, article, main, fieldset) {
+    overflow: visible;
+    max-height: none;
+    min-width: 0;
+    box-shadow: none;
     overflow-wrap: anywhere;
   }
-  [data-printable-form] textarea { field-sizing: content; height: auto !important; }
+  #app [data-printable-form] textarea { field-sizing: content; height: auto; }
   /* Grid fragmentation can place the next group over a multipage collection. */
-  [data-printable-form] :is(.form-grid, .product-page-pattern, .sc-native-contract-page, .native-form-tree, .native-container, .template-form-section-grid):not([hidden]):has([data-detail-collection-content]) {
+  #app [data-printable-form] :is(.form-grid, .product-page-pattern, .sc-native-contract-page, .native-form-tree, .native-container, .template-form-section-grid):not([hidden]):has([data-detail-collection-content]) {
     display: block;
-    height: auto !important;
+    height: auto;
   }
-  [data-printable-form] .field:not(:has([data-detail-collection-content])) { break-inside: avoid; }
-  [data-printable-form] :is(.t-input, .t-select__wrap) {
-    padding: 0 !important;
-    border: 0 !important;
-    background: none !important;
+  #app [data-printable-form] .field:not(:has([data-detail-collection-content])) { break-inside: avoid; }
+  #app [data-printable-form] :is(.t-input, .t-select__wrap) {
+    padding: 0;
+    border: 0;
+    background: none;
   }
-  [data-printable-form] :is(input, textarea)::placeholder { color: transparent !important; }
-  [data-printable-form] :is(.t-input__suffix-icon, .t-input[data-print-value] > input) { display: none !important; }
-  [data-printable-form] .t-input[data-print-value] {
-    display: block !important;
-    white-space: pre-wrap !important;
+  #app [data-printable-form] :is(input, textarea)::placeholder { color: transparent; }
+  #app [data-printable-form] :is(.t-input__suffix-icon, .t-input[data-print-value] > input) { display: none; }
+  #app [data-printable-form] .t-input[data-print-value] {
+    display: block;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
-    line-height: 1.2 !important;
+    line-height: 1.2;
   }
-  [data-printable-form] .t-input[data-print-value]::before { content: attr(data-print-value); }
-  [data-printable-form] :is(.t-table__content, .t-input, .t-input__wrap, .t-select__wrap, .o2m-cell-editor) {
-    height: auto !important;
-    min-height: 0 !important;
+  #app [data-printable-form] .t-input[data-print-value]::before { content: attr(data-print-value); }
+  #app [data-printable-form] :is(.t-table__content, .t-input, .t-input__wrap, .t-select__wrap, .o2m-cell-editor) {
+    height: auto;
+    min-height: 0;
   }
-  [data-printable-form] table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; }
-  [data-printable-form] col { width: auto !important; }
-  [data-printable-form] :is(td, th, tfoot) {
-    position: static !important;
-    width: auto !important;
-    min-width: 0 !important;
-    height: auto !important;
-    font-size: 8pt !important;
-    padding: 2pt !important;
-    white-space: normal !important;
+  #app [data-printable-form] table { width: 100%; min-width: 0; table-layout: fixed; }
+  /* Discard screen-only inline column widths when fitting the printed sheet. */
+  #app [data-printable-form] colgroup { display: none; }
+  #app [data-printable-form] :is(td, th, tfoot) {
+    position: static;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    font-size: 8pt;
+    padding: 2pt;
+    white-space: normal;
     vertical-align: top;
-    overflow-wrap: anywhere !important;
+    overflow-wrap: anywhere;
   }
-  [data-printable-form] table :is(input, div, span) {
-    font-size: 8pt !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    white-space: normal !important;
+  #app [data-printable-form] table :is(input, div, span) {
+    font-size: 8pt;
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
   }
-  [data-printable-form] table .t-input[data-print-value] { word-break: break-all; }
-  [data-printable-form] tfoot { display: table-row-group; }
-  [data-printable-form] [data-detail-collection-pagination]::before { content: "当前明细页 "; }
-  [data-printable-form] tr { break-inside: avoid; }
-  [data-printable-form] thead { display: table-header-group; }
-  [data-printable-form] :is(h1,h2,h3,h4) { break-after: avoid; }
+  #app [data-printable-form] table .t-input[data-print-value] { word-break: break-all; }
+  #app [data-printable-form] tfoot { display: table-row-group; }
+  #app [data-printable-form] [data-detail-collection-pagination]::before { content: "当前明细页 "; }
+  #app [data-printable-form] tr { break-inside: avoid; }
+  #app [data-printable-form] thead { display: table-header-group; }
+  #app [data-printable-form] :is(h1,h2,h3,h4) { break-after: avoid; }
 }
 </style>

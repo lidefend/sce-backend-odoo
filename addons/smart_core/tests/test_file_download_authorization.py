@@ -102,7 +102,8 @@ class TestFileDownloadAuthorization(TransactionCase):
         self.report_action.binding_view_types = "list,form"
         with patch.object(type(self.env["sc.product.policy"]), "_published_route_snapshot",
                           return_value=(facts, index_published_scene_targets(facts))):
-            for view, template_available in (("tree", True), ("form", True), ("form", False)):
+            issued = {}
+            for view, template_available in (("tree", True), ("form", True), ("tree", False), ("form", False)):
                 if not template_available:
                     self.report_template.active = False
                 params = {
@@ -127,6 +128,11 @@ class TestFileDownloadAuthorization(TransactionCase):
                     self.assertEqual(local[0]["target"], {})
                 if not template_available:
                     self.assertFalse(rules)
+                    payload = issued[view]
+                    with patch.object(type(self.report_action), "_render_qweb_html") as render:
+                        denied = FileDownloadHandler(actor, payload=payload).run(payload=payload)
+                        self.assertEqual(denied["code"], 403, denied)
+                        render.assert_not_called()
                     continue
                 self.assertEqual(len(rules), 1, contract["sceneEnvelope"])
                 rule = rules[0]
@@ -139,9 +145,25 @@ class TestFileDownloadAuthorization(TransactionCase):
                     "action_id": target["actionId"], "menu_id": target["menuId"], "view_type": view,
                     "res_ids": [self.subject.id],
                 }}
+                issued[view] = payload
                 result = FileDownloadHandler(actor, payload=payload).run(payload=payload)
                 self.assertTrue(result["ok"], result)
                 self.assertIn(self.subject.name, base64.b64decode(result["data"]["datas"]).decode())
+
+            self.report_template.active = True
+            for view, payload in issued.items():
+                with self.subTest(restored=view):
+                    restored = FileDownloadHandler(actor, payload=payload).run(payload=payload)
+                    self.assertTrue(restored["ok"], restored)
+                    self.assertIn(self.subject.name, base64.b64decode(restored["data"]["datas"]).decode())
+
+    def test_missing_and_non_qweb_templates_fail_before_render(self):
+        for name in ("smart_core.missing_print_template", "base.view_partner_form"):
+            with self.subTest(name=name), patch.object(type(self.report_action), "_render_qweb_html") as render:
+                self.report_action.report_name = name
+                result = self._download_report(self.report_action)
+                self.assertEqual(result["code"], 403, result)
+                render.assert_not_called()
 
     def test_native_pdf_requires_real_rendered_document(self):
         self.report_action.report_type = "qweb-pdf"
