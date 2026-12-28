@@ -71,7 +71,7 @@ class ProfessionalBaseFieldGuardTest(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "const setTextField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
+                    "const setTextField=(name:string,value:string|Record<string,unknown>,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
                     "const setTextField=(name:string,value:string)=>{",
                 )
             return value

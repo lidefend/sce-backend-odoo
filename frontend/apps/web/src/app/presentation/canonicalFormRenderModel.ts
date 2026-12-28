@@ -61,6 +61,7 @@ export type CanonicalFormField = {
   disabled: boolean;
   reasonCode: string;
   placeholder: string;
+  password?: boolean;
   auth: string;
   semanticRole: CanonicalFormSemanticRole | '';
   semanticSlot: string;
