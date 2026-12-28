@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from threading import Barrier
 from unittest.mock import patch
 
@@ -145,6 +146,36 @@ class TestOrganizationTemplate(TransactionCase):
         self.assertEqual(wizard.preview["D01"]["status"], "reuse")
         wizard.action_apply()
 
+    def test_template_drift_requires_reopening_and_refreshes_rows(self):
+        original = _template_rows()
+        swapped = deepcopy(original)
+        mapping = swapped[2]
+        mapping["SUP-003"], mapping["SUP-001"] = mapping["SUP-001"], mapping["SUP-003"]
+        changed_duties = deepcopy(original)
+        changed_duties[1]["SUP-003"]["sc_responsibility"] = "新的采购岗位职责"
+        wizard = self._wizard()
+        wizard.action_preview()
+        stale_lines = wizard.default_get(["line_ids"])["line_ids"]
+        initial_departments = self._records("hr.department")
+        for label, template in (("department mapping", swapped), ("job duties", changed_duties)):
+            with self.subTest(label), patch(
+                "odoo.addons.smart_construction_core.wizard.organization_template._template_rows",
+                return_value=template,
+            ):
+                with self.assertRaisesRegex(UserError, "重新打开"):
+                    wizard.action_apply()
+                with self.assertRaisesRegex(UserError, "重新打开"):
+                    wizard.action_preview()
+                with self.assertRaisesRegex(UserError, "重新打开"):
+                    self._wizard(line_ids=stale_lines).action_preview()
+                self.assertEqual(self._records("hr.department"), initial_departments)
+                self.assertFalse(self._records("hr.job"))
+                fresh = self._wizard()
+                fresh.action_preview()
+                row = fresh.line_ids.filtered(lambda line: line.code == "SUP-003")
+                self.assertEqual(row.department_label, template[0][template[2]["SUP-003"]])
+                self.assertEqual(row.responsibility, template[1]["SUP-003"]["sc_responsibility"])
+
     def test_failed_job_creation_rolls_back_departments_and_template_matches(self):
         wizard = self._wizard()
         wizard.action_preview()
@@ -202,7 +233,7 @@ class TestOrganizationTemplate(TransactionCase):
         )
         self.assertEqual(
             set(form.xpath("./field[@name='line_ids']/tree/field[@force_save='1']/@name")),
-            {"kind", "code", "label", "department_label"},
+            {"kind", "code", "label", "department_label", "responsibility", "qualification"},
         )
 
     def test_contract_projects_both_native_launchers(self):

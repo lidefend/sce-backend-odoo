@@ -28,6 +28,8 @@
                         <field name="code" force_save="1"/>
                         <field name="label" force_save="1"/>
                         <field name="department_label" force_save="1"/>
+                        <field name="responsibility" force_save="1" optional="hide"/>
+                        <field name="qualification" force_save="1" optional="hide"/>
                         <field name="department_id" domain="[('company_id', '=', parent.company_id)]"
                                context="{'active_test': False}" options="{'no_create': True, 'no_open': True}"
                                readonly="kind != 'department'"/>

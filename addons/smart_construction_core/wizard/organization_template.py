@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import json
 from collections import Counter, defaultdict
 
 from odoo import Command, _, api, fields, models
@@ -22,6 +24,28 @@ def _template_rows():
     if set(mapping) != set(jobs) or set(mapping.values()) != set(departments):
         raise ValidationError(_("标准组织模板的岗位归属不完整。"))
     return departments, jobs, mapping
+
+
+def _template_digest(template):
+    content = json.dumps(template, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def _template_line_values(template):
+    departments, jobs, mapping = template
+    return {
+        **{
+            code: {"label": label, "department_label": label, "kind": "department"}
+            for code, label in departments.items()
+        },
+        **{
+            code: {
+                "label": job["name"], "department_label": departments[mapping[code]], "kind": "job",
+                "responsibility": job["sc_responsibility"], "qualification": job["sc_qualification"],
+            }
+            for code, job in jobs.items()
+        },
+    }
 
 
 class OrganizationTemplateDepartment(models.Model):
@@ -68,32 +92,24 @@ class OrganizationTemplateWizard(models.TransientModel):
     conflict_count = fields.Integer(string="冲突", readonly=True)
     skip_count = fields.Integer(string="跳过", readonly=True)
     preview = fields.Json(copy=False)
+    template_digest = fields.Char(readonly=True, copy=False)
 
     @api.model
     def default_get(self, field_names):
         values = super().default_get(field_names)
         values.update(company_id=self.env.company.id, state="select")
         if "line_ids" in field_names:
-            departments, jobs, mapping = _template_rows()
             values["line_ids"] = [
-                Command.create({
-                    "code": code, "label": label, "department_label": label,
-                    "kind": "department", "selected": True,
-                })
-                for code, label in departments.items()
-            ] + [
-                Command.create({
-                    "code": code, "label": job["name"], "department_label": departments[mapping[code]],
-                    "kind": "job", "selected": True,
-                })
-                for code, job in jobs.items()
+                Command.create(dict(row, code=code, selected=True))
+                for code, row in _template_line_values(_template_rows()).items()
             ]
         return values
 
     @api.model_create_multi
     def create(self, vals_list):
+        digest = _template_digest(_template_rows())
         for values in vals_list:
-            values.update(company_id=self.env.company.id, state="select", preview=False,
+            values.update(company_id=self.env.company.id, state="select", preview=False, template_digest=digest,
                           create_count=0, reuse_count=0, conflict_count=0, skip_count=0)
         return super().create(vals_list)
 
@@ -162,12 +178,25 @@ class OrganizationTemplateWizard(models.TransientModel):
             return {"status": "conflict", "reason": _("请先解决岗位的部门归属。")}
         return {"status": "create"}
 
-    def _plan(self):
+    def _current_template(self):
+        template = _template_rows()
+        if self.template_digest != _template_digest(template):
+            raise UserError(_("模板内容已变化，请重新打开采用向导。"))
+        return template
+
+    def _plan(self, template):
         self.ensure_one()
-        departments, jobs, mapping = _template_rows()
+        departments, jobs, mapping = template
+        expected_lines = _template_line_values(template)
         lines = {line.code: line for line in self.line_ids}
-        if len(lines) != len(self.line_ids) or set(lines) != set(departments) | set(jobs):
+        if len(lines) != len(self.line_ids) or set(lines) != set(expected_lines):
             raise UserError(_("模板项目不完整，请重新打开采用向导。"))
+        if any(
+            (lines[code][field] or "") != (value or "")
+            for code, row in expected_lines.items()
+            for field, value in row.items()
+        ):
+            raise UserError(_("模板项目与当前内容不一致，请重新打开采用向导。"))
         company = [("company_id", "=", self.company_id.id)]
         department_model = self.env["hr.department"].with_context(active_test=False)
         job_model = self.env["hr.job"].with_context(active_test=False)
@@ -220,11 +249,11 @@ class OrganizationTemplateWizard(models.TransientModel):
     def action_preview(self):
         self._check_adoption_access()
         if self.state != "done":
-            self._record_plan(self._plan(), "preview")
+            self._record_plan(self._plan(self._current_template()), "preview")
         return self._reload_action()
 
-    def _apply_plan(self, plan):
-        departments, jobs, mapping = _template_rows()
+    def _apply_plan(self, plan, template):
+        departments, jobs, mapping = template
         company_id = self.company_id.id
         department_ids = {}
         links = self.env["sc.organization.template.department"]
@@ -252,13 +281,14 @@ class OrganizationTemplateWizard(models.TransientModel):
         self.invalidate_recordset(["state", "preview"])
         if self.state == "done":
             return self._reload_action()
-        plan = self._plan()
+        template = self._current_template()
+        plan = self._plan(template)
         if self.state != "preview" or self.preview != plan:
             raise UserError(_("模板选择或企业数据已变化，请重新预览。"))
         if any(result["status"] == "conflict" for result in plan.values()):
             raise UserError(_("请处理模板冲突后重新预览。"))
         with self.env.cr.savepoint():
-            self._apply_plan(plan)
+            self._apply_plan(plan, template)
             self._record_plan(plan, "done")
         return self._reload_action()
 
@@ -272,6 +302,8 @@ class OrganizationTemplateLine(models.TransientModel):
     code = fields.Char(required=True, readonly=True, string="编码")
     label = fields.Char(readonly=True, string="名称")
     department_label = fields.Char(readonly=True, string="建议部门")
+    responsibility = fields.Text(readonly=True, string="岗位职责")
+    qualification = fields.Text(readonly=True, string="任职要求")
     selected = fields.Boolean(default=True, string="采用")
     department_id = fields.Many2one("hr.department", string="匹配现有部门")
     allow_inactive = fields.Boolean(string="确认保留停用")

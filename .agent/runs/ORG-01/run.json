@@ -69,16 +69,16 @@
     }
   },
   "blockers": [
-    "The dedicated local.clean browser project could not allocate a Docker default subnet. UAT-13 remains unverified."
+    "UAT-12 module upgrade and UAT-13 browser workflow require readback on the isolated ORG-01 carrier."
   ],
-  "next_exact_step": "Complete worktree-scoped ORM verification, publish the Draft PR with evidence, and verify UAT-13 on a recovered dedicated browser carrier.",
+  "next_exact_step": "Run the R1 template drift regressions, scoped product fact check, and the isolated upgrade and browser scenarios before independent review.",
   "id": "ORG-01",
   "branch": "feature/org-01-standard-organization",
   "status": "verification_pending",
   "goal": ".agent/goals/ORG-01.yaml",
   "record": "docs/ops/iterations/org_01_standard_organization.md",
   "native_reuse": {
-    "candidate_digest": "6bc482b29f26d6115fa9af25f7f9e1feb6712016a7f02ab1421d5bbd0b442ce6",
+    "candidate_digest": "5054e7c603c913004ed5de9517cbc76521352fd67012448e460380c1eab1acf2",
     "decision": "使用 Odoo 原生部门、岗位、授权、Action 与 TransientModel。独立行业编排用于一个原子采用事务。",
     "upstream": "hr.department、hr.job、已有岗位 CSV、原生 Action、View 和 Wizard、现有公司记录规则、Contract V2。",
     "gap": "原生单模型导入不能同时预览两个关联模型、确认已有数据、以一个事务创建并保持稳定部门映射。",
