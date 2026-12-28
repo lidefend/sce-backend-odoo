@@ -45,6 +45,31 @@ menu_service = _load_module(
 
 
 class TestDeliveryMenuEntryTarget(unittest.TestCase):
+    def test_exact_primary_entry_is_distinct_from_model_discovery(self):
+        chosen = {
+            "menu_xmlid": "fixture.chosen",
+            "action_xmlid": "fixture.action",
+            "model": "fixture.settlement",
+            "group_key": "fixture.finance",
+        }
+        sibling = {**chosen, "menu_xmlid": "fixture.sibling"}
+        policy = {
+            "primary_menu_xmlids": [chosen["menu_xmlid"]],
+            "model_blocklist": [chosen["model"]],
+            "model_prefix_blocklist": ["fixture."],
+        }
+        allowed = menu_service.MenuService._role_surface_menu_allowed
+        self.assertTrue(allowed(chosen, policy))
+        self.assertFalse(allowed(sibling, policy))
+        for field, value in (
+            ("menu_blocklist_xmlids", chosen["menu_xmlid"]),
+            ("denied_menu_xmlids", chosen["menu_xmlid"]),
+            ("action_blocklist_xmlids", chosen["action_xmlid"]),
+            ("group_key_blocklist", chosen["group_key"]),
+        ):
+            with self.subTest(field=field):
+                self.assertFalse(allowed(chosen, {**policy, field: [value]}))
+
     def test_action_group_intersection_filters_native_nav_and_route(self):
         class GroupSet:
             def __init__(self, ids):

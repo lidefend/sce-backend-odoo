@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-03C",
+    "title": "已发布结算经办授权进入收入及支出结算正式导航，保持原有身份和模型授权",
+    "status": "active",
+    "formal_product_layer": "P1 product navigation and P0 existing explicit primary projection",
+    "layer_target": "已发布结算经办授权进入收入及支出结算正式导航，保持原有身份和模型授权",
+    "module": [
+      "smart_construction_core",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "施工标准产品",
+    "objective": "已发布结算经办授权进入收入及支出结算正式导航，保持原有身份和模型授权",
+    "why_here": "P1 复用现有授予事实及场景声明，P0 投影明确的现有 primary_menu_xmlids。",
+    "why_not_elsewhere": [
+      "复用既有导航与 ACL，不由前端或金额组推断入口。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-03C.yaml",
+        ".agent/runs/AUTH-03C/run.json",
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_surface_contract.py"
+      ],
+      "product_behavior": "已发布结算经办授权进入收入及支出结算正式导航，保持原有身份和模型授权"
+    },
+    "acceptance": [
+      "verify.navigation.publication_consumers.unit"
+    ],
+    "exclusions": [
+      "修改正式权限组、金额角色配置、部署、练习租户"
+    ],
+    "rollback": "回退专项代码，恢复既有导航投影。",
+    "run": ".agent/runs/AUTH-03C/run.json"
+  }
+}
