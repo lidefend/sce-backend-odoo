@@ -40,7 +40,8 @@
     "docs/ops/iterations/fe-std-01a.md",
     "docs/product/frontend_business_entry_acceptance_v1.csv",
     "scripts/verify/business_entry_matrix_universe_guard.py",
-    "scripts/verify/test_business_entry_matrix_universe_guard.py"
+    "scripts/verify/test_business_entry_matrix_universe_guard.py",
+    "scripts/ci/personal_data_false_positives.json"
   ],
   "environment": {
     "kind": "offline",
@@ -73,6 +74,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "A-R1 修复验收映射，核对覆盖等级与增量门禁，独立 Draft PR 终审。",
-  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档 18051261355。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。 A-R1 依据正式发布策略、#1423 安装态归档 18051811614 及入口验证目标核对验收身份。"
+  "next_exact_step": "复核 #1425 的归档编号误报与精确提交 CI，保持 Draft。",
+  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档（运行 52294505633）。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。 A-R1 依据正式发布策略、#1423 安装态归档（运行 52297635981） 及入口验证目标核对验收身份。"
 }

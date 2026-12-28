@@ -14,7 +14,8 @@
         "docs/ops/iterations/fe-std-01a.md",
         "docs/product/frontend_business_entry_acceptance_v1.csv",
         "scripts/verify/business_entry_matrix_universe_guard.py",
-        "scripts/verify/test_business_entry_matrix_universe_guard.py"
+        "scripts/verify/test_business_entry_matrix_universe_guard.py",
+        "scripts/ci/personal_data_false_positives.json"
       ],
       "product_behavior": "只读审计，不改变产品",
       "validation": "契约、视图、驱动与行为检查"
