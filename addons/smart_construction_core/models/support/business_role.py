@@ -1488,7 +1488,7 @@ class BusinessRoleCapabilityGroup(models.Model):
 class UserRoleAssignment(models.Model):
     _name = 'sc.user.role.assignment'
     _description = '用户企业角色分配'
-    _rec_name = 'role_id'
+    _rec_name = 'user_id'
 
     role_id = fields.Many2one('sc.business.role', string='企业角色', required=True, ondelete='restrict')
     version_id = fields.Many2one('sc.business.role.version', string='授权依据', required=True, ondelete='restrict')

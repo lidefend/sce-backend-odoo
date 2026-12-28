@@ -2357,7 +2357,43 @@ class TestBusinessRole(BusinessTransactionCase):
         batch = self.env[action['res_model']].browse(action['res_id'])
         self.assertIn(batch.validation_status, ('waiting', 'pending'))
         self.assertIn('等待审批人办理', batch.next_step_text)
-        batch.with_user(reviewer).validate_tier()
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from ..services.review_work_item_service import CurrentWorkItemService
+
+        reviewer_env = self.env(user=reviewer, context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        self.assertFalse(reviewer_env[batch._name].check_access_rights('write', False))
+        workspace = CurrentWorkItemService(reviewer_env).build()
+        todo = next(section for section in workspace['sections'] if section['key'] == 'todo')
+        item = next(row for row in todo['items'] if row['key'] == f'{batch._name}:{batch.id}')
+        origin = item['target']['work_item_origin']
+        request = {
+            'op': 'model', 'model': batch._name, 'record_id': batch.id,
+            'view_type': 'form', 'render_profile': 'readonly', 'work_item_origin': origin,
+            'delivery_profile': 'full', 'client_type': 'web_pc', 'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        result = UiContractV2Handler(reviewer_env, su_env=self.env).handle(request)
+        self.assertTrue(result.ok, result.to_legacy_dict())
+        self.assertEqual(result.data['dataContract']['mainData']['id'], batch.id)
+
+        non_reviewer = UiContractV2Handler(self.Roles.env, su_env=self.env).handle(request)
+        self.assertFalse(non_reviewer.ok)
+        self.assertFalse(item['actions'])
+        action = next(rule for rule in result.data['actionContract']['actionRuleList']
+                      if rule.get('button', {}).get('name') == 'validate_tier')
+        self.assertTrue(action['allowed'] and action['enabled'])
+        payload = {
+            'params': {'model': batch._name, 'res_id': batch.id, 'button': {
+                'type': 'object', 'name': 'validate_tier', 'action_id': action['actionId'],
+                'backend_identity': action['backendIdentity'], 'source_widget_id': action['sourceWidgetId'],
+            }},
+            'meta': {'work_item_origin': origin},
+        }
+        approval = ExecuteButtonHandler(reviewer_env, payload=payload).handle()
+        self.assertTrue(approval.get('ok'), approval)
+        self.assertFalse(ExecuteButtonHandler(reviewer_env, payload=payload).handle().get('ok'))
         self.assertEqual(created.assignment_ids.state, 'active')
         self.assertFalse(batch.next_step_text)
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
@@ -2584,6 +2620,20 @@ class TestBusinessRole(BusinessTransactionCase):
                              change.sudo().execution_snapshot['users'][0]['after_data_scope'])
             self.assertIn('其中 1 人的数据范围发生变化', change.result_text)
             self.assertEqual(caller.search(domain).ids, contracts[:1].ids if strategy == 'all' else [])
+
+    def test_assignment_selection_search_matches_person_within_target_role(self):
+        role = self._role()
+        other_role = self.Roles.create({'name': 'Other role', 'code': 'other_role', 'company_id': self.company.id})
+        chosen = self._subject('role_recipient_target')
+        unselected = self._subject('different_role_recipient')
+        target = self._assignment(role, chosen)
+        self._assignment(role, unselected)
+        self._assignment(other_role, chosen)
+        Assignments = self.Roles.env['sc.user.role.assignment']
+        term = chosen.name
+        search = ApiDataHandler(Assignments.env)._build_search_term_domain(Assignments, term, ['id'])
+        self.assertEqual(Assignments.search([('role_id', '=', role.id)] + search).ids, target.ids)
+        self.assertEqual(target.with_env(Assignments.env).display_name, term)
 
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
         self._enable_multi_company_role_scope()

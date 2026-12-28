@@ -91,8 +91,27 @@
       </ScCard>
     </ScSection>
 
-    <ScDialog :open="dialogOpen" :title="pendingAction?.label || '确认操作'" appearance="workspace" panel-class="intent-dialog" :dismissible="!submitting" @close="closeDialog">
-      <form method="dialog" @submit.prevent>
+    <ScDialog :open="dialogOpen" :title="pendingAction?.label || pendingItem?.record.label || '工作事项详情'" appearance="workspace" panel-class="intent-dialog" :dismissible="!submitting" @close="closeDialog">
+      <template v-if="pendingItem && !pendingAction">
+        <p v-if="busy" role="status">正在加载事项详情…</p>
+        <p v-if="dialogError" class="feedback error" role="alert">{{ dialogError }}</p>
+        <CanonicalNativeFormSurface
+          v-if="reviewDetail"
+          :native-bridge="reviewDetail.bridge"
+          :section-links="reviewDetail.bridge.sectionLinks"
+          render-mode="readonly"
+          :visible-actions="[]"
+          :direct-actions="[]"
+          :overflow-actions="[]"
+          effective-primary-key=""
+        />
+        <ScActionBar v-if="reviewDetail?.decisions.length" label="审批操作">
+          <ScButton v-for="action in reviewDetail.decisions" :key="action.key" variant="secondary" @click="beginAction(pendingItem, action)">
+            {{ action.label }}
+          </ScButton>
+        </ScActionBar>
+      </template>
+      <form v-else method="dialog" @submit.prevent>
         <p v-if="pendingItem">{{ confirmationSummary(pendingItem) }}</p>
         <p v-if="preparedAction?.confirmationMessage">{{ preparedAction.confirmationMessage }}</p>
         <label v-if="preparedAction?.requiresReason">
@@ -115,6 +134,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { resolveNativeRecordAction } from '../../app/contract/nativeRecordAction';
+import { loadModelContractV2 } from '../../app/contracts/v2/client';
+import { createContractV2Store } from '../../app/contracts/v2/store';
+import { presentContractV2Form } from '../../app/presentation/contractFormPresenter';
+import { buildCanonicalNativeFormBridge } from '../../pages/contractForm/canonicalNativeFormBridge';
+import CanonicalNativeFormSurface from '../../pages/contractForm/CanonicalNativeFormSurface.vue';
 import { prepareProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
 import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
@@ -164,6 +189,10 @@ const dialogOpen = ref(false);
 const reasonRef = ref<{ focus: () => void } | null>(null);
 let actionTrigger: HTMLElement | null = null;
 const preparedAction = shallowRef<Awaited<ReturnType<typeof prepareProductMyWorkAction>>>();
+const reviewDetail = shallowRef<{
+  bridge: ReturnType<typeof buildCanonicalNativeFormBridge>;
+  decisions: ProductMyWorkAction[];
+}>();
 const actionOwner = createContextRequestOwner(() => ({
   page: router.currentRoute.value.fullPath,
   item: pendingItem.value?.key,
@@ -255,18 +284,70 @@ function overflowActions(item: ProductMyWorkItem) {
   return item.actions.filter((action) => action.key !== primary?.key && !secondary.has(action.key));
 }
 
-function openItem(item: ProductMyWorkItem) {
+async function openItem(item: ProductMyWorkItem) {
   const detail = resolveProductMyWorkDetail(item);
-  if (!detail) {
+  if (detail) {
+    void router.push(detail.route);
+    return;
+  }
+  if (busy.value || dialogOpen.value) return;
+  const { model, record_id: recordId, work_item_origin: origin } = item.target;
+  if (item.scene_key || item.target.scene_key || !model || !Number.isSafeInteger(recordId) || recordId <= 0
+    || origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0) {
     feedback.value = '当前事项的详情入口不可用。';
     feedbackError.value = true;
     return;
   }
-  void router.push(detail.route);
+  actionTrigger = document.activeElement as HTMLElement | null;
+  pendingItem.value = item;
+  pendingAction.value = null;
+  dialogError.value = '';
+  dialogOpen.value = true;
+  busy.value = true;
+  const ticket = actionOwner.begin('work-detail');
+  const owns = () => dialogOpen.value && actionOwner.isCurrent(ticket);
+  try {
+    const { snapshot } = await loadModelContractV2(model, {
+      recordId, viewType: 'form', renderProfile: 'readonly', workItemOrigin: origin,
+    });
+    if (!owns()) return;
+    if (snapshot.pageInfo.model !== model || Number(snapshot.dataContract.mainData.id) !== recordId) {
+      throw new Error('当前事项的详情与审批记录不一致。');
+    }
+    const decisions: ProductMyWorkAction[] = [];
+    for (const rule of snapshot.actionContract.actionRuleList) {
+      const method = rule.button?.name;
+      // A tier review origin authorizes native tier decisions, not unrelated form buttons.
+      if (!method || rule.button?.type !== 'object'
+        || (method !== 'validate_tier' && method !== 'reject_tier')) continue;
+      const reference = { model, recordId, method, actionId: rule.actionId, backendIdentity: rule.backendIdentity };
+      try {
+        const decision = resolveNativeRecordAction(snapshot, reference);
+        decisions.push({
+          key: decision.actionId, label: decision.label, intent: 'execute_button',
+          params: { model, res_id: recordId, button: {
+            type: 'object', name: method, action_id: decision.actionId, backend_identity: decision.backendIdentity,
+          }, meta: { work_item_origin: origin } },
+        });
+      } catch {
+        // The current contract does not grant this action on the reviewed record.
+      }
+    }
+    const form = presentContractV2Form(createContractV2Store(snapshot), 'readonly');
+    reviewDetail.value = { bridge: buildCanonicalNativeFormBridge({ ...form, actionBar: [] }), decisions };
+  } catch (error) {
+    if (owns()) dialogError.value = error instanceof Error ? error.message : '当前事项的详情不可用。';
+  } finally {
+    if (owns()) busy.value = false;
+  }
 }
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {
-  if (busy.value || dialogOpen.value) return;
+  if (busy.value) return;
+  if (dialogOpen.value) {
+    if (!reviewDetail.value || pendingItem.value?.key !== item.key) return;
+    closeDialog();
+  }
   actionTrigger = document.activeElement as HTMLElement | null;
   pendingItem.value = item;
   pendingAction.value = action;
@@ -298,6 +379,7 @@ function closeDialog() {
   busy.value = false;
   submitting.value = false;
   preparedAction.value = undefined;
+  reviewDetail.value = undefined;
   actionTrigger?.focus();
   actionTrigger = null;
 }
