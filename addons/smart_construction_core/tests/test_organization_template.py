@@ -197,6 +197,10 @@ class TestOrganizationTemplate(TransactionCase):
         form = etree.fromstring(arch)
         self.assertEqual(set(form.xpath("./footer/button/@name")), {"action_preview", "action_apply"})
         self.assertEqual(
+            form.xpath("./field[@name='line_ids']/tree/field[@name='department_id']/@domain"),
+            ["[('company_id', '=', parent.company_id)]"],
+        )
+        self.assertEqual(
             set(form.xpath("./field[@name='line_ids']/tree/field[@force_save='1']/@name")),
             {"kind", "code", "label", "department_label"},
         )

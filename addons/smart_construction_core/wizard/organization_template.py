@@ -265,7 +265,6 @@ class OrganizationTemplateLine(models.TransientModel):
     _description = "标准组织模板项目"
 
     wizard_id = fields.Many2one("sc.organization.template.wizard", required=True, ondelete="cascade")
-    company_id = fields.Many2one(related="wizard_id.company_id")
     kind = fields.Selection([("department", "部门"), ("job", "岗位")], required=True, readonly=True, string="类型")
     code = fields.Char(required=True, readonly=True, string="编码")
     label = fields.Char(readonly=True, string="名称")
