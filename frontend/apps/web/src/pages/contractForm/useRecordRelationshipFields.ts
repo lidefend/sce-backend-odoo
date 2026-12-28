@@ -265,6 +265,14 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
     const fields = one2manyDataFieldNames(columns);
     const values = { ...row.values };
     for (const column of columns) {
+      // Native onchange consumes a foreign key. Keep the label in the draft for display.
+      const value = values[column.name];
+      if (column.ttype === 'many2one' && Array.isArray(value)) {
+        if (value.length !== 2 || !Number.isSafeInteger(value[0]) || value[0] <= 0 || typeof value[1] !== 'string') {
+          throw new Error('明细关系值缺少合法记录身份，无法联动');
+        }
+        values[column.name] = value[0];
+      }
       if (column.ttype === 'many2many' && column.widget === 'autosave_many2many_tags'
           && Object.hasOwn(values, column.name)) {
         values[column.name] = one2manyTagCommandValue(values[column.name]);

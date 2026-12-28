@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "C-01A-01 修复子表联动请求中关系回显元组未还原原生 ID。verify.frontend.professional_relation_lifecycle.unit 校验数字、元组、空值、无效 ID 及原草稿回显。受管夹具 2c1870449 浏览器见 .runtime/fe-c/browser-2c1870449.log 和 receipt-2c1870449.json。采购经办两组通过，含新增、重试、刷新和重新打开。只读 409 独立失败 #1435，主线守卫 #1434 独立治理。不改权限、契约和必填规则。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "FE-STD-01C-01A",
+  "branch": "fix/fe-std-01c-01a",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01C-01A.yaml",
+  "record": ".agent/goals/FE-STD-01C-01A.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FE-STD-01C-01A/run.json",
+    ".agent/goals/FE-STD-01C-01A.yaml",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "frontend"
+  },
+  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
+  "checks": {
+    "relation": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "运行关系生命周期专项和增量检查，核对受管浏览器所用产品源码与本提交一致。",
+  "validation_trace": "C-01A-01 修复子表联动请求中关系回显元组未还原原生 ID。verify.frontend.professional_relation_lifecycle.unit 校验数字、元组、空值、无效 ID 及原草稿回显。受管夹具 2c1870449 浏览器见 .runtime/fe-c/browser-2c1870449.log 和 receipt-2c1870449.json。采购经办两组通过，含新增、重试、刷新和重新打开。只读 409 独立失败 #1435，主线守卫 #1434 独立治理。不改权限、契约和必填规则。"
+}
