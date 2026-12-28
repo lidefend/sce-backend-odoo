@@ -88,8 +88,10 @@ export function useRecordFormState(context: {
     ticket: ContextRequestTicket;
     draft: Record<string, string>;
     fields: string[];
+    initializing: boolean;
     result: Promise<boolean>;
   } | undefined;
+  let initializingOnchange = false;
   let lastOnchangeSurface: string | null = null;
   const settledOnchangeFields = new Set<string>();
 
@@ -357,7 +359,12 @@ export function useRecordFormState(context: {
         context.changedFieldSet.add(name);
       }
     }
-    return runOnchangeRoundtrip();
+    initializingOnchange = true;
+    try {
+      return runOnchangeRoundtrip();
+    } finally {
+      initializingOnchange = false;
+    }
   }
 
   function runOnchangeRoundtrip(): Promise<boolean> {
@@ -371,8 +378,9 @@ export function useRecordFormState(context: {
       else context.changedFieldSet.delete(name);
     }
     if (!changed.length) return Promise.resolve(true);
+    const initializing = initializingOnchange;
     const pending = activeOnchange;
-    if (pending && ownsOnchangeDraft(pending.ticket, pending.draft)
+    if (pending && pending.initializing === initializing && ownsOnchangeDraft(pending.ticket, pending.draft)
       && changed.length === pending.fields.length
       && changed.every((name, index) => name === pending.fields[index])) {
       return pending.result;
@@ -380,15 +388,16 @@ export function useRecordFormState(context: {
 
     const ticket = onchangeRequests.begin('onchange');
     const draft = buildOnchangeDraftSnapshot(onchangeDraftFields(), comparableDraftValue);
-    const result = applyOnchangeRoundtrip(ticket, draft, values, changed).finally(() => {
+    const result = applyOnchangeRoundtrip(ticket, draft, values, { changed, initializing }).finally(() => {
       if (activeOnchange?.ticket === ticket) activeOnchange = undefined;
     });
-    activeOnchange = { ticket, draft, fields: changed, result };
+    activeOnchange = { ticket, draft, fields: changed, initializing, result };
     return result;
   }
 
   async function applyOnchangeRoundtrip(
-    ticket: ContextRequestTicket, draft: Record<string, string>, values: Record<string, unknown>, changed: string[],
+    ticket: ContextRequestTicket, draft: Record<string, string>, values: Record<string, unknown>,
+    roundtrip: { changed: string[]; initializing: boolean },
   ): Promise<boolean> {
     try {
       const response = await (context.requestOnchange || triggerOnchange)({
@@ -396,13 +405,14 @@ export function useRecordFormState(context: {
         res_id: context.recordId.value,
         view_id: onchangeViewId(),
         values,
-        changed_fields: changed,
+        // Odoo initializes a new record's native defaults with no changed fields.
+        changed_fields: roundtrip.initializing ? [] : roundtrip.changed,
         context: context.resolveOnchangeContext?.() ?? buildFormRequestContext(context.route.query),
         includeV2Patch: true,
       });
       // Patches, row deltas, modifiers and warnings all describe the same input draft.
       if (!ownsOnchangeDraft(ticket, draft)) return false;
-      return commitOnchangeResponse(normalizeOnchangeResponse(response), changed);
+      return commitOnchangeResponse(normalizeOnchangeResponse(response), roundtrip.changed);
     } catch (error) {
       if (ownsOnchangeDraft(ticket, draft)) {
         context.validationErrors.value = [isContractGapError(error) ? error.message
