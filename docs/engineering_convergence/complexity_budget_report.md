@@ -93,7 +93,7 @@ Generated from repository source files. This report is informational during the 
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1752 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1734 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
+| 1745 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1696 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
