@@ -22,6 +22,32 @@ class LocalTestInputFingerprintTest(unittest.TestCase):
             self.assertNotEqual(before, fingerprint(root, "smart_construction_core"))
             self.assertEqual(unrelated, fingerprint(root, "example"))
 
+    def test_imported_fixture_and_nested_oca_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            files = {
+                "addons/example/__manifest__.py": "{'depends':['helper','approval']}",
+                "addons/example/tests/test_use.py": "from odoo.addons.helper.tests.case import Case",
+                "addons/helper/__manifest__.py": "{}",
+                "addons/helper/tests/case.py": "from odoo.addons.other.tests import fixture",
+                "addons/other/tests/fixture.py": "flag = True",
+                "addons_external/oca_server_ux/approval/__manifest__.py": "{'depends':['tier']}",
+                "addons_external/oca_server_ux/tier/__manifest__.py": "{}",
+                "addons_external/oca_server_ux/tier/models/review.py": "active = True",
+            }
+            for name, data in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(data)
+            initial = fingerprint(root, "example")
+            for name, data in files.items():
+                with self.subTest(name=name):
+                    path = root / name
+                    path.write_text(data + "\n# changed")
+                    self.assertNotEqual(initial, fingerprint(root, "example"))
+                    path.write_text(data)
+
     def test_only_test_runtime_inputs_invalidate_the_fingerprint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

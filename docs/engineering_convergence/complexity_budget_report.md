@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5535`
 - Files requiring split plan: `108`
-- Files above warning threshold: `194`
+- Files above warning threshold: `195`
 
 ## Split Plan Required
 
@@ -214,6 +214,7 @@ Generated from repository source files. This report is informational during the 
 | 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1049 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
+| 1049 | Python source | `scripts/dev/local_test_runner.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
@@ -234,8 +235,7 @@ Generated from repository source files. This report is informational during the 
 | 982 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 980 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
-| 976 | Python source | `scripts/dev/local_test_runner.py` |
-| 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
+| 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
@@ -282,6 +282,7 @@ Generated from repository source files. This report is informational during the 
 | 847 | Python source | `scripts/ops/r10_performance_ab_lifecycle.py` |
 | 847 | Python source | `scripts/ops/registry_audit/registry_export.py` |
 | 845 | Python source | `scripts/release/test_production_admin_identity_baseline.py` |
+| 844 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 843 | Python source | `scripts/verify/contract_evidence_guard.py` |
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |

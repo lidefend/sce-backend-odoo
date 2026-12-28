@@ -4,6 +4,8 @@ import json
 
 from odoo.tests import TransactionCase, tagged
 
+from .business_case import BusinessTransactionCase
+
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.page_block_data_contract import field_descriptor
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
@@ -552,7 +554,7 @@ class TestP0ContractProducerMoneyEvidence(TransactionCase):
 
 
 @tagged("post_install", "-at_install", "p0_contract_descriptor_conformance_evidence")
-class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
+class TestP0ContractDescriptorConformanceEvidence(BusinessTransactionCase):
     def _published_scene_env(self, role):
         from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
 
