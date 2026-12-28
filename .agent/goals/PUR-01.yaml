@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PUR-01",
+    "title": "采购经办独立办理闭环",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry standard product",
+    "layer_target": "采购经办身份、采购订单原生导航及采购与材料结算归属校验",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "P1 行业标准产品",
+    "objective": "解决 #1397 中采购经办身份、正式入口和采购保存的问题。",
+    "why_here": "产品身份与菜单由 P1 声明；采购和材料结算的归属一致性由现有 P1 模型维护。",
+    "why_not_elsewhere": [
+      "复用原生 Action、ACL、记录规则和契约。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/PUR-01.yaml",
+        ".agent/runs/PUR-01/**",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/purchase_extend.py",
+        "addons/smart_construction_core/tests/test_um_p3_material_settlement_purchase_authority_orm.py",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "docs/product/product_scenario_organization_v1.md",
+        "docs/product/pur01_capability_audit.md",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+      ],
+      "product_behavior": "采购订单和采购行修改、删除及正式导航。"
+    },
+    "acceptance": [
+      "UAT-01 至 UAT-12，隔离环境"
+    ],
+    "exclusions": [
+      "不部署、不写练习租户，不变更通用权限和其他角色。"
+    ],
+    "rollback": "回退本候选的 P1 声明及模型变更。",
+    "run": ".agent/runs/PUR-01/run.json"
+  }
+}
