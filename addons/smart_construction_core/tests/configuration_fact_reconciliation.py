@@ -261,69 +261,121 @@ class ConfigurationFactReconciliationMixin:
         service = EditionReleaseSnapshotService(self.env)
         pages = service._widget_release_targets(service._draft_pages_from_policy(policy), policy)
         reason = impact.get("expand")
-        menus = set(impact.get("menus", ()))
-        actions = set()
-        models = set()
+        requirements = {("ir.ui.menu", xmlid) for xmlid in impact.get("menus", ())}
         for identity, expected_model in impact.get("records", ()):
             xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
-            record = self.env.ref(xmlid, raise_if_not_found=False)
-            if not record or not record.exists() or record._name != expected_model:
-                reason = "unresolved_installed_record"
-                continue
-            if expected_model == "ir.ui.menu":
-                menus.add(xmlid)
-            elif expected_model == "ir.actions.act_window":
-                actions.add(record.id)
-            elif expected_model == "ir.actions.act_window.view":
-                actions.add(record.act_window_id.id)
-            else:
-                if record.model:
-                    models.add(record.model)
-                else:
-                    reason = "unresolved_view_model"
-        # A separately declared relational view can be consumed by multiple
-        # actions. Follow reverse x2many ownership, including nested subviews.
-        potential_consumers = set(models)
-        if models:
-            parents_by_model = {}
+            requirements.add((expected_model, xmlid))
+
+        installed_pages = []
+        for page in pages:
+            xmlid = page.get("menu_xmlid")
+            menu = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+            action = menu.action if menu and menu._name == "ir.ui.menu" else False
+            installed_pages.append((page, action))
+
+        parents_by_model = {}
+        if any(model in {"ir.ui.view", "ui.business.config.contract"} for model, _ in requirements):
             for name, model in self.env.registry.models.items():
                 for field in model._fields.values():
                     if field.type in {"one2many", "many2many"}:
                         parents_by_model.setdefault(field.comodel_name, set()).add(name)
-            pending = list(models)
-            while pending:
-                parents = parents_by_model.get(pending.pop(), set()) - potential_consumers
-                potential_consumers.update(parents)
-                pending.extend(parents)
 
-        targets = []
-        relational_actions = {}
-        for page in pages:
-            menu_xmlid = page.get("menu_xmlid")
-            menu = self.env.ref(menu_xmlid, raise_if_not_found=False) if menu_xmlid else False
-            action = menu.action if menu and menu._name == "ir.ui.menu" else False
-            window = action if action and action._name == "ir.actions.act_window" else None
-            if menu_xmlid in menus or (window and (window.id in actions or window.res_model in models)):
-                targets.append(page)
-            elif window and window.res_model in potential_consumers:
-                if window.id not in relational_actions:
-                    relational_actions[window.id] = self._widget_action_uses_relation_models(window, models)
-                if relational_actions[window.id]:
-                    targets.append(page)
-            elif not action and models and (
-                page.get("action_xmlid") or page.get("action_id")
-                or str(page.get("route") or "").startswith("/a/")
-            ):
-                reason = "unresolved_formal_action"
-        if not targets and not reason:
-            reason = "no_reliable_formal_consumer"
+        targets = {}
+        relation_cache = {}
+        resolutions = []
+        for expected_model, xmlid in sorted(requirements):
+            record = self.env.ref(xmlid, raise_if_not_found=False)
+            matches = []
+            detail = "unresolved_installed_record"
+            if record and record.exists() and record._name == expected_model:
+                if expected_model == "ir.ui.menu":
+                    declared = [page for page, _ in installed_pages if page.get("menu_xmlid") == xmlid]
+                    if record.action and record.action._name == "ir.actions.act_window":
+                        matches = declared
+                        detail = "window_menu_without_formal_binding"
+                    elif record.action or not any(
+                        page.get("action_xmlid") or page.get("action_id")
+                        or str(page.get("route") or "").startswith("/a/")
+                        for page in declared
+                    ):
+                        detail = "no_formal_consumer"
+                    else:
+                        detail = "unresolved_formal_action"
+                elif expected_model in {"ir.actions.act_window", "ir.actions.act_window.view"}:
+                    action = record if expected_model == "ir.actions.act_window" else record.act_window_id
+                    matches = [page for page, installed in installed_pages if installed == action]
+                    if not matches and action and action.res_model in self.env and self.env[action.res_model]._transient:
+                        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(action.res_model, {})
+                        owners = [
+                            page for page, installed in installed_pages
+                            if installed and installed._name == "ir.actions.act_window"
+                            and installed.res_model in auxiliary.get("models", ())
+                        ]
+                        if owners:
+                            matches = owners + [{
+                                "page_key": xmlid, "action_xmlid": action.get_external_id().get(action.id),
+                                "action_id": action.id, "res_model": action.res_model,
+                            }]
+                    detail = "action_without_proven_formal_consumer"
+                elif record.model:
+                    model = record.model
+                    auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(model, {})
+                    possible_parents = {model}
+                    pending = [model]
+                    while pending:
+                        parents = parents_by_model.get(pending.pop(), set()) - possible_parents
+                        possible_parents.update(parents)
+                        pending.extend(parents)
+                    for page, action in installed_pages:
+                        if not action:
+                            declared_model = page.get("res_model")
+                            if (page.get("action_xmlid") or page.get("action_id")) and (
+                                not declared_model or declared_model in possible_parents
+                            ):
+                                reason = reason or "unresolved_formal_action"
+                            continue
+                        if action._name != "ir.actions.act_window":
+                            continue
+                        if action.res_model == model or action.res_model in auxiliary.get("models", ()):
+                            matches.append(page)
+                        elif action.res_model in possible_parents:
+                            key = (action.id, model)
+                            if key not in relation_cache:
+                                relation_cache[key] = self._widget_action_uses_relation_models(action, {model})
+                            if relation_cache[key]:
+                                matches.append(page)
+                    detail = "view_without_proven_formal_consumer"
+                    if matches and self.env[model]._transient:
+                        actions = self.env["ir.actions.act_window"].search([("res_model", "=", model)])
+                        if not actions:
+                            reason = reason or "unresolved_auxiliary_widget_action"
+                        for action in actions:
+                            matches.append({
+                                "page_key": action.get_external_id().get(action.id) or f"action:{action.id}",
+                                "action_xmlid": action.get_external_id().get(action.id),
+                                "action_id": action.id, "res_model": model,
+                            })
+                else:
+                    detail = "unresolved_view_model"
+
+            for page in matches:
+                key = page.get("menu_xmlid") or f"action:{page.get('action_id')}"
+                targets[key] = page
+            status = "mapped" if matches else detail
+            resolutions.append({"xmlid": xmlid, "model": expected_model, "status": status})
+            if status not in {"mapped", "no_formal_consumer"}:
+                reason = reason or status
+
         if reason:
-            targets = pages
-        self.assertTrue(targets, "native widget verification has no formal targets")
+            targets.update({page.get("menu_xmlid") or page["page_key"]: page for page in pages})
+        if reason:
+            self.assertTrue(targets, "native widget verification has no formal targets")
+        targets = list(targets.values())
         issues = service._source_target_issues(self.env, targets, validate_widgets=True)
         result = {
-            "mode": "expanded" if reason else "incremental",
+            "mode": "expanded" if reason else ("incremental" if targets else "no_formal_consumer"),
             "reason": reason or "installed_native_consumers",
+            "resolutions": resolutions,
             "entries": len(targets),
             "total": len(pages),
             "menus": [page.get("menu_xmlid") for page in targets],
@@ -394,7 +446,7 @@ class ConfigurationFactReconciliationMixin:
                             changed_records.append((path, identity, model))
                     continue
 
-                if not relative.startswith(("views/", "data/", "security/")):
+                if not relative.endswith(".xml"):
                     continue
                 tree = etree.parse(str(source))
                 declared_identities = []

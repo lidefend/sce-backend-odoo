@@ -1,10 +1,13 @@
 from pathlib import Path
+import ast
 import json
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
 
 try:
@@ -16,20 +19,114 @@ from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
-    def test_native_widget_scope_reuses_configuration_lane_and_expands_unmapped_input(self):
-        view = "addons/smart_construction_core/views/fixture.xml"
-        scope = {"paths": [view], "native_widget_impact": {
-            "records": [["fixture_view", "ir.ui.view"], ["fixture_action", "ir.actions.act_window"]],
-        }}
-        self.assertIs(impact.native_widget_impact(scope, [view]), scope)
-        self.assertIsNone(impact.native_widget_impact(None, ["docs/product/notes.md"]))
+    def test_native_widget_scope_follows_installed_record_types_and_manifest(self):
         self.assertIsNone(impact.product_fact_closure_scope(["docs/product/notes.md"]))
-        self.assertEqual(impact.native_widget_impact(None, [view]), {
-            "widget_only": True, "native_widget_impact": {"expand": "unmapped_native_configuration"},
-        })
-        extra = "addons/smart_core/views/shared.xml"
-        self.assertEqual(impact.native_widget_impact(scope, [view, extra])["native_widget_impact"],
-                         {"expand": "unmapped_native_configuration"})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = "addons/smart_construction_core"
+            manifest = root / module / "__manifest__.py"
+            files = {
+                "views/purchase.xml": ("fixture_purchase", "ir.actions.act_window", "purchase.order"),
+                "wizard/organization.xml": ("fixture_org_wizard", "ir.ui.view", "sc.organization.template.wizard"),
+                "native/inherited.xml": ("fixture_inherited", "ir.ui.view", "purchase.order"),
+            }
+            def write_manifest(names):
+                manifest.write_text(repr({"data": names}))
+
+            def write_xml(relative, label):
+                identity, model, value = files[relative]
+                path = root / module / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    f'<odoo><record id="{identity}" model="{model}">'
+                    f'<field name="name">{label}</field><field name="model">{value}</field>'
+                    '</record></odoo>'
+                )
+
+            first = list(files)[:2]
+            for path in files:
+                write_xml(path, "before")
+            write_manifest(first)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+
+            for changed, manifest_data, expected in (
+                ([first[0]], first, {"fixture_purchase"}),
+                ([first[1]], first, {"fixture_org_wizard"}),
+                (first, first, {"fixture_purchase", "fixture_org_wizard"}),
+                ([], list(files), {"fixture_inherited"}),
+                ([], list(reversed(first)), {"fixture_purchase", "fixture_org_wizard"}),
+                ([], first[:1], {"fixture_org_wizard"}),
+            ):
+                with self.subTest(changed=changed, manifest_data=manifest_data):
+                    for path in files:
+                        write_xml(path, "after" if path in changed else "before")
+                    write_manifest(manifest_data)
+                    paths = [f"{module}/{path}" for path in changed]
+                    if manifest_data != first:
+                        paths.append(f"{module}/__manifest__.py")
+                    scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+                    self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                    widget = scope["configuration_fact_scope"]["native_widget_impact"]
+                    self.assertEqual({row[0].split(".")[-1] for row in widget["records"]}, expected)
+                    self.assertEqual(bool(widget.get("expand")), manifest_data == first[:1])
+
+            (root / module / first[1]).write_text("<invalid")
+            paths = [f"{module}/{first[0]}", f"{module}/{first[1]}"]
+            write_manifest(first)
+            scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+            self.assertEqual(scope["configuration_fact_scope"]["native_widget_impact"]["expand"],
+                             "unmapped_native_configuration")
+
+    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+        # Run the installed selector with an in-memory recordset boundary; no new
+        # ORM selector is needed to exercise the scope decision.
+        path = impact.ROOT / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        mixin = next(node for node in tree.body if isinstance(node, ast.ClassDef)
+                     and node.name == "ConfigurationFactReconciliationMixin")
+        entry = next(node for node in mixin.body if isinstance(node, ast.FunctionDef)
+                     and node.name == "assert_incremental_native_widget_support")
+        scope = {"perf_counter": lambda: 0, "json": json, "CONFIGURATION_MODULE": impact.CONFIG_MODULE,
+                 "print": Mock()}
+        exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
+        purchase = "fixture.purchase"
+        home = "fixture.home"
+        unknown = "fixture.missing"
+        action = SimpleNamespace(_name="ir.actions.act_window")
+        menus = {
+            purchase: SimpleNamespace(_name="ir.ui.menu", action=action, exists=lambda: True),
+            home: SimpleNamespace(_name="ir.ui.menu", action=False, exists=lambda: True),
+        }
+        env = MagicMock()
+        env.ref.side_effect = lambda xmlid, **kwargs: menus.get(xmlid, False)
+        policy = MagicMock()
+        policy.__len__.return_value = 1
+        policy.to_runtime_dict.return_value = {}
+        env.__getitem__.return_value.search.return_value = policy
+        service = Mock()
+        service._widget_release_targets.return_value = [{"menu_xmlid": purchase}, {"menu_xmlid": home}]
+        service._source_target_issues.return_value = []
+        renderer = "odoo.addons.smart_core.delivery.edition_release_snapshot_service"
+        with patch.dict(sys.modules, {renderer: SimpleNamespace(EditionReleaseSnapshotService=lambda env: service)}):
+            for inputs, expected in (([purchase], ("incremental", 1)),
+                                     ([unknown], ("expanded", 2)),
+                                     ([purchase, unknown], ("expanded", 2)),
+                                     ([purchase, home], ("incremental", 1)),
+                                     ([home], ("no_formal_consumer", 0))):
+                with self.subTest(inputs=inputs):
+                    probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
+                                            assertTrue=self.assertTrue, assertFalse=self.assertFalse)
+                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs}})
+                    self.assertEqual((result["mode"], result["entries"]), expected)
 
     def test_new_or_changed_formal_entry_selects_its_menu_identity(self):
         from xml.sax.saxutils import quoteattr
