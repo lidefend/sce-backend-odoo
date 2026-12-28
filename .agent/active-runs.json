@@ -2,6 +2,7 @@
   "schema_version": 1,
   "branches": {
     "fix/scene-unpublished-menu-1435": ".agent/runs/SCENE-MENU-1435/run.json",
+    "fix/scene-bridge-predicate-guard": ".agent/runs/SCENE-PREDICATE-GUARD/run.json",
     "feature/fe-std-01c-analysis": ".agent/runs/FE-STD-01C-ANALYSIS/run.json",
     "fix/fe-std-01c-01b": ".agent/runs/FE-STD-01C-01B/run.json",
     "refactor/fe-std-01b": ".agent/runs/FE-STD-01B/run.json",
