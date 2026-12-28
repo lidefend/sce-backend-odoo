@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P4 复用验收表和公共分析页面，范围限四个映射与 Chromium 模拟聚合响应。无产品、契约、权限或租户变化。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "FE-STD-01C-ANALYSIS",
+  "branch": "feature/fe-std-01c-analysis",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01C-ANALYSIS.yaml",
+  "record": ".agent/goals/FE-STD-01C-ANALYSIS.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FE-STD-01C-ANALYSIS/run.json",
+    ".agent/goals/FE-STD-01C-ANALYSIS.yaml",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "make/frontend.mk",
+    "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "本地 Chromium 和合成聚合数据"
+  },
+  "baseline_sha": "a2b302bb2d2f4e05b3066c84f63c488fcfc0650e",
+  "checks": {
+    "mapping": {
+      "target": "verify.frontend.business_entry.evidence_scope.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv"
+      ]
+    },
+    "analysis": {
+      "target": "verify.frontend.professional_workflow.unit",
+      "kind": "offline",
+      "inputs": [
+        "make/frontend.mk",
+        "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "验证四项声明、透视与图表独立钻取、关闭、禁用和切换。",
+  "validation_trace": "P4 复用验收表和公共分析页面，范围限四个映射与 Chromium 模拟聚合响应。无产品、契约、权限或租户变化。"
+}
