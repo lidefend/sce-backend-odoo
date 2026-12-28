@@ -341,6 +341,16 @@ BATCH_BINDINGS = {
             "section": {"attrs": {"data-semantic-component": "ScenarioActivationPanel", ":data-state": "state"}},
             "scinlinestate": {"states": {"loading", "empty", "error"}, "minimum": 3},
         },
+        "frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue": {
+            "scdialog": {"attrs": {":busy": "busy", "@close": "close"}},
+            "scbutton": {"attribute_groups": [
+                {"@click": "sample", ":disabled": "busy || dirty || !fields.length"},
+                {"@click": "save", ":disabled": "busy || updating || !dirty || !preview"},
+                {"@click": "close", ":disabled": "busy"},
+            ]},
+            "iframe": {"attrs": {"sandbox": "", ":srcdoc": "preview", "referrerpolicy": "no-referrer"}},
+            "p": {"attrs": {"v-if": "error", "role": "alert"}},
+        },
         "frontend/apps/web/src/components/template/NativeNodeComponent.vue": {
             "div": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 1},
             "tdesignalert": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 2},

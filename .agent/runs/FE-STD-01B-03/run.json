@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P0 标准前端。列表工具栏与当前表单打印沿用自有网格、原生输入、表格滚动标记；消除对厂商内部选择器的依赖。打印配置弹窗只对账现有组件，不动业务、授权、契约或练习租户。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "FE-STD-01B-03",
+  "branch": "refactor/fe-std-01b-03",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01B-03.yaml",
+  "record": ".agent/goals/FE-STD-01B-03.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FE-STD-01B-03.yaml",
+    ".agent/runs/FE-STD-01B-03/run.json",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "仅已验证主线源码与受管离线前端测试"
+  },
+  "baseline_sha": "b428d7ac0359d12eca7981be84855202b5185077",
+  "checks": {
+    "browser": {
+      "target": "verify.frontend.professional_workflow.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+      ]
+    },
+    "detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "隔离 Chromium 验证列表与当前表单打印并提交 Draft。",
+  "validation_trace": "P0 标准前端。列表工具栏与当前表单打印沿用自有网格、原生输入、表格滚动标记；消除对厂商内部选择器的依赖。打印配置弹窗只对账现有组件，不动业务、授权、契约或练习租户。"
+}
