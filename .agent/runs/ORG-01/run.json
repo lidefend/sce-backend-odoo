@@ -18,7 +18,8 @@
     "addons/smart_construction_core/tests/__init__.py",
     "addons/smart_construction_core/tests/test_organization_template.py",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
-    "docs/engineering_convergence/complexity_budget_report.md"
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "scripts/verify/test_coverage_registry.yaml"
   ],
   "environment": {
     "kind": "runtime",

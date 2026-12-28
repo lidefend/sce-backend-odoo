@@ -590,7 +590,8 @@
         "addons/smart_construction_core/tests/test_organization_template.py"
       ],
       "owner": "construction-product",
-      "evidence": []
+      "evidence": [],
+      "disposition": "class-selected"
     },
     {
       "group": "p0_state",

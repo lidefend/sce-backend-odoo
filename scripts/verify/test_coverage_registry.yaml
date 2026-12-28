@@ -1070,6 +1070,16 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: org_template
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:local.test.test MODULE=smart_construction_core TEST_TAGS=org_template'
+  reason: Explicit isolated selection for organization template adoption, effective native views,
+    existing record preservation, and competing transactions. The ordinary product gate retains its
+    single product-fact method.
+  review_by: '2027-03-31'
 - group: partner_blacklist
   kind: odoo_tag
   status: unwired
