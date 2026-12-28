@@ -290,7 +290,6 @@
             <field name="name">SC 能力 - 分包中心经办</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
-                ref('smart_construction_core.group_sc_cap_subcontract_variation_user'),
                 ref('smart_construction_core.group_sc_cap_subcontract_read')
             ])]"/>
         </record>
@@ -298,7 +297,6 @@
             <field name="name">SC 能力 - 分包中心审批</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
-                ref('smart_construction_core.group_sc_cap_subcontract_variation_manager'),
                 ref('smart_construction_core.group_sc_cap_subcontract_user')
             ])]"/>
         </record>

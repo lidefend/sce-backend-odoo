@@ -361,6 +361,32 @@ class TestVariationChangeChain(TransactionCase):
         with self.assertRaises(UserError), self.env.cr.savepoint():
             site.with_user(manager).unlink()
 
+    def test_general_subcontract_duties_do_not_grant_signature_access(self):
+        prefix = "smart_construction_core.group_sc_cap_"
+        model = self.env["sc.site.variation"]
+        project = self.env["project.project"].create({
+            "name": "Subcontract duty separation", "company_id": self.env.company.id,
+            "operation_strategy": "direct",
+        })
+        draft = model.create({
+            "project_id": project.id, "subject": "Subcontract signature draft",
+            "variation_scope": "subcontract",
+        })
+        for capability in ("subcontract_user", "subcontract_manager"):
+            user = self._user("general_" + capability, prefix + capability)
+            self.assertFalse(model.with_user(user).env.su)
+            for operation in ("read", "create", "write", "unlink"):
+                with self.subTest(capability=capability, operation=operation):
+                    self.assertFalse(model.with_user(user).check_access_rights(operation, raise_exception=False))
+            with self.assertRaises(AccessError), self.env.cr.savepoint():
+                draft.with_user(user).unlink()
+            self.assertTrue(draft.exists())
+
+        default_full = self._user("signature_full_default", "smart_construction_core.group_sc_business_full")
+        self.assertTrue(default_full.has_group(prefix + "subcontract_variation_manager"))
+        draft.with_user(default_full).unlink()
+        self.assertFalse(draft.exists())
+
     def test_signature_assigned_read_only_reviewer(self):
         prefix = "smart_construction_core.group_sc_cap_"
         operator = self._user(
