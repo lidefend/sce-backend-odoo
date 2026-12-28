@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/AUTH-NAV-01D-02/run.json",
+    ".agent/goals/AUTH-NAV-01D-02.yaml",
+    ".agent/goals/AUTH-NAV-01E.yaml",
+    ".agent/runs/AUTH-NAV-01E/run.json",
+    ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "docs/product/auth-nav-01e-entry-admission-audit.md",
+    ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "任务阶段为只读审计，附既有受管隔离库 sc_org01_clean 的普通账号对照及事务回滚证据。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration; make verify.product.fact_closure.orm; isolated ordinary-account navigation and browser",
+      "reason": "验证正式导航、有效原生配置、契约及合成业务提交。唯一 ORM selector 保持不变。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "独立 Draft PR 的精确 HEAD 对账四项必需检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation_baseline": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/core_extension.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "修正最终父菜单并实施同一角色职责和范围下的精确入口投影，按影响选择本地和远端检查。",
+  "id": "AUTH-NAV-01E",
+  "branch": "feature/auth-nav-01e-publication",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01E.yaml",
+  "record": ".agent/goals/AUTH-NAV-01E.yaml",
+  "execution_evidence": {
+    "phase": "ordinary_user_audit_and_design",
+    "baseline_evidence": ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "unit_tests_passed": 235,
+    "boundary": "既有公开场景、同角色业务与数据范围、Odoo ACL 共同约束精确入口。运行身份负责首页及排序。当前批只读审计，无产品源码修改。",
+    "finding": "工程签证最终父菜单缺少本类查看组。分包签证通过原生检查后仍未交付正式路由。按现有机制临时补齐原生菜单和精确入口后，双签证职责普通账号原生按钮提交 2/2，事务回滚。",
+    "ordinary_navigation_evidence": ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
+    "historical_pair_evidence": ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    "design": "docs/product/auth-nav-01e-entry-admission-audit.md",
+    "baseline_workflow_guard": {
+      "status": "failed_on_baseline_and_candidate",
+      "target": "verify.native_view.workflow_action_coverage",
+      "reason": "四个日常合同方法的离线夹具使用普通 Python list，缺少现有权限方法 _check_daily_management 等。精确主线树复现。",
+      "correction": "按真实权限检查和受保护状态转换更新原有离线夹具，补充权限拒绝测试。产品日常合同源码保持一致。"
+    },
+    "first_draft": {
+      "pr": 1431,
+      "head": "8d81510a653b0ae0cbf11ba622763abb131865ac",
+      "public_guard": "旧审计提交中的 GitHub Actions 产物编号触发全历史手机号模式。替代分支保留证据和工作流链接。"
+    }
+  },
+  "layer_boundary": {
+    "layer": "P1",
+    "module": "smart_construction_core",
+    "target": "role surface projection and final native variation parent menu",
+    "reason": "施工产品标准入口来自既有场景及 Odoo 安装动作组，交付继续使用已有 P0 投影槽。",
+    "exclusions": [
+      "P0 权限、契约、导航引擎",
+      "自定义前端",
+      "237 对入口批量开放",
+      "练习租户及部署"
+    ],
+    "cache_identity": "契约受管指纹涵盖 P1 投影输入，同步刷新既有缓存版本和校验钉。"
+  }
+}

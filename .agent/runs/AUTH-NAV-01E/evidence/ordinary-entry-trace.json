@@ -1,0 +1,2586 @@
+{
+  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "environment": {
+    "kind": "managed_isolated",
+    "database": "sc_org01_clean",
+    "practice_tenant": false
+  },
+  "ordinary_navigation": {
+    "log_sha256": "8f15b05a78cb6aaa869bebb330c9762c4e5c537ab4d57b8251a3cd96ee2ec201",
+    "events": {
+      "NAV01E_TRACE": [
+        {
+          "case": "general_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user"
+          ]
+        },
+        {
+          "case": "subcontract_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "dual",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "operate_plus_read",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_read"
+          ]
+        },
+        {
+          "case": "subcontract_approval",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_manager"
+          ]
+        },
+        {
+          "case": "purchase",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "purchase_user",
+          "selected": [
+            "smart_construction_core.group_sc_cap_purchase_user"
+          ]
+        },
+        {
+          "case": "legacy_contract",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_contract_user"
+          ]
+        },
+        {
+          "case": "daily_contract",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_general_contract_user"
+          ]
+        },
+        {
+          "case": "contract_change",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_contract_change_user"
+          ]
+        },
+        {
+          "case": "settlement",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_settlement_user"
+          ]
+        }
+      ],
+      "NAV01E_DONE": [
+        {
+          "cases": 10
+        }
+      ],
+      "NAV01E_ROLLBACK": [
+        {
+          "database": "sc_org01_clean",
+          "performed": true
+        }
+      ]
+    }
+  },
+  "rollback_native_menu_and_entry_probe": {
+    "log_sha256": "31fd12f4e1132db29a7abda2f55903858bda5ccf2699ad303a01b269faaa2839",
+    "events": {
+      "NAV01E_FRESH_DECLARATION_REPLAY": [
+        {
+          "replay": "two primary folder records and the subcontract folder",
+          "scope": "rollback fixture"
+        }
+      ],
+      "NAV01E_TRACE": [
+        {
+          "case": "general_only_fresh_declarations",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user"
+          ]
+        },
+        {
+          "case": "general_only_parent_grant_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user"
+          ]
+        },
+        {
+          "case": "general_only_existing_projection_probe",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user"
+          ]
+        },
+        {
+          "case": "subcontract_only_fresh_declarations",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "subcontract_only_parent_grant_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "subcontract_only_existing_projection_probe",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "dual_fresh_declarations",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "dual_parent_grant_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "dual_existing_projection_probe",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_user"
+          ]
+        },
+        {
+          "case": "operate_plus_read_fresh_declarations",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_MENU_NOT_VISIBLE"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_read"
+          ]
+        },
+        {
+          "case": "operate_plus_read_parent_grant_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_read"
+          ]
+        },
+        {
+          "case": "operate_plus_read_existing_projection_probe",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": true,
+              "final_primary": true,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": true,
+                "reason_code": ""
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_site_variation_user",
+            "smart_construction_core.group_sc_cap_subcontract_variation_read"
+          ]
+        },
+        {
+          "case": "subcontract_approval_fresh_declarations",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_manager"
+          ]
+        },
+        {
+          "case": "subcontract_approval_parent_grant_only",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_manager"
+          ]
+        },
+        {
+          "case": "subcontract_approval_existing_projection_probe",
+          "entries": {
+            "contract_change": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_contract_change",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.change",
+              "scope_membership": true
+            },
+            "daily_contract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_daily_contract",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.registration",
+              "scope_membership": true
+            },
+            "daily_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_general_contract_settlement_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "expense_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_expense_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "general": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_site_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "project.delivery_record",
+              "scope_membership": true
+            },
+            "income_settlement": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_p1_income_settlement",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "contract.settlement",
+              "scope_membership": true
+            },
+            "purchase": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_purchase_order",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "supply.procurement",
+              "scope_membership": true
+            },
+            "subcontract": {
+              "explicit_primary": false,
+              "final_primary": false,
+              "menu": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+              "native": {
+                "allowed": false,
+                "reason_code": "NATIVE_ACTION_GROUP_DENIED"
+              },
+              "scenario": "resource.subcontract",
+              "scope_membership": true
+            }
+          },
+          "identity": "restricted",
+          "selected": [
+            "smart_construction_core.group_sc_cap_subcontract_manager"
+          ]
+        }
+      ],
+      "NAV01E_DONE": [
+        {
+          "cases": 5
+        }
+      ],
+      "NAV01E_ROLLBACK": [
+        {
+          "database": "sc_org01_clean",
+          "performed": true
+        }
+      ]
+    }
+  },
+  "rollback_execution_probe": {
+    "log_sha256": "7edcf01ea6338ab42e6fc838e43703fdb1c7327851444f2693ee18812cc41c7e",
+    "events": {
+      "R1_02_BASELINE": [
+        {
+          "category": "general",
+          "execution": {
+            "code": 403,
+            "error": "用户无权访问菜单 签证变更",
+            "ok": false,
+            "reason": "PERMISSION_DENIED"
+          }
+        },
+        {
+          "category": "subcontract",
+          "execution": {
+            "code": 403,
+            "error": "用户无权访问菜单 分包签证费用",
+            "ok": false,
+            "reason": "PERMISSION_DENIED"
+          }
+        }
+      ],
+      "R1_02_PUBLICATION": [
+        {
+          "category": "general",
+          "decision": "True"
+        },
+        {
+          "category": "subcontract",
+          "decision": "True"
+        }
+      ],
+      "R1_02_EXECUTE": [
+        {
+          "category": "general",
+          "effective_actor": 279,
+          "execution": {
+            "code": null,
+            "error": null,
+            "ok": true,
+            "reason": null
+          },
+          "expected_actor": 279,
+          "method_only_matches": 2,
+          "scope": "general",
+          "source_identity_matches": 1,
+          "state": "confirmed",
+          "visible_matches": 1
+        },
+        {
+          "category": "subcontract",
+          "effective_actor": 279,
+          "execution": {
+            "code": null,
+            "error": null,
+            "ok": true,
+            "reason": null
+          },
+          "expected_actor": 279,
+          "method_only_matches": 2,
+          "scope": "subcontract",
+          "source_identity_matches": 1,
+          "state": "confirmed",
+          "visible_matches": 1
+        }
+      ],
+      "R1_02_AFTER": [
+        {
+          "category": "general",
+          "review_count": 0,
+          "state": "confirmed",
+          "status": "PASS",
+          "visible_submit_count": 0
+        },
+        {
+          "category": "subcontract",
+          "review_count": 0,
+          "state": "confirmed",
+          "status": "PASS",
+          "visible_submit_count": 0
+        }
+      ],
+      "R1_02_CLEANUP": [
+        {
+          "fixture_persisted": false,
+          "rollback": true
+        }
+      ]
+    }
+  },
+  "historical_candidates": {
+    "previous_matrix_sha256": "b27991f956c7d8a790b27003f8709cd1ec3e3d74ba48f05ffeca0dd7fdbb3472",
+    "current_metadata_log_sha256": "e0ec0e8602d2fbc2237411447db14a75321bed1efb490b2dbe893ba4bb1d92e5",
+    "counts": {
+      "action_does_not_identify_duty": 6,
+      "current_action_groups_do_not_match": 11,
+      "direct_action_group_candidate": 165,
+      "only_other_group_match": 47,
+      "same_business_family_candidate": 8
+    },
+    "counts_as_authorization": false
+  }
+}
