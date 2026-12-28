@@ -94,7 +94,16 @@ const { render, renderLegacy, renderRibbon, renderCanonicalRibbon, renderCanonic
 let checks=0;
 for(const purpose of ['advisory','warning','error','explanation']) {
  const html=await render(purpose);assert.equal((html.match(/Read this/g)||[]).length,1);checks++;
- if (purpose !== 'explanation') assert.ok(html.includes('t-alert'), html);
+ if (purpose === 'explanation') {
+   assert.ok(html.includes('<p>Read this</p>'));
+   assert.ok(!html.includes('t-alert'));
+ } else {
+   const state = purpose === 'advisory' ? 'info' : purpose;
+   assert.ok(html.includes('sc-inline-state'), html);
+   assert.ok(html.includes('data-state="' + state + '"'), html);
+   assert.ok(html.includes('t-alert--' + state), html);
+   assert.ok(html.includes('aria-live="' + (purpose === 'error' ? 'assertive' : 'polite') + '"'), html);
+ }
  if(purpose==='error') assert.ok(html.includes('role="alert"'));
  else if(purpose!=='explanation') assert.ok(html.includes('role="status"'));
  else assert.ok(!html.includes('role="alert"'));checks++;
@@ -137,8 +146,12 @@ checks += 3;
 const insightHtml = await renderInsight();
 assert.ok(insightHtml.includes('项目已创建，可以继续推进。'));
 assert.ok(insightHtml.includes('建议先补全项目地点。'));
-assert.ok(insightHtml.includes('t-alert'));
-checks += 3;
+assert.ok(insightHtml.includes('否则后续办理会受阻。'));
+assert.ok(insightHtml.includes('sc-inline-state'));
+assert.ok(insightHtml.includes('t-alert--warning'), insightHtml);
+assert.ok(insightHtml.includes('role="status"'));
+assert.ok(insightHtml.includes('aria-live="polite"'));
+checks += 7;
 for (const nativeWidget of ['sc_stage_requirements', 'sc_next_actions']) {
   const html = await renderActionList(nativeWidget);
   assert.ok(html.includes('项目地点'));

@@ -14,8 +14,51 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "08947aea52953dbd0ad4e8c1d3cd5fc5ccdd7ac534ace73e8231d0f38801ec01",
-  "internalVendorSelectorGaps": [],
+  "inputDigest": "ce65825c9bd4dba723840ce182b65e939c80c6dd4e1dfe7eaf29884d95d380c9",
+  "internalVendorSelectorGaps": [
+    {
+      "file": "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+      "line": 145,
+      "selector": ".product-list-header__tools :deep(.t-space-item)",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2594,
+      "selector": "#app [data-printable-form] :is(.t-input, .t-select__wrap)",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2600,
+      "selector": "#app [data-printable-form] :is(.t-input__suffix-icon, .t-input[data-print-value] > input)",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2601,
+      "selector": "#app [data-printable-form] .t-input[data-print-value]",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2607,
+      "selector": "#app [data-printable-form] .t-input[data-print-value]::before",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2608,
+      "selector": "#app [data-printable-form] :is(.t-table__content, .t-input, .t-input__wrap, .t-select__wrap, .o2m-cell-editor)",
+      "status": "legacy_override_gap"
+    },
+    {
+      "file": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "line": 2632,
+      "selector": "#app [data-printable-form] table .t-input[data-print-value]",
+      "status": "legacy_override_gap"
+    }
+  ],
   "productAppearanceVariants": [
     {
       "appearance": "account-context",
@@ -717,8 +760,8 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 239,
-    "internalVendorSelectorGapCount": 0,
+    "formalStyleSourceCount": 241,
+    "internalVendorSelectorGapCount": 7,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,
     "productAppearanceVariantCount": 44,

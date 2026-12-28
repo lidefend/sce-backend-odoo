@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "refactor/fe-std-01b": ".agent/runs/FE-STD-01B/run.json",
     "feature/fe-std-01a": ".agent/runs/FE-STD-01/run.json",
     "feature/auth-nav-01d-variation-scope": ".agent/runs/AUTH-NAV-01D/run.json",
     "fix/settlement-01-draft-contract": ".agent/runs/SETTLEMENT-01/run.json",

@@ -230,7 +230,7 @@
     },
     {
       "category": "other",
-      "digest": "975c6bd33a634bfe2d44dfede2c7b3c413a36c55cc52ed28205b44d3fd136191",
+      "digest": "f4edae4f703e9168fe445899a1695bd987ab704badea331da28d61514285e3bf",
       "nativeStyleSelectors": [],
       "path": "components/action/ActionSurfaceRendererHost.vue",
       "referenceNativeStyleSelectors": [],
@@ -287,7 +287,7 @@
     },
     {
       "category": "other",
-      "digest": "25531b4be96f336c90391a89fcf31975550bf7f5ee9c96e8e9c2439d2d741333",
+      "digest": "0c5110af3d89c4ddd5158dfa145b9360fa2598cae452ca5727a6431158b8f0e0",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchicalWorksheet.vue",
       "referenceNativeStyleSelectors": [
@@ -326,7 +326,7 @@
     },
     {
       "category": "other",
-      "digest": "cdb6779ee30e1277517b501cd74e3822916732eb9bf412ad88558bec84c3ad1c",
+      "digest": "bec1745174289f02f31d20434ef9297639c3c1963f1184e63c2c759034b75c12",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchyPlanner.vue",
       "referenceNativeStyleSelectors": [],
@@ -427,7 +427,7 @@
     },
     {
       "category": "other",
-      "digest": "86bd6251802b68b744d6774d0bae7f96e8c94819346cde8fa855d8162cb753c8",
+      "digest": "877420c902e1397fb29ca6b2ff61475b7ce7e5704786949659d56d4890eb20d3",
       "nativeStyleSelectors": [],
       "path": "components/business/MyWorkApprovalWorkspace.vue",
       "referenceNativeStyleSelectors": [
@@ -813,7 +813,7 @@
     },
     {
       "category": "states",
-      "digest": "922652d0122339c081db8a002266c5e6499a7966a836bc1476b92b8fce3d41aa",
+      "digest": "2b39effe28973e64e8f7fcfdec024f28ce0e30e266be612a5adec80cbc554df2",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScInlineState.vue",
       "referenceNativeStyleSelectors": [],
@@ -823,7 +823,7 @@
     },
     {
       "category": "other",
-      "digest": "4439f6b9bc068e0541de4d99d36584589e9bebb5e54c1a450a8093bb1ce54aa2",
+      "digest": "feefc8477868f5c9805d206b5c43cba246d2d07ffdccbdbef0657e0fa1fa2428",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScInput.vue",
       "referenceNativeStyleSelectors": [],
@@ -1654,7 +1654,7 @@
     },
     {
       "category": "collection",
-      "digest": "946cdaf2622de803a85f884e89568be0cee2c1f61a615cc8ba85bec649d5596d",
+      "digest": "22208486ab35655c5874db02f51717a71222f3d71f1d66dce25b84994af70bef",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
@@ -2000,7 +2000,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "f0f613f838620b3bfbc13505ee6cb959cb11afde691c07bfad00b48a90913678",
+      "digest": "38136ce22453d39c64d24354369e1d21d620b8a7d49b0beb4aa86eed0aa45742",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalBaseFieldControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -2139,7 +2139,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "5d109a372e8cc9cdb8ade1d6d67b3344d7072ff1470b79265b15ffb62124a2ea",
+      "digest": "17a9e0b2f398d53cbbff13b45a17c12ebc4ac382f32947f15b1ef870a57eff10",
       "nativeStyleSelectors": [],
       "path": "components/template/FormSection.vue",
       "referenceNativeStyleSelectors": [
@@ -2219,7 +2219,7 @@
     },
     {
       "category": "other",
-      "digest": "45652ce665fcf95e2546218ac62b5bd57caa697f330a2097d2df0de24df4e69d",
+      "digest": "3811c48677b94e4446e6c8e2b2e9e3160d4f55c9fdf196003aa0ef068a1e218a",
       "nativeStyleSelectors": [],
       "path": "components/template/NativeNodeComponent.vue",
       "referenceNativeStyleSelectors": [],
@@ -2228,7 +2228,8 @@
       "scComponents": [
         "ScButton",
         "ScCard",
-        "ScEmptyState"
+        "ScEmptyState",
+        "ScInlineState"
       ]
     },
     {
@@ -2424,8 +2425,11 @@
     },
     {
       "category": "form-fields",
-      "digest": "6b0130c1db6a5588cbe7617380eb5d8e59ec1be1778243b9a315d0c20d420341",
-      "nativeStyleSelectors": [],
+      "digest": "20202d6bdb2baf0114f3ca1a8b929a4180c5a9e1e9de333bcef772d7bb3571bf",
+      "nativeStyleSelectors": [
+        "#app [data-printable-form] textarea",
+        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"]), [role=\"tab\"][aria-selected=\"false\"])"
+      ],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": true,
@@ -2678,6 +2682,23 @@
       ]
     },
     {
+      "category": "overlay",
+      "digest": "9923fe90dba7f808e8f0c65531e691f3245cbfa4625296906428720824b4b2dc",
+      "nativeStyleSelectors": [],
+      "path": "pages/contractForm/DocumentLayoutDialog.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScDialog",
+        "ScFileField",
+        "ScInput",
+        "ScNativeSelect",
+        "ScTextarea"
+      ]
+    },
+    {
       "category": "form-fields",
       "digest": "f0a38217f75e1752b1af2475c16dec5b279160a039bd685cd422584fafcc2893",
       "nativeStyleSelectors": [],
@@ -2926,7 +2947,7 @@
     },
     {
       "category": "collection",
-      "digest": "0117340ec5c519194d5fca538144b3fbedc55f2ad6b5eb72da69ab984484a510",
+      "digest": "33b757b09893accd52dcd05f3ea9ad15fd90eb12e36e483c6d5d24374858902e",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3517,7 +3538,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "bf5d6a3c978b800c34b08c4b11a1565cd0cc4d985c4bb50e76c7be43360f8aec",
+  "currentInputDigest": "781e978dac8fa0366237fbafcab318cdbdc4046628b1b98ed7009c3f9364601a",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3715,7 +3736,7 @@
   "scAdapterWithNativeSelectorCandidates": [
     {
       "category": "collection",
-      "digest": "946cdaf2622de803a85f884e89568be0cee2c1f61a615cc8ba85bec649d5596d",
+      "digest": "22208486ab35655c5874db02f51717a71222f3d71f1d66dce25b84994af70bef",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
@@ -3726,6 +3747,21 @@
         "ScButton",
         "ScIcon",
         "ScInput"
+      ]
+    },
+    {
+      "category": "form-fields",
+      "digest": "20202d6bdb2baf0114f3ca1a8b929a4180c5a9e1e9de333bcef772d7bb3571bf",
+      "nativeStyleSelectors": [
+        "#app [data-printable-form] textarea",
+        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"]), [role=\"tab\"][aria-selected=\"false\"])"
+      ],
+      "path": "pages/ContractFormPage.vue",
+      "scComponents": [
+        "ScButton",
+        "ScCard",
+        "ScDialog",
+        "ScInlineState"
       ]
     },
     {
@@ -3767,13 +3803,13 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 243,
+    "changedSourceCount": 244,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 254,
+    "currentSourceCount": 255,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,
-    "scAdapterWithNativeSelectorCandidateCount": 3,
+    "scAdapterWithNativeSelectorCandidateCount": 4,
     "unassessedAdapterCount": 0
   }
 }
