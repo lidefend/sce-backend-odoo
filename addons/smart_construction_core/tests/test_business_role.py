@@ -2585,6 +2585,20 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertIn('其中 1 人的数据范围发生变化', change.result_text)
             self.assertEqual(caller.search(domain).ids, contracts[:1].ids if strategy == 'all' else [])
 
+    def test_assignment_selection_search_matches_person_within_target_role(self):
+        role = self._role()
+        other_role = self.Roles.create({'name': 'Other role', 'code': 'other_role', 'company_id': self.company.id})
+        chosen = self._subject('role_recipient_target')
+        unselected = self._subject('different_role_recipient')
+        target = self._assignment(role, chosen)
+        self._assignment(role, unselected)
+        self._assignment(other_role, chosen)
+        Assignments = self.Roles.env['sc.user.role.assignment']
+        term = chosen.name
+        search = ApiDataHandler(Assignments.env)._build_search_term_domain(Assignments, term, ['id'])
+        self.assertEqual(Assignments.search([('role_id', '=', role.id)] + search).ids, target.ids)
+        self.assertEqual(target.with_env(Assignments.env).display_name, term)
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
         self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(
