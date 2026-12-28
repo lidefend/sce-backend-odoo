@@ -748,6 +748,32 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             parent, 0, "target_id", "{}", "['|',('project_id','=',project_id),('company_id','=',company_id)]",
         ), ("requires_saved_parent", None))
 
+    def test_relation_query_keeps_native_domain_without_client_domain(self):
+        from xml.etree import ElementTree
+
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        fields = {"company_id": types.SimpleNamespace(type="many2one", comodel_name="res.company")}
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.env.context = {}
+        parent.env.uid = 7
+        parent.read.return_value = [{"company_id": [8, "Assigned company"]}]
+        for record_id, domain, expected in (
+            (0, "[('state', '=', 'enabled')]", [["state", "=", "enabled"]]),
+            (0, "[('id', '!=', uid), ('active', '=', True)]", [["id", "!=", 7], ["active", "=", True]]),
+            (12, "[('company_id', '=', company_id)]", [["company_id", "=", 8]]),
+        ):
+            with self.subTest(record_id=record_id, domain=domain):
+                parent.__bool__.return_value = bool(record_id)
+                parent.id = record_id
+                source = {"record_id": record_id, "field": "target_id"}
+                occurrence = ElementTree.Element("field", {"domain": domain})
+                with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
+                    self.assertEqual(native.resolve_candidate_query(
+                        {}, source, "x.target", {}, {}, Mock(), [],
+                    ), ({}, expected))
+        parent.read.assert_called_once_with(["company_id"])
+
     def test_virtual_draft_defaults_resolve_native_many2one_domains_without_saving(self):
         from odoo.addons.smart_core.core import native_relation_context as native
 
@@ -2406,12 +2432,15 @@ class TestNativeRelationSearch(unittest.TestCase):
         entry = info["relation_entry"]
         spec = entry["search_dialog"]["execution"]
         self.assertTrue(spec["filters"][0]["available"])
-        native = ElementTree.Element("field", {"context": raw, "domain": "[]"})
+        native = ElementTree.Element("field", {"context": raw, "domain": "[('state', '=', 'enabled')]"})
         params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
         handler = self.module.ApiDataHandler()
-        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)):
-            returned, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+        from odoo.addons.smart_core.core import native_relation_context
+        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)), \
+                patch.object(native_relation_context, "candidate_source", return_value=(parent, native)):
+            returned, domain, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
             self.assertEqual(returned.env.context["search_mode"], "customer")
+            self.assertEqual(domain[1][0], [["state", "=", "enabled"]])
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", params, {}, {})
