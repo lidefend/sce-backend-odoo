@@ -32,7 +32,7 @@
         <field name="parent_id" ref="smart_construction_core.menu_sc_root" />
         <field name="sequence">40</field>
         <field name="action" eval="False" />
-        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_material_read'),             ref('smart_construction_core.group_sc_cap_material_user'),             ref('smart_construction_core.group_sc_cap_material_manager'), ref('smart_construction_core.group_sc_cap_purchase_user'), ref('smart_construction_core.group_sc_cap_purchase_manager')         ])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_material_read'),             ref('smart_construction_core.group_sc_cap_material_user'),             ref('smart_construction_core.group_sc_cap_material_manager')         ])]" />
     </record>
     <menuitem id="menu_sc_construction_management_center" name="施工管理" parent="smart_construction_core.menu_sc_root" sequence="50" />
     <record id="menu_sc_cost_center" model="ir.ui.menu">
