@@ -101,6 +101,8 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('pages/contractForm/ContractFormActionBlocks.vue', ':disabled="busy || !action.enabled"', ':disabled="false"'),
             ('pages/ContractPageRoute.vue', ':on-retry="reload"', ':on-retry="noop"'),
             ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
+            ('components/template/NativeNodeComponent.vue', ':state="presentation.insight.tone"', 'state="info"'),
+            ('components/template/NativeNodeComponent.vue', "'warning'", "'info'"),
             ('pages/contractForm/DocumentLayoutDialog.vue', 'sandbox=""', 'sandbox="allow-scripts"'),
             ('pages/contractForm/DocumentLayoutDialog.vue', '@click="sample"', '@click="save"'),
             ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),

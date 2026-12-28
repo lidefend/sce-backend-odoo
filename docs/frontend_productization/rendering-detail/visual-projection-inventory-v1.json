@@ -813,7 +813,7 @@
     },
     {
       "category": "states",
-      "digest": "922652d0122339c081db8a002266c5e6499a7966a836bc1476b92b8fce3d41aa",
+      "digest": "2b39effe28973e64e8f7fcfdec024f28ce0e30e266be612a5adec80cbc554df2",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScInlineState.vue",
       "referenceNativeStyleSelectors": [],
@@ -2218,7 +2218,7 @@
     },
     {
       "category": "other",
-      "digest": "45652ce665fcf95e2546218ac62b5bd57caa697f330a2097d2df0de24df4e69d",
+      "digest": "3811c48677b94e4446e6c8e2b2e9e3160d4f55c9fdf196003aa0ef068a1e218a",
       "nativeStyleSelectors": [],
       "path": "components/template/NativeNodeComponent.vue",
       "referenceNativeStyleSelectors": [],
@@ -2227,7 +2227,8 @@
       "scComponents": [
         "ScButton",
         "ScCard",
-        "ScEmptyState"
+        "ScEmptyState",
+        "ScInlineState"
       ]
     },
     {
@@ -3538,7 +3539,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "0babeeb4ca18662a6b95ac67a0eb1e4e5cad3951769d69facf3784cf2a2f7ea7",
+  "currentInputDigest": "ddc00dce346706edc4565d86d88157eab512ae941650377710d713f3e19ba8d6",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

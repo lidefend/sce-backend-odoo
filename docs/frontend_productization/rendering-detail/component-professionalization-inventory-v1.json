@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "9394b521090a13e195055871b07014999018912079ca0e55b8de48559503ad0f",
-  "generatorDigest": "a145ae1f518b4aab77045024ec797114017fb302eb43dba94de703642a693079",
+  "sourceIdentity": "d5ff0b533605802bd1f85f2721394ec63c85e8ba86f96394ce8572bcd976bc52",
+  "generatorDigest": "093085fbac4a7095ea93ecf8c7dcec8adfae0fdadf85650e63d1a51570c2eda4",
   "ownershipDigest": "4d3952a017b79c56d850e405ed73c71b433aad729a9d35a0e5a75af26c363ade",
-  "inputDigest": "74369b17e8cb8b0b8805bb9a7a7878c7cf14190562b9a909b7d40f10468a6159",
+  "inputDigest": "590462d547f0ac1fcb16bc6ce55e1c745c596ead20a4c9b7b51303dfdab2162d",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -1807,6 +1807,7 @@
       ],
       "rawControls": {},
       "governedStatePrimitives": [
+        "ScInlineState",
         "ScEmptyState"
       ],
       "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
