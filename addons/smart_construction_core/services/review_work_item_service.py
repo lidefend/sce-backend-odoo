@@ -35,7 +35,8 @@ def authorize_review_origin(env, origin, *, model, record_id, method_name=None):
     company = record.company_id if "company_id" in record._fields else record.project_id.company_id if "project_id" in record._fields else env.company
     if not (company == env.company and record_in_business_scope(env[model], record_id, {}, env.context)[0]):
         return False
-    if getattr(record, "_sc_tier_review_record_access_mode", "write") == "read":
+    # Role changes enforce assigned-review authority in the native decision methods.
+    if model == "sc.business.role.change" or getattr(record, "_sc_tier_review_record_access_mode", "write") == "read":
         return {"allowed": True, "record_access_mode": "read"}
     return True
 
@@ -115,10 +116,7 @@ class CurrentWorkItemService:
                 else:
                     target = {
                         "model": review.model, "record_id": record.id, "work_item_origin": origin,
-                        "route": "/r/%s/%s?%s" % (
-                            review.model, record.id,
-                            urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]}),
-                        ),
+                        "route": "",
                     }
                 todo["items"].append({
                     "key": "%s:%s" % identity, "section": "todo", "business_type": business_type,

@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: APPROVAL-01
+  status: active
+  title: Open assigned approval details in My Work
+  formal_product_layer: P1 business review delivery
+  objective: Reuse the assigned tier review origin and canonical readonly model form for the current reviewer.
+  exclusions:
+    - Changes to approval policy or direct activation
+    - Changes to model ACLs or record rules
+    - Practice deployment

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "83bc9b669968d3f5d2caa3d3d28f52c970b78eea",
+  "baseline_sha": "cfa201bc343a314dac1f4bec5ba0e24aab59530f",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/AUTH-NAV-01C.yaml",
