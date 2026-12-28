@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "dea353410d10fb6482ecdbd9618dbf90405ffdca",
+  "baseline_sha": "dbcfc6f4e8d1381321dd20adc894a2da571969e8",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/AUTH-NAV-01.yaml",
@@ -66,10 +66,8 @@
       ]
     }
   },
-  "blockers": [
-    "独立评审组和 ACL 差分前不拆分。兼任 4 对额外入口仍阻断收口。"
-  ],
-  "next_exact_step": "审计独立复审，产品修复由 AUTH-NAV-01B 单独实施。",
+  "blockers": [],
+  "next_exact_step": "差分审计已通过。01B 已独立合并，后续 01C～01E 分批办理。",
   "id": "AUTH-NAV-01",
   "branch": "feature/auth-nav-01-role-entry-coverage",
   "status": "active",
