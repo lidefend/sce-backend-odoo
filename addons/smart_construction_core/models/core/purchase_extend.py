@@ -82,6 +82,19 @@ class PurchaseOrder(models.Model):
         to_confirm._create_enabled_cost_ledger_entries()
         return res
 
+    def action_sc_preview_receipt_reminder(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        preview = self.send_reminder_preview()
+        if not preview:
+            return False
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {"message": preview["toast_message"], "type": "success"},
+        }
+
     def _check_state_from_condition(self):
         self.ensure_one()
         parent = getattr(super(), "_check_state_from_condition", None)

@@ -34,6 +34,15 @@
                 <field name="can_review" invisible="1"/>
             </xpath>
 
+            <xpath expr="//widget[@name='toaster_button'][@button_name='send_reminder_preview']" position="replace">
+                <button name="action_sc_preview_receipt_reminder" type="object" string="预览收货提醒"
+                        class="oe_link" groups="purchase.group_send_reminder" invisible="not id"/>
+            </xpath>
+            <xpath expr="//field[@name='on_time_rate'][@widget='integer']" position="attributes">
+                <attribute name="widget"/>
+                <attribute name="digits">[16, 0]</attribute>
+            </xpath>
+
             <xpath expr="//button[@name='button_confirm']" position="attributes">
                 <attribute name="groups">smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_purchase_user,smart_construction_core.group_sc_cap_purchase_manager</attribute>
             </xpath>
