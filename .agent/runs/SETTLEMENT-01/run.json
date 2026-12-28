@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "e3fdbe06ce06430282fca59dc6262a218018a428",
+  "baseline_sha": "f8c916705e994ddabe90e4731237451a89d35e8b",
   "scope": [
     "addons/smart_core/core/native_relation_context.py",
     "addons/smart_core/core/native_relation_search.py",
@@ -10,7 +10,9 @@
     ".agent/runs/SETTLEMENT-01/run.json",
     ".agent/active-runs.json",
     "addons/smart_core/handlers/ui_contract_v2.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
   ],
   "environment": {
     "kind": "offline",
@@ -57,7 +59,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Bind the scoped draft relation and native defaults in dropdown and advanced search; verify with product-authorized settlement users.",
+  "next_exact_step": "Verify authorized role-scoped incoming and outgoing settlements without project membership and reject out-of-scope records.",
   "id": "SETTLEMENT-01",
   "branch": "fix/settlement-01-draft-contract",
   "status": "active",
