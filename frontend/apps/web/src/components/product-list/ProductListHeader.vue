@@ -8,7 +8,8 @@
     :aria-busy="loading || undefined"
     aria-label="列表查询与操作"
   >
-    <div role="group"
+    <div
+      role="group"
       class="product-list-header__tools"
       :class="{
         'product-list-header__tools--aligned': alignedLayout,

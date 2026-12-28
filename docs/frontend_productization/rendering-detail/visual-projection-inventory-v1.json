@@ -1654,7 +1654,7 @@
     },
     {
       "category": "collection",
-      "digest": "91c9fa476cc1f76d5ef383b08edf765879b19b727cebd58c137d4f826af5d4ec",
+      "digest": "974635c13fbe03d12b747d8e7e62a5fd10d82d3a81b6b91a9cccdde2bdcf0bab",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
@@ -3538,7 +3538,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "34b27f51ed3d4f2f227fb0fa39418962cd78665be5ef85a54c1f563afd29a9fa",
+  "currentInputDigest": "0babeeb4ca18662a6b95ac67a0eb1e4e5cad3951769d69facf3784cf2a2f7ea7",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3736,7 +3736,7 @@
   "scAdapterWithNativeSelectorCandidates": [
     {
       "category": "collection",
-      "digest": "91c9fa476cc1f76d5ef383b08edf765879b19b727cebd58c137d4f826af5d4ec",
+      "digest": "974635c13fbe03d12b747d8e7e62a5fd10d82d3a81b6b91a9cccdde2bdcf0bab",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
