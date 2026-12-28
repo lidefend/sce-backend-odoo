@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "874ce6948863bdd8ff8adc40555f600beb1dcfbe",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ORG-01.yaml",
+    ".agent/runs/ORG-01/run.json",
+    "docs/ops/iterations/org_01_standard_organization.md",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/import_templates/sc_department_reference_template.csv",
+    "addons/smart_construction_core/data/import_templates/sc_department_job_reference_map.csv",
+    "addons/smart_construction_core/wizard/__init__.py",
+    "addons/smart_construction_core/wizard/organization_template.py",
+    "addons/smart_construction_core/wizard/organization_template_views.xml",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/views/support/organization_department_views.xml",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_organization_template.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped local.test ORM and a dedicated local.clean browser rehearsal; no Practice or shared data writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate optional organization adoption, current-company isolation and native contract projection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run four required checks on the exact integration candidate against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core",
+        "addons/smart_core",
+        "make/ci.mk",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/org-01/product-facts.json"
+      }
+    }
+  },
+  "blockers": [
+    "The dedicated local.clean browser project could not allocate a Docker default subnet. UAT-13 remains unverified."
+  ],
+  "next_exact_step": "Complete worktree-scoped ORM verification, publish the Draft PR with evidence, and verify UAT-13 on a recovered dedicated browser carrier.",
+  "id": "ORG-01",
+  "branch": "feature/org-01-standard-organization",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ORG-01.yaml",
+  "record": "docs/ops/iterations/org_01_standard_organization.md",
+  "native_reuse": {
+    "candidate_digest": "6bc482b29f26d6115fa9af25f7f9e1feb6712016a7f02ab1421d5bbd0b442ce6",
+    "decision": "使用 Odoo 原生部门、岗位、授权、Action 与 TransientModel。独立行业编排用于一个原子采用事务。",
+    "upstream": "hr.department、hr.job、已有岗位 CSV、原生 Action、View 和 Wizard、现有公司记录规则、Contract V2。",
+    "gap": "原生单模型导入不能同时预览两个关联模型、确认已有数据、以一个事务创建并保持稳定部门映射。",
+    "extension": "行业向导验证预览并在当前公司调用原生 ORM。公司及模板编码的匹配记录避免修改 hr.department 或依赖部门名称持久识别。",
+    "verification": "org_template 定向安装态测试覆盖采用、回滚、权限、重复提交和真实原生 Action。浏览器单独验证受影响的两处入口。"
+  }
+}

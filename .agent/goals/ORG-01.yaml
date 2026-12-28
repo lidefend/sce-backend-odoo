@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ORG-01",
+    "title": "Optional construction organization and job template",
+    "status": "verification_pending",
+    "formal_product_layer": "P1 construction industry standard product",
+    "layer_target": "Native organization and job maintenance",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "Standard reference data; adopted records owned by each company",
+    "objective": "Allow the current company configuration admin to review and adopt selected standard departments and jobs.",
+    "why_here": "P1 owns construction department/job classification and the two-model adoption transaction.",
+    "why_not_elsewhere": [
+      "Native department/job remain authoritative; no platform, frontend, opening, employee or authorization changes."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/ORG-01.yaml",
+        ".agent/runs/ORG-01/run.json",
+        "docs/ops/iterations/org_01_standard_organization.md",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/import_templates/sc_department_reference_template.csv",
+        "addons/smart_construction_core/data/import_templates/sc_department_job_reference_map.csv",
+        "addons/smart_construction_core/wizard/__init__.py",
+        "addons/smart_construction_core/wizard/organization_template.py",
+        "addons/smart_construction_core/wizard/organization_template_views.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/views/support/organization_department_views.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_organization_template.py"
+      ],
+      "product_behavior": "Optional native wizard on organization and job lists, no default organization mutations."
+    },
+    "acceptance": [
+      "Preview, select, reuse, adopt, read back; preserve scope, authorization, user changes and atomicity."
+    ],
+    "exclusions": [
+      "Practice, deployment, merge, Demo dependency, onboarding, user/role generation"
+    ],
+    "rollback": "Revert optional template entry and code; preserve enterprise department and job records.",
+    "run": ".agent/runs/ORG-01/run.json"
+  }
+}

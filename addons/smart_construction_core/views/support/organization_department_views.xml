@@ -5,6 +5,7 @@
         <field name="priority">1</field>
         <field name="arch" type="xml">
             <tree string="组织架构">
+                <header><button name="%(smart_construction_core.action_sc_organization_template_wizard)d" type="action" string="采用标准组织模板" display="always" groups="smart_construction_core.group_sc_cap_business_config_admin"/></header>
                 <field name="name"/>
                 <field name="parent_id"/>
                 <field name="sc_manager_public_id"/>
