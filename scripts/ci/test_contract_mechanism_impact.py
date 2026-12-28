@@ -16,6 +16,35 @@ from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_native_widget_scope_reuses_configuration_lane_and_expands_unmapped_input(self):
+        view = "addons/smart_construction_core/views/fixture.xml"
+        scope = {"paths": [view], "native_widget_impact": {
+            "records": [["fixture_view", "ir.ui.view"], ["fixture_action", "ir.actions.act_window"]],
+        }}
+        self.assertIs(impact.native_widget_impact(scope, [view]), scope)
+        self.assertIsNone(impact.native_widget_impact(None, ["docs/product/notes.md"]))
+        self.assertIsNone(impact.product_fact_closure_scope(["docs/product/notes.md"]))
+        self.assertEqual(impact.native_widget_impact(None, [view]), {
+            "widget_only": True, "native_widget_impact": {"expand": "unmapped_native_configuration"},
+        })
+        extra = "addons/smart_core/views/shared.xml"
+        self.assertEqual(impact.native_widget_impact(scope, [view, extra])["native_widget_impact"],
+                         {"expand": "unmapped_native_configuration"})
+
+    def test_new_or_changed_formal_entry_selects_its_menu_identity(self):
+        from xml.sax.saxutils import quoteattr
+
+        def declaration(rows):
+            return ("<odoo><data><function name='sync_construction_menu_product_policies'>"
+                    f"<value eval={quoteattr(repr({'entries': rows}))}/></function></data></odoo>")
+
+        one = {"menu_xmlid": "fixture.first", "release_state": "preview"}
+        same = {"menu_xmlid": "fixture.unchanged", "release_state": "released"}
+        new = {"menu_xmlid": "fixture.new", "release_state": "released"}
+        before = declaration([one, same])
+        after = declaration([same, {**one, "release_state": "released"}, new])
+        self.assertEqual(impact._widget_entry_changes(before, after), ["fixture.first", "fixture.new"])
+
     def test_product_fact_closure_is_the_sole_product_iteration_proof(self):
         paths = [
             'addons/smart_construction_core/models/support/business_role.py',

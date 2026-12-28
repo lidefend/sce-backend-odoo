@@ -255,6 +255,33 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                     snapshot, additional_targets=[{"page_key": "draft-only", "action_id": 25}],
                 )
 
+    def test_purchase_widget_regressions_and_effective_search_diagnostics(self):
+        action = SimpleNamespace(
+            id=695, res_model="purchase.order", views=[(12, "form")],
+            search_view_id=SimpleNamespace(id=13),
+        )
+        page = {"menu_xmlid": "fixture.purchase", "action_xmlid": "fixture.action_purchase"}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        form = '<form><button name="preview"/><field name="on_time_rate"/></form>'
+        search = '<search><field name="name"/></search>'
+        declarations = {"form": form, "search": search}
+        model = SimpleNamespace(get_view=lambda **opts: {
+            "id": opts["view_id"], "arch": declarations[opts["view_type"]],
+        })
+        source = {"purchase.order": model}
+        self.assertEqual(service._native_action_widget_issues(source, action, page), [])
+        for view, arch, widget, location in (
+            ("form", '<form><widget name="toaster_button"/></form>', "toaster_button", "form(12)"),
+            ("form", '<form><field name="on_time_rate" widget="integer"/></form>', "integer", "on_time_rate"),
+            ("search", '<search><field name="name" widget="unregistered_search"/></search>', "unregistered_search", "search(13)"),
+        ):
+            with self.subTest(widget=widget), patch.dict(declarations, {view: arch}):
+                issues = service._native_action_widget_issues(source, action, page)
+                self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_UNSUPPORTED"])
+                self.assertIn(location, issues[0]["message"])
+                self.assertIn(widget, issues[0]["message"])
+                self.assertEqual(issues[0]["action_xmlid"], page["action_xmlid"])
+
     def test_native_widget_preflight_checks_nondefault_views(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
             "arch": {
@@ -576,7 +603,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         ) as widgets:
             check = service._source_target_check(pages, validate_widgets=True)
             self.assertTrue(check["blocking"])
-            widgets.assert_called_once_with(source, action, pages[0])
+            widgets.assert_called_once_with(source, action, {**pages[0], "action_id": action.id})
 
     def test_release_rechecks_widgets_for_frozen_effective_pages(self):
         page = {"page_key": "test.native", "enabled": True, "release_state": "released",

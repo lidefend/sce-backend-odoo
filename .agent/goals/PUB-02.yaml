@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PUB-02",
+    "title": "提前验证受影响正式入口的原生控件",
+    "status": "active",
+    "formal_product_layer": "P4 delivery validation of P1 product facts",
+    "layer_target": "提前验证受影响正式入口的原生控件",
+    "module": [
+      "smart_construction_core",
+      "scripts"
+    ],
+    "standard_vs_user_specific": "标准产品验证",
+    "objective": "提前验证受影响正式入口的原生控件",
+    "why_here": "验证已有 P1 声明及生效投影。",
+    "why_not_elsewhere": [
+      "复用现有验证入口和事实。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/PUB-02.yaml",
+        ".agent/runs/PUB-02/run.json",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py"
+      ],
+      "product_behavior": "静态交付对账"
+    },
+    "acceptance": [
+      "verify.contract.mechanism_impact.unit"
+    ],
+    "exclusions": [
+      "部署、业务授权策略变更、并行门禁"
+    ],
+    "rollback": "回退本专题静态验证及生成差异。",
+    "run": ".agent/runs/PUB-02/run.json"
+  }
+}

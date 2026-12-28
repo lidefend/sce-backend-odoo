@@ -260,6 +260,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             **configuration_scope,
             'native_analysis_required': True,
         }
+    configuration_scope = native_widget_impact(configuration_scope, selected)
     scope_payload = {
         'configuration_fact_scope': configuration_scope,
         'native_field_scope': native_field_scope,
@@ -1242,6 +1243,38 @@ def initialization_function_declarations(path, text):
     return declarations
 
 
+def native_widget_impact(configuration_scope, selected):
+    """Carry widget selection in the existing configuration receipt."""
+    relevant = [
+        path for path in selected
+        if path.endswith(".xml") and (
+            "/views/" in path
+            or path.endswith(("/product_policy_menu_sync.xml", "/product_scenario_seed.xml"))
+        )
+    ]
+    if not relevant:
+        return configuration_scope
+    scope = configuration_scope or {"widget_only": True}
+    if scope.get("unresolved_fact_scope") or set(relevant) - set(scope.get("paths", ())):
+        return {**scope, "native_widget_impact": {"expand": "unmapped_native_configuration"}}
+    return scope
+
+
+def _widget_entry_changes(before, after):
+    def entries(text):
+        value = ElementTree.fromstring(text).find(
+            ".//function[@name='sync_construction_menu_product_policies']/value"
+        )
+        rows = ast.literal_eval(value.get("eval"))["entries"]
+        keyed = {row["menu_xmlid"]: row for row in rows}
+        if len(rows) != len(keyed):
+            raise ValueError("duplicate formal entry identity")
+        return keyed
+
+    baseline, candidate = entries(before), entries(after)
+    return sorted(key for key, row in candidate.items() if baseline.get(key) != row)
+
+
 def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     """Narrow only native configuration with an installed-fact test carrier.
 
@@ -1456,6 +1489,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             path for path in product if path not in INITIALIZATION_PATHS
         ]
         initialization_functions = {}
+        widget_menus = set()
+        widget_expand = ""
         for path in initialization_paths:
             old_declarations = initialization_function_declarations(
                 path,
@@ -1478,6 +1513,12 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                     + path
                 )
             initialization_functions[path] = declarations
+            if path.endswith("/product_policy_menu_sync.xml"):
+                try:
+                    widget_menus.update(_widget_entry_changes(source(path, base), source(path, head)))
+                except (AttributeError, KeyError, OSError, ValueError, SyntaxError,
+                        subprocess.CalledProcessError, ElementTree.ParseError):
+                    widget_expand = "unmapped_product_entry_declarations"
 
         for path in regular_paths:
             new_text = native_configuration_xml(path, source(path, head))
@@ -1539,27 +1580,40 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
 
     except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError) as exc:
         return unresolved(type(exc).__name__ + ': ' + str(exc))
+    widget_impact = {
+        "menus": sorted(widget_menus),
+        "records": [list(record) for record in sorted({
+            (identity, model)
+            for path, identities in records.items()
+            for identity, model in identities
+            if changed_values[path].get(identity)
+            and model in {"ir.ui.menu", "ir.ui.view", "ir.actions.act_window",
+                          "ir.actions.act_window.view", "ui.business.config.contract"}
+        })],
+        "expand": widget_expand,
+    }
     return {
-            'module': CONFIG_MODULE,
-            'target': CONFIG_TARGET,
-            'test_path': CONFIG_TEST_PATH,
-            'selector': CONFIG_TEST_SELECTOR,
-            'selectors': [CONFIG_TEST_SELECTOR],
-            'paths': product,
-            'initialization_paths': initialization_paths,
-            'initialization_functions': initialization_functions,
-            'record_identities': records,
-            'deletions': deletions,
-            'base': base,
-            'head': head,
-            'changed_values': changed_values,
-            'source_sha256': {
-                p: hashlib.sha256(source_bytes(p, head)).hexdigest()
-                for p in product
-            },
-            'authorization_paths': authorization_paths,
-            'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
-            'reason': 'native_configuration_facts_with_locked_mechanism',
+        'module': CONFIG_MODULE,
+        'target': CONFIG_TARGET,
+        'test_path': CONFIG_TEST_PATH,
+        'selector': CONFIG_TEST_SELECTOR,
+        'selectors': [CONFIG_TEST_SELECTOR],
+        'paths': product,
+        'initialization_paths': initialization_paths,
+        'initialization_functions': initialization_functions,
+        'record_identities': records,
+        'deletions': deletions,
+        'base': base,
+        'head': head,
+        'changed_values': changed_values,
+        **({"native_widget_impact": widget_impact} if any(widget_impact.values()) else {}),
+        'source_sha256': {
+            p: hashlib.sha256(source_bytes(p, head)).hexdigest()
+            for p in product
+        },
+        'authorization_paths': authorization_paths,
+        'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+        'reason': 'native_configuration_facts_with_locked_mechanism',
     }
 
 

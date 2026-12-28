@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c75729ce39933c9113a4190765f0bad18b4a59df",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PUB-02.yaml",
+    ".agent/runs/PUB-02/run.json",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_core/delivery/edition_release_snapshot_service.py",
+    "addons/smart_core/tests/test_release_preflight_target_validation.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "新增入口与视图影响选测、既有控件预检、唯一 ORM 复用。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确候选四项集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.contract.mechanism_impact.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    },
+    "preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "核验精确候选的唯一产品事实 ORM 与四项远端 CI，交独立评审。",
+  "id": "PUB-02",
+  "branch": "feature/pub-02-native-widget-impact",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PUB-02.yaml",
+  "record": ".agent/goals/PUB-02.yaml",
+  "execution_evidence": {
+    "tests": "37 项原有发布预检及 1 项新增专项，加上精准选测 247 项。",
+    "installed_probe": "隔离只读探查：新增采购及 Action 各 1/145，继承视图 5/145，共用合同子视图 2/145，无法核对时明确扩大。原有控件通过，注入历史两个控件均拒绝。",
+    "orm_target": "verify.product.fact_closure.orm /smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract"
+  }
+}

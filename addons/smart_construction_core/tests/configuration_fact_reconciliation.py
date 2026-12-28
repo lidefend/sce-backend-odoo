@@ -3,8 +3,10 @@
 import ast
 import csv
 import hashlib
+import json
 import re
 from pathlib import Path
+from time import perf_counter
 
 from lxml import etree
 
@@ -212,6 +214,125 @@ def select_configuration_consumer_rows(
 
 class ConfigurationFactReconciliationMixin:
     """Reconcile only the changed installed configuration declarations."""
+
+    def _widget_action_uses_relation_models(self, action, changed_models):
+        def contains_relation(model, root):
+            for element in root:
+                field = model._fields.get(element.get("name")) if element.tag == "field" else None
+                if field and field.type in {"one2many", "many2many"}:
+                    if field.comodel_name in changed_models:
+                        return True
+                    for subview in element:
+                        if subview.tag in {"form", "tree", "list", "kanban"} and contains_relation(
+                            self.env[field.comodel_name], subview
+                        ):
+                            return True
+                elif contains_relation(model, element):
+                    return True
+            return False
+
+        model = self.env[action.res_model]
+        for view_id, view_type in action.views:
+            if view_type in {"form", "tree", "list", "kanban"}:
+                try:
+                    resolved = model.get_view(view_id=view_id, view_type=view_type, action_id=action.id)
+                    arch = etree.fromstring(resolved["arch"].encode())
+                except (ValueError, KeyError, etree.XMLSyntaxError):
+                    # View resolution remains an obligation of release preflight.
+                    return True
+                if contains_relation(model, arch):
+                    return True
+        return False
+
+    def assert_incremental_native_widget_support(self, scope):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        impact = (scope or {}).get("native_widget_impact") or {}
+        if not impact:
+            return None
+        started = perf_counter()
+        product = self.env["sc.product.policy"].search([
+            ("product_key", "=", "construction.standard"), ("active", "=", True),
+        ])
+        self.assertEqual(len(product), 1, "canonical formal product policy is unavailable")
+        policy = product.to_runtime_dict()
+        service = EditionReleaseSnapshotService(self.env)
+        pages = service._widget_release_targets(service._draft_pages_from_policy(policy), policy)
+        reason = impact.get("expand")
+        menus = set(impact.get("menus", ()))
+        actions = set()
+        models = set()
+        for identity, expected_model in impact.get("records", ()):
+            xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+            record = self.env.ref(xmlid, raise_if_not_found=False)
+            if not record or not record.exists() or record._name != expected_model:
+                reason = "unresolved_installed_record"
+                continue
+            if expected_model == "ir.ui.menu":
+                menus.add(xmlid)
+            elif expected_model == "ir.actions.act_window":
+                actions.add(record.id)
+            elif expected_model == "ir.actions.act_window.view":
+                actions.add(record.act_window_id.id)
+            else:
+                if record.model:
+                    models.add(record.model)
+                else:
+                    reason = "unresolved_view_model"
+        # A separately declared relational view can be consumed by multiple
+        # actions. Follow reverse x2many ownership, including nested subviews.
+        potential_consumers = set(models)
+        if models:
+            parents_by_model = {}
+            for name, model in self.env.registry.models.items():
+                for field in model._fields.values():
+                    if field.type in {"one2many", "many2many"}:
+                        parents_by_model.setdefault(field.comodel_name, set()).add(name)
+            pending = list(models)
+            while pending:
+                parents = parents_by_model.get(pending.pop(), set()) - potential_consumers
+                potential_consumers.update(parents)
+                pending.extend(parents)
+
+        targets = []
+        relational_actions = {}
+        for page in pages:
+            menu_xmlid = page.get("menu_xmlid")
+            menu = self.env.ref(menu_xmlid, raise_if_not_found=False) if menu_xmlid else False
+            action = menu.action if menu and menu._name == "ir.ui.menu" else False
+            window = action if action and action._name == "ir.actions.act_window" else None
+            if menu_xmlid in menus or (window and (window.id in actions or window.res_model in models)):
+                targets.append(page)
+            elif window and window.res_model in potential_consumers:
+                if window.id not in relational_actions:
+                    relational_actions[window.id] = self._widget_action_uses_relation_models(window, models)
+                if relational_actions[window.id]:
+                    targets.append(page)
+            elif not action and models and (
+                page.get("action_xmlid") or page.get("action_id")
+                or str(page.get("route") or "").startswith("/a/")
+            ):
+                reason = "unresolved_formal_action"
+        if not targets and not reason:
+            reason = "no_reliable_formal_consumer"
+        if reason:
+            targets = pages
+        self.assertTrue(targets, "native widget verification has no formal targets")
+        issues = service._source_target_issues(self.env, targets, validate_widgets=True)
+        result = {
+            "mode": "expanded" if reason else "incremental",
+            "reason": reason or "installed_native_consumers",
+            "entries": len(targets),
+            "total": len(pages),
+            "menus": [page.get("menu_xmlid") for page in targets],
+            "elapsed_ms": round((perf_counter() - started) * 1000, 1),
+            "issues": issues,
+        }
+        print("NATIVE_WIDGET_IMPACT=" + json.dumps(result, ensure_ascii=False, sort_keys=True), flush=True)
+        self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
+        return result
 
     def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
         scope = scope or {}

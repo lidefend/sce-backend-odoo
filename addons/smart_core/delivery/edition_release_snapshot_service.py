@@ -832,6 +832,7 @@ class EditionReleaseSnapshotService:
             "menu_id": _to_int(page.get("menu_id")),
             "action_id": _to_int(page.get("action_id")),
             "menu_xmlid": _text(page.get("menu_xmlid")),
+            "action_xmlid": _text(page.get("action_xmlid")),
             "res_model": _text(page.get("res_model")),
             "scene_key": _text(page.get("scene_key")),
         }
@@ -1016,7 +1017,8 @@ class EditionReleaseSnapshotService:
                 if res_model and _text(getattr(concrete, "res_model", "")) != res_model:
                     issues.append(self._issue("SOURCE_ACTION_MODEL_MISMATCH", page, "动作模型与发布声明不一致"))
                 elif validate_widgets and action_type == "ir.actions.act_window":
-                    issues.extend(self._native_action_widget_issues(source_env, concrete, page))
+                    widget_page = {**page, "action_id": action_id}
+                    issues.extend(self._native_action_widget_issues(source_env, concrete, widget_page))
             if res_model and res_model not in getattr(source_env.registry, "models", {}):
                 issues.append(self._issue("SOURCE_MODEL_NOT_FOUND", page, "源库模型不存在"))
         return issues
@@ -1025,11 +1027,16 @@ class EditionReleaseSnapshotService:
         """Compare effective native view widgets with the production wire contract."""
         issues = []
         model = source_env[action.res_model]
-        for view_id, view_type in action.views:
+        views = list(action.views)
+        if hasattr(action, "search_view_id") and not any(kind == "search" for _, kind in views):
+            views.append((getattr(action.search_view_id, "id", False), "search"))
+        for view_id, view_type in views:
             identity = f"{action.res_model} / {view_type}({view_id or 'default'})"
             try:
                 view = model.get_view(view_id=view_id, view_type=view_type, action_id=action.id)
                 root = ElementTree.fromstring(view["arch"])
+                actual_view_id = view.get("id") or view.get("view_id") or view_id
+                identity = f"{action.res_model} / {view_type}({actual_view_id or 'default'})"
             except Exception:
                 issues.append(self._issue("SOURCE_ACTION_VIEW_UNRESOLVED", page, identity))
                 continue
@@ -1043,7 +1050,7 @@ class EditionReleaseSnapshotService:
                 if resolution["status"] == "unsupported":
                     issues.append(self._issue(
                         "SOURCE_ACTION_WIDGET_UNSUPPORTED", page,
-                        f"{identity} / {locator or '/'.join(scope) or name}: {widget} ({resolution['reasonCode']})",
+                        f"{identity} / {locator or '/'.join(scope) or name}: {name} {widget} ({resolution['reasonCode']})",
                     ))
                 else:
                     registered[scope, locator, kind, name, widget] = count
