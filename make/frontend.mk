@@ -489,6 +489,7 @@ verify.frontend.professional_workflow.unit: guard.prod.forbid
 	@python3 scripts/verify/frontend_professional_workflow_guard.py
 	@node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs
 	@node frontend/apps/web/scripts/form_contract_authority_browser_test.mjs
+	@node frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs
 
 .PHONY: verify.frontend.professional_audit.unit
 verify.frontend.professional_audit.unit: guard.prod.forbid

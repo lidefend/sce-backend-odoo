@@ -1,6 +1,8 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/fe-std-01c-analysis": ".agent/runs/FE-STD-01C-ANALYSIS/run.json",
+    "fix/fe-std-01c-01b": ".agent/runs/FE-STD-01C-01B/run.json",
     "refactor/fe-std-01b": ".agent/runs/FE-STD-01B/run.json",
     "refactor/fe-std-01b-03": ".agent/runs/FE-STD-01B-03/run.json",
     "feature/fe-std-01a": ".agent/runs/FE-STD-01/run.json",

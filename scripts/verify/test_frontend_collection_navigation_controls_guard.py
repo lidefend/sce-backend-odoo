@@ -112,6 +112,18 @@ class CollectionNavigationControlsGuardTest(unittest.TestCase):
             )
         )
 
+    def test_header_spacing_and_event_isolation_counterexamples(self):
+        for marker in ('@click.stop=', '@click.stop ', '@keydown.stop ', '@dragstart.stop=',
+                       '@mousedown.stop.prevent=', '@keydown.left.stop.prevent=', '@keydown.right.stop.prevent='):
+            with self.subTest(event=marker):
+                self.assertIn(marker, self.column)
+                self.assertTrue(validate(column_source=self.column.replace(marker, '@click ')))
+        for marker in ('var(--sc-component-table-cell-padding-x)', 'width: 22px', 'width: 8px',
+                       'padding-right: var(--sc-column-header-control-space)', 'inset: 0 8px 0 auto'):
+            with self.subTest(style=marker):
+                self.assertIn(marker, self.column_style)
+                self.assertTrue(validate(column_style_source=self.column_style.replace(marker, '0')))
+
     def test_parallel_group_page_controls_fail(self):
         altered = self.list_page + '\n<button class="group-page-btn">legacy</button>\n'
         self.assertIn(
