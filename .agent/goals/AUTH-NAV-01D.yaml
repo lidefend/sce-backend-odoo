@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: AUTH-NAV-01D
+  status: active
+  title: 工程签证按企业角色限制项目范围
+  formal_product_layer: P1 工程签证授权数据范围
+  objective: 复用现有角色数据范围约束工程签证，保留公司限制和原生账号行为。签证入口和职责分类独立审定。
+  exclusions:
+    - Practice deployment
+    - Unrelated workflow changes

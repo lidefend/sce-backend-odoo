@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 import json
 
-from odoo.exceptions import ValidationError
+from odoo import Command
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -23,6 +24,44 @@ class TestVariationChangeChain(TransactionCase):
                 ],
             }
         )
+
+    def test_site_variation_preserves_enterprise_project_scope(self):
+        company = self.env.company
+        context = {"allowed_company_ids": company.ids}
+        prefix = "smart_construction_core.group_sc_cap_"
+        admin = self._user("variation_scope_admin", prefix + "business_config_admin")
+        operator = self._user("variation_scope_operator")
+        native = self._user("variation_scope_native", prefix + "project_user")
+        group = self.env.ref(prefix + "project_user")
+        configuration = self.env(user=admin, context=context)
+        role = configuration["sc.business.role"].create({
+            "name": "Direct site variation",
+            "company_id": company.id,
+            "initial_capability_group_ids": [Command.set(group.ids)],
+            "initial_user_ids": [Command.set(operator.ids)],
+            "draft_operation_strategy_scope": "direct",
+        })
+        self.assertEqual(role.assignment_ids.ensure_one().state, "active")
+        direct, joint = self.env["project.project"].create([
+            {"name": "Direct variation project", "company_id": company.id, "operation_strategy": "direct"},
+            {"name": "Joint variation project", "company_id": company.id, "operation_strategy": "joint"},
+        ])
+        model = self.env["sc.site.variation"].with_user(operator).with_context(context)
+        allowed = model.create({"project_id": direct.id, "subject": "Allowed site variation"})
+        outside = self.env["sc.site.variation"].create({
+            "project_id": joint.id, "subject": "Outside enterprise role scope",
+        })
+        domain = [("id", "in", [allowed.id, outside.id])]
+        self.assertEqual(model.search(domain).ids, allowed.ids)
+        self.assertEqual(allowed.read(["subject"])[0]["subject"], "Allowed site variation")
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            model.browse(outside.id).read(["subject"])
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            model.create({"project_id": joint.id, "subject": "Out-of-scope site variation"})
+        with self.assertRaises(AccessError):
+            allowed.write({"project_id": joint.id})
+        self.assertEqual(allowed.project_id, direct)
+        self.assertIn(outside.id, model.with_user(native).search(domain).ids)
 
     def test_site_fact_contract_change_and_settlement_adjustment_are_distinct(self):
         project_operator = self._user(

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c838d5e0a9eebf32824359acbfd2510fe4395dbe",
+  "scope": [
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/models/support/variation_change.py",
+    "addons/smart_construction_core/tests/test_variation_change_chain.py",
+    ".agent/goals/AUTH-NAV-01D.yaml",
+    ".agent/runs/AUTH-NAV-01D/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing isolated Odoo profile and managed local verification"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "\u590d\u7528\u73b0\u6709\u89d2\u8272\u6570\u636e\u8303\u56f4\u7ea6\u675f\u5de5\u7a0b\u7b7e\u8bc1\uff0c\u4fdd\u7559\u516c\u53f8\u9650\u5236\u548c\u539f\u751f\u8d26\u53f7\u884c\u4e3a\u3002\u7b7e\u8bc1\u5165\u53e3\u548c\u804c\u8d23\u5206\u7c7b\u72ec\u7acb\u5ba1\u5b9a\u3002"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Confirm exact-head build and owned contract validation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/support/variation_change.py",
+        "addons/smart_construction_core/tests/test_variation_change_chain.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run exact candidate product fact closure. Keep formal site-variation entry and assignment decisions separate.",
+  "id": "AUTH-NAV-01D",
+  "branch": "feature/auth-nav-01d-variation-scope",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01D.yaml",
+  "record": ".agent/goals/AUTH-NAV-01D.yaml",
+  "validation_trace": "Rejected cross-strategy fixture and same-company allowed fixture in the existing isolated Odoo environment, plus the one product fact closure.",
+  "execution_evidence": {
+    "negative": "Isolated non-sudo operator with direct scope could read a same-company joint variation on the baseline.",
+    "targeted": "Isolated exact regression confirmed allowed create and read, denied cross-strategy read and create, failed project change rolled back, and native-only behavior remained compatible.",
+    "environment": "sc_org01_clean rollback only"
+  }
+}
