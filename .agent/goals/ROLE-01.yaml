@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ROLE-01",
+    "title": "自定义企业角色办理闭环",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry standard product",
+    "layer_target": "企业业务角色的原生表单及办理结果",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "P1 行业标准产品",
+    "objective": "完成企业自定义角色配置、审批、人员授权及普通账号业务使用。",
+    "why_here": "原生视图消费已存在的角色、范围、版本、分配和审批事实。",
+    "why_not_elsewhere": [
+      "保持通用契约和授权机制既有职责。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/ROLE-01.yaml",
+        ".agent/runs/ROLE-01/run.json",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "docs/engineering_convergence/complexity_budget_report.md"
+      ],
+      "product_behavior": "企业业务角色创建、详情及编辑。"
+    },
+    "acceptance": [
+      "R01 至 R10，隔离 Chromium 及真实账号操作证据。"
+    ],
+    "exclusions": [
+      "练习库、部署、本人授权、#1359 和 #1360 整改"
+    ],
+    "rollback": "恢复角色原生表单声明；角色事实由既有业务流程维护。",
+    "run": ".agent/runs/ROLE-01/run.json"
+  }
+}

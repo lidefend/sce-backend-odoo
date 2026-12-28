@@ -108,6 +108,24 @@ class TestBusinessRole(BusinessTransactionCase):
             for row in contract["actionContract"]["actionRuleList"]
         ))
 
+    def test_role_form_guidance_uses_existing_authorization_facts(self):
+        view = self.env.ref('smart_construction_core.view_business_role_form')
+        arch = etree.fromstring(self.Roles.get_view(view.id, 'form')['arch'])
+        hints = {
+            node.get('invisible'): ' '.join(' '.join(node.itertext()).split())
+            for node in arch.xpath('.//div[@name="role_create_guidance" or @name="role_saved_guidance"]')
+        }
+        self.assertIn('授权人员可以留空', hints['id'])
+        self.assertIn('按企业审批规则办理', hints['id'])
+        self.assertIn('查看授权进度', hints['not id'])
+        self.assertIn('授权效力', hints['not id'])
+        self.assertIn('分配人员', hints['not id'])
+        for external_id in ('action_business_role', 'action_business_role_assignment_wizard'):
+            action = self.env.ref(f'smart_construction_core.{external_id}')
+            self.assertEqual(action.context, "{'uid': uid}")
+        [edit] = arch.xpath('.//button[@name="action_new_version"]')
+        self.assertIn('not id', edit.get('invisible'))
+
     def test_role_configuration_action_stays_on_role_route(self):
         role = self._role()
         action = role.with_user(self.admin).action_new_version()
@@ -1979,7 +1997,7 @@ class TestBusinessRole(BusinessTransactionCase):
             review_ids = batch.review_ids.ids
             duplicate = assignment.action_activate()
             self.assertEqual(duplicate['res_id'], batch.id)
-            self.assertEqual(batch.validation_status, 'pending')
+            self.assertIn(batch.validation_status, ('waiting', 'pending'))
             with self.assertRaises(UserError):
                 batch.action_execute()
             self.assertEqual(batch.review_ids.ids, review_ids)

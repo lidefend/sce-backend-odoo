@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "dca1fb53078237f837f88ef443d1ddd5c1472f78",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-01.yaml",
+    ".agent/runs/ROLE-01/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "docs/engineering_convergence/complexity_budget_report.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped local.test ORM and a dedicated local.clean browser rehearsal; no Practice or shared data writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the native role form, optional people selection, approval and ordinary account business access."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run four required checks on the exact integration candidate against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "在隔离 Chromium 复验选人、详情回读、审批及普通账号业务操作。",
+  "id": "ROLE-01",
+  "branch": "fix/role-01-custom-role-journey",
+  "status": "active",
+  "goal": ".agent/goals/ROLE-01.yaml",
+  "record": ".agent/goals/ROLE-01.yaml"
+}
