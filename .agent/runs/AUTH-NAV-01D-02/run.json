@@ -23,7 +23,10 @@
     "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
     "addons/smart_construction_core/views/support/variation_change_views.xml",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
-    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py"
   ],
   "environment": {
     "kind": "offline",
@@ -70,13 +73,16 @@
         "addons/smart_construction_core/tests/test_variation_change_chain.py",
         "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
         "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
-        "addons/smart_construction_core/views/support/variation_change_views.xml"
+        "addons/smart_construction_core/views/support/variation_change_views.xml",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "R1 移除通用分包经办及审批对独立分包签证职责的隐式继承。验证单能力拒绝、显式默认组合及专用职责正例，保持 Draft #1424。",
+  "next_exact_step": "保留 Draft #1424。单独裁定非签证原生动作身份缺口，保留正式入口检查范围，唯一产品事实 ORM 合格后再发布 R2。",
   "id": "AUTH-NAV-01D-02",
   "branch": "feature/auth-nav-01d-entry-duties",
   "status": "verification_pending",
@@ -88,7 +94,9 @@
     "amount_gap": "A non-sudo project operator without business amount permission was denied the monetary field but could read the same synthetic amount from the effective-change snapshot. The isolated transaction was rolled back.",
     "isolation_receipt": ".agent/runs/AUTH-NAV-01D-02/evidence/isolated-duties.json",
     "targeted": "4/4 business cases pass. Separate general and subcontract company/strategy scope and SQL/ORM rollback pass.",
-    "r1_boundary": "业务全功能默认角色继续通过 group_sc_cap_business_full 直接声明分包签证管理。企业负责人和管理层继续直接配置只读。通用分包经办和审批不再包含独立签证职责。"
+    "r1_boundary": "业务全功能默认角色继续通过 group_sc_cap_business_full 直接声明分包签证管理。企业负责人和管理层继续直接配置只读。通用分包经办和审批不再包含独立签证职责。",
+    "r2_configuration_scope": "十个安装配置文件解析通过，无 unresolved_fact_scope。隔离 ORM 核对两个保留动作、审批同步的安装结果及退役 ACL，145 项控件检查零错误。",
+    "r2_projection_blocker": "五个非签证入口的 Share Project 或 Merge 窗口动作缺少原生出现位置身份。原项目中心权限配置下复现相同五项失败。唯一产品事实 ORM 未通过。"
   },
   "native_reuse": {
     "candidate_digest": "c19f49833ee7d7ec8a2be8e8cb33c43a0841f88b128dd7cdcd962fd27a907199",

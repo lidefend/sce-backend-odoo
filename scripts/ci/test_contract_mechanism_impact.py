@@ -19,6 +19,64 @@ from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_withdrawn_action_group_overlay_and_retired_acl_have_distinct_obligations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = Path("addons/smart_construction_core")
+            owner = module / "views/actions.xml"
+            overlay = module / "security/action_groups_patch.xml"
+            acl = module / "security/ir.model.access.csv"
+            for path in (owner, overlay, acl):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / module / "__manifest__.py").write_text(
+                repr({"data": [str(path.relative_to(module)) for path in (owner, acl, overlay)]})
+            )
+            owning_source = (
+                '<odoo><record id="window" model="ir.actions.act_window">'
+                '<field name="res_model">sc.fixture</field>'
+                '<field name="groups_id" eval="[(6, 0, [ref(\'group_current\')])]"/>'
+                '</record></odoo>'
+            )
+            (root / owner).write_text(owning_source)
+            callback = '<record id="callback" model="ir.actions.server"><field name="groups_id" eval="[]"/></record>'
+            sync = '<function model="sc.approval.policy" name="sync_all_tier_definitions"/>'
+            (root / overlay).write_text(
+                '<odoo><data><record id="window" model="ir.actions.act_window">'
+                '<field name="groups_id" eval="[(4, ref(\'group_old\'))]"/>'
+                f'</record>{callback}{sync}</data></odoo>'
+            )
+            header = "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n"
+            current = "current,Current,model_fixture,group_current,1,0,0,0\n"
+            old = "retired,Retired,model_fixture,group_old,1,1,1,1\n"
+            (root / acl).write_text(header + current + old)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+            (root / overlay).write_text(f"<odoo><data>{callback}{sync}</data></odoo>")
+            (root / acl).write_text(header + current)
+            paths = [str(overlay), str(acl)]
+            scope = impact.native_configuration_scope(paths, root=root, base=base)
+            self.assertNotIn("unresolved_fact_scope", scope)
+            self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+            self.assertEqual(scope["record_identities"][str(overlay)], [["callback", "ir.actions.server"]])
+            self.assertEqual(scope["initialization_functions"][str(overlay)][0]["name"], "sync_all_tier_definitions")
+            restored, = scope["restored_action_groups"][str(overlay)]
+            self.assertEqual((restored["identity"], restored["owner_path"]), ("window", str(owner)))
+            self.assertEqual(scope["retired_acls"][str(acl)], [{
+                "identity": "retired", "model_ref": "model_fixture", "group_ref": "group_old",
+            }])
+            for broken_owner in ("<odoo/>", owning_source.replace("(6, 0, [ref('group_current')])", "(4, ref('group_current'))")):
+                (root / owner).write_text(broken_owner)
+                negative = impact.native_configuration_scope(paths, root=root, base=base)
+                self.assertIn("record lifecycle requires explicit presence/absence mapping", negative["unresolved_fact_scope"])
+
     def test_large_configuration_scope_survives_real_child_process(self):
         from scripts.test.product_fact_scope_transport import encode_scope
         root = Path(__file__).resolve().parents[2]
