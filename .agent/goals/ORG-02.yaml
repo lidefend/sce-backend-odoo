@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ORG-02",
+    "title": "组织模板向导创建主操作",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry standard product",
+    "layer_target": "组织模板原生向导的动作呈现",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "建筑行业标准可选向导",
+    "objective": "新建向导直接检查已有数据并复用已保存记录动作授权",
+    "why_here": "原生视图声明创建阶段的业务主操作，现有 P0 契约及前端负责执行",
+    "why_not_elsewhere": [
+      "不向通用运行时加入行业特判"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/ORG-02.yaml",
+        ".agent/runs/ORG-02/run.json",
+        "addons/smart_construction_core/wizard/organization_template_views.xml",
+        "addons/smart_construction_core/tests/test_organization_template.py",
+        "docs/engineering_convergence/complexity_budget_report.md"
+      ],
+      "product_behavior": "组织架构和岗位管理共用向导"
+    },
+    "acceptance": [
+      "浏览器验证创建、重新取权、执行和取消；只读核查 #1358。"
+    ],
+    "exclusions": [
+      "练习租户、部署、业务授权变更"
+    ],
+    "rollback": "恢复向导原生动作呈现声明",
+    "run": ".agent/runs/ORG-02/run.json"
+  }
+}

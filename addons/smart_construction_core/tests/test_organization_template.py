@@ -248,7 +248,14 @@ class TestOrganizationTemplate(TransactionCase):
             self, actor, wizard_action, None, "form", render_profile="create",
         )
         self.assertEqual(wizard["runtimeContract"]["interactionMode"], "wizard")
-        self.assertIn("action_preview", {row["name"] for row in ProductCapabilityContractFacts._contract_buttons(wizard)})
+        footer_actions = {
+            row["button"]["name"]: row["presentation"]["tier"]
+            for row in wizard["actionContract"]["actionRuleList"]
+            if row.get("button") and row.get("presentation", {}).get("region") == "footer"
+        }
+        self.assertEqual(footer_actions["action_preview"], "primary")
+        self.assertEqual(footer_actions["action_apply"], "secondary")
+        self.assertEqual([name for name, tier in footer_actions.items() if tier == "primary"], ["action_preview"])
         defaults = actor[wizard_action.res_model].default_get(["company_id", "line_ids"])
         self.assertEqual(defaults["company_id"], self.company.id)
         self.assertEqual(len(defaults["line_ids"]), 43)
