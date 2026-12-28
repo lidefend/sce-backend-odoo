@@ -49,7 +49,8 @@
       "finance",
       "finance_user",
       "cost",
-      "project_member"
+      "project_member",
+      "purchase_user"
     ],
     "default_roles": [
       {

@@ -23,11 +23,13 @@
     "config/product_menu_contract_v1.json",
     "config/product_scenario_organization_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
     "docs/product/frontend_business_entry_acceptance_v1.csv",
     "docs/product/product_scenario_organization_v1.md",
     "docs/product/pur01_capability_audit.md",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
-    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/test_capability_identity_boundary.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -111,7 +113,8 @@
       "verify.frontend.business_entry.matrix.universe",
       "verify.nav01.native_authority.unit",
       "verify.frontend.role_surface_exposure_declaration.guard",
-      "verify.product.menu.release_manifest_v2.guard"
+      "verify.product.menu.release_manifest_v2.guard",
+      "verify.navigation.publication_consumers.unit"
     ],
     "release_state": "not_requested"
   }

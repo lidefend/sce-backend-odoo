@@ -27,6 +27,17 @@ def _tokens(relative_path: str, *expected: str) -> None:
 
 
 class CapabilityIdentityBoundaryTest(unittest.TestCase):
+    def test_purchase_operator_capability_participates_in_published_role_resolution(self):
+        source = _load_product_menu_source()
+        _, publication = source.project(source.load_source())
+        catalog = publication["role_catalog"]
+        role = next(row for row in catalog["default_roles"] if row["role_code"] == "purchase_user")
+        self.assertIn("purchase_user", catalog["capability_fallback_order"])
+        self.assertEqual(role["capability_group_xmlids"], [
+            "smart_construction_core.group_sc_cap_purchase_user",
+        ])
+        self.assertNotIn("purchase_user", catalog["capability_role_codes"])
+
     def test_unclassified_and_legacy_alias_rows_fail_closed(self):
         rows = _load_capability_rows()
         alias = rows.normalize_capability_row({"key": "construction.menu.example"})
