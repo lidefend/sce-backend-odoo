@@ -587,6 +587,7 @@ class Denied extends Error { status = 403; reasonCode = 'PERMISSION_DENIED'; }
 const childInitializationRequests: Array<Record<string, unknown>> = [];
 let childInitializationSideEffects: Record<string, unknown> = {};
 let childInitializationPatch: Record<string, unknown> = { name: 'Native name', internal_note: 'Native computed' };
+const hiddenInputs: Array<Record<string, unknown>> = [];
 const fields = scope.run(() => useRecordRelationshipFields({
   ...guarded, formData, v2ContractStore: store,
   fetchCreateDefaults: async () => ({ record: { name: 'Default name' } }),
@@ -610,7 +611,7 @@ const fields = scope.run(() => useRecordRelationshipFields({
   ensureOne2manyRows: () => rows.value, one2manyFieldRows: () => rows.value,
   mergeHydratedOne2manyRecords: (_name: string, records: unknown) => mergedChildren.push(records),
   nativeFormLayoutNodes: ref([]), findNativeFieldNodeInTree: () => null,
-  nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ fields: { name: { type: 'char' }, internal_note: { type: 'char' } }, tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }] } }),
+  nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ fields: { name: { type: 'char' }, internal_note: { type: 'char' } }, tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }, ...hiddenInputs] } }),
   one2manyColumnsFromSubview: () => [{ name: 'name' }], isWritableFieldVisible: () => true,
 }))!;
 const firstOwnerDescriptor = fields.effectiveFieldDescriptor('owner_id');
@@ -659,6 +660,18 @@ const childEditRequest=childInitializationRequests.at(-1)!;
 equal(childEditRequest.child_onchange, {field:'line_ids',fields:['name','internal_note'],values:{name:'Edited'},changed_fields:['name'],record_id:4}, 'child edit uses explicit owned identity and changed fields');
 equal(childEditRequest.view_id,17,'child edit retains selected parent view');
 equal(childEditRequest.context, {company_id:8,allowed_company_ids:[8]}, 'child edit retains authoritative company context');
+hiddenInputs.push({ type: 'field', name: 'owner_id', fieldInfo: { type: 'many2one', relation: 'x.owner' } });
+const parentInput = { model: 'x.parent', res_id: 9, values: {} };
+for (const [wire, expected] of [[[7, 'Label'], 7], [7, 7], [false, false]] as const) {
+  const values = { name: 'Edited', owner_id: wire };
+  await fields.loadOne2manyRowChange('line_ids', { id: 0, values, changed: ['name'] }, parentInput);
+  const block = childInitializationRequests.at(-1)!.child_onchange as { values: unknown };
+  equal(block.values, { name: 'Edited', owner_id: expected }, 'onchange consumes relation identity, including hidden data fields');
+  equal(values.owner_id, wire, 'draft retains relation label');
+}
+await assert.rejects(fields.loadOne2manyRowChange('line_ids',
+  { id: 0, values: { owner_id: ['7', 'Invalid'] }, changed: ['owner_id'] }, parentInput), /记录身份/);
+hiddenInputs.length = 0;
 childInitializationSideEffects={warnings:[{message:'Native warning'}],modifiers_patch:{name:{readonly:true}}};
 const changedInteraction = await fields.loadOne2manyRowChange('line_ids',{id:0,values:{name:'Edited'},changed:['name']},
  {model:'x.parent',res_id:null,values:{}});
