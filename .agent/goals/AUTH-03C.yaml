@@ -24,7 +24,9 @@
         "addons/smart_core/delivery/menu_service.py",
         "addons/smart_core/tests/test_delivery_menu_entry_target.py",
         "addons/smart_construction_core/core_extension.py",
-        "addons/smart_construction_core/services/role_surface_contract.py"
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "product_behavior": "已发布结算经办授权进入收入及支出结算正式导航，保持原有身份和模型授权"
     },
