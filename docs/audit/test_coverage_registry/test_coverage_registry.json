@@ -6,9 +6,9 @@
     "gated": 5,
     "on_demand": 123,
     "unwired": 125,
-    "odoo_tag_declarations": 506,
-    "gated_declarations": 112,
-    "uncovered_declarations": 394,
+    "odoo_tag_declarations": 508,
+    "gated_declarations": 113,
+    "uncovered_declarations": 395,
     "ci_unit_scripts": 33,
     "ci_unit_scripts_wired": 33,
     "ci_unit_scripts_unwired": 0
@@ -18,7 +18,7 @@
       "group": "sc_gate",
       "status": "gated",
       "kind": "odoo_tag",
-      "declarations": 82,
+      "declarations": 83,
       "files": [
         "addons/sc_norm_engine/tests/test_boq_norm_link.py",
         "addons/smart_construction_acceptance_fixture/tests/test_acceptance_fixture_guard.py",
@@ -580,6 +580,17 @@
         "make:verify.native_business.execution.orm :: native_business_execution"
       ],
       "disposition": "class-selected"
+    },
+    {
+      "group": "org_template",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_organization_template.py"
+      ],
+      "owner": "construction-product",
+      "evidence": []
     },
     {
       "group": "p0_state",
@@ -2008,17 +2019,6 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
-    },
-    {
-      "group": "org_template",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_organization_template.py"
-      ],
-      "owner": "construction-product",
-      "evidence": []
     },
     {
       "group": "p0_contract_descriptor_conformance_evidence",

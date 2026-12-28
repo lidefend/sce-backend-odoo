@@ -215,6 +215,10 @@ class TestOrganizationTemplate(TransactionCase):
         self.assertEqual(wizard["runtimeContract"]["interactionMode"], "wizard")
         self.assertIn("action_preview", {row["name"] for row in ProductCapabilityContractFacts._contract_buttons(wizard)})
 
+
+
+@tagged("post_install", "-at_install", "sc_gate", "org_template")
+class TestOrganizationTemplateConcurrency(TransactionCase):
     def test_independent_transactions_cannot_both_adopt(self):
         database_name = self.env.cr.dbname
         if not database_name.startswith("sc_test_"):
