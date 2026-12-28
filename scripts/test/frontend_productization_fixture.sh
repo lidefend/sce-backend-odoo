@@ -31,6 +31,173 @@ if [[ "$DB_NAME" == sc_frontend_acceptance ]]; then
   fi
 fi
 
+if [[ "${SC_DISPOSABLE_PURCHASE:-}" == 1 ]]; then
+  [[ "$SC_DISPOSABLE_PURPOSE" == purchase && "$COMPOSE_PROJECT_NAME" == sc-fe-local-purchase &&
+     "$SC_ACCEPTANCE_RUNTIME_PROFILE" == disposable && "$DB_NAME" == sc_frontend_acceptance &&
+     "$SC_FRONTEND_ACCEPTANCE_RUNTIME_ENTRY" == operation_entry_v1 ]] || exit 24
+  bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'DRAFT'
+import json
+from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
+
+
+def prepare_purchase(env):
+    fx._guard_acceptance_scope(env)
+    if not env['sc.edition.release.snapshot'].search_count([
+        ('product_key', '=', 'construction.standard'), ('state', '=', 'released'),
+        ('is_active', '=', True), ('active', '=', True),
+    ]):
+        raise RuntimeError('missing released navigation')
+    prefix = "smart_construction_core."
+    company = fx._company(env, "A")
+    fx._ensure_multi_company_license(env, company)
+    env = env(context=dict(env.context, allowed_company_ids=company.ids))
+    existing = env.ref(fx.MODULE + ".fe_purchase_draft", raise_if_not_found=False)
+    if existing:
+        if existing.state != "draft" or existing.company_id != company:
+            raise RuntimeError("not the owned draft")
+        if existing.partner_ref == "FE-PO-01":
+            return existing
+        if existing.partner_ref != "FE-PO-02":
+            raise RuntimeError("unexpected fixture draft marker")
+        buyer = env.ref(fx.MODULE + ".fe_user_po_buyer")
+        if existing.create_uid != buyer:
+            raise RuntimeError("unexpected fixture owner")
+
+        def owned(model, name):
+            return env[model].search([("name", "=", name), ("company_id", "=", company.id)]).ensure_one()
+
+        order = seed_draft(env, buyer, owned("res.partner", "FE Vendor A"),
+                           owned("project.project", "FE Procurement A"),
+                           owned("product.product", "FE Material A"))
+        fx._bind_xmlid(env, "fe_purchase_draft", order)
+        return order
+    fx._ensure_business_scenarios(env, company)
+
+    def identity(key, groups=()):
+        login = "fixture_role_po_" + key
+        if env["res.users"].with_context(active_test=False).search_count([("login", "=", login)]):
+            raise RuntimeError("purchase identity already exists")
+        return fx._user(env, login, "FE PO " + key, company, company, groups)
+
+    config = identity("config", [prefix + "group_sc_cap_business_config_admin"])
+    buyer, reader = identity("buyer"), identity("reader")
+    roles = env["sc.business.role"]
+    roles.import_product_default_roles(company_ids=company.ids, role_codes=["purchase_user"])
+    purchase = roles.search([("company_id", "=", company.id), ("code", "=", "purchase_user")])
+    purchase.ensure_one()
+    read = roles.with_user(config).create(dict(company_id=company.id, code="fe_po_read", name="采购单查看"))
+    env["sc.business.role.version"].with_user(config).create({
+        "role_id": read.id, "capability_group_line_ids": [(0, 0, {
+            "group_xmlid": prefix + "group_sc_cap_purchase_read",
+        })],
+    }).action_publish()
+    for user, role in [(buyer, purchase), (reader, read)]:
+        env["sc.user.role.assignment"].with_user(config).create({
+            "role_id": role.id, "user_id": user.id,
+        }).action_activate()
+    orders = env["purchase.order"]
+    if orders.with_user(reader).check_access_rights("write", raise_exception=False):
+        raise RuntimeError("purchase reader unexpectedly has write access")
+    suppliers = env["res.partner"].create([dict(name="FE Vendor " + key, supplier_rank=1,
+                                               company_id=company.id) for key in ("A", "B")])
+    projects = env["project.project"].create([dict(name="FE Procurement " + key, code="FEPO" + key,
+                                                   user_id=buyer.id, company_id=company.id) for key in ("A", "B")])
+    products = env["product.product"].create([dict(name="FE Material " + key, purchase_ok=True,
+                                                    company_id=company.id) for key in ("A", "B")])
+    order = seed_draft(env, buyer, suppliers[0], projects[0], products[0])
+    order.with_user(reader).read(["name"])
+    fx._bind_xmlid(env, "fe_purchase_draft", order)
+    return order
+
+
+def seed_draft(env, buyer, supplier, project, product):
+    orders = env["purchase.order"]
+    order = orders.with_user(buyer).create({
+        "partner_id": supplier.id, "project_id": project.id, "partner_ref": "FE-PO-01",
+        "order_line": [(0, 0, dict(product_id=product.id, name=product.name, product_qty=2,
+                                   price_unit=15, product_uom=product.uom_po_id.id,
+                                   date_planned="2027-01-05 00:00:00"))],
+    })
+    return order
+
+
+def native_comparison(env, draft):
+    from odoo.tests import Form
+    buyer = env.ref(fx.MODULE + ".fe_user_po_buyer")
+    order = draft.with_user(buyer).with_context(allowed_company_ids=draft.company_id.ids)
+    assert not order.env.su and order.create_uid == buyer
+    def owned(model, name):
+        return order.env[model].search([("name", "=", name), ("company_id", "=", order.company_id.id)]).ensure_one()
+    product = owned("product.product", "FE Material B")
+    vendor = owned("res.partner", "FE Vendor B")
+    project = owned("project.project", "FE Procurement B")
+    fields = ['product_id', 'product_uom', 'date_planned', 'product_qty', 'price_unit', 'display_type', 'name']
+    lines = order.env['purchase.order.line']
+    def describe(values):
+        return {k: str(values[k]) for k in fields if k in values and k != 'name'}
+    parent = dict(id=order.id, partner_id=vendor.id, company_id=order.company_id.id,
+                  currency_id=order.currency_id.id, date_order=str(order.date_order),
+                  date_planned=str(order.date_planned) if order.date_planned else False, project_id=project.id)
+    spec = {f: {} for f in fields}
+    defaults = lines.default_get(fields)
+    initial = lines.onchange(dict(defaults, order_id=parent), [], spec)['value']
+    change = lines.onchange({**defaults, **initial, 'order_id': parent, 'product_id': product.id},
+                            ['product_id'], spec)['value']
+    info = dict(uid=buyer.id, vendor=vendor.id, product=product.id, unit=product.uom_po_id.id,
+                order_date=parent['date_order'], defaults=describe(defaults), init=describe(initial), change=describe(change))
+    try:
+        with env.cr.savepoint():
+            form = Form(order)
+            form.partner_id = vendor
+            form.project_id = project
+            line = form.order_line.new()
+            line.product_id = product
+            line.product_qty = 3
+            line.price_unit = 17
+            info['native_form'] = dict(date=str(line.date_planned), unit=line.product_uom.id,
+                                       product=line.product_id.id, subtotal=line.price_subtotal)
+    except Exception as exc:
+        info['form_error'] = type(exc).__name__ + ': ' + str(exc)[:220]
+    from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec, onchange_native_child, initialize_native_child
+    from odoo.addons.smart_core.core.native_onchange_spec import normalize_native_onchange_values
+    parent_spec, view, _ = build_native_onchange_spec(order, include_view_id=True)
+    full = [n for n in parent_spec["order_line"]["fields"] if n not in ("id", "order_id")]
+    def replay(names, owner, normalize=False):
+        block = dict(field="order_line", fields=names, values=lines.default_get(names))
+        model, init = initialize_native_child(order, owner, parent_spec, block, order.id, view=view)
+        values = {**block["values"], **normalize_native_onchange_values(model, init['value']), "product_id": product.id}
+        if normalize:
+            values = {k: v[0] if lines._fields[k].type == 'many2one' and isinstance(v, list) else v
+                      for k, v in values.items()}
+        model, delta = onchange_native_child(order, owner, parent_spec,
+            dict(block, values=values, changed_fields=['product_id'], record_id=0),
+            order.id, view=view)
+        return describe(delta["value"])
+    info['pair'] = replay(full, parent)
+    info['numeric'] = replay(full, parent, normalize=True)
+    from odoo.addons.smart_core.delivery.runtime_route_authority import published_scene_targets
+    reader = env.ref(fx.MODULE + ".fe_user_po_reader")
+    key = "entry.smart_construction_core.menu_sc_purchase_order"
+    info['route_counts'] = {who.login: len(published_scene_targets(order.with_user(who).env, key))
+                            for who in (buyer, reader)}
+    return info
+
+
+draft = prepare_purchase(env)
+buyer = env.ref(fx.MODULE + ".fe_user_po_buyer")
+orders = env['purchase.order'].with_user(buyer).with_context(allowed_company_ids=draft.company_id.ids)
+empty = orders.create(dict(partner_id=draft.partner_id.id, project_id=draft.project_id.id,
+                           date_order=draft.date_order.replace(second=0, microsecond=0),
+                           partner_ref='FE-PO-01'))
+comparison = native_comparison(env, empty)
+if comparison.get('native_form', {}).get('subtotal') != 51:
+    raise RuntimeError('native Form did not compute expected line')
+env.cr.commit()
+print("FE_PURCHASE_DRAFT=" + json.dumps(dict(id=empty.id, name=empty.name, comparison=comparison, existing=dict(id=draft.id, name=draft.name))))
+DRAFT
+  exit 0
+fi
+
 DB_NAME="$DB_NAME" bash scripts/ops/odoo_shell_exec.sh <<'PY'
 import json
 import os

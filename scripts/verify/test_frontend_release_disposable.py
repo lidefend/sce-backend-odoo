@@ -14,6 +14,43 @@ import frontend_release_disposable as runner
 
 
 class DisposableReleaseTest(unittest.TestCase):
+    def test_purchase_installation_preserves_install_inputs(self):
+        with patch.object(runner, 'command') as invoke:
+            for path in ['addons/smart_core/models/a.py', 'addons/smart_core/views/a.xml',
+                         'addons/smart_core/handlers/__init__.py', 'addons/smart_core/__manifest__.py']:
+                invoke.return_value.stdout = path
+                with self.assertRaises(ValueError):
+                    runner.check_purchase_installation('a', 'b', {})
+            for after in ['def f(): return 2', 'def f(x): return x', 'import os', '@property\ndef f(): pass']:
+                invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=x)
+                                      for x in ['addons/smart_core/delivery/a.py', 'def f(): return 1', after]]
+                if after == 'def f(): return 2':
+                    runner.check_purchase_installation('a', 'b', {})
+                else:
+                    with self.assertRaises(ValueError):
+                        runner.check_purchase_installation('a', 'b', {})
+
+    def test_purchase_requires_disposable_database_and_excludes_probe(self):
+        with self.assertRaises(ValueError):
+            runner.main(probe=True, purchase=True)
+        with patch.object(runner, 'command') as invoke:
+            for profile, db in [('local', 'sc_frontend_acceptance'), ('disposable', 'another')]:
+                with self.assertRaises(ValueError):
+                    runner.purchase_draft(dict(SC_ACCEPTANCE_RUNTIME_PROFILE=profile, DB_NAME=db))
+            invoke.assert_not_called()
+            invoke.return_value.returncode = 0
+            invoke.return_value.stdout = 'FE_PURCHASE_DRAFT={"id":1,"name":"P1"}'
+            purchase = runner.resolve('disposable', purchase=True)
+            regular = runner.resolve('disposable')
+            for key in ('DB_DATA', 'ODOO_DATA', 'REDIS_DATA', 'COMPOSE_PROJECT_NAME',
+                        'SC_ACCEPTANCE_CREDENTIAL_CONTAINER', 'SC_ACCEPTANCE_BASE_ENV_FILE',
+                        'FRONTEND_ACCEPTANCE_PORT', 'BACKEND_ACCEPTANCE_PORT', 'ODOO_PORT'):
+                self.assertNotEqual(purchase[key], regular[key])
+            runner.purchase_draft(dict(purchase, SC_DISPOSABLE_PURPOSE='purchase'))
+            self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/purchase_draft_browser.mjs'])
+            self.assertEqual(sum(c.args[1].get('SC_DISPOSABLE_PURCHASE') == '1'
+                                 for c in invoke.call_args_list), 1)
+
     def test_cpu_profile_is_bounded_to_failure_probe_and_preserves_isolation(self):
         with patch.dict(os.environ, {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail',
                                      'DB_PASSWORD': 'untrusted', 'FRONTEND_URL': 'untrusted'}, clear=True):
@@ -24,6 +61,12 @@ class DisposableReleaseTest(unittest.TestCase):
             os.environ['DELIVERY_HARDENING_CPU_PROFILE'] = '../../untrusted'
             with self.assertRaises(ValueError):
                 runner.isolated_environment(True)
+
+    def test_purchase_entry_is_separate_from_full_release(self):
+        plan = subprocess.check_output(["make", "-n", "verify.frontend.purchase_draft.browser"],
+                                       cwd=ROOT, text=True)
+        self.assertIn("frontend_release_disposable.py --purchase-draft", plan)
+        self.assertNotIn("verify.frontend.release.local", plan)
 
     def test_make_accepts_disposable_profile_before_runtime(self):
         result = subprocess.run(["make", "-n", "acceptance.runtime.carrier.provision",

@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "FE-STD-01C-FIXTURE",
+  "branch": "feature/fe-std-01c-fixture",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01C-FIXTURE.yaml",
+  "record": ".agent/goals/FE-STD-01C-FIXTURE.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FE-STD-01C-FIXTURE/run.json",
+    ".agent/goals/FE-STD-01C-FIXTURE.yaml",
+    "config/frontend/acceptance_environments_v1.json",
+    "make/frontend.mk",
+    "scripts/dev/frontend_acceptance_runtime_profile.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/test/frontend_productization_fixture.sh",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/purchase_draft_browser.mjs",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/test_ci_path_ownership.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "frontend"
+  },
+  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
+  "checks": {
+    "ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/frontend/acceptance_environments_v1.json",
+        "make/frontend.mk",
+        "scripts/dev/frontend_acceptance_runtime_profile.py",
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py"
+      ]
+    },
+    "disposable": {
+      "target": "verify.acceptance.disposable.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/frontend/acceptance_environments_v1.json",
+        "make/frontend.mk",
+        "scripts/dev/frontend_acceptance_runtime_profile.py",
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py"
+      ]
+    },
+    "purchase": {
+      "target": "verify.frontend.purchase_draft.browser",
+      "kind": "runtime",
+      "inputs": [
+        "config/frontend/acceptance_environments_v1.json",
+        "make/frontend.mk",
+        "scripts/dev/frontend_acceptance_runtime_profile.py",
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "独立交付隔离采购夹具与精准归属",
+  "validation_trace": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。"
+}

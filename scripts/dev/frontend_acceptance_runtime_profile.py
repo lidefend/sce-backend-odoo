@@ -55,7 +55,7 @@ def _primary_worktree() -> Path:
     return common_path.parent
 
 
-def resolve(profile_name: str) -> dict[str, str]:
+def resolve(profile_name: str, *, purchase=False) -> dict[str, str]:
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     profile = (policy.get("profiles") or {}).get(profile_name)
     if not isinstance(profile, dict):
@@ -63,6 +63,15 @@ def resolve(profile_name: str) -> dict[str, str]:
     runtime = profile.get("managed_runtime")
     if not isinstance(runtime, dict):
         raise ValueError(f"profile {profile_name} has no managed_runtime contract")
+    if purchase:
+        if profile_name != "disposable":
+            raise ValueError("purchase draft requires disposable profile")
+        resources = runtime["purchase_draft_resources"]
+        if set(resources) != {"base_env_file", "compose_project", "credential_container",
+                              "database_filter", "volumes", "services"}:
+            raise ValueError("invalid purchase resources")
+        runtime = {**runtime, **resources}
+        profile = {**profile, "base_url": "http://127.0.0.1:5186"}
     database = profile.get("database")
     expected_filter = f"^{database}$"
     if runtime.get("database_filter") != expected_filter:
@@ -121,7 +130,7 @@ def main() -> int:
     parser.add_argument("--profile", default="local")
     parser.add_argument("--get")
     args = parser.parse_args()
-    values = resolve(args.profile)
+    values = resolve(args.profile, purchase=os.environ.get("SC_DISPOSABLE_PURPOSE") == "purchase")
     if args.get:
         if args.get not in values:
             raise ValueError(f"unknown managed runtime key: {args.get}")
