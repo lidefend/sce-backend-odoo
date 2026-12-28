@@ -40,7 +40,7 @@
                 <footer>
                     <button name="action_preview" type="object" string="检查已有数据" class="oe_highlight"
                             invisible="state == 'done'"/>
-                    <button name="action_apply" type="object" string="确认采用" class="oe_highlight"
+                    <button name="action_apply" type="object" string="确认采用" class="btn-secondary"
                             invisible="state != 'preview' or conflict_count != 0"/>
                     <button string="关闭" special="cancel"/>
                 </footer>
