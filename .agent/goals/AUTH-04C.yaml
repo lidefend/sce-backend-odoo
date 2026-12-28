@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-04C",
+    "title": "企业角色经营与资金金额权限配置",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "企业角色版本、原生金额组及授权审批",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "施工标准产品",
+    "objective": "独立配置经营与资金金额，使用同角色版本数据范围和既有授权流程。",
+    "why_here": "角色版本及原生金额组已归行业层，复用 P0 原生视图交付。",
+    "why_not_elsewhere": [
+      "金额配置属于企业业务角色，保持既有平台、原生 ACL 和业务导航。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-04C.yaml",
+        ".agent/runs/AUTH-04C/run.json",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "product_behavior": "企业角色配置、版本授权及审批预览"
+    },
+    "acceptance": [
+      "verify.product.fact_closure.orm",
+      "verify.unified_page_contract.v2.assembler"
+    ],
+    "exclusions": [
+      "成本利润自定义开放、统一导航实施、部署、练习租户"
+    ],
+    "rollback": "回退候选代码。现有发布版本和权限来源保持独立。",
+    "run": ".agent/runs/AUTH-04C/run.json"
+  }
+}

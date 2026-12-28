@@ -1,0 +1,84 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cd0bcd0e8517beea6bf72cdc81cc05826ffb2dde",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/AUTH-04C.yaml",
+    ".agent/runs/AUTH-04C/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "现有受管 Make 与可回滚隔离安装库"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "角色金额原生视图、草稿和授权链定向测试"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交 Draft 等待现有四项精确候选检查。",
+  "id": "AUTH-04C",
+  "branch": "feature/auth-04c-role-amount-access",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-04C.yaml",
+  "record": ".agent/goals/AUTH-04C.yaml",
+  "native_reuse": {
+    "candidate_digest": "9bd08a8bf8982ccb59b5fc883ab5aea611e98008f48d968df4a1aad9041663f1",
+    "decision": "Reuse native field groups and the existing enterprise role version and tier approval.",
+    "upstream": "Native Odoo views, field groups, record access, and the existing role-source authorization reconciliation.",
+    "gap": "Enterprise roles cannot independently choose the two existing amount groups.",
+    "extension": "Expose two selections in the existing version, record group closure in the published snapshot, and use existing preview, grant, migration and revoke.",
+    "verification": "Drive real role grant and revoke through independent approval, then read cross-company, cross-strategy and joint-field amounts with a non-sudo account in the isolated installation."
+  },
+  "verification_observations": {
+    "isolated_non_sudo_amount_scope": {
+      "status": "passed",
+      "receipt": ".runtime/pub/auth-04c-acceptance.log"
+    },
+    "product_fact_closure": {
+      "status": "pending"
+    },
+    "remote_integration": {
+      "status": "pending"
+    }
+  }
+}
