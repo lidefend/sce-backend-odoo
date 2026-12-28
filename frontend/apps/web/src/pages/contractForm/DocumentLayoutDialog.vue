@@ -33,7 +33,9 @@
       <div class="preview">
         <strong>{{ updating ? '正在更新预览…' : '布局预览' }}</strong>
         <p>预览不反映纸张变化。请保存后下载 PDF 样张，核对纸张、方向和分页。</p>
-        <iframe v-if="preview" title="单据布局预览" sandbox="" referrerpolicy="no-referrer" :srcdoc="preview" />
+        <div v-if="preview" class="paper">
+          <iframe title="单据布局预览" sandbox="" referrerpolicy="no-referrer" :srcdoc="preview" />
+        </div>
       </div>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -96,7 +98,7 @@ async function read(initial: boolean, revision: number) {
       company.value = String(data.company || '');
     }
     base.value = data.values as Draft;
-    preview.value = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">${data.preview}`;
+    preview.value = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">${data.preview}`;
   } catch (e) {
     if (revision === generation) { preview.value = ''; showError(e); }
   } finally {
@@ -159,7 +161,17 @@ onMounted(() => void read(true, ++generation));
 .color-row { display: flex; align-items: center; gap: var(--sc-product-space-2); }
 .preview { display: flex; flex-direction: column; gap: var(--sc-product-space-2); min-width: 0; }
 .preview p { margin: 0; color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); }
-iframe { border: 1px solid var(--sc-app-border); flex: 1; min-height: 38vh; background: white; width: 100%; }
+.color-row span { flex-shrink: 0; }
+.paper { align-self: center; max-width: 100%; overflow: auto; border: 1px solid var(--sc-app-border); }
+/* Match Odoo's iframe_wrapper viewport so responsive breakpoints and footers stay in place. */
+iframe { display: block; box-sizing: border-box; border: 0; width: 794px; height: 1155px;
+  padding-block: 16px; zoom: 0.45; background: white; }
+@media (max-width: 1100px), (max-height: 900px) {
+  iframe { zoom: 0.36; }
+}
+@media (max-width: 600px) {
+  iframe { zoom: 0.3; }
+}
 @media (max-width: 740px) {
   .document-layout { grid-template-columns: minmax(0, 1fr); max-height: 65vh; overflow: auto; }
   .settings { max-height: none; }

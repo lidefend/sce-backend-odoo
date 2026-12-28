@@ -3988,6 +3988,12 @@ class TestScenarioDirectInitialization(
                          logo=image, report_header="测试企业标语", report_footer="正式页脚",
                          company_details="测试企业资料", layout_background="Custom", layout_background_image=image)
             preview = execute("preview", **draft)
+            self.assertIn("data:font/ttf;base64,", preview["preview"])
+            self.assertIn(".container", preview["preview"])
+            self.assertNotIn("<link", preview["preview"])
+            geometric = execute("preview", layout_background="Geometric")
+            self.assertIn("data:image/jpeg;base64,", geometric["preview"])
+            self.assertNotIn("/base/static/img/bg_background_template.jpg", geometric["preview"])
             self.assertIn("测试企业标语", preview["preview"])
             self.assertIn("正式页脚", preview["preview"])
             self.assertIn("测试企业资料", preview["preview"])
@@ -4130,6 +4136,7 @@ class TestScenarioDirectInitialization(
             })
             administrator.action_sc_document_layout({"operation": "save", "values": {
                 "paperformat_id": paper.id, "report_footer": "企业打印验证",
+                "report_header": "正式页眉", "company_details": "企业配置验证",
                 "report_layout_id": self.env.ref("web.report_layout_boxed").id,
             }})
             with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
@@ -4147,6 +4154,8 @@ class TestScenarioDirectInitialization(
         replay = Path("/tmp/payment-print-replay")
         if (os.environ.get("SC_ENVIRONMENT") == "test" and os.environ.get("SC_TEST_DB_NAME") == self.env.cr.dbname
                 and replay.is_dir() and not replay.is_symlink()):
+            with (replay / "landscape.json").open("x", encoding="utf-8") as output:
+                json.dump([sample, printed], output)
             with (replay / "payment.json").open("x", encoding="utf-8") as output:
                 json.dump([page_contract, params, result["data"], without_template], output,
                           default=str, ensure_ascii=False)

@@ -9,7 +9,7 @@ from PIL import Image
 
 from odoo import _
 from odoo.exceptions import ValidationError
-from odoo.tools import html2plaintext, plaintext2html
+from odoo.tools import file_open, html2plaintext, plaintext2html
 
 # The native wizard exposes internal related fields as well. Never allow clients
 # to supply a company, view, action, asset, CSS or report identifier.
@@ -99,19 +99,38 @@ def _field_values(wizard):
     return values
 
 
+def _static_data(path, mime):
+    with file_open(path, "rb") as source:
+        return "data:%s;base64,%s" % (mime, base64.b64encode(source.read()).decode("ascii"))
+
+
 def _preview(wizard):
-    # Supply the native stylesheet inside the isolated document even when the
-    # custom web client is served on a different origin from /web/assets.
+    # The sandbox cannot load /web/assets or fetch fonts with the user's session.
+    # Bind the stock report bundle directly, never resolve URLs supplied by HTML.
     doc = etree.HTML(str(wizard.preview))
     for link in doc.xpath("//link"):
-        href = link.get("href", "")
-        if re.fullmatch(r"/web/assets/[a-zA-Z0-9_/.-]+/web\.report_assets_common(?:\.min)?\.css", href):
-            asset = wizard.env["ir.attachment"].search([
-                ("url", "=", href), ("public", "=", True), ("mimetype", "=", "text/css"),
-            ], limit=1)
-            if asset and asset.raw:
-                etree.SubElement(doc.find("head"), "style").text = asset.raw.decode("utf-8")
         link.getparent().remove(link)
+    bundle = wizard.env["ir.qweb"]._get_asset_bundle("web.report_assets_common", js=False)
+    css = "\n".join(asset.raw.decode("utf-8") for asset in bundle.css() if asset.raw)
+    if not css:
+        raise ValidationError(_("无法加载单据预览样式。"))
+    font = wizard.font or "Lato"
+    if font == "Lato":
+        src = _static_data("web/static/fonts/lato/Lato-Reg-webfont.woff", "font/woff")
+    elif font in ("Roboto", "Open_Sans", "Montserrat", "Oswald", "Raleway", "Tajawal"):
+        src = _static_data(f"web/static/fonts/google/{font}/{font}-Regular.ttf", "font/ttf")
+    else:
+        src = None
+    if src:
+        css += f"\n@font-face{{font-family:'{font}';src:url({src});font-weight:400}}"
+    style = etree.Element("style")
+    style.text = css
+    doc.find("head").insert(0, style)
+    if wizard.layout_background == "Geometric":
+        path = "base/static/img/bg_background_template.jpg"
+        image = _static_data(path, "image/jpeg")
+        for node in doc.xpath("//*[@style]"):
+            node.set("style", node.get("style").replace("/" + path, image))
     for node in doc.xpath("//script|//base|//iframe|//object|//embed|//meta[@http-equiv]"):
         node.getparent().remove(node)
     for node in doc.xpath("//*[@href]"):
