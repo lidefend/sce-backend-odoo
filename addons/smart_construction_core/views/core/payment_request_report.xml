@@ -3,10 +3,9 @@
     <template id="report_payment_request">
         <t t-call="web.html_container">
             <t t-foreach="docs._payment_print_documents()" t-as="o">
-                <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"
-                     t-att-data-oe-lang="o.env.context.get('lang')">
+                <t t-call="web.external_layout">
                     <style>
-                        .payment-sheet { font: 14px/1.5 "Noto Sans CJK SC", sans-serif; color: #192d40; }
+                        .payment-sheet { font-size: 14px; line-height: 1.5; }
                         .payment-sheet h2 { text-align: center; letter-spacing: 6px; }
                         .payment-sheet table { width: 100%; table-layout: fixed; margin: 12px 0; border-collapse: collapse; }
                         .payment-sheet th, .payment-sheet td { border: 1px solid #8294a3; padding: 6px; word-wrap: break-word; }
@@ -46,7 +45,7 @@
                         <p t-if="o.detail_amount_consistency_message" t-field="o.detail_amount_consistency_message"/>
                         <p t-if="o.note">备注　<span t-field="o.note"/></p>
                     </div>
-                </div>
+                </t>
             </t>
         </t>
     </template>
@@ -55,7 +54,7 @@
         <field name="model">payment.request</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">smart_construction_core.report_payment_request</field>
-        <field name="paperformat_id" ref="base.paperformat_euro"/>
+        <field name="paperformat_id" eval="False"/>
         <field name="binding_model_id" ref="model_payment_request"/>
         <field name="binding_type">report</field>
         <field name="binding_view_types">list,form</field>

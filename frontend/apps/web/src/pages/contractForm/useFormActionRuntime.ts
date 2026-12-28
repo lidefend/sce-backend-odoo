@@ -25,6 +25,7 @@ type SceneMutationInput = {
 
 export function useFormActionRuntime(params: {
   printCurrentForm?: () => void;
+  openDocumentLayout?: (call: (input: Record<string, unknown>) => Promise<unknown>) => void;
   downloadReport?: (id: string, recordId: number, owns: () => boolean) => Promise<void>;
   beginActionFeedback?: () => ActionFeedbackOwner;
   actionId: () => number;
@@ -189,6 +190,20 @@ export function useFormActionRuntime(params: {
       }
     }
     if (plan.kind === 'record_button') {
+      if (action.requiredParams?.length === 1 && action.requiredParams[0] === 'document_layout') {
+        const source = { actionId: params.actionId(), menuId: params.routeMenuId(),
+          sceneKey: params.sceneKey?.(), query: params.currentQuery() };
+        params.openDocumentLayout?.(async (input) => {
+          if (!ownsOperation()) throw new Error('当前企业或页面已变更，请重新打开打印样式。');
+          const response = await executeRecordButton(buildFormButtonRequest(plan, source,
+            action.executionScope, { document_layout: input }));
+          const result = response.result?.raw_action;
+          if (!ownsOperation() || result?.tag !== 'document_layout') throw new Error('无法读取当前企业打印样式。');
+          if (input.operation === 'save') params.invalidateRecordContractCache?.();
+          return result.params;
+        });
+        return;
+      }
       const actionParams = await params.collectActionParams(action);
       if (actionParams === null || !ownsOperation() || params.busyKind.value) return;
       if (plan.recordId !== null

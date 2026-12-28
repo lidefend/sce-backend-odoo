@@ -1,0 +1,171 @@
+"""Bounded transport for the stock Odoo document layout transient form."""
+import base64
+import binascii
+import re
+from io import BytesIO
+
+from lxml import etree
+from PIL import Image
+
+from odoo import _
+from odoo.exceptions import ValidationError
+from odoo.tools import html2plaintext, plaintext2html
+
+# The native wizard exposes internal related fields as well. Never allow clients
+# to supply a company, view, action, asset, CSS or report identifier.
+_LAYOUTS = (("standard", "标准"), ("boxed", "方框"), ("bold", "加粗"), ("striped", "条纹"))
+_LABELS = {
+    "layout_background": "背景", "layout_background_image": "自定义背景图片",
+    "report_header": "企业标语", "company_details": "企业信息",
+}
+_TEXT = ("report_header", "company_details", "report_footer")
+_IMAGES = ("logo", "layout_background_image")
+_COLORS = ("primary_color", "secondary_color")
+_EDITABLE = (*_TEXT, *_IMAGES, *_COLORS, "font", "layout_background", "paperformat_id", "report_layout_id")
+
+
+def _image(value):
+    if value is False:
+        return False
+    if not isinstance(value, str) or len(value) > 2800000:
+        raise ValidationError(_("请上传不超过 2 MB 的 PNG 或 JPEG 图片。"))
+    try:
+        data = base64.b64decode(value, validate=True)
+        if len(data) > 2097152:
+            raise ValueError()
+        with Image.open(BytesIO(data), formats=["PNG", "JPEG"]) as image:
+            if image.width * image.height > 8000000:
+                raise ValueError()
+            image.load()
+            out = BytesIO()
+            image.save(out, format=image.format)
+            return base64.b64encode(out.getvalue())
+    except (ValueError, OSError, binascii.Error, Image.DecompressionBombError) as exc:
+        raise ValidationError(_("图片无效或过大，请选择 PNG 或 JPEG 图片。")) from exc
+
+
+def _choices(env, wizard):
+    layouts = []
+    for key, label in _LAYOUTS:
+        row = env.ref("web.report_layout_" + key)
+        view = env.ref("web.external_layout_" + key)
+        if row.view_id == view and view.active and view.type == "qweb":
+            layouts.append((row.id, label))
+    papers = env["report.paperformat"].search([("report_ids", "=", False)])
+    # A company can already use a paper format also pinned by another report.
+    papers |= wizard.company_id.paperformat_id
+    return {
+        "report_layout_id": layouts,
+        "paperformat_id": [(p.id, p.name) for p in papers],
+        **{name: wizard._fields[name]._description_selection(env) for name in ("font", "layout_background")},
+    }
+
+
+def _draft(wizard, values, choices):
+    if not isinstance(values, dict) or set(values) - set(_EDITABLE):
+        raise ValidationError(_("打印样式包含未授权字段。"))
+    for name, value in values.items():
+        if name in choices:
+            if not any(type(value) is type(key) and value == key for key, _label in choices[name]):
+                raise ValidationError(_("请选择可用的布局、纸张、字体或背景。"))
+        elif name in _IMAGES:
+            value = _image(value)
+        elif name in _COLORS:
+            if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                raise ValidationError(_("请选择有效的颜色。"))
+        elif name in _TEXT:
+            if not isinstance(value, str) or len(value) > 2000:
+                raise ValidationError(_("页眉、企业信息和页脚每项最多 2000 字。"))
+            value = plaintext2html(value) if value else ""
+        wizard[name] = value
+    if wizard.report_layout_id.id not in dict(choices["report_layout_id"]):
+        raise ValidationError(_("请选择受支持的单据布局。"))
+    wizard._onchange_report_layout_id()
+    if "logo" in values and not set(_COLORS).intersection(values):
+        wizard._onchange_logo()
+
+
+def _field_values(wizard):
+    values = {}
+    for name in _EDITABLE:
+        value = wizard[name]
+        if name in _TEXT:
+            value = html2plaintext(value or "", include_references=False).strip()
+        elif name in _IMAGES:
+            value = value.decode("ascii") if isinstance(value, bytes) else value
+        elif wizard._fields[name].type == "many2one":
+            value = value.id
+        values[name] = value
+    return values
+
+
+def _preview(wizard):
+    # Supply the native stylesheet inside the isolated document even when the
+    # custom web client is served on a different origin from /web/assets.
+    doc = etree.HTML(str(wizard.preview))
+    for link in doc.xpath("//link"):
+        href = link.get("href", "")
+        if re.fullmatch(r"/web/assets/[a-zA-Z0-9_/.-]+/web\.report_assets_common(?:\.min)?\.css", href):
+            asset = wizard.env["ir.attachment"].search([
+                ("url", "=", href), ("public", "=", True), ("mimetype", "=", "text/css"),
+            ], limit=1)
+            if asset and asset.raw:
+                etree.SubElement(doc.find("head"), "style").text = asset.raw.decode("utf-8")
+        link.getparent().remove(link)
+    for node in doc.xpath("//script|//base|//iframe|//object|//embed|//meta[@http-equiv]"):
+        node.getparent().remove(node)
+    for node in doc.xpath("//*[@href]"):
+        del node.attrib["href"]
+    return etree.tostring(doc, method="html", encoding="unicode")
+
+
+def company_document_layout(company, request):
+    """Called only after the product has authorized the company and its administrator."""
+    if not isinstance(request, dict) or set(request) - {"operation", "values"}:
+        raise ValidationError(_("打印样式请求无效。"))
+    operation = request.get("operation")
+    values = request.get("values", {})
+    if operation not in ("open", "preview", "save", "sample") or (operation in ("open", "sample") and values):
+        raise ValidationError(_("请先保存打印样式，再下载样张。"))
+    scoped = company.with_context({"lang": company.env.lang, "allowed_company_ids": company.ids, "bin_size": False})
+    if operation == "sample":
+        report = scoped.env.ref("web.action_report_layout_preview")
+        pdf, kind = scoped.env["ir.actions.report"]._render_qweb_pdf(report.id, scoped.ids)
+        if kind != "pdf" or not pdf.startswith(b"%PDF-"):
+            raise ValidationError(_("未生成 PDF 样张。"))
+        return {"type": "ir.actions.client", "tag": "document_layout", "params": {
+            "pdf": base64.b64encode(pdf).decode("ascii"),
+        }}
+
+    # The system-only transient has writable company-related fields. Use new()
+    # and native onchange for drafts. Only an explicit save may run their inverse.
+    env = scoped.sudo().env
+    model = env["base.document.layout"]
+    wizard = model.new({"company_id": company.id, **model.default_get(["company_details", "report_footer"])})
+    wizard._onchange_company_id()
+    choices = _choices(env, wizard)
+    _draft(wizard, values, choices)
+    if operation == "save":
+        if wizard.layout_background == "Custom" and not wizard.layout_background_image:
+            raise ValidationError(_("请选择自定义背景图片。"))
+        # Preserve native rich text and images that were not edited.
+        updates = {name: wizard[name] for name in values if name != "report_layout_id"}
+        updates.update(external_report_layout_id=wizard.external_report_layout_id.id,
+                       primary_color=wizard.primary_color, secondary_color=wizard.secondary_color)
+        if "paperformat_id" in updates:
+            updates["paperformat_id"] = wizard.paperformat_id.id
+        with company.env.cr.savepoint():
+            env["res.company"].browse(company.id).write(updates)
+        return {"type": "ir.actions.client", "tag": "document_layout", "params": {"saved": True}}
+
+    result = {"preview": _preview(wizard), "values": _field_values(wizard)}
+    if operation == "open":
+        view = env.ref("web.view_base_document_layout")
+        arch = view._get_combined_arch()
+        result.update(company=company.display_name, model=model._name, fields=[
+            {"name": name, "widget": node.get("widget") or model._fields[name].type,
+             "label": _LABELS.get(name) or node.get("string") or model._fields[name]._description_string(env),
+             "choices": choices.get(name, []), "required": node.get("required") == "1"}
+            for node in arch.iter("field") if (name := node.get("name")) in _EDITABLE
+        ])
+    return {"type": "ir.actions.client", "tag": "document_layout", "params": result}

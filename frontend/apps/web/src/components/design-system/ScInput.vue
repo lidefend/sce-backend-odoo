@@ -108,7 +108,7 @@ const props = withDefaults(defineProps<{
   readonly?: boolean;
   required?: boolean;
   loading?: boolean;
-  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time';
+  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time' | 'color';
   placeholder?: string;
   name?: string;
   inputMode?: 'text' | 'decimal' | 'numeric';

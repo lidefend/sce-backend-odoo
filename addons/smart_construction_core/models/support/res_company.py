@@ -88,6 +88,18 @@ class ResCompany(models.Model):
         })
         return action
 
+    def action_sc_document_layout(self, document_layout=None):
+        """Delegate only current-company layout settings, never arbitrary company writes."""
+        from odoo.addons.smart_core.core.document_layout import company_document_layout
+
+        self.ensure_one()
+        if (self != self.env.company or not self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_business_config_admin")):
+            raise AccessError(_("仅业务配置管理员可设置当前企业的打印样式。"))
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        return company_document_layout(self, document_layout)
+
     def write(self, vals):
         if (not self.env.su
                 and self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")

@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "NATIVE-BUSINESS-OUTPUT-01",
   "branch": "feature/native-report-projection-01",
-  "baseline_sha": "82e6df8f0dff8712ae5a40846dc0703c49ebf93c",
+  "baseline_sha": "c75729ce39933c9113a4190765f0bad18b4a59df",
   "status": "active",
   "goal": ".agent/goals/NATIVE-BUSINESS-OUTPUT-01.yaml",
   "record": "docs/ops/iterations/native_report_projection_01_source_supply_20261228.md",
@@ -52,7 +52,12 @@
     "docs/frontend_productization/decision-authority-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "frontend/apps/web/index.html",
-    "frontend/apps/web/src/components/design-system/ScInput.vue"
+    "frontend/apps/web/src/components/design-system/ScInput.vue",
+    "addons/smart_core/core/document_layout.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_construction_core/models/support/res_company.py",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue"
   ],
   "environment": {
     "kind": "offline",
@@ -194,10 +199,14 @@
         "scripts/dev/local_test_runner.py",
         "scripts/dev/product_test_template_archive.py",
         "scripts/dev/local_test_inputs.py",
-        "scripts/test/odoo_ordered_tests.py"
+        "scripts/test/odoo_ordered_tests.py",
+        "addons/smart_core/core/document_layout.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
       ],
       "readback": {
-        "artifact": ".runtime/native-report-projection-01/r1-fact-closure.json"
+        "artifact": ".runtime/native-report-projection-01/r2-fact-closure.json"
       }
     },
     "template_reuse_unit": {
@@ -251,7 +260,12 @@
         "frontend/apps/web/src/pages/ContractFormPage.vue",
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
         "frontend/apps/web/index.html",
-        "frontend/apps/web/src/components/design-system/ScInput.vue"
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "addons/smart_core/core/document_layout.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue"
       ]
     }
   },
@@ -374,5 +388,5 @@
       "limits": "Temporary test transport removed after acceptance. Native CSS served by a test-only local asset server to avoid transaction lock. Physical printing, persistent deployment and remote CI not performed."
     }
   },
-  "next_exact_step": "R1 on PR #1403: verify frozen HEAD with file download ORM, fresh product facts and Chromium print previews. Await independent review without merge or deployment."
+  "next_exact_step": "R2 approved on R1 632813ff0. Use the native document layout wizard, QWeb and company fields, project its input contract on the existing enterprise settings button. Validate non-persistent preview, current-company access, PDF, browser and integration. Independent review only."
 }

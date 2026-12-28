@@ -1463,6 +1463,13 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
 
         self.assertEqual(action["presentation"]["tier"], "secondary")
 
+    def test_object_button_projects_declared_public_parameters(self):
+        for key in ("document_layout", "_private", "invalid.name"):
+            options = repr({"required_params": [key]})
+            element = _parse_test_xml(f'<button type="object" name="action_settings" string="Settings" options="{options}"/>')
+            action = self.tree_form_parser._button_to_action(element, level="header")
+            self.assertEqual(action.get("required_params", []), [key] if key == "document_layout" else [])
+
     def test_smart_button_projects_to_authoritative_stat_region(self):
         element = _parse_test_xml(
             '<button class="oe_stat_button" type="object" name="action_open_lines" string="Lines"/>'

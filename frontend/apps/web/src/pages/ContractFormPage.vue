@@ -26,6 +26,7 @@
     :data-v2-shadow-value-source="v2ShadowValueSourceKind"
     :data-v2-shadow-error="v2ContractDecodeError || '-'"
   >
+    <DocumentLayoutDialog v-if="layoutRequest" :request="layoutRequest" @close="layoutRequest = null" />
     <ScDialog
       v-if="dialogOnchangeWarning"
       :open="true"
@@ -329,6 +330,7 @@
 import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
 import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
+import DocumentLayoutDialog from './contractForm/DocumentLayoutDialog.vue';
 import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
@@ -1489,9 +1491,12 @@ const {
   submissionFeedback,
   validationErrors,
 });
+const layoutRequest = ref<((input: Record<string, unknown>) => Promise<unknown>) | null>(null);
+watch(() => route.fullPath, () => { layoutRequest.value = null; });
 const {
   runAction,
 } = useFormActionRuntime({
+  openDocumentLayout: call => { layoutRequest.value = call; },
   printCurrentForm: () => {
     if (status.value === 'ok' && !isConfigurationPreview.value && !showCurrentFormFieldConfigScope.value) window.print();
   },

@@ -3121,10 +3121,13 @@ class TestScenarioDirectInitialization(
                 settings_entries,
                 [
                     ("object", "action_sc_open_enterprise_profile"),
+                    ("object", "action_sc_document_layout"),
                     ("action", str(system_users.id)),
                 ],
                 repr(settings_entries[:12]),
             )
+            layout_rule = next(row["rule"] for row in native_buttons if row["name"] == "action_sc_document_layout")
+            self._assert_document_layout(actor_company, ordinary, layout_rule, menu, settings_target["scene_key"])
             system_user_contract = ProductCapabilityContractFacts._contract_for(
                 self, actor_env, system_users, None, "tree",
             )
@@ -3935,6 +3938,78 @@ class TestScenarioDirectInitialization(
             "project_initiation_after_role_assignment": True,
         }
 
+    def _assert_document_layout(self, admin_company, ordinary, rule, menu, scene):
+        from io import BytesIO
+        from PIL import Image
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        self.assertEqual(rule.get("required_params"), ["document_layout"], rule)
+        self.assertTrue(rule["allowed"] and rule["enabled"])
+        def execute(operation, **values):
+            response = ExecuteButtonHandler(
+                env=admin_company.env, su_env=self.env,
+                context={"allowed_company_ids": admin_company.ids},
+                payload={
+                    "meta": {"action_id": menu.action.id, "menu_id": menu.id, "scene_key": scene},
+                    "params": {
+                        "model": "res.company", "res_id": admin_company.id,
+                        "button": {
+                            "type": "object", "name": "action_sc_document_layout",
+                            "action_id": rule["actionId"], "backend_identity": rule["backendIdentity"],
+                            "source_widget_id": rule["sourceWidgetId"], "source_channel": rule["sourceChannel"],
+                        },
+                        "action_params": {"document_layout": {"operation": operation, "values": values}},
+                    },
+                },
+            ).handle()
+            self.assertTrue(response["ok"], response.get("error"))
+            return response["data"]["result"]["raw_action"]["params"]
+
+        with self.env.cr.savepoint() as fixture:
+            original = admin_company.sudo()
+            before = original.read(["logo", "report_header", "report_footer", "company_details", "font",
+                                    "primary_color", "layout_background", "external_report_layout_id", "paperformat_id"])
+            with self.assertRaises(AccessError):
+                admin_company.with_user(ordinary).action_sc_document_layout({"operation": "save"})
+            with self.assertRaises(AccessError):
+                self.env.company.with_env(admin_company.env).action_sc_document_layout({"operation": "save"})
+            for change in ({"company_id": self.env.company.id}, {"external_report_layout_id": 1},
+                           {"primary_color": "not a color"}, {"report_layout_id": -1}, {"logo": "invalid"}):
+                with self.assertRaises(ValidationError):
+                    admin_company.action_sc_document_layout({"operation": "save", "values": change})
+            opened = execute("open")
+            fields = {row["name"]: row for row in opened["fields"]}
+            self.assertEqual(len(fields["report_layout_id"]["choices"]), 4)
+            self.assertEqual(fields["primary_color"]["widget"], "color")
+            buffer = BytesIO()
+            Image.new("RGB", (80, 36), (25, 94, 172)).save(buffer, "PNG")
+            image = base64.b64encode(buffer.getvalue()).decode()
+            draft = dict(primary_color="#154586", secondary_color="#3870B1", font="Roboto",
+                         logo=image, report_header="测试企业标语", report_footer="正式页脚",
+                         company_details="测试企业资料", layout_background="Custom", layout_background_image=image)
+            preview = execute("preview", **draft)
+            self.assertIn("测试企业标语", preview["preview"])
+            self.assertIn("正式页脚", preview["preview"])
+            self.assertIn("测试企业资料", preview["preview"])
+            self.assertIn("#154586", preview["preview"].upper())
+            self.assertIn("Roboto", preview["preview"])
+            self.assertIn("data:image", preview["preview"])
+            self.assertEqual(original.read(list(set(before[0]) - {"id"})), before)
+            self.assertEqual(execute("open")["values"], opened["values"])
+            with self.assertRaises(ValidationError):
+                admin_company.action_sc_document_layout({"operation": "sample", "values": draft})
+            for key, label in fields["report_layout_id"]["choices"]:
+                with self.subTest(layout=label):
+                    self.assertTrue(execute("save", report_layout_id=key, **draft)["saved"])
+                    after = execute("open")
+                    self.assertEqual(after["values"]["report_layout_id"], key)
+                    self.assertIn(original.external_report_layout_id.key.split(".")[-1].replace("external_layout", "o_report_layout"), after["preview"])
+                    for field in ("font", "primary_color", "secondary_color", "report_footer", "layout_background"):
+                        self.assertEqual(after["values"][field], draft[field])
+                    self.assertTrue(after["values"]["logo"] and after["values"]["layout_background_image"])
+            print("DOCUMENT_LAYOUT_ALIGNMENT layouts=4 preview=isolated current_company=verified")
+            fixture.rollback()
+
     def _assert_payment_print_contract(self, payment, actor, company):
         from io import BytesIO
         from PyPDF2 import PdfFileReader
@@ -4036,6 +4111,36 @@ class TestScenarioDirectInitialization(
         for page in pdf.pages:
             fonts = page["/Resources"]["/Font"]
             self.assertTrue(any("CJK" in str(font.getObject()["/BaseFont"]) for font in fonts.values()))
+
+        self.assertFalse(report.paperformat_id)
+        self.assertAlmostEqual(float(pdf.pages[0].mediaBox.getWidth()), 595, delta=3)
+        with self.env.cr.savepoint() as paper_fixture:
+            manager = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+                "name": "打印样式管理员", "login": "print.layout.admin",
+                "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, [self.env.ref(key).id for key in (
+                    "base.group_user", "smart_core.group_smart_core_non_customer_data_user",
+                    "smart_construction_core.group_sc_cap_business_config_admin",
+                )])],
+            })
+            administrator = company.with_user(manager).with_context(allowed_company_ids=company.ids)
+            paper = self.env["report.paperformat"].create({
+                "name": "测试横向纸张", "format": "A4", "orientation": "Landscape",
+                "margin_top": 40, "margin_bottom": 25, "header_spacing": 25,
+            })
+            administrator.action_sc_document_layout({"operation": "save", "values": {
+                "paperformat_id": paper.id, "report_footer": "企业打印验证",
+                "report_layout_id": self.env.ref("web.report_layout_boxed").id,
+            }})
+            with patch.object(type(reports), "_render_qweb_pdf", render_pdf):
+                sample = administrator.action_sc_document_layout({"operation": "sample"})["params"]["pdf"]
+                printed = download()["data"]["datas"]
+            for stream in (printed, sample):
+                landscape = PdfFileReader(BytesIO(base64.b64decode(stream)))
+                self.assertAlmostEqual(float(landscape.pages[0].mediaBox.getWidth()), 842, delta=3)
+            self.assertIn("企业打印验证", reports._render_qweb_html(report.id, payment.ids)[0].decode())
+            print("DOCUMENT_PAPER_ALIGNMENT sample=landscape payment=landscape actor=other")
+            paper_fixture.rollback()
 
         # Optional Chromium replay from this exact disposable test transaction.
         # No HTTP listener, credentials or persistent business records are involved.

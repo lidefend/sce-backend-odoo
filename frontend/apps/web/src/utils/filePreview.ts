@@ -64,6 +64,11 @@ function downloadBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(objectUrl);
 }
 
+export function downloadLayoutSample(data: string) {
+  if (!data.startsWith('JVBERi0')) throw new Error('无效的 PDF 样张。');
+  downloadBlob(base64ToBlob(data, 'application/pdf'), '打印样式样张.pdf');
+}
+
 function previewBlob(objectUrl: string, name: string, previewWindow?: Window | null) {
   if (!previewWindow) {
     window.open(objectUrl, '_blank', 'noopener');
