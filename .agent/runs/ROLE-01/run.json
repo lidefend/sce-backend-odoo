@@ -9,7 +9,9 @@
     "addons/smart_construction_core/views/support/business_role_views.xml",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
-    "docs/engineering_convergence/complexity_budget_report.md"
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -52,11 +54,11 @@
     },
     "chromium": {
       "status": "passed",
-      "scope": "R01 至 R10 中的隔离产品操作，正向样本为项目台账，采购权限单独记录"
+      "scope": "已完成创建、补授权、审批、普通账号办理和数据范围编辑。新增权限行的保存复验绑定最终候选。"
     }
   },
   "blockers": [],
-  "next_exact_step": "复验原生分配人员向导的产品消费回执和精确 HEAD CI，整理后交独立终审。",
+  "next_exact_step": "复验新增角色权限的原生明细保存及发布，并回读精确候选的产品事实和 CI。",
   "id": "ROLE-01",
   "branch": "fix/role-01-custom-role-journey",
   "status": "verification_pending",

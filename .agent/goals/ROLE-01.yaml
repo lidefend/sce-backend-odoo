@@ -5,13 +5,14 @@
     "title": "自定义企业角色办理闭环",
     "status": "active",
     "formal_product_layer": "P1 construction industry standard product",
-    "layer_target": "企业业务角色的原生表单及办理结果",
+    "layer_target": "企业业务角色的原生表单及办理结果，关联行的通用写入补齐由 P0 保持原生字段归属。",
     "module": [
-      "smart_construction_core"
+      "smart_construction_core",
+      "smart_core"
     ],
     "standard_vs_user_specific": "P1 行业标准产品",
     "objective": "完成企业自定义角色配置、审批、人员授权及普通账号业务使用。",
-    "why_here": "原生视图消费已存在的角色、范围、版本、分配和审批事实。",
+    "why_here": "角色原生视图消费既有角色和审批事实。关联子记录的只读派生字段继续由 Odoo 处理。",
     "why_not_elsewhere": [
       "保持通用契约和授权机制既有职责。"
     ],
@@ -24,7 +25,9 @@
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
-        "docs/engineering_convergence/complexity_budget_report.md"
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
       ],
       "product_behavior": "企业业务角色创建、详情及编辑。"
     },
