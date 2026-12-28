@@ -23,6 +23,7 @@
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
         "docs/engineering_convergence/complexity_budget_report.md"
       ],
       "product_behavior": "企业业务角色创建、详情及编辑。"

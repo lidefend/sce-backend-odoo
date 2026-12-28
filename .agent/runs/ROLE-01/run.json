@@ -8,6 +8,7 @@
     "addons/smart_construction_core/models/support/business_role.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
     "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "docs/engineering_convergence/complexity_budget_report.md"
   ],
   "environment": {
@@ -42,12 +43,23 @@
     "id": "OWNED-LOGIC-CONTRACT-V1",
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
-  "checks": {},
+  "checks": {
+    "local_role_orm": {
+      "status": "passed",
+      "count": 8,
+      "head": "9ef9823268a5a872db6f517a2c8cdaf64bc655e8",
+      "runtime_source_reuse": true
+    },
+    "chromium": {
+      "status": "passed",
+      "scope": "R01 至 R10 中的隔离产品操作，正向样本为项目台账，采购权限单独记录"
+    }
+  },
   "blockers": [],
-  "next_exact_step": "在隔离 Chromium 复验选人、详情回读、审批及普通账号业务操作。",
+  "next_exact_step": "复验原生分配人员向导的产品消费回执和精确 HEAD CI，整理后交独立终审。",
   "id": "ROLE-01",
   "branch": "fix/role-01-custom-role-journey",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/ROLE-01.yaml",
   "record": ".agent/goals/ROLE-01.yaml"
 }
