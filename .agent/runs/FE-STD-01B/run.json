@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P0 标准前端复用已有用途与摘要色调，ScInlineState 补齐 warning，统一两处提示。多选仅验证。排除后端、契约生产、业务配置和练习租户。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "FE-STD-01B",
+  "branch": "refactor/fe-std-01b",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01B.yaml",
+  "record": ".agent/goals/FE-STD-01B.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FE-STD-01B.yaml",
+    ".agent/runs/FE-STD-01B/run.json",
+    "frontend/apps/web/src/components/design-system/ScInlineState.vue",
+    "frontend/apps/web/src/components/template/NativeNodeComponent.vue",
+    "frontend/apps/web/scripts/node_component_consumption_component_test.mjs",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "scripts/audit/test_generate_frontend_component_driver_takeover_inventory.py",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "仅已验证主线源码与受管离线前端测试"
+  },
+  "baseline_sha": "4628f3ee4a30da83449789fdf29a304ee603e3f4",
+  "checks": {
+    "feedback": {
+      "target": "verify.frontend.node_component.component",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/design-system/ScInlineState.vue",
+        "frontend/apps/web/src/components/template/NativeNodeComponent.vue",
+        "frontend/apps/web/scripts/node_component_consumption_component_test.mjs"
+      ]
+    },
+    "driver": {
+      "target": "verify.frontend.component_driver_takeover.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/test_generate_frontend_component_driver_takeover_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+      ]
+    }
+  },
+  "blockers": [
+    "01B-02 environment_blocked。sc_dev_demo 专用夹具预检项目经理 0、业务发起人 0、只读 5，M2M_ONLY 未执行。独立待验，不阻断 01B-01。"
+  ],
+  "next_exact_step": "保持 #1428 为 Draft，等待同步后精确 HEAD 的独立终审。",
+  "validation_trace": "P0 标准前端复用已有用途与摘要色调，ScInlineState 补齐 warning，统一两处提示。多选仅验证。排除后端、契约生产、业务配置和练习租户。 主线 baseline_evidence_defect 由 #1427 收口。同步后共同验证预览隔离、样张动作、摘要色调及警告语义四项反例。"
+}

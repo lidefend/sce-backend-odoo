@@ -212,6 +212,39 @@ const server = await createServer({
         const mode = new URL(location.href).searchParams.get('case');
         const query = mode.startsWith('create-defaults-') ? { render_profile: 'create' }
           : { record_id: '${recordId}', render_profile: 'edit' };
+        if (mode === 'create-defaults-early') {
+          window.mountList = async () => {
+            const { default: Header } = await import('/src/components/product-list/ProductListHeader.vue');
+            const { default: Sort } = await import('/src/components/product-list/CollectionColumnHeaderControl.vue');
+            const { default: Table } = await import('/src/components/design-system/ScTable.vue');
+            const { default: Input } = await import('/src/components/design-system/ScInput.vue');
+            const host = document.createElement('section');
+            host.id = 'list-fixture';
+            host.dataset.detailCollectionContent = '';
+            document.querySelector('[data-workspace-primary-content]').append(host);
+            const rows = Array.from({ length: 65 }, (_, i) => ({ id: i + 1, note: '明细 ' + (i + 1) }));
+            createApp({
+              data: () => ({ descending: false }),
+              render() {
+                const title = () => h(Sort, {
+                  label: '序号', field: 'id', sortable: true, sorted: true, dragging: false,
+                  sortIcon: this.descending ? 'chevron-down' : 'chevron-up', sortTitle: '排序',
+                  densityClass: {}, resizeLabel: '调整', dragLabel: '移动',
+                  onSort: () => { this.descending = !this.descending; },
+                });
+                return h('div', [
+                  h(Header, { loading: false, collectionLayout: true, showSearch: true, searchValue: '',
+                    searchLabel: '查询', searchPlaceholder: '查找' }, { actions: () => h('button', '导出') }),
+                  h(Input, { type: 'password', modelValue: 'private-fixture' }),
+                  h(Table, { label: '明细', tableContentWidth: '1800px',
+                    data: this.descending ? rows.slice().reverse() : rows,
+                    columns: [{ colKey: 'id', title, fixed: 'left', width: 150 },
+                      { colKey: 'note', title: '内容', width: 1650 }] }),
+                ]);
+              },
+            }).mount(host);
+          };
+        }
         if (mode === 'section-navigation') {
           const { default: SectionNavigation } = await import('/src/pages/contractForm/FormSectionNavigation.vue');
           const items = [
@@ -243,12 +276,13 @@ try {
   browser = await launchChromium({ headless: true });
   const base = `http://127.0.0.1:${address.port}`;
   const cases = [
+    ['create-defaults-early'],
     ['capabilities', 'statusContract.globalStatus.effectiveRecordCapabilities', '页面有效操作能力未声明'],
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['create-defaults-missing-save', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
-    ['create-defaults-early'], ['create-defaults-no-grant'],
+    ['create-defaults-no-grant'],
     ['detail'], ['preview'], ['valid'], ['delayed-read'], ['early-read'], ['early-read-context-changed'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
@@ -401,6 +435,53 @@ try {
       }
       assert.ok(renderers.some(url => url.includes('/ContractFormPage.vue')));
       assert.ok(!renderers.some(url => url.includes('/ActionView.vue')));
+      if (mode === 'create-defaults-early') {
+        await page.evaluate(() => window.mountList());
+        const list = page.locator('#list-fixture');
+        const tools = list.getByRole('group', { name: '列表操作' });
+        const searchBox = await tools.getByRole('search').boundingBox();
+        const actionBox = await tools.getByText('导出').boundingBox();
+        assert.ok(searchBox.width > 0 && actionBox.width > 0 && searchBox.x + searchBox.width <= actionBox.x);
+        const scroll = list.locator('[data-table-scroll-region]');
+        await scroll.waitFor({ timeout: 5000 });
+        const first = scroll.locator('tbody tr td').first();
+        assert.equal((await first.innerText()).trim(), '1');
+        await list.locator('[data-column="id"] .column-sort-btn').first().click();
+        assert.equal((await first.innerText()).trim(), '65');
+        const x = (await first.boundingBox()).x;
+        await scroll.evaluate(node => { node.scrollLeft = 240; });
+        await page.waitForFunction(() => document.querySelector('[data-table-scroll-region]')?.scrollLeft > 0);
+        assert.ok(Math.abs((await first.boundingBox()).x - x) < 2, 'first column must remain fixed');
+        const name = form.locator('[data-field-name="name"] input').first();
+        const original = await name.inputValue();
+        await name.fill('尚未保存的打印输入');
+        const password = list.locator('input[type="password"]');
+        await password.evaluate(input => { input.type = 'text'; });
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        await page.emulateMedia({ media: 'print' });
+        assert.equal(await form.locator('[data-print-value="尚未保存的打印输入"]').count(), 1);
+        assert.equal(await form.locator('[data-print-value="private-fixture"]').count(), 0);
+        assert.equal(await list.locator('[data-sensitive="true"]').first().isVisible(), false);
+        assert.equal(await list.locator('tbody tr').count(), 65);
+        assert.ok(await list.locator('thead .column-sort-label').first().isVisible());
+        assert.equal(await tools.isVisible(), false);
+        const geometry = await list.locator('table').first().evaluate(table => ({
+          width: table.offsetWidth, sheet: document.documentElement.clientWidth,
+          header: getComputedStyle(table.tHead).display,
+        }));
+        assert.equal(geometry.header, 'table-header-group');
+        assert.ok(geometry.width > 0 && geometry.width <= geometry.sheet, JSON.stringify(geometry));
+        await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        assert.equal(await form.locator('[data-print-value]').count(), 0);
+        const pdf = await page.pdf({ format: 'A4', path: '.runtime/fe-std-01b-03/current-form.pdf' });
+        const pages = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length || 0;
+        assert.ok(pdf.subarray(0, 5).equals(Buffer.from('%PDF-')) && pages > 1);
+        await page.emulateMedia({ media: 'screen' });
+        assert.equal(await form.locator('[data-print-value]').count(), 0);
+        assert.equal(await name.inputValue(), '尚未保存的打印输入');
+        await name.fill(original);
+        console.log('[list-print] PASS layout sort fixed scroll sensitive cleanup rows=65 pages=' + pages);
+      }
       if (mode === 'reference' || mode === 'reference-denied') {
         const display = mode === 'reference' ? 'project.project #24' : '#24（缺少目标模型）';
         await form.getByText(display, { exact: true }).waitFor();

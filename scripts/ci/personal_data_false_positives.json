@@ -959,6 +959,34 @@
       "blob_id": "ec344068d835f1a17baa42415d54f0cc69ef0638",
       "classification": "MOBILE_PHONE_PATTERN",
       "reason": "verified_synthetic_transactional_partner_native_field_delivery_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": ".agent/runs/FE-STD-01/run.json",
+      "blob_id": "507dc6f20adb6c98e834b9d374ed781f9ae5da23",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_github_actions_product_fact_artifact_ids_for_pr_1422"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "docs/ops/iterations/fe-std-01a.md",
+      "blob_id": "f6d784009ad0a5b8a4406fc8362667d440a7f427",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_github_actions_product_fact_artifact_ids_for_pr_1422"
+    },
+    {
+      "rule_id": "PD002",
+      "path": ".agent/runs/FE-STD-01/run.json",
+      "blob_id": "2a7ad7e65bf7990d7e21c1178ae87068ff8e81f9",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_github_actions_product_fact_artifact_ids_for_pr_1422_and_1423"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "docs/ops/iterations/fe-std-01a.md",
+      "blob_id": "100779a825d0e26d007291631d27ee61a985ec1f",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_github_actions_product_fact_artifact_ids_for_pr_1422_and_1423"
     }
   ]
 }

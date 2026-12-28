@@ -1,7 +1,9 @@
 {
   "schema_version": 1,
   "branches": {
-    "feature/auth-nav-01d-entry-duties": ".agent/runs/AUTH-NAV-01D-02/run.json",
+    "refactor/fe-std-01b": ".agent/runs/FE-STD-01B/run.json",
+    "refactor/fe-std-01b-03": ".agent/runs/FE-STD-01B-03/run.json",
+    "feature/fe-std-01a": ".agent/runs/FE-STD-01/run.json",
     "feature/auth-nav-01d-variation-scope": ".agent/runs/AUTH-NAV-01D/run.json",
     "fix/settlement-01-draft-contract": ".agent/runs/SETTLEMENT-01/run.json",
     "audit/BASELINE-EVIDENCE-01-20261123": ".agent/runs/BASELINE-EVIDENCE-01/run.json",
@@ -479,6 +481,8 @@
     "feature/auth-nav-01b-contract-settlement": ".agent/runs/AUTH-NAV-01B/run.json",
     "fix/approval-01-assigned-review": ".agent/runs/APPROVAL-01/run.json",
     "fix/role-02-assignee-search": ".agent/runs/ROLE-02/run.json",
-    "fix/pur-02-native-initial-onchange": ".agent/runs/PUR-02/run.json"
+    "fix/pur-02-native-initial-onchange": ".agent/runs/PUR-02/run.json",
+    "fix/native-action-binding-identity": ".agent/runs/P0-ACTION-IDENTITY-01/run.json",
+    "feature/auth-nav-01d-entry-duties": ".agent/runs/AUTH-NAV-01D-02/run.json"
   }
 }

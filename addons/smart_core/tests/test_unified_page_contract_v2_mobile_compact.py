@@ -3043,6 +3043,156 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(rule["button"], {"name": "338", "type": "action"})
         self.assertEqual(rule["target"]["action_id"], 338)
 
+    def test_model_binding_keeps_identity_across_view_carriers(self):
+        binding = {
+            "key": "id:338",
+            "kind": "open",
+            "label": "Bound action",
+            "target_model": "x.share.wizard",
+            "payload": {
+                "action_id": 338,
+                "xml_id": "x.share_action",
+                "view_mode": "form",
+                "context_raw": "{'dialog_size': 'medium'}",
+                "domain_raw": "[]",
+            },
+            "source_authority": {"kind": "odoo_native_bound_action_projection"},
+        }
+        native_toolbar_binding = {
+            "key": "id:338",
+            "kind": "open",
+            "label": "Bound action",
+            "source_group": "action",
+            "payload": {"action_id": 338, "binding_view_types": ["list", "form"]},
+        }
+        for view_type, surface, contents in (
+            ("form", "buttons", [binding]),
+            ("form", "toolbar", {"sidebar": [binding]}),
+            ("tree", "actions", [binding]),
+            ("tree", "toolbar", {"header": [native_toolbar_binding]}),
+            ("form", "toolbar", {"header": [native_toolbar_binding]}),
+        ):
+            with self.subTest(view_type=view_type, surface=surface):
+                source = {
+                    "model": "x.document",
+                    "view_type": view_type,
+                    "fields": {},
+                    "buttons": [binding],
+                    "views": {view_type: {surface: contents}},
+                }
+                contract = assembler.assemble_unified_page_contract_v2(
+                    source, source_type="ui.contract", client_type="web_pc",
+                    request_id="test.model.binding.carrier",
+                )
+                rule, = [
+                    row for row in contract["actionContract"]["actionRuleList"]
+                    if row["backendIdentity"] == "window_action:338"
+                ]
+                self.assertEqual(rule["sourceChannel"], "bound_model_action")
+                self.assertNotIn("nativeIdentity", rule)
+                self.assertEqual(rule["intent"], "execute_button")
+                self.assertEqual(rule["button"], {"name": "338", "type": "action"})
+                self.assertEqual(rule["executionScope"], "navigation")
+                self.assertEqual(rule["target"]["action_id"], 338)
+                self.assertEqual(rule["target"]["xml_id"], "x.share_action")
+                self.assertEqual(rule["target"]["model"], "x.share.wizard")
+                self.assertEqual(rule["target"]["view_type"], "form")
+                self.assertEqual(rule["target"]["context_raw"], "{'dialog_size': 'medium'}")
+                self.assertEqual(rule["target"]["domain_raw"], "[]")
+                self.assertEqual(len(rule["sourceTrace"]), 2)
+                self.assertTrue(all(
+                    trace["sourceChannel"] == "bound_model_action"
+                    for trace in rule["sourceTrace"]
+                ))
+
+    def test_bound_toolbar_action_types_keep_native_execution_and_constraints(self):
+        for kind, native_type, payload, expected_identity in (
+            ("server", "ir.actions.server", {"server_action_id": 777}, "server_action:777"),
+            ("url", "ir.actions.act_url", {"action_id": 777, "url": "https://example.invalid"}, "url_action:777"),
+            ("report", "ir.actions.report", {"action_id": 777}, None),
+        ):
+            for toolbar_type in ("", native_type):
+                with self.subTest(kind=kind, toolbar_type=toolbar_type):
+                    contract = assembler.assemble_unified_page_contract_v2({
+                        "model": "x.document",
+                        "view_type": "tree",
+                        "fields": {},
+                        "buttons": [{
+                            "key": "x.bound_action",
+                            "kind": kind,
+                            "label": "Bound action",
+                            "allowed": True,
+                            "payload": {**payload, "xml_id": "x.bound_action"},
+                            "source_authority": {"kind": "odoo_native_bound_action_projection"},
+                        }],
+                        "views": {"tree": {"toolbar": {"header": [{
+                            "key": "id:777",
+                            "kind": "open",
+                            "allowed": False,
+                            "label": "Bound toolbar action",
+                            "source_group": "action",
+                            "payload": {
+                                "action_id": 777,
+                                "native_type": toolbar_type,
+                                "binding_view_types": ["list"],
+                            },
+                        }]}}},
+                    }, source_type="ui.contract", client_type="web_pc", request_id="test.binding.types")
+                    rules = [
+                        row for row in contract["actionContract"]["actionRuleList"]
+                        if row["sourceChannel"] == "bound_model_action"
+                    ]
+                    if expected_identity is None:
+                        self.assertEqual(rules, [])
+                        continue
+                    rule, = rules
+                    self.assertEqual(rule["backendIdentity"], expected_identity)
+                    self.assertFalse(rule["allowed"])
+                    self.assertEqual(len(rule["sourceTrace"]), 2)
+                    if kind == "server":
+                        self.assertEqual(rule["intent"], "execute_button")
+                        self.assertEqual(rule["executionScope"], "record")
+                        self.assertEqual(rule["button"]["type"], "server_action")
+                        self.assertEqual(rule["button"]["server_action_id"], 777)
+                        self.assertEqual(rule["button"]["xml_id"], "x.bound_action")
+                        self.assertEqual(rule["target"], {})
+                    else:
+                        self.assertEqual(rule["intent"], "ui.contract")
+                        self.assertEqual(rule["executionScope"], "navigation")
+                        self.assertEqual(rule["button"], {})
+                        self.assertEqual(rule["target"]["url"], "https://example.invalid")
+
+    def test_bound_action_does_not_replace_native_xml_button_occurrence(self):
+        native_identity = {
+            "authoritative": True,
+            "type": "action",
+            "name": "338",
+            "nativeLocator": "/form[1]/header[1]/button[1]",
+            "occurrenceIndex": 1,
+        }
+        contract = assembler.assemble_unified_page_contract_v2({
+            "model": "x.document",
+            "view_type": "form",
+            "fields": {},
+            "buttons": [{
+                "key": "x.bound_action",
+                "kind": "open",
+                "payload": {"action_id": 338},
+                "source_authority": {"kind": "odoo_native_bound_action_projection"},
+            }],
+            "views": {"form": {"header_buttons": [{
+                "key": "x.xml_button",
+                "kind": "open",
+                "payload": {"action_id": 338, "type": "action"},
+                "native_identity": native_identity,
+            }]}},
+        }, source_type="ui.contract", client_type="web_pc", request_id="test.binding.xml.occurrence")
+        rules = {row["sourceChannel"]: row for row in contract["actionContract"]["actionRuleList"]}
+        xml_rule = rules["native_form_header"]
+        self.assertEqual(xml_rule["nativeIdentity"], native_identity)
+        self.assertEqual(xml_rule["backendIdentity"], "native_button:action:338:/form[1]/header[1]/button[1]:1")
+        self.assertEqual(rules["bound_model_action"]["backendIdentity"], "window_action:338")
+
     def test_window_action_xmlid_refs_do_not_collapse_without_numeric_id(self):
         source = {
             "model": "res.partner",
