@@ -110,11 +110,15 @@ class MenuService:
         blocked_prefixes = tuple(str(item).strip().lower() for item in surface.get("model_prefix_blocklist") or [] if str(item).strip())
         group_key = str(meta.get("group_key") or menu.get("group_key") or menu.get("key") or "").removeprefix("group:").strip().lower()
         blocked_group_keys = {str(item).strip().lower() for item in surface.get("group_key_blocklist") or [] if str(item).strip()}
+        # An exact primary entry may narrow a broad model exclusion. Native
+        # ACL and explicit menu, action and group exclusions still apply.
+        primary_entries = {str(item).strip().lower() for item in surface.get("primary_menu_xmlids") or []}
+        denied_entries = {str(item).strip().lower() for item in surface.get("denied_menu_xmlids") or []}
+        model_blocked = model in blocked_models or (model and model.startswith(blocked_prefixes))
         return not (
             xmlid in blocked_xmlids
             or action_xmlid in blocked_actions
-            or model in blocked_models
-            or (model and model.startswith(blocked_prefixes))
+            or (model_blocked and (xmlid not in primary_entries or xmlid in denied_entries))
             or group_key in blocked_group_keys
         )
 

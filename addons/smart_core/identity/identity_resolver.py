@@ -113,12 +113,18 @@ class IdentityResolver:
         self._capability_role_codes = BOOTSTRAP_CAPABILITY_ROLE_CODES
         self._synthetic_role_codes = BOOTSTRAP_SYNTHETIC_ROLE_CODES
         self._role_meta = {}
+        self._principal_primary_menu_xmlids = ()
         profile = self._load_extension_identity_profile()
         if not isinstance(profile, dict):
             return
         role_surface_map = profile.get("role_surface_map")
         if isinstance(role_surface_map, dict) and role_surface_map:
             self._role_surface_map = role_surface_map
+        principal_menus = profile.get("principal_primary_menu_xmlids")
+        if isinstance(principal_menus, (tuple, list)):
+            self._principal_primary_menu_xmlids = tuple(
+                item.strip() for item in principal_menus if isinstance(item, str) and item.strip()
+            )
         role_groups_explicit = profile.get("role_groups_explicit")
         if isinstance(role_groups_explicit, dict):
             self._role_groups_explicit = {
@@ -593,6 +599,23 @@ class IdentityResolver:
             "discover_installed_capabilities": bool(role_meta.get("discover_installed_capabilities")),
             "system_configuration_visible": bool(role_meta.get("system_configuration_visible")),
         }
+        blocked_menus = set(denied_menu_xmlids) | set(menu_blocklist_xmlids)
+        principal_menus = [xmlid for xmlid in self._principal_primary_menu_xmlids if xmlid not in blocked_menus]
+        if principal_menus:
+            if role_surface["deny_all_navigation"]:
+                # A qualified principal entry opens only its own route. It
+                # does not turn on the identity's general menu discovery.
+                for field in (
+                    "menu_xmlids", "primary_menu_xmlids", "role_home_menu_xmlids",
+                    "contextual_menu_xmlids", "admin_menu_xmlids",
+                    "contextual_action_authorities", "admin_action_authorities",
+                ):
+                    role_surface[field] = []
+                role_surface["discover_installed_capabilities"] = False
+                role_surface["deny_all_navigation"] = False
+            role_surface["primary_menu_xmlids"] = list(dict.fromkeys([
+                *role_surface["primary_menu_xmlids"], *principal_menus,
+            ]))
         landing_entry_target = build_scene_entry_target(
             scene_key=landing_scene_key,
             route=landing_path,

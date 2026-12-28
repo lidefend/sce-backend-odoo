@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6a0b2ef9260de0feb81487b2e21df3b3366cb6b2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/AUTH-03C.yaml",
+    ".agent/runs/AUTH-03C/run.json",
+    "addons/smart_core/delivery/menu_service.py",
+    "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/identity/identity_resolver.py",
+    "scripts/verify/test_capability_identity_boundary.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "现有受管 Make 与可回滚隔离安装库"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "正式结算入口投影及回归"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "正式结算入口投影及回归"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "scripts/verify/test_capability_identity_boundary.py"
+      ]
+    },
+    "contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_surface_contract.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "核对成本管理兼任、跨公司与撤权，归档金额字段实测，提交 #1408 R1 独立复审。",
+  "id": "AUTH-03C",
+  "branch": "feature/auth-03c-settlement-navigation",
+  "status": "verification_pending",
+  "goal": ".agent/goals/AUTH-03C.yaml",
+  "record": ".agent/goals/AUTH-03C.yaml",
+  "execution_evidence": {
+    "navigation": "三组非 sudo 授权、路径投影和撤权，精确检查新增主操作；隔离事务回滚。",
+    "parallel_audit": "AUTH-04A 21 角色、23 模型 212 字段及金额配置设计。"
+  }
+}

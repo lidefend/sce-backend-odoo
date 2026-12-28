@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Role landing surface projected from the versioned product contract.
+"""Role entry and landing projection from existing product facts.
 
 The released role landing policy is declarative contract data
 (``formal_business_product_menu_policy.v1`` -> ``products[].role_surface``).
-This service only projects that data into the P0 role-surface provider slot and
-never derives landing behaviour from business facts, user data or code order.
+Landing stays owned by the product contract. Authorized settlement entries
+reuse the published scenario declaration and the reader's effective grants.
 
 Runtime reads stay fail-safe: when the contract cannot be read the projection
 returns no overlay, and the P0 identity resolver still guarantees the
@@ -14,6 +14,7 @@ published route authority does not grant.
 
 from __future__ import annotations
 
+from ast import literal_eval
 from typing import Any
 
 from odoo.addons.smart_construction_core.services.locked_menu_policy_contract import (
@@ -89,3 +90,37 @@ def apply_contract_role_landing(role_surface_overrides: dict | None, env=None, *
         "platform_safe_landing_scene": PLATFORM_SAFE_LANDING_SCENE,
     }
     return base, receipt
+
+
+def settlement_primary_menu_xmlids(env):
+    """Project the published settlement handling entries for an effective grant."""
+    group = "smart_construction_core.group_sc_cap_settlement_user"
+    user = env.user
+    if not user.has_group(group) or not any(
+        env.company.id in companies and strategies
+        and group in (facts or {}).get("capability_group_xmlids", ())
+        for companies, strategies, facts in user._sc_business_role_grants()
+    ):
+        return []
+
+    from .scenario_surface_projection import load_runtime_surface
+
+    surface = load_runtime_surface(env)
+    entries = []
+    for scene in surface.get("scenarios", ()):
+        if scene.get("key") != "contract.settlement" or not scene.get("active"):
+            continue
+        for xmlid in (scene.get("intents") or {}).get("handle", ()):
+            menu = env.ref(xmlid, raise_if_not_found=False)
+            if not menu or menu._name != "ir.ui.menu":
+                continue
+            action = menu.sudo().action
+            if not action or action._name != "ir.actions.act_window" or action.res_model != "sc.settlement.order":
+                continue
+            try:
+                context = literal_eval(action.context or "{}")
+            except (SyntaxError, ValueError):
+                continue
+            if isinstance(context, dict) and context.get("default_settlement_type") in {"in", "out"}:
+                entries.append(xmlid)
+    return list(dict.fromkeys(entries))
