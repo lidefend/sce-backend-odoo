@@ -3,8 +3,10 @@
 import ast
 import csv
 import hashlib
+import json
 import re
 from pathlib import Path
+from time import perf_counter
 
 from lxml import etree
 
@@ -213,6 +215,195 @@ def select_configuration_consumer_rows(
 class ConfigurationFactReconciliationMixin:
     """Reconcile only the changed installed configuration declarations."""
 
+    def _widget_action_uses_relation_models(self, action, changed_models):
+        def contains_relation(model, root):
+            for element in root:
+                field = model._fields.get(element.get("name")) if element.tag == "field" else None
+                if field and field.type in {"one2many", "many2many"}:
+                    if field.comodel_name in changed_models:
+                        return True
+                    for subview in element:
+                        if subview.tag in {"form", "tree", "list", "kanban"} and contains_relation(
+                            self.env[field.comodel_name], subview
+                        ):
+                            return True
+                elif contains_relation(model, element):
+                    return True
+            return False
+
+        model = self.env[action.res_model]
+        for view_id, view_type in action.views:
+            if view_type in {"form", "tree", "list", "kanban"}:
+                try:
+                    resolved = model.get_view(view_id=view_id, view_type=view_type, action_id=action.id)
+                    arch = etree.fromstring(resolved["arch"].encode())
+                except (ValueError, KeyError, etree.XMLSyntaxError):
+                    # View resolution remains an obligation of release preflight.
+                    return True
+                if contains_relation(model, arch):
+                    return True
+        return False
+
+    def assert_incremental_native_widget_support(self, scope):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        impact = (scope or {}).get("native_widget_impact") or {}
+        if not impact:
+            return None
+        started = perf_counter()
+        product = self.env["sc.product.policy"].search([
+            ("product_key", "=", "construction.standard"), ("active", "=", True),
+        ])
+        self.assertEqual(len(product), 1, "canonical formal product policy is unavailable")
+        policy = product.to_runtime_dict()
+        service = EditionReleaseSnapshotService(self.env)
+        pages = service._widget_release_targets(service._draft_pages_from_policy(policy), policy)
+        reason = impact.get("expand")
+        requirements = {("ir.ui.menu", xmlid) for xmlid in impact.get("menus", ())}
+        for identity, expected_model in impact.get("records", ()):
+            xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+            requirements.add((expected_model, xmlid))
+
+        installed_pages = []
+        for page in pages:
+            xmlid = page.get("menu_xmlid")
+            menu = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+            action = menu.action if menu and menu._name == "ir.ui.menu" else False
+            installed_pages.append((page, action))
+
+        parents_by_model = {}
+        if any(model in {"ir.ui.view", "ui.business.config.contract"} for model, _ in requirements):
+            for name, model in self.env.registry.models.items():
+                for field in model._fields.values():
+                    if field.type in {"one2many", "many2many"}:
+                        parents_by_model.setdefault(field.comodel_name, set()).add(name)
+
+        targets = {}
+        relation_cache = {}
+        resolutions = []
+        unresolved_native_targets = []
+        for expected_model, xmlid in sorted(requirements):
+            record = self.env.ref(xmlid, raise_if_not_found=False)
+            matches = []
+            native_actions = []
+            native_problem = None
+            detail = "unresolved_installed_record"
+            if record and record.exists() and record._name == expected_model:
+                if expected_model == "ir.ui.menu":
+                    declared = [page for page, _ in installed_pages if page.get("menu_xmlid") == xmlid]
+                    if record.action and record.action._name == "ir.actions.act_window":
+                        matches = declared
+                        detail = "window_menu_without_formal_binding"
+                    elif record.action or not any(
+                        page.get("action_xmlid") or page.get("action_id")
+                        or str(page.get("route") or "").startswith("/a/")
+                        for page in declared
+                    ):
+                        detail = "no_formal_consumer"
+                    else:
+                        detail = "unresolved_formal_action"
+                elif expected_model in {"ir.actions.act_window", "ir.actions.act_window.view"}:
+                    action = record if expected_model == "ir.actions.act_window" else record.act_window_id
+                    matches = [page for page, installed in installed_pages if installed == action]
+                    if not action or action.res_model not in self.env:
+                        native_problem = "unresolved_window_action"
+                    elif not matches and self.env[action.res_model]._transient:
+                        native_actions = [action]
+                        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(action.res_model, {})
+                        matches = [
+                            page for page, installed in installed_pages
+                            if installed and installed._name == "ir.actions.act_window"
+                            and installed.res_model in auxiliary.get("models", ())
+                        ]
+                    detail = "action_without_proven_formal_consumer"
+                elif record.model:
+                    model = record.model
+                    auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(model, {})
+                    possible_parents = {model}
+                    pending = [model]
+                    while pending:
+                        parents = parents_by_model.get(pending.pop(), set()) - possible_parents
+                        possible_parents.update(parents)
+                        pending.extend(parents)
+                    for page, action in installed_pages:
+                        if not action:
+                            declared_model = page.get("res_model")
+                            if (page.get("action_xmlid") or page.get("action_id")) and (
+                                not declared_model or declared_model in possible_parents
+                            ):
+                                reason = reason or "unresolved_formal_action"
+                            continue
+                        if action._name != "ir.actions.act_window":
+                            continue
+                        if action.res_model == model or action.res_model in auxiliary.get("models", ()):
+                            matches.append(page)
+                        elif action.res_model in possible_parents:
+                            key = (action.id, model)
+                            if key not in relation_cache:
+                                relation_cache[key] = self._widget_action_uses_relation_models(action, {model})
+                            if relation_cache[key]:
+                                matches.append(page)
+                    detail = "view_without_proven_formal_consumer"
+                    if model not in self.env:
+                        native_problem = "unresolved_view_model"
+                    elif self.env[model]._transient:
+                        native_actions = self.env["ir.actions.act_window"].search([("res_model", "=", model)])
+                        if not native_actions:
+                            native_problem = "unresolved_wizard_action"
+                else:
+                    detail = "unresolved_view_model"
+                    if expected_model == "ir.ui.view":
+                        native_problem = detail
+            elif expected_model in {"ir.ui.view", "ir.actions.act_window", "ir.actions.act_window.view"}:
+                native_problem = detail
+
+            for page in matches:
+                key = page.get("menu_xmlid") or f"action:{page.get('action_id')}"
+                targets[key] = page
+            for action in native_actions:
+                action_xmlid = action.get_external_id().get(action.id)
+                key = f"action:{action.id}"
+                targets[key] = {
+                    "page_key": action_xmlid or key,
+                    "action_xmlid": action_xmlid,
+                    "action_id": action.id,
+                    "res_model": action.res_model,
+                }
+            status = "mapped" if matches else detail
+            resolution = {"xmlid": xmlid, "model": expected_model, "status": status}
+            if native_actions:
+                resolution["window_action_ids"] = [action.id for action in native_actions]
+            if native_problem:
+                unresolved_native_targets.append({**resolution, "reason": native_problem})
+            resolutions.append(resolution)
+            if status not in {"mapped", "no_formal_consumer"}:
+                reason = reason or status
+
+        if reason:
+            targets.update({page.get("menu_xmlid") or page["page_key"]: page for page in pages})
+        if reason:
+            self.assertTrue(targets, "native widget verification has no formal targets")
+        targets = list(targets.values())
+        issues = service._source_target_issues(self.env, targets, validate_widgets=True)
+        result = {
+            "mode": "expanded" if reason else ("incremental" if targets else "no_formal_consumer"),
+            "reason": reason or "installed_native_consumers",
+            "resolutions": resolutions,
+            "entries": len(targets),
+            "total": len(pages),
+            "menus": [page.get("menu_xmlid") for page in targets],
+            "standalone_actions": [page["page_key"] for page in targets if not page.get("menu_xmlid")],
+            "unresolved_native_targets": unresolved_native_targets,
+            "elapsed_ms": round((perf_counter() - started) * 1000, 1),
+            "issues": issues,
+        }
+        print("NATIVE_WIDGET_IMPACT=" + json.dumps(result, ensure_ascii=False, sort_keys=True), flush=True)
+        self.assertFalse(unresolved_native_targets, json.dumps(unresolved_native_targets, ensure_ascii=False))
+        self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
+        return result
+
     def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
         scope = scope or {}
         if scope.get("unresolved_fact_scope"):
@@ -273,7 +464,7 @@ class ConfigurationFactReconciliationMixin:
                             changed_records.append((path, identity, model))
                     continue
 
-                if not relative.startswith(("views/", "data/", "security/")):
+                if not relative.endswith(".xml"):
                     continue
                 tree = etree.parse(str(source))
                 declared_identities = []

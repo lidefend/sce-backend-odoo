@@ -1,10 +1,13 @@
 from pathlib import Path
+import ast
 import json
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
 
 try:
@@ -16,6 +19,168 @@ from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_native_widget_scope_follows_installed_record_types_and_manifest(self):
+        self.assertIsNone(impact.product_fact_closure_scope(["docs/product/notes.md"]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = "addons/smart_construction_core"
+            manifest = root / module / "__manifest__.py"
+            files = {
+                "views/purchase.xml": ("fixture_purchase", "ir.actions.act_window", "purchase.order"),
+                "wizard/organization.xml": ("fixture_org_wizard", "ir.ui.view", "sc.organization.template.wizard"),
+                "wizard/rfq.xml": ("fixture_rfq_wizard", "ir.ui.view", "material.plan.to.rfq.wizard"),
+                "wizard/rfq_action.xml": ("fixture_rfq_action", "ir.actions.act_window", "material.plan.to.rfq.wizard"),
+                "native/inherited.xml": ("fixture_inherited", "ir.ui.view", "purchase.order"),
+            }
+            def write_manifest(names):
+                manifest.write_text(repr({"data": names}))
+
+            def write_xml(relative, label):
+                identity, model, value = files[relative]
+                path = root / module / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    f'<odoo><record id="{identity}" model="{model}">'
+                    f'<field name="name">{label}</field><field name="model">{value}</field>'
+                    '</record></odoo>'
+                )
+
+            first = list(files)[:-1]
+            for path in files:
+                write_xml(path, "before")
+            write_manifest(first)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+
+            for changed, manifest_data, expected, expanded in (
+                ([first[0]], first, {"fixture_purchase"}, False),
+                ([first[1]], first, {"fixture_org_wizard"}, False),
+                (first[:2], first, {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([first[2]], first, {"fixture_rfq_wizard"}, False),
+                ([first[3]], first, {"fixture_rfq_action"}, False),
+                ([first[0], first[2]], first, {"fixture_purchase", "fixture_rfq_wizard"}, False),
+                ([], list(files), {"fixture_inherited"}, False),
+                ([], [first[1], first[0], *first[2:]], {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([], [first[0], *first[2:]], {"fixture_org_wizard"}, True),
+            ):
+                with self.subTest(changed=changed, manifest_data=manifest_data):
+                    for path in files:
+                        write_xml(path, "after" if path in changed else "before")
+                    write_manifest(manifest_data)
+                    paths = [f"{module}/{path}" for path in changed]
+                    if manifest_data != first:
+                        paths.append(f"{module}/__manifest__.py")
+                    scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+                    self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                    configuration = scope["configuration_fact_scope"]
+                    self.assertEqual(configuration["target"], impact.CONFIG_TARGET)
+                    widget = configuration["native_widget_impact"]
+                    self.assertEqual({row[0].split(".")[-1] for row in widget["records"]}, expected)
+                    self.assertEqual(bool(widget.get("expand")), expanded)
+
+            (root / module / first[1]).write_text("<invalid")
+            paths = [f"{module}/{first[0]}", f"{module}/{first[1]}"]
+            write_manifest(first)
+            scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+            self.assertEqual(scope["configuration_fact_scope"]["native_widget_impact"]["expand"],
+                             "unmapped_native_configuration")
+
+    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+        # Run the installed selector with an in-memory recordset boundary; no new
+        # ORM selector is needed to exercise the scope decision.
+        path = impact.ROOT / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        mixin = next(node for node in tree.body if isinstance(node, ast.ClassDef)
+                     and node.name == "ConfigurationFactReconciliationMixin")
+        entry = next(node for node in mixin.body if isinstance(node, ast.FunctionDef)
+                     and node.name == "assert_incremental_native_widget_support")
+        scope = {"perf_counter": lambda: 0, "json": json, "CONFIGURATION_MODULE": impact.CONFIG_MODULE,
+                 "CONFIGURATION_AUXILIARY_CONSUMERS": {},
+                 "print": Mock()}
+        exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
+        purchase = "fixture.purchase"
+        home = "fixture.home"
+        unknown = "fixture.missing"
+        action = SimpleNamespace(_name="ir.actions.act_window", res_model="purchase.order")
+        menus = {
+            purchase: SimpleNamespace(_name="ir.ui.menu", action=action, exists=lambda: True),
+            home: SimpleNamespace(_name="ir.ui.menu", action=False, exists=lambda: True),
+        }
+        env = MagicMock()
+        env.ref.side_effect = lambda xmlid, **kwargs: menus.get(xmlid, False)
+        policy = MagicMock()
+        policy.__len__.return_value = 1
+        policy.to_runtime_dict.return_value = {}
+        env.__getitem__.return_value.search.return_value = policy
+        wizard_model = "material.plan.to.rfq.wizard"
+        wizard_view = "smart_construction_core.view_material_plan_to_rfq_wizard"
+        wizard_action = "smart_construction_core.action_material_plan_to_rfq_wizard"
+        rfq = SimpleNamespace(_name="ir.actions.act_window", id=98, res_model=wizard_model,
+                              exists=lambda: True, get_external_id=lambda: {98: wizard_action})
+        menus[wizard_action] = rfq
+        menus[wizard_view] = SimpleNamespace(_name="ir.ui.view", model=wizard_model, exists=lambda: True)
+        env.registry.models = {}
+        env.__contains__.side_effect = lambda model: model == wizard_model
+        env[wizard_model]._transient = True
+        action_model = Mock()
+        action_model.search.return_value = [rfq]
+        env.__getitem__.side_effect = lambda model: (
+            action_model if model == "ir.actions.act_window" else env.__getitem__.return_value
+        )
+        service = Mock()
+        service._widget_release_targets.return_value = [{"menu_xmlid": purchase}, {"menu_xmlid": home}]
+        service._source_target_issues.return_value = []
+        renderer = "odoo.addons.smart_core.delivery.edition_release_snapshot_service"
+        with patch.dict(sys.modules, {renderer: SimpleNamespace(EditionReleaseSnapshotService=lambda env: service)}):
+            for inputs, records, expected, standalone in (
+                ([purchase], [], ("incremental", 1), []),
+                ([unknown], [], ("expanded", 2), []),
+                ([purchase, unknown], [], ("expanded", 2), []),
+                ([purchase, home], [], ("incremental", 1), []),
+                ([home], [], ("no_formal_consumer", 0), []),
+                ([], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+                ([], [[wizard_action, "ir.actions.act_window"]], ("expanded", 3), [wizard_action]),
+                ([purchase], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+            ):
+                with self.subTest(inputs=inputs, records=records):
+                    probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
+                                            assertTrue=self.assertTrue, assertFalse=self.assertFalse)
+                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs, "records": records}})
+                    self.assertEqual((result["mode"], result["entries"]), expected)
+                    self.assertEqual(result["standalone_actions"], standalone)
+            action_model.search.return_value = []
+            with self.assertRaisesRegex(AssertionError, "unresolved_wizard_action"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_view, "ir.ui.view"]],
+                }})
+            menus.pop(wizard_action)
+            with self.assertRaisesRegex(AssertionError, f"{wizard_action}.*unresolved_installed_record"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_action, "ir.actions.act_window"]],
+                }})
+
+    def test_new_or_changed_formal_entry_selects_its_menu_identity(self):
+        from xml.sax.saxutils import quoteattr
+
+        def declaration(rows):
+            return ("<odoo><data><function name='sync_construction_menu_product_policies'>"
+                    f"<value eval={quoteattr(repr({'entries': rows}))}/></function></data></odoo>")
+
+        one = {"menu_xmlid": "fixture.first", "release_state": "preview"}
+        same = {"menu_xmlid": "fixture.unchanged", "release_state": "released"}
+        new = {"menu_xmlid": "fixture.new", "release_state": "released"}
+        before = declaration([one, same])
+        after = declaration([same, {**one, "release_state": "released"}, new])
+        self.assertEqual(impact._widget_entry_changes(before, after), ["fixture.first", "fixture.new"])
+
     def test_product_fact_closure_is_the_sole_product_iteration_proof(self):
         paths = [
             'addons/smart_construction_core/models/support/business_role.py',

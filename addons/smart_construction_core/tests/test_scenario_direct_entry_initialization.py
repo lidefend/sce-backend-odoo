@@ -1804,7 +1804,8 @@ class TestScenarioDirectInitialization(
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
         )
-        if configuration_scope is not None:
+        self.assert_incremental_native_widget_support(configuration_scope)
+        if configuration_scope is not None and not configuration_scope.get("widget_only"):
             stage_views = (
                 row[0]
                 for records in configuration_scope.get("record_identities", {}).values()
@@ -1816,6 +1817,7 @@ class TestScenarioDirectInitialization(
         analysis = None
         analysis_required = (
             configuration_scope is None
+            or configuration_scope.get("widget_only")
             or configuration_scope.get("native_analysis_required") is True
         )
         if analysis_required:
