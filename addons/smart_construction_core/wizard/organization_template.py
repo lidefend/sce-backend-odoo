@@ -10,15 +10,15 @@ _ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
 
 
 def _template_rows():
-    directory = "smart_construction_core/data/import_templates/"
+    module = "smart_construction_core/"
 
     def read(filename):
-        with file_open(directory + filename, "r") as source:
+        with file_open(module + filename, "r") as source:
             return list(csv.DictReader(source))
 
-    departments = {row["department_code"]: row["name"] for row in read("sc_department_reference_template.csv")}
-    jobs = {row["sc_job_code"]: row for row in read("sc_job_reference_template.csv")}
-    mapping = {row["job_code"]: row["department_code"] for row in read("sc_department_job_reference_map.csv")}
+    departments = {row["department_code"]: row["name"] for row in read("wizard/reference/sc_department_reference_template.csv")}
+    jobs = {row["sc_job_code"]: row for row in read("data/import_templates/sc_job_reference_template.csv")}
+    mapping = {row["job_code"]: row["department_code"] for row in read("wizard/reference/sc_department_job_reference_map.csv")}
     if set(mapping) != set(jobs) or set(mapping.values()) != set(departments):
         raise ValidationError(_("标准组织模板的岗位归属不完整。"))
     return departments, jobs, mapping
