@@ -1141,7 +1141,7 @@
         "TDesignSpace"
       ],
       "officialComponent": "space",
-      "productionConsumerCount": 5,
+      "productionConsumerCount": 4,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "0a721bba9ea7fea9fa8fc352416f78b98b1549ac9a2d3da8864d06add2bc7cf8",
+  "inputDigest": "3d6ed1fc21923de964414cdeab434bb500ee1d7caa3f46f10bcf53ee2fb4ea26",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

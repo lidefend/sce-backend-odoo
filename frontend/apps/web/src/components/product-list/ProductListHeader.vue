@@ -8,7 +8,7 @@
     :aria-busy="loading || undefined"
     aria-label="列表查询与操作"
   >
-    <ScActionBar
+    <div role="group"
       class="product-list-header__tools"
       :class="{
         'product-list-header__tools--aligned': alignedLayout,
@@ -16,7 +16,7 @@
         'product-list-header__tools--planner': plannerLayout,
       }"
       :style="layoutStyle"
-      label="列表操作"
+      aria-label="列表操作"
     >
       <div v-if="collectionLayout" class="product-list-header__layout">
       <div v-if="$slots.leading" class="product-list-header__leading"><slot name="leading" /></div>
@@ -72,13 +72,12 @@
       <slot />
       <slot name="auxiliary" />
       </template>
-    </ScActionBar>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { StyleValue } from 'vue';
-import ScActionBar from '../design-system/ScActionBar.vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScIcon from '../design-system/ScIcon.vue';
 import ScInput from '../design-system/ScInput.vue';
@@ -142,9 +141,6 @@ defineEmits<{
   gap: var(--sc-toolbar-group-gap);
   min-width: 0;
   width: 100%;
-}
-.product-list-header__tools :deep(.t-space-item) {
-  display: contents;
 }
 .product-list-header__tools :deep(.action-toolbar) {
   grid-area: main;

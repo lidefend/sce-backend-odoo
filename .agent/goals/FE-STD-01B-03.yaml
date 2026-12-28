@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-STD-01B-03",
+    "title": "列表和打印的公开样式边界",
+    "status": "active",
+    "formal_product_layer": "P0 shared frontend rendering",
+    "objective": "P0 标准前端。列表工具栏与当前表单打印沿用自有网格、原生输入、表格滚动标记；消除对厂商内部选择器的依赖。打印配置弹窗只对账现有组件，不动业务、授权、契约或练习租户。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/FE-STD-01B-03.yaml",
+        ".agent/runs/FE-STD-01B-03/run.json",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json"
+      ],
+      "product_behavior": "P0 标准前端。列表工具栏与当前表单打印沿用自有网格、原生输入、表格滚动标记；消除对厂商内部选择器的依赖。打印配置弹窗只对账现有组件，不动业务、授权、契约或练习租户。"
+    }
+  }
+}
