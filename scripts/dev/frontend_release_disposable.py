@@ -101,9 +101,17 @@ def isolated_environment(probe=False):
     return env
 
 
-def runtime_declarations(source):
+def runtime_declarations(source, path):
     tree = ast.parse(source)
     for node in tree.body:
+        # This process-local cache generation is refreshed with the backend.
+        if (path == 'addons/smart_core/handlers/ui_contract_v2.py'
+                and isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == 'ASSEMBLED_CONTRACT_CACHE_VERSION'
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+                and re.fullmatch(r'ui-contract-v2-demand-driven-snapshot-v[0-9]+', node.value.value)):
+            node.value.value = '<runtime-cache-version>'
         for method in node.body if isinstance(node, ast.ClassDef) else [node]:
             if isinstance(method, ast.FunctionDef):
                 method.body = [ast.Pass()]
@@ -111,7 +119,7 @@ def runtime_declarations(source):
 
 
 def check_purchase_installation(installed, head, env):
-    # Only existing request handler and delivery function bodies may differ.
+    # Allow only runtime bodies and the assembled contract cache generation.
     # Module imports, signatures, decorators and all installation inputs stay frozen.
     paths = command(['git', 'diff', '--no-renames', '--name-only', '-z', installed, head, '--',
                      'addons', 'addons_external', 'demo_addons', 'scripts/test/frontend_acceptance_release_snapshot.py'],
@@ -120,7 +128,7 @@ def check_purchase_installation(installed, head, env):
         if not re.fullmatch(r'addons/smart_core/(delivery|handlers)/[a-z][a-z0-9_]*[.]py', path):
             raise ValueError('installed purchase source differs from candidate')
         before, after = (runtime_declarations(command(['git', 'show', f'{rev}:{path}'],
-                                                      env, capture=True).stdout) for rev in (installed, head))
+                                                      env, capture=True).stdout, path) for rev in (installed, head))
         if before != after:
             raise ValueError('installed purchase declarations differ from candidate')
 

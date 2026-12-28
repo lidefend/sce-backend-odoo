@@ -30,6 +30,14 @@ class DisposableReleaseTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         runner.check_purchase_installation('a', 'b', {})
 
+    def test_cache_version_is_runtime_only_in_contract_handler(self):
+        path = 'addons/smart_core/handlers/ui_contract_v2.py'
+        before = 'ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v1"'
+        after = before.replace('v1', 'v2')
+        self.assertEqual(runner.runtime_declarations(before, path), runner.runtime_declarations(after, path))
+        self.assertNotEqual(runner.runtime_declarations(before, 'other'), runner.runtime_declarations(after, 'other'))
+        self.assertNotEqual(runner.runtime_declarations(before, path), runner.runtime_declarations('OTHER = 1', path))
+
     def test_purchase_requires_disposable_database_and_excludes_probe(self):
         with self.assertRaises(ValueError):
             runner.main(probe=True, purchase=True)
