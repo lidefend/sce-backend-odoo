@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import json
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -30,21 +30,16 @@ class TestVariationChangeChain(TransactionCase):
             "smart_construction_core.group_sc_cap_project_user",
             "smart_construction_core.group_sc_cap_project_operation_read",
         )
-        project_manager = self._user(
-            "variation_project_manager",
-            "smart_construction_core.group_sc_cap_project_manager",
-        )
         contract_operator = self._user(
             "variation_contract_operator",
             "smart_construction_core.group_sc_cap_project_read",
-            "smart_construction_core.group_sc_cap_contract_user",
-        )
-        contract_manager = self._user(
-            "variation_contract_manager",
-            "smart_construction_core.group_sc_cap_contract_manager",
+            "smart_construction_core.group_sc_cap_project_workspace_read",
+            "smart_construction_core.group_sc_cap_project_operation_read",
+            "smart_construction_core.group_sc_cap_contract_change_user",
         )
         settlement_operator = self._user(
             "variation_settlement_operator",
+            "smart_construction_core.group_sc_cap_project_operation_read",
             "smart_construction_core.group_sc_cap_contract_read",
             "smart_construction_core.group_sc_cap_settlement_user",
         )
@@ -84,7 +79,9 @@ class TestVariationChangeChain(TransactionCase):
         )
         submit_notice = site_variation.with_user(project_operator).action_submit()
         self.assertEqual(submit_notice.get("tag"), "display_notification")
-        site_variation.with_user(project_manager).action_confirm()
+        self.assertFalse(site_variation.review_ids)
+        with self.assertRaises(AccessError):
+            site_variation.with_user(project_operator).action_create_contract_change()
         self.assertEqual(site_variation.state, "confirmed")
         self.assertEqual(site_variation.sc_change_revision, 1)
         self.assertEqual(
@@ -102,7 +99,9 @@ class TestVariationChangeChain(TransactionCase):
         self.assertFalse(contract_change.settlement_adjustment_ids)
 
         contract_change.with_user(contract_operator).action_submit()
-        contract_change.with_user(contract_manager).action_effective()
+        self.assertFalse(contract_change.review_ids)
+        with self.assertRaises(AccessError):
+            contract_change.with_user(contract_operator).action_create_settlement_adjustment()
         self.assertEqual(contract_change.state, "effective")
         self.assertEqual(contract.amount_change, 120)
         self.assertEqual(contract.amount_final, (contract.amount_total or 0) + 120)
@@ -161,7 +160,7 @@ class TestVariationChangeChain(TransactionCase):
             unanchored_subcontract_variation.processing_advisory,
         )
         unanchored_subcontract_variation.with_user(project_operator).action_submit()
-        unanchored_subcontract_variation.with_user(project_manager).action_confirm()
+        self.assertFalse(unanchored_subcontract_variation.review_ids)
         self.assertEqual(unanchored_subcontract_variation.state, "confirmed")
 
         with self.assertRaises(ValidationError):

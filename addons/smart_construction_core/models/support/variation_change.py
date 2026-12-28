@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .role_scope import check_role_scope_after_write
 
@@ -278,6 +278,9 @@ class ScSiteVariation(models.Model):
 
     def action_create_contract_change(self):
         self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        self.env["sc.contract.change"].check_access_rights("create")
         if self.state != "confirmed":
             raise UserError(_("只有已确认的工程签证才能形成合同变更。"))
         if not self.contract_id:
@@ -303,7 +306,11 @@ class ScSiteVariation(models.Model):
         }
 
 
+_CHANGE_TRANSITION = object()
+
+
 class ScContractChange(models.Model):
+    _sc_tier_review_record_access_mode = "read"
     _name = "sc.contract.change"
     _description = "合同变更"
     _inherit = [
@@ -390,6 +397,8 @@ class ScContractChange(models.Model):
     def create(self, vals_list):
         sequence = self.env["ir.sequence"]
         for values in vals_list:
+            if not self.env.su and values.get("state", self.env.context.get("default_state", "draft")) != "draft":
+                raise AccessError(_("合同变更必须从草稿创建。"))
             if values.get("name", "新建") == "新建":
                 values["name"] = sequence.next_by_code("sc.contract.change") or _("合同变更")
         return super().create(vals_list)
@@ -423,6 +432,8 @@ class ScContractChange(models.Model):
 
     @check_role_scope_after_write("contract_id", enforce_native=True)
     def write(self, vals):
+        if "state" in vals and self.env.context.get("_change_transition") is not _CHANGE_TRANSITION:
+            raise AccessError(_("合同变更状态只能由业务动作推进。"))
         return super().write(vals)
 
     def _sc_mark_change_effective(self, field_names=None):
@@ -444,25 +455,12 @@ class ScContractChange(models.Model):
             "after_summary",
         )
 
-    def _check_contract_operator(self):
-        if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_contract_user"
-        ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
-            return
-        raise UserError(_("你没有权限办理合同变更。"))
-
-    def _check_contract_manager(self):
-        if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_contract_manager"
-        ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
-            return
-        raise UserError(_("只有合同审批人员可以使合同变更生效。"))
-
     def action_submit(self):
-        self._check_contract_operator()
+        self.check_access_rights("write")
+        self.check_access_rule("write")
         if self.filtered(lambda record: record.state != "draft"):
             raise UserError(_("只有草稿状态的合同变更可以提交。"))
-        self.write({"state": "submitted"})
+        self.with_context(_change_transition=_CHANGE_TRANSITION).write({"state": "submitted"})
         policy = self.env["sc.approval.policy"]
         for record in self:
             if not policy._start_submission_review(record):
@@ -472,39 +470,11 @@ class ScContractChange(models.Model):
             self.mapped("processing_advisory"),
         )
 
-    def action_effective(self):
-        policy = self.env["sc.approval.policy"]
-        for record in self:
-            if record.state != "submitted":
-                raise UserError(_("只有待生效状态的合同变更可以生效。"))
-            if record.review_ids:
-                policy._approve_submission_review(record)
-            else:
-                record._check_contract_manager()
-                record._sc_complete_effectiveness()
-        return _advisory_notification(
-            "合同变更已生效，建议继续完善资料",
-            self.mapped("processing_advisory"),
-        )
-
-    def action_reject(self):
-        policy = self.env["sc.approval.policy"]
-        for record in self:
-            if record.state != "submitted":
-                raise UserError(_("只有待生效状态的合同变更可以驳回。"))
-            if record.review_ids:
-                policy._reject_submission_review(record)
-            else:
-                record._check_contract_manager()
-                record.with_context(skip_validation_check=True).write({
-                    "state": "rejected",
-                })
-        return True
-
     def _sc_complete_effectiveness(self):
         for record in self:
             record.with_context(
                 skip_validation_check=True,
+                _change_transition=_CHANGE_TRANSITION,
                 _sc_finalize_tier_review=bool(
                     record.env.context.get("server_action_tier")
                 ),
@@ -523,12 +493,17 @@ class ScContractChange(models.Model):
                 record._sc_complete_effectiveness()
 
     def action_on_tier_rejected(self):
-        self.with_context(skip_validation_check=True).write({
-            "state": "rejected",
-        })
+        for record in self:
+            if record.state == "submitted" and record.review_ids and record.validation_status == "rejected":
+                record.with_context(
+                    skip_validation_check=True, _change_transition=_CHANGE_TRANSITION
+                ).write({"state": "rejected"})
 
     def action_create_settlement_adjustment(self):
         self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        self.env["sc.settlement.adjustment"].check_access_rights("create")
         if self.state != "effective":
             raise UserError(_("只有已生效的合同变更才能形成结算调整。"))
         if not self.amount_delta:

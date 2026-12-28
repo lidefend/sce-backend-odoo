@@ -665,7 +665,7 @@
       "literal": "denied",
       "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
       "lines": [
-        108
+        109
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -679,7 +679,7 @@
       "literal": "failure",
       "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
       "lines": [
-        116
+        117
       ],
       "occurrences": 1,
       "classification": "contract-derived",

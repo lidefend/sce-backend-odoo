@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-NAV-01C",
+    "title": "日常合同与合同变更职责独立配置",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 原生授权事实与企业版本",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "施工标准产品",
+    "objective": "单独合同经办不交付日常合同、合同变更办理权限，保留合法查看、独立来源及无规则自动生效。",
+    "why_here": "P1 控制原生组、角色初始化、菜单、Action、模型权限和业务动作。",
+    "why_not_elsewhere": [
+      "保留现有 P0 授权和审批链，前端消费原生事实。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-NAV-01C.yaml",
+        ".agent/runs/AUTH-NAV-01C/run.json",
+        "docs/ops/iterations/auth-nav-01c-contract-duties.md",
+        "config/product_menu_contract_v1.json",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/models/core/general_contract.py",
+        "addons/smart_construction_core/models/support/variation_change.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/views/menu_product_contract_wave1.xml",
+        "addons/smart_construction_core/views/core/general_contract_views.xml",
+        "addons/smart_construction_core/views/support/variation_change_views.xml",
+        "addons/smart_construction_core/tests/contract_duties.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_variation_change_chain.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "addons/smart_construction_core/views/menu_contract_product_release.xml",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/test/odoo_ordered_tests.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+        "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+        "frontend/apps/web/scripts/native_action_execution_test.mjs"
+      ],
+      "product_behavior": "日常合同及合同变更职责、关联办理动作和企业角色选择",
+      "validation": "P4 测试范围在读取时解码，避免大环境变量阻断真实 PDF 子进程。"
+    },
+    "acceptance": [
+      "verify.role_capability_group_authority.unit",
+      "verify.product.fact_closure.orm",
+      "ci.local.iteration"
+    ],
+    "exclusions": [
+      "签证范围、主入口投影、存量迁移、合并及部署。"
+    ],
+    "rollback": "撤回候选，不对持久库执行升级。",
+    "run": ".agent/runs/AUTH-NAV-01C/run.json"
+  }
+}
