@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e3fdbe06ce06430282fca59dc6262a218018a428",
+  "scope": [
+    "addons/smart_core/core/native_relation_context.py",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    ".agent/goals/SETTLEMENT-01.yaml",
+    ".agent/runs/SETTLEMENT-01/run.json",
+    ".agent/active-runs.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit verify.frontend.typecheck.strict",
+      "reason": "Existing parent relation query authorization and canonical web form read paths."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Confirm exact-head build and owned contract validation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Bind the scoped draft relation and native defaults in dropdown and advanced search; verify with product-authorized settlement users.",
+  "id": "SETTLEMENT-01",
+  "branch": "fix/settlement-01-draft-contract",
+  "status": "active",
+  "goal": ".agent/goals/SETTLEMENT-01.yaml",
+  "record": ".agent/goals/SETTLEMENT-01.yaml"
+}

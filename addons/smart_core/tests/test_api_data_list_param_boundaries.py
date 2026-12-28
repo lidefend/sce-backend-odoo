@@ -695,6 +695,59 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
                 native.resolve_candidate_query({}, reference, "x.target", {}, {}, Mock(return_value=(False, {})), query)
 
+    def test_draft_project_binds_with_server_default_company(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        project_field = Mock(type="many2one", comodel_name="x.project")
+        company_field = Mock(type="many2one", comodel_name="res.company")
+        fields = {
+            "project_id": project_field,
+            "company_id": company_field,
+            "target_id": Mock(type="many2one", comodel_name="x.target"),
+        }
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+        parent.env["x.target"]._fields = fields
+
+        class Draft:
+            _fields = fields
+
+            def __getitem__(self, name):
+                return types.SimpleNamespace(id=3) if name == "company_id" else False
+
+        parent.new.return_value = Draft()
+        domain = "[('project_id','=',project_id),('company_id','=',company_id)]"
+        policy = {}
+        native.declare_parent_dependency(
+            policy, "candidate_query",
+            *native.candidate_dependency_status(parent, 0, "target_id", "{}", domain),
+        )
+        declared = policy["relationDraftPolicy"]["candidate_query"]
+        self.assertTrue(declared["accepts_draft_values"])
+        self.assertEqual(declared["draft_defaults"], {"company_id": 3})
+        self.assertEqual(declared["draft_input"], {
+            "carrier": "domain", "parent_field": "project_id", "target_field": "project_id", "operator": "=",
+        })
+        source = {"record_id": 0, "field": "target_id"}
+        occurrence = ElementTree.Element("field", {"domain": domain})
+        with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
+            allowed = Mock(return_value=(True, {}))
+            self.assertEqual(native.resolve_candidate_query(
+                {}, source, "x.target", {}, {}, allowed, [("project_id", "=", 77), ("company_id", "=", 9)],
+            ), ({}, [["project_id", "=", 77], ["company_id", "=", 3]]))
+            with self.assertRaises(native.NativeRelationDraftContextRequired):
+                native.resolve_candidate_query({}, source, "x.target", {}, {}, allowed, [])
+            with self.assertRaises(native.NativeRelationContextError):
+                native.resolve_candidate_query(
+                    {}, source, "x.target", {}, {}, Mock(return_value=(False, {})), [("project_id", "=", 77)],
+                )
+        self.assertEqual(native.candidate_dependency_status(
+            parent, 0, "target_id", "{}", "['|',('project_id','=',project_id),('company_id','=',company_id)]",
+        ), ("requires_saved_parent", None))
+
     def test_virtual_draft_defaults_resolve_native_many2one_domains_without_saving(self):
         from odoo.addons.smart_core.core import native_relation_context as native
 

@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: SETTLEMENT-01
+  status: active
+  title: Select a contract on a new settlement
+  formal_product_layer: P0 native relation delivery
+  objective: Reuse candidate dependency admission for an authorized draft project and native company default.
+  exclusions:
+    - Granting contract roles or changing record rules
+    - Parallel relationship configuration or new protocol properties
+    - Practice deployment before joint acceptance

@@ -120,23 +120,23 @@ def occurrence_context(root, name, locator=None):
 
 
 def declare_parent_dependency(info, operation, status, binding=None):
-    draft_defaults = (
-        binding.get("draft_defaults")
-        if isinstance(binding, dict) and set(binding) == {"draft_defaults"}
-        else None
-    )
+    draft_defaults = binding.get("draft_defaults") if binding is not None else None
+    accepts_draft_values = status == "requires_draft_values" and binding is not None
     policy = {
         "parent_field_authority": (
             "draft_record_defaults" if draft_defaults is not None else "saved_record"
         ),
-        "accepts_draft_values": binding is not None and draft_defaults is None,
+        "accepts_draft_values": accepts_draft_values,
         "dependency_status": status,
         "dependency_required_code": RELATION_DRAFT_CONTEXT_REQUIRED,
     }
     if draft_defaults is not None:
         policy["draft_defaults"] = deepcopy(draft_defaults)
-    elif binding is not None:
-        policy["draft_input"] = {"carrier": "domain", **binding}
+    if accepts_draft_values:
+        policy["draft_input"] = {
+            "carrier": "domain",
+            **{key: value for key, value in binding.items() if key != "draft_defaults"},
+        }
     info.setdefault("relationDraftPolicy", {})[operation] = policy
 
 
@@ -160,9 +160,18 @@ def candidate_dependency_status(parent, record_id, field_name, raw_context, raw_
                 # A virtual record may need company setup before its defaults can be read.
                 defaults = None
             if defaults is not None:
-                _evaluate_domain(parent, raw_domain, defaults)
-                return "independent", {"draft_defaults": defaults}
-            binding = _draft_domain_binding(parent, field_name, raw_domain)
+                try:
+                    _evaluate_domain(parent, raw_domain, defaults)
+                except NativeRelationDraftContextRequired:
+                    pass
+                else:
+                    return "independent", {"draft_defaults": defaults}
+            try:
+                binding = _draft_domain_binding(parent, field_name, raw_domain)
+            except AccessError:
+                raise
+            except UserError:
+                binding = None
             if binding:
                 return "requires_draft_values", binding
             return "requires_saved_parent", None
@@ -298,7 +307,10 @@ def resolve_candidate_query(env, source, target_model, params, context, in_scope
         except NativeRelationDraftContextRequired:
             defaults = _draft_domain_default_values(parent, field_name, raw_domain)
             if defaults is not None:
-                return resolved_context, _evaluate_domain(parent, raw_domain, defaults)
+                try:
+                    return resolved_context, _evaluate_domain(parent, raw_domain, defaults)
+                except NativeRelationDraftContextRequired:
+                    pass
             binding = _draft_domain_binding(parent, field_name, raw_domain)
             if not binding:
                 raise
@@ -366,22 +378,22 @@ def _draft_domain_default_values(parent, field_name, raw_domain):
         try:
             raw_value = draft[name]
         except (KeyError, TypeError, ValueError):
-            return None
+            continue
         if field.type == "many2one":
             record = raw_value if raw_value else False
             value = record.id if record else False
             if type(value) is not int or value <= 0:
-                return None
+                continue
         elif field.type in {"char", "selection"}:
             value = raw_value
             if not isinstance(value, str) or not value:
-                return None
+                continue
         elif field.type == "boolean":
             value = bool(raw_value)
         else:
             value = raw_value
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return None
+                continue
         values[name] = value
     return values
 
@@ -405,9 +417,15 @@ def _draft_domain_binding(parent, field_name, raw):
     namespace = context_namespace(parent._name, 0, dict(parent.env.context), {}, parent.env.uid, fields=parent._fields)
     expression = compile_native_context(raw, namespace)
     tree = expression.get("tree") or {}
-    if tree.get("kind") != "sequence" or len(expression["dependencies"]) != 1:
+    if tree.get("kind") != "sequence":
         return None
-    parent_name, = expression["dependencies"]
+    dependencies = expression["dependencies"]
+    defaults = (_draft_domain_default_values(parent, field_name, raw) or {}
+                if len(dependencies) > 1 else {})
+    unresolved = set(dependencies) - defaults.keys()
+    if len(unresolved) != 1:
+        return None
+    parent_name, = unresolved
     source_field = parent._fields.get(parent_name)
     if not source_field or source_field.type != "many2one":
         return None
@@ -420,7 +438,10 @@ def _draft_domain_binding(parent, field_name, raw):
             return None
         if operands[2] == {"kind": "field", "name": parent_name}:
             matches.append(operands[0]["value"])
-        elif operands[2].get("kind") != "literal":
+        elif not (
+            operands[2].get("kind") == "literal"
+            or (operands[2].get("kind") == "field" and operands[2].get("name") in defaults)
+        ):
             return None
     if len(matches) != 1:
         return None
@@ -431,7 +452,10 @@ def _draft_domain_binding(parent, field_name, raw):
             or source_field.comodel_name != target_field.comodel_name):
         return None
     parent.check_field_access_rights("write", [parent_name])
-    return {"parent_field": parent_name, "target_field": target_name, "operator": "="}
+    return {
+        "parent_field": parent_name, "target_field": target_name, "operator": "=",
+        **({"draft_defaults": defaults} if defaults else {}),
+    }
 
 
 def _draft_domain_values(parent, binding, domain, params, context, in_scope):
@@ -452,4 +476,4 @@ def _draft_domain_values(parent, binding, domain, params, context, in_scope):
     if not record or not in_scope(model, value, params, context)[0]:
         raise NativeRelationContextError("draft relation source unavailable")
     record.check_access_rule("read")
-    return {parent_name: value}
+    return {**binding.get("draft_defaults", {}), parent_name: value}
