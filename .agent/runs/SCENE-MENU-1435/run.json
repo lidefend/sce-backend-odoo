@@ -42,7 +42,8 @@
     "addons/smart_core/delivery/runtime_route_authority.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_scene_shell_compiler.py",
-    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -58,7 +59,8 @@
         "addons/smart_core/delivery/runtime_route_authority.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
-        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ]
     },
     "authority": {
@@ -69,7 +71,8 @@
         "addons/smart_core/delivery/runtime_route_authority.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
-        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ]
     },
     "orm": {
@@ -80,7 +83,8 @@
         "addons/smart_core/delivery/runtime_route_authority.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
-        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ]
     }
   },

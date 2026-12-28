@@ -15,7 +15,8 @@
         "addons/smart_core/delivery/runtime_route_authority.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
-        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "product_behavior": "仅按已发布路由判断菜单交付。保持合法原生动作、缺失配置与歧义边界。verify.scene.shell_compiler.unit 验证 XMLID 反解，verify.product.entry_publication.unit 验证发布资格，隔离 local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_resolves_published_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_without_menu_resolves_exact_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_resolves_without_navigation_entry,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_rejects_wrong_company,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_identity_rejects_missing_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_action_identity_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unpublished_menu_denied,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_invalid_menu_configuration,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unavailable_publication"
     }
