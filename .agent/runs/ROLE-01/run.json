@@ -6,6 +6,7 @@
     ".agent/goals/ROLE-01.yaml",
     ".agent/runs/ROLE-01/run.json",
     "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
@@ -54,11 +55,15 @@
     },
     "chromium": {
       "status": "passed",
-      "scope": "已完成创建、补授权、审批、普通账号办理和数据范围编辑。新增权限行的保存复验绑定最终候选。"
+      "scope": "已验收创建、补分配、新增权限发布及普通用户操作。R1 审批前后浏览器回读按新候选复验。"
+    },
+    "procurement_follow_up": {
+      "status": "registered",
+      "issue": "https://github.com/lidefend/sce-backend-odoo/issues/1397"
     }
   },
   "blockers": [],
-  "next_exact_step": "复验新增角色权限的原生明细保存及发布，并回读精确候选的产品事实和 CI。",
+  "next_exact_step": "R1 文案与实际待办入口对齐，完成审批前后浏览器回读并等待精确 HEAD CI。",
   "id": "ROLE-01",
   "branch": "fix/role-01-custom-role-journey",
   "status": "verification_pending",

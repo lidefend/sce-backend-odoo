@@ -140,7 +140,7 @@ class BusinessRoleChange(models.Model):
          "A verified opening task may be consumed only once."),
     ]
 
-    @api.depends('state', 'role_id', 'assignment_ids', 'publication_scope', 'publication_version_id')
+    @api.depends('state', 'validation_status', 'role_id', 'assignment_ids', 'publication_scope', 'publication_version_id')
     def _compute_next_step_text(self):
         for change in self:
             text = False
@@ -153,6 +153,8 @@ class BusinessRoleChange(models.Model):
                     text = _('请选择人员，再预览权限变化。')
                 else:
                     text = _('预览权限变化后，再确认生效范围。')
+            elif change.state == 'preview' and change.validation_status in ('waiting', 'pending'):
+                text = _('等待审批人办理。审批通过后，请在企业业务角色的「授权人员」中核对授权结果。')
             change.next_step_text = text
 
     def action_open_role(self):

@@ -22,6 +22,7 @@
         ".agent/goals/ROLE-01.yaml",
         ".agent/runs/ROLE-01/run.json",
         "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",

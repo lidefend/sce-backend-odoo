@@ -118,7 +118,8 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertIn('授权人员可以留空', hints['id'])
         self.assertIn('按企业审批规则办理', hints['id'])
         self.assertIn('查看授权进度', hints['not id'])
-        self.assertIn('授权效力', hints['not id'])
+        self.assertIn('在「授权人员」查看每人的授权结果', hints['not id'])
+        self.assertIn('如有待审批或办理失败的授权，可通过「查看授权进度」查看详情', hints['not id'])
         self.assertIn('分配人员', hints['not id'])
         for external_id in ('action_business_role', 'action_business_role_assignment_wizard'):
             action = self.env.ref(f'smart_construction_core.{external_id}')
@@ -2355,8 +2356,10 @@ class TestBusinessRole(BusinessTransactionCase):
         action = created.action_open_role_changes()
         batch = self.env[action['res_model']].browse(action['res_id'])
         self.assertIn(batch.validation_status, ('waiting', 'pending'))
+        self.assertIn('等待审批人办理', batch.next_step_text)
         batch.with_user(reviewer).validate_tier()
         self.assertEqual(created.assignment_ids.state, 'active')
+        self.assertFalse(batch.next_step_text)
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
 
     def _enable_multi_company_role_scope(self):
