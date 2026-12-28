@@ -1,6 +1,7 @@
 """Project actual assigned reviews into the existing current-user workspace."""
 from urllib.parse import urlencode
 
+from odoo import _
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.core.project_context import record_in_business_scope
 from .payment_request_action_projection import PaymentActionProjection
@@ -108,6 +109,7 @@ class CurrentWorkItemService:
                                                     "meta": {"work_item_origin": dict(origin)}}
                     projected_reviews.add(identity)
                     continue
+                actions = []
                 if review.model == PaymentRequestWorkItemService.MODEL:
                     if payment_reviews is None:
                         payment_reviews = PaymentRequestWorkItemService(review_env)
@@ -115,17 +117,25 @@ class CurrentWorkItemService:
                 else:
                     target = {
                         "model": review.model, "record_id": record.id, "work_item_origin": origin,
-                        "route": "/r/%s/%s?%s" % (
-                            review.model, record.id,
-                            urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]}),
-                        ),
+                        "route": "",
                     }
+                    actions = [{
+                        "key": method, "label": title, "intent": "execute_button",
+                        "params": {
+                            "model": review.model, "res_id": record.id,
+                            "button": {"type": "object", "name": method},
+                            "meta": {"work_item_origin": origin},
+                        },
+                    } for method, title in (
+                        ("validate_tier", _("批准")),
+                        ("reject_tier", _("驳回")),
+                    )]
                 todo["items"].append({
                     "key": "%s:%s" % identity, "section": "todo", "business_type": business_type,
                     "record": {"label": label}, "state": {"key": "pending", "label": "待我审批"},
                     "facts": [], "search_text": "%s %s" % (label, business_type),
                     "sort_values": {"updated_desc": str(record.write_date or "")},
-                    "actions": [], "target": target,
+                    "actions": actions, "target": target,
                     "source_authority": "assigned tier.review + current record ACL/rules/can_review",
                 })
                 projected_reviews.add(identity)

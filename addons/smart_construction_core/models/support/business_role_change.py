@@ -33,6 +33,7 @@ class BusinessRoleChange(models.Model):
     _state_from = ['preview']
     _state_to = ['done']
     _cancel_state = 'cancelled'
+    _sc_tier_review_record_access_mode = 'read'
 
     name = fields.Char('调整说明', required=True)
     role_id = fields.Many2one('sc.business.role', string='企业角色', required=True, ondelete='restrict')
