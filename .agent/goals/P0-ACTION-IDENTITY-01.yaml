@@ -1,0 +1,12 @@
+schema_version: 1
+goal:
+  id: P0-ACTION-IDENTITY-01
+  status: active
+  title: 原生模型绑定动作的契约身份
+  formal_product_layer: P0 平台契约
+  objective: 同一个 Odoo 模型绑定动作经过不同视图承载后保持一致的身份和来源。
+  exclusions:
+    - 签证业务及授权配置
+    - 门禁降级
+    - 前端业务特判
+    - 部署及练习租户

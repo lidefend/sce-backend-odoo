@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b428d7ac0359d12eca7981be84855202b5185077",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P0-ACTION-IDENTITY-01.yaml",
+    ".agent/runs/P0-ACTION-IDENTITY-01/run.json",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "唯一产品事实 ORM 的工作树隔离测试载体"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.unified_page_contract.v2.runtime verify.product.fact_closure.orm",
+      "reason": "验证五种承载中的绑定身份及受影响消费入口，继续严格核对视图按钮的原生出现位置。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "验证五个真实入口的完整执行契约，复验原 46 个消费入口和唯一产品事实 ORM，更新 #1429 Draft 和精确 HEAD 检查。",
+  "id": "P0-ACTION-IDENTITY-01",
+  "branch": "fix/native-action-binding-identity",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P0-ACTION-IDENTITY-01.yaml",
+  "record": ".agent/goals/P0-ACTION-IDENTITY-01.yaml",
+  "execution_evidence": {
+    "layer": "P0 / smart_core Contract V2 / 通用来源归属，复用原生绑定与视图位置事实。",
+    "baseline": "b428d7ac0359d12eca7981be84855202b5185077。46 个消费入口与 #1424 的配置事实检查保持相同。",
+    "baseline_orm": ".runtime/action-identity-01/baseline-orm.log",
+    "raw_contracts": ".runtime/action-identity-01/raw-action-identities.json",
+    "regression": "TestUnifiedPageContractV2MobileCompact.test_model_binding_keeps_identity_across_view_carriers",
+    "baseline_result": "主线 46 个消费入口中复现相同五项失败，干净工作树和运行源码保持稳定，日志 SHA-256 cd71e5e74a95e50c1dabcbd068f2cb10cd2a61d86b2d97b03220b457267a170e。",
+    "targeted_result": "运行时及装配门禁通过，新增五种承载反例在主线全部失败，在修复后全部通过。",
+    "before_after": "同一隔离库的五个真实入口，修复前缺少原生位置标识，使用修复版装配后通过原始动作身份断言。",
+    "r1": "动作来源在执行身份装配前归一。共享已声明的绑定执行事实，保留每个承载位置各自的权限约束。",
+    "r1_regression": "五种承载位置的执行身份和目标对账，模型绑定服务器动作去重、URL、打印、原生 XML 按钮位置回归。"
+  }
+}
