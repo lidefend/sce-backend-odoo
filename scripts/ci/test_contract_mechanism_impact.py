@@ -75,7 +75,9 @@ class ContractMechanismImpactTests(unittest.TestCase):
                         paths.append(f"{module}/__manifest__.py")
                     scope = impact.product_fact_closure_scope(paths, root=root, base=base)
                     self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
-                    widget = scope["configuration_fact_scope"]["native_widget_impact"]
+                    configuration = scope["configuration_fact_scope"]
+                    self.assertEqual(configuration["target"], impact.CONFIG_TARGET)
+                    widget = configuration["native_widget_impact"]
                     self.assertEqual({row[0].split(".")[-1] for row in widget["records"]}, expected)
                     self.assertEqual(bool(widget.get("expand")), manifest_data == first[:1])
 

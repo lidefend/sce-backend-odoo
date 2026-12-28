@@ -1332,7 +1332,15 @@ def native_widget_impact(configuration_scope, selected, *, root=ROOT, base="", h
         impact["records"] = [list(record) for record in sorted(records)]
     if expand:
         impact["expand"] = expand
-    return {**(configuration_scope or {"widget_only": True}), "native_widget_impact": impact}
+    scope = configuration_scope or {
+        "widget_only": True,
+        "module": CONFIG_MODULE,
+        "target": CONFIG_TARGET,
+        "selector": CONFIG_TEST_SELECTOR,
+        "selectors": [CONFIG_TEST_SELECTOR],
+        "paths": sorted(paths),
+    }
+    return {**scope, "native_widget_impact": impact}
 
 
 def _widget_entry_changes(before, after):

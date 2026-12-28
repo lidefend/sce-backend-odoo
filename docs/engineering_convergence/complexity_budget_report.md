@@ -67,7 +67,7 @@ Generated from repository source files. This report is informational during the 
 | 2045 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2025 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2033 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1993 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
@@ -76,7 +76,7 @@ Generated from repository source files. This report is informational during the 
 | 1922 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1883 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 1885 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1871 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1859 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
@@ -377,7 +377,7 @@ Generated from repository source files. This report is informational during the 
 | 2045 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2025 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2033 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1993 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
@@ -386,7 +386,7 @@ Generated from repository source files. This report is informational during the 
 | 1922 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1883 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 1885 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1871 | split_plan_required | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1859 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
