@@ -11,7 +11,7 @@
       "smart_core"
     ],
     "standard_vs_user_specific": "标准产品",
-    "objective": "从 #1410 归档独立复核候选，按可证明的业务意图分批处理，首批核查合同经办。",
+    "objective": "先核对默认角色、自定义版本、真实用户、ACL 及办理动作。仅恢复合同收支入口，保留结算。原生组继承和 ACL 经差分评审后独立处理。",
     "why_here": "P1 负责场景和业务意图，P0 复用原生菜单和正式路由资格。",
     "why_not_elsewhere": [
       "不把 ACL、组继承、工作台入口或前端显示当作角色的业务授权声明。"
@@ -21,18 +21,26 @@
         ".agent/active-runs.json",
         ".agent/goals/AUTH-NAV-01.yaml",
         ".agent/runs/AUTH-NAV-01/run.json",
-        "docs/ops/iterations/auth-nav-01-role-entry-coverage.md"
+        "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/role_navigation_reconciliation.py",
+        "docs/ops/iterations/auth-nav-01-permission-diff.md"
       ],
-      "product_behavior": "本阶段独立核查与分批，保持运行时不变。"
+      "product_behavior": "仅增加角色版本直接授予的收入和支出合同经办入口，保留结算。"
     },
     "acceptance": [
       "verify.capability.identity_boundary.unit",
-      "verify.navigation.publication_consumers.unit"
+      "verify.navigation.publication_consumers.unit",
+      "verify.product.fact_closure.orm",
+      "ci.local.iteration"
     ],
     "exclusions": [
-      "不改金额、ACL、角色、前端、运行环境或部署，不向 #1410 写入。"
+      "不改金额、ACL、角色、前端、运行环境或部署，不向 #1410 写入。",
+      "禁用菜单黑名单、前端隐藏或放宽差分。暂不修改原生组与 ACL。"
     ],
-    "rollback": "移除本任务登记与审计记录，不涉及数据回退。",
+    "rollback": "回退 P1 投影和测试，无数据迁移。",
     "run": ".agent/runs/AUTH-NAV-01/run.json"
   }
 }

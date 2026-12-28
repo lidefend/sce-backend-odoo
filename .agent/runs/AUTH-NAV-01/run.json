@@ -1,20 +1,25 @@
 {
   "schema_version": 2,
-  "baseline_sha": "3f1fbda57779f59d03eb25921e27972c1c4fd754",
+  "baseline_sha": "dea353410d10fb6482ecdbd9618dbf90405ffdca",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/AUTH-NAV-01.yaml",
     ".agent/runs/AUTH-NAV-01/run.json",
-    "docs/ops/iterations/auth-nav-01-role-entry-coverage.md"
+    "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/role_navigation_reconciliation.py",
+    "docs/ops/iterations/auth-nav-01-permission-diff.md"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "只读原件、受管主线源码与离线 Make 校验。"
+    "authority": "受管离线校验及隔离安装态 ORM，夹具回滚。"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.capability.identity_boundary.unit verify.navigation.publication_consumers.unit",
+      "entrypoint": "make verify.capability.identity_boundary.unit verify.navigation.publication_consumers.unit && make ci.local.iteration",
       "reason": "核对身份边界、原生导航以及发布消费。"
     },
     "remote_integration": {
@@ -65,19 +70,23 @@
       ]
     }
   },
-  "blockers": [],
-  "next_exact_step": "首批隔离核对 contract.operate 的两个正式主路由，验证日常合同和继承结算组不自动扩权，保留 #1408 正例，覆盖跨企业、显式禁用及同会话撤权。",
+  "blockers": [
+    "独立评审组和 ACL 差分前不拆分。兼任 4 对额外入口仍阻断收口。"
+  ],
+  "next_exact_step": "仅保留配置正向投影和真实授权办理验证，兼任全量差分保持严格。",
   "id": "AUTH-NAV-01",
-  "branch": "audit/nav-01-role-entry-coverage",
+  "branch": "feature/auth-nav-01-role-entry-coverage",
   "status": "active",
   "goal": ".agent/goals/AUTH-NAV-01.yaml",
   "record": ".agent/goals/AUTH-NAV-01.yaml",
-  "validation_trace": "业务能力与菜单别名分离 → CapabilityIdentityBoundaryTest.test_menu_row_remains_entry_alias_identity → verify.capability.identity_boundary.unit。场景和菜单发布消费 → verify.navigation.publication_consumers.unit 原有导航与场景回归。",
+  "validation_trace": "业务能力与菜单别名分离 → CapabilityIdentityBoundaryTest.test_menu_row_remains_entry_alias_identity → verify.capability.identity_boundary.unit。场景和菜单发布消费 → verify.navigation.publication_consumers.unit 原有导航与场景回归。 角色授权导航差分与合同办理 → TestScenarioDirectInitialization.test_installed_database_facts_match_contract → verify.product.fact_closure.orm。",
   "execution_evidence": {
     "baseline": "3f1fbda57779f59d03eb25921e27972c1c4fd754",
     "source": "#1410 两份原始 CSV 校验通过。6,380 对联合键完整，237 对与主线场景声明相符。",
     "report": "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
     "offline": "verify.capability.identity_boundary.unit + verify.navigation.publication_consumers.unit 259 passed",
-    "runtime": "not_run"
+    "runtime": "未采用临时过滤方案。无过滤实验 .runtime/test-baseline/1798449089854275425/odoo.log 中项目成员和成本管理兼任各多出 4 对。",
+    "audit": "只读事务，注册企业 21 个默认角色、8 个自定义角色、10 个活跃内部账号。原始匿名对账 .runtime/nav-01/readonly.log。",
+    "permission_diff": "docs/ops/iterations/auth-nav-01-permission-diff.md"
   }
 }
