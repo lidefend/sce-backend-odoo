@@ -40,7 +40,8 @@ export function resolveNativeRecordAction(snapshot: ContractV2Snapshot, referenc
     authorityGap('dataContract.mainData.id', '当前页面缺少对应记录的动作契约');
   }
   const rules = snapshot.actionContract.actionRuleList.filter(rule =>
-    rule.intent === 'execute_button' && rule.button?.type === 'object' && rule.button.name === reference.method
+    (rule.intent === 'execute_button' || rule.intent === 'execute')
+    && rule.button?.type === 'object' && rule.button.name === reference.method
     && (!reference.sourceWidgetId || rule.sourceWidgetId === reference.sourceWidgetId)
     && (!reference.sourceActionKey || rule.sourceActionKey === reference.sourceActionKey
       || rule.sourceTrace?.some(source => source.sourceActionKey === reference.sourceActionKey))

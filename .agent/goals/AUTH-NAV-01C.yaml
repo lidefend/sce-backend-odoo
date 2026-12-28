@@ -50,7 +50,9 @@
         "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
         "scripts/test/odoo_ordered_tests.py",
         "scripts/ci/test_contract_mechanism_impact.py",
-        "addons/smart_construction_core/tests/test_configuration_fact_validity.py"
+        "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+        "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+        "frontend/apps/web/scripts/native_action_execution_test.mjs"
       ],
       "product_behavior": "日常合同及合同变更职责、关联办理动作和企业角色选择",
       "validation": "P4 测试范围在读取时解码，避免大环境变量阻断真实 PDF 子进程。"

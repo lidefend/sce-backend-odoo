@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.osv import expression
 
 from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
@@ -381,12 +382,22 @@ class ScGeneralContract(models.Model):
             rec.unpaid_amount = max((rec.amount_total or 0.0) - (rec.paid_amount or 0.0), 0.0)
 
     def _check_daily_management(self):
-        if not self.env.su and not self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_general_contract_manager"
-        ):
-            raise AccessError(_("签署或取消日常合同需要日常合同管理权限。"))
         self.check_access_rights("write")
         self.check_access_rule("write")
+        if self.env.su:
+            return
+        manager = "smart_construction_core.group_sc_cap_general_contract_manager"
+        if not self.env.user.has_group(manager):
+            raise AccessError(_("签署或取消日常合同需要日常合同管理权限。"))
+        native, grants = self.env["ir.rule"]._sc_role_record_domains(self._name, "write")
+        if grants is None:
+            return
+        # A different assignment may give write access outside management scope.
+        group_id = self.env.ref(manager).id
+        managed = [domain for _, groups, domain in grants if group_id in groups]
+        domain = expression.AND([native, expression.OR(managed), [("id", "in", self.ids)]])
+        if not managed or self.with_context(active_test=False).search_count(domain) != len(set(self.ids)):
+            raise AccessError(_("日常合同超出当前管理职责的授权范围。"))
 
     def action_confirm(self):
         self.check_access_rights("write")

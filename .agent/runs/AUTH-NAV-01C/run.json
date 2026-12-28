@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "cfa201bc343a314dac1f4bec5ba0e24aab59530f",
+  "baseline_sha": "c838d5e0a9eebf32824359acbfd2510fe4395dbe",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/AUTH-NAV-01C.yaml",
@@ -35,7 +35,9 @@
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "scripts/test/odoo_ordered_tests.py",
     "scripts/ci/test_contract_mechanism_impact.py",
-    "addons/smart_construction_core/tests/test_configuration_fact_validity.py"
+    "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+    "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+    "frontend/apps/web/scripts/native_action_execution_test.mjs"
   ],
   "environment": {
     "kind": "offline",
@@ -85,19 +87,19 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "核对原生组、菜单、ACL、无规则提交与审批边界。",
+  "next_exact_step": "R1 合同变更待办只读契约两项决策和日常合同同一角色管理范围联合核验。",
   "id": "AUTH-NAV-01C",
   "branch": "feature/auth-nav-01c-contract-duties",
   "status": "active",
   "goal": ".agent/goals/AUTH-NAV-01C.yaml",
   "record": ".agent/goals/AUTH-NAV-01C.yaml",
-  "validation_trace": "角色声明 → verify.role_capability_group_authority.unit。原生组、企业配置、ACL、办理与审批 → TestScenarioDirectInitialization.test_installed_database_facts_match_contract → verify.product.fact_closure.orm。 配置范围传输 → verify.contract.mechanism_impact.unit 和真实付款 PDF。",
+  "validation_trace": "角色声明 → verify.role_capability_group_authority.unit。原生组、企业配置、ACL、办理与审批 → TestScenarioDirectInitialization.test_installed_database_facts_match_contract → verify.product.fact_closure.orm。 配置范围传输 → verify.contract.mechanism_impact.unit 和真实付款 PDF。 R1 真实待办来源、只读契约通过与驳回、直营管理和联营经办组合 → contract_duties → 原唯一产品事实 ORM。",
   "native_reuse": {
     "candidate_digest": "0b92f277bcf92b0b3a343e078d9252e32ba3225f8d107c8e904368c0b0175e09",
     "decision": "沿用 Odoo 17 原生权限组、ACL、记录规则和现有 OCA 审批。",
     "upstream": "res.groups.implied_ids、ir.actions.act_window.groups_id、ir.model.access、ir.rule、tier.validation。",
     "gap": "旧合同组同时控制三类写入，原生模型 ACL 无法区分签署与普通编辑，直接状态写入可能越过审批。",
     "extension": "在 P1 配置按业务区分权限，复用原生权限检查和业务动作保护状态转换，审批只处理已发起实例。角色草稿只保留原生直接职责，保留原快照校验。",
-    "verification": "verify.product.fact_closure.orm 单一安装态入口，普通账号分离查看、经办、签署、跨业务动作及有无规则的审批。"
+    "verification": "verify.product.fact_closure.orm 单一安装态入口，普通账号分离查看、经办、签署与取消的同角色范围、跨业务动作、无规则生效和只读待办审批及重放拒绝。"
   }
 }

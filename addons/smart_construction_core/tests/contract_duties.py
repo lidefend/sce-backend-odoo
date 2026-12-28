@@ -37,9 +37,10 @@ def assert_contract_duties(case):
 
     owner = user("admin", "business_config_admin")
 
-    def grant(actor, group, amount=False):
+    def grant(actor, group, amount=False, strategy="all"):
         role = owner["sc.business.role"].create({
-            "code": "duty_" + group, "name": group, "company_id": company.id,
+            "code": f"duty_{group}_{actor.uid}", "name": f"{group} {actor.uid}",
+            "draft_operation_strategy_scope": strategy, "company_id": company.id,
             "initial_capability_group_ids": [Command.set(env.ref(CAP + group).ids)],
             "initial_user_ids": [Command.set([actor.uid])], "draft_amount_operating": amount,
         })
@@ -160,6 +161,8 @@ def assert_contract_duties(case):
             foreign.with_env(actor).write({"active": False} if foreign._name == DAILY else {"subject": "Denied"})
     _logger.info("AUTH-NAV-01C signing, state protection and cross-company denials verified")
 
+    _assert_management_scope(case, env, user, grant, values)
+
     for model in (DAILY, CHANGE):
         policies.create({
             "name": "Rule " + model, "code": "duties_" + model.replace(".", "_"),
@@ -177,12 +180,11 @@ def assert_contract_duties(case):
         case.assertIn(record.validation_status, ("waiting", "pending"))
         case.assertFalse(record.can_review)
         case.assertTrue(record.with_env(reviewer).can_review)
-    with case.assertRaises(AccessError):
-        revision.action_effective()
-    pending.with_env(reviewer).validate_tier()
-    revision.with_env(reviewer).action_effective()
-    case.assertEqual(pending.state, "confirmed")
-    case.assertEqual(revision.state, "effective")
+    _decide_from_work_item(case, reviewer, revision, "validate_tier")
+    rejected = change[CHANGE].create(dict(amendment, subject="Reject from work item"))
+    rejected.action_submit()
+    _decide_from_work_item(case, reviewer, rejected, "reject_tier")
+    _decide_from_work_item(case, reviewer, pending, "validate_tier")
     _logger.info("AUTH-NAV-01C configured approval and independent reviewer verified")
 
     assignment.action_revoke()
@@ -191,3 +193,124 @@ def assert_contract_duties(case):
     with case.assertRaises(AccessError), env.cr.savepoint():
         revision.write({"subject": "Revoked"})
     _logger.info("AUTH-NAV-01C same-session revocation verified")
+
+
+def _assert_management_scope(case, env, user, grant, values):
+    def make_document(strategy):
+        project = env["project.project"].create({
+            "name": "Management " + strategy, "company_id": env.company.id, "operation_strategy": strategy,
+        })
+        document = env[DAILY].create(dict(values, project_id=project.id))
+        case.assertEqual(document.project_id.operation_strategy, strategy)
+        return document
+
+    direct_manager = user("direct-manager")
+    joint_handler = user("joint-handler")
+    grant(direct_manager, "general_contract_manager", strategy="direct")
+    grant(joint_handler, "general_contract_user", strategy="joint")
+
+    def verify(actor, *, management, handling):
+        for action, state in (("action_signed", "signed"), ("action_cancel", "cancel")):
+            direct = make_document("direct").with_env(actor)
+            joint = make_document("joint").with_env(actor)
+            if management:
+                getattr(direct, action)()
+                case.assertEqual(direct.state, state)
+            else:
+                with case.assertRaises(AccessError), env.cr.savepoint():
+                    getattr(direct, action)()
+            if handling:
+                joint.write({"note": "Joint processing"})
+                joint.action_confirm()
+                case.assertEqual(joint.state, "confirmed")
+            if management and handling:
+                # Both former predicates succeed, through different assignments.
+                case.assertTrue(actor.user.has_group(CAP + "general_contract_manager"))
+                joint.check_access_rights("write")
+                joint.check_access_rule("write")
+                another = make_document("direct").with_env(actor)
+                with case.assertRaisesRegex(AccessError, "授权范围"):
+                    getattr(another | joint, action)()
+                case.assertEqual(another.state, "draft")
+            with case.assertRaises(AccessError), env.cr.savepoint():
+                getattr(joint, action)()
+            case.assertEqual(joint.sudo().state, "confirmed" if handling else "draft")
+
+    verify(direct_manager, management=True, handling=False)
+    verify(joint_handler, management=False, handling=True)
+    assignment = grant(direct_manager, "general_contract_user", strategy="joint")
+    verify(direct_manager, management=True, handling=True)
+    assignment.action_revoke()
+    verify(direct_manager, management=True, handling=False)
+    _logger.info("AUTH-NAV-01C R1 direct management + joint operation: both old predicates true, joint sign/cancel and mixed batches denied")
+
+
+def _decide_from_work_item(case, actor, record, method):
+    from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+    from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+    from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+    from ..services.review_work_item_service import CurrentWorkItemService
+
+    def items():
+        workspace = CurrentWorkItemService(actor).build()
+        todo = next(section for section in workspace["sections"] if section["key"] == "todo")
+        return [row for row in todo["items"] if row["key"] == f"{record._name}:{record.id}"]
+
+    case.assertFalse(actor.su)
+    case.assertFalse(actor[record._name].check_access_rights("write", raise_exception=False))
+    item, = items()
+    target = item["target"]
+    case.assertFalse(target.get("route"))
+    origin = target["work_item_origin"]
+    case.assertEqual(origin["source"], "tier.review")
+    case.assertIn(origin["id"], record.review_ids.ids)
+    request = {
+        "op": "model", "model": target["model"], "record_id": target["record_id"],
+        "view_type": "form", "render_profile": "readonly", "work_item_origin": origin,
+        "delivery_profile": "full", "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+        "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+    }
+    response = UiContractV2Handler(actor, su_env=case.env).handle(request)
+    case.assertTrue(response.ok, response.to_legacy_dict())
+    snapshot = response.data
+    case.assertEqual(snapshot["pageInfo"]["model"], record._name)
+    case.assertEqual(snapshot["dataContract"]["mainData"]["id"], record.id)
+    from .test_approval_contract_closure import TestApprovalContractClosure
+
+    decisions = {}
+    for rule in snapshot["actionContract"]["actionRuleList"]:
+        button = rule.get("button") or {}
+        name = button.get("name")
+        if button.get("type") == "object" and name in ("validate_tier", "reject_tier"):
+            case.assertNotIn(name, decisions)
+            case.assertIn(rule["intent"], ("execute", "execute_button"))
+            case.assertEqual(rule["executionScope"], "record")
+            case.assertTrue(all(rule.get(key) for key in ("sourceWidgetId", "actionId", "backendIdentity")))
+            case.assertTrue(rule["allowed"] and rule["enabled"] and rule["entitlementEvaluated"], name)
+            case.assertIs(rule["disabled"], False)
+            case.assertIsNot(rule.get("businessAvailable"), False)
+            status, = TestApprovalContractClosure._button_status(snapshot, rule)
+            case.assertIs(status["visible"], True)
+            case.assertIs(status["disabled"], False)
+            decisions[name] = rule
+    case.assertEqual(set(decisions), {"validate_tier", "reject_tier"})
+    rule = decisions[method]
+    payload = {
+        "params": {"model": target["model"], "res_id": target["record_id"], "button": {
+            "type": "object", "name": method, "action_id": rule["actionId"],
+            "backend_identity": rule["backendIdentity"], "execution_scope": rule["executionScope"],
+            "source_widget_id": rule["sourceWidgetId"], "source_channel": rule.get("sourceChannel"),
+        }},
+        "meta": {"work_item_origin": origin},
+    }
+    case.assertFalse(ExecuteButtonHandler(record.env, payload=payload).handle().get("ok"))
+    result = ExecuteButtonHandler(actor, payload=payload).handle()
+    case.assertTrue(result.get("ok"), result)
+    record.invalidate_recordset()
+    approved = method == "validate_tier"
+    case.assertEqual(record.validation_status, "validated" if approved else "rejected")
+    case.assertEqual(record.state, ("effective" if record._name == CHANGE else "confirmed") if approved else "rejected")
+    case.assertFalse(items())
+    case.assertFalse(ExecuteButtonHandler(actor, payload=payload).handle().get("ok"))
+    _logger.info("AUTH-NAV-01C R1 %s readonly todo %s -> %s, non-reviewer and replay denied",
+                 record._name, method, record.state)

@@ -316,13 +316,8 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         current = self._current_review_item(reviewer_env, contract._name, contract.id, review.id)
         self.assertTrue(current, "assigned approval must be a current work item")
         self.assertEqual(current["target"]["work_item_origin"], origin)
-        self.assertEqual(
-            current["target"]["route"],
-            "/r/sc.general.contract/%s?work_item_source=tier.review&work_item_id=%s"
-            % (contract.id, review.id),
-        )
-
-        contract_data = self._final_contract(reviewer_env, contract._name, contract.id)
+        self.assertFalse(current["target"]["route"])
+        contract_data = self._final_contract(reviewer_env, contract._name, contract.id, origin)
         self.assertEqual(contract_data["pageInfo"]["model"], contract._name)
         self.assertEqual(contract_data["dataContract"]["mainData"]["id"], contract.id)
         actions = self._assert_decision_rows(

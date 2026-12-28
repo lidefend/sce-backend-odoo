@@ -470,23 +470,6 @@ class ScContractChange(models.Model):
             self.mapped("processing_advisory"),
         )
 
-    def action_effective(self):
-        policy = self.env["sc.approval.policy"]
-        for record in self:
-            if record.state != "submitted":
-                raise UserError(_("只有待生效状态的合同变更可以生效。"))
-            policy._approve_submission_review(record)
-        return _advisory_notification(
-            "合同变更已生效，建议继续完善资料",
-            self.mapped("processing_advisory"),
-        )
-
-    def action_reject(self):
-        self.ensure_one()
-        if self.state != "submitted":
-            raise UserError(_("只有待生效状态的合同变更可以驳回。"))
-        return self.env["sc.approval.policy"]._reject_submission_review(self)
-
     def _sc_complete_effectiveness(self):
         for record in self:
             record.with_context(
