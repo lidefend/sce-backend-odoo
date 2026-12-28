@@ -4384,7 +4384,8 @@ class TestScenarioDirectInitialization(
             for placement in row["placements"]
             for menu in placement["menus"]
         }
-        self.assertEqual(len(expected), 127)
+        self.assertEqual(len(expected), 128)
+        self.assertIn(("smart_construction_core.menu_sc_purchase_order", "supply.procurement"), expected)
         self.assertEqual(set(actual_rows), expected)
         direct_pairs = sorted(
             pair for pair in expected
