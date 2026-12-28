@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-STD-01C-01A",
+    "title": "子表联动使用原生关系身份",
+    "status": "active",
+    "formal_product_layer": "frontend",
+    "objective": "C-01A-01 修复子表联动请求中关系回显元组未还原原生 ID。verify.frontend.professional_relation_lifecycle.unit 校验数字、元组、空值、无效 ID 及原草稿回显。受管夹具 2c1870449 浏览器见 .runtime/fe-c/browser-2c1870449.log 和 receipt-2c1870449.json。采购经办两组通过，含新增、重试、刷新和重新打开。只读 409 独立失败 #1435，主线守卫 #1434 独立治理。不改权限、契约和必填规则。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/runs/FE-STD-01C-01A/run.json",
+        ".agent/goals/FE-STD-01C-01A.yaml",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+      ],
+      "product_behavior": "C-01A-01 修复子表联动请求中关系回显元组未还原原生 ID。verify.frontend.professional_relation_lifecycle.unit 校验数字、元组、空值、无效 ID 及原草稿回显。受管夹具 2c1870449 浏览器见 .runtime/fe-c/browser-2c1870449.log 和 receipt-2c1870449.json。采购经办两组通过，含新增、重试、刷新和重新打开。只读 409 独立失败 #1435，主线守卫 #1434 独立治理。不改权限、契约和必填规则。"
+    }
+  }
+}

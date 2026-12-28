@@ -51,13 +51,15 @@
     ".agent/goals/PREVIEW-1434.yaml",
     ".agent/runs/PREVIEW-1434/run.json",
     "scripts/verify/contract_form_side_effect_regression_guard.py",
-    "scripts/verify/test_frontend_standard_preview.py"
+    "scripts/verify/test_frontend_standard_preview.py",
+    "scripts/verify/purchase_draft_browser_readback.mjs",
+    "scripts/verify/purchase_draft_browser_readback.test.mjs"
   ],
   "environment": {
     "kind": "runtime",
     "authority": "frontend"
   },
-  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
+  "baseline_sha": "b7ecc645266ebcbcb3f13818f57c7905db2b6280",
   "checks": {
     "ownership": {
       "target": "verify.ci.path_ownership.unit",
@@ -88,7 +90,9 @@
         "scripts/verify/purchase_draft_browser.mjs",
         "scripts/verify/test_frontend_release_disposable.py",
         "config/ci/path_ownership_v1.json",
-        "scripts/ci/test_ci_path_ownership.py"
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/purchase_draft_browser_readback.mjs",
+        "scripts/verify/purchase_draft_browser_readback.test.mjs"
       ]
     },
     "purchase": {
@@ -104,11 +108,13 @@
         "scripts/verify/purchase_draft_browser.mjs",
         "scripts/verify/test_frontend_release_disposable.py",
         "config/ci/path_ownership_v1.json",
-        "scripts/ci/test_ci_path_ownership.py"
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/purchase_draft_browser_readback.mjs",
+        "scripts/verify/purchase_draft_browser_readback.test.mjs"
       ]
     }
   },
   "blockers": [],
   "next_exact_step": "独立交付隔离采购夹具与精准归属",
-  "validation_trace": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。 前置依赖 1b0fa9702，独立分支已通过标准预览验证。"
+  "validation_trace": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。 前置依赖 1b0fa9702，独立分支已通过标准预览验证。 R1 逐行核对两张原生 Form、新增行和已保留行，覆盖刷新与重开。"
 }
