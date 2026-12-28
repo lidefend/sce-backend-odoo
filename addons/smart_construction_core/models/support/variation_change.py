@@ -131,6 +131,10 @@ class ScSiteVariation(models.Model):
                 values["name"] = sequence.next_by_code("sc.site.variation") or _("工程签证")
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id")
+    def write(self, vals):
+        return super().write(vals)
+
     @api.depends(
         "contract_id",
         "variation_scope",
