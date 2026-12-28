@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import ast
 import importlib.util
 import sys
 import types
 import unittest
+from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,16 +31,158 @@ def _tokens(relative_path: str, *expected: str) -> None:
 
 
 class CapabilityIdentityBoundaryTest(unittest.TestCase):
-    def test_purchase_operator_capability_participates_in_published_role_resolution(self):
+    def _published_role_catalog(self):
         source = _load_product_menu_source()
         _, publication = source.project(source.load_source())
-        catalog = publication["role_catalog"]
+        return publication["role_catalog"]
+
+    def _assert_complete_fallback_bindings(self, catalog):
+        roles = catalog["default_roles"]
+        role_codes = [row["role_code"] for row in roles]
+        self.assertEqual(len(role_codes), len(set(role_codes)), "duplicate role identity")
+        bound = {
+            row["role_code"]: row["capability_group_xmlids"]
+            for row in roles if "capability_group_xmlids" in row
+        }
+        order = catalog["capability_fallback_order"]
+        self.assertEqual(len(order), len(set(order)), "duplicate fallback order")
+        self.assertEqual(set(order), set(bound), "fallback order and capability bindings differ")
+
+        module = ROOT / "addons/smart_construction_core"
+        manifest = ast.literal_eval((module / "__manifest__.py").read_text(encoding="utf-8"))
+        native_groups = {
+            "smart_construction_core." + node.get("id")
+            for name in manifest["data"] if name.startswith("security/") and name.endswith(".xml")
+            for node in ElementTree.parse(module / name).iterfind(".//record[@model='res.groups']")
+            if node.get("id") and node.find("./field[@name='name']") is not None
+        }
+        group_owners = {}
+        for role, groups in bound.items():
+            self.assertTrue(groups, (role, "empty capability bindings"))
+            self.assertEqual(len(groups), len(set(groups)), (role, "duplicate group binding"))
+            self.assertFalse(set(groups) - native_groups, (role, "undeclared native group", groups))
+            for group in groups:
+                # Each declared fallback group has one identity. Effective group
+                # inheritance can still legitimately match multiple identities.
+                self.assertNotIn(group, group_owners, (
+                    "shared fallback group", group, group_owners.get(group), role,
+                ))
+                group_owners[group] = role
+
+    def _assert_purchase_operator_binding(self, catalog):
         role = next(row for row in catalog["default_roles"] if row["role_code"] == "purchase_user")
-        self.assertIn("purchase_user", catalog["capability_fallback_order"])
-        self.assertEqual(role["capability_group_xmlids"], [
-            "smart_construction_core.group_sc_cap_purchase_user",
-        ])
+        self.assertEqual(
+            role["capability_group_xmlids"],
+            ["smart_construction_core.group_sc_cap_purchase_user"],
+            "purchase operator capability binding",
+        )
         self.assertNotIn("purchase_user", catalog["capability_role_codes"])
+
+    def test_purchase_operator_capability_participates_in_published_role_resolution(self):
+        self._assert_purchase_operator_binding(self._published_role_catalog())
+
+    def test_existing_group_cannot_be_assigned_to_the_wrong_identity(self):
+        catalog = self._published_role_catalog()
+        for group, shared in (
+            ("smart_construction_core.group_sc_cap_finance_user", True),
+            ("smart_construction_core.group_sc_cap_contract_read", False),
+        ):
+            with self.subTest(group=group):
+                broken = deepcopy(catalog)
+                purchase = next(row for row in broken["default_roles"] if row["role_code"] == "purchase_user")
+                purchase["capability_group_xmlids"].append(group)
+                if shared:
+                    with self.assertRaisesRegex(AssertionError, "shared fallback group"):
+                        self._assert_complete_fallback_bindings(broken)
+                else:
+                    self._assert_complete_fallback_bindings(broken)
+                with self.assertRaisesRegex(AssertionError, "purchase operator capability binding"):
+                    self._assert_purchase_operator_binding(broken)
+
+    def test_published_role_catalog_has_complete_fallback_bindings(self):
+        self._assert_complete_fallback_bindings(self._published_role_catalog())
+
+    def test_fallback_guard_rejects_missing_duplicate_or_stale_declarations(self):
+        catalog = self._published_role_catalog()
+        current = catalog["capability_fallback_order"][0]
+        for defect, message in (
+            ("omitted", "fallback order and capability bindings differ"),
+            ("duplicate_order", "duplicate fallback order"),
+            ("unknown_role", "fallback order and capability bindings differ"),
+            ("duplicate_identity", "duplicate role identity"),
+            ("unknown_group", "undeclared native group"),
+        ):
+            with self.subTest(defect=defect):
+                broken = deepcopy(catalog)
+                row = next(row for row in broken["default_roles"] if row["role_code"] == current)
+                if defect == "omitted":
+                    broken["capability_fallback_order"].remove(current)
+                elif defect == "duplicate_order":
+                    broken["capability_fallback_order"].append(current)
+                elif defect == "unknown_role":
+                    broken["capability_fallback_order"].append("missing_role")
+                elif defect == "duplicate_identity":
+                    broken["default_roles"].append(deepcopy(row))
+                else:
+                    row["capability_group_xmlids"] = ["smart_construction_core.group_missing"]
+                with self.assertRaisesRegex(AssertionError, message):
+                    self._assert_complete_fallback_bindings(broken)
+
+    def test_real_resolver_keeps_explicit_identity_and_declared_capability_priority(self):
+        catalog = self._published_role_catalog()
+        _ensure_capability_service_packages()
+        root = sys.modules["odoo.addons.smart_core"].__path__[0]
+        for package in ("identity", "utils"):
+            module_name = f"odoo.addons.smart_core.{package}"
+            module = sys.modules.get(module_name) or types.ModuleType(module_name)
+            module.__path__ = [str(Path(root) / package)]
+            sys.modules[module_name] = module
+        role_contract = _load_real_module(
+            "pub_role_contract", "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        )
+        resolver_module = _load_real_module(
+            "pub_identity_resolver", "addons/smart_core/identity/identity_resolver.py",
+        )
+        resolution = role_contract.role_catalog_resolution({"payload": {"role_catalog": catalog}})
+        profile = {
+            "role_precedence": resolution["precedence"],
+            "role_groups_explicit": resolution["bindings"],
+            "role_groups_capability_fallback": resolution["capability_groups"],
+            "capability_fallback_order": resolution["capability_fallback_order"],
+            "capability_role_codes": resolution["capability_role_codes"],
+            "synthetic_role_codes": resolution["synthetic_role_codes"],
+            "role_meta": resolution["metadata"],
+        }
+        with patch.object(resolver_module.IdentityResolver, "_load_extension_identity_profile", return_value=profile):
+            resolver = resolver_module.IdentityResolver()
+        for role, groups in resolution["capability_groups"].items():
+            for group in groups:
+                with self.subTest(role=role, group=group):
+                    roles, evidence = resolver.resolve_role_codes_with_evidence({group})
+                    self.assertIn(role, roles)
+                    self.assertEqual(evidence["source"], "capability_fallback")
+                    self.assertEqual(evidence["matched_groups_by_role"][role], [group])
+
+        fallback_groups = {
+            group for groups in resolution["capability_groups"].values() for group in groups
+        }
+        roles, evidence = resolver.resolve_role_codes_with_evidence(fallback_groups)
+        self.assertEqual(evidence["surface_roles"], catalog["capability_fallback_order"])
+        self.assertEqual(roles[0], catalog["capability_fallback_order"][0])
+
+        purchase = "smart_construction_core.group_sc_cap_purchase_user"
+        project = "smart_construction_core.group_sc_cap_project_read"
+        self.assertEqual(resolver.resolve_role_codes_with_evidence({purchase})[0], ["purchase_user"])
+        self.assertEqual(
+            resolver.resolve_role_codes_with_evidence({purchase, project})[0],
+            ["project_member", "purchase_user"],
+        )
+        explicit = "smart_construction_core.group_sc_role_purchase_user"
+        roles, evidence = resolver.resolve_role_codes_with_evidence({explicit, project, purchase})
+        self.assertEqual(roles, ["purchase_user"])
+        self.assertEqual(evidence["source"], "explicit")
+        read_only = "smart_construction_core.group_sc_cap_purchase_read"
+        self.assertEqual(resolver.resolve_role_codes_with_evidence({read_only})[0], [resolver.terminal_role_code])
 
     def test_unclassified_and_legacy_alias_rows_fail_closed(self):
         rows = _load_capability_rows()
