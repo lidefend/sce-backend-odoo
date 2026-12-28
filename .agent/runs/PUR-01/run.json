@@ -1,0 +1,138 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7d0b78d3c25c6d61dbe6088f181bf9e12479d945",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PUR-01.yaml",
+    ".agent/runs/PUR-01/**",
+    ".agent/runs/PUR-01/run.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/core/purchase_extend.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_um_p3_material_settlement_purchase_authority_orm.py",
+    "addons/smart_construction_core/views/core/purchase_extend_views.xml",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "docs/product/product_scenario_organization_v1.md",
+    "docs/product/pur01_capability_audit.md",
+    "scripts/audit/test_build_scenario_product_organization.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/test_capability_identity_boundary.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree scoped disposable test and isolated browser only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "核对正式采购入口、原生归属检查和实际角色办理。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "核对独立 Draft 候选的四项远端 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "menu_matrix": {
+      "target": "verify.frontend.business_entry.matrix.universe",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "scripts/verify/business_entry_matrix_universe_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "在原 Draft #1398 复验真实采购明细及邮件提示，回读四项远端检查。",
+  "id": "PUR-01",
+  "branch": "feature/pur-01-purchase-operator",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PUR-01.yaml",
+  "record": ".agent/goals/PUR-01.yaml",
+  "targeted_acceptance": {
+    "local_orm_selector": "/smart_construction_core:TestUmP3MaterialSettlementPurchaseAuthorityOrm.test_purchase_only_writes_preserve_hidden_settlement_authority,/smart_construction_core:TestUmP3MaterialSettlementPurchaseAuthorityOrm.test_purchase_mutations_revalidate_and_refresh_projection,/smart_construction_core:TestUmP3MaterialSettlementPurchaseAuthorityOrm.test_relation_blocks_destructive_parent_deletion",
+    "assertions": "普通字段、隐藏关系、完整关联集合、合法材料投影、回滚和删除保护",
+    "product_gate_selector": "/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+    "browser_scope": "隔离账号、采购导航、订单保存、原生页面与自定义前端配对、未授权模型拒绝"
+  },
+  "native_reuse": {
+    "candidate_digest": "f97f6e3b399614eeaa1d9fa58663388e579a1bb14e8e625f86003efdb45fd224",
+    "decision": "原生采购 ACL、记录规则和 Action 继续执行。P1 限定材料结算关系读取。",
+    "upstream": "purchase.order、purchase.order.line 与现有 ir.ui.menu 和 ir.actions.act_window，行业角色目录和既有场景发布链。",
+    "gap": "原生写入没有行业材料结算关联；当前 P1 扩展在写入普通字段之前读取结算范围，导致合法采购写入被其他业务 ACL 阻断。",
+    "extension": "普通字段沿原生 write；归属变更及删除在检查采购本身操作权限后读取完整逆向关系。结算投影更新仍以调用者身份写入，异常回滚。正式入口与身份映射由既有产品事实声明。 原生采购提醒继续调用既有邮件预览，由标准通知动作回传。去掉准时到货率字段的专用整数渲染声明，保留无小数显示和原报表动作。 收货提醒按钮明确告知邮件发送行为。隐藏发票关系以原生显式只读子视图约束字段联动范围，继续保留发票入口及财务 ACL。 正式采购入口沿现有投影归入供应链中心，验收矩阵使用安装态现有父级及权限事实。",
+    "verification": "已通过正式入口、身份、场景和发布清单定向静态检查。受管独立安装态采购断言、产品事实 ORM 和隔离 Chromium 单独记录。"
+  },
+  "validation_summary": {
+    "offline_status": "passed",
+    "offline_targets": [
+      "verify.capability.identity_boundary.unit",
+      "verify.frontend.business_entry.matrix.universe",
+      "verify.nav01.native_authority.unit",
+      "verify.frontend.role_surface_exposure_declaration.guard",
+      "verify.product.menu.release_manifest_v2.guard",
+      "verify.navigation.publication_consumers.unit",
+      "verify.product.scenario.organization.unit"
+    ],
+    "release_state": "not_requested"
+  },
+  "frozen_acceptance": {
+    "head": "1a5ae1f3281a90de9f0baeedf6d27090e0ddd999",
+    "manifest_sha256": "66eb80cc38aba0425e877c4865d46d7a8e23027cfae5451bacf576184a2fdf4b",
+    "orm": {
+      "count": 4,
+      "source_unchanged": true,
+      "log_sha256": "5ddb91b08a49622ec2922a6db9124ca17384dd7a0749e750a2311186895e0361"
+    },
+    "browser": "普通采购账号从正式入口编辑主单，原生和自定义前端配对通过；采购明细联动因隐含进入付款交易视图被拒。"
+  },
+  "release_followups": [
+    1399,
+    1400,
+    1401,
+    1402
+  ]
+}

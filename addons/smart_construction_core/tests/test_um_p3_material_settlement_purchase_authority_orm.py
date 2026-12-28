@@ -322,6 +322,49 @@ class TestUmP3MaterialSettlementPurchaseAuthorityOrm(TransactionCase):
         self.assertEqual(self.settlement.project_id, self.project_a2)
         self.assertEqual(scope.purchase_order_id, self.po_a1)
 
+    def test_purchase_only_writes_preserve_hidden_settlement_authority(self):
+        buyer = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Purchase only fixture",
+            "login": "purchase-only-settlement-regression",
+            "company_id": self.company_a.id,
+            "company_ids": [(6, 0, self.company_a.ids)],
+            "groups_id": [(6, 0, (
+                self.env.ref("base.group_user")
+                | self.env.ref("smart_construction_core.group_sc_cap_purchase_user")
+            ).ids)],
+        })
+        order = self.po_a1.with_user(buyer).with_context(allowed_company_ids=self.company_a.ids)
+        line = order.order_line
+        line.write({"name": "采购明细：关联前"})
+        order.write({"partner_ref": "采购参考：关联前"})
+        first = self._scope(self.settlement.line_ids[0], self.po_a1.order_line[0])
+        second = self._scope(self.settlement.line_ids[1], self.po_a2.order_line[0])
+
+        with self.assertRaises(AccessError):
+            first.with_user(buyer).read(["settlement_id"])
+        order.write({"partner_ref": "采购参考：关联后"})
+        line.write({"name": "采购明细：关联后"})
+        self.assertEqual(order.partner_ref, "采购参考：关联后")
+        self.assertEqual(line.name, "采购明细：关联后")
+        self.assertEqual(self.settlement.purchase_scope_ids, first | second)
+
+        order.write({"project_id": self.project_a.id})
+        line.write({"project_id": False})
+        self.assertEqual(line.project_id, self.project_a)
+        with self.assertRaisesRegex(ValidationError, "唯一供应商"):
+            order.write({"partner_id": self.supplier_b.id})
+        self.assertEqual(order.partner_id, self.supplier_a)
+
+        with self.assertRaisesRegex(UserError, "采购订单不能删除"):
+            order.unlink()
+        with self.assertRaisesRegex(UserError, "采购明细不能删除"):
+            line.unlink()
+        second.unlink()
+        with self.assertRaises(AccessError):
+            order.write({"partner_id": self.supplier_b.id})
+        self.assertEqual(order.partner_id, self.supplier_a)
+        self.assertEqual(self.settlement.supplier_id, self.supplier_a)
+
     def test_relation_blocks_destructive_parent_deletion(self):
         scope = self._scope(
             self.settlement.line_ids[0], self.po_a1.order_line[0]

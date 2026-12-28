@@ -82,6 +82,19 @@ class PurchaseOrder(models.Model):
         to_confirm._create_enabled_cost_ledger_entries()
         return res
 
+    def action_sc_preview_receipt_reminder(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        preview = self.send_reminder_preview()
+        if not preview:
+            return False
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {"message": preview["toast_message"], "type": "success"},
+        }
+
     def _check_state_from_condition(self):
         self.ensure_one()
         parent = getattr(super(), "_check_state_from_condition", None)
@@ -151,15 +164,23 @@ class PurchaseOrder(models.Model):
 
     @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
-        scopes = self.order_line.mapped("material_settlement_purchase_scope_ids")
-        result = super().write(vals)
-        if {"project_id", "partner_id", "company_id"} & set(vals):
-            scopes._sc_validate_relation_state()
-            scopes.mapped("settlement_id")._sc_validate_purchase_authority()
+        if not {"project_id", "partner_id", "company_id"}.intersection(vals):
+            return super().write(vals)
+
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        with self.env.cr.savepoint():
+            # Read the complete inverse relation, including rows outside the buyer's ACL.
+            scopes = self.sudo().order_line.material_settlement_purchase_scope_ids
+            result = super().write(vals)
+            scopes |= self.sudo().order_line.material_settlement_purchase_scope_ids
+            scopes.exists().settlement_id._sc_validate_purchase_authority(write_as_caller=not self.env.su)
         return result
 
     def unlink(self):
-        if self.order_line.mapped("material_settlement_purchase_scope_ids"):
+        self.check_access_rights("unlink")
+        self.check_access_rule("unlink")
+        if self.sudo().order_line.material_settlement_purchase_scope_ids:
             raise UserError(_("已有材料结算采购范围的采购订单不能删除，请保留审计关系。"))
         return super().unlink()
 
@@ -231,20 +252,26 @@ class PurchaseOrderLine(models.Model):
 
     @check_role_scope_after_write("order_id", "project_id", enforce_native=True)
     def write(self, vals):
-        scopes = self.mapped("material_settlement_purchase_scope_ids")
-        res = super().write(vals)
-        if "project_id" in vals and not vals.get("project_id"):
-            for line in self:
-                if line.order_id.project_id:
-                    line.project_id = line.order_id.project_id
-        if {"project_id", "order_id"} & set(vals):
-            scopes |= self.mapped("material_settlement_purchase_scope_ids")
-            scopes._sc_validate_relation_state()
-            scopes.mapped("settlement_id")._sc_validate_purchase_authority()
-        return res
+        if not {"project_id", "order_id"}.intersection(vals):
+            return super().write(vals)
+
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        with self.env.cr.savepoint():
+            scopes = self.sudo().material_settlement_purchase_scope_ids
+            result = super().write(vals)
+            if "project_id" in vals and not vals["project_id"]:
+                for line in self:
+                    if line.order_id.project_id:
+                        super(PurchaseOrderLine, line).write({"project_id": line.order_id.project_id.id})
+            scopes |= self.sudo().material_settlement_purchase_scope_ids
+            scopes.exists().settlement_id._sc_validate_purchase_authority(write_as_caller=not self.env.su)
+        return result
 
     def unlink(self):
-        if self.material_settlement_purchase_scope_ids:
+        self.check_access_rights("unlink")
+        self.check_access_rule("unlink")
+        if self.sudo().material_settlement_purchase_scope_ids:
             raise UserError(_("已有材料结算采购范围的采购明细不能删除，请保留审计关系。"))
         return super().unlink()
 

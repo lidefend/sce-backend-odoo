@@ -1,11 +1,11 @@
-# 144 个办理面业务组织整合
+# 145 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`144`
-- 已组织办理面：`144`
+- 已发布办理面：`145`
+- 已组织办理面：`145`
 - 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`144/144`
+- 去重覆盖：`145/145`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -138,7 +138,8 @@
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_project_material_plan`<br>材料计划 | 先办：编制项目材料需求和进场计划；本页产出：产生或更新 project.material.plan 业务记录（材料计划）；采购场景主归属；成本场景引用材料计划作为成本控制依据 | 同组前序：材料档案 | 同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料档案；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_purchase_request`<br>采购申请 | 办理：把材料需求转为采购申请并提交审批；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请） | 同组前序：材料计划 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料计划；可选择或新建：可新建或选择采购申请对应的业务记录；续办时携带 sc.material.purchase.request ID；结果展示：产生或更新 sc.material.purchase.request 业务记录（采购申请）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_rfq`<br>询比价 | 并列：向合格供应商询价并比较报价；本页产出：产生或更新 sc.material.rfq 业务记录（询比价） | 依赖：已审批采购申请和采购范围；询价结果供验收使用 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；依赖：已审批采购申请和采购范围；询价结果供验收使用；可选择或新建：可新建或选择询比价对应的业务记录；续办时携带 sc.material.rfq ID；结果展示：产生或更新 sc.material.rfq 业务记录（询比价）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_acceptance`<br>材料进场验收 | 办理：登记采购到货和进场验收结果；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收） | 同组前序：采购申请 | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_acceptance`<br>材料进场验收 | 办理：登记采购到货和进场验收结果；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收） | 同组前序：采购申请 | 同组后续：采购订单；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_purchase_order`<br>采购订单 | 办理：维护采购订单及明细，按企业审批规则办理采购；本页产出：产生或更新 purchase.order 业务记录（采购订单） | 同组前序：材料进场验收 | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料进场验收；可选择或新建：可新建或选择采购订单对应的业务记录；续办时携带 purchase.order ID；结果展示：产生或更新 purchase.order 业务记录（采购订单）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_inbound`<br>材料入库 | 先办：依据采购验收办理材料入库；本页产出：产生或更新 sc.material.inbound 业务记录（材料入库） | 启动依据：材料验收或库存来源；项目/仓库范围；经办人和数量 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：材料验收或库存来源；项目/仓库范围；经办人和数量；可选择或新建：可新建或选择材料入库对应的业务记录；续办时携带 sc.material.inbound ID；结果展示：产生或更新 sc.material.inbound 业务记录（材料入库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_outbound`<br>材料出库 | 并列：办理项目领用或现场出库；本页产出：产生或更新 sc.material.outbound 业务记录（材料出库） | 基于现有库存或实际领用需求；不要求先办理当期材料入库 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：当前公司＋项目/仓库；基于现有库存或实际领用需求；不要求先办理当期材料入库；可选择或新建：可新建或选择材料出库对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料出库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_transfer`<br>材料调拨 | 并列：办理项目或仓库之间的材料调拨；本页产出：产生或更新 sc.material.outbound 业务记录（材料调拨） | 基于调出方现有库存和调入项目；不要求先办理当期材料入库 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：当前公司＋项目/仓库；基于调出方现有库存和调入项目；不要求先办理当期材料入库；可选择或新建：可新建或选择材料调拨对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料调拨）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -304,7 +305,8 @@
   - 材料计划（`smart_construction_core.menu_project_material_plan`，先办；主归属；本页产出：产生或更新 project.material.plan 业务记录（材料计划））；后续：同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 采购申请（`smart_construction_core.menu_sc_material_purchase_request`，办理；主归属；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 询比价（`smart_construction_core.menu_sc_material_rfq`，并列；主归属；本页产出：产生或更新 sc.material.rfq 业务记录（询比价））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
-  - 材料进场验收（`smart_construction_core.menu_sc_material_acceptance`，办理；主归属；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收））；后续：验收入库：supply.inventory，携带采购申请、供应商和验收记录
+  - 材料进场验收（`smart_construction_core.menu_sc_material_acceptance`，办理；主归属；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收））；后续：同组后续：采购订单；验收入库：supply.inventory，携带采购申请、供应商和验收记录
+  - 采购订单（`smart_construction_core.menu_sc_purchase_order`，办理；主归属；本页产出：产生或更新 purchase.order 业务记录（采购订单））；后续：验收入库：supply.inventory，携带采购申请、供应商和验收记录
 - **材料入库、出库与库存移动** (`supply.inventory`)：办理材料入库、出库、调拨、退库和损耗，形成项目库存事实。
   - 材料入库（`smart_construction_core.menu_sc_material_inbound`，先办；主归属；本页产出：产生或更新 sc.material.inbound 业务记录（材料入库））；后续：材料消耗和结算事实进入材料结算、成本归集和报表
   - 材料出库（`smart_construction_core.menu_sc_material_outbound`，并列；主归属；本页产出：产生或更新 sc.material.outbound 业务记录（材料出库））；后续：材料消耗和结算事实进入材料结算、成本归集和报表
