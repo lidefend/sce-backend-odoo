@@ -1654,7 +1654,7 @@
     },
     {
       "category": "collection",
-      "digest": "22208486ab35655c5874db02f51717a71222f3d71f1d66dce25b84994af70bef",
+      "digest": "974635c13fbe03d12b747d8e7e62a5fd10d82d3a81b6b91a9cccdde2bdcf0bab",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
@@ -1670,7 +1670,6 @@
         "ScButton"
       ],
       "scComponents": [
-        "ScActionBar",
         "ScButton",
         "ScIcon",
         "ScInput"
@@ -2425,10 +2424,12 @@
     },
     {
       "category": "form-fields",
-      "digest": "20202d6bdb2baf0114f3ca1a8b929a4180c5a9e1e9de333bcef772d7bb3571bf",
+      "digest": "bcc55779e3a17ad402543411d3774fcf5639316447672c6204dd5ace6dbc2298",
       "nativeStyleSelectors": [
+        "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
+        "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
         "#app [data-printable-form] textarea",
-        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"]), [role=\"tab\"][aria-selected=\"false\"])"
+        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-list-query-action-bar], th .sort-indicator, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"], th .column-sort-btn), [role=\"tab\"][aria-selected=\"false\"])"
       ],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -3538,7 +3539,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "781e978dac8fa0366237fbafcab318cdbdc4046628b1b98ed7009c3f9364601a",
+  "currentInputDigest": "ddc00dce346706edc4565d86d88157eab512ae941650377710d713f3e19ba8d6",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3736,14 +3737,13 @@
   "scAdapterWithNativeSelectorCandidates": [
     {
       "category": "collection",
-      "digest": "22208486ab35655c5874db02f51717a71222f3d71f1d66dce25b84994af70bef",
+      "digest": "974635c13fbe03d12b747d8e7e62a5fd10d82d3a81b6b91a9cccdde2bdcf0bab",
       "nativeStyleSelectors": [
         "/* The query track hosts the list search control, so everything inside it must be able to shrink to the declared track. A text input keeps its size-based intrinsic width once it holds a query and the input wrap's default `min-width: auto` then refuses to shrink, which pushes the trailing submit and menu-toggle controls out of the track and over the auxiliary track (where the column-settings control sits). Grant the shrink at the declared track owner. */ .product-list-header__query :deep(.native-search)",
         "/* The search control owns the trailing query track; its input wrap must be able to shrink inside it. A text input keeps the size-based intrinsic width once it holds a query, and the wrap's default `min-width: auto` then refuses to shrink, pushing the submit/toggle controls out of the declared query track and over the auxiliary track. Only the declared track owner can grant the shrink. */ .product-list-header__tools--collection .product-list-header__search :deep(.sc-input)"
       ],
       "path": "components/product-list/ProductListHeader.vue",
       "scComponents": [
-        "ScActionBar",
         "ScButton",
         "ScIcon",
         "ScInput"
@@ -3751,10 +3751,12 @@
     },
     {
       "category": "form-fields",
-      "digest": "20202d6bdb2baf0114f3ca1a8b929a4180c5a9e1e9de333bcef772d7bb3571bf",
+      "digest": "bcc55779e3a17ad402543411d3774fcf5639316447672c6204dd5ace6dbc2298",
       "nativeStyleSelectors": [
+        "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
+        "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
         "#app [data-printable-form] textarea",
-        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"]), [role=\"tab\"][aria-selected=\"false\"])"
+        "/* Print only the active form subtree, retaining native field visibility. */ body:has(#app [data-printable-form]) :not([data-printable-form], [data-printable-form] *, :has([data-printable-form])), #app [data-printable-form] > :not(.form-print-heading, [data-workspace-primary-content]), #app [data-printable-form] :is([data-canonical-action-bar], .form-section-nav-shell, [data-professional-collaboration-component=\"panel\"], .submission-feedback, .sc-table-scroll-tools, [data-list-query-action-bar], th .sort-indicator, [data-sensitive=\"true\"], input[type=\"password\"], input[autocomplete~=\"current-password\"], input[autocomplete~=\"new-password\"], input[autocomplete~=\"one-time-code\"], button:not([role=\"combobox\"], [role=\"switch\"], [role=\"tab\"], th .column-sort-btn), [role=\"tab\"][aria-selected=\"false\"])"
       ],
       "path": "pages/ContractFormPage.vue",
       "scComponents": [

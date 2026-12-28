@@ -84,7 +84,8 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_residual_shared_scene_form_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-residual-shared-scene-form-state-completion-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 13)
+        self.assertIn("frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue", sources)
+        self.assertCountEqual(sources, INVENTORY.OWNERSHIP["owners"][batch]["sources"])
         for source in sources:
             self.assertIn(source, self.by_source)
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
@@ -102,6 +103,8 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
             ('components/template/NativeNodeComponent.vue', ':state="presentation.insight.tone"', 'state="info"'),
             ('components/template/NativeNodeComponent.vue', "'warning'", "'info'"),
+            ('pages/contractForm/DocumentLayoutDialog.vue', 'sandbox=""', 'sandbox="allow-scripts"'),
+            ('pages/contractForm/DocumentLayoutDialog.vue', '@click="sample"', '@click="save"'),
             ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),
             ('pages/AnalysisPivotControls.vue', '@submit.prevent="apply"', '@submit.prevent="noop"'),
             ('components/product-shell/EnterpriseSidebarCatalog.vue', ':menu-search-nodes="menuSearchNodes"', ':menusearchnodes="menuSearchNodes"'),
