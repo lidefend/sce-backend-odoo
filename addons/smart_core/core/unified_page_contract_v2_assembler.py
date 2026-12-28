@@ -6013,6 +6013,8 @@ def _action_backend_identity(rule: dict[str, Any]) -> str:
         0,
     )
     if action_id:
+        if rule.get("sourceChannel") == "bound_model_action" and _text(target.get("url")):
+            return f"url_action:{action_id}"
         return f"window_action:{action_id}"
     if raw_action_ref:
         return f"window_action_ref:{raw_action_ref}"
@@ -7392,6 +7394,16 @@ def _append_ui_contract_actions(
                 "_presentation_authority": "native_contract",
             })
     rows.extend(_governed_platform_action_group_rows(ui))
+    binding_source_kind = "odoo_native_bound_action_projection"
+    binding_sources = {}
+    for row in rows:
+        if _dict(row.get("source_authority")).get("kind") != binding_source_kind:
+            continue
+        payload = _dict(row.get("payload"))
+        action_id = _positive_int(payload.get("server_action_id") or payload.get("action_id"), 0)
+        if action_id:
+            binding_sources.setdefault(action_id, row)
+
     normalized: list[dict[str, Any]] = []
     action_policies = _dict(ui.get("action_policies"))
     for row in rows:
@@ -7405,16 +7417,47 @@ def _append_ui_contract_actions(
         enabled_when = _dict(policy.get("enabled_when") or policy.get("enabledWhen"))
         kind = _text(row.get("kind") or row.get("type"))
         payload = _dict(row.get("payload"))
-        # Odoo view toolbars and app.action.config project model bindings.
-        # Their carriers do not create an XML button occurrence.
-        model_binding = (
-            _dict(row.get("source_authority")).get("kind") == "odoo_native_bound_action_projection"
+        # Match the partial Odoo toolbar row with the native model binding
+        # before constructing its executor. Keep each carrier's own permission
+        # and presentation facts for the existing fail-closed merge.
+        action_id = _positive_int(payload.get("server_action_id") or payload.get("action_id"), 0)
+        model_binding = not native_identity and (
+            _dict(row.get("source_authority")).get("kind") == binding_source_kind
             or (
                 row.get("source_group") in ("action", "relate")
-                and _positive_int(payload.get("action_id"), 0) > 0
+                and action_id > 0
                 and bool(_list(payload.get("binding_view_types")))
             )
         )
+        binding = {}
+        unresolved_binding = False
+        if model_binding:
+            source_channel = "bound_model_action"
+            binding = binding_sources.get(action_id, {})
+            binding_payload = _dict(binding.get("payload"))
+            native_kind = {
+                "ir.actions.act_window": "open",
+                "ir.actions.server": "server",
+                "ir.actions.act_url": "url",
+                "ir.actions.report": "report",
+            }.get(payload.get("native_type"))
+            kind = _text(binding.get("kind")) or native_kind or (
+                kind if _dict(row.get("source_authority")).get("kind") == binding_source_kind else ""
+            )
+            payload = {
+                **payload,
+                **{
+                    field: binding_payload[field]
+                    for field in (
+                        "action_id", "server_action_id", "xml_id", "ref", "view_mode",
+                        "context_raw", "domain_raw", "url", "target",
+                    )
+                    if field in binding_payload and binding_payload[field] is not None
+                },
+            }
+            unresolved_binding = kind not in {"open", "server", "url", "report"} or (
+                kind == "url" and not _text(payload.get("url"))
+            )
         # Print bindings are refreshed at delivery, never window navigation.
         if kind == "report" or row.get("source_group") == "print" or payload.get("native_type") == "ir.actions.report":
             continue
@@ -7467,13 +7510,20 @@ def _append_ui_contract_actions(
             not entitlement_evaluated or not explicit_permission_verdict
         )
         execution_scope = _text(row.get("execution_scope"), "record")
-        if kind == "server" or payload.get("server_action_id"):
+        if unresolved_binding:
+            action_intent = "ui.contract"
+            target = {}
+            button = {}
+        elif kind == "server" or payload.get("server_action_id"):
             action_intent = "execute_button"
             target = {}
             button = {
-                "name": _text(row.get("name") or row.get("key"), key),
+                "name": (
+                    _text(binding.get("name") or binding.get("key") or action_id)
+                    if model_binding else _text(row.get("name") or row.get("key"), key)
+                ),
                 "type": "server_action",
-                "server_action_id": payload.get("server_action_id"),
+                "server_action_id": payload.get("server_action_id") or (action_id if model_binding else None),
                 "xml_id": payload.get("xml_id"),
             }
         elif (
@@ -7490,13 +7540,13 @@ def _append_ui_contract_actions(
                 "action_ref": raw_action_ref,
                 "xml_id": raw_action_xmlid,
                 "menu_id": payload.get("menu_id") or row.get("menu_id"),
-                "model": row.get("target_model") or row.get("model"),
+                "model": binding.get("target_model") or row.get("target_model") or payload.get("res_model") or row.get("model"),
                 "view_type": _text(payload.get("view_mode"), "tree").split(",")[0],
                 "domain_raw": payload.get("domain_raw"),
                 "context_raw": payload.get("context_raw"),
                 "url": payload.get("url"),
                 "route": payload.get("route") or row.get("route"),
-                "target": payload.get("target"),
+                "target": payload.get("target") or _dict(binding.get("params")).get("target"),
             }
             # A native ``<button type="action">`` declaration is an Odoo
             # window-action button on *every* native form carrier (page header,
@@ -7511,7 +7561,7 @@ def _append_ui_contract_actions(
             # declared button.  A model-bound projection keeps the same identity.
             declared_window_action_button = _text(payload.get("type")).lower() == "action"
             action_button = (
-                source_channel == "bound_model_action"
+                (model_binding and kind == "open")
                 or (
                     source_channel.startswith("native_form_")
                     and declared_window_action_button
@@ -7527,6 +7577,7 @@ def _append_ui_contract_actions(
             } if action_button else {})
             if action_button:
                 action_intent = "execute_button"
+            if action_button or (model_binding and kind == "url"):
                 execution_scope = "navigation"
         else:
             action_intent = _text(row.get("intent"), "execute_button")
@@ -7575,8 +7626,8 @@ def _append_ui_contract_actions(
                 ),
                 "presentation": deepcopy(policy.get("presentation") or row.get("presentation")),
                 "action_safety": deepcopy(policy.get("action_safety") or row.get("action_safety")),
-                "allowed": False if permission_unresolved or policy.get("allowed") is False or row.get("allowed") is False else row.get("allowed", policy.get("allowed")),
-                "enabled": False if permission_unresolved or policy.get("enabled") is False or row.get("enabled") is False else row.get("enabled", policy.get("enabled")),
+                "allowed": False if unresolved_binding or permission_unresolved or policy.get("allowed") is False or row.get("allowed") is False else row.get("allowed", policy.get("allowed")),
+                "enabled": False if unresolved_binding or permission_unresolved or policy.get("enabled") is False or row.get("enabled") is False else row.get("enabled", policy.get("enabled")),
                 "disabled": True if policy.get("disabled") is True or row.get("disabled") is True else row.get("disabled", policy.get("disabled")),
                 "business_available": row.get("business_available"),
                 "authorization_allowed": row.get("authorization_allowed"),
@@ -7585,13 +7636,12 @@ def _append_ui_contract_actions(
                     or policy.get("disabled_reason_code")
                     or row.get("reason_code")
                     or row.get("disabled_reason_code")
+                    or ("NATIVE_ACTION_BINDING_UNRESOLVED" if unresolved_binding else "")
                     or ("ACTION_PERMISSION_UNRESOLVED" if permission_unresolved else "")
                 ),
                 "permission_constraints": permission_constraints,
                 "entitlement_evaluated": entitlement_evaluated,
-                "source_channel": (
-                    "bound_model_action" if model_binding and not native_identity else source_channel
-                ),
+                "source_channel": source_channel,
                 "presentation_priority": _positive_int(
                     policy.get("presentation_priority")
                     or row.get("presentation_priority")

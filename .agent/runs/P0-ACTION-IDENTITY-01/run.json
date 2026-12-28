@@ -65,7 +65,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "复用干净主线的 46 个消费入口范围，验收更正后的原生绑定动作身份并提交独立 Draft PR。",
+  "next_exact_step": "验证五个真实入口的完整执行契约，复验原 46 个消费入口和唯一产品事实 ORM，更新 #1429 Draft 和精确 HEAD 检查。",
   "id": "P0-ACTION-IDENTITY-01",
   "branch": "fix/native-action-binding-identity",
   "status": "verification_pending",
@@ -79,6 +79,8 @@
     "regression": "TestUnifiedPageContractV2MobileCompact.test_model_binding_keeps_identity_across_view_carriers",
     "baseline_result": "主线 46 个消费入口中复现相同五项失败，干净工作树和运行源码保持稳定，日志 SHA-256 cd71e5e74a95e50c1dabcbd068f2cb10cd2a61d86b2d97b03220b457267a170e。",
     "targeted_result": "运行时及装配门禁通过，新增五种承载反例在主线全部失败，在修复后全部通过。",
-    "before_after": "同一隔离库的五个真实入口，修复前缺少原生位置标识，使用修复版装配后通过原始动作身份断言。"
+    "before_after": "同一隔离库的五个真实入口，修复前缺少原生位置标识，使用修复版装配后通过原始动作身份断言。",
+    "r1": "动作来源在执行身份装配前归一。共享已声明的绑定执行事实，保留每个承载位置各自的权限约束。",
+    "r1_regression": "五种承载位置的执行身份和目标对账，模型绑定服务器动作去重、URL、打印、原生 XML 按钮位置回归。"
   }
 }
