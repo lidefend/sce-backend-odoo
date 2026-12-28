@@ -469,6 +469,7 @@
     "feature/pub-02-native-widget-impact": ".agent/runs/PUB-02/run.json",
     "feature/pub-04-orm-candidate": ".agent/runs/PUB-04/run.json",
     "feature/auth-03c-settlement-navigation": ".agent/runs/AUTH-03C/run.json",
-    "feature/auth-04c-role-amount-access": ".agent/runs/AUTH-04C/run.json"
+    "feature/auth-04c-role-amount-access": ".agent/runs/AUTH-04C/run.json",
+    "feature/auth-nav-01b-contract-settlement": ".agent/runs/AUTH-NAV-01B/run.json"
   }
 }

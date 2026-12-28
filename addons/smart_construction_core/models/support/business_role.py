@@ -73,6 +73,24 @@ CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
 )
 
 
+def _editable_capabilities(env, snapshot):
+    """Keep explicit contract and settlement choices separate from read dependencies."""
+    selected = set(snapshot.get('capability_group_xmlids') or ())
+    if snapshot.get('source_kind') != PRODUCT_DEFAULT_SOURCE or not snapshot.get('group_xmlids'):
+        return selected
+    # Product defaults store a flattened closure. Use the *frozen* role edges,
+    # not today's graph, when comparing an earlier version with an edited one.
+    edges = dict(snapshot.get('graph') or ())
+    roots = {env.ref(key).id for key in snapshot['group_xmlids']}
+    direct = roots | {child for root in roots for child in edges.get(root, ())}
+    for key in tuple(selected):
+        group = env.ref(key).sudo()
+        code = group.sc_business_capability_code or ''
+        if code.startswith(('contract.', 'settlement.')) and group.id not in direct:
+            selected.remove(key)
+    return selected
+
+
 def _admin(env):
     if not env.su and not env.user.has_group('smart_construction_core.group_sc_cap_business_config_admin'):
         raise AccessError(_('只有业务配置管理员可以管理企业角色。'))
@@ -432,10 +450,9 @@ class BusinessRole(models.Model):
                 'amount_funding': 'funding' in (snapshot.get('project_amount_access') or ()),
             }
             if self.source_kind == PRODUCT_DEFAULT_SOURCE:
-                group_xmlids = snapshot.get('capability_group_xmlids') or []
-                if current and current.sudo().base_group_xmlids != ENTERPRISE_ROLE_BASE_GROUPS:
-                    roots = self.env['res.groups'].sudo().browse(current._grant_roots())
-                    group_xmlids = (roots | roots.trans_implied_ids).get_external_id().values()
+                if current:
+                    current._grant_roots()
+                group_xmlids = _editable_capabilities(self.env, snapshot)
                 allowed = capability_registry.selectable_capability_group_xmlids(self.env)
                 version_values['capability_group_line_ids'] = [
                     (0, 0, {'group_xmlid': xmlid})

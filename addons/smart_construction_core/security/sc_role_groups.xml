@@ -129,6 +129,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
+                ref('smart_construction_core.group_sc_cap_settlement_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_manager'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
                 ref('smart_construction_core.group_sc_cap_project_company_read'),
@@ -275,6 +276,7 @@
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_settlement_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_manager')
             ])]"/>
         </record>

@@ -13,7 +13,7 @@ from odoo.addons.smart_core.security.group_assignment import (
     GroupAuthorityGap, verified_sources, replace_source, source_union,
 )
 from .business_role import (
-    _admin, _reject_context_defaults, AUTHORITY_BATCH_LIMIT,
+    _admin, _editable_capabilities, _reject_context_defaults, AUTHORITY_BATCH_LIMIT,
     AUTHORITY_SOURCE_ENTERPRISE_ADMIN,
     AUTHORITY_SOURCE_VERIFIED_OPENING, AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT,
     MANAGED_GRANT_SOURCES, SUPPLEMENT_ROLE_CODE, COMPANY_SCOPE_MODES,
@@ -1074,8 +1074,8 @@ class BusinessRoleChange(models.Model):
     def _capability_delta(self, before, after):
         # Handling entries describe where work is done. The same business
         # permission can be represented by those entries or by explicit groups.
-        previous = set(before.get('capability_group_xmlids') or [])
-        proposed = set(after.get('capability_group_xmlids') or [])
+        previous = _editable_capabilities(self.env, before)
+        proposed = _editable_capabilities(self.env, after)
         return sorted(proposed - previous), sorted(previous - proposed)
 
     def _capability_change_lines(self, before, after, added, removed):
