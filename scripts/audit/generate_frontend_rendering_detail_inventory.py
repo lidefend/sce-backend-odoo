@@ -341,9 +341,26 @@ BATCH_BINDINGS = {
             "section": {"attrs": {"data-semantic-component": "ScenarioActivationPanel", ":data-state": "state"}},
             "scinlinestate": {"states": {"loading", "empty", "error"}, "minimum": 3},
         },
+        "frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue": {
+            "scdialog": {"attrs": {":busy": "busy", "@close": "close"}},
+            "scbutton": {"attribute_groups": [
+                {"@click": "sample", ":disabled": "busy || dirty || !fields.length"},
+                {"@click": "save", ":disabled": "busy || updating || !dirty || !preview"},
+                {"@click": "close", ":disabled": "busy"},
+            ]},
+            "iframe": {"attrs": {"sandbox": "", ":srcdoc": "preview", "referrerpolicy": "no-referrer"}},
+            "p": {"attrs": {"v-if": "error", "role": "alert"}},
+        },
         "frontend/apps/web/src/components/template/NativeNodeComponent.vue": {
             "div": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 1},
-            "tdesignalert": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 2},
+            "scinlinestate": {
+                "minimum": 2,
+                "states": {"info", "warning", "error"},
+                "attribute_groups": [
+                    {"v-if": "presentation.purpose !== 'explanation'"},
+                    {"data-semantic-component": "NativeNodeComponent", ":state": "presentation.insight.tone"},
+                ],
+            },
             "sccard": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 1},
             "scbutton": {"attrs": {"data-semantic-component": "NativeNodeComponent"}, "minimum": 1},
         },
@@ -536,7 +553,7 @@ def component_binding_failures(text: str, requirements: dict[str, dict[str, Any]
             if "state" in attrs:
                 states.add(attrs["state"])
             expression = attrs.get(":state", "")
-            states.update(re.findall(r"['\"](info|loading|empty|error|success)['\"]", expression))
+            states.update(re.findall(r"['\"](info|loading|empty|error|warning|success)['\"]", expression))
         missing_states = set(rule.get("states", set())) - states
         if missing_states:
             failures.append(f"{expected_import or tag} missing states {','.join(sorted(missing_states))}")
