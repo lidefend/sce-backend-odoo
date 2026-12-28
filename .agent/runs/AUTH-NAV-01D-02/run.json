@@ -82,10 +82,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "逐项复验原 46 个消费入口及十个配置文件的唯一产品事实 ORM。通过后推送 #1424 Draft 并提交独立终审。",
+  "next_exact_step": "AUTH-NAV-01E 独立治理已授权签证职责的导航交付。",
   "id": "AUTH-NAV-01D-02",
   "branch": "feature/auth-nav-01d-entry-duties",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/AUTH-NAV-01D-02.yaml",
   "record": ".agent/goals/AUTH-NAV-01D-02.yaml",
   "execution_evidence": {
@@ -98,7 +98,16 @@
     "r2_configuration_scope": "十个安装配置文件解析通过，无 unresolved_fact_scope。隔离 ORM 核对两个保留动作、审批同步的安装结果及退役 ACL，145 项控件检查零错误。",
     "r2_projection_blocker": "五个非签证入口的 Share Project 或 Merge 窗口动作缺少原生出现位置身份。原项目中心权限配置下复现相同五项失败。唯一产品事实 ORM 未通过。",
     "r2_main_sync": "合入包含 P0 动作身份修复的主线，保留 R2 原始提交 c5eb0cd0b9f68c3498bc1a1038f74f3ce149e958。",
-    "r2_p0_merge": "ce1d61f9115b89dcf266cfe6eec49931a72023ab"
+    "r2_p0_merge": "ce1d61f9115b89dcf266cfe6eec49931a72023ab",
+    "integration": {
+      "pr": 1424,
+      "approved_head": "7351146b7973970c52bf564a7740005d7dad46a7",
+      "merged_main": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+      "source_tree": "323dcdc250b5c5f85b3c7e8aa1d91656dca021d5",
+      "verified_changed_files_tree_equal": true,
+      "ci": "4/4",
+      "artifact": "https://github.com/lidefend/sce-backend-odoo/actions/runs/52329671280/artifacts/18063539103"
+    }
   },
   "native_reuse": {
     "candidate_digest": "c19f49833ee7d7ec8a2be8e8cb33c43a0841f88b128dd7cdcd962fd27a907199",
@@ -110,8 +119,9 @@
   },
   "follow_up": {
     "task": "AUTH-NAV-01E",
-    "status": "open",
+    "status": "active",
     "finding": "Active standalone signature roles and the operator/read mixed role have correct native menu admission and direct form contracts. Released EffectiveDeliveryService returned restricted and omitted both entries in final navigation.",
-    "acceptance": "Deliver both existing formal entries from effective duties while preserving native ACL, record conditions, company and published/disabled boundaries."
+    "acceptance": "Deliver both existing formal entries from effective duties while preserving native ACL, record conditions, company and published/disabled boundaries.",
+    "run": ".agent/runs/AUTH-NAV-01E/run.json"
   }
 }

@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/AUTH-NAV-01D-02/run.json",
+    ".agent/goals/AUTH-NAV-01D-02.yaml",
+    ".agent/goals/AUTH-NAV-01E.yaml",
+    ".agent/runs/AUTH-NAV-01E/run.json",
+    ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "复用既有普通账号隔离回执，回放主线导航选择器。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.backend.navigation_delivery.unit",
+      "reason": "启动阶段只读定位两类签证入口，后续实现补普通账号隔离链路。"
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "启动批次只登记证据和审计边界。产品候选另行提交并运行远端门禁。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation_baseline": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/core_extension.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "逐项对账原生菜单、明确有效职责、场景启用、身份曝光、最终路由及业务动作。先证明可复用的通用路径，再按普通账号正反例验证修复。",
+  "id": "AUTH-NAV-01E",
+  "branch": "audit/auth-nav-01e",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01E.yaml",
+  "record": ".agent/goals/AUTH-NAV-01E.yaml",
+  "execution_evidence": {
+    "phase": "baseline_and_ownership_audit",
+    "baseline_evidence": ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "unit_tests_passed": 235,
+    "boundary": "既有公开场景、同角色业务与数据范围、Odoo ACL 共同约束精确入口。运行身份负责首页及排序。当前批只读审计，无产品源码修改。",
+    "finding": "普通双签证职责已授予，两处正式执行仍返回 403。P1 当前只为结算提供 principal_primary_menu_xmlids；主线的既有精确入口投影可独立交付单个入口且继续拒绝显式禁用。"
+  }
+}
