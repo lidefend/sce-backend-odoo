@@ -6,10 +6,6 @@
     ".agent/goals/AUTH-NAV-01.yaml",
     ".agent/runs/AUTH-NAV-01/run.json",
     "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
-    "addons/smart_construction_core/core_extension.py",
-    "addons/smart_construction_core/services/role_surface_contract.py",
-    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
-    "addons/smart_construction_core/tests/role_navigation_reconciliation.py",
     "docs/ops/iterations/auth-nav-01-permission-diff.md"
   ],
   "environment": {
@@ -73,7 +69,7 @@
   "blockers": [
     "独立评审组和 ACL 差分前不拆分。兼任 4 对额外入口仍阻断收口。"
   ],
-  "next_exact_step": "仅保留配置正向投影和真实授权办理验证，兼任全量差分保持严格。",
+  "next_exact_step": "审计独立复审，产品修复由 AUTH-NAV-01B 单独实施。",
   "id": "AUTH-NAV-01",
   "branch": "feature/auth-nav-01-role-entry-coverage",
   "status": "active",
@@ -87,6 +83,7 @@
     "offline": "verify.capability.identity_boundary.unit + verify.navigation.publication_consumers.unit 259 passed",
     "runtime": "未采用临时过滤方案。无过滤实验 .runtime/test-baseline/1798449089854275425/odoo.log 中项目成员和成本管理兼任各多出 4 对。",
     "audit": "只读事务，注册企业 21 个默认角色、8 个自定义角色、10 个活跃内部账号。原始匿名对账 .runtime/nav-01/readonly.log。",
-    "permission_diff": "docs/ops/iterations/auth-nav-01-permission-diff.md"
+    "permission_diff": "docs/ops/iterations/auth-nav-01-permission-diff.md",
+    "01A": "原始只读记录、未过滤实验失败证据与 39 组模拟随 #1412 附件提交。审批前不作生产变更。"
   }
 }

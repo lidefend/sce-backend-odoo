@@ -22,13 +22,9 @@
         ".agent/goals/AUTH-NAV-01.yaml",
         ".agent/runs/AUTH-NAV-01/run.json",
         "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
-        "addons/smart_construction_core/core_extension.py",
-        "addons/smart_construction_core/services/role_surface_contract.py",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
-        "addons/smart_construction_core/tests/role_navigation_reconciliation.py",
         "docs/ops/iterations/auth-nav-01-permission-diff.md"
       ],
-      "product_behavior": "仅增加角色版本直接授予的收入和支出合同经办入口，保留结算。"
+      "product_behavior": "仅只读审计，不改变权限。"
     },
     "acceptance": [
       "verify.capability.identity_boundary.unit",
