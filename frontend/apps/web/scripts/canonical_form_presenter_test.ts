@@ -3420,6 +3420,31 @@ assert.deepEqual(
   ],
   'canonical form must preserve same-field occurrences and their independent status',
 );
+const passwordOccurrenceSnapshot = structuredClone(duplicateOccurrences);
+const [ordinaryChar, nativePasswordChar] = passwordOccurrenceSnapshot.layoutContract.containerTree[0].children;
+ordinaryChar.attributes = { ...ordinaryChar.attributes, password: 'False' };
+nativePasswordChar.attributes = { ...nativePasswordChar.attributes, password: 'True' };
+const passwordStore = createContractV2Store(decodeContractV2Snapshot(passwordOccurrenceSnapshot));
+for (const mode of ['create', 'edit'] as const) {
+  const fields = collectFields(presentContractV2Form(passwordStore, mode).zones.primary);
+  assert.deepEqual(
+    fields.map((field) => [field.widgetId, field.password]),
+    [['field.name.occ.first', false], ['field.name.occ.second', true]],
+    'native password declaration applies only to the matching form occurrence',
+  );
+}
+const groupedPasswordSnapshot = structuredClone(passwordOccurrenceSnapshot);
+const groupedPasswordOwner = groupedPasswordSnapshot.layoutContract.containerTree[0];
+for (const child of groupedPasswordOwner.children) {
+  groupedPasswordOwner.widgetList.push(...child.widgetList);
+  child.widgetList = [];
+}
+const groupedPasswordStore = createContractV2Store(decodeContractV2Snapshot(groupedPasswordSnapshot));
+assert.deepEqual(
+  collectFields(presentContractV2Form(groupedPasswordStore, 'edit').zones.primary).map((field) => field.password),
+  [false, true],
+  'group-owned controls use the matching child field occurrence',
+);
 const readonlyTaskDuplicateOccurrences = structuredClone(duplicateOccurrences);
 readonlyTaskDuplicateOccurrences.formStructureContract = governedFormStructure('context');
 const readonlyTaskDuplicateFloorplan = composeCanonicalFormFloorplan(presentContractV2Form(

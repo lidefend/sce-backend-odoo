@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e3fdbe06ce06430282fca59dc6262a218018a428",
+  "scope": [
+    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
+    "frontend/apps/web/src/components/template/FormSection.vue",
+    "frontend/apps/web/src/components/template/formSection.types.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    ".agent/goals/FORM-01.yaml",
+    ".agent/runs/FORM-01/run.json",
+    ".agent/active-runs.json",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
+    "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+    "scripts/verify/frontend_professional_base_field_guard.py",
+    "scripts/verify/test_frontend_professional_base_field_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Offline validation of native form occurrence consumption; no persistent tenant access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.canonical_form_presenter.unit verify.frontend.professional_base_field.unit verify.frontend.typecheck.strict",
+      "reason": "Native occurrence consumption, ordinary input preservation and readonly masking."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Verify the shared form renderer against the exact PR candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
+        "frontend/apps/web/src/components/template/FormSection.vue",
+        "frontend/apps/web/src/components/template/formSection.types.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
+        "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+        "scripts/verify/frontend_professional_base_field_guard.py",
+        "scripts/verify/test_frontend_professional_base_field_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Consume the existing native field occurrence password attribute in the canonical form and verify create/edit occurrences.",
+  "id": "FORM-01",
+  "branch": "fix/form-01-password-projection",
+  "status": "active",
+  "goal": ".agent/goals/FORM-01.yaml",
+  "record": ".agent/goals/FORM-01.yaml"
+}

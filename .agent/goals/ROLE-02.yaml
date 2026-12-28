@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: ROLE-02
+  status: active
+  title: Search authorization recipients by person
+  formal_product_layer: P1 enterprise role workflow
+  objective: Use the native assigned-user identity while retaining role and company scope.
+  exclusions:
+    - Practice deployment
+    - Unrelated workflow changes

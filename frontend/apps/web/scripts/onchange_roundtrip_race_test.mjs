@@ -413,7 +413,8 @@ function roundtripFixture() {
 
   const initialization = form.initializeOnchangeFromDefaults(['a', 'x', 'y']);
   const first = await waitForRequest(requests, 0);
-  assert.deepEqual(first.params.changed_fields, ['a']);
+  assert.deepEqual(first.params.changed_fields, []);
+  assert.equal(first.params.values.a, 'declared default');
   assert.equal(context.dirtyFieldSet.size, 0);
   first.resolve({});
   assert.equal(await initialization, true);
