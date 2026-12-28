@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-STD-01",
+    "title": "自定义前端整体规范审计与统一整改",
+    "status": "active",
+    "formal_product_layer": "P0 shared frontend rendering",
+    "objective": "A 批按当前正式入口、原生动作和既有消费与驱动声明核对前端渲染证据。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/FE-STD-01.yaml",
+        ".agent/runs/FE-STD-01/run.json",
+        "docs/ops/iterations/fe-std-01a.md"
+      ],
+      "product_behavior": "只读审计，不改变产品",
+      "validation": "契约、视图、驱动与行为检查"
+    },
+    "acceptance": [
+      "verify.frontend.contract_basis.unit"
+    ],
+    "exclusions": [
+      "后端事实与权限、租户写入、产品源码修改、合并部署"
+    ],
+    "rollback": "撤回审计文件",
+    "run": ".agent/runs/FE-STD-01/run.json"
+  }
+}

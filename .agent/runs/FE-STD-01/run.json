@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.frontend.contract_basis.unit",
+      "reason": "契约消费来源及缺口处理"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "FE-STD-01",
+  "branch": "feature/fe-std-01a",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-01.yaml",
+  "record": ".agent/goals/FE-STD-01.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FE-STD-01.yaml",
+    ".agent/runs/FE-STD-01/run.json",
+    "docs/ops/iterations/fe-std-01a.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "仅已验证主线源码与受管离线前端测试"
+  },
+  "baseline_sha": "514eb04916442e5159618cfdb883ee663c5a9425",
+  "checks": {
+    "basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "独立复核 A 批，优先核准业务场景验收映射、采购订单与四项报表差异。后端 #1423 独立推进。",
+  "validation_trace": "docs/ops/iterations/fe-std-01a.md 记录来源、边界和已执行目标。主线同树 #1422 归档 18051261355。离线记录 .runtime/fe-a/{basis,contracts,test,supplement}.log，未运行租户验收。"
+}
