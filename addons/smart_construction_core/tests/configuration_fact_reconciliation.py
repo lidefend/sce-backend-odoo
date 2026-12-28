@@ -86,6 +86,18 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
             "该模型不进入本轮正式产品页面矩阵。"
         ),
     },
+    "sc.organization.template.department": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "组织架构和岗位管理中的模板采用向导读取并保存当前公司的部门匹配。",
+    },
+    "sc.organization.template.wizard": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "组织架构和岗位管理的列表操作打开同一个原生采用向导。",
+    },
+    "sc.organization.template.line": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "两处模板采用入口使用向导明细预览部门和岗位、确认选择及已有部门匹配。",
+    },
     "project.boq.import.wizard": {
         "models": ("project.cost.plan",),
         "reason": (
