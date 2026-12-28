@@ -2220,15 +2220,19 @@ class ApiDataHandler(BaseIntentHandler):
         elif relation_context is not None:
             from ..core.native_relation_context import (
                 RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
-                resolve_candidate_query,
+                candidate_source, record_context, resolve_candidate_query,
             )
             from ..core.project_context import record_in_business_scope
 
             if context_raw or filter_context or filter_domains or native_field_filter or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
-                field_context, draft_candidate_domain = resolve_candidate_query(
-                    self.env, relation_context, model, p, ctx, record_in_business_scope, domain,
+                parent, node = candidate_source(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                )
+                field_context = record_context(parent, parent.id if parent else 0, node.get("context") or "{}")
+                draft_candidate_domain = resolve_candidate_query(
+                    parent, node, relation_context["field"], p, record_in_business_scope, domain,
                 )
             except NativeRelationDraftContextRequired:
                 return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code=RELATION_DRAFT_CONTEXT_REQUIRED)

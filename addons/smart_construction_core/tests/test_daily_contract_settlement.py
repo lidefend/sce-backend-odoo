@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo.exceptions import UserError, ValidationError
+from odoo import Command
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from odoo.tools.safe_eval import safe_eval
 
@@ -92,6 +93,66 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             contract_surface.contract_json["view_orchestration"]["context"]["contract_source_authority"],
             "sc.general.contract",
         )
+
+    def test_settlement_role_handles_authorized_projects_without_project_membership(self):
+        company = self.env.company
+        admin = self._user("scope_settlement_config", "smart_construction_core.group_sc_cap_business_config_admin")
+        user = self._user("scope_settlement_operator", "base.group_user")
+        native = self._user("scope_settlement_native", "smart_construction_core.group_sc_cap_settlement_user")
+        scope = {"allowed_company_ids": company.ids}
+        admin_env = self.env(user=admin, context=scope)
+        group = self.env.ref("smart_construction_core.group_sc_cap_settlement_user")
+        role = admin_env["sc.business.role"].create({
+            "name": "Scoped settlement operator",
+            "company_id": company.id,
+            "initial_capability_group_ids": [Command.set(group.ids)],
+            "draft_operation_strategy_scope": "direct",
+            "draft_amount_operating": True,
+            "initial_user_ids": [Command.set(user.ids)],
+        })
+        assignment = role.assignment_ids
+        self.assertEqual(assignment.state, "active")
+        self.assertNotIn(user.partner_id, self.project.message_partner_ids)
+        self.assertNotEqual(user, self.project.user_id)
+        actor = self.env(user=user, context=scope)
+        order_model = actor["sc.settlement.order"]
+        self.assertFalse(actor["construction.contract"].check_access_rights("create", False))
+        for contract_type, direction in (("out", "in"), ("in", "out")):
+            contract = self.env["construction.contract"].create({
+                "subject": "Settlement scope " + direction,
+                "type": contract_type,
+                "project_id": self.project.id,
+                "partner_id": self.partner.id,
+            })
+            self.assertIn(contract.id, actor["construction.contract"].search([("id", "=", contract.id)]).ids)
+            values = {
+                "contract_id": contract.id, "settlement_type": direction,
+                "project_id": self.project.id, "company_id": company.id,
+                "partner_id": self.partner.id, "settlement_unit_id": self.partner.id,
+                "line_ids": [Command.create({
+                    "name": "Priced line", "contract_id": contract.id, "qty": 2.0, "price_unit": 25.0,
+                })],
+            }
+            with self.assertRaises(AccessError), self.env.cr.savepoint():
+                order_model.with_user(native).create(values)
+            order = order_model.create(values)
+            self.assertEqual(order.read(["amount_total"])[0]["amount_total"], 50.0)
+            order.action_submit()
+            self.assertIn(order.state, ("submit", "approve"))
+
+        outside = self.env["project.project"].create({
+            "name": "Out of role scope", "company_id": company.id, "operation_strategy": "joint",
+        })
+        admin_env["sc.project.member.assignment"].create({"project_id": outside.id, "user_id": user.id})
+        self.assertIn(user.partner_id, outside.message_partner_ids)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            order_model.create({
+                "name": "Outside scope", "project_id": outside.id, "company_id": company.id,
+                "settlement_type": "in", "settlement_unit_id": self.partner.id,
+            })
+        assignment.action_revoke()
+        self.assertEqual(assignment.state, "revoked")
+        self.assertFalse(actor["sc.settlement.order"].check_access_rights("create", False))
 
     def test_source_contract_number_search_keeps_each_settlement_action_scope(self):
         daily = self._settlement(self._contract(name="同名来源合同"))

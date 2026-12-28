@@ -64,6 +64,10 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
         "models": ("sc.material.acceptance",),
         "reason": "材料进场验收的明细通过来源采购明细字段读取原生采购订单行。",
     },
+    "sc.settlement.order.line": {
+        "models": ("sc.settlement.order",),
+        "reason": "收支合同结算与结算单的原生表单通过 line_ids 读取并编辑明细。",
+    },
     "project.budget": {
         "models": ("project.project",),
         "reason": "项目详情通过项目预算快捷动作呈现当前项目的预算版本。",
