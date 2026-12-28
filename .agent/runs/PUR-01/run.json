@@ -22,7 +22,8 @@
     "docs/product/product_scenario_organization_v1.md",
     "docs/product/pur01_capability_audit.md",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
-    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    ".agent/runs/PUR-01/run.json"
   ],
   "environment": {
     "kind": "runtime",

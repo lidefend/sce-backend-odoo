@@ -2865,7 +2865,7 @@ class ScMaterialSettlement(models.Model):
             company = companies[0]
             if project.company_id != company:
                 raise ValidationError(_("采购范围的项目与采购订单必须属于同一公司。"))
-            target_purchase_order = purchase_orders if len(purchase_orders) == 1 else False
+            target_purchase_order = purchase_orders if len(purchase_orders) == 1 else purchase_orders.browse()
             if "project_id" in explicit_fields and settlement.project_id != project:
                 raise ValidationError(_("材料结算显式项目与完整采购范围冲突。"))
             if "supplier_id" in explicit_fields and settlement.supplier_id != supplier:
