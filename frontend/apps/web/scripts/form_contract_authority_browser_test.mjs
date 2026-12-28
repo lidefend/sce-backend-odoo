@@ -214,6 +214,7 @@ const server = await createServer({
           : { record_id: '${recordId}', render_profile: 'edit' };
         if (mode === 'create-defaults-early') {
           window.mountList = async () => {
+            window.headerEvents = [];
             const { default: Header } = await import('/src/components/product-list/ProductListHeader.vue');
             const { default: Sort } = await import('/src/components/product-list/CollectionColumnHeaderControl.vue');
             const { default: Table } = await import('/src/components/design-system/ScTable.vue');
@@ -227,10 +228,13 @@ const server = await createServer({
               data: () => ({ descending: false }),
               render() {
                 const title = () => h(Sort, {
-                  label: '序号', field: 'id', sortable: true, sorted: true, dragging: false,
+                  label: '序号', field: 'id', sortable: true, sorted: true, reorderable: true, dragging: false,
                   sortIcon: this.descending ? 'chevron-down' : 'chevron-up', sortTitle: '排序',
                   densityClass: {}, resizeLabel: '调整', dragLabel: '移动',
-                  onSort: () => { this.descending = !this.descending; },
+                  onDragStart: () => window.headerEvents.push('drag'),
+                  onResizeStart: () => window.headerEvents.push('resize'),
+                  onResizeStep: value => window.headerEvents.push(value),
+                  onSort: () => { window.headerEvents.push('sort'); this.descending = !this.descending; },
                 });
                 return h('div', [
                   h(Header, { loading: false, collectionLayout: true, showSearch: true, searchValue: '',
@@ -446,8 +450,36 @@ try {
         await scroll.waitFor({ timeout: 5000 });
         const first = scroll.locator('tbody tr td').first();
         assert.equal((await first.innerText()).trim(), '1');
+        const header = list.locator('[data-column="id"].cell-sortable').first();
+        await header.hover();
+        const metrics = await header.evaluate(node => {
+          const sort = node.querySelector('.column-sort-btn');
+          const css = getComputedStyle(sort);
+          const drag = node.querySelector('.column-drag-handle').getBoundingClientRect();
+          const resize = node.querySelector('.column-resize-handle').getBoundingClientRect();
+          return {
+            token: Number(css.getPropertyValue('--sc-component-table-cell-padding-x')),
+            padding: parseFloat(css.paddingInlineStart),
+            labelRight: sort.querySelector('.column-sort-label').getBoundingClientRect().right,
+            dragLeft: drag.left, dragRight: drag.right, resizeLeft: resize.left, resizeRight: resize.right,
+          };
+        });
+        assert.ok(metrics.token > 0 && metrics.padding === metrics.token, JSON.stringify(metrics));
+        assert.ok(metrics.labelRight <= metrics.dragLeft && metrics.dragLeft < metrics.dragRight
+          && metrics.dragRight <= metrics.resizeLeft && metrics.resizeLeft < metrics.resizeRight, JSON.stringify(metrics));
+        const drag = header.locator('.column-drag-handle');
+        const resize = header.locator('.column-resize-handle');
+        await drag.click({ timeout: 4000 });
+        await drag.dispatchEvent('dragstart', { dataTransfer: await page.evaluateHandle(() => new DataTransfer()) });
+        await drag.dispatchEvent('dragend');
+        await resize.click({ timeout: 4000 });
+        await resize.press('ArrowLeft');
+        await resize.press('Shift+ArrowRight');
+        assert.deepEqual(await page.evaluate(() => window.headerEvents), ['drag', 'resize', -10, 40]);
+        console.log('[header-controls] PASS', metrics);
         await list.locator('[data-column="id"] .column-sort-btn').first().click();
         assert.equal((await first.innerText()).trim(), '65');
+        assert.deepEqual(await page.evaluate(() => window.headerEvents), ['drag', 'resize', -10, 40, 'sort']);
         const x = (await first.boundingBox()).x;
         await scroll.evaluate(node => { node.scrollLeft = 240; });
         await page.waitForFunction(() => document.querySelector('[data-table-scroll-region]')?.scrollLeft > 0);

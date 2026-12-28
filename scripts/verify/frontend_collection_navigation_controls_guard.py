@@ -91,16 +91,32 @@ def validate(
         ".cell-sortable:focus-within .column-drag-handle",
         ".cell-sortable:hover .column-resize-handle",
         ".cell-sortable:focus-within .column-resize-handle",
-        "padding-left: 10px",
         "--sc-column-header-control-space: 34px",
-        "padding-right: var(--sc-column-header-control-space)",
-        "inset: 0 8px 0 auto",
         "pointer-events: none",
         "pointer-events: auto",
         "@media (hover: none), (pointer: coarse)",
     ):
         if marker not in column_style:
             failures.append(f"collection column header must isolate and expose secondary controls safely: {marker}")
+    controls = {
+        'column-sort-btn': ('@click.stop="sortable && $emit(\'sort\')"', 'draggable="false"'),
+        'column-drag-handle': ('@click.stop ', '@keydown.stop ', 'draggable="true"', '@dragstart.stop=', '@dragend.stop='),
+        'column-resize-handle': ('@click.stop ', 'draggable="false"', '@mousedown.stop.prevent=',
+                                 '@dragstart.stop.prevent ', '@keydown.left.stop.prevent=', '@keydown.right.stop.prevent='),
+    }
+    for name, events in controls.items():
+        control = column.partition(f'class="{name}"')[2].partition('>')[0]
+        if not all(marker in control for marker in events):
+            failures.append(f'{name} must isolate its own pointer and keyboard events')
+    # Bind the existing spacing requirements to the owning rule, not any CSS substring.
+    for name, properties in (
+        ('.cell-sortable :deep(.column-sort-btn)', ('padding-inline-start: calc(var(--sc-component-table-cell-padding-x) * 1px)', 'padding-right: var(--sc-column-header-control-space)')),
+        ('.column-drag-handle', ('width: 22px', 'inset: 0 8px 0 auto', 'pointer-events: none')),
+        ('.column-resize-handle', ('width: 8px', 'inset: 0 0 0 auto', 'pointer-events: none')),
+    ):
+        rule = column_style.partition(name + ' {')[2].partition('}')[0]
+        if not all(prop in rule for prop in properties):
+            failures.append(f'{name} must retain its spacing and non-overlapping hit area')
     if column_style.count("pointer-events: none") < 2:
         failures.append("collection column header hidden drag and resize controls must both reject pointer input")
     if column_style.count("pointer-events: auto") < 3:
