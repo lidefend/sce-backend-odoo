@@ -22,7 +22,7 @@ _ROLE_SCOPED_MODELS = {
     **dict.fromkeys((
         "construction.contract", "project.cost.ledger", "payment.request",
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
-        "sc.general.contract", "purchase.order",
+        "sc.general.contract", "sc.site.variation", "purchase.order",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
     "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
