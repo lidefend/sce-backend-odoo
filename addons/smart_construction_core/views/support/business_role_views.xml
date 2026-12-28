@@ -98,8 +98,6 @@
             <field name="company_id"/><field name="description" string="调整说明" readonly="state != 'draft'"/>
             <field name="company_scope_mode" readonly="state != 'draft'"/>
             <field name="operation_strategy_scope" readonly="state != 'draft'"/>
-            <field name="amount_operating" invisible="state != 'draft'"/>
-            <field name="amount_funding" invisible="state != 'draft'"/>
             <field name="role_pending_user_count" invisible="state != 'published'"/>
         </group>
         <field name="capability_line_ids" string="产品办理能力" readonly="state != 'draft'"><tree editable="bottom">
