@@ -46,7 +46,7 @@
     "kind": "offline",
     "authority": "本地 Chromium 和合成聚合数据"
   },
-  "baseline_sha": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "baseline_sha": "a2b302bb2d2f4e05b3066c84f63c488fcfc0650e",
   "checks": {
     "mapping": {
       "target": "verify.frontend.business_entry.evidence_scope.unit",
