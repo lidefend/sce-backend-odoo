@@ -905,7 +905,7 @@ def smart_core_identity_profile(env):
     role_catalog_maps, _receipt = _contract_role_catalog_maps(env, load_contract=load_contract)
     return {
         "role_surface_map": _contract_role_surface_overrides(env, load_contract=load_contract),
-        "principal_primary_menu_xmlids": _role_surface_contract.settlement_primary_menu_xmlids(env),
+        "principal_primary_menu_xmlids": _role_surface_contract.principal_primary_menu_xmlids(env),
         "role_groups_explicit": role_catalog_maps.get("role_groups_explicit") or ROLE_GROUPS_EXPLICIT,
         "role_groups_capability_fallback": role_catalog_maps.get("role_groups_capability_fallback")
         or ROLE_GROUPS_CAPABILITY_FALLBACK,
