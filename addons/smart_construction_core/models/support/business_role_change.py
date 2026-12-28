@@ -18,7 +18,7 @@ from .business_role import (
     AUTHORITY_SOURCE_VERIFIED_OPENING, AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT,
     MANAGED_GRANT_SOURCES, SUPPLEMENT_ROLE_CODE, COMPANY_SCOPE_MODES,
     FIRST_AUTHORIZATION_ROLE_CODE, OPERATION_STRATEGY_SCOPES,
-    PRODUCT_DEFAULT_SOURCE, UserRoleAssignment,
+    AMOUNT_ACCESS_LABELS, PRODUCT_DEFAULT_SOURCE, UserRoleAssignment,
 )
 
 # Product execution bound: a confirmed request is one independently atomic batch.
@@ -995,6 +995,7 @@ class BusinessRoleChange(models.Model):
             added_capabilities, removed_capabilities = self._capability_delta(
                 before_version_snapshot, target_snapshot,
             )
+            amount_delta = self._amount_access_delta(before_version_snapshot, target_snapshot)
             before = self._model_permissions(self._closure(roots))
             after = self._model_permissions(self._closure(source_union(new_sources)))
             delta = []
@@ -1018,6 +1019,7 @@ class BusinessRoleChange(models.Model):
                 'after_business_facts': target_snapshot.get('capability_group_facts') or {},
                 'removed_capabilities': removed_capabilities,
                 'added_capabilities': added_capabilities,
+                **({'amount_access_delta': amount_delta} if any(amount_delta.values()) else {}),
             })
             if user == self.env.user:
                 if self.operation == 'grant':
@@ -1037,6 +1039,7 @@ class BusinessRoleChange(models.Model):
                 if (
                     added_permissions
                     or result[-1]['added_capabilities']
+                    or amount_delta['added']
                     or scope_added
                 ):
                     raise AccessError(
@@ -1081,6 +1084,24 @@ class BusinessRoleChange(models.Model):
             _('角色职责移除：%s') % ('、'.join(before.get(key, {}).get('label') or key for key in removed) or _('无')),
         ]
 
+    @staticmethod
+    def _amount_access_delta(before, after):
+        previous = set(before.get('project_amount_access') or ())
+        proposed = set(after.get('project_amount_access') or ())
+        return {'added': sorted(proposed - previous), 'removed': sorted(previous - proposed)}
+
+    @staticmethod
+    def _amount_access_change_lines(delta):
+        return [
+            text % '、'.join(_(AMOUNT_ACCESS_LABELS[key]) for key in delta.get(direction, ())
+                             if key in AMOUNT_ACCESS_LABELS)
+            for direction, text in (
+                ('added', _('角色金额权限新增：%s')),
+                ('removed', _('角色金额权限移除：%s')),
+            )
+            if delta.get(direction)
+        ]
+
     def _publication_differences(self, before, after):
         scope_labels = dict(COMPANY_SCOPE_MODES)
         strategy_labels = dict(OPERATION_STRATEGY_SCOPES)
@@ -1088,6 +1109,7 @@ class BusinessRoleChange(models.Model):
         lines = self._capability_change_lines(
             before.get('capability_group_facts') or {}, after.get('capability_group_facts') or {}, added, removed,
         )
+        lines.extend(self._amount_access_change_lines(self._amount_access_delta(before, after)))
         scope_values = {
             'role_company': {_('角色所属公司')},
             'authorized_companies': {_('角色所属公司'), _('其他已授权公司')},
@@ -1141,11 +1163,12 @@ class BusinessRoleChange(models.Model):
                 row['added_capabilities'], row['removed_capabilities'],
             )
             lines.extend('  ' + line for line in changes)
+            lines.extend('  ' + line for line in self._amount_access_change_lines(row.get('amount_access_delta', {})))
             retained = list(self._retained_capability_sources(row))
             if retained:
                 lines.append(_('  仍然有效的业务权限：%s') % '；'.join(retained))
             lines.extend(self._user_scope_differences(row, company_labels, strategy_labels))
-            if not row['model_permission_delta']:
+            if not row['model_permission_delta'] and not row.get('amount_access_delta'):
                 lines.append(_('  最终业务数据操作权限无增减；仅变更授权依据。'))
             for delta in row['model_permission_delta']:
                 lines.append('  %s: %s %s; %s %s' % (

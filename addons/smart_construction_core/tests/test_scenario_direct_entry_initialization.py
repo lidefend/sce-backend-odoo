@@ -531,6 +531,45 @@ class TestScenarioDirectInitialization(
         self.assertNotIn("公司资料存档", office["description"])
         return definitions, {role.code: role for role in materialized}
 
+    def _assert_configurable_role_amount_access(self, default_cost_role):
+        from ..services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
+
+        with self.env.cr.savepoint() as fixture:
+            role_model = self.env["sc.business.role"]
+            capability = self.env.ref("smart_construction_core.group_sc_cap_settlement_user")
+            role = role_model.create({
+                "name": "Product fact settlement amount role",
+                "code": "product_fact_settlement_amount",
+                "initial_capability_group_ids": [fields.Command.set(capability.ids)],
+                "draft_amount_operating": True,
+            })
+            version = role.current_version_id
+            snapshot = version.sudo().authority_snapshot
+            self.assertEqual(snapshot["project_amount_access"], ["operating"])
+            self.assertEqual(snapshot["capability_group_xmlids"], [
+                "smart_construction_core.group_sc_cap_settlement_user",
+            ])
+            roots = version._grant_roots()
+            self.assertIn(self.env.ref(PROJECT_AMOUNT_CAPABILITY_GROUPS["operating"]).id, roots)
+            self.assertNotIn(self.env.ref(PROJECT_AMOUNT_CAPABILITY_GROUPS["funding"]).id, roots)
+            self.assertNotIn(self.env.ref(PROJECT_AMOUNT_CAPABILITY_GROUPS["cost_profit"]).id, roots)
+            role.action_new_version()
+            self.assertTrue(role.draft_amount_operating)
+            self.assertFalse(role.draft_amount_funding)
+            role.write({"draft_amount_operating": False, "draft_amount_funding": True})
+            self.assertEqual(role.draft_version_id._resolve_authority()["project_amount_access"], ["funding"])
+            self.assertEqual(version._grant_roots(), roots)
+            previous = default_cost_role.current_version_id
+            default_cost_role.action_new_version()
+            self.assertIn("cost_profit", default_cost_role.draft_version_id._resolve_authority()["project_amount_access"])
+            self.assertEqual(default_cost_role.current_version_id, previous)
+            form, _record = role_model._get_view(
+                self.env.ref("smart_construction_core.view_business_role_form").id, "form",
+            )
+            for name in ("draft_amount_operating", "draft_amount_funding"):
+                self.assertTrue(form.xpath(f"//field[@name='{name}']"))
+            fixture.rollback()
+
     def _assert_office_admin_document_scope(self):
         from odoo.tools.safe_eval import safe_eval
 
@@ -1789,6 +1828,7 @@ class TestScenarioDirectInitialization(
             self._assert_product_default_role_materialization()
         )
         self.assertIn("office_admin", role_definitions)
+        self._assert_configurable_role_amount_access(materialized_roles["cost"])
         self._assert_office_admin_document_scope()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
