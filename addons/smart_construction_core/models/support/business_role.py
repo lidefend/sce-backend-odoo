@@ -11,6 +11,7 @@ from ...services.handling_capability_catalog import (
 )
 from ...services.product_default_roles import (
     AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
+    PROJECT_AMOUNT_CAPABILITY_GROUPS,
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
     load_product_default_roles,
     is_install_reconcilable_authority,
@@ -31,6 +32,13 @@ FIRST_AUTHORIZATION_ROLE_CODE = "business_config_admin"
 ROLE_SETUP_VERSION_FIELDS = {
     'draft_company_scope_mode': 'company_scope_mode',
     'draft_operation_strategy_scope': 'operation_strategy_scope',
+    'draft_amount_operating': 'amount_operating',
+    'draft_amount_funding': 'amount_funding',
+}
+AMOUNT_ACCESS_LABELS = {
+    'operating': '经营金额',
+    'funding': '资金金额',
+    'cost_profit': '成本利润',
 }
 
 ROLE_SOURCES = [
@@ -195,6 +203,9 @@ class BusinessRole(models.Model):
         related='draft_version_id.operation_strategy_scope',
         readonly=False,
     )
+    draft_amount_operating = fields.Boolean(related='draft_version_id.amount_operating', readonly=False)
+    draft_amount_funding = fields.Boolean(related='draft_version_id.amount_funding', readonly=False)
+    current_amount_access_text = fields.Char('当前金额权限', compute='_compute_role_workflow_summary')
     _sql_constraints = [('company_code_unique', 'unique(company_id,code)', '角色编码在公司内必须唯一。')]
 
     def _compute_initial_selection(self):
@@ -244,6 +255,10 @@ class BusinessRole(models.Model):
                 if isinstance(row, dict) and str(row.get('label') or '').strip()
             ]
             role.current_capabilities_text = '\n'.join(dict.fromkeys(labels))
+            role.current_amount_access_text = '、'.join(
+                _(label) for key, label in AMOUNT_ACCESS_LABELS.items()
+                if key in (snapshot.get('project_amount_access') or ())
+            ) or _('无')
             active = role.assignment_ids.filtered(lambda assignment: assignment.state == 'active')
             role.active_user_count = len(active)
             role.pending_initial_user_count = len(role.assignment_ids.filtered(lambda row: row.state == 'draft'))
@@ -274,7 +289,7 @@ class BusinessRole(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         identity_fields = {'name', 'code', 'company_id', 'description'}
-        _reject_context_defaults(self, identity_fields)
+        _reject_context_defaults(self, identity_fields | {'draft_amount_operating', 'draft_amount_funding'})
         _admin(self.env)
         product_codes = {
             row['role_code']
@@ -352,8 +367,7 @@ class BusinessRole(models.Model):
         draft_fields = {
             'draft_capability_group_line_ids',
             'draft_capability_line_ids',
-            'draft_company_scope_mode',
-            'draft_operation_strategy_scope',
+            *ROLE_SETUP_VERSION_FIELDS,
         }
         if set(vals) - {'name', 'description'} - draft_fields:
             raise AccessError(_('角色身份建立后只能修改名称和职责说明。'))
@@ -414,6 +428,8 @@ class BusinessRole(models.Model):
                 'operation_strategy_scope': (
                     current.operation_strategy_scope if current else 'all'
                 ),
+                'amount_operating': 'operating' in (snapshot.get('project_amount_access') or ()),
+                'amount_funding': 'funding' in (snapshot.get('project_amount_access') or ()),
             }
             if self.source_kind == PRODUCT_DEFAULT_SOURCE:
                 group_xmlids = snapshot.get('capability_group_xmlids') or []
@@ -729,6 +745,9 @@ class BusinessRole(models.Model):
                         'capability_group_facts': version.sudo().authority_snapshot.get(
                             'capability_group_facts', {}
                         ),
+                        'project_amount_access': version.sudo().authority_snapshot.get(
+                            'project_amount_access', []
+                        ),
                         **(details or {})},
             'summary': '%s\n%s\n%s' % (self.name, assignment.user_id.name if assignment else self.env.user.name,
                                          version.published_capabilities_text or ''),
@@ -769,6 +788,8 @@ class BusinessRoleVersion(models.Model):
         required=True,
         default='all',
     )
+    amount_operating = fields.Boolean('经营金额')
+    amount_funding = fields.Boolean('资金金额')
     capability_line_ids = fields.One2many(
         'sc.business.role.capability',
         'version_id',
@@ -885,6 +906,8 @@ class BusinessRoleVersion(models.Model):
             'description',
             'company_scope_mode',
             'operation_strategy_scope',
+            'amount_operating',
+            'amount_funding',
             'capability_line_ids',
             'capability_group_line_ids',
         })
@@ -899,6 +922,8 @@ class BusinessRoleVersion(models.Model):
                 'description',
                 'company_scope_mode',
                 'operation_strategy_scope',
+                'amount_operating',
+                'amount_funding',
                 'capability_line_ids',
                 'capability_group_line_ids',
             }:
@@ -921,6 +946,8 @@ class BusinessRoleVersion(models.Model):
             'description',
             'company_scope_mode',
             'operation_strategy_scope',
+            'amount_operating',
+            'amount_funding',
             'capability_line_ids',
             'capability_group_line_ids',
         }:
@@ -975,6 +1002,8 @@ class BusinessRoleVersion(models.Model):
                     definition.get('identity_group_xmlids') or []
                 )
                 allowed_base = declared_identity_groups | set(ENTERPRISE_ROLE_BASE_GROUPS)
+                if 'cost_profit' in definition.get('project_amount_access', ()):
+                    allowed_base.add(PROJECT_AMOUNT_CAPABILITY_GROUPS['cost_profit'])
                 invalid_base = sorted(set(base_group_xmlids) - allowed_base)
                 if invalid_base:
                     raise ValidationError(
@@ -991,7 +1020,15 @@ class BusinessRoleVersion(models.Model):
             if not group or str(getattr(group, '_name', '')) != 'res.groups':
                 raise ValidationError(_('能力组不存在：%s') % xmlid)
             roots |= group
+        amount_ids = {
+            kind: self.env.ref(xmlid).id
+            for kind, xmlid in PROJECT_AMOUNT_CAPABILITY_GROUPS.items()
+        }
+        roots |= self.env['res.groups'].sudo().browse([
+            amount_ids[kind] for kind in ('operating', 'funding') if self['amount_' + kind]
+        ])
         closure = roots | roots.trans_implied_ids
+        amount_access = [kind for kind, group_id in amount_ids.items() if group_id in closure.ids]
         privileged = self.env['res.groups'].sudo().browse([
             group.id
             for xmlid in (
@@ -1012,6 +1049,7 @@ class BusinessRoleVersion(models.Model):
         return {
             'company_scope_mode': self.company_scope_mode,
             'operation_strategy_scope': self.operation_strategy_scope,
+            **({'project_amount_access': amount_access} if amount_access else {}),
             'capability_group_xmlids': sorted(selected),
             'base_group_xmlids': base_group_xmlids,
             'roots': sorted(roots.ids),
@@ -1144,6 +1182,8 @@ class BusinessRoleVersion(models.Model):
         for field in ('company_scope_mode', 'operation_strategy_scope'):
             if field not in snapshot_cmp:
                 current_cmp.pop(field, None)
+        if 'project_amount_access' not in snapshot_cmp and not (self.amount_operating or self.amount_funding):
+            current_cmp.pop('project_amount_access', None)
         if 'base_group_xmlids' not in snapshot_cmp:
             current_cmp.pop('base_group_xmlids', None)
         if (
@@ -1175,14 +1215,21 @@ class BusinessRoleVersion(models.Model):
 
     def _prepare_default_role_draft(self):
         self.ensure_one()
+        retained_cost_group = PROJECT_AMOUNT_CAPABILITY_GROUPS['cost_profit']
         if (
             self.role_id.source_kind != PRODUCT_DEFAULT_SOURCE
             or self.source_kind == PRODUCT_DEFAULT_SOURCE
-            or self.sudo().base_group_xmlids == ENTERPRISE_ROLE_BASE_GROUPS
+            or self.sudo().base_group_xmlids in (
+                ENTERPRISE_ROLE_BASE_GROUPS, [*ENTERPRISE_ROLE_BASE_GROUPS, retained_cost_group],
+            )
         ):
             return
         handling_keys = self.capability_line_ids.mapped('capability_key')
-        values = {'base_group_xmlids': ENTERPRISE_ROLE_BASE_GROUPS}
+        previous = self.role_id.current_version_id.sudo().authority_snapshot or {}
+        values = {'base_group_xmlids': [
+            *ENTERPRISE_ROLE_BASE_GROUPS,
+            *([retained_cost_group] if 'cost_profit' in (previous.get('project_amount_access') or ()) else []),
+        ]}
         if handling_keys:
             selected = resolve_handling_capabilities(
                 self.env, handling_keys,
