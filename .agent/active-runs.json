@@ -489,8 +489,6 @@
     "fix/role-02-assignee-search": ".agent/runs/ROLE-02/run.json",
     "fix/pur-02-native-initial-onchange": ".agent/runs/PUR-02/run.json",
     "fix/native-action-binding-identity": ".agent/runs/P0-ACTION-IDENTITY-01/run.json",
-    "feature/auth-nav-01e-publication": ".agent/runs/AUTH-NAV-01E/run.json",
-    "fix/scene-unpublished-menu-1435": ".agent/runs/SCENE-MENU-1435/run.json",
-    "fix/scene-bridge-predicate-guard": ".agent/runs/SCENE-PREDICATE-GUARD/run.json"
+    "feature/auth-nav-01e-publication": ".agent/runs/AUTH-NAV-01E/run.json"
   }
 }

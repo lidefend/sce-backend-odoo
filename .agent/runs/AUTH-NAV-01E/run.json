@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "4c5244df651c2557edd00c425865ab9c226ab4fc",
+  "baseline_sha": "7f98a9b4caafbc70ed72765bbf74436a94c64c3f",
   "scope": [
     ".agent/active-runs.json",
     ".agent/runs/AUTH-NAV-01D-02/run.json",
@@ -109,6 +109,8 @@
     "integration": {
       "pr": 1439,
       "source_sha": "7920f245f2c7f7b0e2ea1ce535b56aedbcfb72c2",
+      "upstream_merge": "7f98a9b4caafbc70ed72765bbf74436a94c64c3f",
+      "isolated_evidence_head": "7e845c2f280b2e4d09e9144e0349e3365befa38e",
       "resolution": "合入场景错误分类、稳定身份反解及既有反例；P1 签证范围消费 xmlid，继续校验原生菜单模型及窗口动作。生成报告及缓存指纹以组合源为准。",
       "registration": [
         "SCENE-MENU-1435",
