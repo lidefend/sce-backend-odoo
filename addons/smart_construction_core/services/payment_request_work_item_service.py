@@ -107,6 +107,7 @@ class PaymentRequestWorkItemService:
                 params = dict(action.get("execute_params") or {})
                 button = dict(params.get("button") or {})
                 button["source_action_key"] = "payment_%s" % action["key"]
+                reason = (action.get("presentation") or {}).get("reason_input") or {}
                 rows.append(
                     {
                         "key": str(action.get("key") or ""),
@@ -114,8 +115,8 @@ class PaymentRequestWorkItemService:
                         "intent": str(action.get("execute_intent") or ""),
                         "params": {**params, "button": button, "meta": self._record_target_context()},
                         "requires_reason": bool(action.get("requires_reason")),
-                        "reason_label": "拒绝原因" if action.get("requires_reason") else "",
-                        "reason_help": "请说明拒绝原因，提交后会写入正式审批记录。" if action.get("requires_reason") else "",
+                        "reason_label": reason.get("label", ""),
+                        "reason_help": reason.get("help", ""),
                         "next_state": str(action.get("next_state_hint") or ""),
                         "presentation": dict(action.get("presentation") or {}),
                     }

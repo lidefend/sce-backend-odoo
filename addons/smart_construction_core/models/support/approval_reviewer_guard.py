@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import _, api, fields, models
+from odoo import _, api, fields, models, Command
 from odoo.exceptions import AccessError, UserError
 
 
@@ -233,14 +233,39 @@ class TierValidationReviewerGuard(models.AbstractModel):
         self._notify_review_requested(created_reviews)
         return created_reviews
 
-    def validate_tier(self):
+    def _sc_decide_with_comment(self, decision, reason):
+        """Let the native wizard write the opinion and run the normal tier callbacks."""
+        self.ensure_one()
+        if not isinstance(reason, str) or (decision != "reject" and not reason.strip()):
+            raise UserError(_("请填写审批意见。"))
+        sequences = self._get_sequences_to_approve(self.env.user)
+        current = self.review_ids.filtered(
+            lambda step: step.sequence in sequences and step.status in ("pending", "waiting")
+            and self.env.user in step._sc_current_eligible_reviewers()
+        )
+        if not current or not self.can_review or self.validation_status not in ("pending", "waiting"):
+            raise AccessError(_("当前用户不是本审批步骤的审批人。"))
+        if not reason.strip():
+            self._rejected_tier(current)
+            self._update_counter({"review_deleted": True})
+            return None
+        return self.env["comment.wizard"].create({
+            "validate_reject": decision, "res_model": self._name, "res_id": self.id,
+            "review_ids": [Command.set(current.ids)], "comment": reason.strip(),
+        }).add_comment()
+
+    def validate_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
+        if reason is not None:
+            return self._sc_decide_with_comment("validate", reason)
         return super().validate_tier()
 
-    def reject_tier(self):
+    def reject_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
+        if reason is not None or self.has_comment:
+            return self._sc_decide_with_comment("reject", reason or "")
         return super().reject_tier()
 
 

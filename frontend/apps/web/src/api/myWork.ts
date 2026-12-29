@@ -186,6 +186,7 @@ export async function prepareProductMyWorkAction(
   if (action.intent !== 'execute_button') {
     return {
       requiresReason: action.requires_reason === true,
+      optionalReason: false,
       confirmationMessage: '',
       reasonPresentation: undefined,
       refreshPolicy: { on_success: ['scene_projection'] },
@@ -230,10 +231,13 @@ export async function prepareProductMyWorkAction(
     || prepared.prompt.requiredParams?.includes('reason') === true;
   return {
     requiresReason,
+    optionalReason: !requiresReason && prepared.prompt.optionalReason === true,
     confirmationMessage: prepared.confirmation?.message || '',
     reasonPresentation: prepared.prompt.reasonPresentation,
     refreshPolicy: prepared.refreshPolicy,
-    execute: (reason: string) => prepared.execute<Result>(requiresReason ? { reason } : {}),
+    execute: (reason: string) => prepared.execute<Result>(
+      requiresReason || (prepared.prompt.optionalReason && reason.trim()) ? { reason: reason.trim() } : {},
+    ),
   };
 }
 

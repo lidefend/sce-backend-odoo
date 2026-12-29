@@ -52,6 +52,16 @@ class ContractContentBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             content.validate_content(self.declaration(delete_denial={'allowed': True, 'reason_code': 'OK', 'message': 'Grant'}))
 
+    def test_native_input_content_cannot_grant_actions(self):
+        prompt = {"requires_reason": False, "reason_input": {"label": "Opinion"}}
+        entry = {"method": "action_decide", "presentation": prompt}
+        content.validate_content(self.declaration(native_action_inputs=[entry]))
+        for invalid in ([entry, entry], [{**entry, "enabled": True}], [{**entry, "method": "_private"}],
+                        [{**entry, "presentation": {"reason_input": {"label": "missing flag"}}}],
+                        [{**entry, "presentation": {**prompt, "allowed": True}}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                content.validate_content(self.declaration(native_action_inputs=invalid))
+
     def test_invalid_content_is_atomic(self):
         original = {'layoutContract': {'containerTree': [{'name': 'keep'}]}}
         before = copy.deepcopy(original)

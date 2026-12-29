@@ -83,7 +83,7 @@ class TestPaymentRequestActionSurfaceBackend(TransactionCase):
         self.assertEqual(int(submit.get("delivery_priority") or 0), 10)
         reject = by_key.get("reject") or {}
         self.assertEqual(reject.get("reason_code"), REASON_BUSINESS_RULE_FAILED)
-        self.assertTrue(bool(reject.get("requires_reason")))
+        self.assertIs(reject.get("requires_reason"), False)
         self.assertEqual(reject.get("required_role_key"), "finance")
         self.assertEqual(reject.get("required_role_label"), "财务经办人")
         self.assertEqual(reject.get("required_group_xmlid"), "smart_construction_core.group_sc_cap_finance_user")

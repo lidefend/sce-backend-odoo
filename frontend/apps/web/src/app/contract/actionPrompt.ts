@@ -10,6 +10,7 @@ export type ActionSafetyDeclaration = {
 };
 
 export type ReasonPresentation = {
+  optional?: boolean;
   title: string;
   label: string;
   help: string;
@@ -25,6 +26,7 @@ export type ActionPromptDeclaration = {
   actionSafety?: ActionSafetyDeclaration;
   requiredParams?: string[];
   requiresReason?: boolean;
+  optionalReason?: boolean;
   reasonPresentation?: ReasonPresentation;
 };
 
@@ -41,6 +43,8 @@ export function readActionPromptDeclaration(row: Record<string, unknown>): Actio
     ])],
     requiresReason: row.requires_reason === true || row.requiresReason === true
       || presentation.requires_reason === true || presentation.requiresReason === true,
+    optionalReason: presentation.requires_reason === false && typeof reason.label === 'string'
+      && Boolean(reason.label.trim()),
     reasonPresentation: {
       title: String(reason.title || '').trim(),
       label: String(reason.label || '').trim(),
@@ -100,17 +104,20 @@ export async function collectActionParams(
     onFailure('unsupported_params');
     return null;
   }
-  if (!action.requiresReason && !required.includes('reason')) return {};
+  const mandatory = action.requiresReason || required.includes('reason');
+  if (!mandatory && !action.optionalReason) return {};
   const presentation = action.reasonPresentation;
   if (!requestReason || !presentation || !presentation.title || !presentation.label || !presentation.help
     || !presentation.submitLabel || !presentation.cancelLabel) {
     onFailure('missing_contract');
     return null;
   }
-  const requestedReason = await requestReason(presentation);
+  const requestedReason = await requestReason(mandatory ? presentation : { ...presentation, optional: true });
+  if (requestedReason === null) return null;
   if (requestedReason === null) return null;
   const reason = String(requestedReason).trim();
   if (reason) return { reason };
+  if (!mandatory) return {};
   onFailure('missing_reason');
   return null;
 }

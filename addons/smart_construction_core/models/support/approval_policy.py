@@ -303,7 +303,7 @@ class ScApprovalPolicy(models.Model):
         return True
 
     @api.model
-    def _approve_submission_review(self, record):
+    def _approve_submission_review(self, record, reason=None):
         """Act on the existing instance, never re-evaluate mutable configuration."""
         record.ensure_one()
         if not record.review_ids:
@@ -315,7 +315,7 @@ class ScApprovalPolicy(models.Model):
         record._assert_current_review_configuration()
         if not record.can_review:
             raise AccessError(_("当前用户不是本审批步骤的审批人。"))
-        return record.validate_tier()
+        return record.validate_tier(reason=reason) if reason is not None else record.validate_tier()
 
     @api.model
     def _reject_submission_review(self, record, reason=None):

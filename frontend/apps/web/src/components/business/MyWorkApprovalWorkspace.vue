@@ -92,7 +92,7 @@
     </ScSection>
 
     <template v-if="inlineItem">
-      <p v-if="busy && !dialogOpen" role="status">正在核对审批资格和原单…</p>
+      <p v-if="busy && !dialogOpen" role="status">正在读取原单及授权信息…</p>
       <p v-if="dialogError && !dialogOpen" role="alert">{{ dialogError }}</p>
       <template v-if="reviewDetail">
         <div v-if="attachments.length" class="files">
@@ -102,7 +102,7 @@
         </div>
         <p v-if="fileError" role="alert">{{ fileError }}</p>
         <AttachmentViewer ref="viewer" />
-        <ScDisclosure title="查看原始单据">
+        <ScDisclosure :title="inlineItem.target.work_item_origin ? '查看原始单据' : '查看当前原单（只读）'">
           <CanonicalNativeFormSurface
             :native-bridge="reviewDetail.bridge"
             :section-links="reviewDetail.bridge.sectionLinks" render-mode="readonly"
@@ -114,7 +114,7 @@
             :variant="action.presentation?.tier === 'primary' ? 'primary' : 'secondary'"
             @click="beginAction(inlineItem, action)">{{ action.label }}</ScButton>
         </ScActionBar>
-        <p v-else role="status">当前没有可执行的审批动作，请刷新核对步骤。</p>
+        <p v-else-if="inlineItem.target.work_item_origin" role="status">当前没有可执行的审批动作，请刷新核对步骤。</p>
       </template>
     </template>
 
@@ -141,9 +141,9 @@
       <form v-else method="dialog" @submit.prevent>
         <p v-if="pendingItem">{{ confirmationSummary(pendingItem) }}</p>
         <p v-if="preparedAction?.confirmationMessage">{{ preparedAction.confirmationMessage }}</p>
-        <label v-if="preparedAction?.requiresReason">
+        <label v-if="preparedAction?.requiresReason || preparedAction?.optionalReason">
           {{ preparedAction.reasonPresentation?.label || pendingAction?.reason_label || '操作原因' }}
-          <ScTextarea ref="reasonRef" v-model="reason" :rows="3" required described-by="reason-help" />
+          <ScTextarea ref="reasonRef" v-model="reason" :rows="3" :required="preparedAction.requiresReason" described-by="reason-help" />
           <small id="reason-help">{{ preparedAction.reasonPresentation?.help || pendingAction?.reason_help || '请说明本次操作原因。' }}</small>
         </label>
         <p v-if="dialogError" class="feedback error" role="alert">{{ dialogError }}</p>
@@ -328,8 +328,9 @@ async function openItem(item: ProductMyWorkItem) {
   }
   if (busy.value || dialogOpen.value) return;
   const { model, record_id: recordId, work_item_origin: origin } = item.target;
+  const history = props.inlineItem === item && !origin && ['completed', 'initiated'].includes(item.section);
   if (item.scene_key || item.target.scene_key || !model || !Number.isSafeInteger(recordId) || recordId <= 0
-    || origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0) {
+    || (!history && (origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0))) {
     feedback.value = '当前事项的详情入口不可用。';
     feedbackError.value = true;
     return;
@@ -351,7 +352,7 @@ async function openItem(item: ProductMyWorkItem) {
       throw new Error('当前事项的详情与审批记录不一致。');
     }
     const decisions: ProductMyWorkAction[] = [];
-    for (const rule of snapshot.actionContract.actionRuleList) {
+    for (const rule of origin ? snapshot.actionContract.actionRuleList : []) {
       const method = rule.button?.name;
       const declared = matchesReviewDecision(item, rule);
       if (typeof method !== 'string' || !declared) continue;

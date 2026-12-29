@@ -1,5 +1,6 @@
 import { matchesReviewDecision } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
+import { readActionPromptDeclaration } from '../src/app/contract/actionPrompt';
 
 import {
   buildContractFormActions,
@@ -47,17 +48,15 @@ const rejectRow = {
     kind: 'business', purpose: 'reject', executor: 'contract.action',
     origin: 'workflow.contract.service',
   },
-  // This is the consumer contract for a decision that requires user input.
-  // The required param must survive even without a duplicated presentation flag.
-  required_params: ['reason'],
+  required_params: [],
   presentation: {
     tier: 'secondary',
     semantic: 'destructive',
-    requires_reason: true,
+    requires_reason: false,
     reason_input: {
       title: '驳回付款申请',
-      label: '拒绝原因',
-      help: '请说明拒绝原因，提交后会写入正式审批记录。',
+      label: '驳回意见（选填）',
+      help: '可直接驳回。填写的意见会保存在本步审批记录中。',
       submit_label: '确认驳回',
       cancel_label: '取消',
     },
@@ -136,12 +135,12 @@ assert.equal(approve?.enabled, true);
 assert.equal(approve?.actionSemantics?.purpose, 'approve');
 assert.equal(reject?.enabled, true);
 assert.equal(reject?.actionSemantics?.purpose, 'reject');
-assert.equal(reject?.requiresReason, true);
-assert.deepEqual(reject?.requiredParams, ['reason']);
+assert.equal(reject?.requiresReason, false);
+assert.deepEqual(reject?.requiredParams, []);
 assert.deepEqual(reject?.reasonPresentation, {
   title: '驳回付款申请',
-  label: '拒绝原因',
-  help: '请说明拒绝原因，提交后会写入正式审批记录。',
+  label: '驳回意见（选填）',
+  help: '可直接驳回。填写的意见会保存在本步审批记录中。',
   submitLabel: '确认驳回',
   cancelLabel: '取消',
 });
@@ -198,7 +197,7 @@ assert.deepEqual(
 
 let missingReason = '';
 assert.equal(
-  await collectActionParams(reject!, (reason) => { missingReason = reason; }, async () => '   '),
+  await collectActionParams({ ...reject!, requiresReason: true }, (reason) => { missingReason = reason; }, async () => '   '),
   null,
   'an empty required decision reason must prevent execution',
 );
@@ -223,7 +222,7 @@ const cancelledRejectRuntime = useFormActionRuntime({
   recordId: () => 41,
 } as never);
 await cancelledRejectRuntime.runAction(reject!);
-assert.equal(missingReasonRequests, 0, 'an empty or cancelled reason must stop before execute_button');
+assert.equal(missingReasonRequests, 0, 'cancelling the dialog must stop before execute_button');
 
 let capturedRejectRequest: Record<string, unknown> | null = null;
 let filledReasonRequests = 0;
@@ -302,4 +301,17 @@ assert.equal(matchesReviewDecision({}, delivered), undefined);
 assert.equal(matchesReviewDecision(review, { ...delivered, sourceActionKey: 'ordinary' }), undefined);
 assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'object', name: 'validate_tier' } }), undefined);
 assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'action', name: 'current_decision' } }), undefined);
-console.log('[approval_contract_closure_test] PASS cases=17');
+const optional = readActionPromptDeclaration({ presentation: {
+  requires_reason: false, reason_input: { label: '审批意见' },
+} });
+assert.equal(optional.optionalReason, true);
+assert.equal(optional.requiresReason, false);
+assert.equal(readActionPromptDeclaration(rejectRow).optionalReason, true);
+assert.deepEqual(await collectActionParams(reject!, () => assert.fail(), async prompt => {
+  assert.equal(prompt.optional, true);
+  return '   ';
+}), {});
+assert.equal(await collectActionParams(reject!, () => assert.fail(), async () => null), null);
+assert.equal(readActionPromptDeclaration({ presentation: { requires_reason: false } }).optionalReason, false);
+assert.equal(readActionPromptDeclaration({ presentation: { reason_input: { label: '说明' } } }).optionalReason, false);
+console.log('[approval_contract_closure_test] PASS cases=24');

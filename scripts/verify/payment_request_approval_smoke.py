@@ -538,8 +538,8 @@ def main() -> int:
         if str(execute_params.get("action") or "") != "submit":
             raise AssertionError("available_actions.submit execute_params.action mismatch")
         reject_action = action_by_key.get("reject") or {}
-        if bool(reject_action.get("requires_reason")) is not True:
-            raise AssertionError("available_actions.reject requires_reason expected true")
+        if reject_action.get("requires_reason") is not False:
+            raise AssertionError("available_actions.reject requires_reason expected false")
         if picked:
             if primary_action_key and primary_action_key not in action_by_key:
                 raise AssertionError("available_actions primary_action_key not in actions")

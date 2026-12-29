@@ -64,6 +64,7 @@
             <dt>{{ fact.label }}</dt><dd>{{ display(fact) }}</dd>
           </div>
         </dl>
+        <p v-if="!current.target.work_item_origin">摘要和附件按原单当前内容展示，审批意见按本轮记录展示。</p>
         <h3>本轮审批进度</h3>
         <ol>
           <li v-for="step in current.steps" :key="step.id">
@@ -73,7 +74,7 @@
           </li>
         </ol>
         <MyWorkApprovalWorkspace
-          v-if="current.target.work_item_origin && !busy" :key="current.key"
+          v-if="!busy && (current.target.work_item_origin || current.section !== 'todo')" :key="current.key"
           :inline-item="current" :workspace="workspace" @refresh="afterDecision" />
       </article>
       <p v-else-if="notice" role="status">{{ notice }}</p>

@@ -29,6 +29,8 @@ def assert_contract_duties(case):
             groups |= env.ref(CAP + extra)
         if extra == "finance_manager":
             groups |= env.ref(CAP + "contract_change_read")
+        if extra == "executive_approver":
+            groups |= env.ref(CAP + "general_contract_read")
         person = env["res.users"].with_context(no_reset_password=True).create({
             "login": "duties-" + name, "name": name, "company_id": company.id,
             "company_ids": [Command.set(company.ids)], "groups_id": [Command.set(groups.ids)],
@@ -164,13 +166,16 @@ def assert_contract_duties(case):
     _assert_management_scope(case, env, user, grant, values)
 
     for model in (DAILY, CHANGE):
+        steps = [Command.create({"name": "Controller", "sequence": 1, "approval_scope_key": "finance_manager"})]
+        if model == DAILY:
+            steps.append(Command.create({"name": "Executive", "sequence": 2, "approval_scope_key": "executive"}))
         policies.create({
             "name": "Rule " + model, "code": "duties_" + model.replace(".", "_"),
-            "target_model": model, "company_id": company.id, "approval_required": True, "mode": "single",
-            "step_ids": [Command.create({"name": "Controller", "sequence": 1,
-                                         "approval_scope_key": "finance_manager"})],
+            "target_model": model, "company_id": company.id, "approval_required": True,
+            "mode": "linear" if model == DAILY else "single", "step_ids": steps,
         })
     reviewer = user("controller", "finance_manager")
+    executive = user("director", "executive_approver")
     pending = daily[DAILY].create(values.copy())
     revision = change[CHANGE].create(amendment.copy())
     pending.action_confirm()
@@ -184,12 +189,17 @@ def assert_contract_duties(case):
     rejected = change[CHANGE].create(dict(amendment, subject="Reject from work item"))
     rejected.action_submit()
     _decide_from_work_item(case, reviewer, rejected, "reject_tier")
-    _decide_from_work_item(case, reviewer, pending, "reject_tier")
-    old_step = pending.review_ids.id
+    case.assertFalse(pending.with_env(executive).can_review)
+    _decide_from_work_item(case, reviewer, pending, "reject_tier", reason="补充付款依据")
+    old_step = pending.review_ids.filtered(lambda row: row.status == "rejected").id
     pending.action_confirm()
     case.assertNotIn(old_step, pending.review_ids.ids)
     _assert_resubmitted_approval(case, daily, reviewer, pending, old_step)
-    _decide_from_work_item(case, reviewer, pending, "validate_tier")
+    case.assertFalse(pending.with_env(executive).can_review)
+    _decide_from_work_item(case, reviewer, pending, "validate_tier", reason="付款依据已核对", partial=True)
+    case.assertTrue(pending.with_env(executive).can_review)
+    _decide_from_work_item(case, executive, pending, "validate_tier", previous="付款依据已核对")
+    _logger.info("APPROVAL-WORKSPACE-01 two distinct reviewers, first opinion visible and only final approval confirmed")
     _logger.info("AUTH-NAV-01C configured approval and independent reviewer verified")
 
     assignment.action_revoke()
@@ -250,7 +260,7 @@ def _assert_management_scope(case, env, user, grant, values):
     _logger.info("AUTH-NAV-01C R1 direct management + joint operation: both old predicates true, joint sign/cancel and mixed batches denied")
 
 
-def _decide_from_work_item(case, actor, record, method):
+def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=False, previous=None):
     from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
     from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
     from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
@@ -279,6 +289,10 @@ def _decide_from_work_item(case, actor, record, method):
         return [row for row in todo["items"] if row["target"]["work_item_origin"] == origin]
 
     approval, = pending_approvals()
+    if previous:
+        case.assertEqual(approval["steps"][0]["comment"], previous)
+        case.assertEqual(approval["steps"][0]["status"], "approved")
+        case.assertFalse(approval["steps"][1]["comment"])
     case.assertEqual(approval["target"], target)
     case.assertEqual({row["method"] for row in approval["decisions"]}, {"validate_tier", "reject_tier"})
     case.assertIn(origin["id"], [row["id"] for row in approval["steps"] if row["label"] == "待我审批"])
@@ -323,14 +337,27 @@ def _decide_from_work_item(case, actor, record, method):
         }},
         "meta": {"work_item_origin": origin},
     }
+    case.assertIs(rule["presentation"]["requires_reason"], False)
+    case.assertTrue(rule["presentation"]["reason_input"]["label"])
+    if reason:
+        payload["params"]["action_params"] = {"reason": reason}
     case.assertFalse(ExecuteButtonHandler(record.env, payload=payload).handle().get("ok"))
     result = ExecuteButtonHandler(actor, payload=payload).handle()
     case.assertTrue(result.get("ok"), result)
     record.invalidate_recordset()
     approved = method == "validate_tier"
-    case.assertEqual(record.validation_status, "validated" if approved else "rejected")
+    step = record.review_ids.filtered(lambda row: row.id == origin["id"])
+    case.assertEqual(step.comment or None, reason)
+    case.assertEqual(step.done_by.id, actor.uid)
+    if partial:
+        case.assertIn(record.validation_status, ("waiting", "pending"))
+        case.assertEqual(record.state, "draft")
+        case.assertEqual(step.status, "approved")
+        case.assertFalse(record.review_ids.filtered(lambda row: row != step and row.comment))
+    else:
+        case.assertEqual(record.validation_status, "validated" if approved else "rejected")
     expected = ("effective" if approved else "rejected") if record._name == CHANGE else (
-        "confirmed" if approved else "draft"
+        "confirmed" if approved and not partial else "draft"
     )
     case.assertEqual(record.state, expected)
     case.assertFalse(items())
@@ -352,12 +379,14 @@ def _assert_resubmitted_approval(case, applicant, reviewer, record, old_step):
 
     initiated = history(applicant, "initiated")
     case.assertEqual(len(initiated), 2)
-    case.assertEqual({row["steps"][0]["id"] for row in initiated}, {old_step, record.review_ids.id})
+    case.assertEqual({row["steps"][0]["id"] for row in initiated}, {old_step, record.review_ids.sorted("sequence")[0].id})
     previous, = history(reviewer, "completed")
     case.assertIn(previous["key"], {row["key"] for row in initiated})
     case.assertEqual(previous["source_authority"], "sc.audit.log")
     case.assertEqual(previous["state"]["key"], "rejected")
-    step, = previous["steps"]
+    step, unused = previous["steps"]
+    case.assertEqual(step["comment"], "补充付款依据")
+    case.assertFalse(unused["done_by"] or unused["comment"])
     case.assertEqual((step["id"], step["done_by"], step["requested_by"]), (old_step, reviewer.uid, applicant.uid))
     for row in [*initiated, previous]:
         case.assertFalse(row["decisions"] or row["actions"] or row["target"].get("work_item_origin"))

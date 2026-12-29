@@ -3621,7 +3621,7 @@ class PaymentRequest(models.Model):
         """Compatibility entry; no independent state-changing approval path."""
         return self.action_approval_decision()
 
-    def action_approval_decision(self):
+    def action_approval_decision(self, reason=None):
         """Approve the existing review chain; absent reviews never grant approval."""
         self._assert_finance_approve_access()
         result = None
@@ -3637,7 +3637,8 @@ class PaymentRequest(models.Model):
                     raise AccessError(_("当前用户不是本审批步骤的审批人。"))
                 rec._check_material_settlement_remaining_amount()
                 rec._handle_payment_advisories("审批付款申请", rec._collect_payment_advisories("approve"))
-            action = self.env["sc.approval.policy"]._approve_submission_review(rec)
+            policy = self.env["sc.approval.policy"]
+            action = policy._approve_submission_review(rec, reason=reason) if reason is not None else policy._approve_submission_review(rec)
             if action:
                 result = action
             # OCA may finish through its callback; this is also safe if that
@@ -3960,8 +3961,6 @@ class PaymentRequest(models.Model):
         self._assert_finance_approve_access()
         self.ensure_one()
         reason = str(reason or "").strip()
-        if not reason:
-            raise UserError(_("审批驳回必须填写原因。"))
         if self._payment_review_status("reject") != "pending":
             raise UserError(_("只有审批中的付款/收款申请可以驳回。"))
         if not self._has_payment_review_action_access("reject"):
@@ -3977,25 +3976,19 @@ class PaymentRequest(models.Model):
             if not rec.review_ids or rec.validation_status != "rejected":
                 # A public callback is not permission to fabricate rejection.
                 continue
-            reason = reason or rec._get_tier_reject_reason()
-            if not reason:
-                raise_guard(
-                    "AUDIT_REASON_REQUIRED",
-                    f"付款申请[{rec.display_name}]",
-                    "审批驳回",
-                    reasons=["reason is required"],
-                )
+            opinion = rec._get_tier_reject_reason() or False
             before = rec._snapshot_audit_payload()
             rec.with_context(allow_transition=True).write(
-                {"state": "rejected", "reject_reason": reason}
+                {"state": "rejected", "reject_reason": opinion}
             )
             after = rec._snapshot_audit_payload()
             rec._audit_transition(
                 "payment_rejected",
                 before,
                 after,
-                reason=reason,
-                require_reason=True,
+                reason=opinion,
                 action_name="action_on_tier_rejected",
             )
-            rec._message_post_non_blocking(_("付款/收款申请审批驳回：%s") % reason)
+            rec._message_post_non_blocking(
+                _("付款/收款申请审批驳回，意见为 %s") % opinion if opinion else _("付款/收款申请审批已驳回。")
+            )

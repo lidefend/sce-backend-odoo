@@ -1343,15 +1343,15 @@ class BusinessRoleChange(models.Model):
         # A fresh business batch is the retry boundary; retain the original review.
         raise UserError(_('本批审批记录必须保留；请新建调整批次重新预览。'))
 
-    def validate_tier(self):
+    def validate_tier(self, reason=None):
         self.ensure_one()
         self.check_access_rights('read')
         self.check_access_rule('read')
         if self.state != 'preview' or not self.can_review:
             raise AccessError(_('当前用户不是本步骤审批人。'))
-        return super().validate_tier()
+        return super().validate_tier(reason=reason)
 
-    def reject_tier(self):
+    def reject_tier(self, reason=None):
         self.ensure_one()
         opening = self.sudo()
         if (opening.authority_source in MANAGED_GRANT_SOURCES
@@ -1361,7 +1361,7 @@ class BusinessRoleChange(models.Model):
         self.check_access_rule('read')
         if self.state != 'preview' or not self.can_review:
             raise AccessError(_('当前用户不是本步骤审批人。'))
-        return super().reject_tier()
+        return super().reject_tier(reason=reason)
 
     def _review_facts(self):
         self.ensure_one()

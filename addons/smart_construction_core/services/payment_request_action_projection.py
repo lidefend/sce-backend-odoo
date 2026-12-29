@@ -70,15 +70,14 @@ class PaymentActionProjection:
             "label": "驳回",
             "intent": "execute_button",
             "method": "action_approval_reject",
-            "required_params": ["reason"],
             "delivery_priority": 30,
             "presentation": {
                 "tier": "secondary",
                 "semantic": "destructive",
                 "reason_input": {
                     "title": "驳回付款申请",
-                    "label": "拒绝原因",
-                    "help": "请说明拒绝原因，提交后会写入正式审批记录。",
+                    "label": "驳回意见（选填）",
+                    "help": "可直接驳回。填写的意见会保存在本步审批记录中。",
                     "submit_label": "确认驳回",
                     "cancel_label": "取消",
                 },

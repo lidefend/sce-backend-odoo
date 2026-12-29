@@ -480,8 +480,8 @@ class TestApprovalContractClosure(BusinessTransactionCase):
             "the runtime business-action projection must publish exactly one reject method",
         )
         reject = actions["action_approval_reject"]
-        self.assertEqual(reject.get("required_params"), ["reason"], reject)
-        self.assertIs(reject.get("requires_reason"), True, reject)
+        self.assertFalse(reject.get("required_params"), reject)
+        self.assertIs(reject.get("requires_reason"), False, reject)
 
         prompt = reject["presentation"]["reason_input"]
         self.assertTrue(prompt["title"])
@@ -495,18 +495,31 @@ class TestApprovalContractClosure(BusinessTransactionCase):
             row for row in work_contract["actionContract"]["actionRuleList"]
             if row.get("sourceChannel") == "assigned_work_item_action" and row.get("sourceActionKey") == work_item_key
         )
-        self.assertEqual(work_reject.get("required_params"), ["reason"], work_reject)
+        self.assertFalse(work_reject.get("required_params"), work_reject)
+        self.assertIs(work_reject["presentation"]["requires_reason"], False)
         self.assertEqual(work_reject["presentation"]["reason_input"], prompt)
         self.assertTrue(self._decision_is_available(work_contract, work_reject))
 
-        missing = self._execute_contract_action(reviewer_env, payment.with_user(self.reviewer), reject, review)
-        self.assertFalse(missing.get("ok"), missing)
-        self.assertEqual(int(missing.get("code") or 0), 400)
-        review.invalidate_recordset()
-        payment.invalidate_recordset()
-        self.assertEqual(review.status, "pending")
-        self.assertEqual(payment.state, "submit")
-        self.assertFalse(payment.reject_reason)
+        # Use the same pending review twice, rolling back just the first decision.
+        with self.env.cr.savepoint() as blank:
+            result = self._execute_contract_action(reviewer_env, payment.with_user(self.reviewer), work_reject, review)
+            self.assertTrue(result.get("ok"), result)
+            review.invalidate_recordset()
+            payment.invalidate_recordset()
+            self.assertEqual((review.status, review.done_by.id), ("rejected", self.reviewer.id))
+            self.assertTrue(review.reviewed_date)
+            self.assertFalse(review.comment)
+            self.assertEqual(payment.state, "rejected")
+            self.assertFalse(payment.reject_reason)
+            audit = self.env["sc.audit.log"].sudo().search([
+                ("event_code", "=", "payment_rejected"), ("model", "=", payment._name), ("res_id", "=", payment.id),
+            ])
+            self.assertEqual(len(audit), 1)
+            self.assertFalse(audit.reason)
+            self.assertFalse(self._execute_contract_action(
+                reviewer_env, payment.with_user(self.reviewer), work_reject, review,
+            ).get("ok"))
+            blank.rollback()
 
         undeclared = self._execute_contract_action(
             reviewer_env,

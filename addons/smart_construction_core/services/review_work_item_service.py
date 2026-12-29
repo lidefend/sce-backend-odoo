@@ -48,6 +48,39 @@ def authorize_review_origin(env, origin, *, model, record_id, method_name=None):
     return True
 
 
+def review_action_inputs(env, model, record_id, origin, actions):
+    """Describe prompts only for a current task. Preserve business-owned inputs."""
+    if (not isinstance(origin, dict) or origin.get("source") != "tier.review"
+            or type(origin.get("id")) is not int or origin["id"] <= 0
+            or not authorize_review_origin(env, origin, model=model, record_id=record_id)):
+        return []
+    record = env[model].browse(record_id)
+    methods = _REVIEW_DECISION_METHODS.get(model, _DEFAULT_REVIEW_DECISION_METHODS)
+    inputs = []
+    for method, purpose in methods.items():
+        required = purpose == "approve" and bool(record.has_comment)
+        presentation = {
+            "requires_reason": required,
+            "reason_input": {
+                "title": "填写审批意见" if purpose == "approve" else "驳回申请",
+                "label": "审批意见" if purpose == "approve" else "驳回意见（选填）",
+                "submit_label": "确认同意" if purpose == "approve" else "确认驳回",
+                "cancel_label": "取消",
+                "help": "请填写本步意见。" if required else "可选，填写后将保存在本步审批记录中。",
+            },
+        }
+        existing = [row for row in actions if row.get("method") == method]
+        if existing:
+            for row in existing:
+                current = row.setdefault("presentation", {})
+                if not current.get("reason_input") and not row.get("required_params"):
+                    row["requires_reason"] = required
+                    current.update(presentation)
+        elif model not in _REVIEW_DECISION_METHODS:
+            inputs.append({"method": method, "presentation": presentation})
+    return inputs
+
+
 def _payment_review_target(target, origin):
     route = target["route"]
     if route:
