@@ -143,6 +143,75 @@ class FormalListConfigurationTest(unittest.TestCase):
             apply_source_content(env, source, declaration)
         self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_POLICY_GAP')
 
+    def test_plan_canonical_subview_reaches_the_assembled_occurrence(self):
+        from core.unified_page_contract_v2_assembler import _normalize_native_layout_nodes
+
+        field = types.SimpleNamespace(type='one2many', comodel_name='sc.plan.line')
+        env = {'sc.plan': types.SimpleNamespace(_fields={'line_ids': field})}
+        info = {'name': 'line_ids', 'type': field.type, 'relation': field.comodel_name}
+        policy = {'can_create': True, 'can_unlink': True, 'inline_edit': True}
+        source = {'model': 'sc.plan', 'view_type': 'form', 'fields': {'line_ids': info},
+                  'views': {'form': {
+                      'layout': [{'type': 'field', 'name': 'line_ids', 'fieldInfo': info}],
+                      'subviews': {'line_ids': {'policies': policy}},
+                  }}}
+        for state, allowed in (('draft', True), ('confirmed', False)):
+            with self.subTest(state=state):
+                source['record'] = {'id': 7, 'state': state, 'validation_status': 'no'}
+                contract = finalize(env, source, {})
+                form = contract['views']['form']
+                nodes = _normalize_native_layout_nodes(
+                    form['layout'], contract['fields'], layout_type='form', form_subviews=form['subviews'],
+                    container_status=[], widget_status=[],
+                )
+                actual = nodes[0]['fieldInfo']['subview']['policies']
+                self.assertIs(actual['can_create'], allowed)
+                self.assertIs(actual['can_unlink'], allowed)
+                self.assertTrue(actual['inline_edit'])
+                if not allowed:
+                    self.assertEqual(actual['reason_code'], 'PLAN_NODE_BASELINE_LOCKED')
+        self.assertTrue(policy['can_create'])
+        self.assertNotIn('subview', info)
+
+    def test_owner_policy_must_be_complete_and_consistent_before_locking(self):
+        field = types.SimpleNamespace(type='one2many', comodel_name='child')
+        env = {'parent': types.SimpleNamespace(_fields={'line_ids': field})}
+        declaration = {'schema': 'contract-source-content/v1', 'authority': 'test',
+            'relation_restrictions': [{'owner_model': 'parent', 'field': 'line_ids',
+                'allow_create': False, 'allow_unlink': False, 'reason_code': 'locked'}]}
+        native = {'policies': {'can_create': True, 'can_unlink': False}}
+        occurrence = {'type': 'field', 'name': 'line_ids', 'fieldInfo': {'relation': 'child'}}
+        form = {'layout': [occurrence], 'subviews': {'line_ids': native}}
+        source = {'model': 'parent', 'views': {'form': form}}
+        before = deepcopy(source)
+        locked = apply_source_content(env, source, declaration)['views']['form']
+        self.assertEqual(locked['subviews']['line_ids']['policies'],
+                         {'can_create': False, 'can_unlink': False, 'reason_code': 'locked'})
+        self.assertEqual(source, before)
+
+        for name, local in (
+            ('empty', {}), ('incomplete', {'policies': {'can_create': True}}),
+            ('nonboolean', {'policies': {'can_create': 1, 'can_unlink': False}}),
+            ('conflicting', {'policies': {'can_create': True, 'can_unlink': True}}),
+        ):
+            with self.subTest(name=name):
+                candidate = deepcopy(source)
+                candidate['views']['form']['layout'][0]['fieldInfo']['subview'] = local
+                with self.assertRaises(FormConfigurationError) as caught:
+                    apply_source_content(env, candidate, declaration)
+                self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_POLICY_GAP')
+
+        occurrence['fieldInfo']['relation'] = 'different.child'
+        with self.assertRaises(FormConfigurationError) as caught:
+            apply_source_content(env, source, declaration)
+        self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_OWNER_MISMATCH')
+        occurrence['fieldInfo']['relation'] = 'child'
+        form['subviews'] = {'other_ids': native}
+        source['fields'] = {'line_ids': {'subview': native}}
+        with self.assertRaises(FormConfigurationError) as caught:
+            apply_source_content(env, source, declaration)
+        self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_POLICY_GAP')
+
     def test_label_only_keeps_native_schema_and_locks(self):
         base = self.run_hook()
         columns = base['views']['tree']['columns']

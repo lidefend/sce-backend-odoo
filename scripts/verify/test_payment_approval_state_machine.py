@@ -3414,18 +3414,14 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         ns = {'_sc_text': lambda value: str(value or '').strip(),
               '_sc_positive_int': lambda value, default: int(value or default)}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        compiler = ROOT / 'addons/smart_core/core/contract_source_extensions.py'
-        restriction = next(n for n in ast.parse(compiler.read_text()).body
-                           if isinstance(n, ast.FunctionDef) and n.name == '_restrict_relation')
-        ns['FormConfigurationError'] = ValueError
-        exec(compile(ast.Module(body=[restriction], type_ignores=[]), str(compiler), 'exec'), ns)
+        with patch.object(sys, 'path', [str(ROOT / 'addons/smart_core'), *sys.path]):
+            from core.contract_source_extensions import apply_source_content
         env = {'sc.plan': types.SimpleNamespace(_fields={'line_ids': types.SimpleNamespace(type='one2many')})}
+
         def project(data):
             content = ns[method.name](env, data, {})
-            out = copy.deepcopy(data)
-            for declaration in (content or {}).get('relation_restrictions', []):
-                ns['_restrict_relation'](env, out, declaration)
-            return out
+            return apply_source_content(env, data, content) if content is not None else data
+
         source = {'model': 'sc.plan', 'view_type': 'form', 'record': {'id': 1, 'state': 'draft', 'validation_status': 'no'},
                   'views': {'form': {'subviews': {'line_ids': {'policies': {'can_create': True, 'can_unlink': True, 'inline_edit': True}},
                                                  'report_ids': {'policies': {'can_create': True}}}}},
@@ -3435,6 +3431,16 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                                         ('in_progress', 'validated', False), ('done', 'no', False), (None, 'no', False)]:
             source['record'].update(state=state, validation_status=approval)
             out = project(source)
+            # A native layout occurrence can refer to the form's sole subview.
+            native = copy.deepcopy(source)
+            native['fields']['line_ids'].pop('subview')
+            native['views']['form']['layout'] = [{'type': 'field', 'name': 'line_ids'}]
+            projected = project(native)['views']['form']
+            self.assertEqual(projected['subviews'], out['views']['form']['subviews'])
+            self.assertEqual(projected['layout'], native['views']['form']['layout'])
+            if not allowed:
+                self.assertEqual(projected['subviews']['line_ids']['policies']['reason_code'],
+                                 'PLAN_NODE_BASELINE_LOCKED')
             policies = out['views']['form']['subviews']['line_ids']['policies']
             self.assertEqual(policies['can_create'], allowed)
             self.assertEqual(policies['can_unlink'], allowed)

@@ -3,6 +3,7 @@ from copy import deepcopy
 
 from .form_configuration_compiler import FormConfigurationError
 from .contract_content_extensions import _mapping, _shape
+from .native_subview_descriptors import owner_field_nodes
 
 SCHEMA = "contract-source-content/v1"
 COLUMN_BINDING = {key: str for key in (
@@ -43,40 +44,53 @@ def _restrict_relation(env, source, declaration):
     if field is None or field.type not in {"one2many", "many2many"}:
         raise FormConfigurationError("CONTRACT_RELATION_FIELD_MISMATCH", field_name)
 
-    def restrict(subview):
-        if not isinstance(subview, dict) or not isinstance(subview.get("policies"), dict):
-            raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
-        policies = subview["policies"]
-        for key, allowed in (("can_create", "allow_create"), ("can_unlink", "allow_unlink")):
-            if type(policies.get(key)) is not bool:
+    form = (source.get("views") or {}).get("form") or {}
+    subviews = form.get("subviews") or {}
+    if not isinstance(subviews, dict):
+        raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
+    # The V2 assembler binds an occurrence to this form's subview by field name.
+    # An absent inline copy is valid. An explicit broken copy is not.
+    targets = [subviews[field_name]] if field_name in subviews else []
+    for node in owner_field_nodes(form.get("layout")):
+        if node.get("name") != field_name:
+            continue
+        local = []
+        for info in (node, node.get("fieldInfo"), node.get("field_info")):
+            if info is None:
+                continue
+            if not isinstance(info, dict):
                 raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
+            if info.get("relation") and info["relation"] != field.comodel_name:
+                raise FormConfigurationError("CONTRACT_RELATION_OWNER_MISMATCH", field_name)
+            if "subview" in info:
+                local.append(info["subview"])
+        if not local and field_name not in subviews:
+            raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
+        targets.extend(local)
+
+    # Field metadata can be more restrictive. It never supplies a missing view.
+    descriptor = (source.get("fields") or {}).get(field_name) or {}
+    if descriptor.get("relation") and descriptor["relation"] != field.comodel_name:
+        raise FormConfigurationError("CONTRACT_RELATION_OWNER_MISMATCH", field_name)
+    view_count = len(targets)
+    if descriptor.get("subview") is not None:
+        targets.append(descriptor["subview"])
+
+    # Validate before tightening so a locked state cannot hide a conflict.
+    keys = (("can_create", "allow_create"), ("can_unlink", "allow_unlink"))
+    policies_by_view = []
+    for target in targets:
+        policies = target.get("policies") if isinstance(target, dict) else None
+        if not isinstance(policies, dict) or any(type(policies.get(k)) is not bool for k, _ in keys):
+            raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
+        policies_by_view.append(policies)
+    if len({(p["can_create"], p["can_unlink"]) for p in policies_by_view[:view_count]}) > 1:
+        raise FormConfigurationError("CONTRACT_RELATION_POLICY_GAP", field_name)
+    for policies in policies_by_view:
+        for key, allowed in keys:
             policies[key] = policies[key] and declaration[allowed]
         if not declaration["allow_create"] or not declaration["allow_unlink"]:
             policies["reason_code"] = declaration["reason_code"]
-
-    def visit(nodes):
-        for node in ([nodes] if isinstance(nodes, dict) else nodes or []):
-            if not isinstance(node, dict):
-                continue
-            if (node.get("type") or node.get("kind")) == "field" or node.get("fieldInfo") or node.get("field_info"):
-                if node.get("name") == field_name:
-                    info = node.get("fieldInfo") or node.get("field_info") or {}
-                    restrict(info.get("subview") or node.get("subview"))
-                # A relation's nested views belong to its comodel, not owner.
-                continue
-            for key in ("children", "pages", "tabs", "nodes", "items", "layout"):
-                visit(node.get(key))
-
-    form = (source.get("views") or {}).get("form") or {}
-    visit(form.get("layout"))
-    subviews = form.get("subviews") or {}
-    if field_name in subviews:
-        restrict(subviews[field_name])
-    descriptor = (source.get("fields") or {}).get(field_name) or {}
-    if descriptor.get("subview") is not None:
-        restrict(descriptor["subview"])
-    # No occurrence means the relation is not exposed on this configured form.
-    # Its business state is still enforced by P1 when an operation executes.
 
 
 def apply_source_content(env, source, content):
