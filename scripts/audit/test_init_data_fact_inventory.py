@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.audit import init_data_fact_inventory as audit
 
@@ -280,6 +281,52 @@ class InitDataFactInventoryTests(unittest.TestCase):
             audit.forbidden_modules_for_mode("demo"),
             ["smart_construction_acceptance_fixture"],
         )
+
+    def test_demo_template_requires_installed_link_to_declared_variant(self):
+        module = "smart_construction_demo"
+        xmlid = module + ".rebar"
+        static = {
+            "identity": {"source_digest": "sample"},
+            "module_sets": {"demo_modules": [module]},
+            "facts": [{"module": module, "model": "product.product", "xmlid": xmlid}],
+        }
+        template = {"module": module, "name": "rebar_product_template", "model": "product.template", "res_id": 2}
+        runtime = {
+            "module_state": {module: {"state": "installed"}},
+            "xmlids": [
+                {"module": module, "name": "rebar", "model": "product.product", "product_tmpl_id": 2},
+                template,
+            ],
+            "model_facts": [],
+        }
+        self.assertEqual(audit._reconcile("demo", static, runtime)["unexplained_database_orphan_xmlids"], [])
+        template["res_id"] = 3
+        self.assertEqual(audit._reconcile("demo", static, runtime)["unexplained_database_orphan_xmlids"],
+                         [xmlid + "_product_template"])
+
+    def test_disposable_demo_runs_release_before_profile_and_surfaces_seed_failure(self):
+        with patch.object(audit, "_run", return_value=1) as run:
+            result = audit._run_demo_seed(
+                {"COMPOSE_PROJECT_NAME": "sc-local-clean"}, {},
+                "sc_demo_init_audit_0123456789ab", Path("example"),
+            )
+        self.assertEqual(result, "failed")
+        command = run.call_args.args[0]
+        self.assertIn("SC_DEMO_SEED_STAGES=release_seed,profile", command)
+        self.assertIn("SC_DEMO_SEED_PROFILE=demo_full", command)
+        self.assertIn("DB_NAME=sc_demo_init_audit_0123456789ab", command)
+        self.assertEqual(run.call_args.kwargs["stdin_text"], audit._demo_seed_plan()[1])
+
+    def test_demo_reuse_needs_completed_current_seed_chain(self):
+        plan = dict(mode="demo", modules=["smart_construction_demo"], source_digest="d" * 64)
+        readback = dict(mode="demo", expected_modules=plan["modules"], source_digest=plan["source_digest"],
+                        cleanup="removed", seed_complete=True, seed_status="passed")
+        self.assertFalse(audit.reusable_runtime_readback(readback, **plan))
+        readback["demo_seed"] = audit._demo_seed_plan()[0]
+        self.assertTrue(audit.reusable_runtime_readback(readback, **plan))
+        readback["seed_complete"] = False
+        readback["seed_status"] = "failed"
+        self.assertFalse(audit.reusable_runtime_readback(readback, **plan))
 
     def test_runtime_readback_reuse_binds_source_data_not_commit_sha(self) -> None:
         readback = {

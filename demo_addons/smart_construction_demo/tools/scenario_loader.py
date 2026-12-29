@@ -819,10 +819,12 @@ _DEMO_LIFECYCLE_ACTION_ACTORS = {
     ("project.funding.baseline", "action_activate"): "user_sc_fin_mgr_01",
     ("tender.guarantee", "action_confirm"): "user_sc_project_manager_cap",
     ("sc.expense.claim", "write"): "user_sc_fin_01",
-    ('sc.general.contract', 'action_confirm'): 'user_sc_contract_user_cap',
+    # S66/S87 are project-linked daily contracts. The project participant
+    # initiates them; only the daily contract administrator signs after review.
+    ('sc.general.contract', 'action_confirm'): 'user_sc_business_initiator',
+    ('sc.general.contract', 'action_signed'): 'user_sc_contract_01',
     ('construction.contract', 'action_confirm'): 'user_sc_contract_manager_cap',
     ('construction.contract', 'action_set_running'): 'user_sc_contract_manager_cap',
-    ('sc.general.contract', 'action_signed'): 'user_sc_contract_user_cap',
     ('sc.quality.issue', 'action_submit'): 'user_sc_quality_user',
     ('sc.safety.issue', 'action_submit'): 'user_sc_safety_user',
     ('sc.hazard.source', 'action_report'): 'user_sc_safety_user',

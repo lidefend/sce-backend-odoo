@@ -27,6 +27,8 @@ import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 MODULE_SETS = ROOT / "config/tenant/module_sets.v1.json"
 ENV_FILE = Path("/home/lidefend/workspace/sce-backend-odoo/.env.local.clean")
 OUTPUT_DIR = ROOT / "docs/audit/init_data_01"
@@ -1476,6 +1478,8 @@ for row in xmlid_rows:
     if model in env.registry:
         record = env[model].sudo().with_context(active_test=False).browse(row["res_id"]).exists()
         if record:
+            if model == "product.product" and row["module"] == "smart_construction_demo":
+                row["product_tmpl_id"] = record.product_tmpl_id.id
             try:
                 record_name = str(record.display_name or "")
             except Exception:
@@ -1529,6 +1533,33 @@ payload = {{
         "models": len(model_facts),
     }},
 }}
+if plan["mode"] == "demo":
+    from odoo.addons.smart_construction_demo.tools import scenario_loader as loader
+
+    policy = env["sc.approval.policy"]
+    model = "sc.general.contract"
+    actor_facts = {{}}
+    for action in ("action_confirm", "action_signed"):
+        seat = loader._DEMO_LIFECYCLE_ACTION_ACTORS[model, action]
+        actor = env.ref("smart_construction_demo." + seat)
+        acting = env[model].with_user(actor).sudo(False)
+        actor_facts[action] = {{
+            "seat": seat, "can_write": acting.check_access_rights("write", raise_exception=False),
+            "can_manage": acting.env.user.has_group("smart_construction_core.group_sc_cap_general_contract_manager"),
+        }}
+    signer = env.ref("smart_construction_demo." + actor_facts["action_signed"]["seat"])
+    payload["daily_contracts"] = {{
+        "actors": actor_facts,
+        "approval_required": policy.is_approval_required(model, company=env.company),
+        "records": [
+            {{"xmlid": row["name"], "state": contract.state,
+              "reviews": contract.review_ids.mapped("status"),
+              "last_writer_is_signer": contract.write_uid == signer}}
+            for row in xmlid_rows
+            if row["module"] == "smart_construction_demo" and row["model"] == model
+            for contract in env[model].browse(row["res_id"]).exists()
+        ],
+    }}
 if source_xmlids:
     payload["missing_source_xmlids"] = sorted(
         source_xmlids - {{row["module"] + "." + row["name"] for row in records}}
@@ -1592,12 +1623,29 @@ exec python3 /usr/bin/odoo \
         raise RuntimeError(f"{mode} module installation failed")
 
 
+def _demo_seed_plan() -> tuple[dict[str, Any], str]:
+    """Use the same seed program as the demo duty, never its remote database."""
+    from scripts.ops import daily_runtime_database_duty as duty
+
+    declaration = duty.load_declaration(ROOT / duty.DEFAULT_DECLARATION)
+    demo, = [row for row in declaration["duties"] if row.get("data_purpose") == duty.DEMO_PURPOSE]
+    failures = duty.validate_demo_seed(demo["duty"], demo)
+    if failures:
+        raise ValueError("; ".join(failures))
+    seed = demo["demo_seed"]
+    if tuple(seed["stages"]) != duty.DEMO_SEED_STAGES:
+        raise ValueError("demo audit requires the complete ordered seed chain")
+    program = duty.demo_seed_program(seed["carrier"], seed["stages"])
+    return {key: seed[key] for key in ("carrier", "profile", "stages")}, program
+
+
 def _run_demo_seed(
     profile: dict[str, str],
     env: dict[str, str],
     database: str,
     output: Path,
 ) -> str:
+    seed, program = _demo_seed_plan()
     addons = "/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux"
     script = f"""set -euo pipefail
 python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/config/requirements-test.txt
@@ -1621,18 +1669,16 @@ exec python3 /usr/bin/odoo shell \
         "SC_ALLOW_DEMO_DATA=1",
         "-e",
         "SC_DEMO_USER_PASSWORD=" + env.get("SC_DEMO_USER_PASSWORD", ""),
+        "-e",
+        "SC_DEMO_SEED_PROFILE=" + seed["profile"],
+        "-e",
+        "SC_DEMO_SEED_STAGES=" + ",".join(seed["stages"]),
         "--entrypoint",
         "bash",
         "odoo",
         "-ec",
         script,
     ]
-    program = """
-from odoo.addons.smart_construction_demo.seed import run_steps
-executed = run_steps(env, "profile:demo_full")
-env.cr.commit()
-print("[init-data-audit] demo_seed_executed=" + ",".join(executed))
-"""
     code = _run(command, env, output / "demo-seed.log", timeout=3600, stdin_text=program)
     return "passed" if code == 0 else "failed"
 
@@ -1750,11 +1796,25 @@ def _reconcile(
         if runtime_xmlids[xmlid]["model"] in dynamic_models
         or xmlid in set(static.get("expected_generated_xmlids", []))
     ]
+    # Odoo creates a template XMLID for XML-defined variants. Require the
+    # declared product and the installed many2one, not just the name suffix.
+    generated_templates = {
+        xmlid + "_product_template": row["product_tmpl_id"]
+        for xmlid, row in runtime_xmlids.items()
+        if row["module"] == "smart_construction_demo"
+        and source_xmlids.get(xmlid, {}).get("model") == row["model"] == "product.product"
+        and row.get("product_tmpl_id")
+    }
     mechanism_generated_orphans = [
         xmlid
         for xmlid in runtime_orphans
         if runtime_xmlids[xmlid]["model"] in AUTO_METADATA_MODELS
         or runtime_xmlids[xmlid]["model"] in MECHANISM_GENERATED_MODELS
+        or (
+            xmlid in generated_templates
+            and runtime_xmlids[xmlid]["model"] == "product.template"
+            and runtime_xmlids[xmlid].get("res_id") == generated_templates[xmlid]
+        )
         or (
             runtime_xmlids[xmlid]["model"] == "ir.actions.server"
             and runtime_xmlids[xmlid]["name"].startswith("ir_cron_")
@@ -1952,6 +2012,11 @@ def reusable_runtime_readback(
     """Reuse installed facts when the exact source-data bytes are unchanged."""
     return (
         existing.get("mode") == mode
+        and (mode != "demo" or (
+            existing.get("seed_complete") is True
+            and existing.get("seed_status") == "passed"
+            and existing.get("demo_seed") == _demo_seed_plan()[0]
+        ))
         and existing.get("expected_modules") == modules
         and existing.get("cleanup") == "removed"
         and existing.get("source_digest") == source_digest
@@ -2002,6 +2067,8 @@ def runtime_audit(mode: str) -> int:
         "target_models": target_models,
         "source_xmlids": source_xmlids,
     }
+    if mode == "demo":
+        plan["demo_seed"] = _demo_seed_plan()[0]
     (output / "plan.json").write_text(
         json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -2032,6 +2099,7 @@ def runtime_audit(mode: str) -> int:
             marker.get("source_head") == source_head
             and marker.get("source_digest") == static["identity"]["source_digest"]
             and marker.get("modules") == modules
+            and marker.get("demo_seed") == plan.get("demo_seed")
             and SAFE_DB_RE.fullmatch(marker_database)
         )
         if marker_matches and _database_exists(profile, env, marker_database):
@@ -2060,6 +2128,7 @@ def runtime_audit(mode: str) -> int:
                     "source_head": source_head,
                     "source_digest": static["identity"]["source_digest"],
                     "modules": modules,
+                    "demo_seed": plan.get("demo_seed"),
                     "seed_complete": seed_complete,
                     "seed_attempted": seed_attempted,
                     "seed_status": seed_status,
@@ -2077,6 +2146,7 @@ def runtime_audit(mode: str) -> int:
                     "source_head": source_head,
                     "source_digest": static["identity"]["source_digest"],
                     "modules": modules,
+                    "demo_seed": plan.get("demo_seed"),
                     "seed_complete": seed_complete,
                     "seed_attempted": seed_attempted,
                     "seed_status": seed_status,
@@ -2085,6 +2155,8 @@ def runtime_audit(mode: str) -> int:
         runtime = _capture_runtime(profile, env, database, plan, output)
         runtime["seed_status"] = seed_status
         runtime["seed_complete"] = seed_complete
+        if mode == "demo":
+            runtime["demo_seed"] = plan["demo_seed"]
     finally:
         if runtime is not None or not installation_complete:
             if cleanup == "delete_pending":
@@ -2103,7 +2175,7 @@ def runtime_audit(mode: str) -> int:
         encoding="utf-8",
     )
     reconciliation = _publish_reconciliation(mode, static, runtime, output)
-    return 0 if reconciliation["summary"]["audit_complete"] and cleanup == "removed" else 1
+    return 0 if reconciliation["summary"]["audit_complete"] and seed_complete and cleanup == "removed" else 1
 
 
 def main(argv: list[str] | None = None) -> int:

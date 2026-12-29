@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.demo.orm",
+      "reason": "Disposable demo install, release_seed and demo_full against current native actor permissions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "DEMO-SEED-1459",
+  "branch": "fix/demo-seed-1459",
+  "baseline_sha": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-SEED-1459.yaml",
+  "record": ".agent/goals/DEMO-SEED-1459.yaml",
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered local.clean disposable sc_demo_init_audit_* only"
+  },
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-SEED-1459.yaml",
+    ".agent/runs/DEMO-SEED-1459/run.json",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py"
+  ],
+  "checks": {
+    "inventory": {
+      "kind": "offline",
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "make/init_data_audit.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "config/ops/daily_runtime_database_duties.v1.json"
+      ]
+    },
+    "demo": {
+      "kind": "runtime",
+      "target": "verify.init_data.demo.orm",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "make/init_data_audit.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "config/tenant/module_sets.v1.json",
+        "config/ops/daily_runtime_database_duties.v1.json"
+      ]
+    },
+    "supplemental": {
+      "kind": "offline",
+      "target": "verify.demo.supplemental.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/models/core/hr_payroll_document.py",
+        "make/dev_test.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Read back both declared stages and signed daily contracts using verify.init_data.demo.orm on a new isolated audit database. Review cleanup and exact HEAD required CI before handoff.",
+  "evidence": {
+    "before": ".runtime/issue1459/before/evidence/",
+    "before_result": "11 modules installed. release_seed failed at sc.general.contract.action_confirm write ACL for uid 38. profile not reached. Database removed.",
+    "offline": ".runtime/issue1459/after-unit.log and .runtime/issue1459/recheck.log",
+    "offline_result": "91 supplemental and 20 inventory checks passed. Both actor assertions failed with old mapping."
+  }
+}

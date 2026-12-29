@@ -970,7 +970,7 @@ class SupplementalFlows(unittest.TestCase):
             ).read_text()
         )
         method_groups = {}
-        for method_name in ("_check_payroll_operator", "_check_payroll_manager"):
+        for method_name in ("_is_payroll_operator", "_is_payroll_manager"):
             method = next(
                 node for node in ast.walk(payroll_methods)
                 if isinstance(node, ast.FunctionDef) and node.name == method_name
@@ -1003,10 +1003,10 @@ class SupplementalFlows(unittest.TestCase):
         }
         reviewers = declarations["_DEMO_LIFECYCLE_REVIEWER"]
         cases = (
-            ("salary", "action_submit", "_check_payroll_operator"),
-            ("salary", "action_done", "_check_payroll_manager"),
-            ("bonus", "action_submit", "_check_payroll_operator"),
-            ("bonus", "action_done", "_check_payroll_manager"),
+            ("salary", "action_submit", "_is_payroll_operator"),
+            ("salary", "action_done", "_is_payroll_manager"),
+            ("bonus", "action_submit", "_is_payroll_operator"),
+            ("bonus", "action_done", "_is_payroll_manager"),
         )
         for kind, action, guard in cases:
             seat = reviewers[
@@ -1157,6 +1157,10 @@ class SupplementalFlows(unittest.TestCase):
             return resolved
 
         requirements = {
+            ("sc.general.contract", "action_confirm"):
+                "group_sc_cap_business_initiator",
+            ("sc.general.contract", "action_signed"):
+                "group_sc_cap_general_contract_manager",
             ("sc.tax.deduction.registration", "action_deduct"):
                 "group_sc_cap_finance_manager",
             ("sc.subcontract.register", "action_register"):
