@@ -77,7 +77,7 @@
     "kind": "runtime",
     "authority": "frontend"
   },
-  "baseline_sha": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
+  "baseline_sha": "c868dfb3b4cb4d6180ecee9c74ca831b57bf9d52",
   "checks": {
     "fixture": {
       "target": "verify.acceptance.disposable.unit",
@@ -210,6 +210,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "等后端修复只读项目整单回读丢失标签及反向合同候选，按最新前后端配对复验。验收记录见 docs/ops/iterations/fe-std-02.md。",
+  "next_exact_step": "提交独立终审，交接无经营金额账号的合同搜索列口径。验收记录见 docs/ops/iterations/fe-std-02.md。",
   "validation_trace": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。 普通经办从零新建时场景必填反馈被整页错误提示替代，改由现有表单错误摘要显示并保留契约恢复操作。 #1442 与 #1441 共同涉及原生关系显示名及人员关系值回显，只改通用关系候选和对应测试。 表单未实例化的必填字段使用现有 V2 主数据参与校验，保留用户主动清空的校验。 用户按业务名称选择、钻取和回读，拒绝内部编号替代名称。"
 }
