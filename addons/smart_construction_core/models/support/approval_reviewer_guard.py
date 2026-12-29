@@ -247,6 +247,25 @@ class TierValidationReviewerGuard(models.AbstractModel):
 class TierReviewCompanyScope(models.Model):
     _inherit = "tier.review"
 
+    def _sc_review_steps(self):
+        return [{
+            "id": step.id, "name": step.name or "", "sequence": step.sequence,
+            "status": step.status, "requested_by": step.requested_by.id,
+            "submitted": fields.Datetime.to_string(step.create_date),
+            "done_by": step.done_by.id, "at": fields.Datetime.to_string(step.reviewed_date),
+            "comment": step.comment or "",
+        } for step in self.sorted(lambda row: (row.sequence, row.id))]
+
+    @api.ondelete(at_uninstall=False)
+    def _archive_removed_review_rounds(self):
+        models = dict(self.env["sc.approval.policy"].BUSINESS_MODEL_SELECTION)
+        for (model, res_id), steps in self.grouped(lambda row: (row.model, row.res_id)).items():
+            if model not in models or not res_id:
+                continue
+            record = self.env[model].browse(res_id).exists()
+            if record and set(record.review_ids.ids) == set(steps.ids):
+                self.env["sc.audit.log"]._archive_review_round(record, steps._sc_review_steps())
+
     def _get_reviewer_fields(self):
         # This is the immutable assignment created with the review. Current
         # qualification is re-adjudicated before every decision, so later

@@ -414,7 +414,12 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         ]
         self.assertEqual(
             workbench_scenarios,
-            ["workspace.home", "work.my_queue"],
+            ["workspace.home", "work.my_queue", "my_approval.workspace"],
+        )
+        approval = next(s for s in self.surface["scenarios"] if s["key"] == "my_approval.workspace")
+        self.assertEqual(
+            [b["menu_key"] for b in approval["bindings"]],
+            ["smart_construction_core.menu_sc_my_approval"],
         )
 
     def test_projection_groups_complete_released_surface_with_no_unmapped(self):

@@ -773,13 +773,42 @@ class ConfigurationFactReconciliationMixin:
             ProductCapabilityContractFacts,
         )
 
+        from odoo.addons.smart_construction_scene.profiles.scene_registry_content import list_scene_entries
+        from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import scene_entry_declarations
+        from ..services.scenario_surface_projection import load_maintained_runtime_surface, runtime_menu_scope
+
+        # A designed scene can be the sole consumer of a leaf without an
+        # act_window. Prove its installed placement and generated route here.
+        declarations = {row["menu_xmlid"]: row for row in scene_entry_declarations()}
+        matrix_records = []
+        scenes = set()
+        for path, identity, model in dict.fromkeys(changed_records):
+            xmlid = identity if "." in identity else CONFIGURATION_MODULE + "." + identity
+            if model != "ir.ui.menu" or xmlid not in declarations or self.env.ref(xmlid).action:
+                matrix_records.append((path, identity, model))
+                continue
+            menu = self.env.ref(xmlid)
+            self.assertTrue(menu.active, xmlid)
+            key = declarations[xmlid]["scene_key"]
+            # Installation checks the maintained facts. The active release
+            # may predate this installation and is reconciled separately.
+            installed = load_maintained_runtime_surface(self.env)
+            location = runtime_menu_scope(self.env, surface=installed)[0][xmlid]
+            self.assertEqual(location["menu_id"], menu.id, xmlid)
+            self.assertIn(key, {row["scenario_key"] for row in location["scenario_locations"]}, xmlid)
+            entries = [row for row in list_scene_entries() if row["code"] == key]
+            self.assertEqual(entries, [{"code": key, "name": declarations[xmlid]["name"],
+                                        "target": {"route": "/s/" + key}}])
+            scenes.add(key)
+        if not matrix_records:
+            return len(scenes)
         all_rows, rows = self._configuration_consumer_rows(
             scope,
-            changed_records,
+            matrix_records,
             verified_native_views,
         )
         if not rows:
-            return 0
+            return len(scenes)
         adapter = type(
             "_ScopedConfigurationConsumerAudit",
             (ProductCapabilityContractFacts,),
@@ -793,7 +822,7 @@ class ConfigurationFactReconciliationMixin:
         probe._matrix_rows = lambda: (all_rows, rows)
         probe._audit_all_product_handling_capabilities_align_with_contract_facts()
         probe._audit_all_product_action_controls_align_with_native_contract_facts()
-        return len(rows)
+        return len(rows) + len(scenes)
 
     def _assert_initialization_functions(self, path, expected):
         relative = path.removeprefix(CONFIGURATION_PREFIX)

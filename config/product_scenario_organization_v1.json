@@ -14,10 +14,10 @@
   "validation": {
     "ok": true,
     "errors": [],
-    "released_page_count": 145,
-    "organized_page_count": 145,
-    "scenario_count": 49,
-    "unique_page_count": 145,
+    "released_page_count": 146,
+    "organized_page_count": 146,
+    "scenario_count": 50,
+    "unique_page_count": 146,
     "duplicate_page_count": 0,
     "unassigned_page_count": 0,
     "unknown_page_count": 0
@@ -3792,6 +3792,54 @@
       "surface_type": "COMPOSITE"
     },
     {
+      "key": "my_approval.workspace",
+      "name": "我的审批",
+      "owner_center": "workspace.home.workbench",
+      "objective": "在同一界面核对各类单据并办理当前审批步骤。",
+      "roles": [
+        "all_authenticated"
+      ],
+      "prerequisites": [
+        "当前企业和业务范围有效"
+      ],
+      "result_objects": [
+        "tier.review"
+      ],
+      "result": "审批人完成本步决策，原单按既有规则推进。",
+      "pages": [
+        {
+          "menu_xmlid": "smart_construction_core.menu_sc_my_approval",
+          "purpose": "查看本人审批任务与历史。",
+          "mode": "独立",
+          "source_menu_name": "我的审批",
+          "menu_name": "我的审批",
+          "center_key": "workspace.home.workbench",
+          "center_name": "工作台",
+          "native_group_name": "",
+          "alternative_group": "",
+          "page_output": "办理当前步骤，查看本人提交和实际决策的审批轮次",
+          "preceding_or_related": "本组独立维护项，无同组前置",
+          "following": "核对本轮意见和原单业务状态",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择我的审批对应的业务记录；续办时携带 业务记录 ID；结果展示：办理当前步骤，查看本人提交和实际决策的审批轮次后到工作台/我的审批回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "shared_reference": "",
+          "scenario_sequence": 43,
+          "page_sequence": 0
+        }
+      ],
+      "dependencies": [],
+      "next_steps": [
+        "核对本轮意见和原单业务状态。"
+      ],
+      "exclusions": [
+        "不授予原单编辑、删除、导出或实际付款权限。"
+      ],
+      "context": "当前公司",
+      "references": [
+        "企业审批规则、真实审批步骤和当前业务单据。"
+      ],
+      "surface_type": "SCENE"
+    },
+    {
       "key": "config.enterprise_initialization",
       "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
@@ -3827,7 +3875,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业设置对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业设置）后到产品配置/企业设置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 43,
+          "scenario_sequence": 44,
           "page_sequence": 0
         }
       ],
@@ -3875,7 +3923,7 @@
           "following": "同组后续：成本科目",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 0
         },
         {
@@ -3895,7 +3943,7 @@
           "following": "同组后续：阶段要求配置",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择成本科目对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（成本科目）后到产品配置/成本科目回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 1
         },
         {
@@ -3915,7 +3963,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：成本科目；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 2
         }
       ],
@@ -3964,7 +4012,7 @@
           "following": "同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 0
         },
         {
@@ -3984,7 +4032,7 @@
           "following": "同组后续：数据权限；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：企业业务角色；可选择或新建：可新建或选择企业角色分配对应的业务记录；续办时携带 sc.user.role.assignment ID；结果展示：产生或更新 sc.user.role.assignment 业务记录（企业角色分配）后到产品配置/企业角色分配回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 1
         },
         {
@@ -4003,7 +4051,7 @@
           "following": "同组后续：角色授权调整；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：目标用户及其当前角色、公司范围；只能选择已有 res.users，不在权限页新建用户；续办时携带 user_id；结果展示：更新目标用户的业务角色和允许公司范围后到产品配置/数据权限回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 2
         },
         {
@@ -4023,7 +4071,7 @@
           "following": "用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：数据权限；可选择或新建：可新建或选择角色授权调整对应的业务记录；续办时携带 sc.business.role.change ID；结果展示：产生或更新 sc.business.role.change 业务记录（角色授权调整）后到产品配置/角色授权调整回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 3
         },
         {
@@ -4043,7 +4091,7 @@
           "following": "以当前页面显示查询或回读结果；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：角色授权调整；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.business.role.event ID 和筛选上下文；结果展示：返回企业角色授权记录的当前查询结果后到产品配置/企业角色授权记录回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 4
         }
       ],
@@ -4097,7 +4145,7 @@
           "following": "同组后续：流程审批配置；审批策略被付款、结算、采购、合同和资源场景消费",
           "entry_context_and_return": "必须/可选事实：必须已有：目标业务模型或业务类别；审批角色；企业审批规则；可选择或新建：可新建或选择审批岗位人员对应的业务记录；续办时携带 sc.approval.scope ID；结果展示：产生或更新 sc.approval.scope 业务记录（审批岗位人员）后到产品配置/审批岗位人员回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 0
         },
         {
@@ -4116,7 +4164,7 @@
           "following": "审批策略被付款、结算、采购、合同和资源场景消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：审批岗位人员；可选择或新建：可新建或选择流程审批配置对应的业务记录；续办时携带 sc.approval.policy ID；结果展示：产生或更新 sc.approval.policy 业务记录（流程审批配置）后到产品配置/流程审批配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 1
         }
       ],
@@ -4167,7 +4215,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布产品入口；字段/表单/菜单契约；管理员权限；可选择或新建：可新建或选择业务场景对应的业务记录；续办时携带 sc.product.scenario ID；结果展示：产生或更新 sc.product.scenario 业务记录（业务场景）后到产品配置/业务场景回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 0
         },
         {
@@ -4186,7 +4234,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择表单配置对应的业务记录；续办时携带 ui.business.config.contract ID；结果展示：产生或更新 ui.business.config.contract 业务记录（表单配置）后到产品配置/表单配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 1
         },
         {
@@ -4205,7 +4253,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择字段管理对应的业务记录；续办时携带 ui.form.field.policy ID；结果展示：产生或更新 ui.form.field.policy 业务记录（字段管理）后到产品配置/字段管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 2
         },
         {
@@ -4224,7 +4272,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择菜单配置对应的业务记录；续办时携带 ui.menu.config.policy ID；结果展示：产生或更新 ui.menu.config.policy 业务记录（菜单配置）后到产品配置/菜单配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 3
         }
       ],
@@ -4275,7 +4323,7 @@
           "following": "系统参数保存后供对应的已声明业务能力消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择系统参数对应的业务记录；续办时携带 sc.product.system.settings ID；结果展示：产生或更新 sc.product.system.settings 业务记录（系统参数）后到产品配置/系统参数回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 48,
+          "scenario_sequence": 49,
           "page_sequence": 0
         },
         {
@@ -4294,7 +4342,7 @@
           "following": "配置被后续新建业务单据消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择编码规则对应的业务记录；续办时携带 ir.sequence ID；结果展示：产生或更新 ir.sequence 业务记录（编码规则）后到产品配置/编码规则回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 48,
+          "scenario_sequence": 49,
           "page_sequence": 1
         }
       ],

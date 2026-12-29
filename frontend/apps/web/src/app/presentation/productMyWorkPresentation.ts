@@ -132,3 +132,12 @@ export function partitionProductMyWorkFacts(
     supplementary: rows.filter((row) => !primaryIndexes.has(row.index)),
   };
 }
+
+export function matchesReviewDecision(
+  item: Pick<ProductMyWorkItem, 'decisions'>,
+  rule: { button?: { name?: string; type?: string }; sourceActionKey?: string },
+) {
+  return item.decisions?.find(decision => decision.method && rule.button?.type === 'object'
+    && decision.method === rule.button.name && (decision.purpose === 'approve' || decision.purpose === 'reject')
+    && (!decision.source_key || decision.source_key === rule.sourceActionKey));
+}

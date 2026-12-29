@@ -184,6 +184,11 @@ def assert_contract_duties(case):
     rejected = change[CHANGE].create(dict(amendment, subject="Reject from work item"))
     rejected.action_submit()
     _decide_from_work_item(case, reviewer, rejected, "reject_tier")
+    _decide_from_work_item(case, reviewer, pending, "reject_tier")
+    old_step = pending.review_ids.id
+    pending.action_confirm()
+    case.assertNotIn(old_step, pending.review_ids.ids)
+    _assert_resubmitted_approval(case, daily, reviewer, pending, old_step)
     _decide_from_work_item(case, reviewer, pending, "validate_tier")
     _logger.info("AUTH-NAV-01C configured approval and independent reviewer verified")
 
@@ -264,6 +269,21 @@ def _decide_from_work_item(case, actor, record, method):
     origin = target["work_item_origin"]
     case.assertEqual(origin["source"], "tier.review")
     case.assertIn(origin["id"], record.review_ids.ids)
+
+    def pending_approvals():
+        params = {"product_workspace": "approvals", "focus_step": origin["id"]}
+        workspace = CurrentWorkItemService(actor, params=params).build()
+        count = CurrentWorkItemService(actor, params={**params, "count_only": True}).build()
+        case.assertEqual(workspace["total"], count["total"])
+        todo = next(section for section in workspace["sections"] if section["key"] == "todo")
+        return [row for row in todo["items"] if row["target"]["work_item_origin"] == origin]
+
+    approval, = pending_approvals()
+    case.assertEqual(approval["target"], target)
+    case.assertEqual({row["method"] for row in approval["decisions"]}, {"validate_tier", "reject_tier"})
+    case.assertIn(origin["id"], [row["id"] for row in approval["steps"] if row["label"] == "待我审批"])
+    if record._name == DAILY:
+        case.assertIn("contract_name", {fact["key"] for fact in approval["facts"]})
     request = {
         "op": "model", "model": target["model"], "record_id": target["record_id"],
         "view_type": "form", "render_profile": "readonly", "work_item_origin": origin,
@@ -309,8 +329,36 @@ def _decide_from_work_item(case, actor, record, method):
     record.invalidate_recordset()
     approved = method == "validate_tier"
     case.assertEqual(record.validation_status, "validated" if approved else "rejected")
-    case.assertEqual(record.state, ("effective" if record._name == CHANGE else "confirmed") if approved else "rejected")
+    expected = ("effective" if approved else "rejected") if record._name == CHANGE else (
+        "confirmed" if approved else "draft"
+    )
+    case.assertEqual(record.state, expected)
     case.assertFalse(items())
+    case.assertFalse(pending_approvals())
     case.assertFalse(ExecuteButtonHandler(actor, payload=payload).handle().get("ok"))
     _logger.info("AUTH-NAV-01C R1 %s readonly todo %s -> %s, non-reviewer and replay denied",
                  record._name, method, record.state)
+
+
+def _assert_resubmitted_approval(case, applicant, reviewer, record, old_step):
+    from ..services.review_work_item_service import CurrentWorkItemService
+
+    def history(actor, section):
+        params = {"product_workspace": "approvals", "section": section}
+        workspace = CurrentWorkItemService(actor, params=params).build()
+        tab = next(row for row in workspace["sections"] if row["key"] == section)
+        return [row for row in tab["items"] if row["target"]["model"] == record._name
+                and row["target"]["record_id"] == record.id]
+
+    initiated = history(applicant, "initiated")
+    case.assertEqual(len(initiated), 2)
+    case.assertEqual({row["steps"][0]["id"] for row in initiated}, {old_step, record.review_ids.id})
+    previous, = history(reviewer, "completed")
+    case.assertIn(previous["key"], {row["key"] for row in initiated})
+    case.assertEqual(previous["source_authority"], "sc.audit.log")
+    case.assertEqual(previous["state"]["key"], "rejected")
+    step, = previous["steps"]
+    case.assertEqual((step["id"], step["done_by"], step["requested_by"]), (old_step, reviewer.uid, applicant.uid))
+    for row in [*initiated, previous]:
+        case.assertFalse(row["decisions"] or row["actions"] or row["target"].get("work_item_origin"))
+    _logger.info("APPROVAL-WORKSPACE-01 rejected general contract archived and resubmitted, two distinct rounds verified")

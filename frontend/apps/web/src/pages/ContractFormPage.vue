@@ -64,6 +64,10 @@
       @run-primary="runPrimaryFormAction" @run-action="runAction" @canonical-action="runCanonicalFormAction($event.actionRef)" @canonical-save="saveRecord()" @discard="discardChanges" @copy="copyContractJson" @export="exportContractJson" @reload="reload"
     >
       <template #notice>
+        <ScButton v-if="approvalEntry && workItemActionOrigin(route.query)" variant="ghost"
+          @click="router.push({ path: approvalEntry.route, query: { work_item_id: route.query.work_item_id } })">
+          {{ approvalEntry.title }}
+        </ScButton>
         <ScInlineState v-if="renderProfile === 'readonly' && !isConfigurationPreview && recordActionDenialMessages.length" data-record-action-denials>
           <span v-for="message in recordActionDenialMessages" :key="message">{{ message }}</span>
         </ScInlineState>
@@ -334,7 +338,8 @@ import DocumentLayoutDialog from './contractForm/DocumentLayoutDialog.vue';
 import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
+import type { ApprovalEntry } from '../api/myWork';
+import { computed, defineAsyncComponent, inject, type Ref as ApprovalRef, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
@@ -817,6 +822,7 @@ onScopeDispose(() => {
 onMounted(() => markCreateTiming('form_mounted'));
 
 const route = useRoute();
+const approvalEntry = inject<ApprovalRef<ApprovalEntry | undefined>>('approvalEntry');
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();

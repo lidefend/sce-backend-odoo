@@ -277,6 +277,11 @@
               </ScButton>
             </section>
           </div>
+          <ScButton
+            v-if="approvalEntry" variant="ghost" size="small" :title="approvalEntry.title"
+            :aria-label="approvalEntry.title" @click="router.push(approvalEntry.route)">
+            {{ approvalEntry.title }} <strong>{{ approvalEntry.count }}</strong>
+          </ScButton>
           <GlobalMessagePanel />
           <ScButton
             v-if="showMobileWorkShortcut"
@@ -432,6 +437,7 @@ import { parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
 import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
+import { fetchApprovals, type ApprovalEntry } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeRequiresScopeExit } from '../app/routeContextNavigation';
 import {
@@ -509,6 +515,32 @@ function resolveSceneKeyFromNode(node: NavNode): string | undefined {
 const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
+const approvalEntry = ref<ApprovalEntry>();
+const approvalRoute = computed(() => {
+  const target = router.resolve({ name: 'scene-my-approval' });
+  const entries = session.scenarioSurface?.centers.flatMap(center =>
+    [...center.entries, ...center.scenarios.flatMap(scenario => scenario.entries)]) || [];
+  return entries.some(entry => entry.scene_key === target.meta.sceneKey || entry.route === target.path) ? target.path : '';
+});
+let approvalRequest = 0;
+async function refreshApprovalCount() {
+  const request = ++approvalRequest;
+  const epoch = currentContextEpoch();
+  approvalEntry.value = undefined;
+  if (!session.isReady || !session.token || !approvalRoute.value) return;
+  try {
+    const result = await fetchApprovals({ count_only: true });
+    if (request !== approvalRequest || !isCurrentContextEpoch(epoch)) return;
+    approvalEntry.value = { title: result.presentation.title, route: approvalRoute.value, count: result.total };
+  } catch {
+    // No guessed count or entry when the workspace declaration is unavailable.
+  }
+}
+watch([approvalRoute, () => session.isReady, () => session.token, () => session.roleSurface?.role_code,
+  () => session.recordContext?.company_id, () => session.recordContext?.selected?.id, () => route.path],
+  refreshApprovalCount, { immediate: true });
+provide('refreshApprovalCount', refreshApprovalCount);
+provide('approvalEntry', approvalEntry);
 const query = ref('');
 const sidebarCompact = ref(false);
 const mobileViewport = ref(false);

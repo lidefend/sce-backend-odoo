@@ -1,11 +1,11 @@
-# 145 个办理面业务组织整合
+# 146 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`145`
-- 已组织办理面：`145`
-- 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`145/145`
+- 已发布办理面：`146`
+- 已组织办理面：`146`
+- 业务办理分组（已定稿场景）：`50`
+- 去重覆盖：`146/146`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -62,6 +62,7 @@
 | 行政中心 | 薪酬社保办理<br>`admin.payroll` | 办理社保、工资核算和项目薪资发放。 | business_config_admin, finance, pm | 人员与岗位档案；薪酬规则和期间；项目薪资归属 | sc.hr.payroll.document, sc.hr.salary.payment | 薪资发放进入资金台账、成本归集和会计记账 |
 | 行政中心 | 证照与制度文件<br>`admin.documents` | 维护企业证照和制度文件的有效性与留存。 | business_config_admin | 企业主体；文件原件或扫描件；有效期限和责任人 | sc.document.admin.document | 形成证照和制度文件记录。 |
 | 行政中心 | 行政资产管理<br>`admin.assets` | 登记企业内部办公资产及使用状态。 | business_config_admin | 企业/部门范围；资产基础资料；使用责任人 | sc.office.asset | 形成办公资产和责任人记录。 |
+| 工作台 | 我的审批<br>`my_approval.workspace` | 在同一界面核对各类单据并办理当前审批步骤。 | all_authenticated | 当前企业和业务范围有效 | tier.review | 核对本轮意见和原单业务状态 |
 | 产品配置 | 企业设置<br>`config.enterprise_initialization` | 维护企业信息和系统用户 | business_config_admin | 当前企业；配置管理员权限 | res.company, res.users, sc.user.role.assignment | 企业信息已保存；系统用户账号和企业角色授权已按结果回读。 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | 业务基础配置 | business_config_admin | 当前企业；配置管理员权限 | sc.dictionary, project.cost.code, sc.project.stage.requirement.item | 配置已保存并可回读。 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | 为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。 | business_config_admin | 企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司 | res.users, res.groups, res.company | 用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 |
@@ -79,6 +80,7 @@
 | 工作台 | 处理我的工作与消息<br>`work.my_queue` | `smart_construction_core.menu_sc_product_message_notification_v1`<br>消息通知 | 独立：查看业务消息并返回对应办理；本页产出：返回当前用户消息并保留已读状态 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回工作台 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择消息通知对应的业务记录；续办时携带 mail.notification ID；结果展示：返回当前用户消息并保留已读状态后到工作台/消息通知回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 工作台 | 项目经营态势查看<br>`reporting.project_portfolio` | `smart_construction_core.menu_sc_operating_metrics_project`<br>数据总览 | 查看：按项目和币种查看累计收款、入账收支、发票与支出结算；本页产出：返回项目经营指标和异常结果；工作台展示经营指标；报表场景负责口径解释 | 启动依据：已授权项目范围；项目及经营指标事实 | 以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台 | 必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.operating.metrics.project ID 和筛选上下文；结果展示：返回项目经营指标和异常结果后到工作台/数据总览回读；执行返回：有来源则回原来源，无来源则回该列表；工作台展示经营指标；报表场景负责口径解释。 |
 | 工作台 | 项目经营态势查看<br>`reporting.project_portfolio` | `smart_construction_core.menu_sc_project_kanban`<br>项目驾驶仓 | 查看：按项目阶段浏览项目并进入项目办理；本页产出：返回按阶段组织的项目卡片；工作台提供项目卡片；项目台账和报表继续办理或分析 | 启动依据：已授权项目范围；项目及经营指标事实 | 以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台 | 必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.project ID 和筛选上下文；结果展示：返回按阶段组织的项目卡片后到工作台/项目驾驶仓回读；执行返回：有来源则回原来源，无来源则回该列表；工作台提供项目卡片；项目台账和报表继续办理或分析。 |
+| 工作台 | 我的审批<br>`my_approval.workspace` | `smart_construction_core.menu_sc_my_approval`<br>我的审批 | 独立：查看本人审批任务与历史；本页产出：办理当前步骤，查看本人提交和实际决策的审批轮次 | 本组独立维护项，无同组前置 | 核对本轮意见和原单业务状态 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择我的审批对应的业务记录；续办时携带 业务记录 ID；结果展示：办理当前步骤，查看本人提交和实际决策的审批轮次后到工作台/我的审批回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 项目中心 | 项目立项与启用<br>`project.initiation` | `smart_construction_core.menu_sc_customer_partner`<br>客户档案 | 辅助办理：维护客户档案，作为项目立项和后续合同的建设单位依据；本页产出：产生或更新 res.partner 业务记录（客户档案）；项目立项主归属；投标场景引用同一客户身份 | 辅助办理：可在主流程前或办理中按需维护，不作为固定前置 | 维护结果供同组办理面引用；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting | 必须/可选事实：必须已有：当前公司及客户维护权限；可新建或更新客户；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（客户档案）后到项目中心/客商管理回读；执行返回：有来源则回原来源，无来源则回该列表；项目立项主归属；投标场景引用同一客户身份。 |
 | 项目中心 | 项目立项与启用<br>`project.initiation` | `smart_construction_core.menu_sc_project_initiation`<br>新项目立项 | 并列选择：填写项目基本信息并发起正式项目立项；本页产出：产生或更新 project.project 业务记录（新项目立项） | 并列选择：新项目立项 / 快速创建项目；按适用业务类型选择一项；依据查阅：客户档案 | 同组后续：项目启停管理；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting | 必须/可选事实：必须已有：有效企业上下文；客户档案可用；项目必填字段和公司范围已满足；可选择或新建：可新建或选择新项目立项对应的业务记录；续办时携带 project.project ID；结果展示：产生或更新 project.project 业务记录（新项目立项）后到项目中心/项目创建回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 项目中心 | 项目立项与启用<br>`project.initiation` | `smart_construction_core.menu_sc_project_quick_create`<br>快速创建项目 | 并列选择：快速创建资料完整的项目主档；与正式立项并列；本页产出：产生或更新 project.project 业务记录（快速创建项目） | 并列选择：新项目立项 / 快速创建项目；按适用业务类型选择一项；依据查阅：客户档案 | 同组后续：项目启停管理；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting | 必须/可选事实：必须已有：有效企业上下文；客户档案可用；项目必填字段和公司范围已满足；可选择或新建：可新建或选择快速创建项目对应的业务记录；续办时携带 project.project ID；结果展示：产生或更新 project.project 业务记录（快速创建项目）后到项目中心/项目创建回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -229,6 +231,8 @@
   - 我的工作（`smart_construction_core.menu_sc_my_work`，独立；主归属；本页产出：返回当前用户的跨业务工作和最近事项）；后续：待办和消息按目标办理打开对应业务场景，完成后返回工作台
   - 待办事项（`smart_construction_core.menu_sc_workbench_my_todo_fact`，独立；主归属；本页产出：产生或更新工作台待办处理状态）；后续：待办和消息按目标办理打开对应业务场景，完成后返回工作台
   - 消息通知（`smart_construction_core.menu_sc_product_message_notification_v1`，独立；主归属；本页产出：返回当前用户消息并保留已读状态）；后续：待办和消息按目标办理打开对应业务场景，完成后返回工作台
+- **我的审批** (`my_approval.workspace`)：在同一界面核对各类单据并办理当前审批步骤。
+  - 我的审批（`smart_construction_core.menu_sc_my_approval`，独立；主归属；本页产出：办理当前步骤，查看本人提交和实际决策的审批轮次）；后续：核对本轮意见和原单业务状态
 
 ### 项目中心
 
@@ -505,6 +509,6 @@
 - 正式配置声明的已发布办理面必须全部出现在总表中且身份唯一。
 - 每个中心和工作台必须保持既定产品身份；场景只能组织中心内或跨中心的办理关系。
 - 工作台快捷办理和待办必须能回到来源业务对象与返回位置。
-- 组织设计已定稿：49 个业务分组作为产品场景种子输入，五项缺口继续保留其处理状态。
+- 组织设计已定稿：50 个业务分组作为产品场景种子输入，五项缺口继续保留其处理状态。
 - 候选种子与发布组合生成：必须忠实保留缺口状态和待实现连接，不能把目标设计转换为已可用能力。
 - 可运行发布：只有受影响路径的实际缺口关闭并完成对应运行验证后，才计入可运行结果。

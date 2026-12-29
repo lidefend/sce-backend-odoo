@@ -29,6 +29,7 @@ SEED_VALIDATE = "validate_handling_admission"
 DIRECT_PLATFORM_PAGES = (
     ("smart_construction_core.menu_sc_workspace_home", "workbench_direct"),
     ("smart_construction_core.menu_sc_my_work", "workbench_direct"),
+    ("smart_construction_core.menu_sc_my_approval", "workbench_direct"),
     ("smart_construction_core.menu_sc_operating_metrics_project", "workbench_direct"),
     ("smart_construction_core.menu_sc_project_kanban", "workbench_direct"),
     ("smart_construction_core.menu_sc_workbench_my_todo_fact", "workbench_direct"),
@@ -938,6 +939,21 @@ SCENARIOS = [
         ],
         context="当前公司；从行政中心进入，完成后回资产列表",
     ),
+    scenario(
+        "my_approval.workspace",
+        "我的审批",
+        "workspace.home.workbench",
+        "在同一界面核对各类单据并办理当前审批步骤。",
+        ["all_authenticated"],
+        ["当前企业和业务范围有效"],
+        ["tier.review"],
+        "审批人完成本步决策，原单按既有规则推进。",
+        [page("smart_construction_core.menu_sc_my_approval", "查看本人审批任务与历史。", "独立")],
+        next_steps=["核对本轮意见和原单业务状态。"],
+        exclusions=["不授予原单编辑、删除、导出或实际付款权限。"],
+        references=["企业审批规则、真实审批步骤和当前业务单据。"],
+        surface_type="SCENE",
+    ),
 
 ]
 
@@ -1025,6 +1041,7 @@ PAGE_DISPLAY_OVERRIDES = {
 MODE_OVERRIDES = {
     "smart_construction_core.menu_sc_workspace_home": "查看",
     "smart_construction_core.menu_sc_my_work": "查看",
+    "smart_construction_core.menu_sc_my_approval": "查看",
     "smart_construction_core.menu_sc_workbench_my_todo_fact": "办理",
     "smart_construction_core.menu_sc_product_message_notification_v1": "查看",
     "smart_construction_core.menu_sc_customer_partner": "辅助办理",
@@ -1124,6 +1141,7 @@ ALTERNATIVE_GROUPS = {
 INDEPENDENT_PAGES = {
     "smart_construction_core.menu_sc_workspace_home",
     "smart_construction_core.menu_sc_my_work",
+    "smart_construction_core.menu_sc_my_approval",
     "smart_construction_core.menu_sc_workbench_my_todo_fact",
     "smart_construction_core.menu_sc_product_message_notification_v1",
     "smart_construction_core.menu_sc_certificate_registration",
@@ -1142,6 +1160,7 @@ INDEPENDENT_PAGES = {
 PAGE_OUTPUT_OVERRIDES = {
     "smart_construction_core.menu_sc_workspace_home": "显示当前角色可用的工作台入口和提示",
     "smart_construction_core.menu_sc_my_work": "返回当前用户的跨业务工作和最近事项",
+    "smart_construction_core.menu_sc_my_approval": "办理当前步骤，查看本人提交和实际决策的审批轮次",
     "smart_construction_core.menu_sc_workbench_my_todo_fact": "产生或更新工作台待办处理状态",
     "smart_construction_core.menu_sc_product_message_notification_v1": "返回当前用户消息并保留已读状态",
     "smart_construction_core.menu_sc_operating_metrics_project": "返回项目经营指标和异常结果",

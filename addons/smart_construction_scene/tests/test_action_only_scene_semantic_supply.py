@@ -73,7 +73,10 @@ class TestSceneBusinessFactBoundary(unittest.TestCase):
         rows = product_scene_entry_projection.scene_entry_declarations()
         self.assertEqual(
             [(row["scene_key"], row["menu_xmlid"]) for row in rows],
-            [("workspace.home", "smart_construction_core.menu_sc_workspace_home")],
+            [
+                ("my_approval.workspace", "smart_construction_core.menu_sc_my_approval"),
+                ("workspace.home", "smart_construction_core.menu_sc_workspace_home"),
+            ],
         )
         self.assertFalse(
             (SCENE_DIR.parents[1] / "config" / "product_scene_entry_bindings_v1.json").exists()
@@ -89,6 +92,11 @@ class TestSceneBusinessFactBoundary(unittest.TestCase):
                 "name": "角色首页",
                 "target": {"route": "/s/workspace.home"},
             },
+        )
+        self.assertEqual(
+            by_code["my_approval.workspace"],
+            {"code": "my_approval.workspace", "name": "我的审批",
+             "target": {"route": "/s/my_approval.workspace"}},
         )
         composition_codes = {
             row["code"]

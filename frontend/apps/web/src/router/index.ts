@@ -244,6 +244,7 @@ const router = createRouter({
     { path: '/s/workspace.home', name: 'scene-home', component: () => import('../views/HomeView.vue'), meta: { layout: 'shell', sceneKey: 'workspace.home', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/my-work', redirect: '/s/my_work.workspace' },
     { path: '/my-capabilities', name: 'my-capabilities', component: () => import('../views/MyCapabilitiesView.vue'), meta: { layout: 'shell', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
+    { path: '/s/my_approval.workspace', alias: '/p/my_approval.workspace', name: 'scene-my-approval', component: () => import('../views/ApprovalView.vue'), meta: { layout: 'shell', sceneKey: 'my_approval.workspace', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/s/my_work.workspace', name: 'scene-my-work', component: () => import('../views/MyWorkView.vue'), meta: { layout: 'shell', sceneKey: 'my_work.workspace', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/p/:sceneKey', name: 'page', component: () => import('../pages/ContractPageRoute.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
     { path: '/m/:menuId', name: 'menu', component: () => import('../views/MenuView.vue'), meta: { layout: 'shell' } },

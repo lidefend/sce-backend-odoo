@@ -1,3 +1,4 @@
+import { matchesReviewDecision } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
 
 import {
@@ -294,4 +295,11 @@ assert.deepEqual(
   'a completed or no-longer-authorized task must remove both decision controls',
 );
 
-console.log('[approval_contract_closure_test] PASS cases=12');
+const review = { decisions: [{ method: 'current_decision', purpose: 'approve' as const, source_key: 'work_step' }] };
+const delivered = { button: { name: 'current_decision', type: 'object' }, sourceActionKey: 'work_step' };
+assert.equal(matchesReviewDecision(review, delivered)?.purpose, 'approve');
+assert.equal(matchesReviewDecision({}, delivered), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, sourceActionKey: 'ordinary' }), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'object', name: 'validate_tier' } }), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'action', name: 'current_decision' } }), undefined);
+console.log('[approval_contract_closure_test] PASS cases=17');

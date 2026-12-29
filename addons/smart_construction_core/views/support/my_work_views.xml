@@ -19,4 +19,72 @@
             action="smart_construction_core.action_sc_my_work"
             sequence="1"
             groups="base.group_user"/>
+
+  <menuitem id="menu_sc_my_approval" name="我的审批"
+            parent="smart_construction_core.menu_sc_workspace_center" sequence="25"
+            groups="base.group_user"/>
+
+  <record id="view_review_summary_payment_request" model="ir.ui.view">
+    <field name="name">payment.request.review.summary</field>
+    <field name="model">payment.request</field>
+    <field name="priority">9999</field>
+    <field name="arch" type="xml">
+      <tree string="审批摘要" create="0" edit="0" delete="0">
+        <field name="project_id"/>
+        <field name="partner_id"/>
+        <field name="amount"/>
+        <field name="contract_id"/>
+        <field name="settlement_id"/>
+      </tree>
+    </field>
+  </record>
+
+  <record id="view_review_summary_sc_general_contract" model="ir.ui.view">
+    <field name="name">sc.general.contract.review.summary</field>
+    <field name="model">sc.general.contract</field>
+    <field name="priority">9999</field>
+    <field name="arch" type="xml">
+      <tree string="审批摘要" create="0" edit="0" delete="0">
+        <field name="contract_name"/>
+        <field name="contract_no"/>
+        <field name="partner_id"/>
+        <field name="partner_name_text"/>
+        <field name="project_id"/>
+        <field name="amount_total"/>
+        <field name="payment_terms"/>
+      </tree>
+    </field>
+  </record>
+
+  <record id="view_review_summary_sc_site_variation" model="ir.ui.view">
+    <field name="name">sc.site.variation.review.summary</field>
+    <field name="model">sc.site.variation</field>
+    <field name="priority">9999</field>
+    <field name="arch" type="xml">
+      <tree string="审批摘要" create="0" edit="0" delete="0">
+        <field name="variation_scope"/>
+        <field name="subject"/>
+        <field name="project_id"/>
+        <field name="contract_id"/>
+        <field name="partner_id"/>
+        <field name="cause"/>
+        <field name="quantity_impact"/>
+        <field name="estimated_amount_delta"/>
+      </tree>
+    </field>
+  </record>
+
+  <record id="view_review_summary_sc_business_role_change" model="ir.ui.view">
+    <field name="name">sc.business.role.change.review.summary</field>
+    <field name="model">sc.business.role.change</field>
+    <field name="priority">9999</field>
+    <field name="arch" type="xml">
+      <tree string="审批摘要" create="0" edit="0" delete="0">
+        <field name="role_id"/>
+        <field name="company_id"/>
+        <field name="impact_text"/>
+        <field name="result_text"/>
+      </tree>
+    </field>
+  </record>
 </odoo>
