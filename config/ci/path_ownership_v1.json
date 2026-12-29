@@ -872,7 +872,9 @@
       "id": "frontend_acceptance_policy_config",
       "patterns": [
         "config/frontend/acceptance_environments_v1.json",
-        "config/frontend/acceptance_tool_matrix_v1.json"
+        "config/frontend/acceptance_evidence_contract_v1.schema.json",
+        "config/frontend/acceptance_tool_matrix_v1.json",
+        "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json"
       ],
       "risk": "standard",
       "frontend": true,
@@ -881,7 +883,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.frontend.acceptance.environment.guard"
+        "verify.frontend.acceptance.environment.guard",
+        "verify.g1.acceptance.baseline"
       ],
       "local_targeted": true
     },

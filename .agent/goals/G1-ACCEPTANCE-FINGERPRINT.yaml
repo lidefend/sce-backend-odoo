@@ -1,0 +1,24 @@
+schema_version: 1
+goal:
+  id: G1-ACCEPTANCE-FINGERPRINT
+  title: Refresh G1 acceptance fingerprints and check changed inputs in ordinary CI
+  status: active
+  formal_product_layer: P4
+  layer_target: Acceptance evidence and exact path ownership
+  module: ci
+  standard_vs_user_specific: platform_delivery
+  objective: Keep the G1 evidence reproducible when its authoritative policy files change.
+  why_here: The existing G1 generator owns evidence and the existing path ownership registry owns CI selection.
+  why_not_elsewhere:
+    - Keep runtime policy and product behavior unchanged.
+    - Preserve the original traceable G1 baseline anchor.
+  blast_radius:
+    behavior:
+      - Regenerate existing evidence from policy assets and select the real fingerprint guard on changes to tracked inputs.
+    exclusions:
+      - Product source, browser runs, database installations, deployment and merging pull requests
+  acceptance:
+    - The mainline drift reproduces without database or browser setup.
+    - The generated G1 evidence passes against the same policy inputs.
+    - Exact asset paths select the real guard and unrelated paths keep existing selection.
+  rollback: Revert the ownership entry, regression and generated evidence together.
