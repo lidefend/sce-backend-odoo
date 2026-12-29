@@ -38,16 +38,16 @@ Generated from repository source files. This report is informational during the 
 | 3424 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
-| 3124 | Python source | `addons/smart_core/handlers/api_data.py` |
+| 3139 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3109 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2762 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2640 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2624 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2536 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2387 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
@@ -95,9 +95,9 @@ Generated from repository source files. This report is informational during the 
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1745 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
+| 1687 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
-| 1680 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
@@ -353,16 +353,16 @@ Generated from repository source files. This report is informational during the 
 | 3424 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
-| 3124 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
+| 3139 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3109 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2762 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2640 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2624 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2536 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2387 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
