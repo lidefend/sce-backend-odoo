@@ -29,7 +29,7 @@ export type ListColumnSelectionTrace = {
 };
 
 export function resolveDesktopListCandidates(options: {
-  fields: Array<{ field: string; width: number }>;
+  fields: Array<{ field: string; width: number; nativeFixed?: boolean }>;
   availableWidth: number;
   capacity?: number;
 }) {
@@ -38,9 +38,14 @@ export function resolveDesktopListCandidates(options: {
   // Native desktop lists may overflow horizontally, but they still respect
   // the explicit product column budget to avoid uncontrolled field sprawl.
   if (fields.length <= capacity) return fields.map((item) => item.field);
-  const selected: string[] = [];
-  let usedWidth = 0;
+  // When only optional fields take us over budget, keep native core columns
+  // together. A wider table already supports horizontal scrolling.
+  const core = fields.filter(item => item.nativeFixed);
+  const retained = core.length <= capacity ? core : [];
+  const selected = retained.map(item => item.field);
+  let usedWidth = retained.reduce((sum, item) => sum + item.width, 0);
   for (const item of fields) {
+    if (selected.includes(item.field)) continue;
     if (selected.length >= capacity) break;
     if (selected.length >= 3 && usedWidth + item.width > options.availableWidth) continue;
     selected.push(item.field);
@@ -64,7 +69,9 @@ export function resolveResponsiveListColumns(options: {
   const critical = new Set((options.criticalColumns || []).filter((field) => enabled.has(field)));
   const explicitVisible = new Set(ordered.filter((field) => visibility[field] === true));
   const candidates = new Set((options.responsiveCandidates || ordered).filter((field) => enabled.has(field)));
+  // A user restoring a collapsed column should not lose another visible field.
   const required = explicitVisible;
+  const extra = [...required].filter((field) => !candidates.has(field)).length;
   const capacity = Math.max(1, Number(options.capacity || ordered.length || 1));
   const selected = new Set<string>();
 
@@ -72,11 +79,11 @@ export function resolveResponsiveListColumns(options: {
     if (required.has(field)) selected.add(field);
   }
   for (const field of ordered) {
-    if (selected.size >= capacity) break;
+    if (selected.size >= capacity + extra) break;
     if (critical.has(field) && candidates.has(field)) selected.add(field);
   }
   for (const field of ordered) {
-    if (selected.size >= capacity && !required.has(field)) continue;
+    if (selected.size >= capacity + extra && !required.has(field)) continue;
     if (candidates.has(field)) selected.add(field);
   }
 

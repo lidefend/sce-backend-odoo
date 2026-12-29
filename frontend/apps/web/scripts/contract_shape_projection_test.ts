@@ -362,6 +362,23 @@ const fixture = {
   primaryDataSource: { columnsSchema: [{name:'optional',optional:'hide'},{name:'invisible',invisible:true},{name:'column_invisible',column_invisible:true}] },
 } as unknown as ContractV2NormalizedStore;
 const options = runtime.resolveListColumnOptions(fixture,{columns:names});
+const nativeColumns = [
+  {fieldCode:'normal',optional:''}, {fieldCode:'optional',optional:'show'},
+];
+const projectionFixture = {
+  ...fixture,
+  snapshot:{...fixture.snapshot,layoutContract:{listProfile:{columnOccurrences:nativeColumns}}},
+} as unknown as ContractV2NormalizedStore;
+const originalConfig = widgets[0].componentConfig;
+widgets[0].componentConfig = {optional:'show'};
+const projected = runtime.resolveListColumnOptions(projectionFixture,{columns:names});
+assert.equal(projected[0].optional, 'show');
+assert.equal(projected[0].nativeFixed, true);
+assert.equal(projected[1].nativeFixed, false);
+assert.equal(projected[1].defaultVisible, false, 'native layout must not revive a hidden column');
+nativeColumns.push({fieldCode:'normal',optional:'show'});
+assert.equal(runtime.resolveListColumnOptions(projectionFixture,{columns:names})[0].nativeFixed, false);
+widgets[0].componentConfig = originalConfig;
 assert.deepEqual(options.map(column=>column.name),['normal','optional']);
 const policy = {allow_visibility:true,allow_order:true,allow_width:true,locked_columns:[],must_request_columns:['normal']};
 const effective = projectStoredListPreference({visible_columns:names},policy,options.map(column=>column.name));

@@ -9,7 +9,7 @@ import {
 } from '../src/pages/contractForm/valueUtils';
 import { fieldType } from '../src/pages/contractForm/fieldUtils';
 import { collectRequiredFieldValidation, shouldWriteFieldValue } from '../src/pages/contractForm/saveRecordHelpers';
-import { collectSceneValidationPrecheckErrors, type SceneValidationPrecheckInput } from '../src/pages/contractForm/sceneValidation';
+import { sceneValidationValue, buildSceneValidationPanel, collectSceneValidationPrecheckErrors, type SceneValidationPrecheckInput } from '../src/pages/contractForm/sceneValidation';
 import { dispatchTemplateFieldChange } from '../src/components/template/fieldChange.dispatcher';
 import { buildLegacyLayoutNodes } from '../src/pages/contractForm/nativeLayoutUtils';
 import type { LayoutNode } from '../src/pages/contractForm/types';
@@ -262,4 +262,27 @@ check(precheckCall.includes('isMissingValue: isMissingRequiredValue'), true, 'th
 check(precheckCall.includes('fieldType:'), true, 'the scene precheck call supplies a field type resolver');
 check(precheckCall.includes('formFields.value['), true, 'the field type resolver reads the contract form fields');
 
+const requiredSummary = buildSceneValidationPanel({
+  enabled: true, errorCode: 'REQUIRED', suggestedAction: '',
+  validationErrors: ['REQUIRED: 明细 为必填项', 'REQUIRED: 客户 为必填项'],
+});
+check(requiredSummary?.message, '明细 为必填项；客户 为必填项', 'scene errors retain each field label');
+const pageSource = fs.readFileSync(locateSource('frontend/apps/web/src/pages/ContractFormPage.vue'), 'utf8');
+check(/<ProductFormErrorSummary[^>]+sceneValidationPanel\.message/.test(pageSource), true,
+  'field validation reaches the form summary');
+check(/<StatusPanel\s+v-if="sceneValidationPanel\?\.suggestedAction"/.test(pageSource), true,
+  'a whole-page recovery panel requires an actual recovery action');
+
+const nativeData = { relation: [6, '原生默认值'] };
+for (const [draft, missing] of [
+  [{}, 0], [{ relation: 9 }, 0], [{ relation: false }, 1], [{ relation: null }, 1],
+  [{ relation: '' }, 1], [{ relation: undefined }, 1], [{ relation: [] }, 1],
+] as const) {
+  const value = sceneValidationValue(draft, nativeData, 'relation');
+  check(scenePrecheck(['relation'], { relation: value }).length, missing,
+    'precheck uses a native value only for an absent draft key');
+}
+check(sceneValidationValue({}, {}, 'relation'), undefined, 'absent from both sources stays missing');
+check(sceneValidationValue({ relation: 9 }, nativeData, 'relation'), 9, 'edited identity wins');
+check(precheckCall.includes('sceneValidationValue(formData, mainData, field)'), true, 'production validation reads both sources');
 console.log(`[j13_required_value_semantics] shared required semantics, scene-precheck type wiring, three-state numeric serialization incl. non-required clear, payload ownership and field-table completeness: ${cases} cases passed`);

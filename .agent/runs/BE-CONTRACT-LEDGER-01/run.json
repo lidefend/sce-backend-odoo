@@ -33,7 +33,7 @@
   "status": "verification_pending",
   "goal": ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
   "record": ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
-  "baseline_sha": "6307fa6dd55404eab3f0d851b44e2233b0786eeb",
+  "baseline_sha": "2da9bc0fa8435f37577e8b2e3a66af19ce098b94",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
@@ -92,7 +92,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "在受管隔离库验证安装、真实单据、正式列表及四组授权，推送一个 Draft 候选。",
+  "next_exact_step": "完成同步后候选四项必需 CI 和唯一产品事实 ORM，回读主线后受保护合并。FE-03B 由前端执行器配对。",
   "native_reuse": {
     "decision": "复用现有合同执行态势 SQL 视图及合同原生履约字段",
     "upstream": "Odoo 原生只读 SQL 视图、原生财务业务状态及现有项目执行态势投影",
@@ -100,5 +100,12 @@
     "extension": "台账通过既有合同身份连接执行态势，正式办理入口使用已有权威执行字段，并标示历史汇总待对账",
     "verification": "在隔离库真实提交结算、变更、开票、收付款，并核对列表、详情、分组合计和沿用授权边界",
     "candidate_digest": ""
+  },
+  "execution_evidence": {
+    "reviewed_head": "f2a240f96f311cdefbec4595c199c070ef2df6a1",
+    "targeted_head": "a650bf0b1c63bbef37e3436af8178cd00a24dfa4",
+    "targeted_result": "8/8。只复用后端隔离业务、权限及原生契约范围，主线前端差异由新候选远端门禁复验。",
+    "targeted_log_sha256": "bbd6b9c231ea05ad693fd4b96f1cdee77cfabfec77d65cbba687e1bd6426ac7d",
+    "sync_verification": "主线只有前端交付及任务登记和派生报告变化。同步前后后端、配置和专项测试差异逐字节一致。"
   }
 }

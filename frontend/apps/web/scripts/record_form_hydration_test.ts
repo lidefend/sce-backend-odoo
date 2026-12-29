@@ -75,10 +75,22 @@ assert.equal(resolveContractV2EffectiveFormCapabilities({
     descriptor: { type: 'many2many', relation: 'ir.attachment' } as never, target });
   applyIncomingFormFieldValue({ fieldName: 'biz_files', incoming: [33], displayValues,
     descriptor: { type: 'many2many', relation: 'ir.attachment' } as never, target });
-  applyIncomingFormFieldValue({ fieldName: 'biz_files', incoming: [33], displayValues,
-    descriptor: { type: 'many2many', relation: 'x.document' } as never, target });
-  assert.deepEqual(formData, { tech_files: [22, 7], biz_files: [33] });
-  assert.deepEqual(labels, [['tech_files', 22, 'Technical'], ['biz_files', 33, 'Commercial']]);
+  const incoming = Object.freeze([33, 22, 8]);
+  const descriptor = { type: 'many2many', relation: 'x.document' } as never;
+  applyIncomingFormFieldValue({ fieldName: 'documents', incoming, descriptor, target,
+    displayValues: { ...displayValues, documents: [
+      { id: 22, label: ' First ' }, { id: 33, label: 'Second' }, { id: 33, label: 'Duplicate' },
+      { id: 8, label: ' ' }, { id: 77, label: 'Not a member' }, { id: '8', label: 'Invalid' },
+    ] } });
+  assert.equal(formData.documents, incoming);
+  const commands = [[6, 0, [33]]];
+  applyIncomingFormFieldValue({ fieldName: 'biz_files', incoming: commands, descriptor, target, displayValues });
+  assert.equal(formData.biz_files, commands);
+  applyIncomingFormFieldValue({ fieldName: 'unlabelled', incoming: [33], descriptor, target, displayValues });
+  assert.deepEqual(formData.unlabelled, [33]);
+  assert.deepEqual(formData.tech_files, [22, 7]);
+  assert.deepEqual(labels, [['tech_files', 22, 'Technical'], ['biz_files', 33, 'Commercial'],
+    ['documents', 33, 'Second'], ['documents', 22, 'First']]);
 }
 
 {
