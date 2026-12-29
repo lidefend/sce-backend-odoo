@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c868dfb3b4cb4d6180ecee9c74ca831b57bf9d52",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+    ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
+    "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+    "addons/smart_construction_core/models/core/income_contract_ledger.py",
+    "addons/smart_construction_core/models/support/contract_business.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 17 安装态与定向发布校验"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core",
+      "reason": "在受管隔离库验证收支台账的来源权限和同一角色授权范围。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+        "addons/smart_construction_core/models/core/income_contract_ledger.py",
+        "addons/smart_construction_core/models/support/contract_business.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "对照来源与台账，验证跨经营方式和同角色复合金额授权。",
+  "id": "CONTRACT-LEDGER-AMOUNT-SCOPE-01",
+  "branch": "feature/contract-ledger-source-amount-scope",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+  "record": ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+  "execution_evidence": {
+    "before": "台账直接汇总合同和收支字段，未按同一角色的来源记录及金额权限投影。",
+    "change": "台账记录范围衔接来源记录，复用现有角色金额读值策略。"
+  },
+  "native_reuse": {
+    "decision": "复用原生合同来源、记录规则及现有金额范围 mixin。",
+    "upstream": "Odoo 原生计算金额字段、字段组、视图标签、列表汇总及行业已有角色字段范围。",
+    "gap": "台账没有承接来源记录和金额权限的联合约束。",
+    "extension": "收支台账消费原有角色金额策略，同一角色提供来源读取权限、数据范围和所需金额组。",
+    "verification": "对照项目合同、日常合同、收支台账及跨经营方式的普通用户。"
+  }
+}

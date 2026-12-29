@@ -170,6 +170,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         actor = self.env(user=user, context=scope)
         order_model = actor["sc.settlement.order"]
         self.assertFalse(actor["construction.contract"].check_access_rights("create", False))
+        direct_ledger_ids = {}
         for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
                 "subject": "Settlement scope " + direction,
@@ -194,6 +195,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             ).ensure_one()
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
+            direct_ledger_ids[action_suffix] = ledger.id
             self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
             with self.assertRaises(AccessError):
                 ledger.read(["amount_total"])
@@ -238,6 +240,67 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 "name": "Outside scope", "project_id": outside.id, "company_id": company.id,
                 "settlement_type": "in", "settlement_unit_id": self.partner.id,
             })
+        contract_read = self.env.ref("smart_construction_core.group_sc_cap_contract_read")
+        joint_role = admin_env["sc.business.role"].create({
+            "name": "Joint contract viewer with funding amounts",
+            "company_id": company.id,
+            "initial_capability_group_ids": [Command.set(contract_read.ids)],
+            "draft_operation_strategy_scope": "joint",
+            "draft_amount_funding": True,
+            "initial_user_ids": [Command.set(user.ids)],
+        })
+        self.assertEqual(joint_role.assignment_ids.state, "active")
+        for contract_type, ledger_kind in (("out", "income"), ("in", "expense")):
+            with self.subTest(ledger=ledger_kind):
+                joint_contract = self.env["construction.contract"].create({
+                    "subject": "Joint scope without amounts",
+                    "type": contract_type,
+                    "project_id": outside.id,
+                    "partner_id": self.partner.id,
+                })
+                self.env["construction.contract.line"].create({
+                    "contract_id": joint_contract.id, "qty_contract": 2, "price_contract": 25,
+                })
+                daily_contract = self._contract(direction=ledger_kind)
+                daily_contract.write({"project_id": outside.id})
+                self.env.flush_all()
+                source_fields = ["subject", "amount_untaxed"]
+                self.assertEqual(
+                    joint_contract.with_env(actor).read(source_fields)[0]["subject"],
+                    joint_contract.subject,
+                )
+                self.assertIsNone(joint_contract.with_env(actor).read(source_fields)[0]["amount_untaxed"])
+                self.assertIsNone(daily_contract.with_env(actor).read(["amount_total"])[0]["amount_total"])
+
+                wrapper = self.env[f"construction.contract.{ledger_kind}"].search([
+                    ("contract_id", "=", joint_contract.id),
+                ]).ensure_one()
+                ledger_model = f"sc.{ledger_kind}.contract.ledger"
+                direct_id = direct_ledger_ids[ledger_kind]
+                joint_ids = [wrapper.id * 2, daily_contract.id * 2 + 1]
+                ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
+                self.assertCountEqual(ledger.ids, [direct_id, *joint_ids])
+                cash_field, balance_field = (
+                    ("received_amount", "unreceived_amount")
+                    if ledger_kind == "income" else ("paid_amount", "unpaid_amount")
+                )
+                amounts = {
+                    row["id"]: row
+                    for row in ledger.read([
+                        "amount_total", "settlement_amount", "invoice_amount", cash_field, balance_field,
+                    ])
+                }
+                self.assertEqual(amounts[direct_id]["amount_total"], 50.0)
+                self.assertIsNone(amounts[direct_id]["invoice_amount"])
+                self.assertIsNone(amounts[direct_id][cash_field])
+                for joint_id in joint_ids:
+                    self.assertIsNone(amounts[joint_id]["amount_total"])
+                    self.assertIsNone(amounts[joint_id]["settlement_amount"])
+                    self.assertEqual(amounts[joint_id]["invoice_amount"], 0.0)
+                    self.assertEqual(amounts[joint_id][cash_field], 0.0)
+                for row in amounts.values():
+                    self.assertIsNone(row[balance_field])
+
         assignment.action_revoke()
         self.assertEqual(assignment.state, "revoked")
         self.assertFalse(actor["sc.settlement.order"].check_access_rights("create", False))

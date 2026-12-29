@@ -5,6 +5,15 @@ from odoo import api, fields, models
 class ConstructionContractBusiness(models.Model):
     _inherit = "construction.contract"
 
+    _sc_amount_additional_groups = dict.fromkeys(
+        (
+            "visible_unreceived_amount", "visible_unreceived_rate",
+            "contract_unreceived_amount", "contract_unreceived_rate",
+            "expense_execution_unpaid_amount", "unreceived_amount", "unpaid_amount",
+        ),
+        ("smart_construction_core.group_sc_cap_project_operation_read",),
+    )
+
     document_status = fields.Char(string="单据状态", compute="_compute_document_status")
     engineering_category_text = fields.Char(string="工程类别")
     affiliated_person = fields.Char(string="挂靠人")
@@ -15,26 +24,27 @@ class ConstructionContractBusiness(models.Model):
     entry_time = fields.Datetime(string="录入时间")
     approval_info = fields.Text(string="审批信息")
     attachment_text = fields.Text(string="附件")
-    visible_invoice_amount = fields.Monetary(string="累计开票", currency_field="currency_id")
-    visible_received_amount = fields.Monetary(string="累计收款", currency_field="currency_id")
+    visible_invoice_amount = fields.Monetary(string="累计开票", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    visible_received_amount = fields.Monetary(string="累计收款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     visible_invoice_unreceived_amount = fields.Monetary(
         string="开票未收款",
         currency_field="currency_id",
         compute="_compute_visible_invoice_unreceived_amount",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     visible_unreceived_amount = fields.Monetary(
         string="未收款",
         currency_field="currency_id",
         compute="_compute_visible_unreceived_amounts",
         store=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     visible_unreceived_rate = fields.Char(
         string="未收款比例",
         compute="_compute_visible_unreceived_amounts",
         store=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_status_display = fields.Char(
         string="单据状态（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
@@ -61,17 +71,20 @@ class ConstructionContractBusiness(models.Model):
         string="合同类别（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
     )
     expense_execution_invoice_amount = fields.Char(
-        string="已开票金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
+        string="已开票金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_paid_amount = fields.Char(
-        string="已付款金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
+        string="已付款金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_unpaid_amount = fields.Char(
         string="未付款金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_uninvoiced_amount = fields.Char(
-        string="未开票金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
+        string="未开票金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_contract_no = fields.Char(
         string="合同编号", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
@@ -90,13 +103,13 @@ class ConstructionContractBusiness(models.Model):
         currency_field="currency_id",
         compute="_compute_contract_receivable_amounts",
         compute_sudo=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     contract_unreceived_rate = fields.Char(
         string="平台未收款比例",
         compute="_compute_contract_receivable_amounts",
         compute_sudo=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
 
 
