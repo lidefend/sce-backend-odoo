@@ -301,6 +301,11 @@ if not roles.search_count([('code','=','fe_std_po'),('company_id','=',company.id
         'role_id':scoped.id,'capability_group_line_ids':[(0,0,{'group_xmlid':prefix+'group_sc_cap_purchase_user'})],
     }).action_publish()
 assign(operator, role('fe_std_po'))
+picking = {}
+for actor in (operator, manager):
+    orders = env['purchase.order'].with_user(actor)
+    defaults = orders.default_get(['picking_type_id'])
+    picking[actor.login] = defaults.get('picking_type_id')
 project = env['project.project'].search([('company_id','=',company.id),('name','=','FE Procurement B')]).ensure_one()
 tax = env['sc.tax.certificate.registration'].with_user(finance)
 record = tax.search([('tax_report_management_no','=','FE-STD02-TAX')],limit=1)
@@ -339,7 +344,7 @@ if not filing:
                                  other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
+print("FE_BUSINESS=" + json.dumps(dict(picking=picking,filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
     date=str(record.source_created_at)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH

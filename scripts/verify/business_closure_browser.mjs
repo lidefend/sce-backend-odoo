@@ -67,6 +67,24 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     }
     events.push(row);
     const body = await res.json().catch(() => null);
+    if (params.model === 'purchase.order' && ['default_get','create'].includes(params.op)) {
+      report('receipt-type', {op:params.op, requested:params.fields?.includes('picking_type_id'),
+        received:body?.data?.record?.picking_type_id, sent:params.vals?.picking_type_id});
+    }
+    if (req.intent === 'ui.contract.v2' && params.scene_key?.includes('menu_sc_purchase_order')) {
+      const data = body?.data || {};
+      const hits = [];
+      const walk = (obj,path) => {
+        if (!obj || typeof obj !== 'object' || path.length > 170) return;
+        for (const [key,val] of Object.entries(obj)) {
+          if (key === 'picking_type_id' || val === 'picking_type_id') hits.push([path,key,
+            typeof val === 'object' && !Array.isArray(val) ? val?.required : val]);
+          else walk(val,path + '.' + key);
+        }
+      };
+      walk(data,'');
+      report('contract-type',hits.slice(0,18));
+    }
     if (params.child_onchange?.field === 'order_line' &&
         params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
       row.expectedArrival = body.data.patch.date_planned;
@@ -128,6 +146,7 @@ async function write(model, op) {
 async function purchase(who, password) {
   const nav = await login(who, password);
   const start = events.length;
+  report('native-type', {who,expected:fixture.picking[who]});
   await create(nav, po);
   await choose(field('partner_id'), 'FE Vendor B');
   await choose(field('project_id'), 'FE Procurement B');
@@ -465,20 +484,21 @@ async function settlement(direction, priced) {
   const control = input(field('contract_id'));
   mark('contract dropdown ' + direction);
   await control.click();
-  await control.fill(contract.number);
-  const option = page.getByText(contract.number, {exact:false}).filter({visible:true}).last();
+  await control.fill(contract.term);
+  const option = page.getByText(contract.term, {exact:false}).filter({visible:true}).last();
   await option.waitFor();
+  assert.ok((await option.innerText()).includes(contract.number));
   const more = page.getByText(/搜索更多/).filter({visible:true}).first();
   assert.ok(await more.isVisible(), 'missing relation search');
   await more.click();
   const dialog = page.getByRole('dialog').filter({ visible: true }).last();
   await dialog.waitFor();
-  await dialog.getByText(contract.number,{exact:false}).first().click();
+  await dialog.getByText(contract.term,{exact:false}).first().click();
   if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认/}).first().isVisible()) {
     await dialog.getByRole('button',{name:/确定|确认/}).first().click();
   }
   await dialog.waitFor({state:'hidden'});
-  assert.ok((await labelFor(field('contract_id'))).includes(contract.number));
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
   const name = 'FE02-' + direction + '-' + seq;
   await input(field('title')).fill(name);
   const cell = key => page.locator('[data-validation-target^="line_ids"][data-validation-target$="' + key + '"]:visible').first();
@@ -568,6 +588,7 @@ try {
   } else {
     for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
     if (errors.some(id => id.startsWith('purchase-'))) {
+      await run('settlement-in-true', () => settlement('in',true));
       throw new Error('purchase create incomplete');
     }
     const roleOK = await run('custom-role', newRole);

@@ -310,7 +310,7 @@ Generated from repository source files. This report is informational during the 
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
 | 385 | Shell script | `scripts/release/production_contract_image_acceptance.sh` |
 | 381 | Shell script | `scripts/demo/verify.sh` |
-| 375 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
+| 380 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 364 | Shell script | `scripts/test/admin_vis_p3_project_record_rule_orm.sh` |
 | 356 | Shell script | `scripts/ops/git_safe_push.sh` |
 | 346 | Shell script | `scripts/ci/orm_result_guard.sh` |

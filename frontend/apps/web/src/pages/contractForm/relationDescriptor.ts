@@ -4,7 +4,7 @@ import type { FieldDescriptor } from '@sc/schema';
 import { contractGapError, requireDeclaredNumber } from '../../app/contract/contractGap';
 import { toPositiveInt } from '../../app/contractRuntime';
 import { normalizeModelWriteAuthority, normalizeRecordOpenIntent } from '../../app/runtime/recordEntryContract';
-import { cleanRelationDisplayLabel, fieldType, normalizeRelationIds } from './fieldUtils';
+import { cleanRelationDisplayLabel, fieldType, normalizeRelationIds, parseMany2oneDisplay } from './fieldUtils';
 import type { RelationOption, RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
 
 export function relationOccurrenceKeyPrefix(field: string): string {
@@ -142,7 +142,14 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
   const entry = relationEntry(descriptor);
   const displayField = String(entry?.displayField || '').trim();
   const displayValue = displayField ? row[displayField] : '';
-  const label = cleanRelationDisplayLabel((nativeRelationColorTree(descriptor) && row.display_name) || displayValue || row.display_name || row.name);
+  // Odoo computes display_name from the record, including any context-aware
+  // formatting. Its _rec_name field may itself contain a many2one tuple.
+  const fallback = typeof displayValue === 'object'
+    ? parseMany2oneDisplay(displayValue)?.label
+    : displayValue;
+  const label = cleanRelationDisplayLabel(row.display_name)
+    || cleanRelationDisplayLabel(fallback)
+    || cleanRelationDisplayLabel(row.name);
   if (!label) {
     throw contractGapError({
       kind: 'contract_defect',
