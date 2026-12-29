@@ -258,17 +258,15 @@ async function multi(key, term, text, keyboard = false) {
   const control = input(root);
   await control.click();
   await control.fill(term);
-  const option = page.locator('li[role="option"]:visible, li.t-select-option:visible').filter({ hasText: text }).first();
+  const option = page.getByText(text, { exact: false }).filter({ visible: true }).last();
   await option.waitFor();
   if (keyboard) {
     await control.press('ArrowDown');
-    await page.waitForFunction(label => Array.from(document.querySelectorAll('li.t-select-option'))
-      .some(node => node.getClientRects().length && node.className.includes('hover') &&
-        node.textContent.includes(label)), text, {timeout:5000});
     await control.press('Enter');
   } else await option.click();
   await control.press('Escape');
   await root.getByText(text, { exact: false }).first().waitFor();
+  if (keyboard) assert.equal(await control.inputValue(), '', 'keyword must be consumed');
 }
 async function newRole() {
   const nav = await login(admin);
