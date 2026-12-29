@@ -53,6 +53,9 @@ def run(env, stage):
         assert get("general").state == "confirmed" and get("subcontract").state == "rejected"
         # Remove the specific reader's access, then verify the history again in the browser.
         get("site").write({"groups_id": [Command.unlink(env.ref(prefix + "site_variation_read").id)]})
+        site = get("site")
+        assert env.ref(prefix + "site_variation_read") not in site.groups_id
+        assert not env["sc.site.variation"].with_user(site).check_access_rights("read", raise_exception=False)
         return {"verified": True}
     if stage != "prepare":
         raise RuntimeError("unknown approval fixture operation")
@@ -167,5 +170,8 @@ def run(env, stage):
 
 
 result = run(env, stage)
+# Propagate the fixture transaction to the independent HTTP worker.
+env.registry.clear_cache()
 env.cr.commit()
+env.registry.signal_changes()
 print("APPROVAL_JOINT=" + json.dumps(result, ensure_ascii=True))
