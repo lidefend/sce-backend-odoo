@@ -152,6 +152,32 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertEqual(menu.get('parent'), 'menu_sc_business_config_center')
             self.assertEqual(menu.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
 
+    def test_role_change_assignment_domains_keep_native_role_and_state_constraints(self):
+        import runpy
+
+        compile_context = runpy.run_path(str(
+            CORE_DIR.parent / 'smart_core/core/native_relation_domain.py'
+        ))['compile_native_context']
+        roles = _root('views/support/business_role_views.xml')
+        view = _arch(_record(roles, 'view_business_role_change_form'))
+        grant, active = view.findall("./sheet/field[@name='assignment_ids']")
+        for node, visibility, operator in (
+            (grant, "operation != 'grant' or ", '!='),
+            (active, "operation == 'grant' or ", '='),
+        ):
+            self.assertEqual(
+                node.get('invisible'),
+                visibility + "(publication_version_id != False and state == 'draft' and publication_scope != 'selected')",
+            )
+            self.assertEqual(node.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
+            self.assertEqual(node.get('readonly'), "state != 'draft'")
+            self.assertEqual(ast.literal_eval(node.get('options')), {
+                'no_create': True, 'relation_entry': {'display_field': 'display_name'},
+            })
+            domain = node.get('domain')
+            self.assertEqual(domain, f"[('role_id', '=', role_id), ('state', '{operator}', 'active')]")
+            self.assertEqual(compile_context("{'domain': " + domain + "}", {})['dependencies'], ['role_id'])
+
     def test_every_active_native_configuration_page_is_collected(self):
         import runpy
         import ast

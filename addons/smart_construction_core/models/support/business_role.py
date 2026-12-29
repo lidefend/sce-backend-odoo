@@ -73,6 +73,17 @@ CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
 )
 
 
+def _published_capability_summary(snapshot):
+    labels = []
+    for fact_key in ('capability_group_facts', 'handling_capability_facts'):
+        for fact in (snapshot.get(fact_key) or {}).values():
+            if isinstance(fact, dict):
+                label = str(fact.get('label') or '').strip()
+                if label:
+                    labels.append(label)
+    return '\n'.join(dict.fromkeys(labels))
+
+
 def _editable_capabilities(env, snapshot):
     """Keep explicitly chosen duties separate from implied read dependencies."""
     selected = set(snapshot.get('capability_group_xmlids') or ())
@@ -265,17 +276,7 @@ class BusinessRole(models.Model):
                 role.current_version_id.sudo().authority_snapshot
                 if role.current_version_id else {}
             ) or {}
-            group_facts = (
-                snapshot.get('handling_capability_facts')
-                or snapshot.get('capability_group_facts')
-                or {}
-            )
-            labels = [
-                str(row.get('label') or '').strip()
-                for row in group_facts.values()
-                if isinstance(row, dict) and str(row.get('label') or '').strip()
-            ]
-            role.current_capabilities_text = '\n'.join(dict.fromkeys(labels))
+            role.current_capabilities_text = _published_capability_summary(snapshot)
             role.current_amount_access_text = '、'.join(
                 _(label) for key, label in AMOUNT_ACCESS_LABELS.items()
                 if key in (snapshot.get('project_amount_access') or ())
@@ -908,13 +909,8 @@ class BusinessRoleVersion(models.Model):
             "published_at": fields.Datetime.now(),
             "published_by": self.env.uid,
             "published_role_name": role.name,
-            "published_capabilities_text": "\n".join(
-                row["label"]
-                for row in (
-                    snapshot.get("capability_group_facts") or {}
-                ).values()
-                if isinstance(row, dict) and row.get("label")
-            ) or (_("产品默认角色：%s") % definition["label"]),
+            "published_capabilities_text": _published_capability_summary(snapshot)
+                or (_("产品默认角色：%s") % definition["label"]),
         })
         self.env.registry.clear_cache()
         return version, True
@@ -1288,13 +1284,7 @@ class BusinessRoleVersion(models.Model):
                     'state': 'published', 'authority_snapshot': snapshot,
                     'published_at': fields.Datetime.now(), 'published_by': self.env.uid,
                     'published_role_name': role.name,
-                    'published_capabilities_text': '\n'.join(
-                        row['label']
-                        for row in (
-                            snapshot.get('handling_capability_facts')
-                            or snapshot['capability_group_facts']
-                        ).values()
-                    ),
+                    'published_capabilities_text': _published_capability_summary(snapshot),
                 })
                 if version.number > role.current_version_id.number:
                     super(BusinessRole, role).write({'current_version_id': version.id})

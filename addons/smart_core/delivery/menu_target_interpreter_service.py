@@ -196,7 +196,8 @@ class MenuTargetInterpreterService:
             if isinstance(view_modes, (list, tuple))
             else [_text(item) for item in _text(view_modes).split(",") if _text(item)]
         )
-        if not scene_key:
+        # A model/view is an entry hint only for callers without a native identity.
+        if not scene_key and not (normalized_menu_id or normalized_action_id):
             scene_key = self._resolve_scene_key_from_model_view(
                 res_model=_text(model),
                 view_modes=normalized_view_modes,
@@ -371,7 +372,7 @@ class MenuTargetInterpreterService:
                 return _text(resolved)
         return ""
 
-    def _resolve_custom_action_target(self, *, node: dict, action_id, resolver: dict) -> dict:
+    def _resolve_custom_action_target(self, *, node: dict, action_id) -> dict:
         action_type = _text(node.get("action_type") or node.get("action_model"))
         if action_type != "ir.actions.act_window":
             return {}
@@ -393,20 +394,6 @@ class MenuTargetInterpreterService:
             return {}
         if any(token not in SUPPORTED_CUSTOM_ACTION_VIEW_MODES for token in view_modes):
             return {}
-        resolved_scene_key = self._resolve_scene_key_from_model_view(
-            res_model=res_model,
-            view_modes=view_modes,
-            resolver=resolver,
-        )
-        if resolved_scene_key:
-            target = {
-                "scene_key": resolved_scene_key,
-            }
-            resolved_scene_route = self._resolve_scene_route(scene_key=resolved_scene_key, resolver=resolver)
-            if resolved_scene_route:
-                target["route"] = resolved_scene_route
-            target["action_id"] = action_id
-            return target
         target = {
             "action_id": action_id,
             "res_model": res_model,
@@ -533,7 +520,7 @@ class MenuTargetInterpreterService:
         availability_status = "blocked"
         reason_code = "TARGET_MISSING"
         resolved_scene_key = self._resolve_scene_key(menu_id=menu_id, action_id=action_id, resolver=resolver)
-        custom_action_target = self._resolve_custom_action_target(node=node, action_id=action_id, resolver=resolver)
+        custom_action_target = self._resolve_custom_action_target(node=node, action_id=action_id)
         native_bridge_target = self._resolve_native_bridge_target(node=node, action_id=action_id)
         url_target = self._resolve_url_target(node=node, action_id=action_id)
 
@@ -550,8 +537,8 @@ class MenuTargetInterpreterService:
             if resolved_scene_route:
                 target["route"] = resolved_scene_route
         elif custom_action_target:
-            target_type = "scene" if _text(custom_action_target.get("scene_key")) else "action"
-            delivery_mode = "custom_scene" if target_type == "scene" else "custom_action"
+            target_type = "action"
+            delivery_mode = "custom_action"
             is_clickable = True
             availability_status = "ok"
             reason_code = ""
