@@ -32,9 +32,10 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "addons/smart_construction_core/core_extension_policy_maps.py"
 UNIVERSE_PATH = ROOT / "docs/product/frontend_business_entry_acceptance_v1.csv"
 DECLARATIONS_PATH = ROOT / "config/frontend/role_surface_exposure_declarations_v1.json"
-NAVIGATION_PATH = ROOT / "config/frontend/authoritative_navigation.json"
+PUBLICATION_PATH = ROOT / "scripts/verify/baselines/formal_business_product_menu_policy_v1.json"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from addons.smart_core.core.navigation_entry_target import scene_route
 from scripts.verify.role_capability_group_authority_guard import group_graph, manifest_group_xml_paths
 
 GROUP_SOURCE_PATHS = tuple(manifest_group_xml_paths())
@@ -256,7 +257,7 @@ def build_declarations(
                 "因此作为正式场景入口交付。"
             ),
             "evidence": (
-                "config/frontend/authoritative_navigation.json#scene_targets; "
+                "formal_business_product_menu_policy_v1.json#products.construction.standard; "
                 f"action_rows={len(entries)}; "
                 f"scene_rows={len(non_action_entries)}"
             ),
@@ -274,7 +275,7 @@ def build_declarations(
             "role_policy": str(POLICY_PATH.relative_to(ROOT)),
             "role_identity_groups": str(POLICY_PATH.relative_to(ROOT)) + "#ROLE_GROUPS_EXPLICIT",
             "role_group_sources": role_group_sources,
-            "surface_manifest": str(NAVIGATION_PATH.relative_to(ROOT)),
+            "surface_manifest": str(PUBLICATION_PATH.relative_to(ROOT)),
         },
         "policy": (
             "角色可见面由角色策略、原生组闭包、动作验收清单和发布导航事实生成。"
@@ -297,7 +298,7 @@ def build_declarations(
         ),
         "non_action_delivery_entries": non_action_entries,
         "non_action_delivery_reason": (
-            "非动作交付入口由 authoritative_navigation.scene_targets "
+            "非动作交付入口由正式发布策略中的场景目标 "
             "与动作验收入口清单的差集生成。"
         ),
     }
@@ -432,20 +433,35 @@ def validate(declarations: dict, policy: dict, entries, pending, closures) -> li
     return errors
 
 
-def generated_declarations() -> dict:
+def generated_declarations(publication=None) -> dict:
     policy = load_role_policy()
     role_groups = load_role_identity_groups()
     entries, pending = load_entry_universe()
     graph = load_group_graph()
     closures = {group: group_closure(group, graph) for group in graph}
-    navigation = json.loads(NAVIGATION_PATH.read_text(encoding="utf-8"))
+    if publication is None:
+        publication = json.loads(PUBLICATION_PATH.read_text(encoding="utf-8"))
+    product, = (
+        entry for entry in publication["products"]
+        if entry.get("product_key") == "construction.standard"
+    )
+    scene_targets = {
+        entry["menu_xmlid"]: {
+            "scene_key": entry["target_scene_key"],
+            "route": scene_route(entry["target_scene_key"]),
+        }
+        for group in product["menu_groups"]
+        for entry in group["menus"]
+        if entry.get("enabled") and entry.get("release_state") in {"released", "preview"}
+        and entry.get("entry_target_policy") == "scene_entry"
+    }
     declarations = build_declarations(
         policy,
         role_groups,
         entries,
         pending,
         closures,
-        navigation.get("scene_targets") or {},
+        scene_targets,
     )
     errors = validate(declarations, policy, entries, pending, closures)
     if errors:

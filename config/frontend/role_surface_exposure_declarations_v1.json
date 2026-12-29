@@ -285,7 +285,7 @@
       "addons/smart_construction_core/security/action_groups_patch.xml",
       "addons/smart_construction_core/data/menu_action_group_parity.xml"
     ],
-    "surface_manifest": "config/frontend/authoritative_navigation.json"
+    "surface_manifest": "scripts/verify/baselines/formal_business_product_menu_policy_v1.json"
   },
   "policy": "角色可见面由角色策略、原生组闭包、动作验收清单和发布导航事实生成。禁止手工维护角色名单、身份组、交付模式或窄化入口。",
   "excluded_roles": {
@@ -334,7 +334,6 @@
         "smart_construction_core.menu_sc_labor_plan",
         "smart_construction_core.menu_sc_labor_request",
         "smart_construction_core.menu_sc_labor_settlement",
-        "smart_construction_core.menu_sc_my_work",
         "smart_construction_core.menu_sc_plan",
         "smart_construction_core.menu_sc_plan_report",
         "smart_construction_core.menu_sc_product_equipment_shift_v1",
@@ -630,14 +629,30 @@
   "authority_pending_entries": {},
   "authority_pending_reason": "当前动作验收入口的角色授权均已解析。",
   "non_action_delivery_entries": {
+    "smart_construction_core.menu_sc_my_approval": {
+      "scene_key": "my_approval.workspace",
+      "route": "/s/my_approval.workspace",
+      "entry_target_type": "scene",
+      "delivery_bucket": "released_product_policy",
+      "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=0"
+    },
+    "smart_construction_core.menu_sc_my_work": {
+      "scene_key": "my_work.workspace",
+      "route": "/s/my_work.workspace",
+      "entry_target_type": "scene",
+      "delivery_bucket": "released_product_policy",
+      "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=1"
+    },
     "smart_construction_core.menu_sc_workspace_home": {
       "scene_key": "workspace.home",
       "route": "/s/workspace.home",
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "config/frontend/authoritative_navigation.json#scene_targets; action_rows=144; scene_rows=0"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=2"
     }
   },
-  "non_action_delivery_reason": "非动作交付入口由 authoritative_navigation.scene_targets 与动作验收入口清单的差集生成。"
+  "non_action_delivery_reason": "非动作交付入口由正式发布策略中的场景目标 与动作验收入口清单的差集生成。"
 }

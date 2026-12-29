@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "2da9bc0fa8435f37577e8b2e3a66af19ce098b94",
+  "baseline_sha": "d724c24d5d81a1d7d31338a3f3dc1670a28563b7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/APPROVAL-WORKSPACE-01.yaml",
@@ -128,7 +128,12 @@
     "scripts/verify/test_general_contract_review_authority.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_payment_approval_state_machine.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/role_surface_exposure_declaration_guard.py",
+    "scripts/ops/promote_product_ten_center_policy.py",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py"
   ],
   "environment": {
     "kind": "offline",
