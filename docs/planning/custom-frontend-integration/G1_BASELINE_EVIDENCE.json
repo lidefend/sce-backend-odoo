@@ -17,11 +17,11 @@
     "assets": [
       {
         "path": "config/frontend/acceptance_environments_v1.json",
-        "sha256": "48ac612fd7e37ef6309b4139dbca275649210b68845edbbf406edcceba25fda6"
+        "sha256": "ecb31e72d8f0f2b6fd6063d1cf63cfeb9e2e5976d4430e09aae98d1e25d45669"
       },
       {
         "path": "config/frontend/acceptance_tool_matrix_v1.json",
-        "sha256": "99c965fd77c889121ceea59afae74a6876b5bbb80e660f0a6968c75ab3762820"
+        "sha256": "af7438c7692118eb19cf3064708df197d19049c85c8c415b56f2ef2ee1227918"
       },
       {
         "path": "config/frontend/acceptance_evidence_contract_v1.schema.json",
@@ -33,7 +33,7 @@
     "python": "3.12.3",
     "git": "2.43.0"
   },
-  "collected_at": "2026-12-17T17:30:46Z",
+  "collected_at": "2026-12-29T18:22:33Z",
   "browser_evidence_contract": {
     "required_fields": [
       "browser_full_version",

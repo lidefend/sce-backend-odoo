@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "G1-ACCEPTANCE-FINGERPRINT",
+  "branch": "refactor/g1-acceptance-evidence-drift",
+  "status": "verification_pending",
+  "baseline_sha": "02db9a9c6bce47080ca720ced136510e700b0c3c",
+  "goal": ".agent/goals/G1-ACCEPTANCE-FINGERPRINT.yaml",
+  "record": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/G1-ACCEPTANCE-FINGERPRINT.yaml",
+    ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/run.json",
+    ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/scope.md",
+    "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/test_ci_path_ownership.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Exact Git blobs, static G1 and path ownership checks; no runtime access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.g1.acceptance.baseline verify.ci.path_ownership.unit",
+      "reason": "Verify evidence reproducibility and fail-closed selection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Existing required CI on authorized candidate",
+      "reason": "The corrected path must be proven on a protected candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Existing scheduled release workflow",
+      "reason": "No release work requested."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Publish one Draft candidate and verify the exact remote G1 execution."
+}
