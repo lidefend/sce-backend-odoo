@@ -203,10 +203,11 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         })
         assignment = role.assignment_ids
         self.assertEqual(assignment.state, "active")
+        daily_read = self.env.ref("smart_construction_core.group_sc_cap_general_contract_read")
         limited_role = admin_env["sc.business.role"].create({
             "name": "Scoped settlement operator without amounts",
             "company_id": company.id,
-            "initial_capability_group_ids": [Command.set(group.ids)],
+            "initial_capability_group_ids": [Command.set((group | daily_read).ids)],
             "draft_operation_strategy_scope": "direct",
             "initial_user_ids": [Command.set(limited.ids)],
         })
@@ -219,22 +220,22 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         self.assertFalse(actor["construction.contract"].check_access_rights("create", False))
         daily_model = actor["sc.general.contract"]
         daily_values = {
-            "contract_name": "Direct contract with invoice write guard",
+            "contract_name": "Direct contract with independent invoice facts",
             "project_id": self.project.id,
             "partner_id": self.partner.id,
             "contract_direction": "expense",
             "amount_total": 1000,
         }
-        direct_daily = daily_model.create(daily_values)
-        direct_daily.write({"note": "Ordinary contract maintenance"})
-        self.assertEqual(direct_daily.read(["invoice_amount"])[0]["invoice_amount"], 0.0)
-        for attempt in (
-            lambda: direct_daily.write({"invoice_amount": 300}),
-            lambda: daily_model.create({**daily_values, "invoice_amount": 300}),
-            lambda: daily_model.with_context(default_invoice_amount=300).create(daily_values),
-        ):
-            with self.assertRaisesRegex(AccessError, "维护该金额字段"), self.env.cr.savepoint():
-                attempt()
+        self.assertFalse(user.has_group("smart_construction_core.group_sc_cap_project_funding_read"))
+        direct_daily = daily_model.create({**daily_values, "invoice_amount": 250})
+        direct_daily.write({"invoice_amount": 300})
+        read_only_daily = direct_daily.with_env(limited_env)
+        self.assertEqual(read_only_daily.read(["invoice_amount"])[0]["invoice_amount"], 300.0)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            read_only_daily.write({"invoice_amount": 400})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            direct_daily.write({"paid_amount": 100})
+        self.assertEqual(direct_daily.invoice_amount, 300.0)
         direct_ledger_ids = {}
         for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
@@ -320,11 +321,6 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             "initial_user_ids": [Command.set(user.ids)],
         })
         self.assertEqual(joint_role.assignment_ids.state, "active")
-        with self.assertRaisesRegex(AccessError, "当前角色范围"), self.env.cr.savepoint():
-            direct_daily.write({"invoice_amount": 300})
-        with self.assertRaisesRegex(AccessError, "当前角色范围"), self.env.cr.savepoint():
-            daily_model.create({**daily_values, "invoice_amount": 300})
-        self.assertEqual(direct_daily.invoice_amount, 0.0)
         ledger_cases = []
         project_cases = []
         cash_composites = ["cash_balance", "cash_execution_rate"]
