@@ -1,0 +1,12 @@
+schema_version: 1
+goal:
+  id: BE-STD-02
+  status: active
+  title: 后端标准业务办理集中验收
+  formal_product_layer: P1 行业办理、P0 既有原生契约及 P4 诊断
+  objective: 以真实角色核对授权、审批、采购和收支结算办理，按事实所属修复实证缺口。
+  exclusions:
+    - 扩大 ACL 或记录规则
+    - 批量开启历史导航候选
+    - 部署及练习租户变更
+    - 自行合并或关闭 Issue

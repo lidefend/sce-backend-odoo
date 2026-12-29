@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-STD-02.yaml",
+    ".agent/runs/BE-STD-02/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "scripts/dev/local_test_runner.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "按真实差异精准验证，审批及办理使用专用合成数据；ORM 失败归档先验证 shell 执行语义。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "最终统一 Draft 候选按精确 HEAD 完成四项 CI，并根据现有选测执行唯一产品事实 ORM。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/dev/local_test_runner.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "用正式表单重放 #1360 单项追加、人员版本和保留来源，与 FE-STD-02 配对验证审批、采购和结算真实办理。",
+  "id": "BE-STD-02",
+  "branch": "feature/be-std-02-business-closure",
+  "status": "active",
+  "goal": ".agent/goals/BE-STD-02.yaml",
+  "record": ".agent/goals/BE-STD-02.yaml",
+  "layer_boundary": {
+    "target": "P1 企业角色及原生业务，P0 已有契约消费，P4 受管验证",
+    "modules": [
+      "smart_construction_core",
+      "smart_core"
+    ],
+    "standard": "施工标准产品，使用既有原生职责、审批及保留来源",
+    "excluded": [
+      "练习租户",
+      "部署",
+      "扩权",
+      "并行 PR"
+    ]
+  },
+  "batch": {
+    "integrated_baseline": "PR #1432",
+    "issues": [
+      1360,
+      1358,
+      1359,
+      1413,
+      1397,
+      1414,
+      1435,
+      1407,
+      1436,
+      1389,
+      1426
+    ],
+    "paired_acceptance": "FE-STD-02",
+    "initial_findings": {
+      "role": "已有安装态用例覆盖指定人员更新、取消、预览与授权来源。待从正式网页复验 #1360 仅追加合同查看的关系字段写入。",
+      "approval": "无有效审批策略时按原生审批返回直接执行。已有待审批实例继续等待；启用但缺少匹配步骤的配置错误已有独立负例。独立管理层审批页面待配对验收。",
+      "purchase": "安装镜像的原生采购行创建会补充缺失字段，交期按卖方交货天数计算。通用补偿会提前写入 date_planned，待验证显式空值、手工日期、改期及导入后裁定退役。",
+      "tax": "原生外经证列表及表单已声明两个只读来源字段，待核对来源值、空值、导入和时区。",
+      "diagnostics": "已验证准备前失败、安装模板失败、ORM 执行失败均保持非零状态，仅收集当前尝试实际生成的文件。成功回执归档保持原有口径。"
+    },
+    "local_results": {
+      "verify.ci.precise_selection.unit": "251/251",
+      "verify.changed.odoo.tests.unit": "68/68"
+    }
+  }
+}
