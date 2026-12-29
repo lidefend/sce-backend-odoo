@@ -7,13 +7,13 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.local.iteration",
-      "reason": "Run existing role surface unit and exact product fact closure against frozen candidate."
+      "entrypoint": "governed review publication targeted verify.* checks and exact backend planning",
+      "reason": "Run affected offline checks. Independent role and installed contract checks use the sole exact-head ORM in the product CI lane."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Four required checks on exact Draft PR HEAD against main."
+      "reason": "Four required checks on the exact Draft head. The existing unique product fact closure must run the roles regression once against the merged #1473 and #1477 baseline."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -23,7 +23,7 @@
   },
   "goal": ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
   "status": "verification_pending",
-  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
+  "baseline_sha": "6b2603a65706daa71b03ae4521cacbb16f546c07",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
@@ -37,7 +37,7 @@
     ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
     "scripts/release/test_locked_menu_policy_contract.py"
   ],
-  "next_exact_step": "Run the existing roles configuration fact scope against the frozen local candidate.",
+  "next_exact_step": "Publish one Draft through the governed review path after targeted offline checks and exact roles scope planning. Collect the four CI conclusions and original exact-head product ORM receipt.",
   "id": "EQUIPMENT-ENTRY-1474",
   "branch": "fix/equipment-formal-entry-1474",
   "record": ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
@@ -73,5 +73,10 @@
       ],
       "kind": "runtime"
     }
-  }
+  },
+  "observations": [
+    "The historical ordinary equipment role acceptance is bound to 89d8f1c0bfb087a563e183aec30b86ad91300a20, archive SHA-256 c06b4023af07a0c73c409021e3973b111172fd9639a9e06d0a931304bd44c196. It is not exact evidence for the synced candidate.",
+    "#1473 changes business_role.py and the installed role form. New candidate roles must be verified by the exact-head product fact ORM. #1477 repairs the separate G1 fingerprint mismatch.",
+    "Only the equipment plan and request models enter this projection. The changed assertion is _assert_employee_role_equipment_duty_delivery under */smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract. The negative unit assertion is test_equipment_entry_requires_explicit_effective_duty in verify.role_surface.landing.contract.unit."
+  ]
 }
