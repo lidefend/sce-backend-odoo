@@ -24,7 +24,7 @@ class ConstructionContractBusiness(models.Model):
     entry_time = fields.Datetime(string="录入时间")
     approval_info = fields.Text(string="审批信息")
     attachment_text = fields.Text(string="附件")
-    visible_invoice_amount = fields.Monetary(string="累计开票", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    visible_invoice_amount = fields.Monetary(string="累计开票", currency_field="currency_id")
     visible_received_amount = fields.Monetary(string="累计收款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     visible_invoice_unreceived_amount = fields.Monetary(
         string="开票未收款",
@@ -72,7 +72,6 @@ class ConstructionContractBusiness(models.Model):
     )
     expense_execution_invoice_amount = fields.Char(
         string="已开票金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     expense_execution_paid_amount = fields.Char(
         string="已付款金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
@@ -84,7 +83,7 @@ class ConstructionContractBusiness(models.Model):
     )
     expense_execution_uninvoiced_amount = fields.Char(
         string="未开票金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     expense_execution_contract_no = fields.Char(
         string="合同编号", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True

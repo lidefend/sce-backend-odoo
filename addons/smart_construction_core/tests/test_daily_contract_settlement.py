@@ -196,7 +196,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
             direct_ledger_ids[action_suffix] = ledger.id
-            self.assertNotIn("invoice_amount", ledger.with_env(actor).fields_get(["invoice_amount"]))
+            self.assertIn("invoice_amount", ledger.with_env(actor).fields_get(["invoice_amount"]))
             self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
             with self.assertRaises(AccessError):
                 ledger.read(["amount_total"])
@@ -264,7 +264,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     "contract_id": joint_contract.id, "qty_contract": 2, "price_contract": 25,
                 })
                 daily_contract = self._contract(direction=ledger_kind)
-                daily_contract.write({"project_id": outside.id})
+                daily_contract.write({"project_id": outside.id, "invoice_amount": 125})
                 self.env.flush_all()
                 source_fields = ["subject", "amount_untaxed"]
                 self.assertEqual(
@@ -272,7 +272,12 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     joint_contract.subject,
                 )
                 self.assertIsNone(joint_contract.with_env(actor).read(source_fields)[0]["amount_untaxed"])
-                self.assertIsNone(daily_contract.with_env(actor).read(["amount_total"])[0]["amount_total"])
+                daily_amounts = daily_contract.with_env(actor).read([
+                    "amount_total", "invoice_amount", "uninvoiced_amount",
+                ])[0]
+                self.assertIsNone(daily_amounts["amount_total"])
+                self.assertEqual(daily_amounts["invoice_amount"], 125.0)
+                self.assertIsNone(daily_amounts["uninvoiced_amount"])
 
                 wrapper = self.env[f"construction.contract.{ledger_kind}"].search([
                     ("contract_id", "=", joint_contract.id),
@@ -294,12 +299,12 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     ])
                 }
                 self.assertEqual(amounts[direct_id]["amount_total"], 50.0)
-                self.assertIsNone(amounts[direct_id]["invoice_amount"])
+                self.assertEqual(amounts[direct_id]["invoice_amount"], 0.0)
                 self.assertIsNone(amounts[direct_id][cash_field])
                 for joint_id in joint_ids:
                     self.assertIsNone(amounts[joint_id]["amount_total"])
                     self.assertIsNone(amounts[joint_id]["settlement_amount"])
-                    self.assertEqual(amounts[joint_id]["invoice_amount"], 0.0)
+                    self.assertEqual(amounts[joint_id]["invoice_amount"], 125.0 if joint_id == joint_ids[1] else 0.0)
                     self.assertEqual(amounts[joint_id][cash_field], 0.0)
                 for row in amounts.values():
                     self.assertIsNone(row[balance_field])
@@ -314,7 +319,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 self.assertCountEqual(ledger.ids, joint_ids)
                 self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
                 for row in ledger.read(["invoice_amount", cash_field]):
-                    self.assertEqual(row["invoice_amount"], 0.0)
+                    self.assertEqual(row["invoice_amount"], 125.0 if row["id"] == joint_ids[1] else 0.0)
                     self.assertEqual(row[cash_field], 0.0)
 
         joint_role.assignment_ids.action_revoke()
@@ -338,7 +343,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 }
                 for row_id, expected_amount in zip(joint_ids, (50.0, 1000.0)):
                     self.assertEqual(amounts[row_id]["amount_total"], expected_amount)
-                    self.assertEqual(amounts[row_id]["invoice_amount"], 0.0)
+                    self.assertEqual(amounts[row_id]["invoice_amount"], 125.0 if row_id == joint_ids[1] else 0.0)
                     self.assertEqual(amounts[row_id][cash_field], 0.0)
                     self.assertEqual(amounts[row_id][balance_field], expected_amount)
 

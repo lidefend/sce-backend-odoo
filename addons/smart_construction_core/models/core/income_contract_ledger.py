@@ -57,7 +57,6 @@ class ScIncomeContractLedger(models.Model):
     )
     invoice_amount = fields.Monetary(
         string="开票金额", currency_field="currency_id", readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     received_amount = fields.Monetary(
         string="收款金额", currency_field="currency_id", readonly=True,

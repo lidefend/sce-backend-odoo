@@ -223,7 +223,6 @@ class ConstructionContract(models.Model):
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     uninvoiced_amount = fields.Monetary(
         string="未开票金额",

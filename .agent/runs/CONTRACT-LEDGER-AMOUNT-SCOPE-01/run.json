@@ -9,7 +9,9 @@
     "addons/smart_construction_core/models/core/income_contract_ledger.py",
     "addons/smart_construction_core/models/support/contract_business.py",
     "addons/smart_construction_core/models/support/runtime_user_management.py",
-    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/models/core/general_contract.py",
+    "addons/smart_construction_core/models/support/contract_center.py"
   ],
   "environment": {
     "kind": "offline",
@@ -51,13 +53,15 @@
         "addons/smart_construction_core/models/core/income_contract_ledger.py",
         "addons/smart_construction_core/models/support/contract_business.py",
         "addons/smart_construction_core/models/support/runtime_user_management.py",
-        "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/models/core/general_contract.py",
+        "addons/smart_construction_core/models/support/contract_center.py"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "对照来源与台账，验证跨经营方式和同角色复合金额授权。",
+  "next_exact_step": "复跑四组授权、非零开票值和两端浏览器配对。",
   "id": "CONTRACT-LEDGER-AMOUNT-SCOPE-01",
   "branch": "feature/contract-ledger-source-amount-scope",
   "status": "verification_pending",
@@ -71,7 +75,8 @@
       "result": "受管全新安装 1/1。直营仅经营、联营仅资金、跨角色不拼接、同角色完整授权全部通过，覆盖收支项目合同与日常合同台账。",
       "execution_log_sha256": "0cb60356857869691c6ddbbf03066f37840f9342b5fe4213b6652db85fb31447",
       "receipt_sha256": "f74a3dd43b4681e2fe2da543aae8eadb7ae4211a740829118d605334c7a3cf57"
-    }
+    },
+    "invoice_policy": "合同和台账的累计开票、已开票不叠加金额组。未开票沿用其合同金额输入的读取边界。实际收付款及复合余额保留既有保护。"
   },
   "native_reuse": {
     "decision": "复用原生合同来源、记录规则及现有金额范围 mixin。",
