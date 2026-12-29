@@ -67,5 +67,5 @@
     "缺少发件邮箱的仓管可能被 Odoo 原生部分收货跟踪阻断，另见 #1465。"
   ],
   "next_exact_step": "完成采购行仓库收货和项目直送的原生办理及两项精准 ORM 回归。",
-  "validation_trace": "verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority 与 /smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations；覆盖原生入仓、直送、部分拒收、待收占用、重复、权限和回滚。开发阶段 .runtime/test-baseline/1798556636513418818/receipt.json 通过混合仓库与直送，1798556404953559211 原始日志证明来源身份真实事务冲突，待最终候选定向复验。"
+  "validation_trace": "verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority 与 /smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations；覆盖原生入仓、直送、部分拒收、待收占用、重复、权限和回滚。开发阶段 .runtime/test-baseline/1798556636513418818/receipt.json 通过混合仓库与直送，1798556404953559211 原始日志证明来源身份真实事务冲突，1798556848395969912 在必需的原生表单来源品项恢复完成前中止模板准备，未运行测试。待最终候选定向复验。"
 }

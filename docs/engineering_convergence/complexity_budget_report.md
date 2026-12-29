@@ -31,7 +31,7 @@ Generated from repository source files. This report is informational during the 
 | 3994 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3852 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
-| 3756 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
+| 3797 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3728 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
@@ -346,7 +346,7 @@ Generated from repository source files. This report is informational during the 
 | 3994 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3852 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
-| 3756 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
+| 3797 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3728 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |

@@ -448,9 +448,29 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             arrival.accepted_qty = 20
         delivery = form.save()
         self.assertEqual(delivery.line_ids.purchase_order_line_id, accepted.purchase_order_line_id)
+        self.assertEqual(delivery.line_ids.product_id, accepted.product_id)
+        rejected = acceptance.line_ids - accepted
+        with self.assertRaisesRegex(ValidationError, "明细品项必须与来源"), self.env.cr.savepoint():
+            self.as_role("sc.material.acceptance").create({
+                "purchase_order_id": order.id,
+                "line_ids": [(0, 0, {
+                    "purchase_order_line_id": accepted.purchase_order_line_id.id,
+                    "product_id": rejected.product_id.id,
+                })],
+            })
         delivery.action_submit()
         delivery.with_user(self.actors["material_manager"]).action_accept()
-        project_receipt = self.prepare_inbound(delivery, "project")
+        inbound_form = Form(
+            self.as_role("sc.material.inbound"),
+            view="smart_construction_core.view_sc_material_inbound_form",
+        )
+        inbound_form.receipt_route = "project"
+        inbound_form.acceptance_id = delivery
+        project_receipt = inbound_form.save()
+        self.assertEqual(project_receipt.line_ids.product_id, accepted.product_id)
+        self.assertEqual(project_receipt.line_ids.acceptance_line_id, delivery.line_ids)
+        project_receipt.action_submit()
+        project_receipt = project_receipt.with_user(self.actors["material_manager"])
         with self.assertRaisesRegex(ValidationError, "没有"), self.env.cr.savepoint():
             project_receipt.with_user(self.actors["material_user"]).action_receive()
         project_receipt.action_receive()

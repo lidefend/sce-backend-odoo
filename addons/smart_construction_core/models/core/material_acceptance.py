@@ -146,6 +146,11 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
         self._sc_mark_system_defaults(vals, defaulted_fields)
 
     @api.model
+    def _sc_apply_receipt_source_product(self, vals, product):
+        if not product or (vals.get("product_id") and vals["product_id"] != product.id):
+            raise ValidationError(_("明细品项必须与来源单据的实际采购品项一致。"))
+        vals["product_id"] = product.id
+
     def _sc_apply_line_defaults(self, vals, *, require_supplier=False, require_unit_price=False):
         defaulted_fields = []
         if require_supplier and not vals.get("supplier_id"):
@@ -1250,8 +1255,24 @@ class ScMaterialAcceptanceLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            source = self.env["purchase.order.line"].browse(vals.get("purchase_order_line_id"))
+            if source:
+                source.check_access_rights("read")
+                source.check_access_rule("read")
+                acceptance = self.env["sc.material.acceptance"].browse(vals.get("acceptance_id"))
+                acceptance.check_access_rights("read")
+                acceptance.check_access_rule("read")
+                order = source.order_id
+                if (
+                    order != acceptance.purchase_order_id or order.company_id != acceptance.company_id
+                    or (source.project_id or order.project_id) != acceptance.project_id
+                ):
+                    raise ValidationError(_("验收明细必须来自本单同公司、同项目的采购订单行。"))
+                self._sc_apply_receipt_source_product(vals, source.product_id)
             input_qty = vals.get("qty")
             self._sc_apply_line_defaults(vals)
+            if source:
+                self._sc_apply_receipt_source_product(vals, source.product_id)
             default_qty = vals.pop("qty", None)
             if vals.get("received_qty") is None:
                 vals["received_qty"] = input_qty or vals.get("accepted_qty") or default_qty or 1.0
@@ -2018,7 +2039,27 @@ class ScMaterialInboundLine(models.Model):
             vals["inbound_id"] for vals in vals_list if vals.get("inbound_id")
         ])._check_receipt_editable()
         for vals in vals_list:
+            source = self.env["sc.material.acceptance.line"].browse(vals.get("acceptance_line_id"))
+            if source and source.purchase_order_line_id:
+                source.check_access_rights("read")
+                source.check_access_rule("read")
+                inbound = self.env["sc.material.inbound"].browse(vals.get("inbound_id"))
+                inbound.check_access_rights("read")
+                inbound.check_access_rule("read")
+                purchase_line = source.purchase_order_line_id
+                purchase_line.check_access_rights("read")
+                purchase_line.check_access_rule("read")
+                if (
+                    source.acceptance_id != inbound.acceptance_id
+                    or source.project_id != inbound.project_id
+                    or purchase_line.order_id.company_id != inbound.company_id
+                    or source.product_id != purchase_line.product_id
+                ):
+                    raise ValidationError(_("采购入库明细必须来自本单同公司、同项目的验收明细。"))
+                self._sc_apply_receipt_source_product(vals, source.product_id)
             self._sc_apply_line_defaults(vals)
+            if source and source.purchase_order_line_id:
+                self._sc_apply_receipt_source_product(vals, source.product_id)
         return super().create(vals_list)
 
     def write(self, vals):
