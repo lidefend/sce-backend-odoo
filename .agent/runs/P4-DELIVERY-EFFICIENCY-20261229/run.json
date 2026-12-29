@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "2da9bc0fa8435f37577e8b2e3a66af19ce098b94",
+  "baseline_sha": "d724c24d5d81a1d7d31338a3f3dc1670a28563b7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/P4-DELIVERY-EFFICIENCY-20261229.yaml",
@@ -155,7 +155,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile current main and approval branch before publishing. Use one candidate, existing preflight, independent review and exact-head CI. Compare fixed and scope-specific SQL and contracts in the required CI summary.",
+  "next_exact_step": "Submit the synced exact candidate through make pr.publish after local checks. Follow all four required checks and independent review. Merge only on explicit approval for the reviewed head.",
   "id": "P4-DELIVERY-EFFICIENCY-20261229",
   "branch": "refactor/p4-delivery-efficiency-20261229",
   "status": "verification_pending",
@@ -170,7 +170,7 @@
     "Fixed SQL and contract creep, unplanned print or authorization, missing counters, scoped work, release separation -> ProductFactClosureEvidenceTests.test_fixed_iteration_cost and test_unplanned_iteration_work via verify.ci.workflow.contract",
     "Fixed-only #1448 and scoped #1445 first-parent diffs -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm, single attempt per changed measurement surface."
   ],
-  "schedule": "P4 can be reviewed and rolled back independently. Reconcile any concurrent approval change against current main before candidate publication. Avoid interim pushes.",
+  "schedule": "Merged #1450 -> P4 public verification -> DEV-VERIFY-PERF-01 -> #1446. DEV is independent and does not hold up an otherwise ready approval PR. P4 owns shared selection, template validity, closure evidence boundaries and required CI. No browser lease or approval changes.",
   "verification_scope": "L0 identity/diff, L1 workflow, selector, native reuse preflight, L2 single ORM selector in disposable local.test. No P0/P1 changes, full module, UI, persistent DB, publish or release writes.",
   "recovery": [
     "PIT-088 validation_tool_defect .runtime/iteration-1.log — regression-only payload lacked target in per-path local selection. Restored the selector identity with empty configuration paths, covered by test_payment_and_helper_edits_select_only_the_changed_obligation."
@@ -181,13 +181,13 @@
       "executed": 15,
       "receipt": ".runtime/frontend-dev-validation/executions/20261229T093645Z-2695096-7181379/receipt.json",
       "log": ".runtime/iteration-2.log",
-      "identity": "Working tree at baseline_sha before final run metadata. Original per-target logs in receipt."
+      "identity": "Working tree at baseline_before_1450 before final run metadata. Original per-target logs in receipt."
     },
     "ci.generated_reports.guard": {
       "status": "passed",
       "log": ".runtime/generated-guard.log"
     },
-    "replay": "#1445 first-parent diff a21a952e0..c868dfb3b on baseline_sha, unchanged product files. Both scopes match. Exclude cold versus warm template and clone time. The final selector reproduced the same #1445 scope after helper selection refinements.",
+    "replay": "#1445 first-parent diff a21a952e0..c868dfb3b on baseline_before_1450, unchanged product files. Both scopes match. Exclude cold versus warm template and clone time. The final selector reproduced the same #1445 scope after helper selection refinements.",
     "orm": {
       "before": {
         "receipt": ".runtime/test-baseline/1798536053426504166/receipt.json",
@@ -229,8 +229,8 @@
       }
     },
     "preflight": "#1441 base ea2425a05^, heads 66dba497b and fe47c82023. The same three native candidates changed from missing_evidence to ready_for_review when the run was completed.",
-    "offline_projection": "36 latest main first-parent merges at baseline_sha. Ordinary PR plan projection only. 612 -> 526 channel targets. 32 still select all eight offline backend checks. No CI time inferred.",
-    "archive_review": "40 passed GitHub ORM receipts since Dec 27 CST through baseline_sha, head and original log digests checked. 3 restores (#1421, #1429, #1439), 37 template_missing rebuilds. 39 diffs touch potential installation inputs, including 23 with XML, CSV or JSON. 37 touch hidden tests. Governance registration and derived reports are outside install inputs. Counts overlap.",
+    "offline_projection": "36 latest main first-parent merges at baseline_before_1450. Ordinary PR plan projection only. 612 -> 526 channel targets. 32 still select all eight offline backend checks. No CI time inferred.",
+    "archive_review": "40 passed GitHub ORM receipts since Dec 27 CST through baseline_before_1450, head and original log digests checked. 3 restores (#1421, #1429, #1439), 37 template_missing rebuilds. 39 diffs touch potential installation inputs, including 23 with XML, CSV or JSON. 37 touch hidden tests. Governance registration and derived reports are outside install inputs. Counts overlap.",
     "archive_limits": "#1445 run 52465291186 and #1448 run 52471020956 share schema 4276ba07 but differ in archive identities 0a20ae29 and ed17e83d. #1448 changes only a hidden test under addons plus non-installation paths. Image copies the tests before this change. Historical cache visibility and exact runtime inputs are not fully observable. CI build step tested with a stub. No relaxation of archive or image checks.",
     "remaining": "No remote publication, required checks, independent PR review, real CI image build, full release ORM, browser or tenant work. Evaluate transitive impact coverage, cache hits, conflict incidence, integration rounds and cycle time on real PRs.",
     "fixed_cost": {
@@ -283,6 +283,13 @@
       },
       "coverage": "Negative fixtures include cumulative SQL growth, extra contract generation, undeclared PDF, user import and authority work, absent or inconsistent metrics and invalid work segments. Test-only, settlement candidate and verification tool path controls. Time is advisory. Scoped costs reported separately. No additional jobs or ORM executions for ordinary PRs.",
       "limits": "Initial local budget. Verify stability on real remote PRs and review changes to selection and attribution. Legitimate scoped workloads remain variable. No evidence of sustained remote speedup yet."
-    }
+    },
+    "baseline_before_1450": "2da9bc0fa8435f37577e8b2e3a66af19ce098b94"
+  },
+  "coordination": {
+    "DEV-VERIFY-PERF-01": "Separate worktree and PR under this initiative. Start integration from the merged P4 source. Preserve P4 measurements and existing receipt identities.",
+    "DEV-01": "Mixed executor consumes native_model_field_scope mapping_status and blocked_reasons plus native_configuration_scope. Only conclusive errors before launching local.test. Review #cfd29a5d5 as a sample, not a new ORM entry.",
+    "DEV-02": "Reuse FACT_WORK_BEGIN and FACT_WORK_END plus orm_metrics. Refine business attribution inside the existing boundary. Keep total post-test query subtraction exclusive. Do not add nested counted spans. Preserve template_and_clone_seconds and cleanup_and_evidence_seconds.",
+    "DEV-03/04": "Mixed executor owns resource queue and mixed-path acceptance. Do not share database state or browser leases. P4 retains authority for template identity and affected offline plan."
   }
 }
