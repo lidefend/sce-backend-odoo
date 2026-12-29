@@ -12,7 +12,9 @@
     "addons/smart_core/handlers/chatter_timeline.py",
     "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -72,6 +74,19 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "make/ci.mk"
       ]
+    },
+    "assembler": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "make/ci.mk"
+      ]
     }
   },
   "blockers": [],
@@ -86,6 +101,7 @@
     "1456": "Same archived res.users ID read in the employee menu and refused by default search. Original offline timeline returned 404. Isolated actor read the employee form and timeline with native message count. Wrong company returned 404. verify.smart_core.chatter_timeline.unit passed 28 tests including missing, ACL, rule, scope and message denial.",
     "iteration": "make ci.local.iteration passed 8 executed targets. .runtime/frontend-dev-validation/executions/20261229T140637Z-1883887-883918466/receipt.json",
     "installed": "verify.product.fact_closure.orm passed 1/1. .runtime/test-baseline/1798553240839285238/receipt.json. Only the offline message denial test followed for code. Runtime and installed checks unchanged.",
-    "logs": ".runtime/employee-role-1455-1456/"
+    "logs": ".runtime/employee-role-1455-1456/",
+    "PIT-009": "Publication stopped before push at beb2c17bd. Only chatter_timeline.py differed among pinned inputs. Invalidate assembled responses by bumping v353 to v354 and pinning the complete new input digest. No other handler behavior, product XML or ORM assertion changed. Cache invalidation is verified separately from prior installed business observations. Assembler 70 passed, plus product language, stable projection, scene ownership, node component and timeline checks. Compared plan-current.log with plan-pin.log. Only native_analysis_required was added to configurationFactScope. This new obligation and exact candidate installation belong to remote CI. The earlier installed run does not cover them."
   }
 }

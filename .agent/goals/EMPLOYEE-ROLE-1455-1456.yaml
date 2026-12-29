@@ -18,7 +18,9 @@
         "addons/smart_core/handlers/chatter_timeline.py",
         "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
         "docs/engineering_convergence/complexity_budget_report.md",
-        "docs/engineering_convergence/split_plan_queue.md"
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "product_behavior": "按原生视图交付授权记录列名，按当前用户实际权限核对员工详情和协作记录。"
     }
