@@ -81,7 +81,7 @@
           </li>
         </ol>
         <MyWorkApprovalWorkspace
-          v-if="!busy && (current.target.work_item_origin || current.section !== 'todo')" :key="approvalSelectionKey(current)"
+          v-if="!busy && !replacingLink && (current.target.work_item_origin || current.section !== 'todo')" :key="approvalSelectionKey(current)"
           :inline-item="current" :workspace="workspace" @refresh="afterDecision" />
       </article>
     </div>
@@ -131,7 +131,8 @@ const display = (fact: ProductMyWorkFact) => formatProductMyWorkFact(fact, zone.
 const date = (value: string) => value ? display({ key: 'time', label: '', value, display_role: 'datetime' }) : '';
 const options = (labels: string[], all: string) => [{ value: '', label: all }, ...labels.map(label => ({ value: label, label }))];
 
-let replacingLink = '';
+// The inline contract captures fullPath. Mount it only after step navigation settles.
+const replacingLink = ref('');
 function syncLink(step?: number) {
   if (route.query.work_item_id === undefined || String(step) === route.query.work_item_id) return;
   const next = { ...route.query };
@@ -140,9 +141,9 @@ function syncLink(step?: number) {
   else delete next.work_item_id;
   const target = { path: route.path, query: next, hash: route.hash };
   const path = router.resolve(target).fullPath;
-  replacingLink = path;
+  replacingLink.value = path;
   void router.replace(target).finally(() => {
-    if (replacingLink === path) replacingLink = '';
+    if (replacingLink.value === path) replacingLink.value = '';
   });
 }
 
@@ -232,7 +233,7 @@ watch([() => session.token, () => session.recordContext?.company_id, () => sessi
     ++request;
     return;
   }
-  if (replacingLink === route.fullPath && now.slice(0, 5).every((value, i) => value === before[i])) return;
+  if (replacingLink.value === route.fullPath && now.slice(0, 5).every((value, i) => value === before[i])) return;
   ++request;
   workspace.value = undefined;
   applied = {};

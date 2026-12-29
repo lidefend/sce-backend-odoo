@@ -22,7 +22,7 @@ function fixture(stage) {
   return JSON.parse(rows[0].slice('APPROVAL_JOINT='.length));
 }
 
-const { actors, tasks, published } = fixture('prepare');
+const { actors, tasks } = fixture('prepare');
 const browser = await launchChromium({ headless: true });
 const api = req => req.method() === 'POST' && req.url().includes('/api/v1/intent') && req.postDataJSON();
 const work = 'menu_sc_my_work';
@@ -121,7 +121,6 @@ async function history(actor, task, expected) {
 }
 
 try {
-  log('publication', published);
   const reviewer = tasks.granted.reviewers[0].find(key => tasks.denied.reviewers[0].includes(key));
   assert.ok(reviewer && reviewer !== 'admin');
   const hidden = await login(reviewer);
@@ -159,6 +158,7 @@ try {
   await (await direct.count() ? direct : card.getByRole('button', { name: '打开详情' })).click();
   await page.locator(detail(firstId) + ' .review-actions').waitFor();
   assert.equal(Number(new URL(page.url()).searchParams.get('work_item_id')), firstId);
+  log('home-approval-work', { firstId, before, expectedCount, extraCountRequests: config.state.counts - before });
   const other = firstId === tasks.granted.steps[0] ? tasks.denied : tasks.granted;
   await select(config, other);
   await page.waitForURL(url => Number(url.searchParams.get('work_item_id')) === other.steps[0]);
@@ -234,7 +234,7 @@ try {
 } catch (err) {
   if (active && !active.isClosed()) log('failed-at', {
     path: new URL(active.url()).pathname, alerts: await active.locator('[role=alert]').allTextContents(),
-    visible: (await active.locator('body').innerText()).slice(0, 860),
+    visible: (await active.locator('body').innerText()).slice(-720),
   });
   throw err;
 } finally {
