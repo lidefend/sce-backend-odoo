@@ -1557,6 +1557,17 @@ if plan["mode"] == "demo":
     }}
     from odoo.addons.smart_construction_demo.seed.business_roles import MODEL_SEATS
 
+    payment = env.ref("smart_construction_demo.payment_request_floorplan_demo_record", raise_if_not_found=False)
+    if payment:
+        from odoo.addons.smart_construction_demo.seed.steps.step_company_membership import payment_visibility
+        payload["demo_payment_visibility"] = payment_visibility(env, payment)
+        payload["demo_payment_roles"] = {{}}
+        for login in ("wutao", "demo_full"):
+            user = env["res.users"].search([("login", "=", login)])
+            assignments = env["sc.user.role.assignment"].search([
+                ("user_id", "=", user.id), ("company_id", "=", payment.company_id.id), ("state", "=", "active"),
+            ])
+            payload["demo_payment_roles"][login] = assignments.mapped("role_id.code")
     project = env.ref("smart_construction_demo.sc_demo_project_001", raise_if_not_found=False)
     if project:
         variations = env["sc.site.variation"].search([

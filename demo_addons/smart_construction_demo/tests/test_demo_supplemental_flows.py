@@ -765,6 +765,50 @@ class SupplementalFlows(unittest.TestCase):
                 (step.get("id"), scope_key),
             )
 
+    def test_demo_payment_role_uses_another_admin_and_requires_activation(self):
+        from unittest.mock import MagicMock, Mock
+
+        admin = SimpleNamespace(id=23, active=True)
+        principal = SimpleNamespace(id=25)
+        assignment = Mock(state="draft")
+        roles, assignments = Mock(), Mock()
+        roles.search.return_value = MagicMock(id=37)
+        roles.search.return_value.__len__.return_value = 1
+        assignments.search.return_value = assignment
+        api = Mock()
+        api.Environment.return_value = {"sc.business.role": roles, "sc.user.role.assignment": assignments}
+        env = SimpleNamespace(ref=lambda xmlid: admin, cr=object(), context={})
+        activate = function("step_company_membership.py", "_activate_payment_role",
+                            api=api, UserError=ValueError)
+        company = SimpleNamespace(ids=[7], id=7)
+        with self.assertRaisesRegex(ValueError, "separate active"):
+            activate(env, admin, company)
+        with self.assertRaisesRegex(ValueError, "not active"):
+            activate(env, principal, company)
+        api.Environment.assert_called_once_with(env.cr, 23, {"allowed_company_ids": [7]}, su=False)
+        self.assertIn(("code", "=", "finance_user"), roles.search.call_args.args[0])
+        assignment.state = "active"
+        activate(env, principal, company)
+        assignment.action_activate.assert_called_once()
+        assignments.create.assert_not_called()
+
+    def test_payment_access_rejects_missing_main_or_leaked_secondary_sample(self):
+        from unittest.mock import Mock
+
+        env = Mock()
+        rows = {"payment.request": True, "project.project": True}
+        for login in ("wutao", "demo_full"):
+            for company in ("main", "second"):
+                for model in rows:
+                    result = {name: {"main": dict(rows), "second": dict.fromkeys(rows, False)}
+                              for name in ("wutao", "demo_full")}
+                    result[login][company][model] = company == "second"
+                    prepare = function("step_company_membership.py", "_prepare_payment_access",
+                                       _demo_project_members=Mock(), _activate_payment_role=Mock(),
+                                       payment_visibility=Mock(return_value=result), print=Mock(), UserError=ValueError)
+                    with self.subTest(login=login, company=company, model=model), self.assertRaisesRegex(ValueError, login):
+                        prepare(env)
+
     def test_user_role_replacement_reenrolls_before_return(self):
         events = []
         fake_os = SimpleNamespace(environ={"SC_DEMO_USER_PASSWORD": "test-only"},
