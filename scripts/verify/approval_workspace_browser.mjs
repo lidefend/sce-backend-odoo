@@ -216,11 +216,13 @@ try {
   const final = await select(director, contract, 1);
   assert.ok((await final.innerText()).includes('已核对'));
   const confirmed = await decide(director, contract, 'approve', '', 1);
-  assert.equal(confirmed.business, '已确认');
+  assert.equal(confirmed.flow, '审批通过');
+  assert.equal(confirmed.business, '审批通过');
   for (const [task, decision, opinion] of [[tasks.payment1, 'reject', ''], [tasks.payment2, 'reject', '请补充发票'],
     [tasks.payment0, 'approve', '']]) {
     await select(finance, task);
-    await decide(finance, task, decision, opinion);
+    const payment = await decide(finance, task, decision, opinion);
+    if (decision === 'approve') assert.equal(payment.business, '审批通过');
   }
   await history(finance, contract, 2);
   for (const [who, task, hidden, action] of [['site', tasks.general, tasks.subcontract, 'approve'],
@@ -229,7 +231,8 @@ try {
     await actor.open(approvals);
     await select(actor, task);
     assert.equal(await actor.page.locator(row(hidden.steps[0])).count(), 0);
-    await decide(actor, task, action);
+    const result = await decide(actor, task, action);
+    if (action === 'approve') assert.equal(result.business, '审批通过');
     await history(actor, task, 1);
   }
   assert.ok(fixture('readback').verified);

@@ -16,7 +16,10 @@
                     <filter string="日报表" name="daily_report" domain="[('diary_type', '=', '日报表')]"/>
                     <filter string="周报表" name="weekly_report" domain="[('diary_type', '=', '周报表')]"/>
                     <filter string="月报表" name="monthly_report" domain="[('diary_type', '=', '月报表')]"/>
-                    <filter string="已确认" name="state_confirmed" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="state_confirmed" string="已确认" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'no')]"/>
+                    <filter name="historical_confirmation" string="历史已确认" domain="[('state', '=', 'legacy_confirmed')]"/>
                     <filter string="已完成" name="state_done" domain="[('state', '=', 'done')]"/>
                     <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                     <filter string="按状态" name="group_state" context="{'group_by': 'state'}"/>

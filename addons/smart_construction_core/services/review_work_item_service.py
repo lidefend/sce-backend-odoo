@@ -343,8 +343,8 @@ class CurrentWorkItemService:
         status = {"approved": "已同意", "rejected": "已驳回", "pending": "待审批", "waiting": "等待上一步"}
         rejected = any(step["status"] == "rejected" for step in steps)
         passed = all(step["status"] == "approved" for step in steps)
-        state = ("rejected", "审批已驳回") if rejected else ("approved", "审批已通过") if passed else (
-            ("closed", "本轮已结束") if archived else ("pending", "审批中"))
+        state = ("rejected", "审批已驳回") if rejected else ("approved", record._sc_approval_progress_label("validated")) if passed else (
+            ("closed", "本轮已结束") if archived else ("pending", record._sc_approval_progress_label("pending")))
         for step in steps:
             step["label"] = status[step["status"]]
             if step["status"] in ("pending", "waiting"):
@@ -371,7 +371,7 @@ class CurrentWorkItemService:
             self._state_labels[record._name] = dict(meta.get("selection") or [])
         if self._state_labels[record._name]:
             value = record.read([state_field])[0][state_field]
-            business_state = self._state_labels[record._name].get(value, "")
+            business_state = record._sc_approval_state_label() or self._state_labels[record._name].get(value, "")
             # Preview is a batch preparation stage, not the beneficiary's access status.
             if record._name == "sc.business.role.change" and value == "preview":
                 business_state = record.next_step_text or ""

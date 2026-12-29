@@ -70,6 +70,7 @@ export function normalizeListRelationValue(
 type CellPresentationInput = {
   raw: unknown;
   column: ColumnSemanticInput;
+  displayValues?: unknown;
   relationItems?: Array<{ id: number; label: string }>;
   currencyLabel?: string;
   attachmentText?: string;
@@ -140,6 +141,17 @@ export function presentListCell(input: CellPresentationInput) {
   const value = ['many2one', 'many2many', 'one2many', 'json'].includes(fieldType)
     ? relationValue
     : resolveLocalizedDisplayValue(relationValue, { emptyText });
+  let selection = column.selection;
+  const displays = input.displayValues;
+  if (fieldType === 'selection' && displays && typeof displays === 'object' && !Array.isArray(displays)) {
+    const item = (displays as Record<string, unknown>)[column.field];
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      const { value: original, label } = item as Record<string, unknown>;
+      if (original === raw && typeof label === 'string' && label.trim()) {
+        selection = selection?.map(option => option.value === original ? { ...option, label } : option);
+      }
+    }
+  }
   const presentation = presentDeclaredBusinessValue({
     field: {
       name: column.field,
@@ -148,7 +160,7 @@ export function presentListCell(input: CellPresentationInput) {
       componentKey: column.componentKey,
       widget: column.widget,
       cellRole: column.cellRole,
-      selection: column.selection,
+      selection,
       digits: column.digits,
       unit: column.unit,
       temporal: column.temporal,

@@ -241,6 +241,51 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         rec.env = Env(context={}, company=rec.company_id, policy=rec.policy, user=42)
         return rec
 
+    def test_approval_labels_follow_each_native_state_field_and_completed_stage(self):
+        guard = POLICY.with_name("approval_reviewer_guard.py")
+        methods = [node for node in ast.walk(ast.parse(guard.read_text()))
+                   if isinstance(node, ast.FunctionDef) and node.name in (
+                       "_sc_approval_progress_label", "_sc_approval_state_label")]
+        for method in methods:
+            method.decorator_list = []
+        namespace = {"_": lambda text: text}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(guard), "exec"), namespace)
+
+        class Document(dict):
+            ensure_one = lambda self: self
+            _sc_approval_progress_label = namespace["_sc_approval_progress_label"]
+            label = namespace["_sc_approval_state_label"]
+
+        for model, field, target, decision, executed in (
+            ("sc.general.contract", "state", "confirmed", "confirmed", "signed"),
+            ("construction.contract", "state", "confirmed", "confirmed", "running"),
+            ("sc.site.variation", "state", "confirmed", "confirmed", "cancelled"),
+            ("payment.request", "state", "confirmed", "approved", "done"),
+            ("sc.settlement.order", "state", "confirmed", "approve", "done"),
+            ("sc.material.acceptance", "state", "approved", "approved", "accepted"),
+            ("sc.subcontract.settlement", "state", "approved", "approved", "confirmed"),
+            ("sc.plan.report", "state", "accepted", "accepted", "cancel"),
+            ("project.project", "sc_approval_state", "approved", "approved", "draft"),
+        ):
+            with self.subTest(model=model):
+                doc = Document()
+                doc._name, doc._state_field, doc._state_to = model, field, [target]
+                doc[field] = "draft"
+                for status in ("waiting", "pending"):
+                    doc.validation_status = status
+                    self.assertEqual(doc.label(), "审批中")
+                doc.validation_status = "no"
+                self.assertFalse(doc.label())
+                doc[field] = decision
+                self.assertEqual(doc.label(), "已确认")
+                doc.validation_status = "validated"
+                self.assertEqual(doc.label(), "审批通过")
+                self.assertEqual(doc[field], decision)
+                doc[field] = executed
+                self.assertFalse(doc.label())
+                doc[field] = "legacy_confirmed"
+                self.assertFalse(doc.label())
+
     def test_shared_submission_route_has_no_model_specific_policy_branch(self):
         for model in ('payment.request', 'sc.expense.claim', 'sc.settlement.order', 'another.business.document'):
             for required in (False, True):

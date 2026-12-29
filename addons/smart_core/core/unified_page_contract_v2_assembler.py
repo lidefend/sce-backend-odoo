@@ -24,7 +24,7 @@ from .native_modifier_comparison import compare_python_modifier
 from .native_modifier_context import evaluate_context_modifier, native_modifier_values, native_field_value
 from .navigation_entry_target import normalize_entry_target, resolve_scene_key
 
-from .field_presentation_usage import assert_field_body_usage, statically_hidden
+from .field_presentation_usage import assert_field_body_usage, selection_display_values, statically_hidden
 from .form_structure_authority import TECHNICAL_FIELD_CODES
 from .action_semantics_vocabulary import (
     EXECUTORS as ACTION_SEMANTICS_EXECUTORS,
@@ -1710,6 +1710,9 @@ def _upgrade_contract_v2_field_descriptors(
     record_id = _positive_int(main_data.get("id"), 0)
     monetary_field_codes: set[str] = set()
     dynamic_selection_fields: set[str] = set()
+    labels = {}
+    if env is not None and model_name and record_id:
+        labels = selection_display_values(env[model_name], [main_data]).get(record_id, {})
     if env is not None and model_name:
         try:
             model = env[model_name]
@@ -1768,6 +1771,11 @@ def _upgrade_contract_v2_field_descriptors(
                     dynamic_selection_fields=dynamic_selection_fields,
                 )
                 if strict:
+                    display = labels.get(strict["fieldCode"])
+                    if display and strict.get("selection"):
+                        for pair in strict["selection"]:
+                            if pair[0] == display["value"]:
+                                pair[1] = display["label"]
                     widget["fieldDescriptor"] = strict
                     widget.pop("componentKey", None)
                 elif _text(_dict(widget.get("fieldDescriptor")).get("type") or _dict(widget.get("fieldDescriptor")).get("ttype")) == "monetary":

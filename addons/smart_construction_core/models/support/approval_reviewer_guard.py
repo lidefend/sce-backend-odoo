@@ -73,6 +73,64 @@ class ScApprovalDraftFormMixin(models.AbstractModel):
 class TierValidationReviewerGuard(models.AbstractModel):
     _inherit = "tier.validation"
 
+    @api.model
+    def _sc_approval_progress_label(self, status):
+        if status in ("pending", "waiting"):
+            return _("审批中")
+        if status == "validated":
+            return _("审批通过")
+        return ""
+
+    def _sc_approval_state_label(self):
+        """Label the current decision stage without changing the business key.
+
+        OCA computes validation_status from this document's steps, independently
+        of today's policy. An execution after the decision keeps its own label.
+        """
+        self.ensure_one()
+        status = self.validation_status
+        if status in ("waiting", "pending"):
+            return self._sc_approval_progress_label(status)
+        state = self[self._state_field]
+        # Some finance models use approved instead of OCA's default confirmed.
+        # A subsequent manual confirmation (e.g. settlement) is a separate act.
+        decision = (
+            state == "approved"
+            or (state in ("confirmed", "accepted") and state in self._state_to)
+            or (state == "approve" and self._name == "sc.settlement.order")
+        )
+        if decision and status == "validated":
+            return self._sc_approval_progress_label(status)
+        if decision and status == "no":
+            return _("已确认")
+        return ""
+
+    def _sc_selection_display_values(self, field_names):
+        """Batch display projection for authorized native selection fields."""
+        field = self._state_field
+        names = {field, "validation_status"}.intersection(field_names)
+        if not self or not names:
+            return {}
+        readable = self.fields_get([field, "validation_status"], attributes=["type"])
+        if "validation_status" not in readable:
+            return {}
+        result = {}
+        for record in self:
+            labels = {}
+            if field in names and field in readable:
+                label = record._sc_approval_state_label()
+                if label:
+                    labels[field] = {"value": record[field], "label": label}
+            if "validation_status" in names:
+                status = record.validation_status
+                if status in ("waiting", "pending", "validated"):
+                    labels["validation_status"] = {
+                        "value": status, "label": self._sc_approval_progress_label(status),
+                    }
+            if labels:
+                result[record.id] = labels
+        return result
+
     def _tier_validation_check_state_on_write(self, vals):
         if self._state_field in vals:
             # A review can complete in this transaction before its state callback.

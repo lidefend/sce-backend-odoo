@@ -238,11 +238,11 @@
           v-for="(row, index) in records"
           :key="`mobile-${String(row.id ?? index)}`"
           :record-key="String(row.id ?? index)"
-          :identity="semanticCell(mobileIdentityField, columnValue(row, mobileIdentityField)).text"
+          :identity="semanticCell(mobileIdentityField, columnValue(row, mobileIdentityField), [], row).text"
           :facts="mobileRecordFacts(row)"
           :status-value="mobileStatusField ? String(columnValue(row, mobileStatusField) ?? '') : ''"
-          :status-label="mobileStatusField ? semanticCell(mobileStatusField, columnValue(row, mobileStatusField)).text : ''"
-          :status-semantic="mobileStatusField ? statusSemantic(semanticCell(mobileStatusField, columnValue(row, mobileStatusField)).tone) : 'default'"
+          :status-label="mobileStatusField ? semanticCell(mobileStatusField, columnValue(row, mobileStatusField), [], row).text : ''"
+          :status-semantic="mobileStatusField ? statusSemantic(semanticCell(mobileStatusField, columnValue(row, mobileStatusField), [], row).tone) : 'default'"
           :selected="isSelected(row)"
           :selection-enabled="showSelectionColumn"
           :selection-disabled="loading || !rowId(row)"
@@ -763,6 +763,7 @@ function semanticCell(field: string, value: unknown, relationItems: Array<{ id: 
   return presentListCell({
     raw: ['many2one', 'many2many', 'one2many'].includes(type) ? relationValue : value,
     column: columnSemanticInput(field),
+    displayValues: row?.__display_values,
     relationItems,
     currencyLabel,
     attachmentText,
@@ -897,7 +898,7 @@ function collectionRowCellProps(row: Record<string, unknown>, field: string) {
     favoriteHint,
     favoriteWritable: kind === 'favorite' && Boolean(props.onToggleFavorite) && !favoriteHint,
     secondaryText: shouldRenderRowSecondary(field, row)
-      ? semanticCell(rowSecondary.value, columnValue(row, rowSecondary.value)).text
+      ? semanticCell(rowSecondary.value, columnValue(row, rowSecondary.value), [], row).text
       : '',
     links,
     relationItems,
@@ -1322,7 +1323,7 @@ function onSelectAllChange(checked: boolean) { onToggleAll(checked); }
 function onRowCheckboxChange(row: Record<string, unknown>, checked: boolean) { onToggleRow(row, checked); }
 
 function rowSelectionLabel(row: Record<string, unknown>) {
-  return uiLabel('select_record', `选择${semanticCell(mobileIdentityField.value, columnValue(row, mobileIdentityField.value)).text}`);
+  return uiLabel('select_record', `选择${semanticCell(mobileIdentityField.value, columnValue(row, mobileIdentityField.value), [], row).text}`);
 }
 
 const rowPrimary = computed(() => props.listProfile?.row_primary || '');

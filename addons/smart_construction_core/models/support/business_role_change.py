@@ -166,12 +166,8 @@ class BusinessRoleChange(models.Model):
 
     @api.depends('state', 'validation_status', 'review_ids', 'queue_state')
     def _compute_approval_progress_text(self):
-        labels = {
-            'waiting': _('待审批'),
-            'pending': _('待审批'),
-            'validated': _('审批已通过'),
-            'rejected': _('已驳回'),
-        }
+        labels = {status: self._sc_approval_progress_label(status) for status in ('waiting', 'pending', 'validated')}
+        labels['rejected'] = _('已驳回')
         for change in self:
             if change.state == 'cancelled':
                 progress = _('已取消')

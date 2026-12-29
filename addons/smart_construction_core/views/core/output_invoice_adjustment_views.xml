@@ -13,7 +13,8 @@
                     <field name="partner_id"/>
                     <field name="contract_id"/>
                     <field name="invoice_issue_company"/>
-                    <filter string="草稿" name="state_draft" domain="[('state', '=', 'draft')]"/>
+                    <filter string="草稿" name="state_draft" domain="[('state', '=', 'draft'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
                     <filter string="已确认" name="state_confirmed" domain="[('state', '=', 'confirmed')]"/>
                     <filter string="已取消" name="state_cancel" domain="[('state', '=', 'cancel')]"/>
                     <group expand="0" string="分组">

@@ -3854,7 +3854,7 @@ class TestScenarioDirectInitialization(
             mixed = (first_grant | role_assignment).action_activate()
             batch = Change.browse(mixed["res_id"])
             self.assertTrue(batch.review_ids)
-            self.assertEqual(batch.approval_progress_text, "待审批")
+            self.assertEqual(batch.approval_progress_text, "审批中")
             self.assertEqual(first_grant.role_configuration_state, "未生效；授权待审批")
             self.assertEqual(role_assignment.role_configuration_state, "已撤销；重新授权待审批")
 

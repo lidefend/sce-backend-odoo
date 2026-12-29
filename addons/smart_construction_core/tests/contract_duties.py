@@ -20,6 +20,17 @@ def assert_contract_duties(case):
     company = case.env["res.company"].create({"name": "Independent duties"})
     BusinessTransactionCase.register_business_company(company, tenant_key="duties-%s" % company.id)
     env = case.env(context=dict(case.env.context, allowed_company_ids=company.ids))
+    from ..models.support.state_machine import ScStateMachine
+    case.assertEqual(env[DAILY]._fields["state"].selection, ScStateMachine.selection(DAILY))
+    routed = {name for name, model in env.registry.models.items()
+              if not model._abstract and not model._transient
+              and getattr(model._fields.get("review_ids"), "comodel_name", None) == "tier.review"
+              and "validation_status" in model._fields}
+    case.assertTrue({DAILY, CHANGE, VARIATION, ROLE_CHANGE, "payment.request"} <= routed)
+    for model in sorted(routed):
+        case.assertTrue(callable(env[model]._sc_selection_display_values), model)
+        case.assertIn(env[model]._state_field, env[model]._fields, model)
+    _logger.info("APPROVAL-WORKSPACE-01 installed selection projection on %s tier models", len(routed))
     policies = env["sc.approval.policy"]
     policies.search([
         ("target_model", "in", [ROLE_CHANGE, DAILY, CHANGE, VARIATION]),
@@ -140,6 +151,10 @@ def assert_contract_duties(case):
     case.assertEqual(document.state, "confirmed")
     case.assertEqual(edit.state, "effective")
     case.assertFalse(document.review_ids or edit.review_ids)
+    _assert_contract_state_label(case, document, "已确认")
+    direct_contract = daily[DAILY].create(values.copy())
+    direct_contract.action_confirm()
+    case.assertFalse(edit._sc_approval_state_label())
     with case.assertRaises(AccessError):
         edit.action_create_settlement_adjustment()
     _logger.info("AUTH-NAV-01C no policy direct effect, action boundaries and amount separation verified")
@@ -149,6 +164,7 @@ def assert_contract_duties(case):
     check(manager, {DAILY}, {DAILY})
     document.with_env(manager).action_signed()
     case.assertEqual(document.state, "signed")
+    case.assertFalse(document._sc_approval_state_label())
     for model, data, state in ((DAILY, values, "signed"), (CHANGE, amendment, "effective")):
         actor = daily if model == DAILY else change
         with case.assertRaises(AccessError), env.cr.savepoint():
@@ -200,6 +216,7 @@ def assert_contract_duties(case):
     _decide_from_work_item(case, reviewer, rejected, "reject_tier")
     case.assertFalse(pending.with_env(executive).can_review)
     case.assertFalse(pending.sc_approval_form_editable)
+    _assert_contract_state_label(case, pending, "审批中")
     with case.assertRaises(UserError):
         pending.action_confirm()
     with case.assertRaises(UserError):
@@ -232,7 +249,16 @@ def assert_contract_duties(case):
     _decide_from_work_item(case, reviewer, pending, "validate_tier", reason="付款依据已核对", partial=True)
     case.assertTrue(pending.with_env(executive).can_review)
     _decide_from_work_item(case, executive, pending, "validate_tier", previous="付款依据已核对")
-    _logger.info("APPROVAL-WORKSPACE-01 two distinct reviewers, first opinion visible and only final approval confirmed")
+    _assert_contract_state_label(case, pending, "审批通过")
+    # Both rows carry the same raw key and the same company now requires reviews.
+    from odoo.addons.smart_core.core.field_presentation_usage import selection_display_values
+    pair = direct_contract | pending
+    case.assertEqual(pair.mapped("state"), ["confirmed", "confirmed"])
+    projected = selection_display_values(daily[DAILY], pair.read(["state"]))
+    case.assertEqual(projected[direct_contract.id]["state"]["label"], "已确认")
+    case.assertEqual(projected[pending.id]["state"]["label"], "审批通过")
+    _assert_contract_state_label(case, direct_contract, "已确认")
+    _logger.info("APPROVAL-WORKSPACE-01 two distinct reviewers, final decision and direct confirmation display separately")
     _logger.info("AUTH-NAV-01C configured approval and independent reviewer verified")
 
     _measure_approval_queue(case, daily, reviewer, values)
@@ -580,6 +606,8 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
     case.assertEqual(past["done_by"], actor.uid)
     state = actor[record._name].fields_get(["state"])["state"]["selection"]
     business = dict(state)[expected]
+    if approved and not partial and record._name in (DAILY, VARIATION):
+        business = "审批通过"
     if record._name == ROLE_CHANGE and not approved:
         case.assertEqual(record.approval_progress_text, "已驳回")
         case.assertIn("原有权限保持不变", record.next_step_text)
@@ -588,11 +616,40 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
     case.assertEqual(history["outcome"], {
         "step_id": origin["id"],
         "decision": "已同意" if approved else "已驳回",
-        "flow": "审批中" if partial else ("审批已通过" if approved else "审批已驳回"),
+        "flow": "审批中" if partial else ("审批通过" if approved else "审批已驳回"),
         "business": business,
     })
     _logger.info("AUTH-NAV-01C R1 %s readonly todo %s -> %s, non-reviewer and replay denied",
                  record._name, method, record.state)
+
+
+def _assert_contract_state_label(case, record, expected):
+    """Exercise identical state codes through the list and hydrated form."""
+    from odoo.addons.smart_core.core.field_presentation_usage import selection_display_values
+    from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+    from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+
+    raw = record.read(["state"])
+    labels = selection_display_values(record.env[record._name], raw)
+    case.assertEqual(labels[record.id]["state"], {"value": record.state, "label": expected})
+    response = UiContractV2Handler(record.env, su_env=case.env).handle({
+        "op": "model", "model": record._name, "record_id": record.id, "view_type": "form",
+        "render_profile": "edit", "delivery_profile": "full", "client_type": "web_pc",
+        "accepted_contract_versions": ["2.7.x"],
+        "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+    })
+    case.assertTrue(response.ok, response.to_legacy_dict())
+    case.assertEqual(response.data["dataContract"]["mainData"]["state"], record.state)
+    def state_labels(nodes):
+        for node in nodes:
+            for widget in node.get("widgetList", []):
+                descriptor = widget.get("fieldDescriptor") or {}
+                if descriptor.get("fieldCode") == "state" and descriptor.get("selection"):
+                    yield dict(descriptor["selection"])[record.state]
+            yield from state_labels(node.get("children", []))
+    case.assertEqual(set(state_labels(response.data["layoutContract"]["containerTree"])), {expected})
+    _logger.info("APPROVAL-WORKSPACE-01 native %s validation %s list and V2 %s",
+                 record.state, record.validation_status, expected)
 
 
 def _assert_resubmitted_approval(case, applicant, reviewer, record, old_step):

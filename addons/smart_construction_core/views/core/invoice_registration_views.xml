@@ -30,7 +30,10 @@
                     <filter string="有发票号" name="has_invoice_no" domain="[('invoice_no', '!=', False), ('invoice_no', '!=', '')]"/>
                     <filter string="无发票号" name="missing_invoice_no" domain="['|', ('invoice_no', '=', False), ('invoice_no', '=', '')]"/>
                     <filter string="历史迁移" name="source_origin_legacy" domain="[('source_origin', '=', 'legacy')]"/>
-                    <filter string="已确认" name="state_confirmed" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="state_confirmed" string="已确认" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'no')]"/>
+                    <filter name="historical_confirmation" string="历史已确认" domain="[('state', '=', 'legacy_confirmed')]"/>
                     <filter string="已登记" name="state_registered" domain="[('state', '=', 'registered')]"/>
                     <filter string="公司直营" name="operation_direct" domain="[('operation_strategy', '=', 'direct')]"/>
                     <filter string="联营项目" name="operation_joint" domain="[('operation_strategy', '=', 'joint')]"/>

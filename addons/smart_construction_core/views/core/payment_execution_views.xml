@@ -25,7 +25,10 @@
                     <field name="kingdee_document_no"/>
                     <filter string="付款申请残余" name="source_kind_outflow_request" domain="[('source_kind', '=', 'outflow_request')]"/>
                     <filter string="实付残余" name="source_kind_actual_outflow" domain="[('source_kind', '=', 'actual_outflow')]"/>
-                    <filter string="已确认" name="state_confirmed" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="state_confirmed" string="已确认" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'no')]"/>
+                    <filter name="historical_confirmation" string="历史已确认" domain="[('state', '=', 'legacy_confirmed')]"/>
                     <filter string="已付款" name="state_paid" domain="[('state', '=', 'paid')]"/>
                     <filter string="公司直营" name="operation_direct" domain="[('operation_strategy', '=', 'direct')]"/>
                     <filter string="联营项目" name="operation_joint" domain="[('operation_strategy', '=', 'joint')]"/>

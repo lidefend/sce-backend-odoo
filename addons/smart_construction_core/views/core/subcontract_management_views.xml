@@ -98,8 +98,10 @@
                 <field name="subcontractor_id"/>
                 <field name="owner_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
-                <filter string="已确认" name="approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                <filter name="approved" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按关联合同" name="group_contract" context="{'group_by': 'contract_id'}"/>
                 <filter string="按分包单位" name="group_subcontractor" context="{'group_by': 'subcontractor_id'}"/>
@@ -219,8 +221,10 @@
                 <field name="suggested_subcontractor_id"/>
                 <field name="applicant_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
-                <filter string="已确认" name="approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                <filter name="approved" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                 <filter string="紧急" name="urgent" domain="[('priority', '=', 'urgent')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按日期" name="group_request_date" context="{'group_by': 'request_date'}"/>
@@ -468,7 +472,8 @@
                 <field name="settlement_date"/>
                 <field name="owner_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
                 <filter string="已确认" name="confirmed" domain="[('state', '=', 'confirmed')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按分包登记" name="group_register" context="{'group_by': 'register_id'}"/>

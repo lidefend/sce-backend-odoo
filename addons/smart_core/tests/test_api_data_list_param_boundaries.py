@@ -297,6 +297,29 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(semantics["visible_name"]["aggregate"], "none")
         self.assertEqual(semantics["visible_name"]["aggregation_field"], "")
 
+    def test_selection_labels_stay_bound_to_each_authorized_value(self):
+        model = types.SimpleNamespace(_fields={
+            "phase": types.SimpleNamespace(type="selection"),
+            "other": types.SimpleNamespace(type="selection"),
+            "name": types.SimpleNamespace(type="char"),
+        })
+        model.browse = lambda ids: model
+        def labels(names):
+            self.assertEqual(names, {"phase", "other"})
+            return {4: {"phase": {"value": "a", "label": "First", "private": 1},
+                        "other": {"value": "a", "label": "Hidden"}},
+                    5: {"phase": {"value": "b", "label": "Stale"}},
+                    6: {"phase": {"value": "a", "label": "Second"}},
+                    7: {"phase": {"value": "a", "label": "Absent"}}}
+        model._sc_selection_display_values = labels
+        rows = [{"id": 4, "phase": "a", "name": "sample"}, {"id": 5, "phase": "a"},
+                {"id": 6, "phase": "a", "other": "b"}]
+        result = self.handler._attach_relation_display_values(model, rows)
+        self.assertEqual(result[0]["__display_values"], {"phase": {"value": "a", "label": "First"}})
+        self.assertNotIn("__display_values", result[1])
+        self.assertEqual(result[2]["__display_values"]["phase"]["label"], "Second")
+        self.assertEqual([row["phase"] for row in rows], ["a"] * 3)
+
     def test_x2many_list_values_receive_backend_owned_display_projection(self):
         field = lambda field_type, comodel_name="": types.SimpleNamespace(
             type=field_type,

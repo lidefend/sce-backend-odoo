@@ -266,13 +266,14 @@ class PaymentRequestWorkItemService:
                     "value": str(record.reject_reason or "未提供原因"),
                 },
             )
+        state_label = record._sc_approval_state_label() or self._state_labels.get(record.state) or record.state
         search_text = " ".join(
             filter(
                 None,
                 [
                     str(record.display_name or record.name or ""),
                     "付款申请",
-                    str(self._state_labels.get(record.state) or record.state or ""),
+                    str(state_label or ""),
                     *(str(row.get("value") or "") for row in facts),
                 ],
             )
@@ -284,7 +285,7 @@ class PaymentRequestWorkItemService:
             "record": {"label": str(record.display_name or record.name or "付款申请")},
             "state": {
                 "key": str(record.state or ""),
-                "label": str(self._state_labels.get(record.state) or record.state or "未知状态"),
+                "label": str(state_label or "未知状态"),
             },
             "project": self._ref(project),
             "company": self._ref(company),

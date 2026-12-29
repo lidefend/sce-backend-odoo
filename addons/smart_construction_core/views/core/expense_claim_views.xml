@@ -427,7 +427,7 @@
                     <filter name="finance_interfund" string="内部往来资金" domain="[('financial_flow', '=', 'interfund')]"/>
                     <filter name="operation_direct" string="公司直营" domain="[('operation_strategy', '=', 'direct')]"/>
                     <filter name="operation_joint" string="联营项目" domain="[('operation_strategy', '=', 'joint')]"/>
-                    <filter name="confirmed" string="已确认/完成" domain="[('state', 'in', ['approved', 'done', 'legacy_confirmed'])]"/>
+                    <filter name="confirmed" string="审批通过/已确认/已完成" domain="[('state', 'in', ['approved', 'done', 'legacy_confirmed'])]"/>
                     <filter name="anchor_required" string="需关联申请" domain="[('payment_anchor_policy', 'in', ['pay_request_required', 'receive_request_required'])]"/>
                     <filter name="anchor_not_applicable" string="不关联申请" domain="[('payment_anchor_policy', 'in', ['noncash_no_request', 'interfund_no_request'])]"/>
                     <filter name="legacy_optional_anchor" string="历史事实" domain="[('payment_anchor_policy', '=', 'legacy_optional')]"/>
@@ -477,8 +477,10 @@
                     <filter name="deposit_return" string="保证金退回" domain="[('handling_kind', 'in', ['bid_deposit_return', 'contract_deposit_return'])]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
-                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
-                    <filter name="approved" string="已批准" domain="[('state', '=', 'approved')]"/>
+                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                     <filter name="done" string="已完成" domain="[('state', 'in', ['done', 'legacy_confirmed'])]"/>
                     <filter name="cancelled" string="已取消" domain="[('state', '=', 'cancel')]"/>
                     <separator/>
@@ -514,8 +516,10 @@
                     <filter name="deduction_refund" string="扣款实缴退回" domain="[('handling_kind', '=', 'deduction_refund')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
-                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
-                    <filter name="approved" string="已批准" domain="[('state', '=', 'approved')]"/>
+                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                     <filter name="done" string="已完成" domain="[('state', 'in', ['done', 'legacy_confirmed'])]"/>
                     <filter name="cancelled" string="已取消" domain="[('state', '=', 'cancel')]"/>
                     <group expand="0" string="分组">
@@ -547,8 +551,10 @@
                     <filter name="repayment_project_company" string="项目还公司款登记" domain="[('handling_kind', '=', 'repayment_project_company')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
-                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
-                    <filter name="approved" string="已批准" domain="[('state', '=', 'approved')]"/>
+                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                     <filter name="done" string="已完成" domain="[('state', 'in', ['done', 'legacy_confirmed'])]"/>
                     <filter name="cancelled" string="已取消" domain="[('state', '=', 'cancel')]"/>
                     <group expand="0" string="分组">
@@ -580,8 +586,10 @@
                     <filter name="deposit_receive" string="保证金收取" domain="[('claim_type', '=', 'deposit_receive')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
-                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
-                    <filter name="approved" string="已批准" domain="[('state', '=', 'approved')]"/>
+                    <filter name="submitted" string="已提交" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                     <filter name="done" string="已完成" domain="[('state', 'in', ['done', 'legacy_confirmed'])]"/>
                     <filter name="cancelled" string="已取消" domain="[('state', '=', 'cancel')]"/>
                     <group expand="0" string="分组">

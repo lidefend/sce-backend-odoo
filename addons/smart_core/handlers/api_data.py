@@ -74,6 +74,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
 from ..core.request_params import parse_non_negative_int, parse_positive_int
 from ..utils.extension_hooks import call_extension_hook_first
 from ..utils.localized_display import localized_display_value
+from ..core.field_presentation_usage import selection_display_values
 from ..utils.reason_codes import (
     REASON_BUSINESS_RULE_FAILED,
     REASON_CURRENCY_FIELD_MISSING,
@@ -767,7 +768,7 @@ class ApiDataHandler(BaseIntentHandler):
         return normalized
 
     def _attach_relation_display_values(self, env_model, rows, field_semantics=None, *, attachment_fields=()):
-        """Attach ACL-respecting display labels for requested x2many values.
+        """Attach authorized per-record labels for selection and x2many values.
 
         ORM list reads intentionally preserve relational ids for mutations. The
         product renderer must not turn those ids into user-facing text, so the
@@ -776,6 +777,12 @@ class ApiDataHandler(BaseIntentHandler):
         records = rows if isinstance(rows, list) else []
         if not records:
             return records
+        projected = selection_display_values(env_model, records)
+        if projected:
+            for row in records:
+                values = projected.get(row.get("id"))
+                if values:
+                    row.setdefault("__display_values", {}).update(values)
         relation_fields = {}
         detail_relations = set()
         for field_name in attachment_fields:

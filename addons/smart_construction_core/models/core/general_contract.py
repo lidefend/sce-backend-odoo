@@ -38,7 +38,14 @@ class ScGeneralContract(models.Model):
         index=True,
     )
     state = fields.Selection(
-        ScStateMachine.GENERAL_CONTRACT_STATES,
+        [
+            ("draft", "草稿"),
+            ("under_review", "审批中"),
+            ("confirmed", "已确认"),
+            ("signed", "已签署"),
+            ("legacy_confirmed", "历史已确认"),
+            ("cancel", "已取消"),
+        ],
         string="状态",
         default="draft",
         required=True,
