@@ -257,12 +257,14 @@ def main(probe=False, purchase=False, cleanup_only=False):
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
         scope = os.environ.get('SC_FE_STD_02', '')
-        if scope not in ('', '1', 'display', 'joint'):
+        if scope not in ('', '1', 'display', 'joint', 'controls'):
             raise ValueError('unknown FE-STD-02 scope')
         if scope:
             env['SC_FE_STD_02'] = '1'
-            if scope == 'joint':
+            if scope in ('joint', 'controls'):
                 env['FE_JOINT_ONLY'] = '1'
+                if scope == 'controls':
+                    env['FE_CONTROLS_ONLY'] = '1'
             if scope == 'display':
                 env['FE_DISPLAY_ONLY'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
@@ -403,7 +405,7 @@ def main(probe=False, purchase=False, cleanup_only=False):
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
             if purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
-                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint'}.get(scope, 'seeded')
+                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint', 'controls': 'FE-STD-02-controls'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()

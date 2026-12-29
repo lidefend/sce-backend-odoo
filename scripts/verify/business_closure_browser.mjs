@@ -120,10 +120,17 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
         targetProject:params.model === 'project.project'
           ? records.some(record => record.display_name?.includes('FE Procurement B')) : undefined});
     }
+    if (req.intent === 'api.data' && params.model === 'construction.contract' && params.op === 'list') {
+      report('contract-lookup',{domain:params.domain,term:params.search_term,trace:res.headers()['x-trace-id']});
+    }
+    if (req.intent === 'api.data' && ['project.project','project.tags'].includes(params.model) && params.op === 'read') {
+      report('tag-read',{model:params.model,fields:params.fields?.includes('tag_ids'),trace:res.headers()['x-trace-id'],
+        records:body?.data?.records?.map(r=>({tags:r.tag_ids,name:params.model==='project.tags'?r.name:undefined}))});
+    }
     if (req.intent === 'api.onchange' && params.model === 'sc.settlement.order') {
       const patch = body?.data?.patch || {};
       report('settlement-onchange', {changed:params.changed_fields, trace:res.headers()['x-trace-id'],
-        status:res.status(), contract:params.values?.contract_id,contractPatch:patch.contract_id,partnerSelected:Boolean(params.values?.partner_id),
+        domain:body?.data?.domain?.contract_id,status:res.status(), contract:params.values?.contract_id,contractPatch:patch.contract_id,partnerSelected:Boolean(params.values?.partner_id),
         partnerPatch:!Object.hasOwn(patch,'partner_id') ? 'unchanged' : patch.partner_id ? 'selected' : 'cleared'});
     }
     if (req.intent === 'api.data' && params.model === 'sc.settlement.order' && params.op === 'create') {
@@ -535,7 +542,11 @@ async function project() {
   await open(await login('fixture_role_std_finance'), 'menu_sc_project_project');
   await page.getByText('FE02 台账项目', {exact:true}).filter({visible:true}).first().click();
   await form().waitFor();
+  mark('read-only project tags');
   verifyDelivery({tag_ids:'many2many'});
+  const delivery = captures.get(page).contracts.at(-1);
+  report('tag-projection',{tags:delivery?.mainData?.tag_ids,displayed:await visibleLabels(),record:delivery?.record_id});
+  for (const label of expected) await field('tag_ids').getByText(label,{exact:true}).first().waitFor({timeout:10000});
   assert.deepEqual(await visibleLabels(),expected);
   assert.equal(await input(field('tag_ids')).count(),0);
   assert.equal(await button(/^(编辑|编辑项目信息|项目信息维护)$/).count(),0);
@@ -853,14 +864,16 @@ try {
     await run('approval', () => decide(decisions[0], true));
     await run('rejection', () => decide(decisions[1], false));
   } else if (env.FE_JOINT_ONLY === '1') {
-    report('scope','FE-STD-02-joint');
+    report('scope', env.FE_CONTROLS_ONLY === '1' ? 'FE-STD-02-controls' : 'FE-STD-02-joint');
     await run('multiple',project);
-    await run('role-change',guidance);
-    const roleOK = await run('custom-role', newRole);
-    if (roleOK) await run('authorized', async () => {
-      const reset = await newUser(roleName);
-      await purchase(account,reset);
-    });
+    if (env.FE_CONTROLS_ONLY !== '1') {
+      await run('role-change',guidance);
+      const roleOK = await run('custom-role',newRole);
+      if (roleOK) await run('authorized',async () => {
+        const reset = await newUser(roleName);
+        await purchase(account,reset);
+      });
+    }
     for (const direction of ['in','out']) await run('search-' + direction, () => settlement(direction,true));
   } else if (env.FE_DISPLAY_ONLY === '1') {
     report('scope', 'display-and-purchase');

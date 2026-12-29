@@ -354,19 +354,22 @@ if not record:
 # No accounting or administrator groups on these two subjects.
 contracts = {}
 for direction in ('in','out'):
-    title = 'FE02 ' + direction.upper() + ' 合同'
+    contract_type = env['sc.settlement.order']._contract_type_for_settlement_type(direction)
+    if not contract_type:
+        raise RuntimeError('missing native settlement contract type')
+    title = 'FE02 收入结算合同' if direction == 'in' else 'FE02 支出结算合同'
     Contract = env['construction.contract']
-    domain = [('subject','=',title),('project_id','=',project.id),('type','=',direction)]
+    domain = [('subject','=',title),('project_id','=',project.id),('type','=',contract_type)]
     contract = Contract.search(domain, order='id', limit=1)
     if not contract:
         vendor = env['res.partner'].search([('name','=','FE Vendor B'), ('company_id','=',company.id)]).ensure_one()
-        contract = env['construction.contract'].create(dict(subject=title, type=direction, project_id=project.id,
+        contract = env['construction.contract'].create(dict(subject=title, type=contract_type, project_id=project.id,
             company_id=company.id, partner_id=vendor.id, currency_id=company.currency_id.id,
             tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
         env['construction.contract.line'].create(dict(contract_id=contract.id,qty_contract=10,
             price_contract=100,note='FE02 '+direction))
     if not Contract.search(domain + [('id','!=',contract.id)], limit=1):
-        Contract.create(dict(subject=title, type=direction, project_id=project.id,
+        Contract.create(dict(subject=title, type=contract_type, project_id=project.id,
             company_id=company.id, partner_id=contract.partner_id.id, currency_id=company.currency_id.id,
             tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
     pair = Contract.search(domain)
