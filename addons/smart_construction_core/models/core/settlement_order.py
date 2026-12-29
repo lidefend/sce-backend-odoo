@@ -1116,41 +1116,25 @@ class ScSettlementOrder(models.Model):
 
     @api.onchange("contract_id")
     def _onchange_contract_id_fill_header(self):
-        values = {}
         for rec in self:
-            c = rec.contract_id
-            if not c:
+            contract = rec.contract_id
+            if not contract:
                 continue
-            if rec.project_id and getattr(c, "project_id", False) and c.project_id != rec.project_id:
+            if rec.project_id and contract.project_id and contract.project_id != rec.project_id:
                 rec.contract_id = False
-                values["contract_id"] = False
                 continue
-            # 项目/公司/币种
-            if not rec.project_id and getattr(c, "project_id", False):
-                rec.project_id = c.project_id.id
-                values["project_id"] = [c.project_id.id, c.project_id.display_name]
-            if not rec.company_id and getattr(c, "company_id", False):
-                rec.company_id = c.company_id.id
-                values["company_id"] = [c.company_id.id, c.company_id.display_name]
+            if not rec.project_id and contract.project_id:
+                rec.project_id = contract.project_id
+            if not rec.company_id and contract.company_id:
+                rec.company_id = contract.company_id
             if not rec.currency_id:
-                cur = getattr(c, "currency_id", False) or (rec.company_id.currency_id if rec.company_id else False)
-                if cur:
-                    rec.currency_id = cur.id
-                    values["currency_id"] = [cur.id, cur.display_name]
-            # 往来单位（合同相对方）
-            partner = getattr(c, "partner_id", False)
-            if partner:
-                rec.partner_id = partner.id
-                rec.settlement_unit_id = partner.id
-                values["partner_id"] = [partner.id, partner.display_name]
-                values["settlement_unit_id"] = [partner.id, partner.display_name]
-            # 收支类型：收入合同->收入结算(in)，支出合同->支出结算(out)
-            if getattr(c, "type", False):
-                settlement_type = "in" if c.type == "out" else "out"
-                rec.settlement_type = settlement_type
-                values["settlement_type"] = settlement_type
+                rec.currency_id = contract.currency_id or rec.company_id.currency_id
+            if contract.partner_id:
+                rec.partner_id = contract.partner_id
+                rec.settlement_unit_id = contract.partner_id
+            if contract.type:
+                rec.settlement_type = "in" if contract.type == "out" else "out"
         return {
-            "value": values,
             "domain": {"contract_id": self[:1]._contract_domain_for_settlement() if self else []},
         }
 
