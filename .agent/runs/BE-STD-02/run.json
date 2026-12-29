@@ -9,7 +9,9 @@
     "scripts/dev/local_test_runner.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "addons/smart_core/handlers/api_data.py",
-    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
   ],
   "environment": {
     "kind": "offline",
@@ -60,10 +62,19 @@
         "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
       ],
       "kind": "offline"
+    },
+    "role_selection": {
+      "target": "verify.admin_close_01.backend.unit",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_core/core/native_relation_domain.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "用正式表单重放 #1360 单项追加、人员版本和保留来源，与 FE-STD-02 配对验证审批、采购和结算真实办理。",
+  "next_exact_step": "收口已选和未选人员的版本更新、取消、保留来源及独立审批，随后继续 #1407 的收支结算与普通角色浏览器配对验收。",
   "id": "BE-STD-02",
   "branch": "feature/be-std-02-business-closure",
   "status": "active",
@@ -110,12 +121,17 @@
     "local_results": {
       "verify.ci.precise_selection.unit": "251/251",
       "verify.changed.odoo.tests.unit": "68/68",
-      "verify.smart_core.api_data_list_boundaries.unit": "94/94"
+      "verify.smart_core.api_data_list_boundaries.unit": "94/94",
+      "verify.admin_close_01.backend.unit": "213/213"
     },
     "purchase_date_before": "同一隔离企业同一普通采购经办。五天卖方交期、追加明细省略日期时，原生保存 2027-01-03，通用写入准备后保存 2026-12-29。三类供应商情况的手工日期均与原生一致。",
-    "purchase_date_after": "隔离 Odoo 17 普通采购账号，新增行无卖方/零天/五天、手工交期、父单日期与明细数量调整、导入和显式清空均与原生一致。无行业特判。显式清空仍按原生必填约束拒绝。"
+    "purchase_date_after": "隔离 Odoo 17 普通采购账号，新增行无卖方/零天/五天、手工交期、父单日期与明细数量调整、导入和显式清空均与原生一致。无行业特判。显式清空仍按原生必填约束拒绝。",
+    "role_browser_before": "正式浏览器追加一条合同查看命令后，既有采购经办保持，未更新用户仍使用已发布版本。选择仅指定人员可保存，但输入姓名时无候选。普通配置管理员按契约现场提交关系查询返回 403 RELATION_CONTEXT_DENIED；安装库定位到原生域中不受支持的内联条件表达式。",
+    "role_search_after": "在专用隔离库载入原生视图后，正式契约引用的姓名查询返回 HTTP 200，普通配置管理员仅查得目标角色的对应用户。grant 只返回未生效人员，revoke/migrate 只返回生效人员。",
+    "frontend_handoff": "人员候选的原生 user_id 为 [id, 姓名]，display_name 已返回姓名。当前浏览器下拉将 user_id 显示成「7,BE02 chosen」。交 FE-STD-02 核对统一关系标签展示。"
   },
   "verification_notes": {
-    "purchase_date": "用现有原生字段 compute 声明区分计算字段；新增测试 test_one2many_creation_leaves_computed_schedule_to_native_create，从现有 verify.smart_core.api_data_list_boundaries.unit 运行。"
+    "purchase_date": "用现有原生字段 compute 声明区分计算字段；新增测试 test_one2many_creation_leaves_computed_schedule_to_native_create，从现有 verify.smart_core.api_data_list_boundaries.unit 运行。",
+    "role_selection": "原生角色授权调整视图按 grant 与其他事项分别声明角色与状态条件，沿用字段出现位置校验。用现有企业设置原生契约入口验证两种域及控件属性。"
   }
 }
