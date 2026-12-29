@@ -491,6 +491,7 @@
     "fix/role-02-assignee-search": ".agent/runs/ROLE-02/run.json",
     "fix/pur-02-native-initial-onchange": ".agent/runs/PUR-02/run.json",
     "fix/native-action-binding-identity": ".agent/runs/P0-ACTION-IDENTITY-01/run.json",
-    "feature/auth-nav-01e-publication": ".agent/runs/AUTH-NAV-01E/run.json"
+    "feature/auth-nav-01e-publication": ".agent/runs/AUTH-NAV-01E/run.json",
+    "feature/settlement-native-contract-candidates": ".agent/runs/BE-SETTLEMENT-RELATION-01/run.json"
   }
 }

@@ -5,6 +5,8 @@ from odoo.tests.common import tagged
 from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+from odoo.addons.smart_core.core.native_relation_context import resolve_candidate_query
+from odoo.addons.smart_core.core.project_context import record_in_business_scope
 from odoo.addons.smart_core.core.native_onchange_spec import (
     build_native_onchange_spec,
     normalize_native_onchange_values,
@@ -97,6 +99,43 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             contract_surface.contract_json["view_orchestration"]["context"]["contract_source_authority"],
             "sc.general.contract",
         )
+
+    def test_form_contract_candidate_domain_matches_settlement_validation(self):
+        contracts = self.env["construction.contract"].create([
+            {"subject": "Same-name settlement contract", "type": kind,
+             "project_id": self.project.id, "partner_id": self.partner.id}
+            for kind in ("out", "in")
+        ])
+        for suffix, expected, rejected in (
+            ("income", contracts[0], contracts[1]),
+            ("expense", contracts[1], contracts[0]),
+        ):
+            with self.subTest(direction=suffix):
+                action = self.env.ref("smart_construction_core.action_sc_settlement_order_" + suffix)
+                view_id = next(view_id for view_id, kind in action.views if kind == "form")
+                model = self.env[action.res_model].with_context(**safe_eval(action.context or "{}"))
+                root = model._get_view(view_id=view_id or None, view_type="form")[0]
+                node, = root.xpath("//field[@name='contract_id'][@domain][not(ancestor::field)]")
+                draft_domain = resolve_candidate_query(
+                    model, node, "contract_id", {}, record_in_business_scope,
+                    [("project_id", "=", self.project.id)],
+                )
+                self.assertEqual(
+                    contracts.search(draft_domain + [("id", "in", contracts.ids)]),
+                    expected,
+                )
+                values = {
+                    "project_id": self.project.id, "partner_id": self.partner.id,
+                    "settlement_type": model.default_get(["settlement_type"])["settlement_type"],
+                    "contract_id": expected.id,
+                }
+                record = model.create(values)
+                self.assertEqual(
+                    resolve_candidate_query(record, node, "contract_id", {}, record_in_business_scope, []),
+                    draft_domain,
+                )
+                with self.assertRaisesRegex(ValidationError, "合同类型与收支类型不一致"), self.env.cr.savepoint():
+                    record.write({"contract_id": rejected.id})
 
     def test_settlement_role_handles_authorized_projects_without_project_membership(self):
         company = self.env.company

@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-SETTLEMENT-RELATION-01.yaml",
+    ".agent/runs/BE-SETTLEMENT-RELATION-01/run.json",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 17 数据库，主单原生域及实际写入复验"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlement.test_form_contract_candidate_domain_matches_settlement_validation",
+      "reason": "使用真实安装 Action 和表单复验候选范围、同名反例及原生记录约束。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "发布独立 Draft，由精确 HEAD 运行必需检查并与 FE-STD-02 配对浏览器。",
+  "id": "BE-SETTLEMENT-RELATION-01",
+  "branch": "feature/settlement-native-contract-candidates",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BE-SETTLEMENT-RELATION-01.yaml",
+  "record": ".agent/goals/BE-SETTLEMENT-RELATION-01.yaml",
+  "execution_evidence": {
+    "before": "FE-STD-02 追踪中，正式主单原生域仅含项目及公司，反向合同能够进入候选。",
+    "change": "不可存储、不可写的原生计算字段复用后端约束调用的方向函数；现有关系候选工具计算项目、公司和合同类型的交集。",
+    "isolated_orm": "受管安装态 /smart_construction_core:TestDailyContractSettlement.test_form_contract_candidate_domain_matches_settlement_validation 1/1，收入和支出两种同名合同、草稿及已保存域、服务端反向写入拒绝。"
+  }
+}
