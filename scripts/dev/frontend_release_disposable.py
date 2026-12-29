@@ -2,6 +2,9 @@
 """Run the full local release in a fresh, profile-bound acceptance carrier."""
 from __future__ import annotations
 
+import ast
+import errno
+import time
 import fcntl
 import hashlib
 import re
@@ -43,6 +46,20 @@ def require_absent(profile, env):
     for key in ('ODOO_PORT', 'BACKEND_ACCEPTANCE_PORT', 'FRONTEND_ACCEPTANCE_PORT'):
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', int(profile[key])))
+
+
+def wait_purchase_absent(profile, env):
+    from local_test_runner import test_network
+    deadline = time.monotonic() + 75
+    while True:
+        try:
+            require_absent(profile, env)
+            return test_network(profile['COMPOSE_PROJECT_NAME'], env) is None
+        except OSError as exc:
+            # Browser connections may still be in TCP TIME_WAIT after teardown.
+            if exc.errno != errno.EADDRINUSE or time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 
 
 def write_credentials(path, head):
@@ -100,12 +117,108 @@ def isolated_environment(probe=False):
     return env
 
 
-def main(probe=False):
+def runtime_declarations(source, path):
+    tree = ast.parse(source)
+    for node in tree.body:
+        # This process-local cache generation is refreshed with the backend.
+        if (path == 'addons/smart_core/handlers/ui_contract_v2.py'
+                and isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == 'ASSEMBLED_CONTRACT_CACHE_VERSION'
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+                and re.fullmatch(r'ui-contract-v2-demand-driven-snapshot-v[0-9]+', node.value.value)):
+            node.value.value = '<runtime-cache-version>'
+        for method in node.body if isinstance(node, ast.ClassDef) else [node]:
+            if isinstance(method, ast.FunctionDef):
+                method.body = [ast.Pass()]
+    return ast.dump(tree)
+
+
+def check_purchase_installation(installed, head, env):
+    # Allow only runtime bodies and the assembled contract cache generation.
+    # Module imports, signatures, decorators and all installation inputs stay frozen.
+    paths = command(['git', 'diff', '--no-renames', '--name-only', '-z', installed, head, '--',
+                     'addons', 'addons_external', 'demo_addons', 'scripts/test/frontend_acceptance_release_snapshot.py'],
+                    env, capture=True).stdout.split(chr(0))
+    for path in filter(None, paths):
+        if not re.fullmatch(r'addons/smart_core/(delivery|handlers)/[a-z][a-z0-9_]*[.]py', path):
+            raise ValueError('installed purchase source differs from candidate')
+        before, after = (runtime_declarations(command(['git', 'show', f'{rev}:{path}'],
+                                                      env, capture=True).stdout, path) for rev in (installed, head))
+        if before != after:
+            raise ValueError('installed purchase declarations differ from candidate')
+
+
+def discard_purchase_backups(env):
+    """Retire stopped replacements only after successful disposable purchase acceptance."""
+    if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
+            or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
+            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-purchase'
+            or env.get('BACKEND_ACCEPTANCE_NAME') != 'sc-backend-odoo-local-purchase'
+            or env.get('ODOO_DATA') != 'sc_fe_local_purchase_odoo'
+            or env.get('DB_NAME') != 'sc_frontend_acceptance'
+            or env.get('CONFIRM_ACCEPTANCE_CARRIER_DISCARD') != 'DISCARD_MANAGED_ACCEPTANCE_CARRIER'):
+        raise ValueError('purchase cleanup requires confirmed disposable ownership')
+    ids = command(['docker', 'ps', '-aq', '--no-trunc', '--filter', 'volume=' + env['ODOO_DATA'],
+                   '--filter', 'label=com.docker.compose.oneoff=True'], env, capture=True).stdout.split()
+    for cid in ids:
+        if not re.fullmatch('[a-f0-9]{64}', cid):
+            raise ValueError('invalid purchase backup id')
+        fmt = ('{{.Name}}|{{.State.Status}}|{{index .Config.Labels "com.docker.compose.project"}}|'
+               '{{index .Config.Labels "com.docker.compose.service"}}|'
+               '{{index .Config.Labels "com.docker.compose.project.working_dir"}}')
+        facts = command(['docker', 'inspect', '--format', fmt, cid], env, capture=True).stdout.strip()
+        expected = f"/{env['BACKEND_ACCEPTANCE_NAME']}-rollback-{cid[:12]}|exited|sc-fe-local-purchase|odoo|{ROOT}"
+        if facts != expected:
+            raise ValueError('purchase backup ownership mismatch')
+    for cid in ids:
+        command(['docker', 'rm', cid], env)
+    print(f'[purchase.cleanup] retired={len(ids)}', flush=True)
+
+
+def purchase_draft(env, *, snapshot=False):
+    if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
+            or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
+            or env.get('DB_NAME') != 'sc_frontend_acceptance'):
+        raise ValueError('purchase requires disposable acceptance')
+    for target in ('backend.acceptance.up', 'acceptance.frontend.fixture',
+                   'frontend.acceptance.up', 'frontend.acceptance.health'):
+        if target == 'frontend.acceptance.up':
+            if Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
+                command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
+            command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
+        fixture = target == 'acceptance.frontend.fixture'
+        output = command(['make', '--no-print-directory', target],
+                         dict(env, SC_DISPOSABLE_PURCHASE='1',
+                              SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT='1' if snapshot else '0') if fixture else env, capture=fixture, check=not fixture)
+        if fixture and output.returncode:
+            for line in (output.stderr or '').splitlines():
+                if re.match(r'^(?:[a-zA-Z.]*Error|[a-zA-Z.]*Exception|  File )', line):
+                    print(line[:240])
+            raise ValueError('purchase fixture failed')
+        if fixture:
+            rows = [line.split('=', 1)[1] for line in output.stdout.splitlines()
+                    if line.startswith('FE_PURCHASE_DRAFT=')]
+            if len(rows) != 1:
+                raise ValueError('expected one owned draft')
+            env = dict(env, FE_PURCHASE_DRAFT=rows[0])
+    return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
+
+
+def main(probe=False, purchase=False, cleanup_only=False):
+    if cleanup_only and not purchase:
+        raise ValueError('only purchase supports cleanup verification')
+    if probe and purchase:
+        raise ValueError('purchase is independent of release probes')
+    purpose = 'purchase' if purchase else 'release'
+    receipt_path = STATE / ('purchase.json' if purchase else 'receipt.json')
     env = isolated_environment(probe)
     if command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip():
         raise ValueError('freeze a clean candidate before the disposable full release')
     head = command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip()
-    profile = resolve('disposable')
+    profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
+    if purchase:
+        env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                           env, capture=True).stdout.strip())
     with (common / 'frontend-release-disposable.lock').open('w') as lease:
@@ -114,6 +227,10 @@ def main(probe=False):
         owner = json.loads(owner_path.read_text()) if owner_path.exists() else None
         if owner is not None and (owner.get('root') != str(ROOT) or owner.get('profile') != profile):
             raise ValueError('retained environment belongs to another checkout or profile')
+        if owner and owner.get('purpose', 'release') != purpose:
+            raise ValueError('retained environment belongs to another purpose')
+        if cleanup_only and not owner:
+            raise ValueError("no retained purchase")
         if owner is None:
             require_absent(profile, env)
         # Docker creates a missing bind source as root. Prepare host evidence
@@ -128,13 +245,29 @@ def main(probe=False):
         credential_path = Path(profile['SC_ACCEPTANCE_BASE_ENV_FILE'])
         if owner is None:
             credentials = write_credentials(credential_path, head)
-            owner = dict(root=str(ROOT), profile=profile, provisioned=False)
+            owner = dict(root=str(ROOT), profile=profile, purpose=purpose, provisioned=False)
         else:
             if credential_path.is_symlink() or credential_path.stat().st_uid != os.getuid() or credential_path.stat().st_mode & 0o777 != 0o600:
                 raise ValueError('retained credentials have unsafe owner or mode')
             content = credential_path.read_text()
             if hashlib.sha256(content.encode()).hexdigest() != owner.get('credential_sha256'):
                 raise ValueError('retained credential authority changed')
+            if cleanup_only:
+                receipt = json.loads(receipt_path.read_text())
+                targets = ('frontend.acceptance.down', 'backend.acceptance.down', 'acceptance.runtime.carrier.discard')
+                if (receipt.get('head') != owner['head'] or receipt.get('project') != profile['COMPOSE_PROJECT_NAME']
+                        or receipt.get('database') != profile['DB_NAME'] or receipt.get('purchase_status') != 0
+                        or receipt.get('source_unchanged') is not True
+                        or receipt.get('cleanup') != [dict(target=t, status=0) for t in targets]
+                        or not wait_purchase_absent(profile, env)):
+                    raise ValueError('purchase teardown is not verified')
+                credential_path.unlink()
+                owner_path.unlink()
+                proof = dict(verified_head=owner['head'], verifier=head, resources_absent=True,
+                             receipt_sha256=hashlib.sha256(receipt_path.read_bytes()).hexdigest())
+                (STATE / 'purchase-cleanup.json').write_text(json.dumps(proof) + '\n')
+                print('[purchase.cleanup] verified absence', proof)
+                return 0
             credentials = {}
             for line in content.splitlines():
                 if not re.fullmatch(r'[A-Z_]+=[a-zA-Z0-9_]+', line):
@@ -144,6 +277,11 @@ def main(probe=False):
             credentials['SC_SOURCE_REVISION'] = head
             credential_path.write_text(''.join(f'{key}={value}\n' for key, value in credentials.items()))
         owner['credential_sha256'] = hashlib.sha256(credential_path.read_bytes()).hexdigest()
+        installed = owner.get('installed_head', owner.get('head'))
+        if purchase and installed and owner.get('provisioned'):
+            check_purchase_installation(installed, head, env)
+            owner['installed_head'] = installed
+            # Only the database installation is reused. Both servers use the current candidate.
         owner['head'] = head
         owner_path.write_text(json.dumps(owner, indent=2) + '\n')
         env.update(profile)
@@ -160,17 +298,32 @@ def main(probe=False):
         result = 1
         cleanup = []
         try:
+            if purchase:
+                from local_test_runner import test_network
+                project = profile['COMPOSE_PROJECT_NAME']
+                if project != 'sc-fe-local-purchase':
+                    raise ValueError('purchase carrier identity mismatch')
+                if not owner.get('bridge'):
+                    if test_network(project, env):
+                        raise ValueError('purchase bridge already exists')
+                    owner['bridge'] = test_network(project, env, create=True)
+                    owner_path.write_text(json.dumps(owner, indent=2) + '\n')
+                elif test_network(project, env) != owner['bridge']:
+                    raise ValueError('purchase bridge missing or changed')
             if not owner.get('provisioned'):
                 command(['make', '--no-print-directory', 'acceptance.runtime.carrier.provision'], env)
                 owner['provisioned'] = True
                 owner_path.write_text(json.dumps(owner, indent=2) + '\n')
             command(['make', '--no-print-directory', 'acceptance.runtime.preflight'], env)
-            target = 'verify.frontend.delivery_hardening.release.browser' if probe else 'verify.frontend.release.local'
-            result = command(['make', '--no-print-directory', target],
-                             env, check=False).returncode
-            if result == 0 and not probe:
-                result = command(['make', '--no-print-directory', 'acceptance.frontend.fixture_orm'],
+            if purchase:
+                result = purchase_draft(env, snapshot=bool(owner.get('installed_head')))
+            else:
+                target = 'verify.frontend.delivery_hardening.release.browser' if probe else 'verify.frontend.release.local'
+                result = command(['make', '--no-print-directory', target],
                                  env, check=False).returncode
+                if result == 0 and not probe:
+                    result = command(['make', '--no-print-directory', 'acceptance.frontend.fixture_orm'],
+                                     env, check=False).returncode
         finally:
             unchanged = command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip() == head
             unchanged &= not command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip()
@@ -179,19 +332,32 @@ def main(probe=False):
             targets = ('frontend.acceptance.down', 'backend.acceptance.down',
                        'acceptance.runtime.carrier.discard') if result == 0 and not probe else ()
             for target in targets:
+                if purchase and target == 'acceptance.runtime.carrier.discard':
+                    if any(item['status'] for item in cleanup):
+                        break
+                    try:
+                        discard_purchase_backups(env)
+                    except (ValueError, OSError, subprocess.CalledProcessError):
+                        cleanup.append(dict(target='purchase.backups', status=1))
+                        break
                 status = command(['make', '--no-print-directory', target], env, check=False).returncode
                 cleanup.append(dict(target=target, status=status))
             absent = False
             if result == 0 and not probe:
                 try:
-                    require_absent(profile, env)
-                    absent = True
+                    if purchase:
+                        absent = wait_purchase_absent(profile, env)
+                    else:
+                        require_absent(profile, env)
+                        absent = True
                 except (ValueError, OSError):
                     pass
             receipt = dict(head=head, project=profile['COMPOSE_PROJECT_NAME'],
                            database=profile['DB_NAME'], release_status=result, probe_only=probe,
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
-            (STATE / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+            if purchase:
+                receipt['purchase_status'] = receipt.pop('release_status')
+            receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()
                 owner_path.unlink()
@@ -199,7 +365,7 @@ def main(probe=False):
                 print('[release.disposable] RETAINED environment and credentials for retry', flush=True)
             if not unchanged or (result == 0 and not probe and (not absent or any(item['status'] for item in cleanup))):
                 result = 1
-            print('[release.disposable] receipt=' + str(STATE / 'receipt.json'), flush=True)
+            print('[release.disposable] receipt=' + str(receipt_path), flush=True)
         return result
 
 
@@ -207,7 +373,10 @@ if __name__ == '__main__':
     try:
         if len(sys.argv) > 2 and sys.argv[1] == '--stage':
             raise SystemExit(offline_stage(sys.argv[2], sys.argv[3:]))
-        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"]))
+        if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
+            raise ValueError("unknown disposable mode")
+        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
+                              cleanup_only=sys.argv[1:] == ["--purchase-cleanup"]))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         # Never print subprocess argv/environment: it can contain credentials.
         print('[release.disposable] FAIL ' + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

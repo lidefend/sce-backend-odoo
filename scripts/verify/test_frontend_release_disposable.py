@@ -14,6 +14,140 @@ import frontend_release_disposable as runner
 
 
 class DisposableReleaseTest(unittest.TestCase):
+    def test_purchase_line_readbacks(self):
+        # Import the exact verifier used after both reload and navigation back to the draft.
+        subprocess.run(['node', '--input-type=module'], cwd=Path(__file__).parent,
+                       check=True, text=True, input=r"""
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readLine } from './purchase_draft_browser_readback.mjs';
+
+const first = { product: 1, unit: 1, qty: 3, price: 17, subtotal: 51, date: '2027-01-05 00:00:00' };
+const row = (id, data) => ({
+  id, product_id: [data.product, 'material'], product_uom: [data.unit, 'unit'],
+  product_qty: data.qty, price_unit: data.price, price_subtotal: data.subtotal, date_planned: data.date,
+});
+const response = records => ({ ok: () => true, json: async () => ({ ok: true, data: { records } }) });
+
+for (const existing of [false, true]) {
+  const kind = existing ? 'existing' : 'empty';
+  const expected = existing
+    ? { product: 2, unit: 1, qty: 5, price: 11, subtotal: 55, date: '2027-02-02 01:00:00' }
+    : { ...first, product: 2, date: '2027-02-01 00:00:00' };
+  const draft = { comparison: { native_form: expected, product: 2, unit: 1,
+    original: existing ? { id: 8, expected: first } : undefined } };
+  const records = () => existing ? [row(9, expected), row(8, first)] : [row(9, expected)];
+  const verify = (rows, id) => readLine(response(rows), draft, existing, id);
+  test(kind + ' checks both reads regardless of row order', async () => {
+    const id = await verify(records());
+    assert.equal(id, 9);
+    assert.equal(await verify(records().reverse(), id), id);
+    await assert.rejects(verify(records(), 19), assert.AssertionError);
+  });
+  for (const index of existing ? [0, 1] : [0]) {
+    for (const [key, value] of Object.entries({
+      price_subtotal: 999, date_planned: '2030-01-01 00:00:00', product_id: 123, product_uom: 42,
+      product_qty: 8, price_unit: 77, id: 0,
+    })) {
+      test(kind + ' rejects wrong ' + key + ' on row ' + index + ' at either read', async () => {
+        const bad = records();
+        bad[index][key] = value;
+        await assert.rejects(verify(bad), assert.AssertionError);
+        await assert.rejects(verify(bad, 9), assert.AssertionError);
+      });
+    }
+  }
+  test(kind + ' forbids extra or missing rows', async () => {
+    await assert.rejects(verify(records().slice(0, -1)), assert.AssertionError);
+    await assert.rejects(verify([...records(), row(25, first)]), assert.AssertionError);
+    if (existing) {
+      await assert.rejects(verify([row(9, expected), row(18, first)]), assert.AssertionError);
+      await assert.rejects(verify([row(8, expected), row(8, first)]), assert.AssertionError);
+    }
+  });
+}
+""")
+
+    def test_purchase_installation_preserves_install_inputs(self):
+        with patch.object(runner, 'command') as invoke:
+            for path in ['addons/smart_core/models/a.py', 'addons/smart_core/views/a.xml',
+                         'addons/smart_core/handlers/__init__.py', 'addons/smart_core/__manifest__.py']:
+                invoke.return_value.stdout = path
+                with self.assertRaises(ValueError):
+                    runner.check_purchase_installation('a', 'b', {})
+            for after in ['def f(): return 2', 'def f(x): return x', 'import os', '@property\ndef f(): pass']:
+                invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=x)
+                                      for x in ['addons/smart_core/delivery/a.py', 'def f(): return 1', after]]
+                if after == 'def f(): return 2':
+                    runner.check_purchase_installation('a', 'b', {})
+                else:
+                    with self.assertRaises(ValueError):
+                        runner.check_purchase_installation('a', 'b', {})
+
+    def test_cache_version_is_runtime_only_in_contract_handler(self):
+        path = 'addons/smart_core/handlers/ui_contract_v2.py'
+        before = 'ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v1"'
+        after = before.replace('v1', 'v2')
+        self.assertEqual(runner.runtime_declarations(before, path), runner.runtime_declarations(after, path))
+        self.assertNotEqual(runner.runtime_declarations(before, 'other'), runner.runtime_declarations(after, 'other'))
+        self.assertNotEqual(runner.runtime_declarations(before, path), runner.runtime_declarations('OTHER = 1', path))
+
+    def test_retire_only_owned_stopped_purchase_replacements(self):
+        env = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                   CONFIRM_ACCEPTANCE_CARRIER_DISCARD='DISCARD_MANAGED_ACCEPTANCE_CARRIER')
+        cid = 'a' * 64
+        facts = f"/{env['BACKEND_ACCEPTANCE_NAME']}-rollback-{cid[:12]}|exited|sc-fe-local-purchase|odoo|{ROOT}"
+        with patch.object(runner, 'command') as invoke:
+            with self.assertRaises(ValueError):
+                runner.discard_purchase_backups(dict(env, SC_DISPOSABLE_PURPOSE='release'))
+            invoke.assert_not_called()
+            for invalid in [facts.replace('exited', 'running'), facts + '/other',
+                            facts.replace(cid[:12], '0' * 12), facts.replace('purchase|', 'other|')]:
+                invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=value) for value in [cid, invalid]]
+                with self.assertRaises(ValueError):
+                    runner.discard_purchase_backups(env)
+                self.assertFalse(any(call.args[0][:2] == ['docker', 'rm'] for call in invoke.call_args_list))
+            invoke.side_effect = [subprocess.CompletedProcess([], 0, stdout=value) for value in [cid, facts, '']]
+            runner.discard_purchase_backups(env)
+            invoke.assert_called_with(['docker', 'rm', cid], env)
+
+    def test_purchase_absence_retries_only_busy_ports_with_deadline(self):
+        p = {'COMPOSE_PROJECT_NAME': 'sc-fe-local-purchase'}
+        busy = OSError(runner.errno.EADDRINUSE, 'busy')
+        with patch.object(runner, 'require_absent') as check, patch('local_test_runner.test_network', return_value=None), \
+                patch.object(runner.time, 'sleep') as sleep:
+            check.side_effect = [busy, None]
+            self.assertTrue(runner.wait_purchase_absent(p, {}))
+            sleep.assert_called_once()
+            check.side_effect = busy
+            with patch.object(runner.time, 'monotonic', side_effect=[0, 76]), self.assertRaises(OSError):
+                runner.wait_purchase_absent(p, {})
+            check.side_effect = ValueError('volume remains')
+            with self.assertRaises(ValueError):
+                runner.wait_purchase_absent(p, {})
+            sleep.assert_called_once()
+
+    def test_purchase_requires_disposable_database_and_excludes_probe(self):
+        with self.assertRaises(ValueError):
+            runner.main(probe=True, purchase=True)
+        with patch.object(runner, 'command') as invoke:
+            for profile, db in [('local', 'sc_frontend_acceptance'), ('disposable', 'another')]:
+                with self.assertRaises(ValueError):
+                    runner.purchase_draft(dict(SC_ACCEPTANCE_RUNTIME_PROFILE=profile, DB_NAME=db))
+            invoke.assert_not_called()
+            invoke.return_value.returncode = 0
+            invoke.return_value.stdout = 'FE_PURCHASE_DRAFT={"id":1,"name":"P1"}'
+            purchase = runner.resolve('disposable', purchase=True)
+            regular = runner.resolve('disposable')
+            for key in ('DB_DATA', 'ODOO_DATA', 'REDIS_DATA', 'COMPOSE_PROJECT_NAME',
+                        'SC_ACCEPTANCE_CREDENTIAL_CONTAINER', 'SC_ACCEPTANCE_BASE_ENV_FILE',
+                        'FRONTEND_ACCEPTANCE_PORT', 'BACKEND_ACCEPTANCE_PORT', 'ODOO_PORT'):
+                self.assertNotEqual(purchase[key], regular[key])
+            runner.purchase_draft(dict(purchase, SC_DISPOSABLE_PURPOSE='purchase'))
+            self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/purchase_draft_browser.mjs'])
+            self.assertEqual(sum(c.args[1].get('SC_DISPOSABLE_PURCHASE') == '1'
+                                 for c in invoke.call_args_list), 1)
+
     def test_cpu_profile_is_bounded_to_failure_probe_and_preserves_isolation(self):
         with patch.dict(os.environ, {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail',
                                      'DB_PASSWORD': 'untrusted', 'FRONTEND_URL': 'untrusted'}, clear=True):
@@ -24,6 +158,12 @@ class DisposableReleaseTest(unittest.TestCase):
             os.environ['DELIVERY_HARDENING_CPU_PROFILE'] = '../../untrusted'
             with self.assertRaises(ValueError):
                 runner.isolated_environment(True)
+
+    def test_purchase_entry_is_separate_from_full_release(self):
+        plan = subprocess.check_output(["make", "-n", "verify.frontend.purchase_draft.browser"],
+                                       cwd=ROOT, text=True)
+        self.assertIn("frontend_release_disposable.py --purchase-draft", plan)
+        self.assertNotIn("verify.frontend.release.local", plan)
 
     def test_make_accepts_disposable_profile_before_runtime(self):
         result = subprocess.run(["make", "-n", "acceptance.runtime.carrier.provision",

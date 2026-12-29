@@ -617,7 +617,7 @@ export async function detectPresentation(page) {
   return { presentation: null, declaredBy: null, semantic: null };
 }
 
-async function navigateEntry(page, navTarget) {
+export async function navigateEntry(page, navTarget) {
   const route = String(navTarget.route || '').trim();
   if (!route) {
     throw new Error(`released entry ${navTarget.menu_xmlid || navTarget.menu_id} published no route`);
@@ -1266,7 +1266,7 @@ function assertionSummary(entries, observed) {
   return summary;
 }
 
-function releasedNavigationLeaves(nav) {
+export function releasedNavigationLeaves(nav) {
   const rows = [];
   const pending = Array.isArray(nav) ? [...nav] : [];
   while (pending.length) {

@@ -285,6 +285,25 @@
           "frontend_pidfile": "/tmp/sc-frontend-local-release.pid",
           "frontend_logfile": "/tmp/sc-frontend-local-release.log"
         },
+        "purchase_draft_resources": {
+          "base_env_file": "purchase.env",
+          "compose_project": "sc-fe-local-purchase",
+          "credential_container": "sc-fe-local-purchase-odoo-1",
+          "database_filter": "^sc_frontend_acceptance$",
+          "volumes": {
+            "database": "sc_fe_local_purchase_db",
+            "redis": "sc_fe_local_purchase_redis",
+            "odoo": "sc_fe_local_purchase_odoo"
+          },
+          "services": {
+            "compose_backend_port": 19095,
+            "backend_container": "sc-backend-odoo-local-purchase",
+            "backend_port": 18095,
+            "frontend_port": 5186,
+            "frontend_pidfile": "/tmp/sc-frontend-local-purchase.pid",
+            "frontend_logfile": "/tmp/sc-frontend-local-purchase.log"
+          }
+        },
         "base_env_location": "worktree_disposable"
       },
       "allowed_operations": [

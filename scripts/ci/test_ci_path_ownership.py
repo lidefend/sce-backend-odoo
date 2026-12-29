@@ -255,6 +255,24 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertFalse(result.backend_runtime_changed)
         self.assertFalse(result.frontend_changed)
 
+    def test_exact_acceptance_carrier_paths_do_not_admit_neighbours(self):
+        for path, category, check in (
+            ("config/frontend/acceptance_environments_v1.json", "frontend_acceptance_policy_config",
+             "verify.frontend.acceptance.environment.guard"),
+            ("scripts/dev/frontend_acceptance_runtime_profile.py", "candidate_acceptance_tooling",
+             "verify.candidate.profile.unit"),
+            ("scripts/dev/frontend_release_disposable.py", "frontend_disposable_carrier",
+             "verify.acceptance.disposable.unit"),
+        ):
+            with self.subTest(path=path):
+                result = ownership.classify_paths([path])
+                self.assertEqual(result.assignments[path], category)
+                self.assertTrue(result.control_plane_changed)
+                self.assertFalse(result.backend_runtime_changed)
+                self.assertIn(check, result.tool_checks)
+                neighbour = path.replace(".", "_other.")
+                self.assertIn(neighbour, ownership.classify_paths([neighbour]).unknown_paths)
+
     def test_candidate_acceptance_tooling_is_a_nonruntime_control_plane(self):
         paths = {
             "make/dev.mk",
