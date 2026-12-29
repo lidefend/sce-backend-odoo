@@ -276,7 +276,7 @@ for label in ('Alpha', 'Beta', 'Gamma'):
     name = 'FE02 ' + label
     if not tags.search_count([('name','=',name)]):
         tags.create(dict(name=name))
-if not env['project.project'].search_count([('company_id','=',company.id),('code','=','FESTD02')]):
+if not env['project.project'].search_count([('company_id','=',company.id),('name','=','FE02 台账项目')]):
     env['project.project'].create(dict(company_id=company.id,code='FESTD02',name='FE02 台账项目',user_id=pm.id))
 finance = identity('finance', 'FE 财务主管', 'group_sc_role_finance_manager')
 peer = identity('peer', 'FE 同岗经办')
@@ -320,7 +320,7 @@ for direction in ('in','out'):
             tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
         env['construction.contract.line'].create(dict(contract_id=contract.id,qty_contract=10,
             price_contract=100,note='FE02 '+direction))
-    contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name, term=title)
+    contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name, term=title,number=contract.name)
 for code, amount in [('priced',True),('limited',False)]:
     user = identity(code, 'FE 结算'+code)
     key = 'fe02_'+code
@@ -330,6 +330,8 @@ for code, amount in [('priced',True),('limited',False)]:
             draft_amount_operating=amount))
     assign(user,role(key))
 
+if not record.source_created_at:
+    record.write(dict(source_created_by='FE 来源经办', source_created_at='2026-12-01 18:30:00'))
 filings = env['sc.tax.filing'].with_user(finance)
 filing = filings.search([('name','=','FE02-TAX-01'),('company_id','=',company.id)])
 if not filing:
@@ -337,8 +339,8 @@ if not filing:
                                  other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.create_uid.name,
-    date=str(record.create_date)), purchase=role('purchase_user').name,
+print("FE_BUSINESS=" + json.dumps(dict(filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
+    date=str(record.source_created_at)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH
 fi

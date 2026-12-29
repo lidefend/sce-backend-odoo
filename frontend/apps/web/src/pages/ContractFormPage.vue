@@ -121,7 +121,7 @@
       />
       <section v-if="pageSectionEnabled('details_fallback', true) && pageSectionTagIs('details_fallback', 'section')" class="form-grid" :class="{ 'form-grid--designer-workspace': showCurrentFormFieldConfigScope }" :style="pageSectionStyle('details_fallback')">
         <StatusPanel
-          v-if="sceneValidationPanel"
+          v-if="sceneValidationPanel?.suggestedAction"
           title="表单校验失败"
           :message="sceneValidationPanel.message"
           :error-code="sceneValidationPanel.code"
@@ -131,7 +131,7 @@
           variant="error"
         />
         <ProductFormErrorSummary
-          :errors="nonSceneValidationErrors"
+          :errors="sceneValidationPanel && !sceneValidationPanel.suggestedAction ? [sceneValidationPanel.message, ...nonSceneValidationErrors] : nonSceneValidationErrors"
           :field-errors="validationFieldErrors"
           :conflict="formConflict"
           @focus-error="focusValidationError"

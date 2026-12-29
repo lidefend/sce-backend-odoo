@@ -61,6 +61,10 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     const params = req?.params || {};
     const row = { intent: req?.intent, op: params.op, model: params.model, scene: params.scene_key,
       method: params.method, status: res.status(), fields: params.changed_fields };
+    if (req.intent === 'ui.contract.v2') {
+      row.trace = res.headers()['x-trace-id'];
+      report('contract', {scene:row.scene, trace:row.trace, status:row.status});
+    }
     events.push(row);
     const body = await res.json().catch(() => null);
     if (params.child_onchange?.field === 'order_line' &&
@@ -168,19 +172,6 @@ async function purchase(who, password) {
     } finally {
       await page.unroute('**/api/v1/intent*', failCreate);
     }
-  }
-  if (who === 'fixture_role_std_manager') {
-    const debug = await page.context().newCDPSession(page);
-    await debug.send('Debugger.enable');
-    debug.on('Debugger.paused', event => {
-      const kind = String(event.data?.className || '');
-      if (/Error/.test(kind)) {
-        report('save-exception', {kind, reason: /^(Type|Reference)Error$/.test(kind) ? event.data?.description?.split('\n')[0].slice(0,160) : null,
-          frames:event.callFrames.slice(0,4).map(frame=>[frame.functionName,frame.location.lineNumber,frame.location.columnNumber])});
-      }
-      void debug.send('Debugger.resume').catch(()=>{});
-    });
-    await debug.send('Debugger.setPauseOnExceptions', {state:'all'});
   }
   await write('purchase.order', 'create');
   assert.ok(events.slice(start).some(x => x.intent === 'api.onchange'));
@@ -380,7 +371,10 @@ async function decide(item, approve) {
   const before = await login(item.login);
   assert.ok(!entry(before, po));
   const nav = await login('fixture_role_std_finance');
+  const work = entry(nav,'menu_sc_my_work');
+  report('review-entry',{route:work?.route,scene:work?.scene_key});
   await open(nav, 'menu_sc_my_work');
+  await page.locator('[data-semantic-component="MyWorkView"][data-my-work-renderer="product-workspace"]').waitFor({timeout:12000});
   mark('review ' + item.name);
   const card = page.locator('.work-card').filter({ hasText: item.name });
   await card.getByRole('button', { name: '打开详情' }).click();
@@ -404,8 +398,11 @@ async function decide(item, approve) {
 }
 async function execute(label) {
   mark('action ' + String(label));
+  if (!await button(label).isVisible() && await button(/^更多操作$/).isVisible()) {
+    await button(/^更多操作$/).click();
+  }
   const result = page.waitForResponse(res=>api(res) && payload(res).intent === 'execute_button').catch(()=>null);
-  await button(label).click();
+  await button(label).or(page.getByRole('menuitem', {name:label})).first().click();
   const confirm = page.getByRole('dialog').getByRole('button',{name:/^确认|^确定/}).last();
   await Promise.race([result, confirm.waitFor({ timeout: 3500 }).catch(()=>null)]);
   if (await confirm.isVisible()) await confirm.click();
@@ -422,7 +419,8 @@ async function adjustRole(cancel) {
   await row.click();
   await form().waitFor();
   const before = await labelFor(field('current_capabilities_text'));
-  assert.match(before, /采购/);
+  report('current-role', {before, record:captures.get(page).contracts.at(-1)?.mainData?.current_capabilities_text});
+  if (!before.includes('采购')) errors.push('purchase-capability-summary');
   await execute(/^编辑业务权限$/);
   await edit();
   mark('retain existing role');
@@ -467,24 +465,24 @@ async function settlement(direction, priced) {
   const control = input(field('contract_id'));
   mark('contract dropdown ' + direction);
   await control.click();
-  await control.fill(contract.term);
-  const option = page.getByText(contract.label, {exact:true}).filter({visible:true}).last();
+  await control.fill(contract.number);
+  const option = page.getByText(contract.number, {exact:false}).filter({visible:true}).last();
   await option.waitFor();
   const more = page.getByText(/搜索更多/).filter({visible:true}).first();
   assert.ok(await more.isVisible(), 'missing relation search');
   await more.click();
   const dialog = page.getByRole('dialog').filter({ visible: true }).last();
   await dialog.waitFor();
-  await dialog.getByText(contract.term,{exact:false}).first().click();
+  await dialog.getByText(contract.number,{exact:false}).first().click();
   if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认/}).first().isVisible()) {
     await dialog.getByRole('button',{name:/确定|确认/}).first().click();
   }
   await dialog.waitFor({state:'hidden'});
-  assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.number));
   const name = 'FE02-' + direction + '-' + seq;
   await input(field('title')).fill(name);
   const cell = key => page.locator('[data-validation-target^="line_ids"][data-validation-target$="' + key + '"]:visible').first();
-  await button(/新增行|添加一行|新增明细/).click();
+  await button(/新增行|添加一行|新增明细|添加结算行/).click();
   for (const [key,value] of [['name',name],['qty','2'],['price_unit','13']]) {
     mark('settlement ' + key);
     if (!priced && key === 'price_unit') {
@@ -517,6 +515,10 @@ async function taxReport(view) {
   await page.locator('[data-analysis-view="pivot"]').waitFor();
   if (view === 'graph') await button(/图表|图形/).click();
   await analysis.waitFor();
+  if (view === 'graph') {
+    const measure = analysis.locator('.analysis-measure select').first();
+    await measure.selectOption({label:'本期申报应纳额'});
+  }
   if (view === 'pivot') {
     await analysis.locator('tbody td button').filter({hasText:'51'}).first().click();
   } else {
@@ -547,8 +549,9 @@ async function run(id, task) {
   } catch (error) {
     const body = await page?.locator('body').innerText({ timeout: 1500 }).catch(()=>'') || '';
     const fields = await page?.locator('[data-field-name]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.fieldName)).catch(()=>[]);
+    const summary = await page?.locator('[data-semantic-component="ProductFormErrorSummary"]:visible').allInnerTexts().catch(()=>[]);
     const requests = events.slice(begin).slice(-6);
-    report('failed', { id, stage, error: error.name, fields, requests,
+    report('failed', { id, stage, error: error.name, summary, fields, requests,
       ui: body.slice(-500).replace(/[\da-f]{8}-[\da-f-]{27,}/ig, '<id>') });
     errors.push(id);
     return false;
@@ -564,6 +567,9 @@ try {
     await run('rejection', () => decide(decisions[1], false));
   } else {
     for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
+    if (errors.some(id => id.startsWith('purchase-'))) {
+      throw new Error('purchase create incomplete');
+    }
     const roleOK = await run('custom-role', newRole);
     let reset;
     await run('system-user', async () => { reset = await newUser(roleOK ? roleName : fixture.purchase); });
