@@ -73,17 +73,8 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     }
     if (req.intent === 'ui.contract.v2' && params.scene_key?.includes('menu_sc_purchase_order')) {
       const data = body?.data || {};
-      const hits = [];
-      const walk = (obj,path) => {
-        if (!obj || typeof obj !== 'object' || path.length > 170) return;
-        for (const [key,val] of Object.entries(obj)) {
-          if (key === 'picking_type_id' || val === 'picking_type_id') hits.push([path,key,
-            typeof val === 'object' && !Array.isArray(val) ? val?.required : val]);
-          else walk(val,path + '.' + key);
-        }
-      };
-      walk(data,'');
-      report('contract-type',hits.slice(0,18));
+      const picking = data.dataContract?.mainData?.picking_type_id;
+      if (picking) row.pickingType = Array.isArray(picking) ? picking[0] : picking;
     }
     if (params.child_onchange?.field === 'order_line' &&
         params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
@@ -148,6 +139,9 @@ async function purchase(who, password) {
   const start = events.length;
   report('native-type', {who,expected:fixture.picking[who]});
   await create(nav, po);
+  if (fixture.picking[who]) {
+    assert.equal(events.slice(start).findLast(e=>e.pickingType)?.pickingType,fixture.picking[who]);
+  }
   await choose(field('partner_id'), 'FE Vendor B');
   await choose(field('project_id'), 'FE Procurement B');
   const reference = 'FE02-' + who + '-' + seq;
@@ -493,9 +487,13 @@ async function settlement(direction, priced) {
   await more.click();
   const dialog = page.getByRole('dialog').filter({ visible: true }).last();
   await dialog.waitFor();
+  mark('contract name search ' + direction);
+  const query = dialog.getByRole('searchbox').first();
+  await query.fill(contract.term);
+  await query.press('Enter');
   await dialog.getByText(contract.term,{exact:false}).first().click();
-  if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认/}).first().isVisible()) {
-    await dialog.getByRole('button',{name:/确定|确认/}).first().click();
+  if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认|^选择$/}).first().isVisible()) {
+    await dialog.getByRole('button',{name:/确定|确认|^选择$/}).first().click();
   }
   await dialog.waitFor({state:'hidden'});
   assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
@@ -587,10 +585,6 @@ try {
     await run('rejection', () => decide(decisions[1], false));
   } else {
     for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
-    if (errors.some(id => id.startsWith('purchase-'))) {
-      await run('settlement-in-true', () => settlement('in',true));
-      throw new Error('purchase create incomplete');
-    }
     const roleOK = await run('custom-role', newRole);
     let reset;
     await run('system-user', async () => { reset = await newUser(roleOK ? roleName : fixture.purchase); });
