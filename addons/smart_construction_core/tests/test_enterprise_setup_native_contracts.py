@@ -171,7 +171,9 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             )
             self.assertEqual(node.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
             self.assertEqual(node.get('readonly'), "state != 'draft'")
-            self.assertEqual(ast.literal_eval(node.get('options')), {'no_create': True})
+            self.assertEqual(ast.literal_eval(node.get('options')), {
+                'no_create': True, 'relation_entry': {'display_field': 'display_name'},
+            })
             domain = node.get('domain')
             self.assertEqual(domain, f"[('role_id', '=', role_id), ('state', '{operator}', 'active')]")
             self.assertEqual(compile_context("{'domain': " + domain + "}", {})['dependencies'], ['role_id'])

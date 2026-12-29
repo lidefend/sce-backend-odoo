@@ -11,7 +11,9 @@
     "addons/smart_core/handlers/api_data.py",
     "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
-    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -71,10 +73,18 @@
         "addons/smart_core/core/native_relation_domain.py"
       ],
       "kind": "offline"
+    },
+    "relation_labels": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "收口已选和未选人员的版本更新、取消、保留来源及独立审批，随后继续 #1407 的收支结算与普通角色浏览器配对验收。",
+  "next_exact_step": "与 FE-STD-02 配对验收 #1442 的高级搜索、保存重开和采购收货字段；继续核对 #1389 来源事实。",
   "id": "BE-STD-02",
   "branch": "feature/be-std-02-business-closure",
   "status": "active",
@@ -128,7 +138,15 @@
     "purchase_date_after": "隔离 Odoo 17 普通采购账号，新增行无卖方/零天/五天、手工交期、父单日期与明细数量调整、导入和显式清空均与原生一致。无行业特判。显式清空仍按原生必填约束拒绝。",
     "role_browser_before": "正式浏览器追加一条合同查看命令后，既有采购经办保持，未更新用户仍使用已发布版本。选择仅指定人员可保存，但输入姓名时无候选。普通配置管理员按契约现场提交关系查询返回 403 RELATION_CONTEXT_DENIED；安装库定位到原生域中不受支持的内联条件表达式。",
     "role_search_after": "在专用隔离库载入原生视图后，正式契约引用的姓名查询返回 HTTP 200，普通配置管理员仅查得目标角色的对应用户。grant 只返回未生效人员，revoke/migrate 只返回生效人员。",
-    "frontend_handoff": "人员候选的原生 user_id 为 [id, 姓名]，display_name 已返回姓名。当前浏览器下拉将 user_id 显示成「7,BE02 chosen」。交 FE-STD-02 核对统一关系标签展示。"
+    "frontend_handoff": "人员候选的原生 user_id 为 [id, 姓名]；同批关系显示配置直接消费已有 display_name，避免通用控件将关系数组拼成编号和姓名。",
+    "frontend_sync": {
+      "source_branch": "feature/fe-std-02-business-closure",
+      "source_head": "87fb653df6f37585ed39c14f8c3325b1ccb841a2",
+      "settlement_name_issue": 1442,
+      "scope": "复用付款申请已有原生 relation_entry display_field 配置，消费合同模型已经计算的 display_name。标题和编号仍使用现有搜索声明。隔离 Chromium 已验证收入、支出各两类金额权限的按标题下拉检索与精确选择；高级搜索同名辨认及保存重开待前后端集成复验。"
+    },
+    "approval_browser": "实际独立管理层审核人从我的工作打开只读详情并批准。回读已核对审批后普通用户获得对应职责。",
+    "settlement_orm": "仅结算经办并具备经营金额的普通账号已实际创建两类结算单、录入价格、保存回读、提交；撤销后两单拒绝。正式浏览器需与 FE-STD-02 配对。"
   },
   "verification_notes": {
     "purchase_date": "用现有原生字段 compute 声明区分计算字段；新增测试 test_one2many_creation_leaves_computed_schedule_to_native_create，从现有 verify.smart_core.api_data_list_boundaries.unit 运行。",

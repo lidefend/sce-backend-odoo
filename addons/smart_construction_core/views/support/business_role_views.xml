@@ -225,10 +225,10 @@
             <field name="approval_progress_text" invisible="state == 'draft' or not approval_progress_text"/>
             <field name="queue_state" invisible="1"/>
         </group>
-        <field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" invisible="operation != 'grant' or (publication_version_id != False and state == 'draft' and publication_scope != 'selected')" domain="[('role_id', '=', role_id), ('state', '!=', 'active')]" options="{'no_create': True}">
+        <field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" invisible="operation != 'grant' or (publication_version_id != False and state == 'draft' and publication_scope != 'selected')" domain="[('role_id', '=', role_id), ('state', '!=', 'active')]" options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}">
             <tree create="0" edit="0" delete="0"><field name="user_id"/><field name="state"/></tree>
         </field>
-        <field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" invisible="operation == 'grant' or (publication_version_id != False and state == 'draft' and publication_scope != 'selected')" domain="[('role_id', '=', role_id), ('state', '=', 'active')]" options="{'no_create': True}">
+        <field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" invisible="operation == 'grant' or (publication_version_id != False and state == 'draft' and publication_scope != 'selected')" domain="[('role_id', '=', role_id), ('state', '=', 'active')]" options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}">
             <tree create="0" edit="0"><field name="user_id"/><field name="state"/></tree>
         </field><group invisible="not next_step_text"><field name="next_step_text" nolabel="1"/></group>
         <group string="权限影响" invisible="not impact_text"><field name="impact_text" nolabel="1"/></group>

@@ -122,6 +122,7 @@
                                     <field name="contract_source_kind" readonly="1"/>
                                     <field name="contract_id"
                                            domain="[('project_id','=',project_id),('company_id','=',company_id)]"
+                                           options="{'relation_entry': {'display_field': 'display_name'}}"
                                            invisible="contract_source_kind == 'general_contract'"
                                            readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="general_contract_id"
@@ -176,7 +177,7 @@
                                     <field name="remaining_amount" readonly="1" string="剩余可申请"/>
                                     <field name="contract_id"
                                            domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
-                                           options="{'no_create': True}"
+                                           options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}"
                                            invisible="parent.contract_source_kind == 'general_contract'"/>
                                     <field name="general_contract_id"
                                            options="{'no_create': True}"
@@ -191,7 +192,7 @@
                                         <field name="amount" readonly="1"/>
                                         <field name="contract_id"
                                                domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
-                                               options="{'no_create': True}"
+                                               options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}"
                                                invisible="parent.contract_source_kind == 'general_contract'"/>
                                         <field name="general_contract_id"
                                                options="{'no_create': True}"
