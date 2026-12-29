@@ -8,12 +8,12 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "governed review publication targeted verify.* checks and exact backend planning",
-      "reason": "Run affected offline checks. Independent role and installed contract checks use the sole exact-head ORM in the product CI lane."
+      "reason": "Reuse byte-identical equipment navigation, role inputs and focused offline proof from 37b2f167. Reconcile the task ledger, G1 acceptance baseline and exact backend plan on the Demo-first tree."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Four required checks on the exact Draft head. The existing unique product fact closure must run the roles regression once against the merged #1473 and #1477 baseline."
+      "reason": "Four checks on the exact Draft head. Run the single product fact roles regression remotely; no Demo module or local runtime rebuild is needed for equipment verification."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -23,7 +23,7 @@
   },
   "goal": ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
   "status": "verification_pending",
-  "baseline_sha": "6b2603a65706daa71b03ae4521cacbb16f546c07",
+  "baseline_sha": "2b721fa88a1da59965a15c91a1f76c0e1d67d50d",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
@@ -37,7 +37,7 @@
     ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
     "scripts/release/test_locked_menu_policy_contract.py"
   ],
-  "next_exact_step": "Publish one Draft through the governed review path after targeted offline checks and exact roles scope planning. Collect the four CI conclusions and original exact-head product ORM receipt.",
+  "next_exact_step": "Push the synchronized Draft head once in review mode after exact plan confirmation. Verify the four remote checks and original product-fact artifact with the equipment marker.",
   "id": "EQUIPMENT-ENTRY-1474",
   "branch": "fix/equipment-formal-entry-1474",
   "record": ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
@@ -77,6 +77,8 @@
   "observations": [
     "The historical ordinary equipment role acceptance is bound to 89d8f1c0bfb087a563e183aec30b86ad91300a20, archive SHA-256 c06b4023af07a0c73c409021e3973b111172fd9639a9e06d0a931304bd44c196. It is not exact evidence for the synced candidate.",
     "#1473 changes business_role.py and the installed role form. New candidate roles must be verified by the exact-head product fact ORM. #1477 repairs the separate G1 fingerprint mismatch.",
-    "Only the equipment plan and request models enter this projection. The changed assertion is _assert_employee_role_equipment_duty_delivery under */smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract. The negative unit assertion is test_equipment_entry_requires_explicit_effective_duty in verify.role_surface.landing.contract.unit."
+    "Only the equipment plan and request models enter this projection. The changed assertion is _assert_employee_role_equipment_duty_delivery under */smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract. The negative unit assertion is test_equipment_entry_requires_explicit_effective_duty in verify.role_surface.landing.contract.unit.",
+    "Remote product fact artifact 18185363669 proved the complete ordinary equipment path on 37b2f16717c3337b021d1056ad5506e97215c5b1, scope a60540f1f2f4a0a4ce7547f3f83e00fa5ad57eccf4e5f229eb46336b1359cde2.",
+    "Demo-first synchronization leaves the equipment product code, both focused tests and 96 of 96 assembly input blobs unchanged. Demo is outside the declared roles and test-surface inputs, but the managed source/template fingerprints include mounted Demo files. The prior exact receipt does not certify this new head."
   ]
 }
