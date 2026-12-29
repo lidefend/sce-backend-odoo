@@ -16,7 +16,7 @@
                 <field name="invoice_amount" sum="累计开票合计" />
                 <field name="received_amount" sum="累计收款合计" />
                 <field name="unreceived_amount" sum="未收款合计" />
-                <field name="cash_execution_rate" string="收款比例（%）" />
+                <field name="cash_execution_rate" string="现金执行比例（%）" />
                 <field name="affiliated_person" />
                 <field name="engineering_address" />
                 <field name="engineering_content" />
