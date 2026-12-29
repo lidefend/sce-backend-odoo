@@ -64,7 +64,7 @@ const server = await createServer({
             expandedDateFilter:'',searchPanelOpen:false,error:'',offset:0,previousOffset:0,drilling:false,
             drilldown:detail.value,drilldownError:'',recordEntryAvailable:true,branches:[],
             pivotLimits:{row:1,column:1},pivotCustomized:false,exporting:false,exportError:'',
-            onDrilldown:key=>{events.push(key);detail.value={recordCount:1,recordIds:[87],previousOffset:null,nextOffset:null};},
+            onDrilldown:key=>{events.push(key);detail.value={recordCount:1,recordIds:[87],recordLabels:{87:"一季度销项税申报"},previousOffset:null,nextOffset:null};},
             onCloseDrilldown:()=>{detail.value=null;},onOpenRecord:id=>events.push(id)});
         }}).mount('#app');
       `;
@@ -96,10 +96,15 @@ try {
     await page.evaluate(key => window.select(key), view);
     if (view === 'pivot') await cell.click();
     else { await cell.waitFor({state:'hidden'}); await clickBar(); }
-    await panel.getByText('记录 #87').click();
+    await panel.waitFor();
+    assert.equal(await panel.evaluate(el => el === document.activeElement), true);
+    assert.doesNotMatch(await panel.innerText(), /87/);
+    await panel.getByRole('button', {name:'一季度销项税申报',exact:true}).click();
     assert.deepEqual(await page.evaluate(() => window.events.slice(-2)), [view+'-a',87]);
-    await panel.getByText('关闭').click();
+    if (view === 'pivot') await page.keyboard.press('Escape');
+    else await panel.getByText('关闭').click();
     await panel.waitFor({state:'hidden'});
+    if (view === 'pivot') assert.ok(await cell.evaluate(el => el === document.activeElement));
     console.log('[analysis] PASS', view, 'render, drilldown, record and close');
   }
   await page.evaluate(() => window.select('lockedPivot'));

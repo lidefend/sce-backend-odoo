@@ -49,6 +49,12 @@ export function buildSceneValidationPanel(input: SceneValidationPanelInput): Sce
   };
 }
 
+// Native defaults can be present in mainData without an editable occurrence.
+// An explicit clear in the draft always wins over the original value.
+export function sceneValidationValue(draft: Record<string, unknown>, mainData: Record<string, unknown>, name: string) {
+  return Object.prototype.hasOwnProperty.call(draft, name) ? draft[name] : mainData[name];
+}
+
 export function collectSceneValidationPrecheckErrors(input: SceneValidationPrecheckInput): string[] {
   const out: string[] = [];
   for (const field of input.requiredFields) {

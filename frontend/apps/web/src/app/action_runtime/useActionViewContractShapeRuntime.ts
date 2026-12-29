@@ -69,6 +69,7 @@ type ListColumnOption = {
   name: string;
   label: string;
   optional: string;
+  nativeFixed?: boolean;
   defaultVisible: boolean;
   sortable?: boolean;
   type?: string;
@@ -305,6 +306,9 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
       if (name && !acc[name]) acc[name] = row;
       return acc;
     }, {});
+    // A widget's normalized show/hide flag describes effective visibility.
+    // Only the original column occurrences distinguish ordinary and optional columns.
+    const nativeColumns = store?.snapshot.layoutContract.listProfile?.columnOccurrences || [];
     const baseColumns = preferred.length ? preferred : extractColumnsFromContract(contract, []);
     const labels = {
       ...contractColumnLabels.value,
@@ -332,6 +336,7 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
         const field = fieldsMap[name];
         const status = v2FieldStatus[name];
         const optional = String(schema.optional || '').trim();
+        const occurrences = nativeColumns.filter(column => column.fieldCode === name);
         const invisible = schema.invisible === true || status?.visible === false;
         const sortableRaw = Object.prototype.hasOwnProperty.call(field || {}, 'sortable')
           ? field?.sortable
@@ -354,6 +359,7 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
           name,
           label: String(labels[name] || schema.label || schema.string || field?.label || name).trim() || name,
           optional,
+          nativeFixed: occurrences.length > 0 && occurrences.every(column => column.optional === ''),
           defaultVisible: !hidden.has(name) && optional !== 'hide' && !invisible,
           sortable: typeof sortableRaw === 'boolean' ? sortableRaw : undefined,
           type: type || undefined,

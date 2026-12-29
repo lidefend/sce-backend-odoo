@@ -132,6 +132,44 @@ export function resolvePrimitiveNativeEvent(context: unknown): Event | undefined
   return event instanceof Event ? event : undefined;
 }
 
+// Drivers can deliver a DOM event directly, in { e }, or as (value, { e }).
+// Keep event identity for Vue modifiers and coalesce overlapping driver callbacks.
+export function createPrimitiveKeyboardHandler(emit: {
+  (type: 'keydown', event: KeyboardEvent): void;
+  (type: 'keyup', event: KeyboardEvent): void;
+}) {
+  const delivered = new WeakSet<KeyboardEvent>();
+  let composingEnter = false;
+  let consumedEnter = false;
+  return (value: unknown, context?: unknown) => {
+    const event = resolvePrimitiveNativeEvent(context) ?? resolvePrimitiveNativeEvent(value);
+    if (!(event instanceof KeyboardEvent) || delivered.has(event)) return;
+    delivered.add(event);
+    if (event.key === 'Enter') {
+      if (event.type === 'keydown' && !event.repeat) {
+        composingEnter = event.isComposing || event.keyCode === 229;
+        consumedEnter = false;
+      }
+      // The IME may have closed by keyup. Never turn its confirmation into a command.
+      if (composingEnter || event.isComposing || event.keyCode === 229) {
+        if (event.type === 'keyup') composingEnter = false;
+        return;
+      }
+      if (event.repeat) {
+        // Preserve native textarea newlines unless the shortcut consumed the first press.
+        if (consumedEnter) event.preventDefault();
+        return;
+      }
+    }
+    if (event.type === 'keydown') {
+      emit('keydown', event);
+      if (event.key === 'Enter') consumedEnter = event.defaultPrevented;
+    } else if (event.type === 'keyup') {
+      emit('keyup', event);
+    }
+  };
+}
+
 export function tdesignTabsSize(size?: ScPrimitiveSize): 'medium' | 'large' {
   return normalizePrimitiveSize(size) === 'large' ? 'large' : 'medium';
 }
