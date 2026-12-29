@@ -1702,11 +1702,17 @@ class TestScenarioDirectInitialization(
             record.action_confirm()
         record.invalidate_recordset()
         self.assertEqual(record.state, "draft")
+        record.action_cancel()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("cancelled", first.id, [local.id]))
+        record.action_reset_draft()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("draft", first.id, [local.id]))
+        with self.assertRaisesRegex(ValidationError, same_project):
+            record.action_confirm()
         record.write({"project_id": second.id, "issue_ids": [fields.Command.set(foreign.ids)]})
         record.action_confirm()
         record.invalidate_recordset()
         self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("confirmed", second.id, foreign.ids))
-        print("QUALITY_PROJECT_ACCEPTANCE=same_project_confirmed_other_project_rejected", flush=True)
+        print("QUALITY_PROJECT_ACCEPTANCE=wrong_link_rejected_cancelled_reset_corrected_confirmed", flush=True)
         self._assert_native_issue_acceptance_amendment(record, view)
         return view.id
 

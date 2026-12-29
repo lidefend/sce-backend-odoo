@@ -138,7 +138,7 @@ class ScQualityAcceptance(models.Model):
         ],
     }
 
-    @api.constrains("project_id", "issue_ids", "state")
+    @api.constrains("project_id", "issue_ids")
     def _check_issue_project(self):
         for record in self:
             if any(issue.project_id != record.project_id for issue in record.issue_ids):
@@ -181,6 +181,7 @@ class ScQualityAcceptance(models.Model):
             raise UserError(_("只有草稿状态的质量验收可以确认。"))
         if self.filtered(lambda record: record.result == "pending"):
             raise UserError(_("确认验收必须选择验收结论，否则系统无法表达验收结果。"))
+        self._check_issue_project()
         self._write_acceptance_state("confirmed")
         suggestions = [
             item for item in self.mapped("processing_advisory") if item

@@ -77,7 +77,13 @@
     "practice_project_link_sha256": "9c1499e09a637b76a2dd120432ef47669648dc1cf8c099139765caba7ae4a536",
     "practice_unconfirmed_amendment_sha256": "75907b0a14a2d25669a170ba25198cafbb17e8f4dc1e0de9c7e8953e36d76798",
     "baseline_project_link": ".runtime/quality-1467/baseline-source-replay.log",
-    "baseline_unconfirmed_amendment": ".runtime/quality-1467/baseline-confirmed-amendment.log"
+    "baseline_unconfirmed_amendment": ".runtime/quality-1467/baseline-confirmed-amendment.log",
+    "recovery_review_before": {
+      "head": "09644f1b14355c68dd8410517e485594a869d9a7",
+      "receipt": ".runtime/test-baseline/1798559611872128787/receipt.json",
+      "log": ".runtime/test-baseline/1798559611872128787/odoo.log",
+      "result": "Existing template reused with new regression only. Prior action_cancel is rejected by relation validation after its state write."
+    }
   },
   "next_exact_step": "Validate native_operations in the isolated installed product fact closure and keep the commits for the next field lifecycle batch.",
   "native_reuse": {
@@ -85,7 +91,7 @@
     "decision": "沿用 Odoo 有效关系域、原生 ORM 校验、现有正式更正动作和原生字段追踪。",
     "upstream": "Odoo 原生 many2many 关系字段、表单域、@api.constrains 和 mail.thread。项目现有草稿创建守卫及质量验收正式状态动作已可复用。",
     "gap": "当前原生验收表单不按项目筛选质量问题，模型未校验项目归属。普通保存可以更换已确认的结论或状态，验收意见缺少追踪。",
-    "extension": "现有 P1 验收模型校验项目归属、草稿创建和状态写入。原生表单消费项目域及确认后的字段只读规则，验收意见接入已有协作追踪。",
+    "extension": "P1 验收模型按项目及关联字段执行 ORM 校验。正式确认复用校验，取消及重置保留修正路径。原生表单消费项目域、确认后只读及现有协作追踪。",
     "verification": "唯一安装态 ORM 的 native_operations 核对普通安全质量管理员的两个授权项目、正式更正及实际协作时间线。"
   }
 }
