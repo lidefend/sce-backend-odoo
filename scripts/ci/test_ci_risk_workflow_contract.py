@@ -683,6 +683,29 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         ]
         self.assertNotIn("Execute product fact closure", quality_names)
 
+    def test_only_orm_builds_the_isolated_image_with_the_installers_exclusions(self):
+        from scripts.dev.local_test_runner import installation_test_directories
+        steps = yaml.safe_load(self.text("professional_quality_gate.yml"))["jobs"]["owned_logic_checks"]["steps"]
+        recipe = next(step["run"] for step in steps if step["name"] == "Prepare installed-runtime prerequisite")
+        build = recipe[recipe.index('if [ "${RUN_PRODUCT_FACT_CLOSURE}"'):]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            original = ".env\n**/__pycache__\n"
+            (root / ".dockerignore").write_text(original)
+            for enabled in ("false", "true"):
+                with self.subTest(enabled=enabled):
+                    subprocess.run(
+                        ["bash", "-ec", 'docker() { cat Dockerfile.dockerignore > effective; }\n' + build],
+                        cwd=root, check=True,
+                        env={**os.environ, "PYTHONPATH": str(ROOT), "RUN_PRODUCT_FACT_CLOSURE": enabled},
+                    )
+                    self.assertFalse((root / "Dockerfile.dockerignore").exists())
+                    self.assertEqual((root / ".dockerignore").read_text(), original)
+                    self.assertEqual((root / "effective").exists(), enabled == "true")
+            effective = (root / "effective").read_text()
+            self.assertTrue(effective.startswith(original))
+            self.assertEqual(effective.splitlines()[3:], [d + "/" for d in installation_test_directories()])
+
     def test_formal_candidate_requires_full_orm_even_without_backend_impact(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
         owned = workflow["jobs"]["owned_logic_checks"]

@@ -1,0 +1,295 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d724c24d5d81a1d7d31338a3f3dc1670a28563b7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P4-DELIVERY-EFFICIENCY-20261229.yaml",
+    ".agent/runs/P4-DELIVERY-EFFICIENCY-20261229/run.json",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/test_owned_logic_validation_plan.py",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    ".github/workflows/professional_quality_gate.yml",
+    "docs/ops/codex_delivery_collaboration_protocol_v1.md",
+    "make/codex.mk",
+    "scripts/verify/test_pr_publish_preflight.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 Make checks and separately governed local.test disposable evidence only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P4 plan, evidence and workflow testing plus isolated single-method ORM replay."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact PR head and current main require public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "selection": {
+      "target": "verify.owned_logic_validation.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ops/owned_logic_validation.py",
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/ci/ci_path_ownership.py",
+        "config/ci/path_ownership_v1.json",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ]
+    },
+    "closure": {
+      "target": "verify.ci.workflow.contract",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        ".github/workflows/professional_quality_gate.yml",
+        "make/ci.mk",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/ci/prepare_product_template_identity.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "Dockerfile",
+        ".dockerignore"
+      ]
+    },
+    "preflight": {
+      "kind": "offline",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/native_reuse_review.py",
+        "scripts/verify/test_pr_publish_preflight.py",
+        "scripts/ops/git_safe_push.sh"
+      ],
+      "target": "verify.pr.push.unit"
+    },
+    "orm": {
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/product_fact_scope_transport.py",
+        "make/ci.mk"
+      ],
+      "target": "verify.product.fact_closure.orm"
+    },
+    "registry": {
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "make/guards.mk"
+      ],
+      "target": "verify.test.coverage.registry"
+    },
+    "lanes": {
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "make/guards.mk",
+        "make/codex.mk",
+        ".github/workflows/professional_quality_gate.yml"
+      ],
+      "target": "verify.verification.lane_coverage"
+    },
+    "branch": {
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/branch_governance_consistency_guard.py",
+        "make/codex.mk",
+        "make/ci.mk"
+      ],
+      "target": "verify.branch.governance.consistency"
+    },
+    "scheduled": {
+      "kind": "offline",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "make/ci.mk"
+      ],
+      "target": "verify.ci.scheduled_gates"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Submit the synced exact candidate through make pr.publish after local checks. Follow all four required checks and independent review. Merge only on explicit approval for the reviewed head.",
+  "id": "P4-DELIVERY-EFFICIENCY-20261229",
+  "branch": "refactor/p4-delivery-efficiency-20261229",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P4-DELIVERY-EFFICIENCY-20261229.yaml",
+  "record": ".agent/goals/P4-DELIVERY-EFFICIENCY-20261229.yaml",
+  "impact": "P4 standard CI and ORM tests only. Odoo and product facts cannot govern CI routing. No P0-P3 changes. Revert the governance commit independently.",
+  "test_plan": [
+    "#1445 native settlement changes -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm (same installed baseline before/after)",
+    "Iteration versus release receipt and selector -> test_product_fact_closure_evidence, test_contract_mechanism_impact, test_ci_risk_workflow_contract via verify.ci.workflow.contract",
+    "Offline channel selection -> OwnedLogicValidationPlanTests via verify.owned_logic_validation.unit",
+    "Publish preflight -> test_exact_pr_range_replays_the_remote_ownership_classifier via verify.pr.push.unit",
+    "Fixed SQL and contract creep, unplanned print or authorization, missing counters, scoped work, release separation -> ProductFactClosureEvidenceTests.test_fixed_iteration_cost and test_unplanned_iteration_work via verify.ci.workflow.contract",
+    "Fixed-only #1448 and scoped #1445 first-parent diffs -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm, single attempt per changed measurement surface."
+  ],
+  "schedule": "Merged #1450 -> P4 public verification -> DEV-VERIFY-PERF-01 -> #1446. DEV is independent and does not hold up an otherwise ready approval PR. P4 owns shared selection, template validity, closure evidence boundaries and required CI. No browser lease or approval changes.",
+  "verification_scope": "L0 identity/diff, L1 workflow, selector, native reuse preflight, L2 single ORM selector in disposable local.test. No P0/P1 changes, full module, UI, persistent DB, publish or release writes.",
+  "recovery": [
+    "PIT-088 validation_tool_defect .runtime/iteration-1.log — regression-only payload lacked target in per-path local selection. Restored the selector identity with empty configuration paths, covered by test_payment_and_helper_edits_select_only_the_changed_obligation."
+  ],
+  "local_results": {
+    "ci.local.iteration": {
+      "status": "passed",
+      "executed": 15,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261229T093645Z-2695096-7181379/receipt.json",
+      "log": ".runtime/iteration-2.log",
+      "identity": "Working tree at baseline_before_1450 before final run metadata. Original per-target logs in receipt."
+    },
+    "ci.generated_reports.guard": {
+      "status": "passed",
+      "log": ".runtime/generated-guard.log"
+    },
+    "replay": "#1445 first-parent diff a21a952e0..c868dfb3b on baseline_before_1450, unchanged product files. Both scopes match. Exclude cold versus warm template and clone time. The final selector reproduced the same #1445 scope after helper selection refinements.",
+    "orm": {
+      "before": {
+        "receipt": ".runtime/test-baseline/1798536053426504166/receipt.json",
+        "status": "passed",
+        "scope_sha256": "3f7ce8457d57b896c3275683b2de46c9a700775fcd79a7cab90cba3233e05f18",
+        "scenario_entries": 145,
+        "post_test_seconds": 441.95,
+        "sql": 436491,
+        "contract_generations": 81,
+        "payment_pdfs": 4,
+        "company_pdfs": 3,
+        "business_regressions": "legacy unconditional"
+      },
+      "after": {
+        "receipt": ".runtime/test-baseline/1798536866633020822/receipt.json",
+        "status": "passed",
+        "scope_sha256": "3f7ce8457d57b896c3275683b2de46c9a700775fcd79a7cab90cba3233e05f18",
+        "scenario_entries": 145,
+        "post_test_seconds": 32.62,
+        "sql": 9552,
+        "contract_generations": 22,
+        "payment_pdfs": 0,
+        "company_pdfs": 0,
+        "business_regressions": []
+      },
+      "p4_iteration": {
+        "receipt": ".runtime/test-baseline/1798537170179301271/receipt.json",
+        "status": "passed",
+        "scope_sha256": "4889e3b579be9132ea07978ec0934c62f2a9a4c174a3175aa3ec5d3220945187",
+        "scenario_entries": 145,
+        "post_test_seconds": 4.39,
+        "sql": 4831,
+        "contract_generations": 0,
+        "payment_pdfs": 0,
+        "company_pdfs": 0,
+        "business_regressions": [
+          "payment_amount"
+        ]
+      }
+    },
+    "preflight": "#1441 base ea2425a05^, heads 66dba497b and fe47c82023. The same three native candidates changed from missing_evidence to ready_for_review when the run was completed.",
+    "offline_projection": "36 latest main first-parent merges at baseline_before_1450. Ordinary PR plan projection only. 612 -> 526 channel targets. 32 still select all eight offline backend checks. No CI time inferred.",
+    "archive_review": "40 passed GitHub ORM receipts since Dec 27 CST through baseline_before_1450, head and original log digests checked. 3 restores (#1421, #1429, #1439), 37 template_missing rebuilds. 39 diffs touch potential installation inputs, including 23 with XML, CSV or JSON. 37 touch hidden tests. Governance registration and derived reports are outside install inputs. Counts overlap.",
+    "archive_limits": "#1445 run 52465291186 and #1448 run 52471020956 share schema 4276ba07 but differ in archive identities 0a20ae29 and ed17e83d. #1448 changes only a hidden test under addons plus non-installation paths. Image copies the tests before this change. Historical cache visibility and exact runtime inputs are not fully observable. CI build step tested with a stub. No relaxation of archive or image checks.",
+    "remaining": "No remote publication, required checks, independent PR review, real CI image build, full release ORM, browser or tenant work. Evaluate transitive impact coverage, cache hits, conflict incidence, integration rounds and cycle time on real PRs.",
+    "fixed_cost": {
+      "purpose": "Prevent accumulation behind the single selector. Limit fixed SQL to 4000, warn at 90 percent. Zero fixed page contracts. Duration warnings only. Do not rebase on successive PRs.",
+      "calibration": "#1448 reference before segmentation and #1445 after segmentation, replayed at 636d6da05 with unchanged product paths. Both logs read back against the revised validator with independent first-parent scope calculation.",
+      "comparison": {
+        "1448": {
+          "receipt": ".runtime/test-baseline/1798537629071627227/receipt.json",
+          "scope_sha256": "f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895",
+          "work": {
+            "fixed": {
+              "sql": 3333,
+              "contracts": 0,
+              "seconds": 3.95
+            }
+          }
+        },
+        "1445": {
+          "receipt": ".runtime/test-baseline/1798537689068069013/receipt.json",
+          "scope_sha256": "3f7ce8457d57b896c3275683b2de46c9a700775fcd79a7cab90cba3233e05f18",
+          "work": {
+            "widget": {
+              "sql": 3700,
+              "contracts": 6,
+              "seconds": 12.985
+            },
+            "configuration": {
+              "sql": 2623,
+              "contracts": 16,
+              "seconds": 17.05
+            },
+            "fields": {
+              "sql": 0,
+              "contracts": 0,
+              "seconds": 0.001
+            },
+            "fixed": {
+              "sql": 3229,
+              "contracts": 0,
+              "seconds": 4.42
+            }
+          }
+        }
+      },
+      "ci.local.iteration": {
+        "status": "passed",
+        "executed": 15,
+        "receipt": ".runtime/frontend-dev-validation/executions/20261229T095016Z-2882731-185057136/receipt.json",
+        "log": ".runtime/iteration-3.log"
+      },
+      "coverage": "Negative fixtures include cumulative SQL growth, extra contract generation, undeclared PDF, user import and authority work, absent or inconsistent metrics and invalid work segments. Test-only, settlement candidate and verification tool path controls. Time is advisory. Scoped costs reported separately. No additional jobs or ORM executions for ordinary PRs.",
+      "limits": "Initial local budget. Verify stability on real remote PRs and review changes to selection and attribution. Legitimate scoped workloads remain variable. No evidence of sustained remote speedup yet."
+    },
+    "baseline_before_1450": "2da9bc0fa8435f37577e8b2e3a66af19ce098b94"
+  },
+  "coordination": {
+    "DEV-VERIFY-PERF-01": "Separate worktree and PR under this initiative. Start integration from the merged P4 source. Preserve P4 measurements and existing receipt identities.",
+    "DEV-01": "Mixed executor consumes native_model_field_scope mapping_status and blocked_reasons plus native_configuration_scope. Only conclusive errors before launching local.test. Review #cfd29a5d5 as a sample, not a new ORM entry.",
+    "DEV-02": "Reuse FACT_WORK_BEGIN and FACT_WORK_END plus orm_metrics. Refine business attribution inside the existing boundary. Keep total post-test query subtraction exclusive. Do not add nested counted spans. Preserve template_and_clone_seconds and cleanup_and_evidence_seconds.",
+    "DEV-03/04": "Mixed executor owns resource queue and mixed-path acceptance. Do not share database state or browser leases. P4 retains authority for template identity and affected offline plan."
+  }
+}
