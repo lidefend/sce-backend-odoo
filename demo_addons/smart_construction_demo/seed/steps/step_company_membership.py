@@ -2,7 +2,7 @@
 """Grant group-level demo seats access to the second operating company."""
 
 from odoo import api
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from ..registry import SeedStep, register
 from ...hooks import DEMO_COMPANY_SECOND_MEMBER_LOGINS
@@ -35,6 +35,19 @@ def _activate_payment_role(env, principal, company):
         raise UserError("Demo payment role is not active: %s" % assignment.state)
 
 
+def _sample_read(acting, row, *, secondary):
+    try:
+        visible = acting[row._name].search_count([("id", "=", row.id)])
+    except AccessError as exc:
+        # A single-company subscription rejects the secondary context before
+        # any record rule runs. Preserve the exact refusal in the receipt.
+        if (secondary and str(exc) == "PLATFORM_COMPANY_NOT_AUTHORIZED"
+                and acting.company.id not in acting.user._sc_authorized_company_ids()):
+            return "platform_denied"
+        raise
+    return "visible" if visible else "not_visible"
+
+
 def payment_visibility(env, payment):
     """Read both rows in each actual company context, including the negative case."""
     main = env.ref("base.main_company")
@@ -50,7 +63,7 @@ def payment_visibility(env, payment):
         for label, company in (("main", main), ("second", other)):
             acting = api.Environment(env.cr, user.id, dict(env.context, allowed_company_ids=company.ids), su=False)
             result[login][label] = {
-                row._name: bool(acting[row._name].search_count([("id", "=", row.id)]))
+                row._name: _sample_read(acting, row, secondary=company == other)
                 for row in (payment, payment.project_id)
             }
     return result
@@ -64,7 +77,8 @@ def _prepare_payment_access(env):
     visibility = payment_visibility(env, payment)
     print("[demo.payment_scope] S69", visibility)
     for login, companies in visibility.items():
-        if not all(companies["main"].values()) or any(companies["second"].values()):
+        if (any(value != "visible" for value in companies["main"].values())
+                or any(value not in ("not_visible", "platform_denied") for value in companies["second"].values())):
             raise UserError("Demo payment or project visibility mismatch: " + login)
 
 

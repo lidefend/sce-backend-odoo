@@ -792,17 +792,42 @@ class SupplementalFlows(unittest.TestCase):
         assignment.action_activate.assert_called_once()
         assignments.create.assert_not_called()
 
+    def test_only_explicit_out_of_plan_secondary_denial_is_a_negative_result(self):
+        from unittest.mock import MagicMock
+
+        read = function("step_company_membership.py", "_sample_read", AccessError=PermissionError)
+        acting = MagicMock()
+        acting.company.id = 2
+        acting.user._sc_authorized_company_ids.return_value = [1]
+        record = SimpleNamespace(_name="payment.request", id=11)
+        search = acting[record._name].search_count
+        search.return_value = 1
+        self.assertEqual(read(acting, record, secondary=False), "visible")
+        search.return_value = 0
+        self.assertEqual(read(acting, record, secondary=True), "not_visible")
+        search.side_effect = PermissionError("PLATFORM_COMPANY_NOT_AUTHORIZED")
+        self.assertEqual(read(acting, record, secondary=True), "platform_denied")
+        with self.assertRaises(PermissionError):
+            read(acting, record, secondary=False)
+        acting.user._sc_authorized_company_ids.return_value = [1, 2]
+        with self.assertRaises(PermissionError):
+            read(acting, record, secondary=True)
+        acting.user._sc_authorized_company_ids.return_value = [1]
+        search.side_effect = PermissionError("unrelated")
+        with self.assertRaises(PermissionError):
+            read(acting, record, secondary=True)
+
     def test_payment_access_rejects_missing_main_or_leaked_secondary_sample(self):
         from unittest.mock import Mock
 
         env = Mock()
-        rows = {"payment.request": True, "project.project": True}
+        rows = {"payment.request": "visible", "project.project": "visible"}
         for login in ("wutao", "demo_full"):
             for company in ("main", "second"):
                 for model in rows:
-                    result = {name: {"main": dict(rows), "second": dict.fromkeys(rows, False)}
+                    result = {name: {"main": dict(rows), "second": dict.fromkeys(rows, "not_visible")}
                               for name in ("wutao", "demo_full")}
-                    result[login][company][model] = company == "second"
+                    result[login][company][model] = "visible" if company == "second" else "not_visible"
                     prepare = function("step_company_membership.py", "_prepare_payment_access",
                                        _demo_project_members=Mock(), _activate_payment_role=Mock(),
                                        payment_visibility=Mock(return_value=result), print=Mock(), UserError=ValueError)
