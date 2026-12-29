@@ -14,14 +14,26 @@
     "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
     "addons/smart_construction_core/models/support/audit_log.py",
     "addons/smart_construction_core/services/review_work_item_service.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/contract_duties.py",
     "addons/smart_construction_core/views/support/my_work_views.xml",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "config/product_menu_contract_v1.json",
     "config/product_scenario_organization_v1.json",
+    "docs/audit/frontend_page_contract_boundary_report.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/ops/iterations/approval_workspace_01.md",
     "docs/product/product_scenario_organization_v1.md",
     "frontend/apps/web/scripts/approval_contract_closure_test.ts",
     "frontend/apps/web/src/api/myWork.ts",
     "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+    "frontend/apps/web/src/app/presentation/productPageHeaderAdapters.ts",
     "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
     "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
     "frontend/apps/web/src/layouts/AppShell.vue",
@@ -32,20 +44,13 @@
     "scripts/audit/build_scenario_product_organization.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
-    "scripts/verify/test_general_contract_review_authority.py",
-    "frontend/apps/web/src/app/presentation/productPageHeaderAdapters.ts",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
-    "docs/audit/frontend_page_contract_boundary_report.md",
     "scripts/verify/scenario_surface_projection_guard.py",
-    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
-    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
-    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
-    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
-    "addons/smart_construction_core/tests/contract_duties.py"
+    "scripts/verify/test_general_contract_review_authority.py"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "existing local Make tools; no database or service access"
+    "authority": "Offline registered unit checks. Product fact closure used the repository-managed disposable local test database only. No persistent environment or snapshot writes."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -97,7 +102,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify rejected and resubmitted general contract via _assert_resubmitted_approval and installed scene placement within TestScenarioDirectInitialization.test_installed_database_facts_match_contract via ci.local.iteration.",
+  "next_exact_step": "Independent review of the candidate and native reuse, then protected PR checks. Validate the released navigation and five actor journeys within authorized delivery scope.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -119,6 +124,21 @@
     "iteration6.log": "Old workbench assertion did not cover new scene. Added explicit approval binding and company activation readback assertions. No existing scene removed.",
     "build3.log": "verify.frontend.build pass after styling changes",
     "iteration7.log": "New scene menu had no action-based matrix consumer. Added installed scene placement and route checks, and cross-checked pending identity and count in contract duties.",
-    "iteration8.log": "Contract duties passed including count, focus, summary and same-step projection. Isolated installation must compare maintained surface, active release snapshot checked separately by the carrier."
+    "iteration8.log": "Contract duties passed including count, focus, summary and same-step projection. Isolated installation must compare maintained surface, active release snapshot checked separately by the carrier.",
+    "iteration9.log": "PASS 64 targets including 13 executed and 51 reused. Receipt .runtime/frontend-dev-validation/executions/20261229T035529Z-2111958-507864316/receipt.json",
+    "orm_receipt": ".runtime/test-baseline/1798516536259435424/receipt.json",
+    "orm_result": "passed 1 selector. database_installation and installed_facts_to_generated_contract matched, snapshot absent. 5 aligned native entries, 10 views, 11 buttons, zero matrix issues. Same-origin count, reject, resubmit and archive readback passed.",
+    "nav3.log": "246 navigation publication consumer tests passed",
+    "code_commit": "820a2b2c7a3b66d3ff8271be5c14d59c2f5ea9c3",
+    "impact": "Commit hook refreshed five derived inventories and line-count reports. Evidence and ledger changes do not change runtime, test inputs or XML declarations.",
+    "uncovered": "No practice tenant, released snapshot or device acceptance. Full business actor runs for payment, both site variation scopes, role changes, multi-step opinions and attachments remain pending."
+  },
+  "native_reuse": {
+    "candidate_digest": "e360c7a1e087b24117211dbd2d8e7980d0cac11219236576180ccd02e737ec6f",
+    "decision": "P1 retains OCA tier.validation as the only decision engine and uses the existing sc.audit.log for deleted rounds.",
+    "upstream": "tier.review owns requested_by, done_by, status, reviewed_date and comment. OCA restart_validation unlinks reviews. Existing sc.audit.log writes require privileged rights.",
+    "gap": "Neither the callable decision methods nor a native summary view can retrieve deleted steps. Payment-specific events do not cover each industry model.",
+    "extension": "ScAuditLog._archive_review_round writes only a complete chain during native deletion in the same transaction. ScAuditLog.write_event rejects the reserved event. The existing log ACL stays closed. History checks company, participant and current user access to the source record and projects no actions.",
+    "verification": "make verify.general_contract.review_authority.unit and TestScenarioDirectInitialization.test_installed_database_facts_match_contract via make ci.local.iteration, including _assert_resubmitted_approval for a rejected and resubmitted general contract."
   }
 }
