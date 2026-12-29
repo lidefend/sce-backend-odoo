@@ -198,7 +198,8 @@
     "joint1.log": "Environment defect, sc-fe-local-release had existing volumes. No resource acquired. Use FE-STD-02 disposable purchase resources now free, same existing lifecycle lock and receipt but distinct approval purpose. Only test tooling changed. Carry installed product checks from d3eaa51f3.",
     "joint2.log": "P4 fixture: default choice list predates the approval scene. Enable that released scene explicitly, start from the actual login home and report the delivered navigation. Preserve the verified snapshot on compatible retries only.",
     "joint3.log": "P4 identity mismatch: capability-only configuration reviewer has two inbox items but lacks company workbench access (only scene.contract.workspace_home). Use regular employees with a published read-only workspace role. Preserve separate decision capabilities and explicit zero-extra assertion.",
-    "joint4.log": "Invalid assumption: enterprise configuration controls visibility and approval scopes. Discard the accounting role experiment. Pair disabled and enabled journeys on the same assigned reviewer. Use the FE-STD-02 sample policy only as a controlled enterprise choice and check actual OCA assignments."
+    "joint4.log": "Invalid assumption: enterprise configuration controls visibility and approval scopes. Discard the accounting role experiment. Pair disabled and enabled journeys on the same assigned reviewer. Use the FE-STD-02 sample policy only as a controlled enterprise choice and check actual OCA assignments.",
+    "joint5.log": "Enterprise setting disabled produced zero requests. Enabled company still lacks final approval menu. Inspect publication, user authority and delivery separately. Homepage has only three summaries so follow an actual assigned step, regardless of the model."
   },
   "native_reuse": {
     "candidate_digest": "77d6ba8596d8f26ef3e977b24ee26bfe1b6083c2cf11829983591979a2662ee3",

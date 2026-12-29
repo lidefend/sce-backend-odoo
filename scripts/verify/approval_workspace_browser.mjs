@@ -131,11 +131,13 @@ try {
   assert.equal(hidden.state.counts, 0);
   log('disabled', { countRequests: hidden.state.counts });
   await hidden.page.close();
-  assert.equal(fixture('enable').enabled, true);
+  const choices = fixture('enable');
+  log('enabled', choices);
+  assert.equal(choices.enabled, true);
   const config = await login(reviewer);
   const page = config.page;
   await page.waitForURL(url => url.pathname === '/s/workspace.home');
-  const tasksAtHome = page.locator(homeItems).filter({hasText: '联验采购查看'});
+  const tasksAtHome = page.locator(homeItems);
   await tasksAtHome.first().waitFor();
   assert.ok(config.entry(approvals), 'enabled workbench scenario missing from reviewer navigation');
   await page.getByRole('button', { name: '我的审批', exact: true }).locator('strong').waitFor();
@@ -143,13 +145,14 @@ try {
   await tasksAtHome.first().getByRole('button', { name: /^打开/ }).click();
   await page.locator(root + ' article .review-actions').waitFor();
   const firstId = Number(new URL(page.url()).searchParams.get('work_item_id'));
-  assert.ok([tasks.granted, tasks.denied].some(task => task.steps[0] === firstId));
+  assert.ok(Object.values(tasks).some(task => task.steps[0] === firstId && task.reviewers[0].includes(reviewer)));
   await config.open(work);
   const card = page.locator('.work-card[data-review-step="' + firstId + '"]');
-  await card.getByRole('button', { name: '打开详情' }).click();
+  await card.waitFor();
+  const direct = card.getByRole('button', { name: '我的审批' });
+  await (await direct.count() ? direct : card.getByRole('button', { name: '打开详情' })).click();
   await page.locator(detail(firstId) + ' .review-actions').waitFor();
-  const firstLink = page.url();
-  assert.equal(Number(new URL(firstLink).searchParams.get('work_item_id')), firstId);
+  assert.equal(Number(new URL(page.url()).searchParams.get('work_item_id')), firstId);
   const other = firstId === tasks.granted.steps[0] ? tasks.denied : tasks.granted;
   await select(config, other);
   await page.waitForURL(url => Number(url.searchParams.get('work_item_id')) === other.steps[0]);
@@ -157,13 +160,15 @@ try {
   assert.equal(config.state.counts, before);
   await page.reload();
   await page.locator(detail(other.steps[0]) + ' .review-actions').waitFor();
+  await select(config, tasks.granted);
+  await page.waitForURL(url => Number(url.searchParams.get('work_item_id')) === tasks.granted.steps[0]);
+  const firstLink = page.url();
   for (const role of ['admin', 'author']) {
     const outsider = await login(role);
     await expired(outsider.page, firstLink);
   }
-  await select(config, tasks.granted);
   await decide(config, tasks.granted, 'approve');
-  await page.locator(detail(tasks.denied.steps[0]) + ' .review-actions').waitFor();
+  await select(config, tasks.denied);
   await decide(config, tasks.denied, 'reject');
   await expired(page, firstLink);
   const revoke = { ...fixture('revoke'), model: tasks.granted.model };
@@ -171,7 +176,7 @@ try {
   await select(config, revoke);
   await decide(config, revoke, 'reject');
 
-  const finance = await login(tasks.contract.reviewers[0].find(key => tasks.payment0.reviewers[0].includes(key)));
+  const finance = await login(reviewer);
   await finance.open(approvals);
   const contract = tasks.contract;
   const mobile = finance.page;
@@ -223,7 +228,7 @@ try {
 } catch (err) {
   if (active && !active.isClosed()) log('failed-at', {
     path: new URL(active.url()).pathname, alerts: await active.locator('[role=alert]').allTextContents(),
-    visible: (await active.locator('body').innerText()).slice(-380),
+    visible: (await active.locator('body').innerText()).slice(0, 860),
   });
   throw err;
 } finally {

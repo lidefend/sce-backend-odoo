@@ -28,7 +28,35 @@ def run(env, stage):
 
     if stage == "enable":
         setting = get("setting").set_enabled(True)
-        return {"enabled": setting.enabled}
+        from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
+        from odoo.addons.smart_core.handlers.system_init import SystemInitHandler
+        actor = env(user=get("finance").id)
+        result = SystemInitHandler(env=actor).handle({"params": {
+            "scene": "web", "with_preload": False, "scene_ready_mode": "registry",
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": [],
+        }})
+        assert result.ok
+        role = result.data["role_surface"]
+        key = "smart_construction_core.menu_sc_my_approval"
+        service = DeliveryEngine(actor)
+        menus = service.menu_service
+        policy = service.product_policy_service.get_policy(
+            product_key="construction.standard", role_code=role["role_code"], enforce_release=True,
+            enforce_access=True, use_published_policy=True)
+        native = menus._authorization_native_nav(role, [])
+        tree = menus.build_nav(policy=policy, role_surface=role, native_nav=native)
+        def contains(nodes):
+            return key in menus._native_authorized_menu_index(nodes)["xmlids"]
+        def targets(nodes):
+            for node in nodes:
+                if (node.get("meta") or {}).get("menu_xmlid") == key or node.get("menu_xmlid") == key:
+                    yield [node.get("menu_id"), node.get("scene_key"), (node.get("entry_target") or {}).get("type")]
+                yield from targets(node.get("children", []))
+        return dict(enabled=setting.enabled, role=role["role_code"], native=contains(native),
+                    exposed=contains(menus._filter_primary_native_nodes(native, role)),
+                    policy=[(row["menu_id"],row["scene_key"]) for row in menus._flatten_policy_menus(policy)
+                            if row.get("menu_xmlid") == key],
+                    tree=list(targets(tree)), final=contains(result.data["navigation"]["nav"]))
     if stage == "resubmit":
         contract = get("contract").with_user(get("author"))
         assert contract.validation_status == "rejected"
