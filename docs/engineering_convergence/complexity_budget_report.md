@@ -103,7 +103,7 @@ Generated from repository source files. This report is informational during the 
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
-| 1611 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
+| 1613 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |

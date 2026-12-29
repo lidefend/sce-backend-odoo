@@ -1,4 +1,4 @@
-import { matchesReviewDecision } from '../src/app/presentation/productMyWorkPresentation';
+import { matchesReviewDecision, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
 import { readActionPromptDeclaration } from '../src/app/contract/actionPrompt';
 
@@ -314,4 +314,13 @@ assert.deepEqual(await collectActionParams(reject!, () => assert.fail(), async p
 assert.equal(await collectActionParams(reject!, () => assert.fail(), async () => null), null);
 assert.equal(readActionPromptDeclaration({ presentation: { requires_reason: false } }).optionalReason, false);
 assert.equal(readActionPromptDeclaration({ presentation: { reason_input: { label: '说明' } } }).optionalReason, false);
-console.log('[approval_contract_closure_test] PASS cases=24');
+const queue = [21, 22, 23].map(id => ({ key: String(id), target: { work_item_origin: { id } } }));
+assert.equal(resolveApprovalSelection(queue, '', -1, {}), queue[0]);
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 23 }), queue[2]);
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 20 }), undefined);
+assert.equal(resolveApprovalSelection(queue, '20', 1, {}), undefined);
+assert.equal(resolveApprovalSelection(queue, '22', 0, {}), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }), queue[2]);
+assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }), undefined);
+console.log('[approval_contract_closure_test] PASS cases=32');

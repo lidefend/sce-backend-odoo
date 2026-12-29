@@ -155,6 +155,8 @@ class BusinessRoleChange(models.Model):
                     text = _('预览权限变化后，再确认生效范围。')
             elif change.state == 'preview' and change.validation_status in ('waiting', 'pending'):
                 text = _('等待审批人办理。审批通过后，请在企业业务角色的「授权人员」中核对授权结果。')
+            elif change.state == 'preview' and change.validation_status == 'rejected':
+                text = _('本批授权调整未生效，原有权限保持不变。')
             change.next_step_text = text
 
     def action_open_role(self):

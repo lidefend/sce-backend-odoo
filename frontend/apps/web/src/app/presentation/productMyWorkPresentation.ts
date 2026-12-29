@@ -14,6 +14,18 @@ export type ProductMyWorkFactPresentation = {
   display: string;
 };
 
+export function resolveApprovalSelection<T extends {
+  key: string;
+  target: { work_item_origin?: { id: number } | null };
+}>(items: readonly T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number }) {
+  if (query.focus_step !== undefined) {
+    return items.find(item => item.target.work_item_origin?.id === query.focus_step);
+  }
+  const current = items.find(item => item.key === chosen);
+  if (current || (chosen && !query.result_step)) return current;
+  return items[Math.max(0, Math.min(index, items.length - 1))];
+}
+
 export function resolveProductMyWorkDetail(item: Pick<ProductMyWorkItem, 'scene_key' | 'target'>) {
   const targetScene = typeof item.target?.scene_key === 'string' ? item.target.scene_key.trim() : '';
   const itemScene = typeof item.scene_key === 'string' ? item.scene_key.trim() : '';

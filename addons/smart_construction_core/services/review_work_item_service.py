@@ -300,7 +300,11 @@ class CurrentWorkItemService:
         state_field = record._state_field
         meta = record.fields_get([state_field], attributes=["selection"]).get(state_field, {})
         if meta.get("selection"):
-            business_state = dict(meta["selection"]).get(record.read([state_field])[0][state_field], "")
+            value = record.read([state_field])[0][state_field]
+            business_state = dict(meta["selection"]).get(value, "")
+            # Preview is a batch preparation stage, not the beneficiary's access status.
+            if record._name == "sc.business.role.change" and value == "preview":
+                business_state = record.next_step_text or ""
         return {
             "key": f"{record._name}:{record.id}:{first['id']}", "section": section,
             "business_type": business, "record": {"label": label}, "project": project,

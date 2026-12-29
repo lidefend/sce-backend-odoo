@@ -122,7 +122,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Independent review of native reuse, followed by protected PR checks and authorized release and actor acceptance. Do not alter persistent tenants.",
+  "next_exact_step": "Check canonical scene projection and reconcile current FE-STD-02 and BE-STD-02 head changes before integration.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -158,7 +158,13 @@
     "build4.log": "Frontend production build passed.",
     "iteration11.log": "PASS 78 targets with 40 executed and 38 reused. .runtime/frontend-dev-validation/executions/20261229T042242Z-2523198-856536765/receipt.json",
     "follow_up_code": "fa06c80612fa7dd84601a433ddbc5a4c345165e2",
-    "follow_up_orm": ".runtime/test-baseline/1798518324827723058/receipt.json passed. database_installation and installed_facts_to_generated_contract matched, 5 entries and zero matrix issues. No published snapshot."
+    "follow_up_orm": ".runtime/test-baseline/1798518324827723058/receipt.json passed. database_installation and installed_facts_to_generated_contract matched, 5 entries and zero matrix issues. No published snapshot.",
+    "iteration12.log": "Passed 26 executed + 52 reused including .runtime/test-baseline/1798519951801854345/receipt.json. Same reviewer configured on independent rules did not prove cross-role isolation.",
+    "build5.log": "Production build passed, approval selection and 32 frontend cases. Existing chunk size warning.",
+    "iteration13.log": "make ci.local.iteration passed 6 executed + 72 reused from iteration12. .runtime/frontend-dev-validation/executions/20261229T051031Z-3140705-497737647/receipt.json",
+    "a07_orm": "HEAD 91dfabc82 plus A07 product/test changes. .runtime/test-baseline/1798521038943792970/receipt.json passed, source and test surface unchanged, cleanup absent. 1 selected test, database_installation and installed_facts_to_generated_contract matched, no release snapshot.",
+    "auth13.log": "make verify.general_contract.review_authority.unit passed 22 tests, repeated inside iteration13 along with 52 execute_button tests.",
+    "navigation14.log": "Passed 247 tests. A read-only file merge simulation found that the extra menu identity test and BE worker test occupied the same insertion point. Move the identity test above the shared projection check and recheck."
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -166,7 +172,7 @@
     "upstream": "tier.review owns requested_by, done_by, status, reviewed_date and comment. OCA restart_validation unlinks reviews. Existing sc.audit.log writes require privileged rights. Native comment.wizard.add_comment writes an opinion and dispatches the original tier callbacks under the acting user.",
     "gap": "Neither the callable decision methods nor a native summary view can retrieve deleted steps. Payment-specific events do not cover each industry model. OCA opens a separate mandatory input wizard. Existing V2 business_actions also declare permissions, which an input-only extension must not grant.",
     "extension": "ScAuditLog._archive_review_round writes only a complete chain during native deletion in the same transaction. ScAuditLog.write_event rejects the reserved event. The existing log ACL stays closed. History checks company, participant and current user access to the source record and projects no actions. TierValidationReviewerGuard._sc_decide_with_comment targets only currently eligible review sequences using the native transient wizard. A blank rejection continues through native rejection without manufacturing text. BusinessRoleChange.reject_tier only forwards reason after preexisting exclusion, company and reviewer checks. Its existing sudo reads managed grant eligibility only. P0 binds declared prompts to existing record buttons without mutating grants.",
-    "verification": "make verify.general_contract.review_authority.unit and TestScenarioDirectInitialization.test_installed_database_facts_match_contract via make ci.local.iteration, including _assert_resubmitted_approval for a rejected and resubmitted general contract. iteration11 verified sequential reviewers, prior opinion and optional payment rejection with a single audit entry, replay denial and archived opinions. The role change runtime journey is pending."
+    "verification": "make verify.general_contract.review_authority.unit and TestScenarioDirectInitialization.test_installed_database_facts_match_contract via make ci.local.iteration, including _assert_resubmitted_approval for a rejected and resubmitted general contract. iteration11 verified sequential reviewers, prior opinion and optional payment rejection with a single audit entry, replay denial and archived opinions. Iteration13 isolated separate configuration and business reviewers and verified preserving existing permissions for rejected grants and revocations."
   },
   "follow_up_plan": {
     "P0": "A business_actions row must carry enabled/allowed. Input content for existing native methods cannot create actions or declare entitlement. Bind only reason_input and requires_reason with the V2 assembler. Enforce explicitly optional text during execution.",
@@ -178,5 +184,14 @@
     "verify.frontend.typecheck.strict": "approval input and history view consumers",
     "verify.frontend.build": "production bundle with updated approval components",
     "ci.local.iteration": "only ORM selector TestScenarioDirectInitialization.test_installed_database_facts_match_contract, contract_duties real approval, reason and history readback"
+  },
+  "a07_plan": {
+    "facts": "Reuse native role change operation, affected_count and impact_text via its existing summary view. Tier identity and business state remain server-owned. Resolve missing homepage steps without switching the user to an unrelated request.",
+    "ci.local.iteration": "Only TestScenarioDirectInitialization.test_installed_database_facts_match_contract. Extend contract_duties for both signature scopes and role grant, read-only V2 approve and blank reject, decision history and actual effects.",
+    "verify.frontend.approval_contract.closure.unit": "Explicit step links, missing steps, refresh, next item after a decision.",
+    "verify.frontend.typecheck.strict": "Approval selection on desktop and mobile.",
+    "verify.frontend.build": "Production build after view changes.",
+    "role_isolation": "Separate sc.business.role.change policy, configuration_approver and finance_manager. Reject cross-role decisions both ways. Reuse the native batch next_step_text to explain unchanged permissions for rejected grants and revocations. No permission, rule defaults or state machine changes.",
+    "verify.navigation.publication_consumers.unit": "Compare projected scene entries with canonical product menu declarations, preserving explicit My Approval and role homepage binding checks while independent scenes are added by BE-STD-02."
   }
 }

@@ -80,8 +80,10 @@
     <field name="priority">9999</field>
     <field name="arch" type="xml">
       <tree string="审批摘要" create="0" edit="0" delete="0">
+        <field name="operation"/>
         <field name="role_id"/>
         <field name="company_id"/>
+        <field name="affected_count"/>
         <field name="impact_text"/>
         <field name="result_text"/>
       </tree>

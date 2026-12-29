@@ -11,6 +11,8 @@ MODULE = "smart_construction_core."
 CAP = MODULE + "group_sc_cap_"
 DAILY = "sc.general.contract"
 CHANGE = "sc.contract.change"
+VARIATION = "sc.site.variation"
+ROLE_CHANGE = "sc.business.role.change"
 
 
 def assert_contract_duties(case):
@@ -19,14 +21,16 @@ def assert_contract_duties(case):
     env = case.env(context=dict(case.env.context, allowed_company_ids=company.ids))
     policies = env["sc.approval.policy"]
     policies.search([
-        ("target_model", "in", ["sc.business.role.change", DAILY, CHANGE]),
+        ("target_model", "in", [ROLE_CHANGE, DAILY, CHANGE, VARIATION]),
         ("company_id", "in", [False, company.id]),
     ]).action_archive()
 
-    def user(name, extra=None):
+    def user(name, extra=None, *additional):
         groups = env.ref("base.group_user")
         if extra:
             groups |= env.ref(CAP + extra)
+        for group in additional:
+            groups |= env.ref(CAP + group)
         if extra == "finance_manager":
             groups |= env.ref(CAP + "contract_change_read")
         if extra == "executive_approver":
@@ -165,8 +169,8 @@ def assert_contract_duties(case):
 
     _assert_management_scope(case, env, user, grant, values)
 
-    for model in (DAILY, CHANGE):
-        steps = [Command.create({"name": "Controller", "sequence": 1, "approval_scope_key": "finance_manager"})]
+    def require_approval(model, scope="finance_manager"):
+        steps = [Command.create({"name": scope, "sequence": 1, "approval_scope_key": scope})]
         if model == DAILY:
             steps.append(Command.create({"name": "Executive", "sequence": 2, "approval_scope_key": "executive"}))
         policies.create({
@@ -174,8 +178,12 @@ def assert_contract_duties(case):
             "target_model": model, "company_id": company.id, "approval_required": True,
             "mode": "linear" if model == DAILY else "single", "step_ids": steps,
         })
+
+    for model in (DAILY, CHANGE, VARIATION):
+        require_approval(model)
     reviewer = user("controller", "finance_manager")
     executive = user("director", "executive_approver")
+    config_reviewer = user("config-reviewer", "configuration_approver")
     pending = daily[DAILY].create(values.copy())
     revision = change[CHANGE].create(amendment.copy())
     pending.action_confirm()
@@ -190,7 +198,7 @@ def assert_contract_duties(case):
     rejected.action_submit()
     _decide_from_work_item(case, reviewer, rejected, "reject_tier")
     case.assertFalse(pending.with_env(executive).can_review)
-    _decide_from_work_item(case, reviewer, pending, "reject_tier", reason="补充付款依据")
+    _decide_from_work_item(case, reviewer, pending, "reject_tier", reason="补充付款依据", excluded=config_reviewer)
     old_step = pending.review_ids.filtered(lambda row: row.status == "rejected").id
     pending.action_confirm()
     case.assertNotIn(old_step, pending.review_ids.ids)
@@ -208,6 +216,84 @@ def assert_contract_duties(case):
     with case.assertRaises(AccessError), env.cr.savepoint():
         revision.write({"subject": "Revoked"})
     _logger.info("AUTH-NAV-01C same-session revocation verified")
+
+    require_approval(ROLE_CHANGE, "business_admin")
+    _assert_role_grants(case, owner, config_reviewer, reviewer, user)
+    _assert_signature_scopes(case, env, user)
+
+
+def _assert_role_grants(case, owner, reviewer, finance, user):
+    capability = CAP + "purchase_read"
+    for method in ("validate_tier", "reject_tier"):
+        person = user("beneficiary-" + method)
+        role = owner["sc.business.role"].create({
+            "name": "Purchase viewer " + method, "company_id": owner.company.id,
+            "draft_company_scope_mode": "role_company", "draft_operation_strategy_scope": "joint",
+            "initial_capability_group_ids": [Command.set(owner.ref(capability).ids)],
+            "initial_user_ids": [Command.set([person.uid])],
+        })
+        action = role.action_open_role_changes()
+        case.assertEqual(action["res_model"], ROLE_CHANGE)
+        batch = owner[ROLE_CHANGE].browse(action["res_id"])
+        case.assertEqual(batch.state, "preview")
+        case.assertIn(person.user.name, batch.impact_text)
+        case.assertEqual(role.assignment_ids.state, "draft")
+        case.assertFalse(person.user.has_group(capability))
+        approved = method == "validate_tier"
+        _decide_from_work_item(case, reviewer, batch, method, reason="仅限联营采购查看" if approved else None,
+                               excluded=finance)
+        case.assertEqual(role.assignment_ids.state, "active" if approved else "draft")
+        case.assertEqual(person.user.has_group(capability), approved)
+        if approved:
+            revoke = role.assignment_ids.action_revoke()
+            revocation = owner[ROLE_CHANGE].browse(revoke["res_id"])
+            case.assertEqual(revocation.operation, "revoke")
+            _decide_from_work_item(case, reviewer, revocation, "reject_tier", excluded=finance)
+            case.assertEqual(role.assignment_ids.state, "active")
+            case.assertTrue(person.user.has_group(capability))
+        else:
+            with case.assertRaises(UserError), owner.cr.savepoint():
+                batch.action_execute()
+            case.assertFalse(person.user.has_group(capability))
+    _logger.info("APPROVAL-WORKSPACE-01 separate configuration reviewer, grant and revoke rejection preserve access")
+
+
+def _assert_signature_scopes(case, env, user):
+    from ..services.review_work_item_service import CurrentWorkItemService
+
+    writer = user("signature-writer", "site_variation_user", "subcontract_variation_user")
+    readers = {
+        "general": user("site-review", "finance_manager", "site_variation_read"),
+        "subcontract": user("sub-review", "finance_manager", "subcontract_variation_read"),
+    }
+    project = env["project.project"].create({
+        "name": "Signature project", "company_id": env.company.id, "operation_strategy": "direct",
+    })
+    for method in ("validate_tier", "reject_tier"):
+        documents = {}
+        for scope in readers:
+            document = writer[VARIATION].create({
+                "project_id": project.id, "subject": scope + " " + method, "variation_scope": scope,
+                "cause": "调整基础尺寸", "quantity_impact": "混凝土增加 6 立方米",
+            })
+            document.action_submit()
+            case.assertEqual(document.state, "submitted")
+            documents[scope] = document
+        # Both scopes are pending under the same policy and project at the same time.
+        for scope, reader in readers.items():
+            params = {"product_workspace": "approvals"}
+            queue = CurrentWorkItemService(reader, params=params).build()
+            count = CurrentWorkItemService(reader, params={**params, "count_only": True}).build()
+            case.assertEqual(count["total"], 1)
+            case.assertEqual(queue["total"], 1)
+            item, = next(section["items"] for section in queue["sections"] if section["key"] == "todo")
+            case.assertEqual(item["target"]["record_id"], documents[scope].id)
+        for scope, reader in readers.items():
+            document = documents[scope]
+            approved = method == "validate_tier"
+            _decide_from_work_item(case, reader, document, method, reason="工程量已核实" if approved else None)
+            case.assertEqual(document.sc_change_effective_by.id, reader.uid if approved else False)
+    _logger.info("APPROVAL-WORKSPACE-01 isolated general and subcontract signature queues and decisions verified")
 
 
 def _assert_management_scope(case, env, user, grant, values):
@@ -260,7 +346,7 @@ def _assert_management_scope(case, env, user, grant, values):
     _logger.info("AUTH-NAV-01C R1 direct management + joint operation: both old predicates true, joint sign/cancel and mixed batches denied")
 
 
-def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=False, previous=None):
+def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=False, previous=None, excluded=None):
     from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
     from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
     from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
@@ -296,8 +382,24 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
     case.assertEqual(approval["target"], target)
     case.assertEqual({row["method"] for row in approval["decisions"]}, {"validate_tier", "reject_tier"})
     case.assertIn(origin["id"], [row["id"] for row in approval["steps"] if row["label"] == "待我审批"])
+    facts = {fact["key"]: fact.get("value") for fact in approval["facts"]}
     if record._name == DAILY:
-        case.assertIn("contract_name", {fact["key"] for fact in approval["facts"]})
+        case.assertIn("contract_name", facts)
+    elif record._name == VARIATION:
+        selection = actor[VARIATION].fields_get(["variation_scope"])["variation_scope"]["selection"]
+        case.assertEqual(approval["business_type"], dict(selection)[record.variation_scope])
+        case.assertEqual(facts["subject"], record.subject)
+        case.assertEqual(approval["project"], record.project_id.display_name)
+        for key in ("cause", "quantity_impact"):
+            if record[key]:
+                case.assertEqual(facts[key], record[key])
+        if not actor[VARIATION].fields_get(["estimated_amount_delta"]):
+            case.assertNotIn("estimated_amount_delta", facts)
+    elif record._name == ROLE_CHANGE:
+        selection = actor[ROLE_CHANGE].fields_get(["operation"])["operation"]["selection"]
+        case.assertEqual(facts["operation"], dict(selection)[record.operation])
+        case.assertEqual(facts["affected_count"], str(record.affected_count))
+        case.assertEqual(facts["impact_text"], record.impact_text)
     request = {
         "op": "model", "model": target["model"], "record_id": target["record_id"],
         "view_type": "form", "render_profile": "readonly", "work_item_origin": origin,
@@ -342,6 +444,10 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
     if reason:
         payload["params"]["action_params"] = {"reason": reason}
     case.assertFalse(ExecuteButtonHandler(record.env, payload=payload).handle().get("ok"))
+    if excluded:
+        other = CurrentWorkItemService(excluded, params={"product_workspace": "approvals"}).build()
+        case.assertNotIn(approval["key"], [row["key"] for tab in other["sections"] for row in tab["items"]])
+        case.assertFalse(ExecuteButtonHandler(excluded, payload=payload).handle().get("ok"))
     result = ExecuteButtonHandler(actor, payload=payload).handle()
     case.assertTrue(result.get("ok"), result)
     record.invalidate_recordset()
@@ -356,13 +462,38 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
         case.assertFalse(record.review_ids.filtered(lambda row: row != step and row.comment))
     else:
         case.assertEqual(record.validation_status, "validated" if approved else "rejected")
-    expected = ("effective" if approved else "rejected") if record._name == CHANGE else (
-        "confirmed" if approved and not partial else "draft"
-    )
+    expected = {
+        DAILY: "confirmed" if approved and not partial else "draft",
+        CHANGE: "effective" if approved else "rejected",
+        VARIATION: "confirmed" if approved else "rejected",
+        ROLE_CHANGE: "done" if approved else "preview",
+    }[record._name]
     case.assertEqual(record.state, expected)
     case.assertFalse(items())
     case.assertFalse(pending_approvals())
     case.assertFalse(ExecuteButtonHandler(actor, payload=payload).handle().get("ok"))
+    history = CurrentWorkItemService(actor, params={
+        "product_workspace": "approvals", "section": "completed", "result_step": origin["id"],
+    }).build()
+    rows = next(section["items"] for section in history["sections"] if section["key"] == "completed")
+    completed, = [row for row in rows if row["key"] == approval["key"]]
+    case.assertFalse(completed["decisions"] or completed["actions"])
+    case.assertNotIn("work_item_origin", completed["target"])
+    past, = [row for row in completed["steps"] if row["id"] == origin["id"]]
+    case.assertEqual(past["comment"] or None, reason)
+    case.assertEqual(past["done_by"], actor.uid)
+    state = actor[record._name].fields_get(["state"])["state"]["selection"]
+    business = dict(state)[expected]
+    if record._name == ROLE_CHANGE and not approved:
+        case.assertEqual(record.approval_progress_text, "已驳回")
+        case.assertIn("原有权限保持不变", record.next_step_text)
+        business = record.next_step_text
+    case.assertEqual(completed["business_state"], business)
+    case.assertEqual(history["outcome"], {
+        "decision": "已同意" if approved else "已驳回",
+        "flow": "审批中" if partial else ("审批已通过" if approved else "审批已驳回"),
+        "business": business,
+    })
     _logger.info("AUTH-NAV-01C R1 %s readonly todo %s -> %s, non-reviewer and replay denied",
                  record._name, method, record.state)
 

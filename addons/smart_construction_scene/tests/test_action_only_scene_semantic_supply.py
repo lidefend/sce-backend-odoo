@@ -69,14 +69,24 @@ workspace_provider = _load_module(
 
 
 class TestSceneBusinessFactBoundary(unittest.TestCase):
+    def test_approval_and_home_keep_distinct_native_menus(self):
+        rows = product_scene_entry_projection.scene_entry_declarations()
+        bindings = {row["scene_key"]: row["menu_xmlid"] for row in rows}
+        self.assertEqual(len(rows), len(bindings))
+        self.assertEqual(len(rows), len(set(bindings.values())))
+        self.assertEqual(bindings["workspace.home"], "smart_construction_core.menu_sc_workspace_home")
+        self.assertEqual(bindings["my_approval.workspace"], "smart_construction_core.menu_sc_my_approval")
+
     def test_product_menu_source_is_the_only_scene_entry_authority(self):
         rows = product_scene_entry_projection.scene_entry_declarations()
+        product_source = product_scene_entry_projection._product_menu_source()
         self.assertEqual(
-            [(row["scene_key"], row["menu_xmlid"]) for row in rows],
-            [
-                ("my_approval.workspace", "smart_construction_core.menu_sc_my_approval"),
-                ("workspace.home", "smart_construction_core.menu_sc_workspace_home"),
-            ],
+            {(row["scene_key"], row["menu_xmlid"]) for row in rows},
+            {
+                (row["target_scene_key"], row["menu_xmlid"])
+                for row in product_source.load_raw_source()["entries"]
+                if row.get("entry_target_policy") == "scene_entry"
+            },
         )
         self.assertFalse(
             (SCENE_DIR.parents[1] / "config" / "product_scene_entry_bindings_v1.json").exists()

@@ -34,6 +34,7 @@
             <ScButton type="submit" variant="secondary">查询</ScButton>
           </div>
         </form>
+        <p v-if="notice && !current" role="status">{{ notice }}</p>
         <div ref="list" class="queue">
           <ScEmptyState v-if="!items.length" title="当前范围没有符合条件的审批" />
           <ScButton
@@ -77,7 +78,6 @@
           v-if="!busy && (current.target.work_item_origin || current.section !== 'todo')" :key="current.key"
           :inline-item="current" :workspace="workspace" @refresh="afterDecision" />
       </article>
-      <p v-else-if="notice" role="status">{{ notice }}</p>
     </div>
   </ScPage>
 </template>
@@ -88,7 +88,7 @@ import { usePageContract } from '../app/pageContract';
 import { useRoute } from 'vue-router';
 import { fetchApprovals, type ApprovalItem, type ApprovalQuery, type ApprovalWorkspace, type ProductMyWorkFact } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
-import { formatProductMyWorkFact } from '../app/presentation/productMyWorkPresentation';
+import { formatProductMyWorkFact, resolveApprovalSelection } from '../app/presentation/productMyWorkPresentation';
 import { useRuntimeTimeZone } from '../app/runtimeTimeZone';
 import { useSessionStore } from '../stores/session';
 import MyWorkApprovalWorkspace from '../components/business/MyWorkApprovalWorkspace.vue';
@@ -123,6 +123,7 @@ const date = (value: string) => value ? display({ key: 'time', label: '', value,
 const options = (labels: string[], all: string) => [{ value: '', label: all }, ...labels.map(label => ({ value: label, label }))];
 
 function select(item: ApprovalItem) {
+  delete applied.focus_step;
   chosen.value = item.key;
   focused.value = true;
   notice.value = '';
@@ -141,16 +142,17 @@ async function load() {
     const result = await fetchApprovals(applied);
     if (request !== ticket || !isCurrentContextEpoch(epoch)) return;
     workspace.value = result;
-    if (applied.focus_step) {
-      const match = items.value.find(item => item.target.work_item_origin?.id === applied.focus_step);
-      if (match) select(match);
-      else notice.value = '该步骤已处理或当前不可办理。';
-      delete applied.focus_step;
+    const selected = resolveApprovalSelection(items.value, chosen.value, index, applied);
+    if (selected && applied.focus_step) select(selected);
+    else if (!selected && (applied.focus_step || (chosen.value && !applied.result_step))) {
+      notice.value = '该步骤已处理或当前不可办理，请从清单选择其他事项。';
+      focused.value = false;
+    } else {
+      chosen.value = selected?.key || '';
     }
     delete applied.result_step;
     applied.page = result.page;
     applied.section = result.section;
-    if (!current.value) chosen.value = items.value[Math.max(0, Math.min(index, items.value.length - 1))]?.key || '';
     if (!chosen.value) focused.value = false;
     await nextTick();
     if (list.value) list.value.scrollTop = position;
@@ -169,6 +171,7 @@ function reset() {
   filter();
 }
 function turn(delta: number) {
+  if (delta) delete applied.focus_step;
   applied.page = (applied.page || 1) + delta;
   chosen.value = '';
   notice.value = '';
