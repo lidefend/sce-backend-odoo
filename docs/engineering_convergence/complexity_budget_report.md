@@ -26,10 +26,10 @@ Generated from repository source files. This report is informational during the 
 | 4925 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 4447 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4529 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4101 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3994 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3852 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3901 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3797 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3728 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
@@ -341,10 +341,10 @@ Generated from repository source files. This report is informational during the 
 | 4925 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 4447 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4529 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4101 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3994 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3852 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3901 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3797 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3728 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |

@@ -57,7 +57,8 @@
         "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
         "scripts/verify/test_formal_list_configuration_baseline.py",
         "scripts/verify/test_payment_approval_state_machine.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
       ],
       "product_behavior": "项目经理施工计划保存、确认、锁定与进度回读，物资岗首次需求、采购品项确认、验收、仓库和直送交接。仅新装隔离环境，保留角色和公司边界。"
     }

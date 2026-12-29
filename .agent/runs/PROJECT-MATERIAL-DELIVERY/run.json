@@ -84,7 +84,8 @@
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/test_formal_list_configuration_baseline.py",
     "scripts/verify/test_payment_approval_state_machine.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -142,9 +143,38 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ]
+    },
+    "navigation": {
+      "kind": "offline",
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+        "config/product_scenario_organization_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/views/support/product_extend_views.xml"
+      ]
+    },
+    "material_approval": {
+      "kind": "offline",
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
     }
   },
-  "blockers": [],
-  "next_exact_step": "对照收货 Form 修订和项目经理用例终态，完成受管组合选测后冻结，未授权部署或合并。",
-  "validation_trace": "首次需求与混合收货 → verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_first_demand_receipt、test_mixed_receipt_authority，防重 → TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。子视图归属 → verify.business_config.formal_list.unit、verify.payment.approval_state_machine.unit。项目经理办理 → verify.product.fact_closure.orm 唯一安装态事实。"
+  "blockers": [
+    "待 #1462 定向收货和回单视图交接，未验证无邮箱真实仓管接续。"
+  ],
+  "next_exact_step": "纳入 #1465 精确注记替代及 #1462 仓管视图后，补审最终选测、角色及实收证据。",
+  "validation_trace": "首次需求与混合收货 → verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_first_demand_receipt、test_mixed_receipt_authority，防重 → TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。子视图归属 → verify.business_config.formal_list.unit、verify.payment.approval_state_machine.unit。项目经理办理 → verify.product.fact_closure.orm 唯一安装态事实。 组合夹具 → verify.payment.approval_state_machine.unit（来源伪造、入库状态及授权拒绝）；正式入口 → verify.navigation.publication_consumers.unit 的 test_formal_workbench_direct_entries_keep_catalog_and_company_state，逐项核对场景和采购岗位。",
+  "evidence": {
+    "source_mapping": ".runtime/project-batch/sources.tsv",
+    "preflight": "初始 14 项受影响离线入口中 12 项成功，状态机与导航消费者失败后仅重跑这两项。未执行安装态。",
+    "combined-static": ".runtime/project-batch/combined-static.log sha256=0acc6c799ba1b631b00465973779337be8972421d2a585de738589c7e36ce1bf",
+    "state2": ".runtime/project-batch/state2.log sha256=f64065a556dcf8ea440bb9a0852ed02553de8cc49e48c3537ab5939267523dd0 PASS unittest=193",
+    "nav-final": ".runtime/project-batch/nav-final.log sha256=12cff277fac1ec4898be799be124d2b6f4d69abe94ead3a0810521e2d47dd6a0 PASS unittest=252"
+  }
 }
