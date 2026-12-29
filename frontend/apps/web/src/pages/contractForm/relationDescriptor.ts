@@ -565,7 +565,9 @@ export function relationSearchText(row: RelationSearchRow, field: string, column
   const name = relationSearchLabel(row.values.name);
   // Preserve the native title and qualify it only with an identity already
   // present in the authorized display name and absent from the visible columns.
-  if (text && name && text !== name && row.label.startsWith(text) && row.label.slice(text.length).includes(name)
+  const suffix = row.label.slice(text.length);
+  if (typeof row.values[field] === 'string' && text && name && text !== name && row.label.startsWith(text)
+      && suffix.replace(/^[\p{P}\s]+/u, '').startsWith(name)
       && !columns.some(column => column.name === 'name' || column.name === 'display_name')) {
     return text + '（' + name + '）';
   }

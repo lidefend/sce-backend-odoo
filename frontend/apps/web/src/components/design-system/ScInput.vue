@@ -40,6 +40,7 @@
     @focus="onTDesignFocus"
     @blur="onTDesignBlur"
     @keydown="onTDesignKeydown"
+    @enter="onTDesignEnter"
     @keyup="onTDesignKeyup"
     @compositionstart="onTDesignCompositionStart"
     @compositionend="onTDesignCompositionEnd"
@@ -226,6 +227,12 @@ function onTDesignFocus(value: string | number, context?: unknown) {
 function onTDesignBlur(value: string | number, context?: unknown) {
   const event = resolvePrimitiveNativeEvent(context);
   if (event instanceof FocusEvent) emit('blur', value, event);
+}
+// TDesign dispatches Enter separately from keydown. Keep the same native
+// event so existing modifiers and keyboard consumers work for both paths.
+function onTDesignEnter(_value: string | number, context?: unknown) {
+  const event = resolvePrimitiveNativeEvent(context);
+  if (event instanceof KeyboardEvent && !event.isComposing) emit('keydown', event);
 }
 function onTDesignKeydown(_value: string | number, context?: unknown) {
   const event = resolvePrimitiveNativeEvent(context);

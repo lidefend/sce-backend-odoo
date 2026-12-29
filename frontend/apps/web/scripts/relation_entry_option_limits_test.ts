@@ -42,6 +42,9 @@ const matching = relationSearchRowsFromRecords(['HT-甲', 'HT-乙'].map((name, i
 assert.deepEqual(matching.map(row => relationSearchText(row, 'subject', titles)), ['材料采购（HT-甲）','材料采购（HT-乙）']);
 assert.equal(relationSearchText(matching[0], 'subject', [...titles, {name:'name',label:'编号'}]), '材料采购');
 assert.equal(relationSearchText({...matching[0], label:'材料采购'}, 'subject', titles), '材料采购');
+const contextRow = { ...matching[0], values: { ...matching[0].values, project:[21, '材料'], prefix:'材料' } };
+assert.equal(relationSearchText(contextRow, 'project', titles), '材料');
+assert.equal(relationSearchText(contextRow, 'prefix', titles), '材料');
 assert.equal(relationSearchLabel([34, '林青']), '林青');
 assert.equal(relationSearchLabel({id: 34, display_name: '林青'}), '林青');
 for (const input of [[34], [34, 56], {id: 34}, 34]) {

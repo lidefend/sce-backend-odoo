@@ -60,7 +60,9 @@
     "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
     "scripts/verify/frontend_list_optional_columns_contract_test.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
-    "frontend/apps/web/scripts/contract_shape_projection_test.ts"
+    "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+    "frontend/apps/web/src/components/design-system/ScInput.vue",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -118,7 +120,9 @@
         "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
         "scripts/verify/frontend_list_optional_columns_contract_test.ts",
         "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
-        "frontend/apps/web/scripts/contract_shape_projection_test.ts"
+        "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
       ]
     },
     "required": {
@@ -147,7 +151,9 @@
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/apps/web/src/pages/AnalysisPage.vue",
         "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
-        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue"
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
       ]
     },
     "columns": {

@@ -19,7 +19,7 @@
           :placeholder="dialog.labels.search_placeholder || '输入名称搜索'"
           :loading="dialog.loading"
           :aria-label="dialog.labels.search_placeholder || '输入名称搜索'"
-          @update:model-value="$emit('keyword-change', String($event))"
+          @update:model-value="updateKeyword"
           @keydown.enter.prevent="!dialog.loading && $emit('search')"
         />
         <ScButton :disabled="dialog.loading" @click="$emit('search')">
@@ -58,9 +58,11 @@
       </div>
       <p v-if="currentGroup?.pageNotice" role="status">{{ currentGroup.pageNotice }}</p>
       <p v-if="dialog.error" class="validation-error" role="alert">{{ dialog.error }}</p>
-      <div v-if="!dialog.error" class="relation-dialog-table-wrap">
+      <p v-if="pendingSearch && !dialog.error" role="status">按回车或点击“搜索”查看结果</p>
+      <div v-if="!dialog.error && !pendingSearch" class="relation-dialog-table-wrap">
         <ScLoading class="relation-dialog-loading" :loading="dialog.loading" :label="dialog.labels.loading || '正在加载关系记录'">
         <ScTable
+          v-if="dialog.loading || dialog.rows.length"
           class="relation-dialog-table" appearance="flush" :aria-busy="dialog.loading || undefined"
           :label="dialog.title" :data="relationTableRows" :columns="relationTableColumns" row-key="id" size="small"
           role="listbox"
@@ -69,7 +71,7 @@
         </ScLoading>
         <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
       </div>
-      <div v-if="!dialog.error" class="relation-dialog-mobile-results" role="listbox" :aria-label="dialog.title" :aria-busy="dialog.loading || undefined">
+      <div v-if="!dialog.error && !pendingSearch" class="relation-dialog-mobile-results" role="listbox" :aria-label="dialog.title" :aria-busy="dialog.loading || undefined">
         <label
           v-for="row in dialog.rows"
           :key="`rel-card-${row.id}`"
@@ -109,7 +111,7 @@
         <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
       </div>
       <footer class="relation-dialog-footer">
-        <span v-if="!dialog.error" class="relation-dialog-count">{{ recordCountLabel }}</span>
+        <span v-if="!dialog.error && !pendingSearch && !dialog.loading" class="relation-dialog-count">{{ recordCountLabel }}</span>
         <span class="relation-dialog-footer-spacer"></span>
         <span class="relation-dialog-footer-actions">
           <ScButton variant="ghost" :disabled="busy" @click="$emit('close')">
@@ -193,6 +195,15 @@ const emit = defineEmits<{
   'active-group': [key: string];
 }>();
 
+const pendingSearch = ref(false);
+function updateKeyword(value: string | number) {
+  if (String(value) === props.dialog.keyword) return;
+  pendingSearch.value = true;
+  emit('keyword-change', String(value));
+}
+watch(() => props.dialog.loading, loading => {
+  if (loading) pendingSearch.value = false;
+}, { flush: 'sync' });
 const currentGroup = computed(() => props.dialog.result?.groups.find(row => row.key === props.dialog.activeGroup));
 
 function changeGroupWindow(offset: number) {
@@ -246,6 +257,7 @@ function onTableConfirm(context: unknown) {
 watch(
   () => props.dialog.open,
   async (open) => {
+    pendingSearch.value = false;
     if (!open) return;
     await nextTick();
     searchInputRef.value?.$el?.focus();
