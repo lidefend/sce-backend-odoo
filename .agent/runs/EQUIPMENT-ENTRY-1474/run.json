@@ -1,0 +1,84 @@
+{
+  "schema_version": 2,
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped disposable local.test with existing product fact closure entry; no tenant writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "governed review publication targeted verify.* checks and exact backend planning",
+      "reason": "Reuse byte-identical equipment navigation, role inputs and focused offline proof from 37b2f167. Reconcile the task ledger, G1 acceptance baseline and exact backend plan on the Demo-first tree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four checks on the exact Draft head. Run the single product fact roles regression remotely; no Demo module or local runtime rebuild is needed for equipment verification."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "goal": ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
+  "status": "verification_pending",
+  "baseline_sha": "2b721fa88a1da59965a15c91a1f76c0e1d67d50d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
+    ".agent/runs/EQUIPMENT-ENTRY-1474/run.json",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
+    "scripts/release/test_locked_menu_policy_contract.py"
+  ],
+  "next_exact_step": "Push the synchronized Draft head once in review mode after exact plan confirmation. Verify the four remote checks and original product-fact artifact with the equipment marker.",
+  "id": "EQUIPMENT-ENTRY-1474",
+  "branch": "fix/equipment-formal-entry-1474",
+  "record": ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "role_surface": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "observations": [
+    "The historical ordinary equipment role acceptance is bound to 89d8f1c0bfb087a563e183aec30b86ad91300a20, archive SHA-256 c06b4023af07a0c73c409021e3973b111172fd9639a9e06d0a931304bd44c196. It is not exact evidence for the synced candidate.",
+    "#1473 changes business_role.py and the installed role form. New candidate roles must be verified by the exact-head product fact ORM. #1477 repairs the separate G1 fingerprint mismatch.",
+    "Only the equipment plan and request models enter this projection. The changed assertion is _assert_employee_role_equipment_duty_delivery under */smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract. The negative unit assertion is test_equipment_entry_requires_explicit_effective_duty in verify.role_surface.landing.contract.unit.",
+    "Verified GitHub Actions product-fact archive SHA-256 e20b494ec6d207bab08d00d03dc117793b616cc0c8451e9bbde1f950b2d2496e proved the complete ordinary equipment path on 37b2f16717c3337b021d1056ad5506e97215c5b1, scope a60540f1f2f4a0a4ce7547f3f83e00fa5ad57eccf4e5f229eb46336b1359cde2.",
+    "Demo-first synchronization leaves the equipment product code, both focused tests and 96 of 96 assembly input blobs unchanged. Demo is outside the declared roles and test-surface inputs, but the managed source/template fingerprints include mounted Demo files. The prior exact receipt does not certify this new head."
+  ]
+}

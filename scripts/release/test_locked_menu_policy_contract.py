@@ -507,6 +507,91 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
                 [entry for entry in eligible if entry not in inventory["intents"]["handle"] and entry != plan],
             )
 
+    def test_equipment_entry_requires_explicit_effective_duty(self):
+        module = _load_role_surface_contract_module()
+        prefix = "smart_construction_core."
+        equipment = prefix + "group_sc_cap_equipment_user"
+        reader = prefix + "group_sc_cap_equipment_read"
+        manager = prefix + "group_sc_cap_equipment_manager"
+        groups = {equipment: 1, reader: 2, manager: 3}
+        entry = prefix + "menu_sc_equipment_request"
+        supporting_entry = prefix + "menu_sc_equipment_plan"
+        excluded_entries = {
+            prefix + "menu_sc_equipment_settlement": "sc.equipment.settlement",
+            prefix + "menu_sc_product_equipment_shift_v1": "sc.equipment.usage",
+        }
+        scene = {
+            "key": "resource.equipment", "active": True,
+            "intents": {"handle": [entry, supporting_entry, *excluded_entries]},
+        }
+        action = types.SimpleNamespace(
+            _name="ir.actions.act_window", res_model="sc.equipment.request",
+            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
+        )
+        supporting_action = types.SimpleNamespace(
+            _name="ir.actions.act_window", res_model="sc.equipment.plan",
+            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
+        )
+        actions = {entry: action, supporting_entry: supporting_action}
+        acl = {(15, "sc.equipment.request", 1): (True, True, True, False)}
+        for acl_id, (menu_xmlid, model) in enumerate(excluded_entries.items(), 20):
+            actions[menu_xmlid] = types.SimpleNamespace(
+                _name="ir.actions.act_window", res_model=model, groups_id=types.SimpleNamespace(ids=[1]),
+            )
+            acl[(acl_id, model, 1)] = (True, True, True, False)
+        facts = {
+            "capability_group_xmlids": [equipment],
+            "acl": [(*identity, *rights) for identity, rights in acl.items()],
+        }
+        grants = []
+        user = types.SimpleNamespace(
+            _sc_business_role_grants=lambda: grants,
+            _sc_role_scope_native_acls=lambda model: acl,
+            _sc_resolved_group_ids=lambda names: {groups[name] for name in names},
+            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
+            has_group=lambda name: name in groups and groups[name] in user.groups_id.ids,
+        )
+        env = types.SimpleNamespace(
+            user=user, company=types.SimpleNamespace(id=7),
+            ref=lambda xmlid, raise_if_not_found=True: types.SimpleNamespace(
+                _name="ir.ui.menu", sudo=lambda: types.SimpleNamespace(action=actions[xmlid]),
+            ),
+        )
+        projection = types.SimpleNamespace(load_published_runtime_surface=lambda env: {"scenarios": [scene]})
+        with patch.dict(sys.modules, {"odoo.addons.smart_construction_core.services.scenario_surface_projection": projection}):
+            for label, effective_grants, expected in (
+                ("same role, own company and current ACL", [([7], ("direct",), facts)], [entry]),
+                ("other company", [([8], ("direct",), facts)], []),
+                ("equipment ACL inherited by another explicit duty", [
+                    ([7], ("direct",), {**facts, "capability_group_xmlids": [manager]}),
+                ], []),
+                ("explicit duty and ACL split between roles", [
+                    ([7], ("direct",), {**facts, "acl": []}),
+                    ([7], ("direct",), {**facts, "capability_group_xmlids": [reader]}),
+                ], []),
+                ("same role scoped to a different handling entry", [
+                    ([7], ("direct",), {
+                        **facts, "handling_capability_keys": ["equipment.plan.manage"],
+                        "handling_capability_facts": {"equipment.plan.manage": {
+                            "entry_scene_keys": [module.native_delegate_scene_key(menu_xmlid=supporting_entry)],
+                        }},
+                    }),
+                ], []),
+                ("no effective duty", [], []),
+            ):
+                with self.subTest(label=label):
+                    grants[:] = effective_grants
+                    self.assertEqual(module.principal_duty_menu_xmlids(env), (expected, []))
+            grants[:] = [([7], ("direct",), facts)]
+            scene["active"] = False
+            self.assertEqual(module.principal_duty_menu_xmlids(env), ([], []))
+            scene["active"] = True
+            action.groups_id.ids = [42]
+            self.assertEqual(module.principal_duty_menu_xmlids(env), ([], []))
+            action.groups_id.ids = [1]
+            acl.clear()
+            self.assertEqual(module.principal_duty_menu_xmlids(env), ([], []))
+
     def test_role_entry_projection_respects_frozen_handling_sources(self):
         module = _load_role_surface_contract_module()
         prefix = "smart_construction_core."

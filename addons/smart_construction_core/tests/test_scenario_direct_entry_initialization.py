@@ -625,6 +625,126 @@ class TestScenarioDirectInitialization(
         self.assertEqual((progress.qty_done, progress.progress_rate), (2.0, 30.0))
         print("PROJECT_MANAGER_ACCEPTANCE=construction_plan_confirmed_progress_submitted_reopened", flush=True)
 
+    def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):
+        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_menu_ids,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import ScenarioActivationSetHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        activation = ScenarioActivationSetHandler(Roles.env)
+        scene = "resource.equipment"
+        menu = self.env.ref("smart_construction_core.menu_sc_equipment_request")
+        menu_xmlid = menu.get_external_id()[menu.id]
+
+        def enable_entry(enabled):
+            result = activation.run(payload={
+                "intent": "scenario.activation.set",
+                "params": {
+                    "company_id": company.id, "scene_key": scene, "enablement_scope": "business.menu.v1",
+                    "menu_xmlid": menu_xmlid, "enabled": enabled,
+                },
+            })
+            self.assertTrue(result["ok"], result)
+
+        result = activation.run(payload={
+            "intent": "scenario.activation.set",
+            "params": {"company_id": company.id, "scene_key": scene, "enablement_scope": "business.v1", "enabled": True},
+        })
+        self.assertTrue(result["ok"], result)
+        enable_entry(True)
+        group = self.env.ref("smart_construction_core.group_sc_cap_equipment_user")
+        role = Roles.create({
+            "name": "Equipment entry worker", "code": "equipment_entry_worker",
+            "company_id": company.id, "initial_capability_group_ids": [fields.Command.set(group.ids)],
+            "draft_company_scope_mode": "role_company", "draft_operation_strategy_scope": "direct",
+        })
+        principal = Users.create({
+            "name": "Equipment duty operator", "login": "equipment-duty-operator",
+            "company_id": company.id, "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(role.ids)],
+        })
+        assignment = role.assignment_ids.filtered(lambda row: row.user_id == principal).ensure_one()
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(assignment.version_id, role.current_version_id)
+        actor = self.env(user=principal.id, context={"allowed_company_ids": company.ids}, su=False)
+        self.assertFalse(actor.user.has_group("smart_construction_core.group_sc_cap_material_user"))
+        plan_menu = self.env.ref("smart_construction_core.menu_sc_equipment_plan")
+        primary_actions = {row["menu_id"]: row for row in published_route_authority(actor)["primary_actions"]}
+        self.assertTrue({plan_menu.id, menu.id} <= primary_actions.keys(), sorted(primary_actions))
+        native_menus = MenuFactService(actor)
+        for delivered in (plan_menu, menu):
+            self.assertTrue(native_menus.entry_access(menu_id=delivered.id)["allowed"])
+        settlement = self.env.ref("smart_construction_core.menu_sc_equipment_settlement")
+        self.assertTrue(native_menus.entry_access(menu_id=settlement.id)["allowed"])
+        self.assertNotIn(settlement.id, published_menu_ids(published_route_authority(actor)))
+        shift = self.env.ref("smart_construction_core.menu_sc_product_equipment_shift_v1")
+        self.assertEqual(native_menus.entry_access(menu_id=shift.id)["reason_code"], "NATIVE_MENU_NOT_VISIBLE")
+
+        project = self.env["project.project"].with_company(company).create({
+            "name": "Equipment duty project", "company_id": company.id,
+            "operation_strategy": "direct", "user_id": principal.id,
+        })
+        self.assertEqual(actor["project.project"].search([("id", "=", project.id)]).ids, project.ids)
+        plan = actor["sc.equipment.plan"].create({
+            "project_id": project.id,
+            "line_ids": [fields.Command.create({"equipment_name": "挖掘机", "planned_qty": 2})],
+        })
+        execute_native(plan, primary_actions[plan_menu.id], "action_submit", "approved")
+
+        new_form = ProductCapabilityContractFacts._contract_for(self, actor, menu.action, menu, "form", render_profile="edit")
+        self.assertEqual(new_form["pageInfo"]["model"], menu.action.res_model)
+        request_model = actor[menu.action.res_model]
+        view_id, = [view_id for view_id, kind in menu.action.views if kind == "form"]
+        view_id = view_id or request_model.get_view(view_type="form")["id"]
+        locator, = [path for path, field in relation_fields(load_relation_view(request_model, view_id)) if field.get("name") == "plan_id"]
+        api = ApiDataHandler(actor)
+        candidates, _ = api.handle(params={
+            "op": "list", "model": plan._name, "fields": ["id", "state"],
+            "domain": [("project_id", "=", project.id), ("state", "=", "approved")],
+            "relation_context": {"model": request_model._name, "view_id": view_id, "field": "plan_id",
+                                 "locator": locator, "record_id": 0},
+        })
+        self.assertEqual([row["id"] for row in candidates["records"]], plan.ids)
+        result = api.handle(params={
+            "op": "create", "model": request_model._name,
+            "vals": {
+                "project_id": project.id, "plan_id": plan.id, "usage_location": "楼栋一",
+                "line_ids": [[0, 0, {"equipment_name": "挖掘机", "requested_qty": 2}]],
+            },
+        })
+        self.assertIsInstance(result, tuple, result)
+        saved, _ = result
+        request = request_model.browse(saved["id"])
+        _form, reopened = execute_native(request, primary_actions[menu.id], "action_submit", "approved")
+        self.assertEqual(reopened["dataContract"]["mainData"]["usage_location"], "楼栋一")
+        self.assertEqual((request.project_id.id, request.plan_id.id, request.quantity_total), (project.id, plan.id, 2))
+
+        foreign_project = self.env["project.project"].create({
+            "name": "Equipment scope negative", "company_id": self.env.company.id,
+            "operation_strategy": "direct", "user_id": principal.id,
+        })
+        self.assertNotEqual(foreign_project.company_id, company)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            request_model.create({"project_id": foreign_project.id})
+        self.assertFalse(request_model.search_count([("project_id", "=", foreign_project.id)]))
+        self.assertNotIn(self.env.ref("smart_construction_core.menu_project_material_plan").id, primary_actions)
+        self.assertNotIn(self.env.ref("smart_construction_core.menu_sc_product_equipment_shift_v1").id, primary_actions)
+
+        enable_entry(False)
+        self.assertNotIn(menu.id, published_menu_ids(published_route_authority(actor)))
+        enable_entry(True)
+        self.assertIn(menu.id, published_menu_ids(published_route_authority(actor)))
+        assignment.action_revoke()
+        self.assertFalse({plan_menu.id, menu.id} & published_menu_ids(published_route_authority(actor)))
+        with self.assertRaises(AccessError):
+            request.read(["plan_id"])
+        print("EQUIPMENT_DUTY_ACCEPTANCE=approved_plan_selected_application_saved_submitted_reopened_scoped_disabled_revoked", flush=True)
+
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -795,6 +915,8 @@ class TestScenarioDirectInitialization(
             if case_name == "custom":
                 revoked_ids = {self.env.ref(xmlid).id for xmlid in menus}
                 self.assertFalse(revoked_ids & published_menu_ids(published_route_authority(actor_env)))
+
+        self._assert_employee_role_equipment_duty_delivery(company, Roles, Users, execute_native)
 
         finance_role = defaults["finance_user"]
         finance = Users.create({
