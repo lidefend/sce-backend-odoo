@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v346"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v347"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -460,16 +460,19 @@ class UiContractV2Handler(BaseIntentHandler):
             return {"code": key, "scene_type": "atomic", "target": {}}
 
         authority_started_at = time.monotonic()
-        candidates = _runtime_route_authority.published_scene_targets(self.env, key)
+        try:
+            candidates = _runtime_route_authority.published_scene_targets(self.env, key)
+        except RuntimeError:
+            return {**invalid_declaration(), "_route_error": "SCENE_PUBLICATION_UNAVAILABLE"}
         timings["published_route_authority"] = round((time.monotonic() - authority_started_at) * 1000, 3)
         if len(candidates) == 1:
             return {"code": key, "scene_type": "atomic", "target": dict(candidates[0])}
         if len(candidates) > 1:
-            return invalid_declaration()
+            return {**invalid_declaration(), "_route_error": "SCENE_NATIVE_TARGET_AMBIGUOUS"}
         reference = native_delegate_reference_from_scene_key(key)
         if not reference:
             return invalid_declaration()
-        action_xmlid = str(reference.get("action_xmlid") or "").strip()
+        action_xmlid = str(reference.get("xmlid") or reference.get("action_xmlid") or "").strip()
         action_id = int(reference.get("action_id") or 0)
         menu_id = int(reference.get("menu_id") or 0)
         if action_xmlid:
@@ -479,9 +482,19 @@ class UiContractV2Handler(BaseIntentHandler):
             external_id = self.env["ir.model.data"].sudo().search([
                 ("module", "=", module),
                 ("name", "=", name),
-                ("model", "=", "ir.actions.act_window"),
             ], limit=2)
             if len(external_id) != 1:
+                return invalid_declaration()
+            if external_id.model == "ir.ui.menu" and reference.get("xmlid"):
+                # Metadata only. A menu can never grant a route absent from publication.
+                menu = self.env["ir.ui.menu"].sudo().browse(external_id.res_id).exists()
+                bound = menu.action if menu and menu.active else False
+                if (not bound or bound._name != "ir.actions.act_window" or not bound.exists()
+                        or bound.res_model not in self.env
+                        or native_delegate_scene_key(menu_xmlid=action_xmlid) != key):
+                    return invalid_declaration()
+                return {}
+            if external_id.model != "ir.actions.act_window":
                 return invalid_declaration()
             action = self.env["ir.actions.act_window"].sudo().browse(
                 external_id.res_id
@@ -4366,6 +4379,13 @@ class UiContractV2Handler(BaseIntentHandler):
             denied = self._err(403, "当前发布范围未授权该场景")
             denied.error.update(reason_code=REASON_SCENE_TARGET_NOT_AUTHORIZED)
             return denied
+        route_error = declaration.get("_route_error")
+        if route_error:
+            unavailable = route_error == "SCENE_PUBLICATION_UNAVAILABLE"
+            failure = self._err(503 if unavailable else 409, "场景发布信息暂不可用" if unavailable
+                                else "SCENE_NATIVE_TARGET_INVALID: 场景存在多个发布目标")
+            failure.error.update(reason_code=route_error)
+            return failure
         declaration_ready_at = time.monotonic()
         native_params, target_error = self._resolve_scene_native_request(
             declaration,

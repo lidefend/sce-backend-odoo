@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "独立处理场景桥接守卫误报，保留模块执行语句反例，不改产品。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "SCENE-PREDICATE-GUARD",
+  "branch": "fix/scene-bridge-predicate-guard",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+  "record": ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/SCENE-PREDICATE-GUARD/run.json",
+    ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+    "scripts/verify/frontend_scene_component_bridge_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "frontend"
+  },
+  "baseline_sha": "159c2f5e0191a7571c992e40df28b881526acf6a",
+  "checks": {
+    "surface": {
+      "target": "verify.form_structure_authority_unification.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_scene_component_bridge_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "修正类型谓词对象声明的模块边界识别",
+  "validation_trace": "独立处理场景桥接守卫误报，保留模块执行语句反例，不改产品。"
+}
