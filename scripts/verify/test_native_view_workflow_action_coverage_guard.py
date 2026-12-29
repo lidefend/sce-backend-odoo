@@ -400,13 +400,20 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertEqual(self._native_approval_buttons(model, "draft", "pending", True) & decisions, decisions)
         self.assertNotIn("action_signed", self._native_approval_buttons(model, "draft", "pending", True))
 
-    def _sign_record(self, state, *, approval_completes=True, anchor_valid=True):
+    def _sign_record(self, state, *, approval_completes=True, anchor_valid=True, can_manage=True):
         path = (INDUSTRY / "models") / "core/general_contract.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "action_signed")
-        namespace = {"UserError": ValueError, "_": lambda text: text}
+        transition = object()
+        namespace = {"UserError": ValueError, "_": lambda text: text, "_DAILY_TRANSITION": transition}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[])), str(path), "exec"), namespace)
-        record = SimpleNamespace(state=state, approval_calls=0, contexts=[])
+        record = SimpleNamespace(state=state, approval_calls=0, contexts=[], transition=transition)
+
+        class ContractRecords(list):
+            def _check_daily_management(self):
+                if not can_manage:
+                    raise PermissionError("daily contract management required")
+
         def confirm():
             record.approval_calls += 1
             if approval_completes:
@@ -423,14 +430,21 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         record._check_business_anchor = check_anchor
         record.with_context = with_context
         record.write = write
-        return record, lambda: namespace["action_signed"]([record])
+        return record, lambda: namespace["action_signed"](ContractRecords([record]))
 
     def test_signing_executes_the_existing_confirmation_before_draft_transition(self):
         record, execute = self._sign_record("draft")
         execute()
         self.assertEqual(record.approval_calls, 1)
         self.assertEqual(record.state, "signed")
-        self.assertIn({"allow_transition": True}, record.contexts)
+        self.assertIn({"_daily_transition": record.transition}, record.contexts)
+
+    def test_signing_checks_management_before_confirming(self):
+        record, execute = self._sign_record("draft", can_manage=False)
+        with self.assertRaises(PermissionError):
+            execute()
+        self.assertEqual(record.approval_calls, 0)
+        self.assertEqual(record.state, "draft")
 
     def test_pending_approval_does_not_become_signed(self):
         record, execute = self._sign_record("draft", approval_completes=False)

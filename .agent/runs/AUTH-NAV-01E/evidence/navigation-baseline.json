@@ -1,0 +1,85 @@
+{
+  "main": "8805fcde29a280cd24e83cd08a2fd14f28ed113f",
+  "source_pr": 1424,
+  "published_catalog_entries": [
+    {
+      "menu_xmlid": "smart_construction_core.menu_sc_product_site_variation_v1",
+      "action_xmlid": "smart_construction_core.action_sc_product_site_variation_v1",
+      "model": "sc.site.variation"
+    },
+    {
+      "menu_xmlid": "smart_construction_core.menu_sc_product_subcontract_variation_v1",
+      "action_xmlid": "smart_construction_core.action_sc_product_subcontract_variation_v1",
+      "model": "sc.site.variation"
+    }
+  ],
+  "isolated_receipt": {
+    "head": "a447f59077c6e0529c39ed45ee4b95938cc9daa3",
+    "sha256": "ecfe9185643f8898919228250f69b1d243c5e398555e50c06c3a1dd9fce966e2",
+    "reuse_boundary": "历史普通账号专项。此启动阶段未在新主线运行生产浏览器或写入租户。",
+    "pure_duties": [
+      {
+        "category": "general",
+        "state": "draft",
+        "visible_button_matches": 1,
+        "gateway": {
+          "code": 403,
+          "error": "用户无权访问菜单 签证变更",
+          "ok": false,
+          "reason": "PERMISSION_DENIED"
+        }
+      },
+      {
+        "category": "subcontract",
+        "state": "draft",
+        "visible_button_matches": 1,
+        "gateway": {
+          "code": 403,
+          "error": "用户无权访问菜单 分包签证费用",
+          "ok": false,
+          "reason": "PERMISSION_DENIED"
+        }
+      }
+    ],
+    "control": [
+      {
+        "category": "general",
+        "state": "confirmed",
+        "ok": true
+      },
+      {
+        "category": "subcontract",
+        "state": "confirmed",
+        "ok": true
+      }
+    ]
+  },
+  "offline_projection": {
+    "restricted": [],
+    "exact_existing_projection": {
+      "general": [
+        "smart_construction_core.menu_sc_product_site_variation_v1"
+      ],
+      "subcontract": [
+        "smart_construction_core.menu_sc_product_subcontract_variation_v1"
+      ]
+    },
+    "explicit_block": {
+      "general": [],
+      "subcontract": []
+    }
+  },
+  "source_trace": [
+    "addons/smart_construction_core/core_extension.py::principal_primary_menu_xmlids",
+    "addons/smart_construction_core/services/role_surface_contract.py::settlement_primary_menu_xmlids",
+    "addons/smart_core/identity/identity_resolver.py::build_role_surface",
+    "addons/smart_core/delivery/menu_service.py::_filter_primary_native_nodes",
+    "addons/smart_core/delivery/effective_delivery_service.py::resolve"
+  ],
+  "remaining_checks": [
+    "普通账号在正式侧栏打开对应单据、读取契约并执行合法操作",
+    "单职责、双职责、经办兼只读、与默认角色兼任和同会话撤权",
+    "未发布、未启用、显式禁用、非本公司、经营范围不匹配和未授权关系读取不得获得入口",
+    "采购、合同、结算样本复用同一份授权事实及场景交付规则"
+  ]
+}

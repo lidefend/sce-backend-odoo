@@ -1,0 +1,143 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7f98a9b4caafbc70ed72765bbf74436a94c64c3f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/AUTH-NAV-01D-02/run.json",
+    ".agent/goals/AUTH-NAV-01D-02.yaml",
+    ".agent/goals/AUTH-NAV-01E.yaml",
+    ".agent/runs/AUTH-NAV-01E/run.json",
+    ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "docs/product/auth-nav-01e-entry-admission-audit.md",
+    ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "addons/smart_construction_core/views/support/variation_change_views.xml",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/delivery/scene_identity.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    ".agent/goals/SCENE-MENU-1435.yaml",
+    ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+    ".agent/runs/SCENE-MENU-1435/run.json",
+    ".agent/runs/SCENE-PREDICATE-GUARD/run.json",
+    "scripts/verify/frontend_scene_component_bridge_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "R1 正在实施，普通账号的实际记录范围和浏览器验收使用受管专用隔离库 sc_nav01e_clean。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration; make verify.product.fact_closure.orm; isolated ordinary-account navigation and browser",
+      "reason": "验证正式导航、有效原生配置、契约及合成业务提交。唯一 ORM selector 保持不变。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "独立 Draft PR 的精确 HEAD 对账四项必需检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation_baseline": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/menu_service.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_core/tests/test_delivery_menu_entry_target.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/core_extension.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "验证组合候选的签证场景授权与记录范围、采购拒绝及契约异常反例，等待同一 HEAD 的独立终审。",
+  "id": "AUTH-NAV-01E",
+  "branch": "feature/auth-nav-01e-publication",
+  "status": "active",
+  "goal": ".agent/goals/AUTH-NAV-01E.yaml",
+  "record": ".agent/goals/AUTH-NAV-01E.yaml",
+  "execution_evidence": {
+    "phase": "integrated_scene_identity_verification",
+    "baseline_evidence": ".agent/runs/AUTH-NAV-01E/evidence/navigation-baseline.json",
+    "unit_tests_passed": 235,
+    "boundary": "本轮是 P1 实施。既有角色快照提供明确职责，原生记录权限与正式路由复用该事实；保留独立审批和企业场景裁决。",
+    "finding": "工程签证最终父菜单缺少本类查看组。分包签证通过原生检查后仍未交付正式路由。按现有机制临时补齐原生菜单和精确入口后，双签证职责普通账号原生按钮提交 2/2，事务回滚。",
+    "ordinary_navigation_evidence": ".agent/runs/AUTH-NAV-01E/evidence/ordinary-entry-trace.json",
+    "historical_pair_evidence": ".agent/runs/AUTH-NAV-01E/evidence/historical-pair-triage.csv",
+    "design": "docs/product/auth-nav-01e-entry-admission-audit.md",
+    "baseline_workflow_guard": {
+      "status": "failed_on_baseline_and_candidate",
+      "target": "verify.native_view.workflow_action_coverage",
+      "reason": "四个日常合同方法的离线夹具使用普通 Python list，缺少现有权限方法 _check_daily_management 等。精确主线树复现。",
+      "correction": "按真实权限检查和受保护状态转换更新原有离线夹具，补充权限拒绝测试。产品日常合同源码保持一致。"
+    },
+    "first_draft": {
+      "pr": 1431,
+      "head": "8d81510a653b0ae0cbf11ba622763abb131865ac",
+      "public_guard": "旧审计提交中的 GitHub Actions 产物编号触发全历史手机号模式。替代分支保留证据和工作流链接。"
+    },
+    "browser_found": "签证导航和初始 V2 契约已交付。详情版本化读取在合同变更列表字段触发关联模型 ACL。原生字段声明复用已有读取组。",
+    "r1_baseline": "原候选以普通账号复现仅质量、安全、项目计划场景均产生两条签证正式路由，且能够直接读取两类签证样本。",
+    "r1_delivery": "场景快照的精确入口用于生成投影及现有导航拒绝清单。普通导航发现无法绕过快照裁决。结算一并对照，同一公司内仅合同登记场景曾错误获得两条收支结算入口。",
+    "r1_repeatable_check": "verify.role_surface.landing.contract.unit / test_role_entry_projection_respects_frozen_handling_sources",
+    "integration": {
+      "pr": 1439,
+      "source_sha": "7920f245f2c7f7b0e2ea1ce535b56aedbcfb72c2",
+      "upstream_merge": "7f98a9b4caafbc70ed72765bbf74436a94c64c3f",
+      "isolated_evidence_head": "7e845c2f280b2e4d09e9144e0349e3365befa38e",
+      "resolution": "合入场景错误分类、稳定身份反解及既有反例；P1 签证范围消费 xmlid，继续校验原生菜单模型及窗口动作。生成报告及缓存指纹以组合源为准。",
+      "registration": [
+        "SCENE-MENU-1435",
+        "SCENE-PREDICATE-GUARD"
+      ]
+    }
+  },
+  "layer_boundary": {
+    "layer": "P1",
+    "module": "smart_construction_core",
+    "target": "P1 既有角色范围以及原生正式入口投影的职责来源",
+    "reason": "施工产品标准入口来自既有场景及 Odoo 安装动作组，交付继续使用已有 P0 投影槽。",
+    "exclusions": [
+      "P0 权限、契约、导航引擎",
+      "自定义前端",
+      "237 对入口批量开放",
+      "练习租户及部署"
+    ],
+    "cache_identity": "契约受管指纹涵盖 P1 投影输入，同步刷新既有缓存版本和校验钉。",
+    "integration": "P0 复用场景发布权威判定及现有错误契约；P1 复用稳定场景反解并保证签证领域范围继续有效。"
+  },
+  "native_reuse": {
+    "candidate_digest": "fedb760f82dc8c3671482efb801d1f62e7653d190088a484ff30d48fa38caf66",
+    "decision": "复用原生窗口动作、ACL、记录规则和现有企业角色同范围记录域；按已选定的办理入口限定场景授权产生的签证类别。",
+    "upstream": "Odoo ir.ui.menu、ir.actions.act_window、ir.model.access、ir.rule 与 P1 已发布角色快照。原生父菜单组负责通行；动作组、窗口默认业务类别及发布角色负责对应的办理条件。",
+    "gap": "真实普通账号仅选质量、安全或项目计划场景时，祖先菜单权限组展开后导致两类签证的正式路由及记录读取得以通过。原生组成员关系本身无法区分场景授权入口与祖先通行资格。",
+    "extension": "在既有身份投影槽输出精确菜单资格和禁止发现的菜单；在已有签证同角色记录域中使用其已选场景的原生签证类别过滤。读取窗口动作采用既有原生元数据路径，实际记录仍以当前普通账号 ACL 和记录规则执行。结算仅修正原有两条入口的场景判定。",
+    "verification": "verify.role_surface.landing.contract.unit 的快照来源反例；verify.unified_page_contract.v2.assembler；唯一产品事实 ORM；专用隔离库普通账号、Chrome 正常侧栏与详情请求、撤权即时回读及原 11 组回归。"
+  }
+}

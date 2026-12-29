@@ -3,7 +3,7 @@
 
 The released role landing policy is declarative contract data
 (``formal_business_product_menu_policy.v1`` -> ``products[].role_surface``).
-Landing stays owned by the product contract. Authorized settlement entries
+Landing stays owned by the product contract. Authorized duty entries
 reuse the published scenario declaration and the reader's effective grants.
 
 Runtime reads stay fail-safe: when the contract cannot be read the projection
@@ -17,6 +17,10 @@ from __future__ import annotations
 from ast import literal_eval
 from typing import Any
 
+from odoo.addons.smart_core.delivery.scene_identity import (
+    native_delegate_reference_from_scene_key,
+    native_delegate_scene_key,
+)
 from odoo.addons.smart_construction_core.services.locked_menu_policy_contract import (
     PLATFORM_SAFE_LANDING_SCENE,
     REQUIRED_PRODUCT_KEYS,
@@ -92,35 +96,123 @@ def apply_contract_role_landing(role_surface_overrides: dict | None, env=None, *
     return base, receipt
 
 
-def settlement_primary_menu_xmlids(env):
-    """Project the published settlement handling entries for an effective grant."""
-    group = "smart_construction_core.group_sc_cap_settlement_user"
-    user = env.user
-    if not user.has_group(group) or not any(
-        env.company.id in companies and strategies
-        and group in (facts or {}).get("capability_group_xmlids", ())
-        for companies, strategies, facts in user._sc_business_role_grants()
-    ):
+def _handling_entry_scene_keys(facts):
+    """Return exact entries from a selected scene, or None for native duties."""
+    # Default snapshots are authored as native duties. Their handling capability
+    # coverage, when present, describes a derived display rather than selection.
+    if facts.get("source_kind") == "product_default":
+        return None
+    keys = facts.get("handling_capability_keys") or ()
+    rows = facts.get("handling_capability_facts") or {}
+    if not keys and not rows:
+        return None
+    return {
+        entry for key in keys
+        for entry in (rows.get(key) or {}).get("entry_scene_keys", ())
+    }
+
+
+def _window_action_context(action):
+    try:
+        context = literal_eval(action.context or "{}")
+    except (SyntaxError, ValueError):
+        return {}
+    return context if isinstance(context, dict) else {}
+
+
+def variation_handling_scope_domain(env, facts):
+    """Bound scene-selected roles to their native variation entry categories."""
+    entry_keys = _handling_entry_scene_keys(facts)
+    if entry_keys is None:
         return []
+    categories = set()
+    for entry in entry_keys:
+        reference = native_delegate_reference_from_scene_key(entry).get("xmlid")
+        menu = env.ref(reference, raise_if_not_found=False) if reference else None
+        if not menu or menu._name != "ir.ui.menu":
+            continue
+        action = menu.sudo().action
+        if action and action._name == "ir.actions.act_window" and action.res_model == "sc.site.variation":
+            category = _window_action_context(action).get("default_variation_scope")
+            if category in ("general", "subcontract"):
+                categories.add(category)
+    return [("variation_scope", "in", sorted(categories))]
 
-    from .scenario_surface_projection import load_runtime_surface
 
-    surface = load_runtime_surface(env)
+def principal_duty_menu_xmlids(env):
+    """Return allowed duties and prevent scene carrier groups from rediscovering them."""
+    from .scenario_surface_projection import load_published_runtime_surface
+
+    user = env.user
+    company_id = env.company.id
+    grants = list(user._sc_business_role_grants())
+    if not grants:
+        return [], []
+    has_scene_grant = any(_handling_entry_scene_keys(facts) is not None for _, _, facts in grants)
+
+    variation_model = "sc.site.variation"
+    settlement_model = "sc.settlement.order"
+    settlement_xmlid = "smart_construction_core.group_sc_cap_settlement_user"
+    native_variation_acls = user._sc_role_scope_native_acls(variation_model)
+    effective_groups = set(user.groups_id.ids)
+    qualified_grants = []
+    for companies, strategies, facts in grants:
+        if company_id not in companies or not strategies:
+            continue
+        selected_xmlids = facts.get("capability_group_xmlids", ())
+        selected = user._sc_resolved_group_ids(selected_xmlids) & effective_groups
+        pending = [
+            group_id for acl_id, model, group_id, readable, *_ in facts.get("acl", ())
+            if model == variation_model and readable and group_id in selected
+            and native_variation_acls.get((acl_id, model, group_id), (False,))[0]
+        ]
+        graph = dict(facts.get("graph", ()))
+        variation_groups = set()
+        while pending:
+            group_id = pending.pop()
+            if group_id in graph and group_id not in variation_groups:
+                variation_groups.add(group_id)
+                pending.extend(graph[group_id])
+        settlement_allowed = settlement_xmlid in selected_xmlids and user.has_group(settlement_xmlid)
+        if variation_groups or settlement_allowed:
+            qualified_grants.append((
+                _handling_entry_scene_keys(facts),
+                variation_groups & effective_groups,
+                settlement_allowed,
+            ))
+    if not qualified_grants and not has_scene_grant:
+        return [], []
+
+    models_by_scene = {
+        "project.delivery_record": variation_model,
+        "resource.subcontract": variation_model,
+        "contract.settlement": settlement_model,
+    }
+    surface = load_published_runtime_surface(env) or {}
     entries = []
+    denied = []
     for scene in surface.get("scenarios", ()):
-        if scene.get("key") != "contract.settlement" or not scene.get("active"):
+        model = models_by_scene.get(scene.get("key"))
+        if not model or not scene.get("active"):
             continue
         for xmlid in (scene.get("intents") or {}).get("handle", ()):
             menu = env.ref(xmlid, raise_if_not_found=False)
             if not menu or menu._name != "ir.ui.menu":
                 continue
             action = menu.sudo().action
-            if not action or action._name != "ir.actions.act_window" or action.res_model != "sc.settlement.order":
+            if not action or action._name != "ir.actions.act_window" or action.res_model != model:
                 continue
-            try:
-                context = literal_eval(action.context or "{}")
-            except (SyntaxError, ValueError):
+
+            if model == settlement_model and _window_action_context(action).get("default_settlement_type") not in ("in", "out"):
                 continue
-            if isinstance(context, dict) and context.get("default_settlement_type") in {"in", "out"}:
+            entry_key = native_delegate_scene_key(menu_xmlid=xmlid)
+            action_groups = set(action.groups_id.ids)
+            if any(
+                (scene_keys is None or entry_key in scene_keys)
+                and (settlement if model == settlement_model else bool(variation & action_groups))
+                for scene_keys, variation, settlement in qualified_grants
+            ):
                 entries.append(xmlid)
-    return list(dict.fromkeys(entries))
+            elif has_scene_grant:
+                denied.append(xmlid)
+    return list(dict.fromkeys(entries)), list(dict.fromkeys(denied))

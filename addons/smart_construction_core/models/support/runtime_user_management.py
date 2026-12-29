@@ -11,6 +11,7 @@ from odoo.tools import email_normalize, file_open
 from odoo.tools.safe_eval import safe_eval
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 from odoo.addons.smart_core.security import tenant_payload_operator
+from odoo.addons.smart_construction_core.services.role_surface_contract import variation_handling_scope_domain
 
 from .business_role import MANAGED_GRANT_SOURCES
 
@@ -1036,6 +1037,7 @@ class IrRule(models.Model):
             applicable_rules = [domain for groups, domain in group_rules if groups & role_groups]
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),
+                variation_handling_scope_domain(self.env, facts) if model_name == "sc.site.variation" else [],
                 expression.OR(applicable_rules) if applicable_rules else [],
                 expression.OR([
                     unlinked, [(parent_path, "any", parent_domains.get(grant, expression.FALSE_DOMAIN))],

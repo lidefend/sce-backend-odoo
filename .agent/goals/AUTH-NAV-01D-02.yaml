@@ -1,7 +1,7 @@
 schema_version: 1
 goal:
   id: AUTH-NAV-01D-02
-  status: active
+  status: completed
   title: 工程签证与分包签证费用职责独立配置
   formal_product_layer: P1 工程签证与分包业务授权
   objective: 按项目与分包业务职责交付各自正式入口，复用企业角色范围与金额授权，审批使用实际审批实例。
