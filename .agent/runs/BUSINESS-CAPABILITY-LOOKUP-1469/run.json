@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "id": "BUSINESS-CAPABILITY-LOOKUP-1469",
+  "branch": "feature/business-capability-lookup-1469",
+  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
+  "goal": ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
+  "record": "docs/ops/iterations/business_capability_lookup_1469.md",
+  "status": "verification_pending",
+  "scope": [
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
+    ".agent/runs/BUSINESS-CAPABILITY-LOOKUP-1469/run.json",
+    "docs/ops/iterations/business_capability_lookup_1469.md",
+    ".agent/active-runs.json",
+    "addons/smart_construction_core/models/support/business_role.py"
+  ],
+  "checks": {
+    "projection": {
+      "target": "verify.frontend.relation_entry.contract_guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_relation_entry_contract.py",
+        "scripts/verify/relation_entry_contract_guard.py"
+      ]
+    },
+    "consumption": {
+      "target": "verify.frontend.relation_read_closure.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_core/handlers/api_data.py",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/apps/web/scripts/relation_read_closure_test.ts",
+        "scripts/verify/relation_read_closure_guard.py",
+        "frontend/pnpm-lock.yaml"
+      ]
+    }
+  },
+  "next_exact_step": "核对新保存角色、已发布版本和预览的业务标签，确认原授权事实与历史版本仍一致。更新原 Draft 并确认精确 HEAD CI。",
+  "blockers": [
+    "等待 R1 Chromium 回执、精确 HEAD 四项 CI 及安装态原件。设备入口交由 #1474。"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "本地配置和消费回放，使用已归档的练习租户只读证据。"
+  },
+  "local_evidence": ".runtime/capability-lookup-1469/",
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.relation_entry.contract_guard verify.frontend.relation_read_closure.guard",
+      "reason": "核对 P1 原生视图选项的通用契约投影及候选、已选关系读取。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "企业授权合成候选的四项必需检查及唯一产品事实 ORM",
+      "reason": "对账生效视图和正式契约。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "主线正式发布流程",
+      "reason": "本地补丁作为企业授权合成输入，发布资格随主线裁决。"
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "1350f552929fd6f421ed61f369cac25090fffd5dbac49416382fdcbf6fc7abff",
+    "decision": "复用已发布业务目录元数据和既有角色快照组事实，技术组原生名称沿用原生字段。",
+    "upstream": "Odoo 原生 res.groups.name、ACL 及 implied_ids 保持原有系统名称和权限。P1 capability_registry 维护企业可选业务名称及其 XMLID。",
+    "gap": "新建角色候选使用已发布业务名称，但新角色版本快照仍从原生组 name 取标签，重开及预览显示技术组名。",
+    "extension": "在已有自定义角色版本解析方法读取一次能力目录的 XMLID 与公开标签，用于原有可选组核验和新快照标签。复用同一次目录读取；已有 sudo 读取范围无变化。产品默认解析和历史版本均沿用已冻结事实。",
+    "verification": "检验角色新建、重开、授权预览、原生组与 ACL 事实，并比较已有角色及产品默认快照摘要；远端继续运行唯一安装态产品事实 ORM。"
+  }
+}

@@ -273,6 +273,25 @@ class PathOwnershipRegistryTest(unittest.TestCase):
                 neighbour = path.replace(".", "_other.")
                 self.assertIn(neighbour, ownership.classify_paths([neighbour]).unknown_paths)
 
+    def test_g1_acceptance_baseline_checks_evidence_and_all_fingerprinted_assets(self):
+        baseline_check = "verify.g1.acceptance.baseline"
+        for path in (
+            "config/frontend/acceptance_environments_v1.json",
+            "config/frontend/acceptance_evidence_contract_v1.schema.json",
+            "config/frontend/acceptance_tool_matrix_v1.json",
+            "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+        ):
+            with self.subTest(path=path):
+                result = ownership.classify_paths([path])
+                self.assertIn(baseline_check, result.tool_checks)
+                self.assertIn(baseline_check, result.local_tool_checks)
+                self.assertIn("verify.frontend.acceptance.environment.guard", result.tool_checks)
+                self.assertFalse(result.backend_runtime_changed)
+
+        nearby_document = "docs/planning/custom-frontend-integration/G1_CAPABILITY_INVENTORY.md"
+        result = ownership.classify_paths([nearby_document])
+        self.assertNotIn(baseline_check, result.tool_checks)
+
     def test_candidate_acceptance_tooling_is_a_nonruntime_control_plane(self):
         paths = {
             "make/dev.mk",
