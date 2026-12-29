@@ -1423,6 +1423,8 @@ const desktopResponsiveCandidates = computed(() => {
   return resolveDesktopListCandidates({
     fields: prioritizedEnabledColumns.value.map((field) => ({
       field,
+      nativeFixed: columnOption(field)?.optional === '' || crossDeviceCriticalColumns.value.includes(field)
+        || field === rowPrimary.value,
       width: resolveListColumnBudgetWidth({
         customWidth: effectiveColumnWidth(field),
         derivedWidth: derivedColumnWidth(field),

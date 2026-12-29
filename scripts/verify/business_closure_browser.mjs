@@ -119,6 +119,12 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
         targetProject:params.model === 'project.project'
           ? records.some(record => record.display_name?.includes('FE Procurement B')) : undefined});
     }
+    if (req.intent === 'api.onchange' && params.model === 'sc.settlement.order') {
+      const patch = body?.data?.patch || {};
+      report('settlement-onchange', {changed:params.changed_fields, trace:res.headers()['x-trace-id'],
+        status:res.status(), partnerSelected:Boolean(params.values?.partner_id),
+        partnerPatch:!Object.hasOwn(patch,'partner_id') ? 'unchanged' : patch.partner_id ? 'selected' : 'cleared'});
+    }
     if (params.child_onchange?.field === 'order_line' &&
         params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
       row.expectedArrival = body.data.patch.date_planned;
@@ -393,23 +399,50 @@ async function taxCheck() {
   const local = new Date(fixture.tax.date.replace(' ', 'T') + 'Z');
   const expected = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' }).format(local);
   const surface = page.locator('[data-semantic-component="ListPage"]:visible').first();
-  if (!(await surface.innerText()).includes(fixture.tax.actor)) {
-    const trace = await surface.getAttribute('data-column-decision-trace');
-    report('column-decision', JSON.parse(trace).desktop.trace.filter(c => ['source_created_by','source_created_at'].includes(c.field)));
-    const picker = button(/列设置/);
+  const picker = page.getByRole('button',{name:/^列设置/}).filter({visible:true}).first();
+  const panel = page.locator('.list-surface-column-panel:visible');
+  const decision = async () => JSON.parse(await surface.getAttribute('data-column-decision-trace'));
+  const setPreference = async control => {
+    const [response] = await Promise.all([page.waitForResponse(r => api(r)
+      && payload(r).intent === 'user.view.preference.set'), control.click()]);
+    assert.ok(response.ok() && (await response.json()).ok);
+  };
+  if (Object.keys((await decision()).explicitVisibility).length) {
+    mark('restore original column defaults');
     await picker.click();
-    await page.locator('.list-surface-column-panel:visible').waitFor();
-    const column = page.locator('.list-surface-column-choice:visible').filter({hasText:'来源录入人'});
-    report('column-options',await page.locator('.list-surface-column-choice').allInnerTexts());
-    const show = page.getByRole('button',{name:'显示已收起的来源录入人',exact:true});
-    if (await show.isVisible()) await show.click();
-    else if (await column.isVisible() && !await column.locator('input').isChecked()) await column.click();
-    await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
-    if (await picker.getAttribute('aria-expanded') === 'true') await picker.click();
-    await page.reload({waitUntil:'domcontentloaded'});
-    await row.waitFor();
-    await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
+    await setPreference(panel.getByRole('button',{name:'恢复默认'}));
+    await panel.getByRole('button',{name:'关闭列设置'}).click();
   }
+  mark('source pair visible by default');
+  const defaults = await decision();
+  report('column-decision', defaults.desktop.trace.filter(c => ['source_created_by','source_created_at'].includes(c.field)));
+  const assertSource = async () => {
+    const text = await surface.innerText();
+    assert.ok(text.includes(fixture.tax.actor) && text.includes(expected), '列表未同时呈现来源姓名和时间');
+  };
+  await assertSource();
+  await picker.click();
+  await panel.waitFor();
+  const collapsed = panel.getByRole('button',{name:/^显示已收起的/}).first();
+  if (await collapsed.isVisible()) {
+    mark('restore optional column');
+    const label = (await collapsed.getAttribute('aria-label')).replace(/^显示已收起的/, '');
+    await setPreference(collapsed);
+    await panel.getByRole('button',{name:'关闭列设置'}).click();
+    assert.ok((await surface.innerText()).includes(label));
+    await assertSource();
+    mark('reload column choice');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await surface.waitFor();
+    if (!await row.isVisible()) await button(/^清除查询条件$|^清除$/).click();
+    await row.waitFor();
+    assert.ok((await surface.innerText()).includes(label));
+    await assertSource();
+    report('restored-column',{label});
+  } else {
+    await panel.getByRole('button',{name:'关闭列设置'}).click();
+  }
+  mark('open matching source');
   const list = await surface.innerText();
   await row.click();
   await form().waitFor();
@@ -595,7 +628,9 @@ async function settlement(direction, priced) {
   if (!(await labelFor(field('partner_id'))).includes('FE Vendor B')) {
     await choose(field('partner_id'), 'FE Vendor B');
   }
+  mark('counterparty after selection');
   await input(field('title')).fill(name);
+  assert.ok((await labelFor(field('partner_id'))).includes('FE Vendor B'), '选择合同后往来单位未保留');
   const cell = key => page.locator('[data-validation-target^="line_ids"][data-validation-target$="' + key + '"]:visible').first();
   await button(/新增行|添加一行|新增明细|添加结算行/).click();
   for (const [key,value] of [['name',name],['qty','2'],['price_unit','13']]) {
@@ -608,6 +643,8 @@ async function settlement(direction, priced) {
     await input(cell(key)).fill(value);
     await input(cell(key)).press('Tab');
   }
+  mark('counterparty after line onchange');
+  assert.ok((await labelFor(field('partner_id'))).includes('FE Vendor B'), '编辑结算明细后往来单位未保留');
   await write('sc.settlement.order','create');
   const [read] = await Promise.all([page.waitForResponse(r => api(r) &&
     payload(r).params?.model === 'sc.settlement.order.line' && payload(r).params?.op === 'read'),

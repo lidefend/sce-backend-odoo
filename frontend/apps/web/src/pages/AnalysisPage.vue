@@ -173,7 +173,7 @@ v-if="branch.model.nextOffset !== null" type="button" size="small" variant="seco
         </div>
       </template>
     </section>
-    <section v-if="drilldown || drilldownError || drilling" ref="details" class="analysis-drilldown" aria-live="polite" tabindex="-1" @keydown.esc.stop="emit('closeDrilldown')" data-analysis-drilldown>
+    <section v-if="drilldown || drilldownError || drilling" ref="details" class="analysis-drilldown" aria-live="polite" tabindex="-1" data-analysis-drilldown @keydown.esc.stop="emit('closeDrilldown')">
       <ScButton type="button" size="small" variant="ghost" @click="emit('closeDrilldown')">{{ labels.close }}</ScButton>
       <p v-if="drilling">{{ labels.loading }}</p>
       <ScInlineState v-else-if="drilldownError" state="error" :label="drilldownError" />

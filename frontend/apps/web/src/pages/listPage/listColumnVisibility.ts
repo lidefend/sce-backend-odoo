@@ -29,7 +29,7 @@ export type ListColumnSelectionTrace = {
 };
 
 export function resolveDesktopListCandidates(options: {
-  fields: Array<{ field: string; width: number }>;
+  fields: Array<{ field: string; width: number; nativeFixed?: boolean }>;
   availableWidth: number;
   capacity?: number;
 }) {
@@ -38,9 +38,14 @@ export function resolveDesktopListCandidates(options: {
   // Native desktop lists may overflow horizontally, but they still respect
   // the explicit product column budget to avoid uncontrolled field sprawl.
   if (fields.length <= capacity) return fields.map((item) => item.field);
-  const selected: string[] = [];
-  let usedWidth = 0;
+  // When only optional fields take us over budget, keep native core columns
+  // together. A wider table already supports horizontal scrolling.
+  const core = fields.filter(item => item.nativeFixed);
+  const retained = core.length <= capacity ? core : [];
+  const selected = retained.map(item => item.field);
+  let usedWidth = retained.reduce((sum, item) => sum + item.width, 0);
   for (const item of fields) {
+    if (selected.includes(item.field)) continue;
     if (selected.length >= capacity) break;
     if (selected.length >= 3 && usedWidth + item.width > options.availableWidth) continue;
     selected.push(item.field);
