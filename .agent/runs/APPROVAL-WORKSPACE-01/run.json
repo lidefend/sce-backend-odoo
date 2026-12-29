@@ -126,7 +126,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Locally integrate the exact BE-STD-02 main and verify both published scenes on the combined product.",
+  "next_exact_step": "Keep the merged topic local. At paired acceptance reconcile the FE-STD-02 detail selector with the published approval route, then check the same review and business result across entries in the approved environment. No push or PR.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -146,7 +146,7 @@
     "header3.log": "primitive guard 41 + header guard 79 tests and header adapter cases passed.",
     "iteration5.log": "Replaced raw colors, stacking and unregistered style with existing design tokens. style2.log passed.",
     "iteration6.log": "Old workbench assertion did not cover new scene. Added explicit approval binding and company activation readback assertions. No existing scene removed.",
-    "build3.log": "verify.frontend.build pass after styling changes",
+    "build3.log": "Development-mode static build passed after styling changes.",
     "iteration7.log": "New scene menu had no action-based matrix consumer. Added installed scene placement and route checks, and cross-checked pending identity and count in contract duties.",
     "iteration8.log": "Contract duties passed including count, focus, summary and same-step projection. Isolated installation must compare maintained surface, active release snapshot checked separately by the carrier.",
     "iteration9.log": "PASS 64 targets including 13 executed and 51 reused. Receipt .runtime/frontend-dev-validation/executions/20261229T035529Z-2111958-507864316/receipt.json",
@@ -159,12 +159,12 @@
     "inputs.log": "Stale standalone fixtures and assembled snapshot cache fingerprint corrected.",
     "optional.log": "PASS 52 executor, 191 state machine, 24 frontend decision cases, assembler including content boundary.",
     "iteration10.log": "Component inventory stale after source change. Regenerated through make refresh.generated_evidence.",
-    "build4.log": "Frontend production build passed.",
+    "build4.log": "Development-mode static build passed.",
     "iteration11.log": "PASS 78 targets with 40 executed and 38 reused. .runtime/frontend-dev-validation/executions/20261229T042242Z-2523198-856536765/receipt.json",
     "follow_up_code": "fa06c80612fa7dd84601a433ddbc5a4c345165e2",
     "follow_up_orm": ".runtime/test-baseline/1798518324827723058/receipt.json passed. database_installation and installed_facts_to_generated_contract matched, 5 entries and zero matrix issues. No published snapshot.",
     "iteration12.log": "Passed 26 executed + 52 reused including .runtime/test-baseline/1798519951801854345/receipt.json. Same reviewer configured on independent rules did not prove cross-role isolation.",
-    "build5.log": "Production build passed, approval selection and 32 frontend cases. Existing chunk size warning.",
+    "build5.log": "Development-mode static build passed, approval selection and 32 frontend cases. Existing chunk size warning.",
     "iteration13.log": "make ci.local.iteration passed 6 executed + 72 reused from iteration12. .runtime/frontend-dev-validation/executions/20261229T051031Z-3140705-497737647/receipt.json",
     "a07_orm": "HEAD 91dfabc82 plus A07 product/test changes. .runtime/test-baseline/1798521038943792970/receipt.json passed, source and test surface unchanged, cleanup absent. 1 selected test, database_installation and installed_facts_to_generated_contract matched, no release snapshot.",
     "auth13.log": "make verify.general_contract.review_authority.unit passed 22 tests, repeated inside iteration13 along with 52 execute_button tests.",
@@ -175,7 +175,15 @@
     "entry18.log": "46 frontend closure cases plus standard preview tests (41 Node, 149 Python). Browser probe syntax and static wiring only.",
     "iteration18.log": "Pre-merge passes 50 executed and 29 reused. .runtime/frontend-dev-validation/executions/20261229T054147Z-3544524-560991244/receipt.json. Selected 1 ORM test .runtime/test-baseline/1798523225059468662/receipt.json. Corrected the single line-break warning after this check.",
     "menu19.log": "Initial generation could not parse unresolved canonical XML. Compared each parent to 87bb1b03b. Main changed only the Work binding and the topic added only Approval. Applied both by XML ID, verified the other 145 entries match main exactly before regeneration.",
-    "iteration20.log": "4b5f6dd44 failed verify.construction.policy_maps.unit. Validation tool defect: 2 of 12 assertions rejected the exact scene now published by #1441. P4 correction reads the canonical product XML binding and checks registry uniqueness, derived route and no parallel overrides. No runtime changes."
+    "iteration20.log": "4b5f6dd44 failed verify.construction.policy_maps.unit. Validation tool defect: 2 of 12 assertions rejected the exact scene now published by #1441. P4 correction reads the canonical product XML binding and checks registry uniqueness, derived route and no parallel overrides. No runtime changes.",
+    "merge19.log": "Seven conflicts resolved locally. First parent 6468f5e14, second parent ea2425a05.",
+    "menu20.log": "Preserved 145 main bindings including my_work.workspace and added my_approval.workspace. Regenerated 8 artifacts, organized 146/146, zero duplicates.",
+    "mergechecks20.log": "Navigation publication and V2 assembly tests passed (320). Combined cache version v351.",
+    "policy21.log": "My Work canonical menu and route checks passed (14 tests) and accessor guard passed. Fix committed as 9e23a88b3.",
+    "iteration21.log": "PASS 31 executed and 48 reused. .runtime/frontend-dev-validation/executions/20261229T060135Z-3848397-408555264/receipt.json. Includes lint, strict typecheck and one ORM test. Existing complexity warnings in Makefile and ActionView.vue.",
+    "integration_orm": ".runtime/test-baseline/1798524276538811080/receipt.json. HEAD 4b5f6dd44 plus policy guard, tests and ledger. database_installation and installed_facts_to_generated_contract matched, 146 scenario entries. Source and test surface unchanged, cleanup absent. Published snapshot not checked.",
+    "build21.log": "Local development mode and fingerprint passed.",
+    "buildproduction21.log": "VITE_BUILD_MODE=production with .env.dev, isolated local output and fingerprint passed. Some minified chunks over 500 kB. No deployment."
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -193,7 +201,7 @@
     "verify.payment.approval_state_machine.unit": "Test rejection with omitted, blank and provided reason, reject stale users and undeclared parameters. Update stale standalone fixtures for current model obligations.",
     "verify.frontend.approval_contract.closure.unit": "approval_contract_closure_test.ts optional, mandatory and absent declarations",
     "verify.frontend.typecheck.strict": "approval input and history view consumers",
-    "verify.frontend.build": "production bundle with updated approval components",
+    "verify.frontend.build": "Development-mode static build with updated approval components.",
     "ci.local.iteration": "only ORM selector TestScenarioDirectInitialization.test_installed_database_facts_match_contract, contract_duties real approval, reason and history readback"
   },
   "a07_plan": {
@@ -201,19 +209,20 @@
     "ci.local.iteration": "Only TestScenarioDirectInitialization.test_installed_database_facts_match_contract. Extend contract_duties for both signature scopes and role grant, read-only V2 approve and blank reject, decision history and actual effects.",
     "verify.frontend.approval_contract.closure.unit": "Explicit step links, missing steps, refresh, next item after a decision.",
     "verify.frontend.typecheck.strict": "Approval selection on desktop and mobile.",
-    "verify.frontend.build": "Production build after view changes.",
+    "verify.frontend.build": "Development-mode static build after view changes.",
     "role_isolation": "Separate sc.business.role.change policy, configuration_approver and finance_manager. Reject cross-role decisions both ways. Reuse the native batch next_step_text to explain unchanged permissions for rejected grants and revocations. No permission, rule defaults or state machine changes.",
     "verify.navigation.publication_consumers.unit": "Compare projected scene entries with canonical product menu declarations, preserving explicit My Approval and role homepage binding checks while independent scenes are added by BE-STD-02."
   },
   "parallel_review": {
     "base": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
     "be_pr_1441": "fe47c82023e47d6b29cbe576fafb50430f32c271",
-    "fe_pr_1443": "1b6de7cdd28de79ad187eebcf6395f1430e43a14",
-    "fe_local": "31f2814c5a0c2db8decd6fb9da9701f58dc36388",
-    "status": "Authorized local merge only. Retain both native scenes, pin combined V2 inputs and regenerate all menu projections and reports. No remote writes.",
+    "fe_pr_1443": "27a9d6b90554e07f3bbb72127eedd3330d9adf0e",
+    "fe_local": "27a9d6b90554e07f3bbb72127eedd3330d9adf0e",
+    "status": "Main merged locally, seven conflicts resolved. PR 1443 draft at same base, not merged. Its role-change probe expects ContractFormPage while the published approval opens an inline V2 form. No remote writes.",
     "main": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
     "be_state": "PR 1441 merged as ea2425a05",
-    "approval_parent": "6468f5e14182284df512b2dbbf981c72fa59d073"
+    "approval_parent": "6468f5e14182284df512b2dbbf981c72fa59d073",
+    "merge_commit": "4b5f6dd44a8e5d8a7b00607e9864e85064f3df18"
   },
   "entry_plan": {
     "identity": "6d9b185b379f7509dc3fec4c1c41ac1bea766e52 clean, feature/approval-workspace-01. Main and both draft bases still 87bb1b03b.",
@@ -223,7 +232,7 @@
     "verify.frontend.my_work_approval.guard": "Existing work form and approval boundaries.",
     "verify.frontend.standard_preview.unit": "Payment probe syntax and acceptance invariants including cancellation and optional text.",
     "verify.frontend.typecheck.strict": "P0 approval page, form and workbench consumers.",
-    "verify.frontend.build": "Production bundle after web changes.",
+    "verify.frontend.build": "Development and production modes with local dev configuration.",
     "ci.local.iteration": "Incremental targets only, retain unchanged ORM evidence. Exact-head and scheduled checks remain separate.",
     "integration": "Owner explicitly authorized local conflict resolution on feature/approval-workspace-01 with exact main ea2425a050da1402c61d1c9918e6b406ab0fa421. No push or PR. P1 preserve My Work and My Approval declarations, regenerate menu from the canonical source. P0 bump V2 cache and pin combined inputs. Validate navigation, assembler, local iteration and build.",
     "verify.construction.policy_maps.unit": "Validate the native action, one canonical My Work menu binding and one derived route. Reject absent, duplicate, misbound or explicitly overridden entries. Rerun affected iteration after this guard passes."
