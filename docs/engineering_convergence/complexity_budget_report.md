@@ -63,14 +63,14 @@ Generated from repository source files. This report is informational during the 
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2090 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2094 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2050 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2009 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 2013 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -376,14 +376,14 @@ Generated from repository source files. This report is informational during the 
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2090 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2094 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2050 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2009 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 2013 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

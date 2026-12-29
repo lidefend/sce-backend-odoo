@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: NATIVE-AMOUNT-FIELD-RETIREMENT-01
+  status: active
+  title: 合同金额副本原生字段退役对账
+  formal_product_layer: P1 施工行业合同交付验证
+  objective: 验证两个已退役字段均由原生未税金额替代，并保留安装态类型断言。
+  exclusions:
+    - 权限规则、产品数据及前端运行逻辑
+    - 练习租户操作、部署及自行合并
