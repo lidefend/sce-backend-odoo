@@ -78,15 +78,20 @@ async function decide(actor, task, decision, opinion = '', index = 0) {
   const id = task.steps[index];
   const body = page.locator(detail(id));
   const writes = actor.state.writes.length;
-  const result = page.waitForResponse(res => {
-    const p = api(res.request());
-    return p.intent === 'my.work.summary' && p.params?.result_step === id;
-  });
-  await body.locator('[data-decision="' + decision + '"]').click();
+  const button = body.locator('[data-decision="' + decision + '"]');
+  await body.locator('.review-actions').waitFor();
+  log('confirm', { id, decision, available: await body.locator('[data-decision]').allTextContents() });
+  await button.click();
   const dialog = page.getByRole('dialog').filter({ has: page.locator('.dialog-actions') });
   if (opinion) await dialog.locator('textarea').fill(opinion);
-  await dialog.getByRole('button', { name: /^确认/ }).click();
-  const reply = await (await result).json();
+  const [result] = await Promise.all([
+    page.waitForResponse(res => {
+      const p = api(res.request());
+      return p.intent === 'my.work.summary' && p.params?.result_step === id;
+    }),
+    dialog.getByRole('button', { name: /^确认/ }).click(),
+  ]);
+  const reply = await result.json();
   const outcome = reply.data?.product_workspace?.outcome;
   assert.equal(outcome?.step_id, id);
   assert.equal(outcome.decision, decision === 'approve' ? '已同意' : '已驳回');

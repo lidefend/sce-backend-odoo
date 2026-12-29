@@ -46,7 +46,7 @@ def run(env, stage):
         assert env.ref(prefix + "purchase_read") in get("granted").groups_id
         assert env.ref(prefix + "purchase_read") not in get("denied").groups_id
         assert get("revocation").validation_status == "rejected"
-        assert get("payment0").state == "approved"
+        assert get("payment0").state == "approved" and not get("payment0").is_fully_paid
         assert get("payment1").state == get("payment2").state == "rejected"
         assert not get("payment1").reject_reason
         assert get("payment2").reject_reason == "请补充发票"
@@ -147,6 +147,9 @@ def run(env, stage):
         env["payment.request.line"].create(dict(request_id=pay.id, legacy_line_id=f"JOINT-{pay.id}",
             legacy_parent_id=f"JOINT-P-{pay.id}", contract_id=basis.id, amount=100, current_pay_amount=100))
         pay.write({"contract_id": basis.id})
+        if n == 0:
+            pay.write(dict(payment_account_name=supplier.name, payment_bank_name="联验银行",
+                           payment_account_no="SYNTHETIC-REVIEW-01"))
         pay.with_user(submitter).action_submit()
         task("payment" + str(n), pay)
     for name in ("granted", "denied"):
