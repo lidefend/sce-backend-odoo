@@ -196,6 +196,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
             direct_ledger_ids[action_suffix] = ledger.id
+            self.assertNotIn("invoice_amount", ledger.with_env(actor).fields_get(["invoice_amount"]))
             self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
             with self.assertRaises(AccessError):
                 ledger.read(["amount_total"])
@@ -250,6 +251,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             "initial_user_ids": [Command.set(user.ids)],
         })
         self.assertEqual(joint_role.assignment_ids.state, "active")
+        ledger_cases = []
         for contract_type, ledger_kind in (("out", "income"), ("in", "expense")):
             with self.subTest(ledger=ledger_kind):
                 joint_contract = self.env["construction.contract"].create({
@@ -284,6 +286,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     ("received_amount", "unreceived_amount")
                     if ledger_kind == "income" else ("paid_amount", "unpaid_amount")
                 )
+                ledger_cases.append((ledger_model, direct_id, joint_ids, cash_field, balance_field))
                 amounts = {
                     row["id"]: row
                     for row in ledger.read([
@@ -304,6 +307,40 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         assignment.action_revoke()
         self.assertEqual(assignment.state, "revoked")
         self.assertFalse(actor["sc.settlement.order"].check_access_rights("create", False))
+
+        for ledger_model, direct_id, joint_ids, cash_field, _balance_field in ledger_cases:
+            with self.subTest(ledger=ledger_model, authorization="joint funding only"):
+                ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
+                self.assertCountEqual(ledger.ids, joint_ids)
+                self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
+                for row in ledger.read(["invoice_amount", cash_field]):
+                    self.assertEqual(row["invoice_amount"], 0.0)
+                    self.assertEqual(row[cash_field], 0.0)
+
+        joint_role.assignment_ids.action_revoke()
+        full_role = admin_env["sc.business.role"].create({
+            "name": "Joint contract viewer with both amount permissions",
+            "company_id": company.id,
+            "initial_capability_group_ids": [Command.set(contract_read.ids)],
+            "draft_operation_strategy_scope": "joint",
+            "draft_amount_operating": True,
+            "draft_amount_funding": True,
+            "initial_user_ids": [Command.set(user.ids)],
+        })
+        self.assertEqual(full_role.assignment_ids.state, "active")
+        for ledger_model, direct_id, joint_ids, cash_field, balance_field in ledger_cases:
+            with self.subTest(ledger=ledger_model, authorization="joint full amounts"):
+                ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
+                self.assertCountEqual(ledger.ids, joint_ids)
+                amounts = {
+                    row["id"]: row
+                    for row in ledger.read(["amount_total", "invoice_amount", cash_field, balance_field])
+                }
+                for row_id, expected_amount in zip(joint_ids, (50.0, 1000.0)):
+                    self.assertEqual(amounts[row_id]["amount_total"], expected_amount)
+                    self.assertEqual(amounts[row_id]["invoice_amount"], 0.0)
+                    self.assertEqual(amounts[row_id][cash_field], 0.0)
+                    self.assertEqual(amounts[row_id][balance_field], expected_amount)
 
     def test_source_contract_number_search_keeps_each_settlement_action_scope(self):
         daily = self._settlement(self._contract(name="同名来源合同"))
