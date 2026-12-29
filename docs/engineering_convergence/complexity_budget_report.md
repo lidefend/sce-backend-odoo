@@ -110,8 +110,8 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
+| 1540 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
-| 1528 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1517 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1507 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
