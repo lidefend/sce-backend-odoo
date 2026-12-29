@@ -997,8 +997,11 @@ class BusinessRoleVersion(models.Model):
         base_group_xmlids = list(self.sudo().base_group_xmlids or [])
         if not selected and not base_group_xmlids:
             raise ValidationError(_('请至少选择一项可办理业务。'))
-        allowed = capability_registry.selectable_capability_group_xmlids(self.env)
-        unknown = sorted(set(selected) - allowed)
+        capability_labels = {
+            row['xmlid']: row['label']
+            for row in capability_registry.selectable_capability_groups(self.env)
+        }
+        unknown = sorted(set(selected) - capability_labels.keys())
         if unknown:
             raise ValidationError(
                 _('存在不可分配或已失效的能力组：%s') % '、'.join(unknown)
@@ -1086,11 +1089,7 @@ class BusinessRoleVersion(models.Model):
                 for row in access.sorted('id')
             ],
             'capability_group_facts': {
-                xmlid: {
-                    'label': str(
-                        self.env.ref(xmlid).name or xmlid
-                    ),
-                }
+                xmlid: {'label': capability_labels[xmlid] or xmlid}
                 for xmlid in selected
             },
             'handling_capability_keys': (
