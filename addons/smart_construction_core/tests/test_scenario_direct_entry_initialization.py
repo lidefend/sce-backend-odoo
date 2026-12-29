@@ -3236,6 +3236,14 @@ class TestScenarioDirectInitialization(
             self.assertCountEqual(settings_entries, expected)
             layout_rule = next(row["rule"] for row in native_buttons if row["name"] == "action_sc_document_layout")
             self._assert_document_layout(actor_company, ordinary, layout_rule, menu, settings_target["scene_key"])
+            event_menu = self.env.ref("smart_construction_core.menu_business_role_event")
+            event_contract = ProductCapabilityContractFacts._contract_for(
+                self, chinese_company.env, event_menu.action, event_menu, "tree",
+            )
+            event_labels = event_contract["layoutContract"]["listProfile"]["column_labels"]
+            self.assertEqual(event_labels["create_date"], "创建时间")
+            self.assertEqual(event_labels["company_id"], "所属公司")
+
             system_user_contract = ProductCapabilityContractFacts._contract_for(
                 self, actor_env, system_users, None, "tree",
             )

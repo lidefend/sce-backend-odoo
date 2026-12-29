@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+  "scope": [
+    ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json",
+    ".agent/active-runs.json",
+    ".agent/goals/EMPLOYEE-ROLE-1455-1456.yaml",
+    "docs/ops/iterations/employee_role_1455_1456.md",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered offline checks and disposable product fact closure only. No tenant or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.navigation.publication_consumers.unit verify.smart_core.chatter_timeline.unit",
+      "reason": "Independently verify the native view and collaboration target identity."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Reconcile installed views, affected business facts and final projection for this candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "labels": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "make/frontend.mk",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_scene/tests"
+      ]
+    },
+    "timeline": {
+      "target": "verify.smart_core.chatter_timeline.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Reproduce list label provenance and employee visibility against native form and timeline separately.",
+  "id": "EMPLOYEE-ROLE-1455-1456",
+  "branch": "fix/employee-role-1455-1456",
+  "status": "active",
+  "goal": ".agent/goals/EMPLOYEE-ROLE-1455-1456.yaml",
+  "record": "docs/ops/iterations/employee_role_1455_1456.md"
+}

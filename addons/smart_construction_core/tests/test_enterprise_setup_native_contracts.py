@@ -152,6 +152,14 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertEqual(menu.get('parent'), 'menu_sc_business_config_center')
             self.assertEqual(menu.get('groups'), 'smart_construction_core.group_sc_cap_business_config_admin')
 
+    def test_role_event_columns_are_named_by_the_native_list_view(self):
+        views = _root("views/support/business_role_views.xml")
+        action = _record(views, "action_business_role_event")
+        tree = _arch(_record(views, _field(action, "view_id").get("ref")))
+        for name, label in (("create_date", "创建时间"), ("company_id", "所属公司")):
+            with self.subTest(field=name):
+                self.assertEqual(tree.find(f"./field[@name='{name}']").get("string"), label)
+
     def test_role_change_assignment_domains_keep_native_role_and_state_constraints(self):
         import runpy
 
