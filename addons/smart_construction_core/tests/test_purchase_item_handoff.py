@@ -372,6 +372,13 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         picking = inbound.stock_picking_id
         self.assertEqual(action["res_model"], "stock.picking")
         self.assertEqual(action["res_id"], picking.id)
+        self.assertEqual(action["xml_id"], "smart_construction_core.action_sc_material_warehouse_receipt")
+        self.assertEqual(action["views"], [(
+            self.env.ref("smart_construction_core.view_sc_material_warehouse_receipt_form").id, "form",
+        )])
+        self.assertEqual(picking.action_sc_return_to_material_inbound()["res_id"], inbound.id)
+        with self.assertRaisesRegex(ValidationError, "没有"), self.env.cr.savepoint():
+            picking.with_user(self.actors["material_user"]).action_sc_validate_material_receipt()
         # Closing the warehouse action leaves the inbound approved and reopens
         # the same picking without rewriting or receiving the accepted units.
         self.assertEqual(inbound.state, "approved")
@@ -397,7 +404,18 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(inbound._native_receipt_moves(mismatched), mismatched.move_ids)
         with self.assertRaisesRegex(ValidationError, "累计实收"), self.env.cr.savepoint():
             self.prepare_inbound(acceptance, "project").action_receive()
-        self.validate_native_receipt(picking)
+        line = picking.env["stock.move.line"].new({"picking_id": picking.id, "move_id": accepted_move.id})
+        line._onchange_sc_material_receipt_move()
+        self.assertEqual(line.product_id, accepted.product_id)
+        partial = picking.with_context(skip_backorder=True).action_sc_validate_material_receipt()
+        self.assertEqual(partial["xml_id"], "smart_construction_core.action_sc_material_backorder")
+        wizard = picking.env["stock.backorder.confirmation"].browse(partial["res_id"])
+        self.assertEqual(wizard.pick_ids, picking)
+        self.assertEqual(wizard.action_sc_return_to_material_warehouse_receipt()["res_id"], picking.id)
+        returned = wizard.with_context(button_validate_picking_ids=[]).action_sc_finish_material_backorder()
+        self.assertEqual(returned["xml_id"], "smart_construction_core.action_sc_material_inbound_handling")
+        self.assertEqual(returned["res_id"], inbound.id)
+        self.assertEqual(picking.state, "done")
         # The native receipt is done while the industry inbound is still approved.
         with self.assertRaisesRegex(ValidationError, "累计实收"), self.env.cr.savepoint():
             self.prepare_inbound(acceptance, "project").action_receive()
@@ -499,6 +517,8 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             (order.picking_ids - picking).filtered(lambda item: item.state in ("assigned", "confirmed")).id
         )
         self.assertTrue(remaining)
+        with self.assertRaisesRegex(ValidationError, "仅可办理"), self.env.cr.savepoint():
+            remaining.action_sc_validate_material_receipt()
         remaining.move_ids.filtered(lambda move: move.purchase_line_id == accepted.purchase_order_line_id).write({"quantity": 40})
         rejected_move = remaining.move_ids.filtered(lambda move: move.purchase_line_id != accepted.purchase_order_line_id)
         rejected_move.quantity = 0

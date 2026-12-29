@@ -1921,7 +1921,7 @@ class ScMaterialInbound(models.Model):
                     )
         if not self.stock_picking_id:
             self._write_inbound_state({"stock_picking_id": picking.id})
-        return order._get_action_view_picking(picking)
+        return picking._sc_material_receipt_window_action()
 
     def action_receive(self):
         self._sc_require_material_manager(_("确认材料入库"))

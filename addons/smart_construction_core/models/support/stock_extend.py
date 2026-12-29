@@ -126,6 +126,73 @@ class StockPicking(models.Model):
         help="用于将入库成本写入项目台账。",
     )
 
+    sc_material_inbound_ids = fields.One2many(
+        "sc.material.inbound", "stock_picking_id", string="关联材料入库单", readonly=True,
+    )
+
+    def _sc_material_receipt_inbound(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        inbound = self.sc_material_inbound_ids.filtered(
+            lambda item: item.receipt_route == "warehouse" and item.state in ("approved", "received")
+        )
+        if (
+            len(inbound) != 1 or inbound.company_id != self.company_id
+            or inbound.company_id != self.env.company
+            or (self.project_id and self.project_id != inbound.project_id)
+        ):
+            raise ValidationError(_("仅可办理从材料入库单接续的本公司仓库收货。"))
+        inbound.check_access_rights("read")
+        inbound.check_access_rule("read")
+        inbound._sc_require_material_manager(_("办理仓库收货"))
+        return inbound
+
+    def _sc_material_receipt_window_action(self):
+        self.ensure_one()
+        action = self.env["ir.actions.actions"]._for_xml_id(
+            "smart_construction_core.action_sc_material_warehouse_receipt"
+        )
+        return dict(action, res_id=self.id, entry_intent="handling")
+
+    def action_sc_return_to_material_inbound(self):
+        inbound = self._sc_material_receipt_inbound()
+        action = self.env["ir.actions.actions"]._for_xml_id(
+            "smart_construction_core.action_sc_material_inbound_handling"
+        )
+        view = self.env.ref("smart_construction_core.view_sc_material_inbound_form")
+        return dict(action, view_id=view.id, views=[(view.id, "form")], res_id=inbound.id)
+
+    def action_sc_validate_material_receipt(self):
+        inbound = self._sc_material_receipt_inbound()
+        if self.state == "done":
+            return self.action_sc_return_to_material_inbound()
+        if inbound.state != "approved" or self.state == "cancel":
+            raise ValidationError(_("当前仓库收货单已不可办理。"))
+        self.env["sc.approval.policy"].ensure_handling_ready(inbound, ("approved",))
+        quantities = inbound._purchase_receipt_quantities(lock=True)
+        if not quantities or not inbound._native_receipt_matches(self, quantities):
+            raise ValidationError(_("仓库收货品项、数量及实际库位须与本批采购验收一致。"))
+
+        result = self.with_context(
+            skip_sanity_check=False, skip_backorder=False,
+            button_validate_picking_ids=False, picking_ids_not_to_backorder=[],
+        ).button_validate()
+        if self.state == "done":
+            return self.action_sc_return_to_material_inbound()
+        if not isinstance(result, dict) or result.get("res_model") != "stock.backorder.confirmation":
+            raise ValidationError(_("原生仓库收货未完成，也未返回部分收货确认。"))
+
+        # The native wizard is created from trusted defaults so its next
+        # request uses persisted picking links, not client context identifiers.
+        confirmation = self.env["stock.backorder.confirmation"].with_context(result["context"]).create({})
+        if confirmation.pick_ids != self:
+            raise ValidationError(_("部分收货确认与当前收货单不一致。"))
+        action = self.env["ir.actions.actions"]._for_xml_id(
+            "smart_construction_core.action_sc_material_backorder"
+        )
+        return dict(action, res_id=confirmation.id, entry_intent="handling")
+
     def button_validate(self):
         """After standard validation, push成本信息至台账。"""
         for picking in self:
@@ -263,3 +330,60 @@ class StockPicking(models.Model):
                 }
                 values.append(vals)
         return ledger_obj._upsert_generated_cost_rows(values)
+
+
+class StockMoveLine(models.Model):
+    _inherit = "stock.move.line"
+
+    @api.onchange("move_id")
+    def _onchange_sc_material_receipt_move(self):
+        for line in self:
+            move = line.move_id
+            if move and move.picking_id == line.picking_id and line.picking_id.sc_material_inbound_ids:
+                line.product_id = move.product_id
+
+
+
+class StockBackorderConfirmation(models.TransientModel):
+    _inherit = "stock.backorder.confirmation"
+
+    def _sc_material_backorder_picking(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        picking = self.pick_ids
+        if len(picking) != 1:
+            raise ValidationError(_("部分收货确认必须对应同一张仓库收货单。"))
+        picking._sc_material_receipt_inbound()
+        return picking
+
+    def _sc_finish_material_backorder(self, *, keep_backorder):
+        picking = self._sc_material_backorder_picking()
+        if picking.state == "done":
+            return picking.action_sc_return_to_material_inbound()
+        if picking.state == "cancel":
+            raise ValidationError(_("该仓库收货单已取消。"))
+        native = self.with_context(
+            button_validate_picking_ids=picking.ids, picking_ids_not_to_backorder=[],
+            skip_sanity_check=False,
+        )
+        if keep_backorder:
+            lines = self.backorder_confirmation_line_ids
+            if len(lines) != 1 or lines.picking_id != picking:
+                raise ValidationError(_("部分收货确认与当前收货单不一致。"))
+            lines.to_backorder = True
+            native.process()
+        else:
+            native.process_cancel_backorder()
+        if picking.state != "done":
+            raise ValidationError(_("部分收货尚未完成。"))
+        return picking.action_sc_return_to_material_inbound()
+
+    def action_sc_finish_material_backorder(self):
+        return self._sc_finish_material_backorder(keep_backorder=True)
+
+    def action_sc_finish_material_without_backorder(self):
+        return self._sc_finish_material_backorder(keep_backorder=False)
+
+    def action_sc_return_to_material_warehouse_receipt(self):
+        return self._sc_material_backorder_picking()._sc_material_receipt_window_action()
