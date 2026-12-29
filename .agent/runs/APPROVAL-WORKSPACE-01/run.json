@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "8eac6074ee62e5dbeb406547dc10a14c2029e0a0",
+  "baseline_sha": "6414dec58c2a6397291254fd6b550d6e459f7f3a",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/APPROVAL-WORKSPACE-01.yaml",
@@ -192,12 +192,27 @@
         "scripts/dev/frontend_release_disposable.py",
         "scripts/verify/test_frontend_release_disposable.py",
         "make/frontend.mk",
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs"
+      ]
+    },
+    "worksheet": {
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
+        "frontend/apps/web/scripts/hierarchical_worksheet_interaction_test.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_domain_tab_test.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage.test.ts",
+        "addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py",
+        "make/frontend.mk"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Hold local commits for FE-03B. Reconcile remaining shared changes after its merge and await publication scheduling. Current ORM and live browser checks deferred.",
+  "next_exact_step": "Run targeted checks on the synchronized candidate, publish once to Draft #1446 and read back required checks for independent final review. Shared browser rerun excluded.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -395,6 +410,12 @@
       "shared_paths": "Both parent patches verified for active-runs, contract_views.xml and test_scenario_direct_entry_initialization.py. Regenerated both reports with make refresh.generated_evidence.",
       "impact": "#1451 selects approval and payment_reject from reviewer, work-item and assertion paths. #1453 changes contract execution profile, final and untaxed amounts, invoice amounts and four funding field groups. Browser evidence predates those changes. No approval engine, decision, browser script or frontend code changed in this sync."
     },
-    "current_installation_scope": "Keep 17.0.0.203 and current native state and label computation. Exclude historical migration scripts and synthetic legacy SQL replay. Check newly submitted review steps and read back the stored direct-confirmation label. Previous upgrade observations apply only to prior heads."
+    "current_installation_scope": "Keep 17.0.0.203 and current native state and label computation. Exclude historical migration scripts and synthetic legacy SQL replay. Check newly submitted review steps and read back the stored direct-confirmation label. Previous upgrade observations apply only to prior heads.",
+    "sync_1454": {
+      "merge": "1c76e41be3597e692167be1a4e196a968b23f1b3",
+      "base": "6414dec58c2a6397291254fd6b550d6e459f7f3a",
+      "resolution": "Preserved FE-03B and approval registrations, both patches in all three shared scripts and regenerated three derived files. Keep #1452 queue and cleanup. Build once after lease revalidation before provisioning in purchase and approval modes.",
+      "evidence": "Browser 1698efe64990622e0db2d8560314ddf75c2a2b26 only. Verified all five archive checksums. Of 71 PR product files, 70 are identical and the approval filter patch in contract_views.xml is unchanged. Approval browser script, fixture and shell dispatcher through line 308 are identical. Reuse 11 decisions only for those paths. No new runtime claim for main changes to contract amounts, field groups, worksheet nulls, provisioning or legacy data."
+    }
   }
 }
