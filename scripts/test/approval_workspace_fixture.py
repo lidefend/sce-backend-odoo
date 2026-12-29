@@ -70,7 +70,9 @@ def run(env, stage):
     def user(name, *groups):
         login = f"fixture_role_approval_{run_id}_{name}"
         data["actors"][name] = login
-        return bind(name, fx._user(env, login, "审批联验 " + name, company, company, [prefix + g for g in groups]))
+        # Give the browser actors ordinary workspace access independently of approval duties.
+        access = ["smart_construction_core.group_sc_role_accounting_read"] if groups else []
+        return bind(name, fx._user(env, login, "审批联验 " + name, company, company, access + [prefix + g for g in groups]))
 
     def task(name, record):
         record = bind(name, record.sudo())

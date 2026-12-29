@@ -126,6 +126,7 @@ try {
   const tasksAtHome = page.locator('[data-login-home-block="today_actions"] article');
   await tasksAtHome.first().waitFor();
   const before = config.state.counts;
+  assert.ok(before > 0, 'the published approval entry should request its initial count');
   await tasksAtHome.first().getByRole('button', { name: /^打开/ }).click();
   await page.locator(root + ' article .review-actions').waitFor();
   const firstId = Number(new URL(page.url()).searchParams.get('work_item_id'));
