@@ -78,7 +78,7 @@
     "The historical ordinary equipment role acceptance is bound to 89d8f1c0bfb087a563e183aec30b86ad91300a20, archive SHA-256 c06b4023af07a0c73c409021e3973b111172fd9639a9e06d0a931304bd44c196. It is not exact evidence for the synced candidate.",
     "#1473 changes business_role.py and the installed role form. New candidate roles must be verified by the exact-head product fact ORM. #1477 repairs the separate G1 fingerprint mismatch.",
     "Only the equipment plan and request models enter this projection. The changed assertion is _assert_employee_role_equipment_duty_delivery under */smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract. The negative unit assertion is test_equipment_entry_requires_explicit_effective_duty in verify.role_surface.landing.contract.unit.",
-    "Remote product fact artifact 18185363669 proved the complete ordinary equipment path on 37b2f16717c3337b021d1056ad5506e97215c5b1, scope a60540f1f2f4a0a4ce7547f3f83e00fa5ad57eccf4e5f229eb46336b1359cde2.",
+    "Verified GitHub Actions product-fact archive SHA-256 e20b494ec6d207bab08d00d03dc117793b616cc0c8451e9bbde1f950b2d2496e proved the complete ordinary equipment path on 37b2f16717c3337b021d1056ad5506e97215c5b1, scope a60540f1f2f4a0a4ce7547f3f83e00fa5ad57eccf4e5f229eb46336b1359cde2.",
     "Demo-first synchronization leaves the equipment product code, both focused tests and 96 of 96 assembly input blobs unchanged. Demo is outside the declared roles and test-surface inputs, but the managed source/template fingerprints include mounted Demo files. The prior exact receipt does not certify this new head."
   ]
 }
