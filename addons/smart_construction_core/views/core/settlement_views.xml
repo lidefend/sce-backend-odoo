@@ -120,8 +120,9 @@
                                     <field name="project_id" options="{'no_create': True}" required="1"
                                            readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="contract_source_kind" readonly="1"/>
+                                    <field name="contract_candidate_type" invisible="1"/>
                                     <field name="contract_id"
-                                           domain="[('project_id','=',project_id),('company_id','=',company_id)]"
+                                           domain="[('project_id','=',project_id),('company_id','=',company_id),('type','=',contract_candidate_type)]"
                                            options="{'relation_entry': {'display_field': 'display_name'}}"
                                            invisible="contract_source_kind == 'general_contract'"
                                            readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>

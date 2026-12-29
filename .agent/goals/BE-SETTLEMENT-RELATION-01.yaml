@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: BE-SETTLEMENT-RELATION-01
+  status: active
+  title: 收支结算主单合同候选方向
+  formal_product_layer: P1 施工结算原生关系
+  objective: 由现有结算类型规则提供原生候选域，使收支结算主单的下拉和高级搜索遵守同一合同方向。
+  exclusions:
+    - 修改原生 ACL、记录规则及审批
+    - 修改前端、通用候选协议或日常合同关系
+    - 部署、练习租户操作及自行合并
