@@ -103,12 +103,12 @@ Generated from repository source files. This report is informational during the 
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
+| 1617 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1609 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
-| 1569 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
@@ -127,8 +127,8 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
+| 1495 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
-| 1482 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_core/utils/contract_governance.py` |

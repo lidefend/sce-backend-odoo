@@ -145,13 +145,27 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             "currency_id": contract.currency_id.id,
         }
         is_income = contract.type == "out"
+        kind = "income" if is_income else "expense"
+        wrapper = self.env[f"construction.contract.{kind}"].search([("contract_id", "=", contract.id)]).ensure_one()
+        ledger = self.env[f"sc.{kind}.contract.ledger"].browse(wrapper.id * 2)
+        cash_field = "received_amount" if is_income else "paid_amount"
+
+        def check_ledger(invoice, cash):
+            self.env.flush_all()
+            ledger.invalidate_recordset()
+            self.assertEqual((ledger.invoice_amount, ledger[cash_field]), (invoice, cash))
+
+        check_ledger(0, 0)
         invoice = self.env["sc.invoice.registration"].create({
             **anchor, "name": contract.subject + " invoice",
             "invoice_no": "SCOPED-" + str(contract.id),
             "direction": "output" if is_income else "input", "amount_total": 300,
         })
+        check_ledger(0, 0)
         invoice.action_confirm()
+        check_ledger(0, 0)
         invoice.action_register()
+        check_ledger(300, 0)
         request = self.env["payment.request"].create({
             **anchor, "name": contract.subject + " cash",
             "type": "receive" if is_income else "pay", "amount": 100,
@@ -167,6 +181,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             })
             cash.receiving_account_no = "SYNTHETIC-SCOPED-RECEIPT"
             cash.action_confirm()
+            check_ledger(300, 0)
             cash.action_received()
         else:
             cash = self.env["sc.payment.execution"].create({
@@ -177,10 +192,16 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 "payment_method": "bank_transfer",
             })
             cash.action_confirm()
+            check_ledger(300, 0)
             cash.action_paid()
-        # The income ledger reads the imported display facts, while the
-        # project's cash position is read from the posted receipts above.
-        contract.write({"visible_invoice_amount": 300, "visible_received_amount": 100})
+        check_ledger(300, 100)
+        self.assertFalse(ledger.legacy_invoice_review_pending)
+        self.assertFalse(ledger.legacy_cash_review_pending)
+        # Separate negative control: mismatched display amounts must stay out of live totals.
+        contract.write({"visible_invoice_amount": 80, "visible_received_amount": 40})
+        check_ledger(300, 100)
+        self.assertTrue(ledger.legacy_invoice_review_pending)
+        self.assertTrue(ledger.legacy_cash_review_pending)
         contract.invalidate_recordset()
 
     def test_settlement_role_handles_authorized_projects_without_project_membership(self):
@@ -236,7 +257,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             direct_daily.write({"paid_amount": 100})
         self.assertEqual(direct_daily.invoice_amount, 300.0)
-        direct_ledger_ids = {}
+        direct_ledgers = {}
         for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
                 "subject": "Settlement scope " + direction,
@@ -265,12 +286,12 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 ]))
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
-            direct_ledger_ids[action_suffix] = ledger.id
+            direct_ledgers[action_suffix] = (ledger.id, contract.amount_final)
             self.assertIn("invoice_amount", ledger.with_env(actor).fields_get(["invoice_amount"]))
             self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
             with self.assertRaises(AccessError):
                 ledger.read(["amount_total"])
-            self.assertEqual(ledger.with_env(actor).read(["amount_total"])[0]["amount_total"], 50.0)
+            self.assertEqual(ledger.with_env(actor).read(["amount_total"])[0]["amount_total"], contract.amount_final)
             values = {
                 "contract_id": contract.id, "settlement_type": direction,
                 "project_id": self.project.id, "company_id": company.id,
@@ -341,7 +362,8 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 })
                 self._post_contract_amount_facts(joint_contract)
                 self.assertEqual(joint_contract.amount_final, 1000.0)
-                self.assertEqual(joint_contract.visible_invoice_unreceived_amount, 200.0)
+                if contract_type == "out":
+                    self.assertEqual(joint_contract.invoice_unreceived_amount, 200.0)
                 daily_contract = self._contract(direction=ledger_kind)
                 daily_cash_field = "received_amount" if ledger_kind == "income" else "paid_amount"
                 daily_contract.write({"project_id": outside.id, daily_cash_field: 100})
@@ -372,7 +394,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     self.assertIsNone(row["uninvoiced_amount"])
                     self.assertTrue(all(row[name] is None for name in cash_composites), row)
                 ledger_model = f"sc.{ledger_kind}.contract.ledger"
-                direct_id = direct_ledger_ids[ledger_kind]
+                direct_id, direct_total = direct_ledgers[ledger_kind]
                 joint_ids = [wrapper.id * 2, daily_contract.id * 2 + 1]
                 ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
                 self.assertCountEqual(ledger.ids, [direct_id, *joint_ids])
@@ -380,14 +402,14 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     ("received_amount", "unreceived_amount")
                     if ledger_kind == "income" else ("paid_amount", "unpaid_amount")
                 )
-                ledger_cases.append((ledger_model, direct_id, joint_ids, cash_field, balance_field, untaxed))
+                ledger_cases.append((ledger_model, direct_id, joint_ids, cash_field, balance_field))
                 amounts = {
                     row["id"]: row
                     for row in ledger.read([
                         "amount_total", "settlement_amount", "invoice_amount", cash_field, balance_field,
                     ])
                 }
-                self.assertEqual(amounts[direct_id]["amount_total"], 50.0)
+                self.assertEqual(amounts[direct_id]["amount_total"], direct_total)
                 self.assertEqual(amounts[direct_id]["invoice_amount"], 0.0)
                 self.assertIsNone(amounts[direct_id][cash_field])
                 for joint_id in joint_ids:
@@ -402,7 +424,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         self.assertEqual(assignment.state, "revoked")
         self.assertFalse(actor["sc.settlement.order"].check_access_rights("create", False))
 
-        for ledger_model, direct_id, joint_ids, cash_field, _balance_field, _untaxed in ledger_cases:
+        for ledger_model, direct_id, joint_ids, cash_field, _balance_field in ledger_cases:
             with self.subTest(ledger=ledger_model, authorization="joint funding only"):
                 ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
                 self.assertCountEqual(ledger.ids, joint_ids)
@@ -427,7 +449,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             "initial_user_ids": [Command.set(user.ids)],
         })
         self.assertEqual(full_role.assignment_ids.state, "active")
-        for ledger_model, direct_id, joint_ids, cash_field, balance_field, untaxed in ledger_cases:
+        for ledger_model, direct_id, joint_ids, cash_field, balance_field in ledger_cases:
             with self.subTest(ledger=ledger_model, authorization="joint full amounts"):
                 ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
                 self.assertCountEqual(ledger.ids, joint_ids)
@@ -435,7 +457,8 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     row["id"]: row
                     for row in ledger.read(["amount_total", "invoice_amount", cash_field, balance_field])
                 }
-                for row_id, principal in zip(joint_ids, (untaxed, 1000.0)):
+                for row_id in joint_ids:
+                    principal = 1000.0
                     self.assertAlmostEqual(amounts[row_id]["amount_total"], principal)
                     self.assertEqual(amounts[row_id]["invoice_amount"], 300.0)
                     self.assertEqual(amounts[row_id][cash_field], 100.0)
@@ -451,6 +474,73 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         expense = next(record for record in project_cases if record._name == "construction.contract.expense")
         self.assertNotIn("expense_execution_uninvoiced_amount", expense._fields)
         self.assertEqual(expense.with_env(actor).read(["uninvoiced_amount"])[0]["uninvoiced_amount"], 700.0)
+
+    def test_project_ledgers_read_live_settlement_and_effective_change(self):
+        for kind, contract_type, settlement_type in (("income", "out", "in"), ("expense", "in", "out")):
+            with self.subTest(ledger=kind):
+                contract_model = self.env["construction.contract"]
+                tax = contract_model._get_default_tax(contract_type)
+                contract = contract_model.create({
+                    "subject": f"{kind} execution facts", "type": contract_type, "project_id": self.project.id,
+                    "partner_id": self.partner.id, "tax_id": tax.id,
+                })
+                untaxed = contract.currency_id.round(1000 / (1 + tax.amount / 100))
+                self.env["construction.contract.line"].create({
+                    "contract_id": contract.id, "qty_contract": 1, "price_contract": untaxed,
+                })
+                wrapper = self.env[f"construction.contract.{kind}"].search([("contract_id", "=", contract.id)]).ensure_one()
+                ledger = self.env[f"sc.{kind}.contract.ledger"].browse(wrapper.id * 2)
+                position = self.env["sc.contract.execution.position"].search([("contract_id", "=", contract.id)]).ensure_one()
+                cash_field, balance_field = (
+                    ("received_amount", "unreceived_amount") if kind == "income" else ("paid_amount", "unpaid_amount")
+                )
+                settlement = self.env["sc.settlement.order"].create({
+                    "contract_id": contract.id, "settlement_type": settlement_type, "project_id": self.project.id,
+                    "partner_id": self.partner.id, "line_ids": [Command.create({
+                        "name": "Effective service", "contract_id": contract.id, "qty": 1, "price_unit": 250,
+                    })],
+                })
+                self.env.flush_all()
+                self.assertEqual(ledger.settlement_amount, 0)
+                settlement.action_submit()
+                adjustment = self.env["sc.settlement.adjustment"].create({
+                    "contract_id": contract.id, "project_id": self.project.id, "partner_id": self.partner.id,
+                    "item_name": "Adjustment", "adjustment_type": "deduction", "amount": 20,
+                    "currency_id": contract.currency_id.id,
+                })
+                self.env.flush_all()
+                ledger.invalidate_recordset()
+                self.assertEqual(ledger.settlement_amount, 250)
+                adjustment.action_confirm()
+                self.env.flush_all()
+                ledger.invalidate_recordset()
+                self.assertEqual(ledger.settlement_amount, 230)
+                self._post_contract_amount_facts(contract)
+                self.assertEqual(ledger[balance_field], 900)
+                change = self.env["sc.contract.change"].create({
+                    "contract_id": contract.id, "subject": "Effective price change", "change_type": "price",
+                    "amount_delta": 200,
+                })
+                change.action_submit()
+                self.assertEqual(change.state, "effective")
+                self.env.flush_all()
+                self.env.invalidate_all()
+                fields = ["amount_total", "settlement_amount", "invoice_amount", cash_field, balance_field]
+                expected = (1200.0, 230.0, 300.0, 100.0, 1100.0)
+                detail = ledger.read(fields)[0]
+                listing = ledger.search_read([("id", "=", ledger.id)], fields)[0]
+                grouped = ledger.read_group([("id", "=", ledger.id)], [f"{name}:sum" for name in fields], [])[0]
+                for row in (detail, listing, grouped):
+                    self.assertEqual(tuple(row[name] for name in fields), expected)
+                self.assertEqual(
+                    (position.contract_amount, position.settled_amount, position.invoiced_amount,
+                     position.cash_executed_amount, position.cash_balance), expected,
+                )
+                self.assertEqual(
+                    (wrapper.amount_final, wrapper.settlement_amount, wrapper.invoice_amount,
+                     wrapper[cash_field], wrapper[balance_field]), expected,
+                )
+                self.assertAlmostEqual(wrapper.cash_execution_rate, 100 / 1200 * 100)
 
     def test_source_contract_number_search_keeps_each_settlement_action_scope(self):
         daily = self._settlement(self._contract(name="同名来源合同"))

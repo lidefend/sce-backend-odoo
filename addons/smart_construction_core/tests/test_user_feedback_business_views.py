@@ -985,7 +985,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertNotIn('name="legacy_external_contract_no"', view.arch_db)
         self.assertNotIn('name="legacy_document_no"', form.arch_db)
         self.assertIn('name="settlement_amount" sum="结算金额合计"', view.arch_db)
-        self.assertIn('name="visible_invoice_amount" sum="累计开票合计"', view.arch_db)
+        self.assertIn('name="invoice_amount" sum="累计开票合计"', view.arch_db)
         self.assertIn('name="unpaid_amount" sum="未付款金额合计"', view.arch_db)
 
     def test_legacy_purchase_contract_is_not_business_approval_target(self):

@@ -47,7 +47,7 @@ class ScExpenseContractLedger(models.Model):
     partner_name_text = fields.Char(string="供应商/合同方文本", readonly=True)
     contract_date = fields.Date(string="合同日期", readonly=True)
     amount_total = fields.Monetary(
-        string="合同金额", currency_field="currency_id", readonly=True,
+        string="合同金额（项目最终价）", currency_field="currency_id", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     settlement_amount = fields.Monetary(
@@ -63,6 +63,11 @@ class ScExpenseContractLedger(models.Model):
     )
     unpaid_amount = fields.Monetary(
         string="未付款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    legacy_invoice_review_pending = fields.Boolean(string="历史开票汇总待对账", readonly=True)
+    legacy_cash_review_pending = fields.Boolean(
+        string="历史收付汇总待对账", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
@@ -84,27 +89,6 @@ class ScExpenseContractLedger(models.Model):
         self.env.cr.execute(
             f"""
             CREATE OR REPLACE VIEW {self._table} AS (
-                WITH settlement_by_contract AS (
-                    SELECT contract_id, SUM(amount_total)::numeric AS amount
-                      FROM sc_settlement_order
-                     WHERE contract_id IS NOT NULL
-                       AND COALESCE(state, '') NOT IN ('cancel', 'cancelled')
-                     GROUP BY contract_id
-                ),
-                invoice_by_contract AS (
-                    SELECT contract_id, SUM(amount_total)::numeric AS amount
-                      FROM sc_invoice_registration
-                     WHERE contract_id IS NOT NULL
-                       AND COALESCE(state, '') NOT IN ('cancel', 'cancelled')
-                     GROUP BY contract_id
-                ),
-                payment_by_contract AS (
-                    SELECT contract_id, SUM(paid_amount)::numeric AS amount
-                      FROM sc_payment_execution
-                     WHERE contract_id IS NOT NULL
-                       AND COALESCE(state, '') NOT IN ('cancel', 'cancelled')
-                     GROUP BY contract_id
-                )
                 SELECT
                     (e.id * 2)::integer AS id,
                     'construction.contract.expense'::varchar AS source_model,
@@ -120,14 +104,13 @@ class ScExpenseContractLedger(models.Model):
                     c.partner_id,
                     rp.name::varchar AS partner_name_text,
                     c.date_contract::date AS contract_date,
-                    COALESCE(c.amount_untaxed, 0.0)::numeric AS amount_total,
-                    COALESCE(sbc.amount, 0.0)::numeric AS settlement_amount,
-                    COALESCE(ibc.amount, 0.0)::numeric AS invoice_amount,
-                    COALESCE(pbc.amount, 0.0)::numeric AS paid_amount,
-                    GREATEST(
-                        COALESCE(c.amount_untaxed, 0.0) - COALESCE(pbc.amount, 0.0),
-                        0.0
-                    )::numeric AS unpaid_amount,
+                    position.contract_amount AS amount_total,
+                    position.settled_amount AS settlement_amount,
+                    position.invoiced_amount AS invoice_amount,
+                    position.cash_executed_amount AS paid_amount,
+                    position.cash_balance AS unpaid_amount,
+                    COALESCE(c.visible_invoice_amount, 0.0) <> 0.0 AS legacy_invoice_review_pending,
+                    COALESCE(c.visible_received_amount, 0.0) <> 0.0 AS legacy_cash_review_pending,
                     c.currency_id,
                     c.state::varchar AS state,
                     'manual'::varchar AS source_origin,
@@ -139,10 +122,8 @@ class ScExpenseContractLedger(models.Model):
                     c.active
                 FROM construction_contract_expense e
                 JOIN construction_contract c ON c.id = e.contract_id
+                JOIN sc_contract_execution_position position ON position.contract_id = c.id
                 LEFT JOIN res_partner rp ON rp.id = c.partner_id
-                LEFT JOIN settlement_by_contract sbc ON sbc.contract_id = c.id
-                LEFT JOIN invoice_by_contract ibc ON ibc.contract_id = c.id
-                LEFT JOIN payment_by_contract pbc ON pbc.contract_id = c.id
                 WHERE c.type = 'in'
                   AND c.active
                   AND COALESCE(c.subject, '') NOT ILIKE '发票关联支出合同%'
@@ -169,6 +150,8 @@ class ScExpenseContractLedger(models.Model):
                     COALESCE(g.invoice_amount, 0.0)::numeric AS invoice_amount,
                     COALESCE(g.paid_amount, 0.0)::numeric AS paid_amount,
                     COALESCE(g.unpaid_amount, 0.0)::numeric AS unpaid_amount,
+                    FALSE AS legacy_invoice_review_pending,
+                    FALSE AS legacy_cash_review_pending,
                     g.currency_id,
                     g.state::varchar AS state,
                     g.source_origin::varchar AS source_origin,
