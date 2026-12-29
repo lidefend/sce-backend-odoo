@@ -1156,21 +1156,6 @@ class SupplementalFlows(unittest.TestCase):
                         pending.append(implied_group)
             return resolved
 
-        # The same settlement role must confer both the business and amount rights.
-        import runpy
-        seats = runpy.run_path(str(ROOT / "seed/business_roles.py"))["MODEL_SEATS"]
-        role = "smart_construction_core.group_sc_role_settlement_user"
-        self.assertTrue({
-            "smart_construction_core.group_sc_cap_settlement_user",
-            "smart_construction_core.group_sc_cap_project_operation_read",
-        } <= closure({role}))
-        for model in ("sc.settlement.order", "sc.settlement.order.line"):
-            self.assertIn(role, user_groups[seats[model]])
-            self.assertIn(seats[model], next(
-                ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-                and any(getattr(t, "id", None) == "_DEMO_PROJECT_PARTICIPANT_SEATS" for t in n.targets)
-            ))
-
         requirements = {
             ("sc.subcontract.price", "action_activate"):
                 "group_sc_cap_subcontract_user",
@@ -1278,6 +1263,26 @@ class SupplementalFlows(unittest.TestCase):
                 for target in node.targets
             )
         )
+        # One role must cover the operation and the price fields together.
+        prefix = "smart_construction_core.group_sc_"
+        for model, role, capability in (
+            ("sc.settlement.order", "settlement_user", "settlement_user"),
+            ("sc.settlement.order.line", "settlement_user", "settlement_user"),
+            ("sc.site.variation", "project_manager", "site_variation_user"),
+            ("sc.contract.change", "operation_user", "contract_change_user"),
+        ):
+            with self.subTest(pricing=model):
+                groups = user_groups[model_seats[model]]
+                role_id = prefix + "role_" + role
+                self.assertIn(role_id, groups)
+                self.assertTrue({
+                    prefix + "cap_" + capability,
+                    prefix + "cap_project_operation_read",
+                    prefix + "cap_project_company_read",
+                } <= closure({role_id}))
+        general = closure(user_groups[model_seats["sc.site.variation"]])
+        self.assertNotIn(prefix + "cap_subcontract_variation_user", general)
+
         dictionary_users = (
             set(actions.values()) | set(model_seats.values())
         )

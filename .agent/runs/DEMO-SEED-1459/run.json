@@ -49,7 +49,9 @@
     "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
     "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
     "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
-    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "demo_addons/smart_construction_demo/seed/business_roles.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py"
   ],
   "checks": {
     "inventory": {
@@ -81,7 +83,10 @@
         "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
         "demo_addons/smart_construction_demo/seed/business_roles.py",
         "demo_addons/smart_construction_demo/seed/tier_flow.py",
-        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml"
+        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml"
       ]
     },
     "supplemental": {
@@ -98,7 +103,10 @@
         "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
         "demo_addons/smart_construction_demo/seed/business_roles.py",
         "demo_addons/smart_construction_demo/seed/tier_flow.py",
-        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml"
+        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml"
       ]
     },
     "lifecycle": {
@@ -114,13 +122,14 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Use the declared settlement author for draft amounts and lines. Verify release_seed and the demo_full chain with same-run document readback before Draft publication.",
+  "next_exact_step": "Verify general variation and contract change operators on main-company data. Run both declared stages on a clean disposable installation and report key documents and cleanup together.",
   "evidence": {
     "before": ".runtime/issue1459/before/evidence/",
     "before_result": "11 modules installed. release_seed failed at sc.general.contract.action_confirm write ACL for uid 38. profile not reached. Database removed.",
     "offline": ".runtime/issue1459/after-unit.log and .runtime/issue1459/recheck.log",
     "offline_result": "91 supplemental and 20 inventory checks passed. Both actor assertions failed with old mapping.",
     "second_run": ".runtime/issue1459/after/evidence/ (ae9b8b848) 11 modules installed. S66 both signed, no approval required. S85 direct active price creation rejected. Database removed.",
-    "third_run": ".runtime/issue1459/prices/evidence/ (956b23b90) Installed 11 modules. release_seed reached signed daily contracts and active prices. demo_full step 40 failed on settlement amount write by project member. Database removed."
+    "third_run": ".runtime/issue1459/prices/evidence/ (956b23b90) Installed 11 modules. release_seed reached signed daily contracts and active prices. demo_full step 40 failed on settlement amount write by project member. Database removed.",
+    "fourth_run": ".runtime/issue1459/step40/evidence/ (de43d3336) 11 modules, three signed contracts and active prices. Step 40 returned. Project approver denied read of general site variation. Profile rolled back, no generated payment IDs persisted. Database removed."
   }
 }

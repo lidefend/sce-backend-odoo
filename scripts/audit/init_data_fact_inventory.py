@@ -1555,6 +1555,22 @@ if plan["mode"] == "demo":
         and row["model"] in ("sc.subcontract.price", "sc.labor.price", "sc.equipment.price")
         for price in env[row["model"]].browse(row["res_id"]).exists()
     }}
+    from odoo.addons.smart_construction_demo.seed.business_roles import MODEL_SEATS
+
+    project = env.ref("smart_construction_demo.sc_demo_project_001", raise_if_not_found=False)
+    if project:
+        variations = env["sc.site.variation"].search([
+            ("project_id", "=", project.id), ("variation_scope", "=", "general"),
+            ("subject", "=", "基础局部设计调整"),
+        ])
+        changes = env["sc.contract.change"].search([("source_site_variation_id", "in", variations.ids)])
+        payload["demo_variations"] = [
+            {{"model": doc._name, "state": doc.state, "main_company": doc.company_id == env.company,
+              "author_matches": doc.create_uid == env.ref("smart_construction_demo." + MODEL_SEATS[doc._name]),
+              "scope": doc.variation_scope if doc._name == "sc.site.variation" else doc.source_site_variation_id.variation_scope,
+              "amount": doc.estimated_amount_delta if doc._name == "sc.site.variation" else doc.amount_delta}}
+            for rows in (variations, changes) for doc in rows
+        ]
     payload["demo_documents"] = {{}}
     for row in xmlid_rows:
         if row["module"] != "smart_construction_demo" or not row["name"].startswith("sc_demo_exec_"):

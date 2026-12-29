@@ -647,6 +647,7 @@ _DEMO_PROJECT_PARTICIPANT_SEATS = (
     "user_sc_material_mgr_01",
     "user_sc_operation_demo",
     "user_sc_payroll_config_admin",
+    "user_sc_pm_01",
     "user_sc_project_manager_cap",
     "user_sc_project_payroll_user",
     "user_sc_project_user",
