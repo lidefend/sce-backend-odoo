@@ -107,6 +107,7 @@ class PaymentRequestWorkItemService:
                 params = dict(action.get("execute_params") or {})
                 button = dict(params.get("button") or {})
                 button["source_action_key"] = "payment_%s" % action["key"]
+                reason = (action.get("presentation") or {}).get("reason_input") or {}
                 rows.append(
                     {
                         "key": str(action.get("key") or ""),
@@ -114,8 +115,8 @@ class PaymentRequestWorkItemService:
                         "intent": str(action.get("execute_intent") or ""),
                         "params": {**params, "button": button, "meta": self._record_target_context()},
                         "requires_reason": bool(action.get("requires_reason")),
-                        "reason_label": "拒绝原因" if action.get("requires_reason") else "",
-                        "reason_help": "请说明拒绝原因，提交后会写入正式审批记录。" if action.get("requires_reason") else "",
+                        "reason_label": reason.get("label", ""),
+                        "reason_help": reason.get("help", ""),
                         "next_state": str(action.get("next_state_hint") or ""),
                         "presentation": dict(action.get("presentation") or {}),
                     }
@@ -265,13 +266,14 @@ class PaymentRequestWorkItemService:
                     "value": str(record.reject_reason or "未提供原因"),
                 },
             )
+        state_label = record._sc_approval_state_label() or self._state_labels.get(record.state) or record.state
         search_text = " ".join(
             filter(
                 None,
                 [
                     str(record.display_name or record.name or ""),
                     "付款申请",
-                    str(self._state_labels.get(record.state) or record.state or ""),
+                    str(state_label or ""),
                     *(str(row.get("value") or "") for row in facts),
                 ],
             )
@@ -283,7 +285,7 @@ class PaymentRequestWorkItemService:
             "record": {"label": str(record.display_name or record.name or "付款申请")},
             "state": {
                 "key": str(record.state or ""),
-                "label": str(self._state_labels.get(record.state) or record.state or "未知状态"),
+                "label": str(state_label or "未知状态"),
             },
             "project": self._ref(project),
             "company": self._ref(company),

@@ -582,6 +582,13 @@ def smart_core_contract_content(env, source, context):
             for key, kind in (("actions", list),):
                 if isinstance(payload.get(key), kind):
                     content["business_actions" if key == "actions" else key] = deepcopy(payload[key])
+        if params.get("work_item_origin"):
+            from .services.review_work_item_service import review_action_inputs
+            inputs = review_action_inputs(
+                env, model, record_id, params["work_item_origin"], content.get("business_actions", []),
+            )
+            if inputs:
+                content["native_action_inputs"] = inputs
     content["field_presentation"] = {
         "semantics": deepcopy(_contract_normalizers.FIELD_SEMANTIC_DECLARATIONS.get(model, {})) if view_type == "form" else {},
         "vocabulary": deepcopy(_contract_normalizers.SEMANTIC_PRESENTATION_VOCABULARY),

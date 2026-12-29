@@ -4,10 +4,12 @@ from __future__ import annotations
 import ast
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from scripts.verify import construction_core_extension_policy_maps_split_guard as guard
@@ -20,6 +22,7 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         for relative in (
             'addons/smart_construction_core/__manifest__.py',
+            'addons/smart_construction_core/data/product_policy_menu_sync.xml',
             'addons/smart_construction_core/views/support/my_work_views.xml',
             'addons/smart_construction_scene/core_extension.py',
             'addons/smart_construction_scene/profiles/scene_registry_content.py',
@@ -32,10 +35,41 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         self.maps = SimpleNamespace(CRITICAL_SCENE_TARGET_ROUTE_OVERRIDES={})
 
     def errors(self):
-        return guard.my_work_fact_errors(self.root, self.maps)
+        # Exercise the fixture registry with the real product projection and its dependencies.
+        key = "odoo.addons.smart_construction_scene.services.product_scene_entry_projection"
+        projection = guard._load(
+            guard.ROOT / "addons/smart_construction_scene/services/product_scene_entry_projection.py", key
+        )
+        with patch.dict(sys.modules, {key: projection}):
+            return guard.my_work_fact_errors(self.root, self.maps)
 
     def test_real_native_fact_and_both_projections_pass(self):
         self.assertEqual([], self.errors())
+
+    def test_product_binding_must_be_present_unique_and_use_the_work_menu(self):
+        path = self.root / "addons/smart_construction_core/data/product_policy_menu_sync.xml"
+        tree = ET.parse(path)
+        value = tree.find(".//function[@name='sync_construction_menu_product_policies']/value")
+        facts = ast.literal_eval(value.get("eval"))
+        entries = facts["entries"]
+        work, = [entry for entry in entries if entry.get("target_scene_key") == "my_work.workspace"]
+        rest = [entry for entry in entries if entry != work]
+        for replacement in ([], [work, work], [dict(work, menu_xmlid="other.menu")],
+                            [dict(work, target_scene_key="other.scene")]):
+            with self.subTest(replacement=replacement):
+                value.set("eval", repr(dict(facts, entries=rest + replacement)))
+                tree.write(path, encoding="unicode")
+                self.assertTrue(any("exact product menu" in error for error in self.errors()))
+
+    def test_shadow_composition_and_incorrect_registry_routes_are_rejected(self):
+        path = self.root / "addons/smart_construction_scene/profiles/scene_registry_content.py"
+        original = path.read_text()
+        path.write_text(original + '\nCOMPOSITION_SCENE_IDENTITIES += ({"code": "my_work.workspace"},)\n')
+        self.assertTrue(any("second composition" in error for error in self.errors()))
+        path.write_text(original + '\noriginal_entries = list_scene_entries\n'
+                        'def list_scene_entries():\n'
+                        '    return original_entries() + [{"code": "my_work.workspace", "target": {"route": "/my-work"}}]\n')
+        self.assertTrue(any("exactly one route" in error for error in self.errors()))
 
     def test_mainline_role_precedence_is_locked(self):
         module = guard._load(

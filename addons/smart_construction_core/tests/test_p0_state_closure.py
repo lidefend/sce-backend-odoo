@@ -1423,7 +1423,7 @@ class TestP0StateClosure(BusinessTransactionCase):
 
         contract.action_confirm()
         contract.invalidate_recordset()
-        self.assertEqual(contract.state, "draft")
+        self.assertEqual(contract.state, "under_review")
         self.assertTrue(contract.review_ids)
         self.env.cr.execute(
             "UPDATE sc_general_contract SET validation_status=%s WHERE id=%s",
@@ -3674,7 +3674,8 @@ class TestDeclaredStateTableIsTheOnlyStateWriter(BusinessTransactionCase):
 
     def test_general_contract_declares_no_draft_to_signed_edge(self):
         transitions = ScStateMachine.transitions(ScStateMachine.GENERAL_CONTRACT)
-        self.assertEqual(transitions["draft"], {"confirmed", "cancel"})
+        self.assertEqual(transitions["draft"], {"under_review", "confirmed", "cancel"})
+        self.assertEqual(transitions["under_review"], {"draft", "confirmed", "cancel"})
         self.assertNotIn("signed", transitions["draft"])
         self.assertEqual(transitions["signed"], set(), "已签署 is the published terminal state")
         self.assertEqual(transitions["legacy_confirmed"], set())

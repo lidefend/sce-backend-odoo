@@ -19,6 +19,24 @@ INDUSTRY = ROOT / "addons/smart_construction_core"
 
 
 class NativeViewActionCoverageGuardTest(unittest.TestCase):
+    def test_review_and_direct_filters_separate_equal_native_values(self):
+        seen = set()
+        for path in (INDUSTRY / 'views').rglob('*.xml'):
+            for record in ET.parse(path).findall(".//record[@model='ir.ui.view']"):
+                for search in record.findall('.//search'):
+                    for node in search.findall("filter[@string='审批通过']"):
+                        domain = ast.literal_eval(node.get("domain"))
+                        if ("validation_status", "=", "validated") not in domain:
+                            continue
+                        key, = [part for part in domain if part[0] == "state"]
+                        direct = [ast.literal_eval(item.get("domain"))
+                                  for item in search.findall("filter[@string='已确认']")]
+                        self.assertIn([key, ("validation_status", "=", "no")], direct, path)
+                        self.assertIsNotNone(search.find("filter[@string='审批中']"), path)
+                        seen.add(record.findtext("field[@name='model']"))
+        self.assertTrue({"sc.general.contract", "payment.request", "sc.expense.claim",
+                         "sc.settlement.order", "construction.contract"} <= seen, seen)
+
     def test_native_quality_action_emits_only_real_nonempty_advisories(self):
         path = Path("addons/smart_construction_core/models/support/quality_acceptance.py")
         tree = ast.parse(path.read_text())
@@ -399,6 +417,12 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertFalse(self._native_approval_buttons(model, "draft", "pending", False) & decisions)
         self.assertEqual(self._native_approval_buttons(model, "draft", "pending", True) & decisions, decisions)
         self.assertNotIn("action_signed", self._native_approval_buttons(model, "draft", "pending", True))
+        for status in ("waiting", "pending"):
+            reviewing = self._native_approval_buttons(model, "under_review", status, True)
+            self.assertFalse(reviewing & {"action_confirm", "action_signed"})
+            self.assertEqual(reviewing & decisions, decisions)
+            self.assertIn("action_cancel", reviewing)
+            self.assertFalse(self._native_approval_buttons(model, "under_review", status, False) & decisions)
 
     def _sign_record(self, state, *, approval_completes=True, anchor_valid=True, can_manage=True):
         path = (INDUSTRY / "models") / "core/general_contract.py"

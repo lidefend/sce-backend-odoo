@@ -1,4 +1,4 @@
-import type { ProductMyWorkFact, ProductMyWorkItem } from '../../api/myWork';
+import type { ApprovalEntry, ProductMyWorkFact, ProductMyWorkItem } from '../../api/myWork';
 import {
   formatMonetaryDisplayValue,
   normalizeDeclaredDigits,
@@ -13,6 +13,42 @@ export type ProductMyWorkFactPresentation = {
   fact: ProductMyWorkFact;
   display: string;
 };
+
+export function approvalStepRoute(entry: ApprovalEntry | undefined, origin: ProductMyWorkItem['target']['work_item_origin']) {
+  if (!entry?.route || origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0) return '';
+  return entry.route + '?work_item_id=' + origin.id;
+}
+
+export function readApprovalFocus(raw: unknown, source?: unknown): number | undefined {
+  if (raw === undefined && source === undefined) return undefined;
+  if ((source !== undefined && source !== 'tier.review') || typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+    throw new Error('审批步骤链接无效，请从审批清单重新选择。');
+  }
+  return Number(raw);
+}
+
+type ApprovalRow = Pick<ProductMyWorkItem, 'key'> & {
+  target: Pick<ProductMyWorkItem['target'], 'work_item_origin'>;
+};
+
+export function approvalSelectionKey(item: ApprovalRow) {
+  const origin = item.target.work_item_origin;
+  return origin ? JSON.stringify([item.key, origin.source, origin.id]) : item.key;
+}
+
+export function resolveApprovalSelection<T extends ApprovalRow>(
+  items: T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number },
+  confirmedStep?: number,
+) {
+  if (query.focus_step !== undefined) {
+    return items.find(item => item.target.work_item_origin?.source === 'tier.review'
+      && item.target.work_item_origin.id === query.focus_step);
+  }
+  const current = items.find(item => approvalSelectionKey(item) === chosen);
+  if (current) return current;
+  if (chosen && (!query.result_step || query.result_step !== confirmedStep)) return undefined;
+  return items[Math.max(0, Math.min(index, items.length - 1))];
+}
 
 export function resolveProductMyWorkDetail(item: Pick<ProductMyWorkItem, 'scene_key' | 'target'>) {
   const targetScene = typeof item.target?.scene_key === 'string' ? item.target.scene_key.trim() : '';
@@ -131,4 +167,13 @@ export function partitionProductMyWorkFacts(
     primary: rows.filter((row) => primaryIndexes.has(row.index)),
     supplementary: rows.filter((row) => !primaryIndexes.has(row.index)),
   };
+}
+
+export function matchesReviewDecision(
+  item: Pick<ProductMyWorkItem, 'decisions'>,
+  rule: { button?: { name?: string; type?: string }; sourceActionKey?: string },
+) {
+  return item.decisions?.find(decision => decision.method && rule.button?.type === 'object'
+    && decision.method === rule.button.name && (decision.purpose === 'approve' || decision.purpose === 'reject')
+    && (!decision.source_key || decision.source_key === rule.sourceActionKey));
 }

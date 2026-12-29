@@ -1029,7 +1029,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             request.action_submit()
         self.assertEqual(request.state, "approved")
 
-    def test_rejection_requires_explicit_reason_and_resubmit_preserves_audit(self):
+    def test_rejection_allows_optional_reason_and_resubmit_preserves_audit(self):
         request = self._set_request_state(self._request(), "submit")
         # A real reviewer decision requires an active internal reviewer on the
         # instantiated chain: __system__ (env.user, uid=1) is deliberately
@@ -1056,9 +1056,12 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         self.assertEqual(len(reject_actions), 1, reject_actions)
         reject_action = reject_actions[0]
         self.assertEqual(reject_action["method"], "action_approval_reject")
-        self.assertEqual(reject_action["required_params"], ["reason"])
-        with self.assertRaisesRegex(UserError, "审批驳回必须填写原因"):
+        self.assertFalse(reject_action["required_params"])
+        with self.env.cr.savepoint() as blank:
             approver.action_approval_reject()
+            self.assertEqual(request.state, "rejected")
+            self.assertFalse(request.reject_reason)
+            blank.rollback()
         self.assertEqual(request.state, "submit")
         self.assertFalse(
             self.env["sc.audit.log"].search_count(

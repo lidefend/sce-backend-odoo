@@ -15,7 +15,9 @@ class ScGeneralContract(models.Model):
     _name = "sc.general.contract"
     _description = "综合合同"
     _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
-    _state_from = ["draft"]
+    # Both states belong to the same OCA review cycle. Moving back on
+    # rejection keeps the decision available until a new submission.
+    _state_from = ["draft", "under_review"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
     _order = "contract_date desc, id desc"
@@ -38,6 +40,7 @@ class ScGeneralContract(models.Model):
     state = fields.Selection(
         [
             ("draft", "草稿"),
+            ("under_review", "审批中"),
             ("confirmed", "已确认"),
             ("signed", "已签署"),
             ("legacy_confirmed", "历史已确认"),
@@ -410,12 +413,15 @@ class ScGeneralContract(models.Model):
             if rec.review_ids and rec.validation_status == "validated":
                 rec.action_on_tier_approved()
                 continue
-            if policy_model._start_submission_review(rec):
-                rec.with_context(skip_validation_check=True).write({"reject_reason": False})
-                continue
+            reviewing = policy_model._start_submission_review(rec)
             rec.with_context(
                 skip_validation_check=True, _daily_transition=_DAILY_TRANSITION
-            ).write({"state": "confirmed", "reject_reason": False})
+            ).write({"state": "under_review" if reviewing else "confirmed", "reject_reason": False})
+
+    def restart_validation(self):
+        if any(rec.state == "under_review" for rec in self):
+            raise UserError(_("一般合同仍在审批中，不能重置审批步骤。"))
+        return super().restart_validation()
 
     def action_signed(self):
         self._check_daily_management()
@@ -455,7 +461,7 @@ class ScGeneralContract(models.Model):
 
     def action_on_tier_approved(self):
         for rec in self:
-            if rec.state != "draft" or not rec.review_ids or rec.validation_status != "validated":
+            if rec.state not in ("draft", "under_review") or not rec.review_ids or rec.validation_status != "validated":
                 continue
             rec._check_business_anchor()
             rec.with_context(
@@ -465,17 +471,17 @@ class ScGeneralContract(models.Model):
 
     def action_on_tier_rejected(self, reason=None):
         for rec in self:
-            if rec.state != "draft" or not rec.review_ids or rec.validation_status != "rejected":
+            if rec.state not in ("draft", "under_review") or not rec.review_ids or rec.validation_status != "rejected":
                 continue
-            rec.with_context(skip_validation_check=True).write(
-                {"reject_reason": reason or rec._get_tier_reject_reason()}
-            )
+            rec.with_context(
+                skip_validation_check=True, _daily_transition=_DAILY_TRANSITION
+            ).write({"state": "draft", "reject_reason": reason or rec._get_tier_reject_reason()})
 
     def action_cancel(self):
         self._check_daily_management()
         for rec in self:
             if rec.source_origin == "legacy":
                 raise UserError(_("历史迁移综合合同不能在新系统取消。"))
-            if rec.state not in ("draft", "confirmed"):
-                raise UserError(_("只有草稿或已确认状态的一般合同（公司）可以取消。"))
+            if rec.state not in ("draft", "under_review", "confirmed"):
+                raise UserError(_("只有草稿、审批中或已确认状态的一般合同（公司）可以取消。"))
             rec.with_context(_daily_transition=_DAILY_TRANSITION).write({"state": "cancel"})

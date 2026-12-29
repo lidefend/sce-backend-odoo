@@ -127,7 +127,9 @@ export type ProductMyWorkFact = {
   money?: ProductMyWorkMoney;
 };
 
+export type ReviewDecision = { method: string; purpose: 'approve' | 'reject'; source_key: string };
 export type ProductMyWorkItem = {
+  decisions?: ReviewDecision[];
   key: string;
   scene_key?: string;
   section: 'todo' | 'initiated' | 'completed' | string;
@@ -184,6 +186,7 @@ export async function prepareProductMyWorkAction(
   if (action.intent !== 'execute_button') {
     return {
       requiresReason: action.requires_reason === true,
+      optionalReason: false,
       confirmationMessage: '',
       reasonPresentation: undefined,
       refreshPolicy: { on_success: ['scene_projection'] },
@@ -228,10 +231,13 @@ export async function prepareProductMyWorkAction(
     || prepared.prompt.requiredParams?.includes('reason') === true;
   return {
     requiresReason,
+    optionalReason: !requiresReason && prepared.prompt.optionalReason === true,
     confirmationMessage: prepared.confirmation?.message || '',
     reasonPresentation: prepared.prompt.reasonPresentation,
     refreshPolicy: prepared.refreshPolicy,
-    execute: (reason: string) => prepared.execute<Result>(requiresReason ? { reason } : {}),
+    execute: (reason: string) => prepared.execute<Result>(
+      requiresReason || (prepared.prompt.optionalReason && reason.trim()) ? { reason: reason.trim() } : {},
+    ),
   };
 }
 
@@ -345,3 +351,41 @@ export async function completeMyWorkItemsBatch(params: {
     params,
   });
 }
+
+export type ApprovalItem = ProductMyWorkItem & {
+  applicant: string;
+  submitted: string;
+  business_state: string;
+  steps: Array<{ id: number; name: string; label: string; actor: string; at: string; comment: string }>;
+};
+
+export type ApprovalQuery = {
+  section?: string; page?: number; search?: string; business_type?: string;
+  focus_step?: number; result_step?: number;
+  project?: string; since?: string; until?: string; count_only?: boolean;
+};
+
+export type ApprovalWorkspace = ProductMyWorkWorkspace & {
+  section: string;
+  page: number;
+  page_size: number;
+  facets: { business_type: string[]; project: string[] };
+  presentation: { title: string };
+  outcome?: { step_id: number; decision: string; flow: string; business: string };
+};
+
+export async function fetchApprovals(query: ApprovalQuery) {
+  const data = await intentRequest<MyWorkSummaryResponse>({
+    intent: 'my.work.summary', params: { ...query, product_workspace: 'approvals' },
+  });
+  const result = data.product_workspace as ApprovalWorkspace | undefined;
+  if (result?.version !== 'approval-workspace-v1' || !result.presentation?.title
+    || !Number.isSafeInteger(result.total) || (!query.count_only && (!result.page_size || !result.facets
+      || !result.sections.some(section => section.key === result.section)))) {
+    throw contractGapError({ kind: 'contract_defect', missing: 'product_workspace.approvals',
+      requiredDeclarationLayer: 'P1: my.work.summary' }, '审批工作台声明不完整');
+  }
+  return result;
+}
+
+export type ApprovalEntry = { title: string; route: string; count?: number };

@@ -152,6 +152,7 @@ export const PRODUCT_PAGE_HEADER_DIRECT_CONSUMERS = [
   'views/ActionView.vue',
   'views/HomeView.vue',
   'views/MyWorkView.vue',
+  'views/ApprovalView.vue',
   'views/PlatformDutyView.vue',
   'views/ReleaseOperatorView.vue',
 ] as const;

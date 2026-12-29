@@ -285,7 +285,8 @@
                 <field name="report_type"/>
                 <field name="source_channel"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
                 <filter string="已确认" name="accepted" domain="[('state', '=', 'accepted')]"/>
                 <filter string="已退回" name="rejected" domain="[('state', '=', 'rejected')]"/>
                 <filter string="按计划" name="group_plan" context="{'group_by': 'plan_id'}"/>

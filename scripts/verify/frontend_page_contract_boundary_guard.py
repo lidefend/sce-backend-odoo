@@ -418,6 +418,7 @@ def main() -> int:
         "ActionView.vue",
         "ActionViewShell.vue",
         "ApiKeyManagementView.vue",
+        "ApprovalView.vue",
         "AccessDeniedView.vue",
         "BusinessConfigSurfaceView.vue",
         "EnterpriseInitializationView.vue",
@@ -648,6 +649,10 @@ def main() -> int:
             "useActionViewLoadFacadeRuntime({",
             "useActionViewSectionRuntime({",
             "useActionViewSurfaceIntentRuntime({",
+        ],
+        "ApprovalView.vue": [
+            "fetchApprovals", "MyWorkApprovalWorkspace", "current.target.work_item_origin",
+            "workspace.presentation.title", "current.steps", "afterDecision",
         ],
         "MyWorkView.vue": [
             "fetchMyWorkSummary",

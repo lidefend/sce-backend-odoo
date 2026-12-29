@@ -17,6 +17,35 @@ def _feedback_assembly_scope(occurrences):
         _feedback_occurrences.reset(token)
 
 
+def selection_display_values(model, rows):
+    """Project record-bound labels only for native selections already read.
+
+    Keep raw values intact for domains, writes and actions. Bind each label to
+    the requested field, row id and current value. Never apply one row's label
+    to the shared selection or to an unsaved change.
+    """
+    if not callable(getattr(model, "_sc_selection_display_values", None)):
+        return {}
+    by_id = {row["id"]: row for row in rows
+             if isinstance(row, dict) and type(row.get("id")) is int and row["id"] > 0}
+    fields = {name for row in by_id.values() for name in row
+              if getattr(model._fields.get(name), "type", None) == "selection"}
+    if not by_id or not fields:
+        return {}
+    projected = model.browse(list(by_id))._sc_selection_display_values(fields)
+    result = {}
+    for rid, row in by_id.items():
+        labels = projected.get(rid, {})
+        for name in fields.intersection(row, labels):
+            item = labels[name]
+            if not isinstance(item, dict) or item.get("value") != row[name]:
+                continue
+            label = item.get("label")
+            if isinstance(label, str) and label.strip():
+                result.setdefault(rid, {})[name] = {"value": row[name], "label": label.strip()}
+    return result
+
+
 def field_presentation_usage(value=None):
     # P0 declares ordinary native fields to be facts unless their owner says otherwise.
     if value is None:

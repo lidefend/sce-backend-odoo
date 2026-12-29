@@ -222,7 +222,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             menu_id=menu_id,
             view_type=source_view_type,
             scene_key=scene_key,
-            **({"work_item_origin": work_origin} if source_channel == "assigned_work_item_action" else {}),
+            **({"work_item_origin": work_origin} if work_origin is not None else {}),
         )
         action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
         rules = action_contract.get("actionRuleList") if isinstance(action_contract.get("actionRuleList"), list) else []
@@ -297,6 +297,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         return {
             **rule,
             "_validated_work_item_access_mode": work_access_mode,
+            "_validated_work_item_origin": (work_origin["source"], work_origin["id"]) if work_access_mode else None,
         }
 
     def handle(self, payload=None, ctx=None):
@@ -495,7 +496,10 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
             method = None
             if normalized_button_type == "object":
-                method = getattr(recordset.with_context(self.context), method_name, None)
+                # Only the origin revalidated above may narrow the native operation.
+                execution_context = dict(self.context or {})
+                execution_context["_validated_work_item_origin"] = authorized_rule.get("_validated_work_item_origin")
+                method = getattr(recordset.with_context(execution_context), method_name, None)
                 if not callable(method):
                     return _failure_result(
                         model=model,
@@ -944,9 +948,17 @@ def _read_action_params(params: dict, rule: dict):
     if rule.get("requires_reason") is True or rule.get("requiresReason") is True or presentation.get("requires_reason") is True:
         declared.add("reason")
     supplied = {str(name) for name in raw}
-    undeclared = sorted(supplied - declared)
+    # An optional prompt is explicit. A label alone never admits a parameter.
+    reason = presentation.get("reason_input")
+    optional = set()
+    if (presentation.get("requires_reason") is False and isinstance(reason, dict)
+            and isinstance(reason.get("label"), str) and reason["label"].strip()):
+        optional.add("reason")
+    undeclared = sorted(supplied - declared - optional)
     if undeclared:
         return {}, "按钮请求包含未在契约声明中的参数: %s" % ", ".join(undeclared)
+    if "reason" in raw and not isinstance(raw["reason"], str):
+        return {}, "操作原因必须是文本"
     missing = sorted(
         name for name in declared
         if name not in raw or raw.get(name) is None or (

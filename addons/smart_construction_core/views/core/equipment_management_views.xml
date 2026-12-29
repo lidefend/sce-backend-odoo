@@ -123,8 +123,10 @@
                 <field name="owner_id"/>
                 <field name="supplier_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
-                <filter string="已确认" name="approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                <filter name="approved" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按负责人" name="group_owner" context="{'group_by': 'owner_id'}"/>
                 <filter string="按供应单位" name="group_supplier" context="{'group_by': 'supplier_id'}"/>
@@ -223,8 +225,10 @@
                 <field name="requester_id"/>
                 <field name="supplier_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
-                <filter string="已确认" name="approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                <filter name="approved" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按来源计划" name="group_plan" context="{'group_by': 'plan_id'}"/>
                 <filter string="按申请人" name="group_requester" context="{'group_by': 'requester_id'}"/>
@@ -343,7 +347,8 @@
                 <field name="supplier_id"/>
                 <field name="recorder_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
                 <filter string="已确认" name="confirmed" domain="[('state', '=', 'confirmed')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按日期" name="group_usage_date" context="{'group_by': 'usage_date'}"/>
@@ -448,7 +453,8 @@
                 <field name="settlement_date"/>
                 <field name="owner_id"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted')]"/>
+                <filter string="已提交" name="submitted" domain="[('state', '=', 'submitted'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
                 <filter string="已确认" name="confirmed" domain="[('state', '=', 'confirmed')]"/>
                 <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                 <filter string="按供应单位" name="group_supplier" context="{'group_by': 'supplier_id'}"/>

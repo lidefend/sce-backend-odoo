@@ -168,6 +168,9 @@ class Record:
     def validate_tier(self):
         self.data['validation_status'] = self.next_status
 
+    def reject_tier(self):
+        self._rejected_tier(self.review_ids)
+
     def _get_sequences_to_approve(self, user):
         return [1]
 
@@ -237,6 +240,51 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         rec = Record(**kwargs)
         rec.env = Env(context={}, company=rec.company_id, policy=rec.policy, user=42)
         return rec
+
+    def test_approval_labels_follow_each_native_state_field_and_completed_stage(self):
+        guard = POLICY.with_name("approval_reviewer_guard.py")
+        methods = [node for node in ast.walk(ast.parse(guard.read_text()))
+                   if isinstance(node, ast.FunctionDef) and node.name in (
+                       "_sc_approval_progress_label", "_sc_approval_state_label")]
+        for method in methods:
+            method.decorator_list = []
+        namespace = {"_": lambda text: text}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(guard), "exec"), namespace)
+
+        class Document(dict):
+            ensure_one = lambda self: self
+            _sc_approval_progress_label = namespace["_sc_approval_progress_label"]
+            label = namespace["_sc_approval_state_label"]
+
+        for model, field, target, decision, executed in (
+            ("sc.general.contract", "state", "confirmed", "confirmed", "signed"),
+            ("construction.contract", "state", "confirmed", "confirmed", "running"),
+            ("sc.site.variation", "state", "confirmed", "confirmed", "cancelled"),
+            ("payment.request", "state", "confirmed", "approved", "done"),
+            ("sc.settlement.order", "state", "confirmed", "approve", "done"),
+            ("sc.material.acceptance", "state", "approved", "approved", "accepted"),
+            ("sc.subcontract.settlement", "state", "approved", "approved", "confirmed"),
+            ("sc.plan.report", "state", "accepted", "accepted", "cancel"),
+            ("project.project", "sc_approval_state", "approved", "approved", "draft"),
+        ):
+            with self.subTest(model=model):
+                doc = Document()
+                doc._name, doc._state_field, doc._state_to = model, field, [target]
+                doc[field] = "draft"
+                for status in ("waiting", "pending"):
+                    doc.validation_status = status
+                    self.assertEqual(doc.label(), "审批中")
+                doc.validation_status = "no"
+                self.assertFalse(doc.label())
+                doc[field] = decision
+                self.assertEqual(doc.label(), "已确认")
+                doc.validation_status = "validated"
+                self.assertEqual(doc.label(), "审批通过")
+                self.assertEqual(doc[field], decision)
+                doc[field] = executed
+                self.assertFalse(doc.label())
+                doc[field] = "legacy_confirmed"
+                self.assertFalse(doc.label())
 
     def test_shared_submission_route_has_no_model_specific_policy_branch(self):
         for model in ('payment.request', 'sc.expense.claim', 'sc.settlement.order', 'another.business.document'):
@@ -691,6 +739,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         token = object()
         ns = {'UserError': ValueError, '_': lambda text: text, '_DOCUMENT_STATE_TOKEN': token,
               'super': lambda: types.SimpleNamespace(write=lambda vals: writes.append(dict(vals)) or True)}
+        # This fixture isolates the economic-content check inside write.
+        ns['check_role_scope_after_write'] = lambda *args, **kwargs: lambda fn: fn
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
         class Rows(list):
             pass
@@ -843,6 +893,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         path = MODEL.with_name('receipt_income.py')
         method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'write')
         ns = {'UserError': ValueError, '_': lambda text: text, '_RECEIPT_FACT_AUTHORITY_TOKEN': object()}
+        # This fixture isolates the economic-content check inside write.
+        ns['check_role_scope_after_write'] = lambda *args, **kwargs: lambda fn: fn
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
         class Rows(list):
             pass
@@ -863,6 +915,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         token = object()
         ns = {'UserError': ValueError, '_': lambda text: text, '_RECEIPT_FACT_AUTHORITY_TOKEN': token,
               'super': lambda: types.SimpleNamespace(write=lambda vals: writes.append(dict(vals)) or True)}
+        # This fixture isolates the economic-content check inside write.
+        ns['check_role_scope_after_write'] = lambda *args, **kwargs: lambda fn: fn
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
         class Rows(list):
             pass
@@ -1451,26 +1505,29 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                             (MODEL.parents[1] / 'support/contract_center.py', 'construction.contract')):
             methods = [n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef)
                        and n.name in {'action_confirm', 'action_on_tier_approved', 'action_on_tier_rejected'}]
-            namespace = {'UserError': ValueError, '_': lambda text: text}
+            namespace = {'UserError': ValueError, '_': lambda text: text, '_DAILY_TRANSITION': object()}
             exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), namespace)
             for required, retry in ((False, False), (True, False), (True, True)):
                 with self.subTest(model=model, required=required, retry=retry):
                     rec = self.record(required=required, state='draft', reviews=['old'] if retry else [], status='rejected' if retry else 'no')
                     rec._name = model
+                    rec.check_access_rights = lambda mode: self.assertEqual(mode, 'write')
+                    rec.check_access_rule = lambda mode: self.assertEqual(mode, 'write')
                     rec.write = lambda values: rec.data.update(values)
                     rec._check_business_anchor = lambda: None
                     rec._assert_contract_anchor = rec._check_business_anchor
                     rec._post_contract_state_message = lambda message: rec.messages.append(message)
                     rec.action_on_tier_approved = lambda: namespace['action_on_tier_approved'](rec)
                     namespace['action_confirm'](rec)
-                    self.assertEqual(rec.state, 'draft' if required else 'confirmed')
+                    submitted = 'under_review' if model == 'sc.general.contract' else 'draft'
+                    self.assertEqual(rec.state, submitted if required else 'confirmed')
                     self.assertEqual(rec.requests, int(required))
                     self.assertEqual(rec.restarts, int(retry))
                     if required:
                         rec.required = False
                         rec.action_on_tier_approved()
                         self.assertEqual(rec.requests, 1)
-                        self.assertEqual(rec.state, 'draft')
+                        self.assertEqual(rec.state, submitted)
                         with self.assertRaises(ValueError):
                             namespace['action_confirm'](rec)
                         rec.data['validation_status'] = 'validated'
@@ -3877,10 +3934,16 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             self.assertEqual(rec.review_ids[0].comment, '')
             self.assertEqual(rec.state, 'submit')
 
-    def test_rejection_requires_reason_and_current_review_capability(self):
+    def test_rejection_allows_blank_reason_and_requires_current_review_capability(self):
+        for value in (None, '', '  '):
+            rec = self.rejecting_record()
+            rec.action_approval_reject(reason=value)
+            self.assertEqual(rec.state, 'rejected')
+            self.assertFalse(rec.review_ids[0].comment)
+            self.assertFalse(rec.reject_reason)
+            self.assertEqual(len(rec.audits), 1)
+            self.assertFalse(rec.audits[0][3].get('require_reason'))
         rec = self.rejecting_record()
-        with self.assertRaises(ValueError):
-            rec.action_approval_reject(reason=' ')
         rec.data['can_review'] = False
         with self.assertRaises(PermissionError):
             rec.action_approval_reject(reason='denied')

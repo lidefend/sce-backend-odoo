@@ -71,7 +71,7 @@ def _settlement_related_payment_requests(env, settlement):
                 "id": req.id,
                 "name": req.name,
                 "state": req.state,
-                "state_label": state_selection.get(req.state, req.state or ""),
+                "state_label": req._sc_approval_state_label() or state_selection.get(req.state, req.state or ""),
                 "amount": _pay_amount_currency(req.amount, req.currency_id),
                 "applied_to_settlement": applied,
                 "date_request": req.date_request.isoformat() if req.date_request else None,

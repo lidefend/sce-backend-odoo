@@ -70,15 +70,14 @@ class PaymentActionProjection:
             "label": "驳回",
             "intent": "execute_button",
             "method": "action_approval_reject",
-            "required_params": ["reason"],
             "delivery_priority": 30,
             "presentation": {
                 "tier": "secondary",
                 "semantic": "destructive",
                 "reason_input": {
                     "title": "驳回付款申请",
-                    "label": "拒绝原因",
-                    "help": "请说明拒绝原因，提交后会写入正式审批记录。",
+                    "label": "驳回意见（选填）",
+                    "help": "可直接驳回。填写的意见会保存在本步审批记录中。",
                     "submit_label": "确认驳回",
                     "cancel_label": "取消",
                 },
@@ -168,7 +167,7 @@ class PaymentActionProjection:
             if key == "approve":
                 hint = ("请由%s执行审批决策。" % label) if label else ""
             else:
-                hint = ("请由%s执行驳回并填写原因。" % label) if label else ""
+                hint = ("请由%s执行驳回，意见选填。" % label) if label else ""
             return {
                 "required_group_xmlid": str(xmlid or ""),
                 "required_role_label": str(label or ""),

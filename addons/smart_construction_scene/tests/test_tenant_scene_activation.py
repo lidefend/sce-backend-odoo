@@ -448,9 +448,9 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
         self.assertEqual(
             centers[0]["scene_keys"],
-            ["workspace.home", "work.my_queue", "reporting.project_portfolio"],
+            ["workspace.home", "work.my_queue", "reporting.project_portfolio", "my_approval.workspace"],
         )
-        self.assertEqual(centers[0]["scene_count"], 3)
+        self.assertEqual(centers[0]["scene_count"], len(centers[0]["scene_keys"]))
         self.assertTrue(centers[0]["recommended"])
         self.assertTrue(
             result["center_activation"]["apply_label"].strip(),
@@ -602,9 +602,10 @@ class TestActualPublicationConsumers(unittest.TestCase):
             pair for pair in business_menu_pairs
             if pair[0] in direct_kinds
         }
-        self.assertEqual(len(business_menu_pairs), 128)
+        self.assertEqual(len(business_menu_pairs), 129)
         self.assertIn(("smart_construction_core.menu_sc_purchase_order", "supply.procurement"), business_menu_pairs)
-        self.assertEqual(len(direct_business_menus), 8)
+        self.assertEqual(len(direct_business_menus), 9)
+        self.assertIn(("smart_construction_core.menu_sc_my_approval", "my_approval.workspace"), direct_business_menus)
         with patch.object(
             scenario_surface,
             "load_runtime_surface",
@@ -638,7 +639,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             ]
             self.assertEqual(
                 {row["scene_key"] for row in workbench_rows},
-                {"workspace.home", "work.my_queue", "reporting.project_portfolio"},
+                {"workspace.home", "work.my_queue", "reporting.project_portfolio", "my_approval.workspace"},
             )
             self.assertTrue(all(row["effective_enabled"] for row in workbench_rows))
             workbench_center = next(
@@ -647,7 +648,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 if row["key"] == "workspace.home.workbench"
             )
             self.assertTrue(workbench_center["enable_allowed"])
-            self.assertEqual(workbench_center["enabled_scene_count"], 3)
+            self.assertEqual(workbench_center["enabled_scene_count"], len(workbench_rows))
 
             center_handler = handlers.ScenarioCenterActivationSetHandler()
             center_handler.env = env
@@ -677,7 +678,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertTrue(restored["ok"], restored)
             self.assertEqual(
                 restored["data"]["scene_keys"],
-                ["reporting.project_portfolio", "work.my_queue", "workspace.home"],
+                ["my_approval.workspace", "reporting.project_portfolio", "work.my_queue", "workspace.home"],
             )
             effective, _choices, _scoped_index = (
                 business_enablement.company_delivery_selection(
@@ -693,7 +694,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     for scene, enabled in effective.items()
                     if enabled
                 },
-                {"reporting.project_portfolio", "work.my_queue", "workspace.home"},
+                {"my_approval.workspace", "reporting.project_portfolio", "work.my_queue", "workspace.home"},
             )
             menu_handler = handlers.ScenarioActivationSetHandler()
             menu_handler.env = env
@@ -792,7 +793,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(
             sum(len(row["placements"]) for row in detailed),
-            48,
+            49,
         )
 
         labor = next(

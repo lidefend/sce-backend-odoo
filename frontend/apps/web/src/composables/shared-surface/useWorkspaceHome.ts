@@ -1,13 +1,13 @@
-import { computed, onScopeDispose, ref, watch } from 'vue';
+import { computed, inject, type Ref, onScopeDispose, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { NavNode } from '@sc/schema';
-import { fetchMyWorkSummary, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { fetchMyWorkSummary, type ApprovalEntry, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { usePageContract } from '../../app/pageContract';
 import { activityPageBelongsToCompany } from '../../app/activityPageRetention';
 import { mergeWorkspaceNavigationLinks, resolveWorkspaceNavigationLink } from '../../app/workspaceHomeNavigation';
 import { buildPagePath } from '../../app/contracts/v2/pageEntry';
-import { resolveProductMyWorkDetail } from '../../app/presentation/productMyWorkPresentation';
+import { approvalStepRoute, resolveProductMyWorkDetail } from '../../app/presentation/productMyWorkPresentation';
 import {
   isProductCapabilityCatalogGap,
   projectLoginHomeBlocks,
@@ -48,9 +48,10 @@ function topNodes(nodes: NavNode[]): NavNode[] {
   return nodes.length === 1 && nodes[0]?.children?.length ? nodes[0].children : nodes;
 }
 
-function taskLink(item: ProductMyWorkItem): SurfaceTask | null {
+function taskLink(item: ProductMyWorkItem, approval?: ApprovalEntry): SurfaceTask | null {
   const detail = resolveProductMyWorkDetail(item);
-  const route = detail?.route || '/my-work';
+  const origin = item.target?.work_item_origin;
+  const route = approvalStepRoute(approval, origin) || detail?.route || '/my-work';
   const label = text(item.record?.label);
   if (!label) return null;
   return {
@@ -68,6 +69,7 @@ function taskLink(item: ProductMyWorkItem): SurfaceTask | null {
 
 export function useWorkspaceHome() {
   const router = useRouter();
+  const approval = inject<Ref<ApprovalEntry | undefined>>('approvalEntry');
   const session = useSessionStore();
   const pageContract = usePageContract('home');
   const loading = ref(false);
@@ -87,7 +89,7 @@ export function useWorkspaceHome() {
   const subtitle = computed(() => text(pageProfile.value.subtitle) || pageContract.text('subtitle', '查看当前账号可处理的事项和可用入口。'));
   const taskSection = computed(() => workWorkspace.value?.sections.find((section) => section.key === 'todo') || null);
   const tasks = computed<SurfaceTask[]>(() => (taskSection.value?.items || [])
-    .map(taskLink)
+    .map(item => taskLink(item, approval?.value))
     .filter((item): item is SurfaceTask => Boolean(item))
     .slice(0, 3));
   const summaries = computed<SurfaceCount[]>(() => (workWorkspace.value?.sections || [])

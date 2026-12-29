@@ -64,6 +64,10 @@
       @run-primary="runPrimaryFormAction" @run-action="runAction" @canonical-action="runCanonicalFormAction($event.actionRef)" @canonical-save="saveRecord()" @discard="discardChanges" @copy="copyContractJson" @export="exportContractJson" @reload="reload"
     >
       <template #notice>
+        <ScButton v-if="approvalEntry && approvalLink" variant="ghost"
+          @click="router.push(approvalLink)">
+          {{ approvalEntry.title }}
+        </ScButton>
         <ScInlineState v-if="renderProfile === 'readonly' && !isConfigurationPreview && recordActionDenialMessages.length" data-record-action-denials>
           <span v-for="message in recordActionDenialMessages" :key="message">{{ message }}</span>
         </ScInlineState>
@@ -334,7 +338,9 @@ import DocumentLayoutDialog from './contractForm/DocumentLayoutDialog.vue';
 import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
+import type { ApprovalEntry } from '../api/myWork';
+import { approvalStepRoute } from '../app/presentation/productMyWorkPresentation';
+import { computed, defineAsyncComponent, inject, type Ref as ApprovalRef, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
@@ -817,6 +823,9 @@ onScopeDispose(() => {
 onMounted(() => markCreateTiming('form_mounted'));
 
 const route = useRoute();
+const approvalEntry = inject<ApprovalRef<ApprovalEntry | undefined>>('approvalEntry');
+const refreshApprovalCount = inject<() => Promise<void>>('refreshApprovalCount');
+const approvalLink = computed(() => approvalStepRoute(approvalEntry?.value, workItemActionOrigin(route.query)));
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();
@@ -1496,6 +1505,11 @@ watch(() => route.fullPath, () => { layoutRequest.value = null; });
 const {
   runAction,
 } = useFormActionRuntime({
+  executeRecordButton: async (input) => {
+    const result = await executeButton(input);
+    if (input.meta?.work_item_origin) void refreshApprovalCount?.();
+    return result;
+  },
   openDocumentLayout: call => { layoutRequest.value = call; },
   printCurrentForm: () => {
     if (status.value === 'ok' && !isConfigurationPreview.value && !showCurrentFormFieldConfigScope.value) window.print();

@@ -277,6 +277,11 @@
               </ScButton>
             </section>
           </div>
+          <ScButton
+            v-if="approvalEntry" variant="ghost" size="small" :title="approvalEntry.title"
+            :aria-label="approvalEntry.title" @click="router.push(approvalEntry.route)">
+            {{ approvalEntry.title }} <strong v-if="approvalEntry.count !== undefined">{{ approvalEntry.count }}</strong>
+          </ScButton>
           <GlobalMessagePanel />
           <ScButton
             v-if="showMobileWorkShortcut"
@@ -432,6 +437,7 @@ import { parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
 import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
+import { fetchApprovals, type ApprovalEntry } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeRequiresScopeExit } from '../app/routeContextNavigation';
 import {
@@ -509,6 +515,35 @@ function resolveSceneKeyFromNode(node: NavNode): string | undefined {
 const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
+const approvalEntry = ref<ApprovalEntry>();
+const publishedApproval = computed(() => {
+  const target = router.resolve({ name: 'scene-my-approval' });
+  const entries = session.scenarioSurface?.centers.flatMap(center =>
+    [...center.entries, ...center.scenarios.flatMap(scenario => scenario.entries)]) || [];
+  const entry = entries.find(row => row.scene_key === target.meta.sceneKey || row.route === target.path);
+  return entry && { title: entry.label, route: target.path };
+});
+let approvalRequest = 0;
+async function refreshApprovalCount() {
+  const request = ++approvalRequest;
+  const epoch = currentContextEpoch();
+  const entry = session.isReady && session.token ? publishedApproval.value : undefined;
+  approvalEntry.value = entry;
+  if (!entry) return;
+  try {
+    const result = await fetchApprovals({ count_only: true });
+    if (request !== approvalRequest || !isCurrentContextEpoch(epoch)) return;
+    approvalEntry.value = { title: result.presentation.title, route: entry.route, count: result.total };
+  } catch {
+    // The published menu remains usable when the count cannot be refreshed.
+  }
+}
+watch([() => publishedApproval.value?.route, () => publishedApproval.value?.title,
+  () => session.isReady, () => session.token, () => session.roleSurface?.role_code,
+  () => session.recordContext?.company_id, () => session.recordContext?.selected?.id],
+  refreshApprovalCount, { immediate: true });
+provide('refreshApprovalCount', refreshApprovalCount);
+provide('approvalEntry', approvalEntry);
 const query = ref('');
 const sidebarCompact = ref(false);
 const mobileViewport = ref(false);

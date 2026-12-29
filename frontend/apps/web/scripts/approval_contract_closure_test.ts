@@ -1,4 +1,6 @@
+import { approvalSelectionKey, approvalStepRoute, matchesReviewDecision, readApprovalFocus, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
+import { readActionPromptDeclaration } from '../src/app/contract/actionPrompt';
 
 import {
   buildContractFormActions,
@@ -46,17 +48,15 @@ const rejectRow = {
     kind: 'business', purpose: 'reject', executor: 'contract.action',
     origin: 'workflow.contract.service',
   },
-  // This is the consumer contract for a decision that requires user input.
-  // The required param must survive even without a duplicated presentation flag.
-  required_params: ['reason'],
+  required_params: [],
   presentation: {
     tier: 'secondary',
     semantic: 'destructive',
-    requires_reason: true,
+    requires_reason: false,
     reason_input: {
       title: '驳回付款申请',
-      label: '拒绝原因',
-      help: '请说明拒绝原因，提交后会写入正式审批记录。',
+      label: '驳回意见（选填）',
+      help: '可直接驳回。填写的意见会保存在本步审批记录中。',
       submit_label: '确认驳回',
       cancel_label: '取消',
     },
@@ -135,12 +135,12 @@ assert.equal(approve?.enabled, true);
 assert.equal(approve?.actionSemantics?.purpose, 'approve');
 assert.equal(reject?.enabled, true);
 assert.equal(reject?.actionSemantics?.purpose, 'reject');
-assert.equal(reject?.requiresReason, true);
-assert.deepEqual(reject?.requiredParams, ['reason']);
+assert.equal(reject?.requiresReason, false);
+assert.deepEqual(reject?.requiredParams, []);
 assert.deepEqual(reject?.reasonPresentation, {
   title: '驳回付款申请',
-  label: '拒绝原因',
-  help: '请说明拒绝原因，提交后会写入正式审批记录。',
+  label: '驳回意见（选填）',
+  help: '可直接驳回。填写的意见会保存在本步审批记录中。',
   submitLabel: '确认驳回',
   cancelLabel: '取消',
 });
@@ -197,7 +197,7 @@ assert.deepEqual(
 
 let missingReason = '';
 assert.equal(
-  await collectActionParams(reject!, (reason) => { missingReason = reason; }, async () => '   '),
+  await collectActionParams({ ...reject!, requiresReason: true }, (reason) => { missingReason = reason; }, async () => '   '),
   null,
   'an empty required decision reason must prevent execution',
 );
@@ -222,7 +222,7 @@ const cancelledRejectRuntime = useFormActionRuntime({
   recordId: () => 41,
 } as never);
 await cancelledRejectRuntime.runAction(reject!);
-assert.equal(missingReasonRequests, 0, 'an empty or cancelled reason must stop before execute_button');
+assert.equal(missingReasonRequests, 0, 'cancelling the dialog must stop before execute_button');
 
 let capturedRejectRequest: Record<string, unknown> | null = null;
 let filledReasonRequests = 0;
@@ -294,4 +294,67 @@ assert.deepEqual(
   'a completed or no-longer-authorized task must remove both decision controls',
 );
 
-console.log('[approval_contract_closure_test] PASS cases=12');
+const review = { decisions: [{ method: 'current_decision', purpose: 'approve' as const, source_key: 'work_step' }] };
+const delivered = { button: { name: 'current_decision', type: 'object' }, sourceActionKey: 'work_step' };
+assert.equal(matchesReviewDecision(review, delivered)?.purpose, 'approve');
+assert.equal(matchesReviewDecision({}, delivered), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, sourceActionKey: 'ordinary' }), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'object', name: 'validate_tier' } }), undefined);
+assert.equal(matchesReviewDecision(review, { ...delivered, button: { type: 'action', name: 'current_decision' } }), undefined);
+const optional = readActionPromptDeclaration({ presentation: {
+  requires_reason: false, reason_input: { label: '审批意见' },
+} });
+assert.equal(optional.optionalReason, true);
+assert.equal(optional.requiresReason, false);
+assert.equal(readActionPromptDeclaration(rejectRow).optionalReason, true);
+assert.deepEqual(await collectActionParams(reject!, () => assert.fail(), async prompt => {
+  assert.equal(prompt.optional, true);
+  return '   ';
+}), {});
+assert.equal(await collectActionParams(reject!, () => assert.fail(), async () => null), null);
+assert.equal(readActionPromptDeclaration({ presentation: { requires_reason: false } }).optionalReason, false);
+assert.equal(readActionPromptDeclaration({ presentation: { reason_input: { label: '说明' } } }).optionalReason, false);
+const queue = [21, 22, 23].map(id => ({ key: String(id), target: { work_item_origin: { source: 'tier.review', id } } }));
+const published = { title: '我的审批', route: '/s/my_approval.workspace' };
+const origin = queue[1].target.work_item_origin;
+const href = approvalStepRoute(published, origin);
+assert.equal(href, published.route + '?work_item_id=22');
+const focus = readApprovalFocus(new URL(href, 'https://fixture.invalid').searchParams.get('work_item_id'));
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: focus }), queue[1]);
+assert.equal(approvalStepRoute(undefined, origin), '');
+assert.equal(approvalStepRoute(published, undefined), '');
+assert.equal(approvalStepRoute(published, { ...origin, source: 'mail.activity' }), '');
+assert.equal(approvalStepRoute(published, { ...origin, id: 0 }), '');
+assert.equal(readApprovalFocus(undefined), undefined);
+assert.equal(readApprovalFocus('22', 'tier.review'), 22);
+assert.throws(() => readApprovalFocus('22', 'mail.activity'), /链接无效/);
+assert.throws(() => readApprovalFocus(undefined, 'tier.review'), /链接无效/);
+for (const raw of [null, '', '0', '-1', '22.0', '0x16', '2e1', '9007199254740992', ['22', '23']]) {
+  assert.throws(() => readApprovalFocus(raw), /链接无效/);
+}
+assert.equal(resolveApprovalSelection([{ key: '22', target: { work_item_origin: { source: 'mail.activity', id: 22 } } }],
+  '', -1, { focus_step: 22 }), undefined);
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }), undefined);
+assert.equal(resolveApprovalSelection(queue, approvalSelectionKey(queue[1]), 1, { result_step: 22 }), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '', -1, {}), queue[0]);
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 23 }), queue[2]);
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 20 }), undefined);
+assert.equal(resolveApprovalSelection(queue, '20', 1, {}), undefined);
+assert.equal(resolveApprovalSelection(queue, approvalSelectionKey(queue[1]), 0, {}), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }, 20), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }, 20), queue[2]);
+assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }, 20), undefined);
+const sameRound = [101, 103].map(id => ({
+  key: 'sc.general.contract:4:101', target: { work_item_origin: { source: 'tier.review', id } },
+}));
+const oldSelection = approvalSelectionKey(sameRound[0]);
+const rotated = [queue[0], sameRound[1]];
+assert.notEqual(approvalSelectionKey(sameRound[1]), oldSelection);
+assert.equal(resolveApprovalSelection(sameRound, oldSelection, 0, {}), sameRound[0]);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, {}), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }, 103), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }, 101), sameRound[1]);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { focus_step: 101 }), undefined);
+assert.equal(approvalSelectionKey({ key: sameRound[0].key, target: {} }), sameRound[0].key);
+console.log('[approval_contract_closure_test] PASS cases=54');

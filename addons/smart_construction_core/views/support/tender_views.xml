@@ -315,8 +315,9 @@
                 <field name="receipt_bank_name"/>
                 <field name="receipt_bank_account"/>
                 <filter string="草稿" name="draft" domain="[('state', '=', 'draft')]"/>
-                <filter string="审批中" name="submitted" domain="[('state', '=', 'submitted')]"/>
-                <filter string="已通过" name="approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="审批中" name="submitted" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                <filter name="approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                 <filter string="已驳回" name="rejected" domain="[('state', '=', 'rejected')]"/>
                 <group expand="0" string="分组">
                     <filter string="按投标" name="group_bid" context="{'group_by': 'bid_id'}"/>

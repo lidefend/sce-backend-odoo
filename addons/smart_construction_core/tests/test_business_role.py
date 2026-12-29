@@ -2129,10 +2129,10 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(assignment.state, 'draft')
         self.assertEqual(
             assignment.role_configuration_state,
-            '未生效；授权待审批',
+            '未生效；授权审批中',
         )
         self.assertEqual(user.sc_business_role_authorization_state, 'pending')
-        self.assertIn('未生效；授权待审批', user.sc_business_role_authorization_summary)
+        self.assertIn('未生效；授权审批中', user.sc_business_role_authorization_summary)
 
         batch.with_user(batch.review_ids.reviewer_ids[:1]).validate_tier()
         assignment.invalidate_recordset(['role_configuration_state'])
@@ -2155,7 +2155,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(assignment.state, 'active')
         self.assertEqual(
             assignment.role_configuration_state,
-            '已生效；撤销待审批',
+            '已生效；撤销审批中',
         )
         self.assertEqual(user.sc_business_role_authorization_state, 'pending')
         revocation.with_user(
@@ -2199,7 +2199,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(assignment.state, 'revoked')
         self.assertEqual(
             assignment.role_configuration_state,
-            '已撤销；重新授权待审批',
+            '已撤销；重新授权审批中',
         )
         self.assertEqual(user.sc_business_role_authorization_state, 'pending')
         regrant.with_user(regrant.review_ids.reviewer_ids[:1]).reject_tier()

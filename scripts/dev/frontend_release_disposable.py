@@ -208,10 +208,6 @@ def purchase_draft(env, *, snapshot=False):
         raise ValueError('purchase requires disposable acceptance')
     for target in ('backend.acceptance.up', 'acceptance.frontend.fixture',
                    'frontend.acceptance.up', 'frontend.acceptance.health'):
-        if target == 'frontend.acceptance.up':
-            if Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
-                command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
-            command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
         fixture = target == 'acceptance.frontend.fixture'
         output = command(['make', '--no-print-directory', target],
                          dict(env, SC_DISPOSABLE_PURCHASE='1',
@@ -408,17 +404,36 @@ def disposable_lease(common, purpose, head, project=None):
             ticket.close()
 
 
-def main(probe=False, purchase=False, cleanup_only=False):
+def approval_workspace(env):
+    """Run only the joint approval journey, on the registered throwaway release profile."""
+    if (env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
+            or env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
+            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-purchase'
+            or env.get('DB_NAME') != 'sc_frontend_acceptance'):
+        raise ValueError('approval journey requires disposable release resources')
+    command(['make', '--no-print-directory', 'backend.acceptance.up'], env)
+    command(['make', '--no-print-directory', 'frontend.acceptance.up'], env)
+    command(['make', '--no-print-directory', 'frontend.acceptance.health'], env)
+    return command(['node', 'scripts/verify/approval_workspace_browser.mjs'], env, check=False).returncode
+
+
+def main(probe=False, purchase=False, cleanup_only=False, approval=False):
+    if approval and (probe or purchase or cleanup_only):
+        raise ValueError('approval journey requires an independent disposable run')
     if cleanup_only and not purchase:
         raise ValueError('only purchase supports cleanup verification')
     if probe and purchase:
         raise ValueError('purchase is independent of release probes')
-    purpose = 'purchase' if purchase else 'release'
+    purpose = 'approval' if approval else 'purchase' if purchase else 'release'
     receipt_path = STATE / ('purchase.json' if purchase else 'receipt.json')
+    if approval:
+        receipt_path = STATE / 'approval.json'
     env = isolated_environment(probe)
     if command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip():
         raise ValueError('freeze a clean candidate before the disposable full release')
     head = command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip()
+    # FE-STD-02 and approvals share the existing disposable carrier and lease.
+    purchase = purchase or approval
     profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
@@ -523,19 +538,27 @@ def main(probe=False, purchase=False, cleanup_only=False):
                 project = profile['COMPOSE_PROJECT_NAME']
                 if project != 'sc-fe-local-purchase':
                     raise ValueError('purchase carrier identity mismatch')
+                bridge = test_network(project, env)
+                if owner.get('bridge') and bridge != owner['bridge']:
+                    raise ValueError('purchase bridge missing or changed')
+                if not owner.get('bridge') and bridge:
+                    raise ValueError('purchase bridge already exists')
+                # The backend verifies the fingerprint of this candidate's dist-release.
+                if installed and Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
+                    command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
+                command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
                 if not owner.get('bridge'):
-                    if test_network(project, env):
-                        raise ValueError('purchase bridge already exists')
                     owner['bridge'] = test_network(project, env, create=True)
                     owner_path.write_text(json.dumps(owner, indent=2) + '\n')
-                elif test_network(project, env) != owner['bridge']:
-                    raise ValueError('purchase bridge missing or changed')
             if not owner.get('provisioned'):
                 command(['make', '--no-print-directory', 'acceptance.runtime.carrier.provision'], env)
                 owner['provisioned'] = True
                 owner_path.write_text(json.dumps(owner, indent=2) + '\n')
             command(['make', '--no-print-directory', 'acceptance.runtime.preflight'], env)
-            if purchase:
+            if approval:
+                result = approval_workspace(dict(
+                    env, SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT='1' if owner.get('installed_head') else '0'))
+            elif purchase:
                 result = purchase_draft(env, snapshot=bool(owner.get('installed_head')))
             else:
                 target = 'verify.frontend.delivery_hardening.release.browser' if probe else 'verify.frontend.release.local'
@@ -575,7 +598,9 @@ def main(probe=False, purchase=False, cleanup_only=False):
             receipt = dict(head=head, project=profile['COMPOSE_PROJECT_NAME'],
                            database=profile['DB_NAME'], release_status=result, probe_only=probe,
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
-            if purchase:
+            if approval:
+                receipt['approval_status'] = receipt.pop('release_status')
+            elif purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
                 receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint', 'controls': 'FE-STD-02-controls', 'ledger': 'FE-03B'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
@@ -600,9 +625,9 @@ if __name__ == '__main__':
             raise SystemExit(0)
         if len(sys.argv) > 2 and sys.argv[1] == '--stage':
             raise SystemExit(offline_stage(sys.argv[2], sys.argv[3:]))
-        if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
+        if sys.argv[1:] not in ([], ["--approval"], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
             raise ValueError("unknown disposable mode")
-        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
+        raise SystemExit(main(approval=sys.argv[1:] == ["--approval"], probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
                               cleanup_only=sys.argv[1:] == ["--purchase-cleanup"]))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         # Never print subprocess argv/environment: it can contain credentials.

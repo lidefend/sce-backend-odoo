@@ -411,8 +411,10 @@
                     <filter string="收款" name="type_receive" domain="[('type', '=', 'receive')]"/>
                     <separator/>
                     <filter string="草稿" name="state_draft" domain="[('state', '=', 'draft')]"/>
-                    <filter string="已提交" name="state_submit" domain="[('state', '=', 'submit')]"/>
-                    <filter string="已批准" name="state_approved" domain="[('state', '=', 'approved')]"/>
+                    <filter string="已提交" name="state_submit" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="state_approved" string="审批通过" domain="[('state', '=', 'approved'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approved'), ('validation_status', '=', 'no')]"/>
                     <filter string="已完成" name="state_done" domain="[('state', '=', 'done')]"/>
                     <separator/>
                     <filter string="正常类型收款" name="receipt_type_normal" domain="[('type', '=', 'receive'), ('receipt_type', '=', '正常类型收款')]"/>

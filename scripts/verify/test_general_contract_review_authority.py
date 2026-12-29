@@ -1,6 +1,7 @@
 """Focused review authority boundaries; runtime ORM/API checks remain separate."""
 import ast
 import csv
+import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 import unittest
@@ -15,6 +16,7 @@ class ReviewAuthorityTests(unittest.TestCase):
     def setUp(self):
         tree = ast.parse((CORE / "services/review_work_item_service.py").read_text())
         fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "authorize_review_origin")
+        grant = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_review_grant")
         constants = [
             n for n in tree.body
             if isinstance(n, ast.Assign)
@@ -27,12 +29,14 @@ class ReviewAuthorityTests(unittest.TestCase):
         self.scope = Mock(return_value=(True, {}))
         ns = {"record_in_business_scope": self.scope}
         exec(
-            compile(ast.Module(body=[*constants, fn], type_ignores=[]), "review_authority", "exec"),
+            compile(ast.Module(body=[*constants, grant, fn], type_ignores=[]), "review_authority", "exec"),
             ns,
         )
         self.authorize = ns[fn.name]
         self.review = NS(id=690, model="sc.general.contract", res_id=6, status="pending", reviewer_ids=NS(ids=[13]))
-        self.record = NS(_fields={"company_id": True, "review_ids": True}, company_id=1,
+        self.review.sequence = 1
+        self.review._sc_current_eligible_reviewers = Mock(return_value=NS(ids=[13]))
+        self.record = NS(validation_status="pending", _get_sequences_to_approve=Mock(return_value=[1]), _fields={"company_id": True, "review_ids": True}, company_id=1,
                          review_ids=NS(ids=[690]), can_review=True,
                          _sc_tier_review_record_access_mode="read",
                          check_access_rights=Mock(), check_access_rule=Mock())
@@ -41,6 +45,7 @@ class ReviewAuthorityTests(unittest.TestCase):
         record_model = Mock()
         record_model.browse.return_value.exists.return_value = self.record
         class Env(dict):
+            user = NS(id=13)
             uid = 13
             company = 1
             context = {}
@@ -77,6 +82,87 @@ class ReviewAuthorityTests(unittest.TestCase):
     def test_out_of_sequence_refused(self):
         self.record.can_review = False
         self.assertFalse(self.call())
+
+    def test_future_step_not_authorized_by_another_step(self):
+        self.review.sequence = 2
+        self.assertFalse(self.call())
+
+    def test_revoked_after_assignment(self):
+        self.review._sc_current_eligible_reviewers.return_value.ids = []
+        self.assertFalse(self.call())
+
+    def test_rejected_chain_has_no_actionable_siblings(self):
+        self.record.validation_status = "rejected"
+        self.assertFalse(self.call())
+
+    def test_old_pending_record_survives_candidate_batches_and_filters(self):
+        tree = ast.parse((CORE / "services/review_work_item_service.py").read_text())
+        functions = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in {"_page", "_pending"}]
+        env = self.env
+        candidates = [NS(id=i, model=self.review.model, res_id=i if i > 2 else 1)
+                      for i in range(260, 0, -1)]
+
+        class Batch(list):
+            def grouped(self, field):
+                return {self[0].model: self}
+
+        def search(domain, order, limit):
+            ceiling = next((v for k, op, v in domain if k == "id" and op == "<"), 261)
+            return Batch([r for r in candidates if r.id < ceiling][:limit])
+
+        env["tier.review"].sudo.return_value.search.side_effect = search
+        source = env[self.review.model]
+        source._fields = {"review_ids": True}
+        source.search.side_effect = lambda domain: [NS(id=rid) for rid in domain[-1][2] if rid != 87]
+        scope = Mock(side_effect=lambda source, domain, params, context: (domain, {}))
+        ns = {"apply_business_scope_domain": scope,
+              "_review_grant": lambda env, model, record, review: review.id <= 90}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), "pending", "exec"), ns)
+        pending = list(ns["_pending"](NS(params={}, context={}), env))
+        self.assertEqual(len(pending), 88)
+        self.assertNotIn(87, [record.id for record, _ in pending])
+        self.assertEqual(source.search.call_count, 3)
+        self.assertEqual(scope.call_count, 6)
+        rows = [dict(key=str(r.id), target={"work_item_origin": origin},
+                     submitted_day="2026-12-01" if r.id == 1 else "2026-12-02", submitted=f"2026-12-{1 if r.id == 1 else 2:02d}",
+                     search_text="Old" if r.id == 1 else "Next", business_type="合同", project="甲")
+                for r, origin in pending]
+        page = ns["_page"]
+        number, size, last, count = page(rows, {"page": 10, "page_size": 25})
+        self.assertEqual((number, size, len(last), count, last[-1]["key"]), (4, 25, 13, 88, "1"))
+        self.assertEqual(page(rows, {"search": "old", "until": "2026-12-01"})[3], 1)
+        self.assertEqual(page(rows, {"project": "乙"})[3], 0)
+        self.assertEqual(page(rows, {"focus_step": 2})[0], 4)
+
+    def test_archived_rounds_belong_to_requester_and_actual_decider_only(self):
+        tree = ast.parse((CORE / "services/review_work_item_service.py").read_text())
+        history = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_history")
+        ns = {"json": json}
+        exec(compile(ast.Module(body=[history], type_ignores=[]), "history", "exec"), ns)
+        env = self.env
+        env.company = NS(id=1)
+        env["tier.review"].search.return_value = []
+        log = env["sc.audit.log"] = Mock()
+        log._review_archive_code = "TIER_REVIEW_ARCHIVED"
+        log.sudo.return_value.search.return_value = [
+            NS(model=self.review.model, res_id=6, before_json=json.dumps([
+                dict(id=i, requested_by=11, done_by=actor, status=status, comment=opinion)]))
+            for i, actor, status, opinion in [(100, 13, "rejected", "重报"), (200, 14, "approved", "同意"),
+                                             (300, False, "waiting", "")]]
+        def rounds(section):
+            return [steps[0]["comment"] for _, _, steps in ns["_history"](None, env, section)]
+        self.assertEqual(rounds("completed"), ["重报"])
+        self.assertEqual(rounds("initiated"), [])
+        env.uid = 11
+        self.assertEqual(rounds("initiated"), ["重报", "同意", ""])
+        self.assertEqual(rounds("completed"), [])
+        domain = log.sudo.return_value.search.call_args.args[0]
+        self.assertEqual(domain[:2], [("event_code", "=", log._review_archive_code), ("company_id", "=", 1)])
+        self.assertIn(("before_json", "like", '"done_by": 11'), domain)
+        # Reject partial id matches even when the SQL prefilter returns a superset.
+        env.uid = 1
+        self.assertEqual(rounds("completed"), [])
+        self.assertEqual(rounds("initiated"), [])
 
     def test_other_record_refused(self):
         self.review.res_id = 7

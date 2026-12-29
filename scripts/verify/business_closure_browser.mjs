@@ -579,22 +579,49 @@ async function decide(item, approve) {
   await open(nav, 'menu_sc_my_work');
   await page.locator('[data-semantic-component="MyWorkView"][data-my-work-renderer="product-workspace"]').waitFor({timeout:12000});
   mark('review ' + item.name);
-  const card = page.locator('.work-card').filter({ hasText: item.name });
-  await card.getByRole('button', { name: '打开详情' }).click();
-  await form().waitFor();
-  assert.ok((await formText()).includes(item.name));
+  assert.ok(entry(nav, 'menu_sc_my_approval'));
+  assert.ok(Number.isSafeInteger(item.step) && item.step > 0);
+  const card = page.locator(`.work-card[data-review-step="${item.step}"][data-record-id="${item.id}"]`);
+  await card.waitFor();
+  assert.ok((await card.textContent()).includes(item.name));
+  const direct = card.getByRole('button', { name: '我的审批' });
+  await (await direct.count() ? direct : card.getByRole('button', { name: '打开详情' })).click();
+  const root = '[data-semantic-component="ApprovalView"]';
+  const target = `article[data-review-step="${item.step}"][data-model="sc.business.role.change"][data-record-id="${item.id}"]`;
+  const body = page.locator(root + ' ' + target);
+  await body.locator('.review-actions').waitFor();
+  assert.ok((await body.innerText()).includes(item.name));
   const detail = page.url();
+  assert.equal(Number(new URL(detail).searchParams.get('work_item_id')), item.step);
   const reviewer = page;
-  await login(admin);
-  await page.goto(detail);
-  await form().waitFor();
-  assert.equal(await button(/^(审批通过|批准授权调整|审批驳回|驳回授权调整)$/).count(), 0);
-  await login('fixture_role_po_reader');
-  const [denied] = await Promise.all([page.waitForResponse(res => api(res) &&
-    payload(res).intent === 'ui.contract.v2' && Number(payload(res).params?.record_id) === item.id), page.goto(detail)]);
-  assert.equal(denied.status(),403);
+  for (const loginName of [admin, 'fixture_role_po_reader']) {
+    const other = await login(loginName);
+    if (entry(other, 'menu_sc_my_approval')) {
+      await page.goto(detail);
+      await page.getByText(/该步骤已处理或当前不可办理/).first().waitFor();
+      assert.equal(await page.locator(root + ' article').count(), 0);
+    }
+    assert.equal(await page.locator('[data-decision]').count(), 0);
+  }
   page = reviewer;
-  await execute(approve ? /^(批准授权调整|审批通过|批准|通过)$/ : /^(驳回授权调整|审批驳回|驳回)$/);
+  const decision = approve ? 'approve' : 'reject';
+  await body.locator(`[data-decision="${decision}"]`).click();
+  const dialog = page.getByRole('dialog').filter({has: page.locator('.dialog-actions')});
+  const [write, readback] = await Promise.all([
+    page.waitForResponse(res => api(res) && payload(res).intent === 'execute_button'),
+    page.waitForResponse(res => api(res) && payload(res).intent === 'my.work.summary'
+      && payload(res).params?.result_step === item.step),
+    dialog.getByRole('button', {name: /^确认/}).click(),
+  ]);
+  assert.equal(payload(write).meta?.work_item_origin?.id, item.step);
+  assert.equal(payload(write).params.model, 'sc.business.role.change');
+  assert.equal(Number(payload(write).params.res_id), item.id);
+  const outcome = (await readback.json()).data?.product_workspace?.outcome;
+  assert.equal(outcome?.step_id, item.step);
+  assert.equal(outcome.decision, approve ? '已同意' : '已驳回');
+  await page.goto(detail);
+  await page.getByText(/该步骤已处理或当前不可办理/).first().waitFor();
+  assert.equal(await page.locator(root + ' article').count(), 0);
   const after = await login(item.login);
   assert.equal(Boolean(entry(after,po)),approve);
   if (approve) await purchase(item.login);

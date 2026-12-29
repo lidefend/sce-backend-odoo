@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import _, api, fields, models
+from odoo import _, api, fields, models, Command
 from odoo.exceptions import AccessError, UserError
 
 
@@ -26,7 +26,7 @@ def _is_project_manager_definition(definition):
     group = definition.reviewer_group_id
     if not group:
         return False
-    return group.get_external_id().get(group.id) == PROJECT_MANAGER_GROUP_XMLID
+    return group == definition.env.ref(PROJECT_MANAGER_GROUP_XMLID, raise_if_not_found=False)
 
 
 def _current_project(record):
@@ -72,6 +72,64 @@ class ScApprovalDraftFormMixin(models.AbstractModel):
 
 class TierValidationReviewerGuard(models.AbstractModel):
     _inherit = "tier.validation"
+
+    @api.model
+    def _sc_approval_progress_label(self, status):
+        if status in ("pending", "waiting"):
+            return _("审批中")
+        if status == "validated":
+            return _("审批通过")
+        return ""
+
+    def _sc_approval_state_label(self):
+        """Label the current decision stage without changing the business key.
+
+        OCA computes validation_status from this document's steps, independently
+        of today's policy. An execution after the decision keeps its own label.
+        """
+        self.ensure_one()
+        status = self.validation_status
+        if status in ("waiting", "pending"):
+            return self._sc_approval_progress_label(status)
+        state = self[self._state_field]
+        # Some finance models use approved instead of OCA's default confirmed.
+        # A subsequent manual confirmation (e.g. settlement) is a separate act.
+        decision = (
+            state == "approved"
+            or (state in ("confirmed", "accepted") and state in self._state_to)
+            or (state == "approve" and self._name == "sc.settlement.order")
+        )
+        if decision and status == "validated":
+            return self._sc_approval_progress_label(status)
+        if decision and status == "no":
+            return _("已确认")
+        return ""
+
+    def _sc_selection_display_values(self, field_names):
+        """Batch display projection for authorized native selection fields."""
+        field = self._state_field
+        names = {field, "validation_status"}.intersection(field_names)
+        if not self or not names:
+            return {}
+        readable = self.fields_get([field, "validation_status"], attributes=["type"])
+        if "validation_status" not in readable:
+            return {}
+        result = {}
+        for record in self:
+            labels = {}
+            if field in names and field in readable:
+                label = record._sc_approval_state_label()
+                if label:
+                    labels[field] = {"value": record[field], "label": label}
+            if "validation_status" in names:
+                status = record.validation_status
+                if status in ("waiting", "pending", "validated"):
+                    labels["validation_status"] = {
+                        "value": status, "label": self._sc_approval_progress_label(status),
+                    }
+            if labels:
+                result[record.id] = labels
+        return result
 
     def _tier_validation_check_state_on_write(self, vals):
         if self._state_field in vals:
@@ -233,19 +291,75 @@ class TierValidationReviewerGuard(models.AbstractModel):
         self._notify_review_requested(created_reviews)
         return created_reviews
 
-    def validate_tier(self):
+    def _sc_decide_with_comment(self, decision, reason):
+        """Let the native wizard write the opinion and run the normal tier callbacks."""
+        self.ensure_one()
+        origin = self.env.context.get("_validated_work_item_origin")
+        if reason is None and origin:
+            reason = ""
+        if not isinstance(reason, str) or (
+            decision == "validate" and not reason.strip() and (not origin or self.has_comment)
+        ):
+            raise UserError(_("请填写审批意见。"))
+        sequences = self._get_sequences_to_approve(self.env.user)
+        current = self.review_ids.filtered(
+            lambda step: step.sequence in sequences and step.status in ("pending", "waiting")
+            and self.env.user in step._sc_current_eligible_reviewers()
+        )
+        if origin:
+            # Match by real review id, never by sequence or round. An empty
+            # recordset would make OCA fall back to every review on the record.
+            current = current.filtered(lambda step: origin == ("tier.review", step.id))
+        if not current or not self.can_review or self.validation_status not in ("pending", "waiting"):
+            raise AccessError(_("当前用户不是本审批步骤的审批人。"))
+        if not reason.strip():
+            if decision == "validate":
+                self._validate_tier(current)
+            else:
+                self._rejected_tier(current)
+            self._update_counter({"review_deleted": True})
+            return None
+        return self.env["comment.wizard"].create({
+            "validate_reject": decision, "res_model": self._name, "res_id": self.id,
+            "review_ids": [Command.set(current.ids)], "comment": reason.strip(),
+        }).add_comment()
+
+    def validate_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
+        if reason is not None or self.env.context.get("_validated_work_item_origin"):
+            return self._sc_decide_with_comment("validate", reason)
         return super().validate_tier()
 
-    def reject_tier(self):
+    def reject_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
+        if reason is not None or self.has_comment or self.env.context.get("_validated_work_item_origin"):
+            return self._sc_decide_with_comment("reject", reason or "")
         return super().reject_tier()
 
 
 class TierReviewCompanyScope(models.Model):
     _inherit = "tier.review"
+
+    def _sc_review_steps(self):
+        return [{
+            "id": step.id, "name": step.name or "", "sequence": step.sequence,
+            "status": step.status, "requested_by": step.requested_by.id,
+            "submitted": fields.Datetime.to_string(step.create_date),
+            "done_by": step.done_by.id, "at": fields.Datetime.to_string(step.reviewed_date),
+            "comment": step.comment or "",
+        } for step in self.sorted(lambda row: (row.sequence, row.id))]
+
+    @api.ondelete(at_uninstall=False)
+    def _archive_removed_review_rounds(self):
+        models = dict(self.env["sc.approval.policy"].BUSINESS_MODEL_SELECTION)
+        for (model, res_id), steps in self.grouped(lambda row: (row.model, row.res_id)).items():
+            if model not in models or not res_id:
+                continue
+            record = self.env[model].browse(res_id).exists()
+            if record and set(record.review_ids.ids) == set(steps.ids):
+                self.env["sc.audit.log"]._archive_review_round(record, steps._sc_review_steps())
 
     def _get_reviewer_fields(self):
         # This is the immutable assignment created with the review. Current

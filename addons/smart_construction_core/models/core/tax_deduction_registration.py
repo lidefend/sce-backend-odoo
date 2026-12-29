@@ -347,7 +347,7 @@ class ScTaxDeductionRegistration(models.Model):
         return "附件(%s)" % count if count else ""
 
     @api.depends(
-        "state",
+        "state", "validation_status",
         "legacy_document_state",
         "document_no",
         "name",
@@ -377,7 +377,7 @@ class ScTaxDeductionRegistration(models.Model):
                     and not line.strip().startswith("[migration:")
                 ]
                 reason = " ".join(lines)
-            record.deduction_bill_status_display = record._deduction_bill_state_label(status_value)
+            record.deduction_bill_status_display = record._sc_approval_state_label() or record._deduction_bill_state_label(status_value)
             record.deduction_bill_document_no = record.document_no or record.name or ""
             record.deduction_bill_project_name = record.project_id.display_name or ""
             record.deduction_bill_unit_name = (

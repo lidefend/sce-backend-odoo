@@ -63,7 +63,7 @@ def artifacts(source=None) -> dict[Path, str]:
     digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
     lock = f"{digest}  {BASELINE.name}\n"
     role_surface = json.dumps(
-        generated_role_surface_exposure_declarations(),
+        generated_role_surface_exposure_declarations(publication),
         ensure_ascii=False,
         indent=2,
     ) + "\n"

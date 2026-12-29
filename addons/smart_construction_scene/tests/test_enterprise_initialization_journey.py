@@ -359,7 +359,9 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             )
             if placement.get("center_key") == "workspace.home.workbench"
         }
-        self.assertTrue(workbench_scene_keys)
+        self.assertEqual(workbench_scene_keys, {
+            'my_approval.workspace', 'reporting.project_portfolio', 'work.my_queue', 'workspace.home',
+        })
         for scene in all_scenes:
             if scene.get("key") in workbench_scene_keys:
                 write_tenant_enablement(self.env, company.id, business_key(scene["key"]), True)
@@ -377,14 +379,14 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(center_data['center_keys'], ['workspace.home.workbench'])
         self.assertEqual(
             center_data['scene_keys'],
-            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
+            sorted(workbench_scene_keys),
         )
-        self.assertEqual(center_data['enabled_scene_count'], 3)
+        self.assertEqual(center_data['enabled_scene_count'], len(workbench_scene_keys))
         self.assertTrue(center_data['readback']['write_committed'])
         self.assertFalse(center_data['readback']['access_granted'])
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
-            3,
+            len(workbench_scene_keys),
         )
         center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
@@ -465,7 +467,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertTrue(replacement['ok'], replacement)
         self.assertEqual(
             replacement['data']['scene_keys'],
-            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
+            sorted(workbench_scene_keys),
         )
         reread = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',

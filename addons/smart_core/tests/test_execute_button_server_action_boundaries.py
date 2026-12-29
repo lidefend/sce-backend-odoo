@@ -1268,6 +1268,21 @@ class WorkItemActionOriginTest(unittest.TestCase):
         self.validate = module.validate_work_item_action_origin
         self.request_mode = module.work_item_request_access_mode
 
+    def test_optional_reason_requires_explicit_declaration(self):
+        parse = _load_handler()._read_action_params
+        prompt = {"requires_reason": False, "reason_input": {"label": "Opinion"}}
+        rule = {"presentation": prompt}
+        supplied = {"action_params": {"reason": "Checked totals"}}
+        self.assertEqual(parse({}, rule), ({}, ""))
+        self.assertEqual(parse(supplied, rule), (supplied["action_params"], ""))
+        for partial in ({}, {"requires_reason": False}, {"reason_input": prompt["reason_input"]}):
+            self.assertTrue(parse(supplied, {"presentation": partial})[1])
+        self.assertTrue(parse({"action_params": {"reason": []}}, rule)[1])
+        self.assertTrue(parse({"action_params": {"another": "x"}}, rule)[1])
+        for required in ({"required_params": ["reason"]}, {"requires_reason": True}):
+            self.assertTrue(parse({}, {**rule, **required})[1])
+            self.assertTrue(parse({"action_params": {"reason": " "}}, {**rule, **required})[1])
+
     def test_request_mode_revalidates_target_and_preserves_other_intents(self):
         payload = {'params': {'model': 'x.record', 'res_id': 7, 'button': {'type': 'object', 'name': 'validate_tier'}},
                    'meta': {'work_item_origin': {'source': 'tier.review', 'id': 3}}}
@@ -1382,10 +1397,16 @@ class WorkItemActionOriginTest(unittest.TestCase):
         })
         contract = _authorized_contract(method='shared_action')
         contract['actionContract']['actionRuleList'][0]['_validated_work_item_access_mode'] = 'read'
+        contract['actionContract']['actionRuleList'][0]['_validated_work_item_origin'] = ('tier.review', 101)
+        handler.context['_validated_work_item_origin'] = ('tier.review', 103)
+        from unittest.mock import Mock
+        with_context = Mock(return_value=model.recordset)
+        model.recordset.with_context = with_context
         handler._load_current_action_contract = lambda **kw: contract
         result = handler.handle()
         self.assertTrue(result['ok'], result)
         self.assertEqual(model.access_modes, ['write'])
+        self.assertIsNone(with_context.call_args.args[0].get('_validated_work_item_origin'))
 
     def test_record_access_level_must_come_from_exact_backend_grant(self):
         for mode in ('read', 'write'):
@@ -1407,7 +1428,7 @@ class ReviewWorkItemOriginTest(unittest.TestCase):
         declarations = [
             node for node in module.body
             if (
-                isinstance(node, ast.FunctionDef) and node.name == 'authorize_review_origin'
+                isinstance(node, ast.FunctionDef) and node.name in {'authorize_review_origin', '_review_grant'}
             ) or (
                 isinstance(node, ast.Assign)
                 and any(
@@ -1422,10 +1443,13 @@ class ReviewWorkItemOriginTest(unittest.TestCase):
         self.authorize = namespace['authorize_review_origin']
         self.review = types.SimpleNamespace(id=3, model='x.record', res_id=7, status='pending', reviewer_ids=types.SimpleNamespace(ids=[34]))
         self.review.exists = lambda: self.review
+        self.review.sequence = 1
+        self.review._sc_current_eligible_reviewers = lambda: self.review.reviewer_ids
         company = object()
         self.access = []
         self.record = types.SimpleNamespace(_fields={'company_id': True, 'review_ids': True}, company_id=company,
-            review_ids=types.SimpleNamespace(ids=[3]), can_review=True,
+            review_ids=types.SimpleNamespace(ids=[3]), can_review=True, validation_status='pending',
+            _get_sequences_to_approve=lambda user: [1],
             check_access_rights=lambda mode: self.access.append(('acl', mode)),
             check_access_rule=lambda mode: self.access.append(('rule', mode)))
         self.record.exists = lambda: self.record
@@ -1441,6 +1465,7 @@ class ReviewWorkItemOriginTest(unittest.TestCase):
                 return model
         self.env = Env()
         self.env.company = company
+        self.env.user = types.SimpleNamespace(id=34)
 
     def check_origin(self, **kwargs):
         return self.authorize(self.env, {'source': 'tier.review', 'id': 3}, model='x.record', record_id=7, **kwargs)

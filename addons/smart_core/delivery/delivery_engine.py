@@ -346,6 +346,34 @@ class DeliveryEngine:
             self.menu_service._authorization_native_nav(role_surface, native_nav or []),
             role_surface,
         )
+        # Native menu facts have no scene target. Restore only the published
+        # target on the same authorized, role-filtered actionless leaf before
+        # the normal route compiler runs. Never promote a filtered folder
+        # or a suppressed action to an entry.
+        from ..core.navigation_identity import WORKSPACE_SCENE_KEY
+        declared = {
+            (row["menu_id"], row["menu_xmlid"]): row
+            for row in product_authority.get("role_home_actions", ())
+            if row.get("source") == "nav.declared_entry" and row.get("menu_xmlid")
+            # The platform already supplies its authenticated landing entry.
+            and row.get("scene_key") != WORKSPACE_SCENE_KEY
+            and row["menu_xmlid"] not in (role_surface.get("denied_menu_xmlids") or ())
+            and row.get("menu_id") and row.get("action_id") == 0
+            and row.get("scene_key") and (row.get("entry_target") or {}).get("type") == "scene"
+            and row["entry_target"].get("scene_key") == row["scene_key"]
+        }
+        if declared and self.env is not None:
+            facts = self.menu_service._menu_fact_snapshot("navigation")
+            leaves = {
+                (row["menu_id"], row["menu_xmlid"]) for row in facts.flat
+                if row.get("has_action") is False and row.get("child_ids") == []
+            }
+            for _, node in self.menu_service._iter_leaf_nodes(execution_nav):
+                identity = (node.get("menu_id"), node.get("menu_xmlid"))
+                target = declared.get(identity)
+                if target and identity in leaves and not node.get("action_id"):
+                    node.update(scene_key=target["scene_key"], route=target["route"],
+                                entry_target=deepcopy(target["entry_target"]))
         native_authority = self.menu_service.build_route_authority(
             role_surface, nav=execution_nav,
         )

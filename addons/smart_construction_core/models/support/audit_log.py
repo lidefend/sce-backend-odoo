@@ -3,6 +3,7 @@ import json
 import uuid
 
 from odoo import api, fields, models
+from odoo.exceptions import AccessError
 
 from .state_guard import raise_guard
 
@@ -25,6 +26,20 @@ class ScAuditLog(models.Model):
     company_id = fields.Many2one("res.company", string="Company", index=True)
     project_id = fields.Many2one("project.project", string="Project", index=True)
 
+    _review_archive_code = "TIER_REVIEW_ARCHIVED"
+
+    def _archive_review_round(self, record, steps):
+        # Store one immutable snapshot shared by all decisions of this round.
+        first = steps[0]
+        self.sudo().create({
+            "event_code": self._review_archive_code,
+            "model": record._name, "res_id": record.id,
+            "actor_uid": self.env.uid,
+            "company_id": record.company_id.id if "company_id" in record._fields else self.env.company.id,
+            "before_json": json.dumps(steps, ensure_ascii=False),
+            "trace_id": f"tier.review:{first['id']}",
+        })
+
     @api.model
     def write_event(
         self,
@@ -42,6 +57,8 @@ class ScAuditLog(models.Model):
         actor_uid=None,
         actor_login=None,
     ):
+        if event_code == self._review_archive_code:
+            raise AccessError("审批归档只能由实际审批步骤生成。")
         if require_reason and not reason:
             raise_guard(
                 "AUDIT_REASON_REQUIRED",

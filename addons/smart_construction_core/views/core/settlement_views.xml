@@ -54,8 +54,10 @@
                     <filter name="category_machine_settlement" string="机械" domain="[('settlement_category_id.code', '=', 'machine')]"/>
                     <filter name="category_subcontract_settlement" string="专业分包" domain="[('settlement_category_id.code', '=', 'subcontract')]"/>
                     <filter name="state_draft" string="草稿" domain="[('state', '=', 'draft')]"/>
-                    <filter name="state_submit" string="已提交" domain="[('state', '=', 'submit')]"/>
-                    <filter name="state_approve" string="已批准" domain="[('state', '=', 'approve')]"/>
+                    <filter name="state_submit" string="已提交" domain="[('state', '=', 'submit'), ('validation_status', 'not in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="state_approve" string="审批通过" domain="[('state', '=', 'approve'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="direct_confirmed" string="已确认" domain="[('state', '=', 'approve'), ('validation_status', '=', 'no')]"/>
                     <filter name="state_done" string="已完成" domain="[('state', '=', 'done')]"/>
                     <filter name="state_cancel" string="已取消" domain="[('state', '=', 'cancel')]"/>
                     <filter name="type_out" string="支出结算" domain="[('settlement_type', '=', 'out')]"/>
@@ -441,7 +443,10 @@
                     <field name="item_name"/>
                     <field name="account_name"/>
                     <filter name="active_rows" string="有效" domain="[('active', '=', True)]"/>
-                    <filter name="confirmed" string="已确认" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
+                    <filter name="approval_pending" string="审批中" domain="[('validation_status', 'in', ['waiting', 'pending'])]"/>
+                    <filter name="approval_passed" string="审批通过" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'validated')]"/>
+                    <filter name="confirmed" string="已确认" domain="[('state', '=', 'confirmed'), ('validation_status', '=', 'no')]"/>
+                    <filter name="historical_confirmation" string="历史已确认" domain="[('state', '=', 'legacy_confirmed')]"/>
                     <group expand="0" string="分组">
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
                         <filter name="group_settlement" string="结算单" context="{'group_by': 'settlement_id'}"/>

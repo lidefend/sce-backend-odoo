@@ -294,7 +294,7 @@ class ScPaymentExecution(models.Model):
         return "附件(%s)" % count if count else ""
 
     @api.depends(
-        "state",
+        "state", "validation_status",
         "date_payment",
         "partner_id",
         "receipt_account_name",
@@ -315,7 +315,7 @@ class ScPaymentExecution(models.Model):
     )
     def _compute_partner_payment_visible_fields(self):
         for record in self:
-            record.partner_payment_status_display = record._partner_payment_state_label(record.state)
+            record.partner_payment_status_display = record._sc_approval_state_label() or record._partner_payment_state_label(record.state)
             record.partner_payment_date_display = fields.Date.to_string(record.date_payment) if record.date_payment else ""
             record.partner_payment_payee_unit = record.partner_id.display_name or record.receipt_account_name or ""
             record.partner_payment_actual_payee_unit = record.receipt_account_name or record.partner_id.display_name or ""
@@ -334,7 +334,7 @@ class ScPaymentExecution(models.Model):
             record.partner_payment_document_no = record.document_no or record.name or ""
 
     @api.depends(
-        "state",
+        "state", "validation_status",
         "legacy_document_state",
         "push_result",
         "document_no",
@@ -353,7 +353,7 @@ class ScPaymentExecution(models.Model):
     def _compute_company_finance_visible_fields(self):
         for record in self:
             status_value = record.state
-            record.company_finance_status_display = record._partner_payment_state_label(status_value)
+            record.company_finance_status_display = record._sc_approval_state_label() or record._partner_payment_state_label(status_value)
             record.company_finance_push_result = record.push_result or ""
             record.company_finance_document_no = record.document_no or record.name or ""
             record.company_finance_amount_display = (

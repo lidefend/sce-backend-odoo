@@ -72,6 +72,15 @@ workspace_provider = _load_module(
 
 
 class TestSceneBusinessFactBoundary(unittest.TestCase):
+    def test_approval_work_and_home_keep_distinct_native_menus(self):
+        rows = product_scene_entry_projection.scene_entry_declarations()
+        bindings = {row["scene_key"]: row["menu_xmlid"] for row in rows}
+        self.assertEqual(len(rows), len(bindings))
+        self.assertEqual(len(rows), len(set(bindings.values())))
+        self.assertEqual(bindings["workspace.home"], "smart_construction_core.menu_sc_workspace_home")
+        self.assertEqual(bindings["my_work.workspace"], "smart_construction_core.menu_sc_my_work")
+        self.assertEqual(bindings["my_approval.workspace"], "smart_construction_core.menu_sc_my_approval")
+
     def test_product_menu_source_is_the_only_scene_entry_authority(self):
         rows = product_scene_entry_projection.scene_entry_declarations()
         product_source = product_scene_entry_projection._product_menu_source()
@@ -115,6 +124,12 @@ class TestSceneBusinessFactBoundary(unittest.TestCase):
                 "name": "角色首页",
                 "target": {"route": "/s/workspace.home"},
             },
+        )
+        self.assertEqual(by_code["my_work.workspace"]["target"], {"route": "/s/my_work.workspace"})
+        self.assertEqual(
+            by_code["my_approval.workspace"],
+            {"code": "my_approval.workspace", "name": "我的审批",
+             "target": {"route": "/s/my_approval.workspace"}},
         )
         composition_codes = {
             row["code"]

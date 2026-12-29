@@ -353,6 +353,104 @@ for (const existing of [false, true]) {
             with self.assertRaises(ValueError):
                 runner.isolated_environment(True)
 
+    def test_purchase_and_approval_build_once_before_provision_and_backend(self):
+        for mode in ('purchase', 'approval'):
+            for scenario in ('fresh', 'retained', 'failed_build'):
+                with self.subTest(mode=mode, scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    profile = runner.resolve('disposable', purchase=True)
+                    credential = root / 'purchase.env'
+                    frontend = root / 'frontend.pid'
+                    profile.update(SC_ACCEPTANCE_BASE_ENV_FILE=str(credential),
+                                   FRONTEND_ACCEPTANCE_PIDFILE=str(frontend))
+                    calls = []
+
+                    def execute(args, env, **kwargs):
+                        output = ''
+                        if args[:3] == ['git', 'rev-parse', 'HEAD']:
+                            output = 'a' * 40
+                        elif '--git-common-dir' in args:
+                            output = str(root)
+                        elif args[0] == 'make':
+                            target = args[-1]
+                            calls.append(target)
+                            if target == 'frontend.acceptance.release.build':
+                                self.assertEqual(env['ENV_FILE'], str(credential))
+                                self.assertEqual(env['DB_NAME'], 'sc_frontend_acceptance')
+                                if scenario == 'failed_build':
+                                    raise subprocess.CalledProcessError(1, args)
+                            if target == 'acceptance.frontend.fixture':
+                                output = 'FE_PURCHASE_DRAFT={}\n'
+                        elif args[0] == 'node':
+                            calls.append(args[1])
+                        return subprocess.CompletedProcess(args, 0, output, '')
+
+                    reuse = scenario == 'retained'
+
+                    def network(project, env, *, create=False):
+                        if create:
+                            calls.append('create network')
+                        return 'owned' if reuse or create else None
+
+                    if reuse:
+                        runner.write_credentials(credential, 'a' * 40)
+                        owner = dict(root=str(runner.ROOT), profile=profile, purpose=mode, head='a' * 40,
+                                     provisioned=True, bridge='owned',
+                                     credential_sha256=runner.hashlib.sha256(credential.read_bytes()).hexdigest())
+                        (root / 'owner.json').write_text(json.dumps(owner))
+                        frontend.touch()
+                    with patch.dict(os.environ, {'SC_FE_STD_02': ''}), \
+                            patch.object(runner, 'STATE', root), patch.object(runner, 'resolve', return_value=profile), \
+                            patch.object(runner, 'command', execute), patch.object(runner, 'require_absent'), \
+                            patch.object(runner, 'check_purchase_installation'), \
+                            patch.object(runner, 'discard_purchase_backups'), \
+                            patch.object(runner, 'wait_purchase_absent', return_value=True), \
+                            patch('local_test_runner.test_network', side_effect=network):
+                        if scenario == 'failed_build':
+                            with self.assertRaises(subprocess.CalledProcessError):
+                                runner.main(**{mode: True})
+                            self.assertEqual(calls, ['frontend.acceptance.release.build'])
+                        else:
+                            self.assertEqual(runner.main(**{mode: True}), 0)
+                            expected = ['frontend.acceptance.down'] if reuse else []
+                            expected.append('frontend.acceptance.release.build')
+                            if not reuse:
+                                expected.extend(['create network', 'acceptance.runtime.carrier.provision'])
+                            expected.extend(['acceptance.runtime.preflight', 'backend.acceptance.up'])
+                            if mode == 'purchase':
+                                expected.append('acceptance.frontend.fixture')
+                            expected.extend(['frontend.acceptance.up', 'frontend.acceptance.health'])
+                            expected.append('scripts/verify/approval_workspace_browser.mjs' if mode == 'approval'
+                                            else 'scripts/verify/purchase_draft_browser.mjs')
+                            expected.extend(['frontend.acceptance.down', 'backend.acceptance.down',
+                                             'acceptance.runtime.carrier.discard'])
+                            self.assertEqual(calls, expected)
+                    receipt = json.loads((root / (mode + '.json')).read_text())
+                    failed = scenario == 'failed_build'
+                    self.assertEqual((root / 'owner.json').exists(), failed)
+                    self.assertEqual(receipt[mode + '_status'], int(failed))
+                    self.assertEqual(receipt['resources_absent'], not failed)
+                    self.assertEqual([item['status'] for item in receipt['cleanup']], [] if failed else [0, 0, 0])
+
+    def test_approval_workspace_isolated_and_not_release_evidence(self):
+        plan = subprocess.check_output(['make', '-n', 'verify.frontend.approval_workspace.browser'],
+                                       cwd=ROOT, text=True)
+        self.assertIn('frontend_release_disposable.py --approval', plan)
+        self.assertNotIn('verify.frontend.release.local', plan)
+        self.assertNotIn('--purchase-draft', plan)
+        with patch.object(runner, 'command') as invoke:
+            for profile in (runner.resolve('local'), runner.resolve('disposable'), runner.resolve('disposable', purchase=True)):
+                with self.assertRaises(ValueError):
+                    runner.approval_workspace(profile)
+            invoke.assert_not_called()
+            runner.approval_workspace(dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase'))
+            self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/approval_workspace_browser.mjs'])
+            self.assertFalse(any('verify.frontend.release.local' in c.args[0] for c in invoke.call_args_list))
+        subprocess.run(['node', '--check', 'scripts/verify/approval_workspace_browser.mjs'], cwd=ROOT, check=True)
+        subprocess.run(['bash', '-n', 'scripts/test/frontend_productization_fixture.sh'], cwd=ROOT, check=True)
+        fixture = ROOT / 'scripts/test/approval_workspace_fixture.py'
+        compile(fixture.read_text(), str(fixture), 'exec')
+
     def test_queue_commands_never_start_a_browser_or_release(self):
         status = subprocess.check_output(["make", "-n", "verify.acceptance.disposable.status"],
                                          cwd=ROOT, text=True)

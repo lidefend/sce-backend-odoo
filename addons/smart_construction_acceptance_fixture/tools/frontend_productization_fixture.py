@@ -39,6 +39,7 @@ FIXTURE_SCOPE_ENV = "SC_ACCEPTANCE_FIXTURE_SCOPE"
 FIXTURE_BUSINESS_SCENARIOS = (
     "workspace.home",
     "work.my_queue",
+    "my_approval.workspace",
     "project.initiation",
     "project.tender",
     "project.planning",

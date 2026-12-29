@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/approval-workspace-01": ".agent/runs/APPROVAL-WORKSPACE-01/run.json",
     "feature/fe-03b-final": ".agent/runs/FE-03B/run.json",
     "feature/fe-std-02-business-closure": ".agent/runs/FE-STD-02/run.json",
     "feature/be-std-02-business-closure": ".agent/runs/BE-STD-02/run.json",

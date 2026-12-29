@@ -271,6 +271,13 @@ const durationField = {
   digits: [16, 3] as [number, number],
   unit: { kind: 'duration', code: 'hour', label: '小时' },
 };
+const phase = { field: 'phase', label: '阶段', type: 'selection',
+  selection: [{ value: 'a', label: '原值' }, { value: 'b', label: '下一阶段' }] };
+const displayValues = { phase: { value: 'a', label: '记录专属文字' } };
+assert.equal(presentListCell({ column: phase, raw: 'a', displayValues }).text, '记录专属文字');
+assert.equal(presentListCell({ column: phase, raw: 'b', displayValues }).text, '下一阶段');
+assert.equal(presentListCell({ column: phase, raw: 'a' }).text, '原值');
+assert.equal(phase.selection[0].label, '原值');
 for (const [value, expected] of durationCases) {
   assert.equal(formatBusinessDuration(value, FIELD_VALUE_EMPTY_TEXT, durationField.digits, durationField.unit), expected);
   assert.equal(presentDeclaredBusinessValue({ field: durationField, value }).kind === 'empty'

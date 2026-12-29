@@ -1,7 +1,7 @@
 # Frontend Page Contract Boundary Report
 
 - ok: `True`
-- checked_views: `24`
+- checked_views: `25`
 - checked_layouts: `2`
 - boundary: `all-pages-contract-driven`
 - error_count: `0`
@@ -12,6 +12,7 @@
 - `frontend/apps/web/src/views/ActionView.vue`
 - `frontend/apps/web/src/views/ActionViewShell.vue`
 - `frontend/apps/web/src/views/ApiKeyManagementView.vue`
+- `frontend/apps/web/src/views/ApprovalView.vue`
 - `frontend/apps/web/src/views/BusinessConfigSurfaceView.vue`
 - `frontend/apps/web/src/views/EnterpriseInitializationView.vue`
 - `frontend/apps/web/src/views/HomeView.vue`

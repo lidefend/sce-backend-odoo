@@ -12,7 +12,11 @@
     :style="pageSectionStyle('hero')"
   >
     <ProductPageHeader :title="pageTitle" :subtitle="workspace?.presentation.description || pageSubtitle" presentation-mode="dashboard" render-profile="readonly">
-      <template #actions><ScButton variant="secondary" size="small" :disabled="loading" @click="load">刷新</ScButton></template>
+      <template #actions>
+        <ScButton v-if="approvalEntry" variant="primary" size="small" @click="router.push(approvalEntry.route)">
+          {{ approvalEntry.title }} {{ approvalEntry.count }}
+        </ScButton>
+        <ScButton variant="secondary" size="small" :disabled="loading" @click="load">刷新</ScButton></template>
     </ProductPageHeader>
     <DashboardPattern>
       <StatusPanel v-if="loading" title="正在加载工作事项" message="正在读取当前账号可处理的业务事项。" variant="info" busy />
@@ -49,8 +53,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { fetchMyWorkSummary, type ProductMyWorkWorkspace } from '../api/myWork';
+import { computed, inject, onActivated, onDeactivated, ref, watch, type Ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { fetchMyWorkSummary, type ApprovalEntry, type ProductMyWorkWorkspace } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import { usePageContract } from '../app/pageContract';
 import { usePageIdentityRuntime } from '../app/pageIdentityRuntime';
@@ -63,6 +68,8 @@ import ProductPageHeader from '../components/product-page-header/ProductPageHead
 import { contractContentLayoutMode, resolveContentLayoutMode } from '../components/design-system/pageWidth';
 import { useSessionStore } from '../stores/session';
 
+const router = useRouter();
+const approvalEntry = inject<Ref<ApprovalEntry | undefined>>('approvalEntry');
 const session = useSessionStore();
 const { title: pageTitle, subtitle: pageSubtitle } = usePageIdentityRuntime();
 const pageContract = usePageContract('my_work');
@@ -78,6 +85,12 @@ const myWorkContentLayoutMode = computed(() => resolveContentLayoutMode({
 const loading = ref(false);
 const errorMessage = ref('');
 let requestSequence = 0;
+let returning = false;
+onDeactivated(() => { returning = true; });
+onActivated(() => {
+  if (returning && session.token) void load();
+  returning = false;
+});
 
 async function load() {
   const sequence = ++requestSequence;

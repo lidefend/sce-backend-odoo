@@ -170,11 +170,11 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         reject = by_key.get("reject") or {}
         self.assertEqual((reject.get("presentation") or {}).get("tier"), "secondary")
         self.assertEqual((reject.get("presentation") or {}).get("semantic"), "destructive")
-        self.assertTrue((reject.get("presentation") or {}).get("requires_reason"))
+        self.assertIs(reject["presentation"]["requires_reason"], False)
         self.assertEqual((reject.get("presentation") or {}).get("reason_input"), {
             "title": "驳回付款申请",
-            "label": "拒绝原因",
-            "help": "请说明拒绝原因，提交后会写入正式审批记录。",
+            "label": "驳回意见（选填）",
+            "help": "可直接驳回。填写的意见会保存在本步审批记录中。",
             "submit_label": "确认驳回",
             "cancel_label": "取消",
         })
@@ -183,7 +183,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         self.assertEqual(int(submit.get("delivery_priority") or 0), 10)
         reject = by_key.get("reject") or {}
         self.assertEqual(reject.get("reason_code"), REASON_BUSINESS_RULE_FAILED)
-        self.assertTrue(bool(reject.get("requires_reason")))
+        self.assertIs(reject.get("requires_reason"), False)
         self.assertEqual(reject.get("required_role_key"), "finance")
         self.assertEqual(reject.get("required_role_label"), "财务审核人")
         self.assertEqual(reject.get("required_group_xmlid"), "smart_construction_core.group_sc_cap_finance_manager")
@@ -193,7 +193,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         submit = next(item for item in actions if item.get("key") == "submit")
         self.assertTrue(bool(submit.get("allowed")))
         reject = next(item for item in actions if item.get("key") == "reject")
-        self.assertIn("reason", list(reject.get("required_params") or []))
+        self.assertNotIn("reason", list(reject.get("required_params") or []))
 
     def test_unreadable_material_settlement_is_a_blocking_advisory(self):
         payment = self._create_payment_request_minimal()

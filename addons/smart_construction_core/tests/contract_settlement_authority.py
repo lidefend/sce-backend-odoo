@@ -240,6 +240,15 @@ def _assert_without_policy(case, env, actor, role):
         contract.action_confirm()
         case.assertEqual(contract.read(["state"])[0]["state"], "confirmed")
         case.assertFalse(contract.contract_id.review_ids)
+        case.assertEqual(contract.document_status, "已确认")
+        display = contract._sc_selection_display_values({"state"})
+        case.assertEqual(display[contract.id]["state"], {"value": "confirmed", "label": "已确认"})
+        if direction == "expense":
+            source = contract.contract_id.with_env(env)
+            source.flush_recordset(["expense_execution_status_display"])
+            source.invalidate_recordset(["expense_execution_status_display"])
+            case.assertEqual(source.expense_execution_status_display, "已确认")
+            case.assertFalse(source.review_ids)
         if direction == "income":
             # Prepare a priced line without giving the operator amount permissions.
             base = contract.contract_id
@@ -252,5 +261,6 @@ def _assert_without_policy(case, env, actor, role):
             )).with_env(actor)
             order.action_submit()
             case.assertEqual(order.read(["state"])[0]["state"], "approve")
+            case.assertEqual(order._sc_approval_state_label(), "已确认")
             case.assertFalse(order.review_ids)
     _logger.info("AUTH-NAV-01B no policy: grant, income/expense contracts and income settlement effective without reviews")

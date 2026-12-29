@@ -35,6 +35,10 @@
       "kind": "workbench_direct"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_my_approval",
+      "kind": "workbench_direct"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
       "kind": "workbench_direct"
     },
@@ -1934,13 +1938,37 @@
       ]
     },
     {
+      "key": "my_approval.workspace",
+      "name": "我的审批",
+      "owner_center": "workspace.home.workbench",
+      "owner_center_name": "工作台",
+      "type": "SCENE",
+      "active": true,
+      "sequence": 44,
+      "intents": {
+        "view": [
+          "smart_construction_core.menu_sc_my_approval"
+        ]
+      },
+      "bindings": [
+        {
+          "menu_key": "smart_construction_core.menu_sc_my_approval",
+          "intent": "view",
+          "sequence": 1,
+          "center_key": "workspace.home.workbench",
+          "center_name": "工作台",
+          "center_sequence": 10
+        }
+      ]
+    },
+    {
       "key": "config.enterprise_initialization",
       "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 44,
+      "sequence": 45,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_enterprise_initialization"
@@ -1965,7 +1993,7 @@
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 45,
+      "sequence": 46,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_dictionary",
@@ -2008,7 +2036,7 @@
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 46,
+      "sequence": 47,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_business_role",
@@ -2073,7 +2101,7 @@
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 47,
+      "sequence": 48,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_approval_scope",
@@ -2107,7 +2135,7 @@
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 48,
+      "sequence": 49,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_product_scenario_business_config",
@@ -2159,7 +2187,7 @@
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 49,
+      "sequence": 50,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_product_system_parameter_v1",
@@ -2188,9 +2216,9 @@
     }
   ],
   "validation": {
-    "scenario_count": 49,
-    "binding_count": 145,
-    "unique_menu_count": 145,
-    "direct_platform_count": 25
+    "scenario_count": 50,
+    "binding_count": 146,
+    "unique_menu_count": 146,
+    "direct_platform_count": 26
   }
 }

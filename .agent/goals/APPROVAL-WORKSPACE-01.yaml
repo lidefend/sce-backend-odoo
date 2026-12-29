@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: APPROVAL-WORKSPACE-01
+  status: active
+  title: 全系统统一审批工作台
+  formal_product_layer: P1 construction industry standard and P0 generic contract consumption
+  objective: 独立查询、只读核对并办理本人真实审批，保留可核实的多轮历史。
+  exclusions: [PR-1441, ACL changes, engine replacement, delegation, batch decisions, deployment]

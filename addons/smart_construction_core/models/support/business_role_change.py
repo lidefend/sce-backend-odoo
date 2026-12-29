@@ -155,6 +155,8 @@ class BusinessRoleChange(models.Model):
                     text = _('预览权限变化后，再确认生效范围。')
             elif change.state == 'preview' and change.validation_status in ('waiting', 'pending'):
                 text = _('等待审批人办理。审批通过后，请在企业业务角色的「授权人员」中核对授权结果。')
+            elif change.state == 'preview' and change.validation_status == 'rejected':
+                text = _('本批授权调整未生效，原有权限保持不变。')
             change.next_step_text = text
 
     def action_open_role(self):
@@ -164,12 +166,8 @@ class BusinessRoleChange(models.Model):
 
     @api.depends('state', 'validation_status', 'review_ids', 'queue_state')
     def _compute_approval_progress_text(self):
-        labels = {
-            'waiting': _('待审批'),
-            'pending': _('待审批'),
-            'validated': _('审批已通过'),
-            'rejected': _('已驳回'),
-        }
+        labels = {status: self._sc_approval_progress_label(status) for status in ('waiting', 'pending', 'validated')}
+        labels['rejected'] = _('已驳回')
         for change in self:
             if change.state == 'cancelled':
                 progress = _('已取消')
@@ -1343,15 +1341,15 @@ class BusinessRoleChange(models.Model):
         # A fresh business batch is the retry boundary; retain the original review.
         raise UserError(_('本批审批记录必须保留；请新建调整批次重新预览。'))
 
-    def validate_tier(self):
+    def validate_tier(self, reason=None):
         self.ensure_one()
         self.check_access_rights('read')
         self.check_access_rule('read')
         if self.state != 'preview' or not self.can_review:
             raise AccessError(_('当前用户不是本步骤审批人。'))
-        return super().validate_tier()
+        return super().validate_tier(reason=reason)
 
-    def reject_tier(self):
+    def reject_tier(self, reason=None):
         self.ensure_one()
         opening = self.sudo()
         if (opening.authority_source in MANAGED_GRANT_SOURCES
@@ -1361,7 +1359,7 @@ class BusinessRoleChange(models.Model):
         self.check_access_rule('read')
         if self.state != 'preview' or not self.can_review:
             raise AccessError(_('当前用户不是本步骤审批人。'))
-        return super().reject_tier()
+        return super().reject_tier(reason=reason)
 
     def _review_facts(self):
         self.ensure_one()

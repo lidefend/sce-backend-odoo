@@ -8,7 +8,7 @@ from copy import deepcopy
 SCHEMA = "contract-content/v1"
 SLOTS = frozenset({
     "schema", "authority", "readiness", "hierarchy", "delete_denial",
-    "business_actions", "field_presentation",
+    "business_actions", "field_presentation", "native_action_inputs",
 })
 
 
@@ -100,6 +100,20 @@ def validate_content(content):
         _shape(content["hierarchy"], {"facts": [{"key": str, "label": str, "value": (str, int, float, bool, type(None))}]}, "hierarchy")
         if "facts" not in content["hierarchy"]:
             raise ValueError("CONTRACT_CONTENT_INVALID:hierarchy.facts")
+    # Input declarations can annotate existing native buttons only. They carry
+    # neither action identity nor entitlement and cannot insert a new button.
+    inputs = content.get("native_action_inputs", [])
+    _shape(inputs, [{"method": str, "presentation": {
+        key: ACTION_CONTENT["presentation"][key] for key in ("requires_reason", "reason_input")
+    }}], "native_action_inputs")
+    seen = set()
+    for item in inputs:
+        method = item.get("method")
+        presentation = item.get("presentation", {})
+        if (not _method(method) or method in seen or "requires_reason" not in presentation
+                or not presentation.get("reason_input", {}).get("label", "").strip()):
+            raise ValueError("CONTRACT_CONTENT_INVALID:native_action_inputs")
+        seen.add(method)
     for action in content.get("business_actions", []):
         _shape(action, ACTION_CONTENT, "business_actions")
         if not action.get("key") or type(action.get("allowed")) is not bool or type(action.get("enabled")) is not bool:
@@ -230,6 +244,18 @@ def apply_contract_content(contract, content):
     for slot, key in (("business_actions", "businessActions"),):
         if slot in content:
             out.setdefault("runtimeContract", {})[key] = deepcopy(content[slot])
+    if content.get("native_action_inputs"):
+        from .unified_page_contract_v2_assembler import (
+            _bind_declared_action_input_contract, _declared_action_input_contract, _merge_declared_action_inputs,
+        )
+        inputs = {item["method"]: item for item in content["native_action_inputs"]}
+        for rule in (out.get("actionContract") or {}).get("actionRuleList", []):
+            button = rule.get("button") or {}
+            declaration = inputs.get(button.get("name"))
+            if declaration and button.get("type") == "object" and rule.get("executionScope") == "record":
+                _bind_declared_action_input_contract(rule, _merge_declared_action_inputs(
+                    _declared_action_input_contract(rule), _declared_action_input_contract(declaration),
+                ))
     if "field_presentation" in content:
         _apply_field_presentation(out, content["field_presentation"])
     return out

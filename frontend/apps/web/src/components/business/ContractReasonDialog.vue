@@ -10,7 +10,7 @@
     <ScFormField
       field-key="action-reason"
       :label="label"
-      required
+      :required="!optional"
       :help="help"
     >
       <template #default="{ controlId, describedBy }">
@@ -19,7 +19,7 @@
           ref="reasonRef"
           v-model="reason"
           :rows="3"
-          required
+          :required="!optional"
           :described-by="describedBy"
           @keydown.ctrl.enter.prevent="submit"
           @keydown.meta.enter.prevent="submit"
@@ -28,7 +28,7 @@
     </ScFormField>
     <template #actions>
       <ScButton variant="ghost" @click="settle(null)">{{ cancelLabel }}</ScButton>
-      <ScButton variant="primary" :disabled="!reason.trim()" @click="submit">{{ submitLabel }}</ScButton>
+      <ScButton variant="primary" :disabled="!optional && !reason.trim()" @click="submit">{{ submitLabel }}</ScButton>
     </template>
   </ScDialog>
 </template>
@@ -42,6 +42,7 @@ import ScTextarea from '../design-system/ScTextarea.vue';
 import type { ReasonPresentation } from '../../app/contract/actionPrompt';
 
 const open = ref(false);
+const optional = ref(false);
 const title = ref('');
 const label = ref('');
 const help = ref('');
@@ -57,6 +58,7 @@ function request(input: ReasonPresentation, owner?: object) {
   if (pendingResolve) return Promise.resolve(null);
   promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  optional.value = input.optional === true;
   title.value = input.title;
   label.value = input.label;
   help.value = input.help;
@@ -72,7 +74,7 @@ function request(input: ReasonPresentation, owner?: object) {
 
 function submit() {
   const value = reason.value.trim();
-  if (!value) return;
+  if (!value && !optional.value) return;
   settle(value);
 }
 

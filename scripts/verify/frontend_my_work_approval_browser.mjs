@@ -318,8 +318,38 @@ async function main() {
     await approvalCard.waitFor({ timeout: 45000 });
     check(Boolean(TARGETS.approval.amount_display), 'approval target money display is required');
     check((await approvalCard.innerText()).includes(TARGETS.approval.amount_display), 'approval work item lost the authoritative money value');
+    // The same task must resolve from the work card and the original form.
+    const stepRequest = page.waitForResponse(response => {
+      if (!response.url().includes('/api/v1/intent')) return false;
+      const payload = response.request().postDataJSON();
+      return payload?.intent === 'ui.contract.v2' && payload.params?.model === TARGETS.approval.model
+        && Number(payload.params.record_id) === Number(TARGETS.approval.record_id)
+        && payload.params.render_profile === 'readonly' && payload.params.work_item_origin?.source === 'tier.review';
+    }, { timeout: 45000 });
+    await approvalCard.getByRole('button', { name: '我的审批', exact: true }).click();
+    const read = await stepRequest;
+    const origin = read.request().postDataJSON().params.work_item_origin;
+    const stepUrl = page.url();
+    check(read.ok() && Number.isSafeInteger(origin.id) && origin.id > 0, 'missing assigned review');
+    check(new URL(stepUrl).searchParams.get('work_item_id') === String(origin.id), 'work card opened another review');
+    const workspace = page.locator('[data-semantic-component="ApprovalView"]');
+    const detail = workspace.locator('article');
+    await detail.locator('.review-actions').waitFor({ timeout: 45000 });
+    check((await detail.innerText()).includes('FE-JOURNEY-APPROVAL-001'), 'review detail lost the payment identity');
+    await noOverflow(page, 'approval workspace desktop');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(page, 'approval workspace mobile');
+    await detail.getByRole('button', { name: /返回清单/ }).click();
+    await workspace.locator('aside').waitFor({ state: 'visible' });
+    check(!await detail.isVisible(), 'mobile list kept an active decision surface');
+    await workspace.locator('aside .entry').filter({ hasText: 'FE-JOURNEY-APPROVAL-001' }).click();
+    await detail.locator('.review-actions').waitFor({ state: 'visible' });
+    await capture('mobile-review-detail');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openMyWork(page, myWorkScene);
     await approvalCard.getByRole('button', { name: '打开详情' }).click();
     await waitForCanonicalForm(page, TARGETS.approval);
+    check(new URL(page.url()).searchParams.get('work_item_id') === String(origin.id), 'native form lost the review step');
     const approvalForm = canonicalForm(page, TARGETS.approval);
     const approvalPageSummary = await approvalForm.innerText();
     check(approvalPageSummary.includes('FE-JOURNEY-APPROVAL-001'), 'approval page lost the work item identity');
@@ -337,15 +367,29 @@ async function main() {
       }
     }, { timeout: 45000 });
     await approvalButtons.click();
-    const approvalDialog = page.getByRole('dialog');
-    if (await approvalDialog.count()) {
-      await approvalDialog.getByRole('button', { name: /^(确认审批|确认审批通过|确认)$/ }).click();
+    // Safety confirmation and the optional opinion are separate contract prompts.
+    const safety = page.locator('[data-dialog-purpose="intent-confirmation"][data-state="open"]');
+    const opinion = page.locator('.contract-reason-dialog');
+    const nextPrompt = () => Promise.race([
+      approvalExecuted.then(() => 'executed'),
+      safety.waitFor({ state: 'visible' }).then(() => 'safety'),
+      opinion.waitFor({ state: 'visible' }).then(() => 'opinion'),
+    ]);
+    let prompt = await nextPrompt();
+    if (prompt === 'safety') {
+      await safety.getByRole('button', { name: /^(确认审批|确认审批通过|确认|确认同意)$/ }).click();
+      await safety.waitFor({ state: 'hidden' });
+      prompt = await nextPrompt();
     }
+    if (prompt === 'opinion') await opinion.getByRole('button', { name: '确认同意' }).click();
     const approvalResponse = await approvalExecuted;
     const approvalPayload = await approvalResponse.json();
     check(approvalResponse.ok() && approvalPayload?.ok, 'approval page action was rejected');
     await waitForWorkflowState(page, 'approved');
     await capture('approval-result');
+    await page.goto(stepUrl, { waitUntil: 'domcontentloaded' });
+    await workspace.getByRole('status').filter({ hasText: '该步骤已处理或当前不可办理' }).waitFor({ timeout: 45000 });
+    check(await detail.count() === 0, 'a stale approval link selected another document');
     await openMyWork(page, myWorkScene);
     const approvedTodo = page.locator('.work-section[data-section-key="todo"] .work-card').filter({ hasText: 'FE-JOURNEY-APPROVAL-001' });
     await approvedTodo.waitFor({ state: 'detached', timeout: 45000 });
@@ -395,6 +439,7 @@ async function main() {
       reviewer_availability: 'PASS',
       reviewer_approval: 'PASS_FROM_APPROVAL_PAGE',
       approval_page_summary: 'PASS',
+      approval_workspace: 'PASS_SAME_STEP_MOBILE_AND_EXPIRED_LINK',
       approval_result_readback: 'PASS_APPROVED',
       approval_feedback: 'PASS_RETURNED_TO_UPDATED_WORKLIST',
       pending_inline_feedback: 'NOT_OBSERVED',
@@ -448,13 +493,19 @@ async function main() {
     await rejectSafetyDialog.waitFor({ state: 'hidden', timeout: 10000 });
     const rejectDialog = page.locator('.contract-reason-dialog');
     await rejectDialog.waitFor({ state: 'visible', timeout: 10000 });
-    const rejectReason = rejectDialog.getByLabel('拒绝原因');
+    const rejectReason = rejectDialog.getByLabel('驳回意见（选填）');
     const rejectSubmit = rejectDialog.getByRole('button', { name: '确认驳回' });
     await rejectReason.waitFor({ state: 'visible', timeout: 10000 });
-    check(await rejectSubmit.isDisabled(), 'empty decision reason must leave submit disabled');
+    check(await rejectSubmit.isEnabled(), 'empty rejection opinion must permit explicit confirmation');
     check(await canonicalForm(page, TARGETS.reject).isVisible(), 'reject without reason left the approval page');
-    await page.waitForTimeout(300);
-    check(rejectRequestCount === 0, 'reject must not issue execute_button before a valid reason');
+    await rejectDialog.getByRole('button', { name: '取消', exact: true }).click();
+    await rejectDialog.waitFor({ state: 'hidden' });
+    check(rejectRequestCount === 0, 'cancelled rejection executed a decision');
+    check(await canonicalForm(page, TARGETS.reject).isVisible(), 'cancelling rejection left the document');
+    if (!await rejectButton.isVisible()) await page.getByRole('button', { name: '更多操作', exact: true }).click();
+    await rejectButton.click();
+    await rejectSafetyDialog.getByRole('button', { name: /^确认(?:审批)?驳回$/ }).click();
+    await rejectReason.waitFor({ state: 'visible' });
     await rejectReason.fill('验收拒绝原因');
     check(await rejectSubmit.isEnabled(), 'a valid decision reason must enable submit');
     const rejectExecuted = page.waitForResponse((response) => {
@@ -472,6 +523,7 @@ async function main() {
     const rejectPayload = await rejectResponse.json();
     const rejectRequestPayload = JSON.parse(rejectResponse.request().postData() || '{}');
     check(rejectResponse.ok() && rejectPayload?.ok, 'reject page action was rejected after a valid reason');
+    check(rejectRequestCount === 1, 'rejection must execute exactly once');
     check(rejectRequestPayload?.params?.button?.name === 'action_approval_reject', 'reject used a different action identity');
     check(rejectRequestPayload?.params?.action_params?.reason === '验收拒绝原因', 'reject reason was not carried by the execute_button contract request');
     await rejectDialog.waitFor({ state: 'hidden', timeout: 45000 });
@@ -483,7 +535,7 @@ async function main() {
     check(await rejectedTodo.getAttribute('data-work-item-state') === 'rejected', 'rejected payment work item did not expose the authoritative rejected state');
     check(await page.locator('.work-section[data-section-key="todo"] .work-card[data-record-id="' + Number(TARGETS.reject.record_id) + '"][data-work-item-state="pending"]').count() === 0, 'completed approval task remained pending');
     page.off('request', observeRejectRequest);
-    report.failure_paths.reject_reason = 'PASS_PAGE_DATA_UNCHANGED_BEFORE_VALID_REASON_AND_CARRIED_TO_EXECUTION';
+    report.failure_paths.reject_reason = 'PASS_OPTIONAL_REASON_CANCELLED_THEN_CARRIED_ONCE';
     await logout(page);
 
     await login(page, 'fixture_role_project_a_member');

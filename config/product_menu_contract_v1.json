@@ -40,6 +40,13 @@
           "release_state": "released"
         },
         {
+          "name": "我的审批",
+          "delivery": "RELEASED_FOUNDATION",
+          "entry_target_policy": "scene_entry",
+          "target_scene_key": "my_approval.workspace",
+          "release_state": "released"
+        },
+        {
           "name": "数据总览",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"

@@ -481,6 +481,8 @@ def build_financial_workspace_contract(env, model_name, record_id):
     state_label = state_value
     if "state" in record._fields and record._fields["state"].type == "selection":
         state_label = dict(record._fields["state"]._description_selection(env)).get(state_value, state_value)
+        if hasattr(record, "_sc_approval_state_label") and record._state_field == "state":
+            state_label = record._sc_approval_state_label() or state_label
     state_semantic, state_description = STATE_PRESENTATION.get(_text(state_value), ("default", ""))
     currency = record.currency_id if "currency_id" in record._fields else None
     facts = [
@@ -654,13 +656,13 @@ def build_financial_form_business_actions(env, model_name, record_id):
         execution_blocked_message = "只有付款申请可以生成付款登记。"
     elif record.state not in ("approved", "done"):
         execution_reason_code = "PAYMENT_REQUEST_NOT_APPROVED"
-        execution_blocked_message = "付款申请必须处于已批准状态。"
+        execution_blocked_message = "请先完成付款申请的审批或直接确认。"
     elif record.is_fully_paid:
         execution_reason_code = "PAYMENT_REQUEST_FULLY_PAID"
         execution_blocked_message = "付款申请已足额付款，不能继续生成付款登记。"
     elif record.state != "approved":
         execution_reason_code = "PAYMENT_REQUEST_NOT_APPROVED"
-        execution_blocked_message = "付款申请必须处于已批准状态。"
+        execution_blocked_message = "请先完成付款申请的审批或直接确认。"
     elif not has_payment_basis:
         execution_reason_code = "PAYMENT_EXECUTION_BASIS_MISSING"
         execution_blocked_message = "请先补充关联合同或已审批结算单。"

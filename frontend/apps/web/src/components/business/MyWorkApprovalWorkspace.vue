@@ -1,6 +1,6 @@
 <template>
   <ProductWorkspaceSurface class="product-work" aria-label="我的工作事项" data-semantic-component="MyWorkApprovalWorkspace" :data-state="busy ? 'loading' : 'ready'" :aria-busy="busy || undefined">
-    <template #summary>
+    <template v-if="!inlineItem" #summary>
     <div class="product-work__counts" aria-label="工作项汇总">
       <ScButton
         v-for="section in workspace.sections"
@@ -20,7 +20,7 @@
     </div>
 
     </template>
-    <template #query>
+    <template v-if="!inlineItem" #query>
     <section class="product-work__filters" aria-label="筛选和排序工作事项">
       <ScField v-slot="{ controlId, describedBy }" :label="workspace.presentation.search_label" field-key="my-work-search">
         <ScInput :id="controlId" v-model="searchText" appearance="form-field" type="search" :described-by="describedBy" :placeholder="workspace.presentation.search_placeholder" />
@@ -36,7 +36,7 @@
 
     <ScSection v-for="section in visibleSections" :key="section.key" class="work-section" :title="`${section.label} ${section.count}`" :data-section-key="section.key">
       <ScEmptyState v-if="!section.items.length" :title="searchText ? '没有符合当前查找条件的事项。' : `当前范围内没有${section.label}事项。`" />
-      <ScCard v-for="item in section.items" :key="item.key" appearance="record" body-class-name="work-card__body" class="work-card" :data-work-item-key="item.key" :data-record-id="item.target.record_id" :data-work-item-state="item.state.key">
+      <ScCard v-for="item in section.items" :key="item.key" appearance="record" body-class-name="work-card__body" class="work-card" :data-review-step="item.target.work_item_origin?.id" :data-work-item-key="item.key" :data-record-id="item.target.record_id" :data-work-item-state="item.state.key">
         <div class="work-card__main">
           <div class="work-card__identity">
             <span class="business-type">{{ item.business_type }}</span>
@@ -65,6 +65,11 @@
         <ScActionBar class="work-card__actions" :label="`${item.record.label}操作`">
           <ScButton variant="ghost" @click="openItem(item)">打开详情</ScButton>
           <ScButton
+            v-if="approvalEntry && resolveProductMyWorkDetail(item) && approvalStepRoute(approvalEntry, item.target.work_item_origin)"
+            variant="secondary" :disabled="busy" @click="router.push(approvalStepRoute(approvalEntry, item.target.work_item_origin))">
+            {{ approvalEntry.title }}
+          </ScButton>
+          <ScButton
             v-if="primaryAction(item)"
             variant="primary"
             :disabled="busy"
@@ -91,6 +96,34 @@
       </ScCard>
     </ScSection>
 
+    <template v-if="inlineItem">
+      <p v-if="busy && !dialogOpen" role="status">正在读取原单及授权信息…</p>
+      <p v-if="dialogError && !dialogOpen" role="alert">{{ dialogError }}</p>
+      <template v-if="reviewDetail">
+        <div v-if="attachments.length" class="files">
+          <ScButton
+            v-for="file in attachments" :key="file.id" variant="ghost"
+            @click="viewer?.open({ id: file.id! }, file.name)">{{ file.name }}</ScButton>
+        </div>
+        <p v-if="fileError" role="alert">{{ fileError }}</p>
+        <AttachmentViewer ref="viewer" />
+        <ScDisclosure :title="inlineItem.target.work_item_origin ? '查看原始单据' : '查看当前原单（只读）'">
+          <CanonicalNativeFormSurface
+            :native-bridge="reviewDetail.bridge"
+            :section-links="reviewDetail.bridge.sectionLinks" render-mode="readonly"
+            :visible-actions="[]" :direct-actions="[]" :overflow-actions="[]" effective-primary-key="" />
+        </ScDisclosure>
+        <ScActionBar v-if="reviewDetail.decisions.length" class="review-actions" label="审批操作">
+          <ScButton
+            v-for="action in reviewDetail.decisions" :key="action.key" :disabled="busy || dialogOpen"
+            :data-decision="action.purpose"
+            :variant="action.presentation?.tier === 'primary' ? 'primary' : 'secondary'"
+            @click="beginAction(inlineItem, action)">{{ action.label }}</ScButton>
+        </ScActionBar>
+        <p v-else-if="inlineItem.target.work_item_origin" role="status">当前没有可执行的审批动作，请刷新核对步骤。</p>
+      </template>
+    </template>
+
     <ScDialog :open="dialogOpen" :title="pendingAction?.label || pendingItem?.record.label || '工作事项详情'" appearance="workspace" panel-class="intent-dialog" :dismissible="!submitting" @close="closeDialog">
       <template v-if="pendingItem && !pendingAction">
         <p v-if="busy" role="status">正在加载事项详情…</p>
@@ -114,9 +147,9 @@
       <form v-else method="dialog" @submit.prevent>
         <p v-if="pendingItem">{{ confirmationSummary(pendingItem) }}</p>
         <p v-if="preparedAction?.confirmationMessage">{{ preparedAction.confirmationMessage }}</p>
-        <label v-if="preparedAction?.requiresReason">
+        <label v-if="preparedAction?.requiresReason || preparedAction?.optionalReason">
           {{ preparedAction.reasonPresentation?.label || pendingAction?.reason_label || '操作原因' }}
-          <ScTextarea ref="reasonRef" v-model="reason" :rows="3" required described-by="reason-help" />
+          <ScTextarea ref="reasonRef" v-model="reason" :rows="3" :required="preparedAction.requiresReason" described-by="reason-help" />
           <small id="reason-help">{{ preparedAction.reasonPresentation?.help || pendingAction?.reason_help || '请说明本次操作原因。' }}</small>
         </label>
         <p v-if="dialogError" class="feedback error" role="alert">{{ dialogError }}</p>
@@ -132,7 +165,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
+import AttachmentViewer from '../attachment/AttachmentViewer.vue';
+import { fetchChatterTimeline, type ChatterAttachment } from '../../api/chatter';
+import { canDownloadAttachment } from '../../pages/contractForm/professionalCollaborationModel';
+import { computed, inject, type Ref, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { resolveNativeRecordAction } from '../../app/contract/nativeRecordAction';
 import { loadModelContractV2 } from '../../app/contracts/v2/client';
@@ -140,11 +176,13 @@ import { createContractV2Store } from '../../app/contracts/v2/store';
 import { presentContractV2Form } from '../../app/presentation/contractFormPresenter';
 import { buildCanonicalNativeFormBridge } from '../../pages/contractForm/canonicalNativeFormBridge';
 import CanonicalNativeFormSurface from '../../pages/contractForm/CanonicalNativeFormSurface.vue';
-import { prepareProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { prepareProductMyWorkAction, type ApprovalEntry, type ApprovalItem, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
 import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
 import { useSessionStore } from '../../stores/session';
 import {
+  approvalStepRoute,
+  matchesReviewDecision,
   formatProductMyWorkFact,
   partitionProductMyWorkFacts,
   productMyWorkIdentityDisplay,
@@ -169,8 +207,13 @@ import ScStatusBadge from '../design-system/ScStatusBadge.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScTextarea from '../design-system/ScTextarea.vue';
 
-const props = defineProps<{ workspace: ProductMyWorkWorkspace }>();
-const emit = defineEmits<{ refresh: [] }>();
+const props = defineProps<{ workspace: ProductMyWorkWorkspace; inlineItem?: ApprovalItem }>();
+const viewer = ref<InstanceType<typeof AttachmentViewer>>();
+const attachments = ref<ChatterAttachment[]>([]);
+const fileError = ref('');
+const approvalEntry = inject<Ref<ApprovalEntry | undefined>>('approvalEntry');
+const refreshCount = inject<() => Promise<void>>('refreshApprovalCount');
+const emit = defineEmits<{ refresh: [failure?: string] }>();
 const router = useRouter();
 const timeZone = useRuntimeTimeZone();
 const activeSection = ref('todo');
@@ -189,9 +232,10 @@ const dialogOpen = ref(false);
 const reasonRef = ref<{ focus: () => void } | null>(null);
 let actionTrigger: HTMLElement | null = null;
 const preparedAction = shallowRef<Awaited<ReturnType<typeof prepareProductMyWorkAction>>>();
+type DecisionAction = ProductMyWorkAction & { purpose: string };
 const reviewDetail = shallowRef<{
   bridge: ReturnType<typeof buildCanonicalNativeFormBridge>;
-  decisions: ProductMyWorkAction[];
+  decisions: DecisionAction[];
 }>();
 const actionOwner = createContextRequestOwner(() => ({
   page: router.currentRoute.value.fullPath,
@@ -210,6 +254,7 @@ function selectOverflowAction(item: ProductMyWorkItem, value: ScDropdownItem['va
 }
 
 const visibleSections = computed(() => {
+  if (props.inlineItem) return [];
   const selected = props.workspace.sections.find((row) => row.key === activeSection.value);
   const sections = selected ? [selected] : props.workspace.sections;
   const query = searchText.value.trim();
@@ -265,7 +310,9 @@ function supplementaryFacts(item: ProductMyWorkItem) {
 
 function confirmationSummary(item: ProductMyWorkItem) {
   const highlighted = item.facts.find((fact) => fact.display_role === 'money');
-  return highlighted ? `${item.record.label} · ${formatFact(highlighted)}` : item.record.label;
+  const origin = item.target.work_item_origin;
+  const step = props.inlineItem?.steps.find(row => row.id === origin?.id);
+  return [item.record.label, highlighted && formatFact(highlighted), step?.name].filter(Boolean).join(' · ');
 }
 
 function primaryAction(item: ProductMyWorkItem) {
@@ -285,15 +332,17 @@ function overflowActions(item: ProductMyWorkItem) {
 }
 
 async function openItem(item: ProductMyWorkItem) {
-  const detail = resolveProductMyWorkDetail(item);
-  if (detail) {
-    void router.push(detail.route);
+  const route = !props.inlineItem && (resolveProductMyWorkDetail(item)?.route
+    || approvalStepRoute(approvalEntry?.value, item.target.work_item_origin));
+  if (route) {
+    void router.push(route);
     return;
   }
   if (busy.value || dialogOpen.value) return;
   const { model, record_id: recordId, work_item_origin: origin } = item.target;
+  const history = props.inlineItem === item && !origin && ['completed', 'initiated'].includes(item.section);
   if (item.scene_key || item.target.scene_key || !model || !Number.isSafeInteger(recordId) || recordId <= 0
-    || origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0) {
+    || (!history && (origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0))) {
     feedback.value = '当前事项的详情入口不可用。';
     feedbackError.value = true;
     return;
@@ -302,10 +351,10 @@ async function openItem(item: ProductMyWorkItem) {
   pendingItem.value = item;
   pendingAction.value = null;
   dialogError.value = '';
-  dialogOpen.value = true;
+  dialogOpen.value = !props.inlineItem;
   busy.value = true;
   const ticket = actionOwner.begin('work-detail');
-  const owns = () => dialogOpen.value && actionOwner.isCurrent(ticket);
+  const owns = () => (props.inlineItem === item || dialogOpen.value) && actionOwner.isCurrent(ticket);
   try {
     const { snapshot } = await loadModelContractV2(model, {
       recordId, viewType: 'form', renderProfile: 'readonly', workItemOrigin: origin,
@@ -314,17 +363,17 @@ async function openItem(item: ProductMyWorkItem) {
     if (snapshot.pageInfo.model !== model || Number(snapshot.dataContract.mainData.id) !== recordId) {
       throw new Error('当前事项的详情与审批记录不一致。');
     }
-    const decisions: ProductMyWorkAction[] = [];
-    for (const rule of snapshot.actionContract.actionRuleList) {
+    const decisions: DecisionAction[] = [];
+    for (const rule of origin ? snapshot.actionContract.actionRuleList : []) {
       const method = rule.button?.name;
-      // A tier review origin authorizes native tier decisions, not unrelated form buttons.
-      if (!method || rule.button?.type !== 'object'
-        || (method !== 'validate_tier' && method !== 'reject_tier')) continue;
+      const declared = matchesReviewDecision(item, rule);
+      if (typeof method !== 'string' || !declared) continue;
       const reference = { model, recordId, method, actionId: rule.actionId, backendIdentity: rule.backendIdentity };
       try {
         const decision = resolveNativeRecordAction(snapshot, reference);
         decisions.push({
-          key: decision.actionId, label: decision.label, intent: 'execute_button',
+          key: decision.actionId, purpose: declared.purpose, label: decision.label, intent: 'execute_button',
+          presentation: decision.presentation,
           params: { model, res_id: recordId, button: {
             type: 'object', name: method, action_id: decision.actionId, backend_identity: decision.backendIdentity,
           }, meta: { work_item_origin: origin } },
@@ -335,12 +384,49 @@ async function openItem(item: ProductMyWorkItem) {
     }
     const form = presentContractV2Form(createContractV2Store(snapshot), 'readonly');
     reviewDetail.value = { bridge: buildCanonicalNativeFormBridge({ ...form, actionBar: [] }), decisions };
+    const collaboration = snapshot.runtimeContract.collaboration;
+    const timeline = collaboration?.timeline;
+    if (props.inlineItem && collaboration?.attachments?.enabled && collaboration.attachments.download?.enabled
+      && timeline?.enabled && timeline.scopes.includes('attachments')) {
+      try {
+        let anchor: string | undefined;
+        let offset = 0;
+        while (owns()) {
+          const result = await fetchChatterTimeline({ intent: timeline.intent, model, res_id: recordId,
+            limit: timeline.page_size, offset, attachment_page_anchor: anchor, scope: 'attachments',
+            include_audit: timeline.include_audit });
+          if (!owns()) return;
+          for (const row of result.items) {
+            if (row.attachment && canDownloadAttachment(row.attachment)) attachments.value.push(row.attachment);
+          }
+          const paging = result.paging;
+          if (!paging?.has_more) break;
+          if (paging.next_attachment_page_anchor && paging.next_attachment_page_anchor !== anchor) {
+            anchor = paging.next_attachment_page_anchor;
+          } else if (paging.next_offset && paging.next_offset > offset) offset = paging.next_offset;
+          else throw new Error();
+        }
+      } catch {
+        if (owns()) fileError.value = '附件未能完整加载，请刷新重试。';
+      }
+    }
   } catch (error) {
     if (owns()) dialogError.value = error instanceof Error ? error.message : '当前事项的详情不可用。';
   } finally {
     if (owns()) busy.value = false;
   }
 }
+
+watch(() => props.inlineItem, item => {
+  if (!item) return;
+  closeDialog();
+  actionOwner.invalidate();
+  reviewDetail.value = undefined;
+  attachments.value = [];
+  fileError.value = '';
+  busy.value = false;
+  void openItem(item);
+}, { immediate: true });
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {
   if (busy.value) return;
@@ -379,7 +465,7 @@ function closeDialog() {
   busy.value = false;
   submitting.value = false;
   preparedAction.value = undefined;
-  reviewDetail.value = undefined;
+  if (!props.inlineItem) reviewDetail.value = undefined;
   actionTrigger?.focus();
   actionTrigger = null;
 }
@@ -403,15 +489,17 @@ async function confirmAction() {
     const outcome = await prepared.execute(inputReason);
     if (!owns() || !outcome) return;
     if (outcome.value?.success === false) throw new Error(outcome.value.message || '操作失败');
+    void refreshCount?.();
     feedback.value = outcome.value?.message || `${item.record.label}已${action.label}。`;
     feedbackError.value = false;
     const route = router.currentRoute.value.fullPath;
     const epoch = currentContextEpoch();
     const stillOnPage = () => route === router.currentRoute.value.fullPath && isCurrentContextEpoch(epoch);
     closeDialog();
+    if (props.inlineItem) emit('refresh');
     await executeProjectionRefresh({
       policy: prepared.refreshPolicy, ownsOperation: stillOnPage,
-      refreshScene: () => emit('refresh'), refreshSession: () => session.loadAppInit(),
+      refreshScene: () => { if (!props.inlineItem) emit('refresh'); }, refreshSession: () => session.loadAppInit(),
     }).catch(() => {
       if (!stillOnPage()) return;
       feedback.value = '操作已完成，工作事项刷新失败。';
@@ -422,6 +510,11 @@ async function confirmAction() {
     dialogError.value = error instanceof Error ? error.message : '操作失败，请稍后重试。';
     feedback.value = dialogError.value;
     feedbackError.value = true;
+    if (props.inlineItem) {
+      closeDialog();
+      void refreshCount?.();
+      emit('refresh', dialogError.value);
+    }
     // A retry must confirm the currently delivered rule again.
     preparedAction.value = undefined;
   } finally {
@@ -435,6 +528,11 @@ async function confirmAction() {
 </script>
 
 <style scoped>
+.files { display: flex; flex-wrap: wrap; }
+.review-actions { position: sticky; bottom: 0; background: var(--sc-app-panel); padding: 14px; z-index: var(--sc-component-overlay-local-action-z-index); }
+@media (max-width: 760px) {
+  .review-actions { position: fixed; inset: auto 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); box-shadow: var(--sc-app-shadow-md); }
+}
 
 .product-work__counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .product-work__filters { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(180px, auto) auto; gap: 12px; align-items: end; padding: var(--sc-product-space-2); border: 0; border-radius: var(--sc-product-radius-panel); background: var(--sc-app-subtle-bg); }
