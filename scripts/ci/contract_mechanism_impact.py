@@ -920,12 +920,16 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                     )
                 removal = removals.get(path, {}).get(model, {}).get(identity[1])
                 if isinstance(removal, dict):
-                    if set(removal) == {"replacement"}:
+                    keys = set(removal)
+                    if keys in ({"replacement"}, {"replacement", "replacement_type"}):
                         replacement = removal["replacement"]
-                        valid = replacement is None or (
+                        valid = replacement is None and keys == {"replacement"} or (
                             isinstance(replacement, str)
                             and replacement != identity[1]
                             and re.fullmatch(r"[a-z][a-z0-9_]*", replacement)
+                            and ("replacement_type" not in removal or (
+                                field_type == "Char" and removal["replacement_type"] == "monetary"
+                            ))
                         )
                     else:
                         valid = _valid_native_fallback(removal)
