@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: BE-CONTRACT-AMOUNT-SOURCE-01
+  status: active
+  title: 项目合同金额单一来源与读取隔离
+  formal_product_layer: P1 施工行业合同
+  objective: 清理重复金额存储，合同与结算候选复用原生受保护的未税金额事实。
+  exclusions:
+    - 修改通用前端和平台权限引擎
+    - 练习租户操作、部署及自行合并

@@ -65,7 +65,7 @@ class NativeModelFieldReconciliationMixin:
                     native = project_native_field_descriptor(replacement, metadata[replacement])
                     descriptor = _strict_field_descriptor(_field_widget(native, layout_type="form"), model_name=model_name)
                     self.assertEqual(descriptor["fieldCode"], replacement)
-                    self.assertEqual(descriptor["fieldType"], expected_type)
+                    self.assertEqual(descriptor["fieldType"], removed_result.get("replacement_type", expected_type))
                 continue
             self.assertIn(field_name, model._fields)
             field = model._fields[field_name]

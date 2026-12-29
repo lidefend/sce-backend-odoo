@@ -11,7 +11,7 @@
                 <field name="project_id" string="项目名称" />
                 <field name="engineering_category_text" />
                 <field name="subject" string="合同标题" />
-                <field name="visible_contract_amount" string="合同金额" sum="合同金额合计" />
+                <field name="amount_untaxed" string="合同金额" sum="合同金额合计" />
                 <field name="settlement_amount" sum="结算金额合计" />
                 <field name="visible_invoice_amount" sum="累计开票合计" />
                 <field name="visible_received_amount" sum="累计收款合计" />
@@ -33,7 +33,6 @@
                 <field name="category_id" />
                 <field name="amount_tax" sum="税额合计" />
                 <field name="amount_final" sum="最终合同价合计" />
-                <field name="amount_untaxed" optional="show" sum="平台合同金额合计" />
                 <field name="uninvoiced_amount" sum="未开票金额合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />
@@ -54,7 +53,7 @@
                 <field name="partner_id" string="发包人" />
                 <field name="project_id" string="项目名称" />
                 <field name="engineering_category_text" string="工程类别" />
-                <field name="visible_contract_amount" string="合同金额" sum="合同金额合计" />
+                <field name="amount_untaxed" string="合同金额" sum="合同金额合计" />
                 <field name="settlement_amount" string="结算金额" sum="结算金额合计" />
                 <field name="invoice_amount" string="累计开票" sum="累计开票合计" />
                 <field name="received_amount" string="累计收款" sum="累计收款合计" />
@@ -83,7 +82,7 @@
                 <field name="subject" />
                 <field name="name" string="平台合同编号" />
                 <field name="expense_contract_category_id" />
-                <field name="visible_contract_amount" sum="支出合同金额合计" />
+                <field name="amount_untaxed" string="合同金额" sum="支出合同金额合计" />
                 <field name="settlement_amount" sum="结算金额合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />
@@ -161,7 +160,6 @@
                         <field name="amount_total" string="含税金额" readonly="1"/>
                         <field name="line_amount_total" string="合同明细合计" readonly="1"/>
                         <field name="tax_id" string="税率"/>
-                        <field name="visible_contract_amount" string="合同金额" readonly="1"/>
                     </group>
                     <group name="sc_contract_amount_change" string="合同变更" col="4" data-sc-anchor="contract-amount-change">
                         <field name="amount_change" string="累计变更金额" readonly="1"/>
@@ -308,7 +306,6 @@
                             <group>
                                 <field name="tax_id" />
                                 <field name="line_amount_total" readonly="1" />
-                                <field name="visible_contract_amount" readonly="1" />
                                 <field name="amount_untaxed" readonly="1" />
                             </group>
                             <group>
@@ -427,7 +424,6 @@
                             <group>
                                 <field name="tax_id" />
                                 <field name="line_amount_total" readonly="1" />
-                                <field name="visible_contract_amount" readonly="1" />
                                 <field name="amount_untaxed" readonly="1" />
                             </group>
                             <group>

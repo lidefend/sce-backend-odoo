@@ -5,8 +5,11 @@ from odoo import fields, models, tools
 class ScExpenseContractLedger(models.Model):
     _name = "sc.expense.contract.ledger"
     _description = "统一支出合同台账"
+    _inherit = "sc.role.scoped.fields.mixin"
     _auto = False
     _order = "contract_date desc, id desc"
+
+    _sc_amount_additional_groups = {"unpaid_amount": ("smart_construction_core.group_sc_cap_project_operation_read",)}
 
     source_model = fields.Selection(
         [
@@ -43,11 +46,25 @@ class ScExpenseContractLedger(models.Model):
     partner_id = fields.Many2one("res.partner", string="供应商/合同方", readonly=True)
     partner_name_text = fields.Char(string="供应商/合同方文本", readonly=True)
     contract_date = fields.Date(string="合同日期", readonly=True)
-    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", readonly=True)
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", readonly=True)
-    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id", readonly=True)
-    paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id", readonly=True)
-    unpaid_amount = fields.Monetary(string="未付款金额", currency_field="currency_id", readonly=True)
+    amount_total = fields.Monetary(
+        string="合同金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    settlement_amount = fields.Monetary(
+        string="结算金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    invoice_amount = fields.Monetary(
+        string="开票金额", currency_field="currency_id", readonly=True,
+    )
+    paid_amount = fields.Monetary(
+        string="付款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    unpaid_amount = fields.Monetary(
+        string="未付款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
     state = fields.Char(string="状态", readonly=True)
     source_origin = fields.Selection(
@@ -103,12 +120,12 @@ class ScExpenseContractLedger(models.Model):
                     c.partner_id,
                     rp.name::varchar AS partner_name_text,
                     c.date_contract::date AS contract_date,
-                    COALESCE(c.visible_contract_amount, c.amount_final, c.amount_total, 0.0)::numeric AS amount_total,
+                    COALESCE(c.amount_untaxed, 0.0)::numeric AS amount_total,
                     COALESCE(sbc.amount, 0.0)::numeric AS settlement_amount,
                     COALESCE(ibc.amount, 0.0)::numeric AS invoice_amount,
                     COALESCE(pbc.amount, 0.0)::numeric AS paid_amount,
                     GREATEST(
-                        COALESCE(c.visible_contract_amount, c.amount_final, c.amount_total, 0.0) - COALESCE(pbc.amount, 0.0),
+                        COALESCE(c.amount_untaxed, 0.0) - COALESCE(pbc.amount, 0.0),
                         0.0
                     )::numeric AS unpaid_amount,
                     c.currency_id,
