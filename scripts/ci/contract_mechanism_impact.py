@@ -150,19 +150,26 @@ FIELD_POSITIONAL_ARGS = {
 }
 
 
-def _changed_methods(path, *, root, base, head, candidate_only_fields=()):
-    """Return changed methods, or None if the owning file cannot be compared."""
+def _method_delta(path, *, root, base, head, candidate_only_fields=()):
+    """Keep known method edits even when other declarations need conservative checks."""
     if not SHA.fullmatch(base or ''):
-        return None
+        return set(), True
 
     def methods(text):
         tree = ast.parse(text)
         methods_by_owner = {}
+        imports = []
         for owner in [tree, *(cls for cls in tree.body if isinstance(cls, ast.ClassDef))]:
             declarations = []
             for node in owner.body:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     methods_by_owner[getattr(owner, 'name', ''), node.name] = ast.dump(node)
+                    continue
+                if (path == CONFIG_TEST_PATH and owner is tree
+                        and isinstance(node, (ast.Import, ast.ImportFrom))
+                        and getattr(node, 'module', None) != '__future__'
+                        and all(alias.name != '*' for alias in node.names)):
+                    imports.append(ast.dump(node))
                     continue
                 if (
                     isinstance(node, ast.Assign)
@@ -173,18 +180,29 @@ def _changed_methods(path, *, root, base, head, candidate_only_fields=()):
                     continue
                 declarations.append(node)
             owner.body = declarations
-        return methods_by_owner, ast.dump(tree)
+        return methods_by_owner, ast.dump(tree), imports
 
     try:
-        before, before_declarations = methods(_git(root, 'show', f'{base}:{path}'))
-        after, after_declarations = methods(
+        before, old_declarations, old_imports = methods(_git(root, 'show', f'{base}:{path}'))
+        after, declarations, imports = methods(
             (root / path).read_text() if head == 'WORKTREE' else _git(root, 'show', f'{head}:{path}')
         )
     except (OSError, SyntaxError, ValueError, subprocess.CalledProcessError):
-        return None
-    if before_declarations != after_declarations:
-        return None
-    return {key[1] for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+        return set(), True
+    changed = {key[1] for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+    # An added test import alongside a method edit does not itself select native
+    # analysis. Removed, replaced or reordered imports retain the fallback.
+    remaining = iter(imports)
+    uncertain = old_declarations != declarations or (
+        old_imports != imports and (not changed or not all(item in remaining for item in old_imports))
+    )
+    return changed, uncertain
+
+
+def _changed_methods(path, **kwargs):
+    """Product models retain their existing conservative declaration fallback."""
+    changed, uncertain = _method_delta(path, **kwargs)
+    return None if uncertain else changed
 
 
 def _business_regressions(paths, configuration, *, root, base, head, changed_tests=None):
@@ -420,10 +438,12 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         - field_paths
         - test_paths
     )
-    changed_tests = _changed_methods(CONFIG_TEST_PATH, root=root, base=base, head=head) if CONFIG_TEST_PATH in selected else set()
+    changed_tests, uncertain_tests = set(), False
+    if CONFIG_TEST_PATH in selected:
+        changed_tests, uncertain_tests = _method_delta(CONFIG_TEST_PATH, root=root, base=base, head=head)
     native_analysis_required = any(
         _matches(path, analysis_patterns) and (
-            path != CONFIG_TEST_PATH or changed_tests is None
+            path != CONFIG_TEST_PATH or uncertain_tests
             or changed_tests & {'_assert_boolean_analysis', '_assert_installed_report_aggregation'}
         ) for path in selected
     )

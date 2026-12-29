@@ -11,6 +11,26 @@ from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_definitive_scope_errors_precede_runtime_and_database(self):
+        detail = 'addons/smart_construction_core/models/core/general_contract.py:state: dynamic positional field argument requires explicit mapping: 0'
+        for key, scope, diagnostic in [
+            ('SC_NATIVE_FIELD_SCOPE', {'mapping_status': 'blocked', 'blocked_reasons': [detail]}, detail),
+            ('SC_CONFIGURATION_FACT_SCOPE', {'paths': ['views/item.xml'],
+                                             'unresolved_fact_scope': 'ParseError: mismatched tag'}, 'views/item.xml'),
+        ]:
+            with self.subTest(key=key), patch.dict(os.environ, {key: json.dumps(scope)}, clear=True), \
+                    patch.object(runner, 'managed_runtime') as runtime, patch('builtins.print') as output:
+                self.assertEqual(runner.main(['test', '--module', 'smart_construction_core']), 2)
+                runtime.assert_not_called()
+                self.assertIn(diagnostic, output.call_args.args[0])
+
+    def test_unknown_installed_scope_is_deferred(self):
+        runner.check_static_fact_errors({'unresolved_fact_scope': 'record lifecycle requires explicit mapping'},
+                                        {'mapping_status': 'ready'})
+        runner.check_static_fact_errors(None, None)
+        runner.check_static_fact_errors(None, {'mapping_status': 'blocked', 'blocked_reasons': [
+            'module: dependency closure is not statically resolvable']})
+
     def test_formal_candidate_requires_clean_exact_head(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(runner, "ROOT", Path(directory)):
             def git(*args):
@@ -449,6 +469,54 @@ class LocalTestRunnerTest(unittest.TestCase):
                 'SC_PRODUCT_FACT_RELEASE_MODE=iteration',
             ],
         )
+
+    def test_work_and_drilldowns_do_not_inflate_post_test_total(self):
+        log = """FACT_WORK_BEGIN=business
+FACT_DETAIL=roles sql=120 seconds=0.600000
+FACT_DETAIL=roles sql=30 seconds=0.100000
+FACT_DETAIL=approval sql=40 seconds=0.250000
+FACT_WORK_END=business sql=250 seconds=1.000
+FACT_WORK_BEGIN=configuration
+FACT_WORK_END=configuration sql=13 seconds=0.200
+FACT_WORK_BEGIN=fields
+FACT_WORK_END=fields sql=7 seconds=0.003
+FACT_DETAIL=scene_contract sql=15 seconds=0.100000
+INFO attempt odoo.service.server: 1 post-tests in 3.42s, 456 queries"""
+        metrics = {**runner.orm_execution_metrics(log, 'attempt'), **runner.fact_stage_metrics(log)}
+        self.assertEqual(runner.fact_stage_metrics('FACT_WORK_END=fields sql=17 seconds=1.500'), {})
+        self.assertEqual(metrics['post_test_sql_queries'], 456)
+        self.assertEqual(metrics['fact_work']['business'], dict(sql=250, seconds=1.0))
+        self.assertEqual(metrics['fact_work']['configuration']['sql'], 13)
+        self.assertEqual(metrics['fact_work']['fields']['sql'], 7)
+        self.assertEqual(metrics['fact_detail']['roles'], dict(calls=2, sql=150, seconds=0.7))
+        self.assertEqual(metrics['fact_detail']['approval']['sql'], 40)
+        self.assertEqual(metrics['fact_detail']['scene_contract']['sql'], 15)
+        self.assertNotIn('analysis', metrics['fact_work'])
+
+    def test_cold_install_and_clone_counters_use_attempt_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertEqual(runner.preparation_metrics(root, 'attempt', None), {})
+            self.assertEqual(runner.preparation_metrics(root, 'attempt', 0.45), {'clone_seconds': 0.45})
+            (root / 'prepare.log').write_text(
+                'INFO other odoo.modules.loading: 13 modules loaded in 2.0s, 700 queries (+0 extra)\n'
+                'INFO attempt odoo.modules.loading: 71 modules loaded in 236.97s, 352793 queries (+352794 extra)\n')
+            metrics = runner.preparation_metrics(root, 'attempt', 0.44)
+            self.assertEqual(metrics['template_module_loads'], [
+                dict(modules=71, seconds=236.97, sql=352793, extra_sql=352794)])
+            self.assertEqual(metrics['clone_seconds'], 0.44)
+
+    def test_administrative_sql_excludes_non_sql_and_resets(self):
+        counters = {}
+        token = runner._CONTROL_SQL.set(counters)
+        try:
+            with patch.object(subprocess, 'run'):
+                for args in (['psql', '-Atc', 'SELECT current_user'], ['createdb'], ['dropdb'], ['pg_isready']):
+                    runner.command(['docker', 'compose', 'exec', '-T', 'db', *args], {})
+                runner.command(['git', 'status'], {})
+            self.assertEqual(counters, {'psql': 1, 'createdb': 1, 'dropdb': 1})
+        finally:
+            runner._CONTROL_SQL.reset(token)
 
     def test_orm_execution_metrics_use_the_attempt_database(self):
         log = """INFO unrelated odoo.service.server: 3 post-tests in 999.99s, 999 queries

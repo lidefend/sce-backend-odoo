@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: DEV-VERIFY-PERF-01
+  status: verification_pending
+  title: 本地验证效率与多工作区资源调度
+  formal_product_layer: P4
+  objective: 在 P4-DELIVERY-EFFICIENCY-20261229 下前置确定性错误，细分唯一 ORM 回执，调度共享浏览器，回放混合专题，修复测试声明与方法同改时丢失专项的问题。
+  exclusions: [业务逻辑, 远端CI, 其他公共分类策略, 模板失效规则, 取消其他工作区任务]

@@ -1,0 +1,126 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "06bf16ad36457048e4f6cd13eb1d3e20e2c5e12b",
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 Make checks and separately governed local.test disposable evidence only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Replay static errors before runtime, measure the unique ORM carrier and verify worktree lease isolation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact PR head and current main require public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "local": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "make/dev.mk"
+      ]
+    },
+    "queue": {
+      "kind": "offline",
+      "target": "verify.acceptance.disposable.unit",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "make/frontend.mk"
+      ]
+    },
+    "orm": {
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/product_fact_scope_transport.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+      ],
+      "target": "verify.product.fact_closure.orm"
+    },
+    "selector": {
+      "kind": "offline",
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/test/product_fact_scope_transport.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "status": "verification_pending",
+  "id": "DEV-VERIFY-PERF-01",
+  "goal": ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+  "record": ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+  "branch": "feature/dev-verify-perf-01",
+  "blockers": [],
+  "next_exact_step": "Keep #1452 in Draft. Verify the frozen R1 head against the four required checks and raw ORM archive, then hand off to central review.",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+    ".agent/runs/DEV-VERIFY-PERF-01/run.json",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "make/frontend.mk",
+    "docs/ops/iterations/dev_verify_perf_01.md",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/personal_data_false_positives.json"
+  ],
+  "p4_r1": {
+    "scope": "P4 only. Preserve affected assertion methods independently of declaration uncertainty in the existing public selector. No product, #1446, lease, template identity or release changes. Central scheduler owns final review.",
+    "test_plan": [
+      "Import plus payment amount or print assertion changes, ambiguous class declarations and import replacement -> ContractMechanismImpactTests.test_git_import_and_assertion_edits_keep_companion_checks via verify.contract.mechanism_impact.unit, committed and WORKTREE.",
+      "Settlement candidate-only, write and authority changes -> test_settlement_candidate_only_diff_skips_duty_checks and test_business_regressions_follow_changed_owners_only via verify.contract.mechanism_impact.unit.",
+      "Single installed-fact selector -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm selected by the existing plan."
+    ],
+    "evidence_before_changes": {
+      "head": "9e0c9b1639ab3fe28a1357ef34f3c013cbc0b2b9",
+      "local_orm": ".runtime/test-baseline/1798540031743822770/receipt.json",
+      "local_log": ".runtime/dev-perf/orm-9e0c9b163.log",
+      "remote_orm": "https://github.com/lidefend/sce-backend-odoo/actions/runs/52500591574",
+      "queue": ".runtime/dev-perf/queue.log",
+      "field": ".runtime/dev-perf/replay-merged.log",
+      "publish": ".runtime/dev-perf/workspace-closeout-publish.log"
+    },
+    "discarded": "Old 1a3089894 attempt 1798539170407589410 invalidated by head, source and test surface drift. No reuse.",
+    "evidence": {
+      "selection": "make verify.contract.mechanism_impact.unit passed 38 tests, formerly 8 failing subcases. See .runtime/dev-perf/p4-r1-{red,select}.log.",
+      "local_scope_replays": "Four verified one-test runs against the R1 working tree, not frozen HEAD checks. See docs/ops/iterations/dev_verify_perf_01.md for attempt IDs and .runtime/dev-perf/p4-r1-replays.log for scope digests.",
+      "baseline_1453": "Read-only plan comparison. No offline checks removed."
+    }
+  }
+}
