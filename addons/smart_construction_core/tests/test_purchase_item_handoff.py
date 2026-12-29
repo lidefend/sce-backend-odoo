@@ -417,11 +417,13 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         form.purchase_order_id = order
         self.assertEqual(len(form.line_ids), 2)
         for index in reversed(range(len(form.line_ids))):
-            if form.line_ids[index].purchase_order_line_id != purchase_line:
+            with form.line_ids.edit(index) as arrival:
+                arrived = arrival.purchase_order_line_id == purchase_line
+                if arrived:
+                    arrival.received_qty = qty
+                    arrival.accepted_qty = qty
+            if not arrived:
                 form.line_ids.remove(index)
-        with form.line_ids.edit(0) as arrival:
-            arrival.received_qty = qty
-            arrival.accepted_qty = qty
         delivery = form.save()
         self.assertEqual(delivery.line_ids.purchase_order_line_id, purchase_line)
         self.assertEqual(delivery.line_ids.product_id, purchase_line.product_id)
