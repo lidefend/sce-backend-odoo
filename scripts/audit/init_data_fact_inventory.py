@@ -1555,6 +1555,33 @@ if plan["mode"] == "demo":
         and row["model"] in ("sc.subcontract.price", "sc.labor.price", "sc.equipment.price")
         for price in env[row["model"]].browse(row["res_id"]).exists()
     }}
+    payload["demo_documents"] = {{}}
+    for row in xmlid_rows:
+        if row["module"] != "smart_construction_demo" or not row["name"].startswith("sc_demo_exec_"):
+            continue
+        document = env[row["model"]].browse(row["res_id"]).exists()
+        if not document:
+            continue
+        facts = {{"model": document._name}}
+        if "state" in document._fields:
+            facts["state"] = document.state
+        if "project_id" in document._fields:
+            facts["project"] = document.project_id.project_code
+        if "company_id" in document._fields:
+            facts["main_company"] = document.company_id == env.ref("base.main_company")
+        if "review_ids" in document._fields:
+            facts["reviews"] = document.review_ids.mapped("status")
+        if document._name == "sc.settlement.order":
+            author = env.ref("smart_construction_demo.user_sc_settlement_user_cap")
+            facts.update(
+                created_by_settlement_operator=document.create_uid == author,
+                line_authors_match=all(line.create_uid == author for line in document.line_ids),
+                amount=document.settlement_amount,
+                line_total=sum(document.line_ids.mapped("amount")),
+                purchase_states=document.purchase_order_ids.mapped("state"),
+                approval_required=policy.is_approval_required(document._name, company=document.company_id),
+            )
+        payload["demo_documents"][row["name"]] = facts
     payload["daily_contracts"] = {{
         "actors": actor_facts,
         "approval_required": policy.is_approval_required(model, company=env.company),

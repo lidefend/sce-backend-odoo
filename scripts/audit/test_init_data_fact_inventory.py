@@ -316,6 +316,10 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertIn("SC_DEMO_SEED_PROFILE=demo_full", command)
         self.assertIn("DB_NAME=sc_demo_init_audit_0123456789ab", command)
         self.assertEqual(run.call_args.kwargs["stdin_text"], audit._demo_seed_plan()[1])
+        program = audit._capture_program({"mode": "demo"}, "readback.json")
+        compile(program, "<demo_readback>", "exec")
+        for section in ("daily_contracts", "demo_prices", "demo_documents"):
+            self.assertIn(f'payload["{section}"]', program)
 
     def test_demo_reuse_needs_completed_current_seed_chain(self):
         plan = dict(mode="demo", modules=["smart_construction_demo"], source_digest="d" * 64)

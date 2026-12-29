@@ -1156,6 +1156,21 @@ class SupplementalFlows(unittest.TestCase):
                         pending.append(implied_group)
             return resolved
 
+        # The same settlement role must confer both the business and amount rights.
+        import runpy
+        seats = runpy.run_path(str(ROOT / "seed/business_roles.py"))["MODEL_SEATS"]
+        role = "smart_construction_core.group_sc_role_settlement_user"
+        self.assertTrue({
+            "smart_construction_core.group_sc_cap_settlement_user",
+            "smart_construction_core.group_sc_cap_project_operation_read",
+        } <= closure({role}))
+        for model in ("sc.settlement.order", "sc.settlement.order.line"):
+            self.assertIn(role, user_groups[seats[model]])
+            self.assertIn(seats[model], next(
+                ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                and any(getattr(t, "id", None) == "_DEMO_PROJECT_PARTICIPANT_SEATS" for t in n.targets)
+            ))
+
         requirements = {
             ("sc.subcontract.price", "action_activate"):
                 "group_sc_cap_subcontract_user",
@@ -1869,6 +1884,36 @@ class RealisticCoreChainSeed(unittest.TestCase):
                     "scenario seed must use sc.settlement.order, not %s: %s"
                     % (record.get("model"), record.get("id")),
                 )
+
+    def test_settlement_draft_amounts_use_business_seats_before_separate_submission(self):
+        from unittest.mock import Mock
+
+        order, line = Mock(), Mock()
+        order.search.return_value = line.search.return_value = False
+        draft = order.create.return_value
+        draft.state = "draft"
+        models = {"sc.settlement.order": order, "sc.settlement.order.line": line}
+        env = Mock()
+        env.__getitem__ = Mock(side_effect=models.__getitem__)
+        filename = "step_40_contracts_demo.py"
+        ensure = function(
+            filename, "_ensure_settlement",
+            business_model=lambda current, model: current[model],
+            _demo_action_record=lambda *args: self.fail("Draft pricing must use declared business seats"),
+            _DEMO_DOCUMENT_SUBMITTER="project_member",
+            fields=SimpleNamespace(Date=SimpleNamespace(context_today=lambda user: date(2026, 1, 1))),
+        )
+        result = ensure(env, SimpleNamespace(id=1), Mock(type="in"))
+        self.assertIs(result, draft)
+        self.assertEqual(line.create.call_count, 2)
+        total = sum(call.args[0]["price_unit"] for call in line.create.call_args_list)
+        draft.write.assert_called_once_with({
+            "settlement_amount": total, "submitted_amount": total, "approved_amount": total,
+        })
+        advance = Mock()
+        function(filename, "_approve_settlement", advance_settlement=advance,
+                 _DEMO_DOCUMENT_SUBMITTER="project_member")(env, draft)
+        advance.assert_called_once_with(draft, complete=False, submitter_xmlid="project_member")
 
     def test_terminal_stage_projects_complete_their_settlement(self):
         source = (
