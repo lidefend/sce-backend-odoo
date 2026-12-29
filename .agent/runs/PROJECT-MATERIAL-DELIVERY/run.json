@@ -1,0 +1,150 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "项目经理施工计划保存、确认、锁定与进度回读，物资岗首次需求、采购品项确认、验收、仓库和直送交接。仅新装隔离环境，保留角色和公司边界。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "PROJECT-MATERIAL-DELIVERY",
+  "branch": "feature/project-material-delivery",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-MATERIAL-DELIVERY.yaml",
+  "record": ".agent/goals/PROJECT-MATERIAL-DELIVERY.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-RECEIPT-1462.yaml",
+    ".agent/goals/PLAN-SUBVIEW-1464.yaml",
+    ".agent/goals/PROJECT-MATERIAL-DELIVERY.yaml",
+    ".agent/goals/PURCHASE-ITEM-1460.yaml",
+    ".agent/goals/STOCK-NOTE-AUTHOR-1465.yaml",
+    ".agent/runs/MATERIAL-RECEIPT-1462/run.json",
+    ".agent/runs/PLAN-SUBVIEW-1464/run.json",
+    ".agent/runs/PROJECT-MATERIAL-DELIVERY/run.json",
+    ".agent/runs/PURCHASE-ITEM-1460/run.json",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/scope.md",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/purchase_extend.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/stock_extend.py",
+    "addons/smart_construction_core/models/support/stock_internal_note.py",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_construction_core/views/core/material_plan_views.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/support/product_extend_views.xml",
+    "addons/smart_construction_core/wizard/material_plan_to_rfq.py",
+    "addons/smart_core/core/contract_source_extensions.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/plan_subview_1464.md",
+    "docs/ops/iterations/project-material-delivery.md",
+    "docs/ops/iterations/purchase-item-1460.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/test_formal_list_configuration_baseline.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "backend"
+  },
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "checks": {
+    "handoff": {
+      "kind": "runtime",
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py"
+      ]
+    },
+    "source": {
+      "target": "verify.business_config.formal_list.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_formal_list_configuration_baseline.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/core/form_configuration_compiler.py",
+        "addons/smart_construction_core/core_extension.py",
+        "make/runtime_ops.mk",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+      ]
+    },
+    "plan": {
+      "target": "verify.payment.approval_state_machine.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/core/form_configuration_compiler.py",
+        "addons/smart_construction_core/core_extension.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/models/core/plan_management.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/state_machine.py"
+      ]
+    },
+    "project": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "对照收货 Form 修订和项目经理用例终态，完成受管组合选测后冻结，未授权部署或合并。",
+  "validation_trace": "首次需求与混合收货 → verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_first_demand_receipt、test_mixed_receipt_authority，防重 → TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。子视图归属 → verify.business_config.formal_list.unit、verify.payment.approval_state_machine.unit。项目经理办理 → verify.product.fact_closure.orm 唯一安装态事实。"
+}

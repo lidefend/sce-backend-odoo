@@ -30,7 +30,7 @@ class MaterialPlanToRfqWizard(models.TransientModel):
         self.ensure_one()
         active_model = self._context.get("active_model")
         active_ids = self._context.get("active_ids", [])
-        if not active_model or not active_ids:
+        if active_model not in ("project.material.plan", "project.material.plan.line") or not active_ids:
             raise UserError(_("请从物资计划中选择待生成的行后再操作。"))
         try:
             records = self.env[active_model].browse(active_ids)
@@ -46,7 +46,7 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                 for line in lines:
                     yield line, rec
             else:
-                yield rec, rec
+                yield rec, rec.plan_id if rec._name == "project.material.plan.line" else rec
 
     def action_generate_rfq(self):
         self.ensure_one()
@@ -82,9 +82,8 @@ class MaterialPlanToRfqWizard(models.TransientModel):
             grouped_lines.setdefault(parent, []).append(line)
 
         for parent, lines in grouped_lines.items():
-            project = getattr(parent, "project_id", False)
-            if not project:
-                raise UserError(_("物资计划缺少项目，不能生成询比价。"))
+            parent._check_business_anchor()
+            project = parent.project_id
             rfq_vals = {
                 "project_id": project.id,
                 "source_material_plan_id": parent.id if parent._name == "project.material.plan" else False,
@@ -92,47 +91,16 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                 "line_ids": [],
             }
             for line in lines:
-                material_catalog = getattr(line, "material_catalog_id", False)
-                if not material_catalog:
-                    raise UserError(_("物资计划缺少材料档案，请补全材料档案后再生成询比价。"))
-                product = getattr(line, "product_id", None)
-                if not product:
-                    product = material_catalog._get_native_product()
-                if not product:
-                    raise UserError(_("材料档案缺少原生产品身份，请联系管理员。"))
-                qty = (
-                    getattr(line, "qty", None)
-                    or getattr(line, "product_qty", None)
-                    or getattr(line, "quantity", None)
-                    or getattr(line, "requested_qty", None)
-                    or 1.0
-                )
-                uom = getattr(line, "product_uom_id", None) or getattr(line, "uom_id", None)
-                if not uom:
-                    uom = material_catalog.uom_id
-                if not uom and product and hasattr(product, "uom_po_id"):
-                    uom = product.uom_po_id or product.uom_id
-                if not uom:
-                    raise UserError(_("计划行缺少计量单位，请补全后再生成询比价。"))
+                demand = parent._prepare_purchase_request_line_vals(line)
                 for supplier in suppliers:
                     rfq_vals["line_ids"].append(
                         (
                             0,
                             0,
                             {
-                                "source_material_plan_line_id": line.id
-                                if line._name == "project.material.plan.line"
-                                else False,
+                                **demand,
                                 "supplier_id": supplier.id,
-                                "product_id": product.id,
-                                "material_catalog_id": material_catalog.id,
-                                "material_spec": getattr(line, "spec_model", False)
-                                or getattr(line, "spec", False)
-                                or material_catalog.spec_model,
-                                "product_uom_id": uom.id,
-                                "qty": qty,
                                 "unit_price": getattr(line, "price_unit", None) or getattr(line, "price", None) or 0.0,
-                                "note": getattr(line, "note", False),
                             },
                         )
                     )

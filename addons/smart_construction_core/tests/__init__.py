@@ -208,3 +208,4 @@ from . import test_configuration_fact_validity
 from . import test_intent_runtime_first_batch
 
 from . import test_organization_template
+from . import test_purchase_item_handoff

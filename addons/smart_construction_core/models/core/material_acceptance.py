@@ -155,7 +155,7 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
                 vals["material_spec"] = catalog.spec_model or ""
                 defaulted_fields.append("material_spec")
             vals["product_id"] = catalog_product.id
-        elif not vals.get("product_id"):
+        elif not vals.get("product_id") and not vals.get("source_material_plan_line_id"):
             vals["product_id"] = self._sc_default_product_id()
             defaulted_fields.append("product_id")
         if not vals.get("qty"):
@@ -620,6 +620,8 @@ class ScMaterialPurchaseRequest(models.Model):
         return self._action_open_rfq(rfq)
 
     def _prepare_purchase_order_line_vals(self, line):
+        if not line.product_id or line.product_id.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
+            raise ValidationError(_("生成采购订单前请先确认真实采购品项。"))
         material_name = line.material_catalog_id.display_name if line.material_catalog_id else line.product_id.display_name
         name = material_name
         if line.material_spec:
@@ -760,7 +762,9 @@ class ScMaterialPurchaseRequestLine(models.Model):
     sequence = fields.Integer(default=10)
     source_material_plan_line_id = fields.Many2one("project.material.plan.line", string="来源计划明细", index=True)
     project_id = fields.Many2one("project.project", string="项目", related="request_id.project_id", store=True, index=True)
-    product_id = fields.Many2one("product.product", string="材料", required=True, index=True)
+    demand_name = fields.Char(string="需求材料", related="source_material_plan_line_id.material_name")
+    demand_date = fields.Date(string="需用日期", related="source_material_plan_line_id.plan_id.date_plan")
+    product_id = fields.Many2one("product.product", string="采购品项", index=True)
     material_catalog_id = fields.Many2one("sc.material.catalog", string="材料档案", index=True)
     material_spec = fields.Char(string="规格型号")
     product_uom_id = fields.Many2one("uom.uom", string="单位")
@@ -789,7 +793,7 @@ class ScMaterialPurchaseRequestLine(models.Model):
     @api.onchange("product_id")
     def _onchange_product_id(self):
         for record in self:
-            if record.product_id and not record.material_catalog_id:
+            if record.product_id and not record.material_catalog_id and not record.source_material_plan_line_id:
                 record.product_uom_id = record.product_id.uom_id
                 if not record.material_spec:
                     record.material_spec = record.product_id.default_code or ""
@@ -2472,6 +2476,8 @@ class ScMaterialRfq(models.Model):
         return self.line_ids.filtered(lambda line: line.quote_status != "abandoned")
 
     def _prepare_purchase_order_line_vals(self, line):
+        if not line.product_id or line.product_id.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
+            raise ValidationError(_("生成采购订单前请先确认真实采购品项。"))
         material_name = line.material_catalog_id.display_name if line.material_catalog_id else line.product_id.display_name
         name = material_name
         if line.material_spec:
@@ -2559,7 +2565,9 @@ class ScMaterialRfqLine(models.Model):
         required=True,
         index=True,
     )
-    product_id = fields.Many2one("product.product", string="材料", required=True, index=True)
+    demand_name = fields.Char(string="需求材料", related="source_material_plan_line_id.material_name")
+    demand_date = fields.Date(string="需用日期", related="source_material_plan_line_id.plan_id.date_plan")
+    product_id = fields.Many2one("product.product", string="采购品项", index=True)
     material_catalog_id = fields.Many2one("sc.material.catalog", string="材料档案", index=True)
     material_spec = fields.Char(string="规格型号")
     product_uom_id = fields.Many2one("uom.uom", string="单位")
@@ -2598,7 +2606,7 @@ class ScMaterialRfqLine(models.Model):
     @api.onchange("product_id")
     def _onchange_product_id(self):
         for record in self:
-            if record.product_id and not record.material_catalog_id:
+            if record.product_id and not record.material_catalog_id and not record.source_material_plan_line_id:
                 record.product_uom_id = record.product_id.uom_id
                 if not record.material_spec:
                     record.material_spec = record.product_id.default_code or ""

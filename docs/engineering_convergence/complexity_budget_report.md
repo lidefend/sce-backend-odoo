@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5544`
+- Scanned files: `5545`
 - Files requiring split plan: `111`
 - Files above warning threshold: `194`
 
@@ -34,8 +34,8 @@ Generated from repository source files. This report is informational during the 
 | 3728 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
+| 3432 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3432 | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3424 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3146 | Python source | `addons/smart_core/handlers/api_data.py` |
@@ -349,8 +349,8 @@ Generated from repository source files. This report is informational during the 
 | 3728 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
+| 3432 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3432 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3424 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3146 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |

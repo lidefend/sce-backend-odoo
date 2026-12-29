@@ -199,8 +199,10 @@
                             <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="source_material_plan_line_id"/>
-                                    <field name="material_catalog_id" required="1"/>
+                                    <field name="source_material_plan_line_id" readonly="1" optional="hide"/>
+                                    <field name="demand_name" readonly="1"/>
+                                    <field name="demand_date" readonly="1" optional="show"/>
+                                    <field name="material_catalog_id" readonly="source_material_plan_line_id" required="not source_material_plan_line_id"/>
                                     <field name="product_id" invisible="1"/>
                                     <field name="material_spec"/>
                                     <field name="product_uom_id"/>
@@ -740,13 +742,15 @@
                             <field name="line_ids">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="source_material_plan_line_id"/>
+                                    <field name="source_material_plan_line_id" readonly="1" optional="hide"/>
+                                    <field name="demand_name" readonly="1"/>
+                                    <field name="demand_date" readonly="1" optional="show"/>
                                     <field name="source_material_purchase_request_line_id"/>
                                     <field name="supplier_id"/>
                                     <field name="supplier_contact_name"/>
                                     <field name="supplier_contact_phone"/>
                                     <field name="quote_status"/>
-                                    <field name="material_catalog_id" required="1"/>
+                                    <field name="material_catalog_id" readonly="source_material_plan_line_id" required="not source_material_plan_line_id"/>
                                     <field name="product_id" invisible="1"/>
                                     <field name="material_spec"/>
                                     <field name="product_uom_id"/>

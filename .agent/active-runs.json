@@ -505,6 +505,8 @@
     "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json",
     "fix/contract-worksheet-final-price": ".agent/runs/BE-CONTRACT-WORKSHEET-AMOUNT/run.json",
     "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
-    "fix/employee-role-1455-1456": ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json"
+    "fix/employee-role-1455-1456": ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json",
+    "feature/project-material-delivery": ".agent/runs/PROJECT-MATERIAL-DELIVERY/run.json",
+    "feature/purchase-item-1460": ".agent/runs/PURCHASE-ITEM-1460/run.json"
   }
 }

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PURCHASE-ITEM-1460",
+    "title": "采购品项准备与项目材料交接",
+    "status": "active",
+    "formal_product_layer": "P1 smart_construction_core / P4 verification",
+    "objective": "按 #1461 从首次项目需求开始核对 #1460 采购品项、报价、验收和部分入库。不改变角色权限，不操作练习库。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/PURCHASE-ITEM-1460.yaml",
+        ".agent/runs/PURCHASE-ITEM-1460/run.json",
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "docs/ops/iterations/purchase-item-1460.md",
+        "addons/smart_construction_core/models/core/material_plan.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/views/core/material_plan_views.xml",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/wizard/material_plan_to_rfq.py"
+      ],
+      "product_behavior": "按 #1461 从首次项目需求开始核对 #1460 采购品项、报价、验收和部分入库。不改变角色权限，不操作练习库。"
+    }
+  }
+}
