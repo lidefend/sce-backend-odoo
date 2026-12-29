@@ -1,0 +1,53 @@
+goal:
+  id: NATIVE-VIEW-CONFIG-01A
+  title: Native configuration capability matrix and entry opportunity audit
+  status: verification_pending
+  formal_product_layer: P4 read-only audit
+  layer_target:
+    - native_odoo_configuration_facts
+    - smart_core_existing_projection_and_consumption
+    - smart_construction_core_existing_page_configuration
+    - generic_frontend_existing_presentation
+  baseline:
+    branch: origin/main
+    full_sha: 97f673f55221597905c7c6ca781725f5cfec93b0
+    authority: "#1370 merged baseline"
+  objective: >-
+    Complete a read-only audit of native configuration adoption across the
+    formal 144-entry universe and register only proven contract or consumption
+    gaps, prioritizing daily contracts, income/expense contracts, project
+    ledger and tax reports.
+  outputs:
+    - docs/audit/native-view-config-01/native_configuration_capability_matrix_v1.md
+    - docs/audit/native-view-config-01/formal_entry_configuration_opportunities_144_v1.csv
+    - docs/audit/native-view-config-01/proven_contract_consumption_gap_ledger_v1.md
+  audit_facts:
+    formal_entries: 144
+    action_entries: 143
+    scene_entries: 1
+    priority_studies: 5
+    priority_candidates: 13
+    retain_until_evidence: 126
+    admitted_gaps: 2
+  constraints:
+    - no product code
+    - no new contract, component, model, handler, route or renderer
+    - no ORM, module upgrade or browser inventory
+    - source facts, market opportunity and runtime proof remain distinct
+  acceptance:
+    - every capability atom traces declaration, contract, presentation, execution and evidence
+    - all 144 entries have priority, current views, opportunity and prerequisite codes
+    - Policy/acceptance differences remain visible
+    - only reproducible gaps with native fact and business demand are admitted
+    - daily contract default project grouping is verified before proposing a worksheet
+    - project Kanban and tax Pivot/Graph inventory differences are not mislabeled as proven code defects
+    - no user benefit means retaining current state is allowed
+  exclusions:
+    - NVC-04 pilot implementation
+    - NVC-05 page-type rollout
+    - cost-subject study before PR #1369 merges
+    - deployment and user acceptance
+  rollback: >-
+    Revert the read-only audit branch. No runtime state, database or product
+    behavior changes.
+  run: .agent/runs/NATIVE-VIEW-CONFIG-01A/run.json
