@@ -152,7 +152,7 @@ def main() -> int:
     for token in (
         "constticket=onchangeRequests.begin('onchange');",
         "constdraft=buildOnchangeDraftSnapshot(onchangeDraftFields(),comparableDraftValue);",
-        "applyOnchangeRoundtrip(ticket,draft,values,changed)",
+        "applyOnchangeRoundtrip(ticket,draft,values,{changed,initializing})",
         "if(activeOnchange?.ticket===ticket)activeOnchange=undefined;",
     ):
         if token not in onchange_dispatch:
@@ -173,7 +173,8 @@ def main() -> int:
     for token in (
         "constresponse=await(context.requestOnchange||triggerOnchange)({",
         "if(!ownsOnchangeDraft(ticket,draft))returnfalse;",
-        "returncommitOnchangeResponse(normalizeOnchangeResponse(response),changed);",
+        "changed_fields:roundtrip.initializing?[]:roundtrip.changed,",
+        "returncommitOnchangeResponse(normalizeOnchangeResponse(response),roundtrip.changed);",
     ):
         if token not in onchange_apply:
             errors.append(f"applyOnchangeRoundtrip missing behavior boundary: {token}")
