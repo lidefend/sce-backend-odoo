@@ -99,20 +99,6 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             self.assertEqual(quick[0]["release_state"], "released")
             self.assertEqual(quick[0]["capability_maturity"], "RELEASED_FOUNDATION")
 
-    def test_my_work_publishes_workspace_scene_in_both_products(self):
-        _, publication = project(load_source())
-        for product in publication["products"]:
-            with self.subTest(product=product["product_key"]):
-                rows = [
-                    row for group in product["menu_groups"] for row in group["menus"]
-                    if row["menu_xmlid"] == "smart_construction_core.menu_sc_my_work"
-                ]
-                self.assertEqual(len(rows), 1)
-                self.assertEqual(rows[0]["target_scene_key"], "my_work.workspace")
-                self.assertEqual(rows[0]["entry_target_policy"], "scene_entry")
-                self.assertEqual(rows[0]["scene_key"], "my_work.workspace")
-                self.assertFalse(rows[0]["res_model"])
-
     def test_generated_copies_cannot_drift_from_source(self):
         for path, expected in artifacts().items():
             self.assertEqual(path.read_text(encoding="utf-8"), expected, str(path))
@@ -126,9 +112,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
 
     def test_missing_native_target_fails_closed(self):
         source = load_source()
-        bindings = [row["binding"] for row in source["product_contract"]["centers"][0]["level_two"]]
-        binding = next(row for row in bindings if row["menu_xmlid"] == "smart_construction_core.menu_sc_operating_metrics_project")
-        binding.pop("action_xmlid")
+        source["product_contract"]["centers"][0]["level_two"][1]["binding"].pop("action_xmlid")
         with self.assertRaisesRegex(ValueError, "action and model"):
             project(source)
 

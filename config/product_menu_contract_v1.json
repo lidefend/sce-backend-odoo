@@ -35,8 +35,6 @@
         {
           "name": "我的工作",
           "delivery": "RELEASED_FOUNDATION",
-          "entry_target_policy": "scene_entry",
-          "target_scene_key": "my_work.workspace",
           "release_state": "released"
         },
         {

@@ -111,8 +111,6 @@
       "menu_xmlid": "smart_construction_core.menu_sc_my_work",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
-      "entry_target_policy": "scene_entry",
-      "target_scene_key": "my_work.workspace",
       "release_state": "released"
     },
     {
