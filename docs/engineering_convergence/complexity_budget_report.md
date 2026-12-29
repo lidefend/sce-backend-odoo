@@ -320,7 +320,7 @@ Generated from repository source files. This report is informational during the 
 | 271 | Shell script | `scripts/contract/gate_contract.sh` |
 | 271 | Shell script | `scripts/verify/production_blocker_image.sh` |
 | 261 | Shell script | `scripts/dev/frontend_acceptance_operation_entry.sh` |
-| 252 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
+| 253 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 
 ## Largest Files
 

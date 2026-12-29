@@ -208,7 +208,8 @@ def purchase_draft(env, *, snapshot=False):
 def approval_workspace(env):
     """Run only the joint approval journey, on the registered throwaway release profile."""
     if (env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
-            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-release'
+            or env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
+            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-purchase'
             or env.get('DB_NAME') != 'sc_frontend_acceptance'):
         raise ValueError('approval journey requires disposable release resources')
     command(['make', '--no-print-directory', 'backend.acceptance.up'], env)
@@ -235,6 +236,8 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
     if command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip():
         raise ValueError('freeze a clean candidate before the disposable full release')
     head = command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip()
+    # FE-STD-02 and approvals share the existing disposable carrier and lease.
+    purchase = purchase or approval
     profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
@@ -378,7 +381,7 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
             if approval:
                 receipt['approval_status'] = receipt.pop('release_status')
-            if purchase:
+            elif purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:

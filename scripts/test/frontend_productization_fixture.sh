@@ -32,7 +32,8 @@ if [[ "$DB_NAME" == sc_frontend_acceptance ]]; then
 fi
 
 if [[ -n "${SC_APPROVAL_WORKSPACE_STAGE:-}" ]]; then
-  [[ "$COMPOSE_PROJECT_NAME" == sc-fe-local-release && "$SC_ACCEPTANCE_RUNTIME_PROFILE" == disposable &&
+  [[ "$COMPOSE_PROJECT_NAME" == sc-fe-local-purchase && "$SC_ACCEPTANCE_RUNTIME_PROFILE" == disposable &&
+     "$SC_DISPOSABLE_PURPOSE" == purchase &&
      "$DB_NAME" == sc_frontend_acceptance && "$SC_FRONTEND_ACCEPTANCE_RUNTIME_ENTRY" == operation_entry_v1 ]] || exit 24
   case "$SC_APPROVAL_WORKSPACE_STAGE" in
     prepare|resubmit|revoke|readback) ;;

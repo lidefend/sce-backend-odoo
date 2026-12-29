@@ -166,11 +166,11 @@ for (const existing of [false, true]) {
         self.assertNotIn('verify.frontend.release.local', plan)
         self.assertNotIn('--purchase-draft', plan)
         with patch.object(runner, 'command') as invoke:
-            for profile in (runner.resolve('local'), runner.resolve('disposable', purchase=True)):
+            for profile in (runner.resolve('local'), runner.resolve('disposable'), runner.resolve('disposable', purchase=True)):
                 with self.assertRaises(ValueError):
                     runner.approval_workspace(profile)
             invoke.assert_not_called()
-            runner.approval_workspace(runner.resolve('disposable'))
+            runner.approval_workspace(dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase'))
             self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/approval_workspace_browser.mjs'])
             self.assertFalse(any('verify.frontend.release.local' in c.args[0] for c in invoke.call_args_list))
         subprocess.run(['node', '--check', 'scripts/verify/approval_workspace_browser.mjs'], cwd=ROOT, check=True)

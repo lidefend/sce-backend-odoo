@@ -6,7 +6,8 @@ import { attachCapture, navigateEntry, releasedNavigationLeaves } from './busine
 
 const env = process.env;
 assert.equal(env.SC_ACCEPTANCE_RUNTIME_PROFILE, 'disposable');
-assert.equal(env.COMPOSE_PROJECT_NAME, 'sc-fe-local-release');
+assert.equal(env.COMPOSE_PROJECT_NAME, 'sc-fe-local-purchase');
+assert.equal(env.SC_DISPOSABLE_PURPOSE, 'purchase');
 assert.equal(env.DB_NAME, 'sc_frontend_acceptance');
 assert.equal(env.FRONTEND_URL, 'http://127.0.0.1:' + env.FRONTEND_ACCEPTANCE_PORT);
 assert.ok(env.SC_ACCEPTANCE_FIXTURE_PASSWORD);
