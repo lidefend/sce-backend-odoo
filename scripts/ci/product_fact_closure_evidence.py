@@ -104,6 +104,58 @@ def identity(root: Path = ROOT) -> dict:
     }
 
 
+# PR 1448 replay on 636d6da05: 3,333 post-test queries, no generated page
+# contracts. Keep headroom for fixture variation, never rebase on the last PR.
+FIXED_SQL_LIMIT = 4000
+
+
+def _iteration_cost(log, database, receipt, scope, fields):
+    metrics = local_test_runner.orm_execution_metrics(log, database)
+    reported = receipt.get("orm_metrics")
+    if (not isinstance(reported, dict) or metrics.get("post_test_count") != 1
+            or any(reported.get(k) != v for k, v in metrics.items())):
+        raise ValueError("missing or inconsistent ORM post-test counters")
+
+    selected = scope.get("business_regressions", [])
+    for check, marker in (
+        ("payment_print", "The PDF report has been generated for model:"),
+        ("enterprise", "done importing data into model: res.users"),
+        ("contract_duties", "contract_duties: AUTH-NAV-01"),
+        ("settlement_authority", "contract_settlement_authority: AUTH-NAV-01"),
+    ):
+        if marker in log and check not in selected:
+            raise ValueError(f"unplanned ORM work: {check}")
+
+    # Subtract only delimited, plan-bound work, including on large mixed PRs.
+    expected = [
+        name for name, active in (
+            ("business", selected),
+            ("widget", scope.get("native_widget_impact")),
+            ("configuration", receipt["configuration_fact_scope"] is not None
+             and not scope.get("widget_only") and not (scope.get("regression_only") and not scope.get("paths"))),
+            ("analysis", scope.get("native_analysis_required") is True),
+            ("fields", fields is not None),
+        ) if active
+    ]
+    segments = list(re.finditer(
+        r"^FACT_WORK_BEGIN=(\w+)\r?\n(.*?)^FACT_WORK_END=\1 sql=(\d+) seconds=(\d+\.\d+)\s*$",
+        log, re.M | re.S,
+    ))
+    if ([m[1] for m in segments] != expected or log.count("FACT_WORK_BEGIN=") != len(expected)
+            or log.count("FACT_WORK_END=") != len(expected)):
+        raise ValueError(f"invalid ORM work boundaries, expected {expected}")
+    cost = {m[1]: {"sql": int(m[3]), "contracts": m[2].count("contractSlo {"), "seconds": float(m[4])}
+            for m in segments}
+    fixed_sql = metrics["post_test_sql_queries"] - sum(row["sql"] for row in cost.values())
+    fixed_contracts = metrics["contract_generations"] - sum(row["contracts"] for row in cost.values())
+    fixed_seconds = metrics["post_test_seconds"] - sum(row["seconds"] for row in cost.values())
+    if not 0 < fixed_sql <= FIXED_SQL_LIMIT or fixed_contracts != 0 or fixed_seconds < -0.01:
+        raise ValueError(f"fixed ORM work outside budget: SQL={fixed_sql}/{FIXED_SQL_LIMIT}, "
+                         f"contracts={fixed_contracts}/0, seconds={fixed_seconds:.2f}, scoped={cost}")
+    cost["fixed"] = {"sql": fixed_sql, "contracts": fixed_contracts, "seconds": round(fixed_seconds, 2)}
+    return cost
+
+
 def validate_evidence(
     receipt_bytes: bytes,
     log_bytes: bytes,
@@ -253,18 +305,22 @@ def validate_evidence(
         "system_user_role_creation",
         "system_user_role_import",
     }
-    if (
-        not isinstance(enterprise_settings_checks, dict)
-        or set(enterprise_settings_checks)
-        != required_enterprise_settings_checks
-        or any(
-            value is not True
-            for value in enterprise_settings_checks.values()
-        )
-    ):
-        raise ValueError(
-            "product fact closure enterprise settings assertion evidence mismatch"
-        )
+    regressions = (configuration_scope or {}).get("business_regressions", [])
+    if expected_release_mode == "iteration" and alignment.get("business_regressions") != regressions:
+        raise ValueError("product fact closure business regression scope mismatch")
+    enterprise_required = expected_release_mode == "release" or "enterprise" in regressions
+    if enterprise_required:
+        if (
+            not isinstance(enterprise_settings_checks, dict)
+            or set(enterprise_settings_checks) != required_enterprise_settings_checks
+            or any(value is not True for value in enterprise_settings_checks.values())
+        ):
+            raise ValueError("product fact closure enterprise settings assertion evidence mismatch")
+    elif enterprise_settings_checks is not None:
+        raise ValueError("unexpected enterprise settings evidence outside selected scope")
+    cost = None
+    if expected_release_mode == "iteration":
+        cost = _iteration_cost(plain_log, database, receipt, configuration_scope or {}, native_field_scope)
     return {
         "status": "VERIFIED",
         "module": expected["module"],
@@ -272,6 +328,7 @@ def validate_evidence(
         "selector": expected["selector"],
         "method": expected["case"],
         "test_count": 1,
+        "iteration_cost": cost,
         "database": database,
         "result": "matched",
         "obligations": expected["obligations"],
@@ -281,6 +338,7 @@ def validate_evidence(
         "published_snapshot_checked": alignment[
             "published_snapshot_checked"
         ],
+        "business_regressions": alignment.get("business_regressions"),
         "enterprise_settings_checks": enterprise_settings_checks,
         "release_verification": alignment["release_verification"],
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
@@ -366,6 +424,20 @@ def run_current(*, root: Path = ROOT) -> int:
             file=sys.stderr,
         )
         return 2
+    cost = validation["iteration_cost"]
+    if cost:
+        print("[product.fact.closure] work=" + json.dumps(cost, sort_keys=True))
+        fixed = cost["fixed"]
+        if (fixed["sql"] >= FIXED_SQL_LIMIT * 0.9 or fixed["seconds"] > 10
+                or (not validation["business_regressions"] and receipt["orm_metrics"]["post_test_seconds"] > 60)):
+            print(f"::warning::Review ORM cost by scope. Fixed SQL {fixed['sql']}/{FIXED_SQL_LIMIT}, "
+                  f"fixed seconds {fixed['seconds']}, post-test seconds {receipt['orm_metrics']['post_test_seconds']}")
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as output:
+                print("## Iteration ORM work\n\n| Scope | SQL | Contracts | Seconds |\n|---|---:|---:|---:|", file=output)
+                for name, row in cost.items():
+                    print(f"| {name} | {row['sql']} | {row['contracts']} | {row['seconds']} |", file=output)
+                print(file=output)
     print(
         "[product.fact.closure] VERIFIED "
         f"selector={validation['selector']} "

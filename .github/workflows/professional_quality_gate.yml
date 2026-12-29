@@ -370,7 +370,20 @@ jobs:
             python3 scripts/ci/prepare_local_test_profile.py \
               --output "${RUNNER_TEMP}/local-test-profile.env"
           echo "LOCAL_TEST_ENV_FILE=${RUNNER_TEMP}/local-test-profile.env" >> "${GITHUB_ENV}"
-          docker compose --env-file "${ci_env}" build odoo
+          if [ "${RUN_PRODUCT_FACT_CLOSURE}" = true ]; then
+            # The installer hides these packages. Keep them out of the CI image
+            # too, while the test carrier still mounts the exact checkout.
+            python3 - <<'PY'
+          from pathlib import Path
+          from scripts.dev.local_test_runner import installation_test_directories
+          with Path("Dockerfile.dockerignore").open("x", encoding="utf-8") as out:
+              print(Path(".dockerignore").read_text(encoding="utf-8"), file=out)
+              for directory in installation_test_directories():
+                  print(directory + "/", file=out)
+          PY
+            trap 'rm -f Dockerfile.dockerignore' EXIT
+            docker compose --env-file "${ci_env}" build odoo
+          fi
 
       - name: Execute owned-logic tooling and backend baseline
         id: owned_logic_baseline

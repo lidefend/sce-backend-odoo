@@ -452,6 +452,7 @@
     "refactor/native-user-01": ".agent/runs/NATIVE-USER-01/run.json",
     "refactor/native-user-02": ".agent/runs/NATIVE-USER-02/run.json",
     "refactor/owned-logic-validation-governance-20261206": ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
+    "refactor/p4-delivery-efficiency-20261229": ".agent/runs/P4-DELIVERY-EFFICIENCY-20261229/run.json",
     "refactor/p4-execution-efficiency-20261203": ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
     "refactor/retire-business-category-20261204": ".agent/runs/RETIRE-BUSINESS-CATEGORY-01-20261204/run.json",
     "refactor/role-capability-menu-authority-20261207": ".agent/runs/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207/run.json",
@@ -499,6 +500,7 @@
     "fix/contract-amount-single-source": ".agent/runs/BE-CONTRACT-AMOUNT-SOURCE-01/run.json",
     "feature/contract-ledger-source-amount-scope": ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
     "feature/native-amount-field-retirement-result": ".agent/runs/NATIVE-AMOUNT-FIELD-RETIREMENT-01/run.json",
-    "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json"
+    "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json",
+    "fix/contract-worksheet-final-price": ".agent/runs/BE-CONTRACT-WORKSHEET-AMOUNT/run.json"
   }
 }

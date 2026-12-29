@@ -503,6 +503,11 @@ pr.publish.preflight: guard.prod.forbid
 	  echo "[pr.publish.preflight] ownership paths=$${#ownership_paths[@]}"; \
 	  python3 scripts/ci/ci_path_ownership.py "$${ownership_paths[@]}"; \
 	fi
+	@set -eo pipefail; \
+	python3 scripts/ci/ci_risk_classifier.py --event pull_request \
+	  --base "$$(git rev-parse --verify "$(PR_BACKEND_PLAN_BASE)^{commit}")" \
+	  --head "$(EXPECTED_HEAD)" --head-ref "$$(git branch --show-current)" | \
+	  python3 -c 'import json,sys; review=json.load(sys.stdin)["native_reuse_review"]; print(json.dumps(review,ensure_ascii=False)); sys.exit(0 if review["status"] in ("not_required","ready_for_review") else "NATIVE_REUSE_REVIEW_EVIDENCE_REQUIRED")'
 	@if [ -n "$(strip $(PR_PUBLISH_TARGETED_CHECKS))" ]; then \
 	  for target in $(PR_PUBLISH_TARGETED_CHECKS); do \
 	    case "$$target" in verify.*) ;; \

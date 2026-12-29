@@ -53,7 +53,7 @@
                 <field name="partner_id" string="发包人" />
                 <field name="project_id" string="项目名称" />
                 <field name="engineering_category_text" string="工程类别" />
-                <field name="amount_untaxed" string="未税合同金额" sum="未税合同金额合计" />
+                <field name="amount_final" sum="最终合同价合计" />
                 <field name="settlement_amount" string="结算金额" sum="结算金额合计" />
                 <field name="invoice_amount" string="累计开票" sum="累计开票合计" />
                 <field name="received_amount" string="累计收款" sum="累计收款合计" />
@@ -65,6 +65,7 @@
                 <field name="entry_user_text" string="录入人" />
                 <field name="entry_time" string="录入时间" />
                 <field name="attachment_text" string="附件" />
+                <field name="amount_untaxed" sum="未税合同金额合计" optional="hide" />
                 <field name="operation_strategy" string="经营方式" optional="hide" />
                 <field name="contract_duration_text" string="合同工期天数" optional="hide" />
             </tree>
@@ -82,14 +83,16 @@
                 <field name="subject" />
                 <field name="name" string="平台合同编号" />
                 <field name="expense_contract_category_id" />
-                <field name="amount_untaxed" string="未税合同金额" sum="未税合同金额合计" />
+                <field name="amount_final" sum="最终合同价合计" />
                 <field name="settlement_amount" sum="结算金额合计" />
+                <field name="invoice_amount" string="累计开票" sum="累计开票合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />
                 <field name="operation_strategy" />
                 <field name="state" />
                 <field name="note" string="备注" />
                 <field name="handler_id" />
+                <field name="amount_untaxed" sum="未税合同金额合计" optional="hide" />
             </tree>
         </field>
     </record>
@@ -438,6 +441,8 @@
                     <group name="sc_expense_contract_execution" string="履约信息" col="4" data-sc-anchor="expense-contract-execution" data-sc-collapsible="1" data-sc-collapsed-by-default="1">
                         <field name="settlement_amount" string="已结算" readonly="1" />
                         <field name="settlement_balance" string="未结算" readonly="1" />
+                        <field name="invoice_amount" string="累计开票" readonly="1" />
+                        <field name="uninvoiced_amount" string="未开票" readonly="1" />
                         <field name="paid_amount" readonly="1" />
                         <field name="unpaid_amount" readonly="1" />
                         <field name="historical_confirmed_paid_amount" readonly="1" />
