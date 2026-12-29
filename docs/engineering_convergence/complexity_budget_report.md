@@ -55,9 +55,9 @@ Generated from repository source files. This report is informational during the 
 | 2335 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
+| 2242 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2180 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -95,11 +95,11 @@ Generated from repository source files. This report is informational during the 
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1745 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
+| 1693 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1687 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
-| 1663 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
@@ -370,9 +370,9 @@ Generated from repository source files. This report is informational during the 
 | 2335 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
+| 2242 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2180 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |

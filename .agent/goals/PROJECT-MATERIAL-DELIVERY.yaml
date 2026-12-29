@@ -33,6 +33,7 @@
         "addons/smart_construction_core/models/support/stock_extend.py",
         "addons/smart_construction_core/models/support/stock_internal_note.py",
         "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
         "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/tests/test_user_feedback_business_views.py",

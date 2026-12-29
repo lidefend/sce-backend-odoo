@@ -76,6 +76,9 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                     self.assertIn("read", rights)
                     self.assertNotIn("create", rights)
 
+    def demand_date(self):
+        return Date.context_today(self.as_role("project.material.plan")) + timedelta(days=7)
+
     def plan(self, lines):
         return self.as_role("project.material.plan").create({
             "project_id": self.project.id, "line_ids": [(0, 0, vals) for vals in lines],
@@ -91,7 +94,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         })
         form = Form(self.as_role("project.material.plan"), view="smart_construction_core.view_project_material_plan_form")
         form.project_id = self.project
-        form.date_plan = Date.today()
+        form.date_plan = self.demand_date()
         with form.line_ids.new() as row:
             row.material_name = "首次用料"
             row.spec = "DN50"
@@ -114,7 +117,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(plan.line_ids.product_id)
         with self.assertRaisesRegex(UserError, "需用日期"):
             plan.action_submit()
-        plan.date_plan = Date.today()
+        plan.date_plan = self.demand_date()
         plan.action_submit()
         plan.invalidate_recordset()
         self.assertEqual(plan.state, "approved")
@@ -261,7 +264,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
     def test_unregistered_rfq(self):
         product = self.prepare_item("DN40")
         plan = self.plan([{"material_name": "外购管材", "spec": "DN40", "uom_id": self.unit.id, "quantity": 12}])
-        plan.date_plan = Date.today()
+        plan.date_plan = self.demand_date()
         plan.action_submit()
         wizard = self.as_role("material.plan.to.rfq.wizard").with_context(
             active_model=plan._name, active_ids=plan.ids,
@@ -296,7 +299,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         else:
             plan = self.plan([{"material_name": "首次需求", "spec": spec, "quantity": qty, "uom_id": self.unit.id}
                               for spec, qty in zip(specs, (120, 30))])
-            plan.date_plan = Date.today()
+            plan.date_plan = self.demand_date()
             _logger.info("ITEM1460 project=%s stage=%s demand=%s required=%s",
                          self.project.id, plan.project_id.stage_id.name, plan.id, plan.date_plan)
         plan.action_submit()

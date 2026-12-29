@@ -56,6 +56,32 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "stock.picking": {
+        "sources": ("smart_construction_core.view_sc_material_warehouse_receipt_form",
+                    "smart_construction_core.action_sc_material_warehouse_receipt"),
+        "parent_menu": "smart_construction_core.menu_sc_material_inbound",
+        "parent_action": "smart_construction_core.action_sc_material_inbound_handling",
+        "reason": "入库单通过办理仓库收货打开来源采购收货单。",
+    },
+    "stock.backorder.confirmation": {
+        "sources": ("smart_construction_core.view_sc_material_backorder_form",
+                    "smart_construction_core.action_sc_material_backorder"),
+        "parent_menu": "smart_construction_core.menu_sc_material_inbound",
+        "parent_action": "smart_construction_core.action_sc_material_inbound_handling",
+        "reason": "入库单的部分收货打开原生欠单向导，保留待收后返回原入库单。",
+    },
+    "sc.material.purchase.request.line": {
+        "sources": ("smart_construction_core.view_sc_material_purchase_request_line_item",),
+        "parent_menu": "smart_construction_core.menu_sc_material_purchase_request",
+        "parent_action": "smart_construction_core.action_sc_material_purchase_request",
+        "reason": "采购申请生成采购订单时打开来源申请行确认品项。",
+    },
+    "sc.material.rfq.line": {
+        "sources": ("smart_construction_core.view_sc_material_rfq_line_item",),
+        "parent_menu": "smart_construction_core.menu_sc_material_rfq",
+        "parent_action": "smart_construction_core.action_sc_material_rfq",
+        "reason": "询比价生成采购订单时打开来源询价行确认品项。",
+    },
     "construction.contract": {
         "models": ("construction.contract.income", "construction.contract.expense", "sc.contract.change"),
         "reason": "收支合同通过 contract_id 委托原合同，合同变更通过 contract_id 引用同一主记录。",
@@ -739,6 +765,10 @@ class ConfigurationFactReconciliationMixin:
                 target_model,
                 {},
             )
+            if xmlid in auxiliary.get("sources", ()):
+                parent = self.env.ref(auxiliary["parent_menu"])
+                self.assertEqual(parent.action, self.env.ref(auxiliary["parent_action"]), xmlid)
+                actions.add(auxiliary["parent_action"])
             models.update(auxiliary.get("models") or ())
             if auxiliary and not auxiliary.get("reason"):
                 self.fail(
