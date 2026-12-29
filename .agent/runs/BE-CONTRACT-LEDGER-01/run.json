@@ -46,6 +46,7 @@
     "addons/smart_construction_core/models/projection/contract_execution_position.py",
     "addons/smart_construction_core/models/support/contract_center.py",
     "addons/smart_construction_core/models/support/operating_metrics.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
     "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
     "addons/smart_construction_core/views/core/contract_views.xml",
@@ -64,6 +65,7 @@
       "target": "verify.product.fact_closure.orm",
       "kind": "offline",
       "inputs": [
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
         "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
         "addons/smart_construction_core/models/__init__.py",
         "addons/smart_construction_core/models/core/__init__.py",
