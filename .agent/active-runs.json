@@ -494,6 +494,7 @@
     "feature/auth-nav-01e-publication": ".agent/runs/AUTH-NAV-01E/run.json",
     "fix/be-read-01-field-read-integrity": ".agent/runs/BE-READ-01/run.json",
     "feature/settlement-native-contract-candidates": ".agent/runs/BE-SETTLEMENT-RELATION-01/run.json",
+    "fix/contract-amount-single-source": ".agent/runs/BE-CONTRACT-AMOUNT-SOURCE-01/run.json",
     "feature/native-amount-field-retirement-result": ".agent/runs/NATIVE-AMOUNT-FIELD-RETIREMENT-01/run.json"
   }
 }

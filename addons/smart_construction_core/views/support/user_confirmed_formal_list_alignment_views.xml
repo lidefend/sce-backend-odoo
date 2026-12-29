@@ -206,7 +206,7 @@
                 <field name="expense_execution_counterparty" string="往来单位"/>
                 <field name="expense_execution_engineering_content" string="合同内容"/>
                 <field name="expense_execution_category" string="合同类别"/>
-                <field name="expense_execution_amount_display" string="合同金额"/>
+                <field name="amount_untaxed" string="合同金额"/>
                 <field name="expense_execution_invoice_amount" string="已开票金额"/>
                 <field name="expense_execution_paid_amount" string="已付款金额"/>
                 <field name="expense_execution_unpaid_amount" string="未付款金额"/>

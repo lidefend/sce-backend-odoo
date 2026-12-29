@@ -1501,6 +1501,18 @@ class ConfigurationFactReconciliationMixin:
                                 )
                         continue
                     if (
+                        record._name == "ir.actions.act_window"
+                        and name == "context"
+                        and isinstance(expected, dict)
+                    ):
+                        # Native window actions store the evaluated context as text.
+                        self.assertEqual(
+                            ast.literal_eval(record.with_context(lang=None).context),
+                            expected,
+                            (identity, name, "installed action context differs from source"),
+                        )
+                        continue
+                    if (
                         isinstance(expected, (list, tuple, dict))
                         and record._fields[name].type != "json"
                     ):

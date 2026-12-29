@@ -5,14 +5,6 @@ from odoo import api, fields, models
 class ConstructionContractBusiness(models.Model):
     _inherit = "construction.contract"
 
-    visible_contract_amount = fields.Monetary(
-        string="合同金额",
-        currency_field="currency_id",
-        compute="_compute_visible_contract_amount",
-        inverse="_inverse_visible_contract_amount",
-        store=True,
-        help="标准产品合同金额口径。",
-    )
     document_status = fields.Char(string="单据状态", compute="_compute_document_status")
     engineering_category_text = fields.Char(string="工程类别")
     affiliated_person = fields.Char(string="挂靠人")
@@ -36,11 +28,13 @@ class ConstructionContractBusiness(models.Model):
         currency_field="currency_id",
         compute="_compute_visible_unreceived_amounts",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     visible_unreceived_rate = fields.Char(
         string="未收款比例",
         compute="_compute_visible_unreceived_amounts",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     expense_execution_status_display = fields.Char(
         string="单据状态（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
@@ -66,9 +60,6 @@ class ConstructionContractBusiness(models.Model):
     expense_execution_category = fields.Char(
         string="合同类别（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
     )
-    expense_execution_amount_display = fields.Char(
-        string="合同金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
-    )
     expense_execution_invoice_amount = fields.Char(
         string="已开票金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
     )
@@ -76,7 +67,8 @@ class ConstructionContractBusiness(models.Model):
         string="已付款金额", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
     )
     expense_execution_unpaid_amount = fields.Char(
-        string="未付款金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
+        string="未付款金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     expense_execution_uninvoiced_amount = fields.Char(
         string="未开票金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
@@ -98,22 +90,15 @@ class ConstructionContractBusiness(models.Model):
         currency_field="currency_id",
         compute="_compute_contract_receivable_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     contract_unreceived_rate = fields.Char(
         string="平台未收款比例",
         compute="_compute_contract_receivable_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
 
-
-    @api.depends("amount_untaxed")
-    def _compute_visible_contract_amount(self):
-        for rec in self:
-            rec.visible_contract_amount = rec.amount_untaxed or 0.0
-
-    def _inverse_visible_contract_amount(self):
-        for rec in self:
-            rec.amount_untaxed = rec.visible_contract_amount
 
     @api.depends("visible_invoice_amount", "visible_received_amount")
     def _compute_visible_invoice_unreceived_amount(self):
@@ -123,14 +108,14 @@ class ConstructionContractBusiness(models.Model):
             )
 
     @api.depends(
-        "visible_contract_amount",
+        "amount_untaxed",
         "visible_received_amount",
     )
     def _compute_visible_unreceived_amounts(self):
         for rec in self:
-            unreceived = max((rec.visible_contract_amount or 0.0) - (rec.visible_received_amount or 0.0), 0.0)
+            unreceived = max((rec.amount_untaxed or 0.0) - (rec.visible_received_amount or 0.0), 0.0)
             rec.visible_unreceived_amount = unreceived
-            total = rec.visible_contract_amount or 0.0
+            total = rec.amount_untaxed or 0.0
             rec.visible_unreceived_rate = f"{unreceived / total * 100:.2f}%" if total else ""
 
     @staticmethod
@@ -153,7 +138,7 @@ class ConstructionContractBusiness(models.Model):
         "engineering_content",
         "expense_contract_category_id.name",
         "expense_contract_category_auto_id.name",
-        "visible_contract_amount",
+        "amount_untaxed",
         "visible_invoice_amount",
         "visible_received_amount",
         "visible_unreceived_amount",
@@ -178,7 +163,6 @@ class ConstructionContractBusiness(models.Model):
                 or (rec.expense_contract_category_auto_id.display_name if rec.expense_contract_category_auto_id else "")
                 or ""
             )
-            rec.expense_execution_amount_display = rec._formal_amount_text(rec.visible_contract_amount)
             rec.expense_execution_invoice_amount = rec._formal_amount_text(rec.visible_invoice_amount)
             rec.expense_execution_paid_amount = rec._formal_amount_text(rec.visible_received_amount)
             rec.expense_execution_unpaid_amount = rec._formal_amount_text(rec.visible_unreceived_amount)
@@ -204,10 +188,10 @@ class ConstructionContractBusiness(models.Model):
         for rec in self:
             rec.document_status = state_map.get(rec.state) or rec.state or ""
 
-    @api.depends("visible_contract_amount", "received_amount")
+    @api.depends("amount_untaxed", "received_amount")
     def _compute_contract_receivable_amounts(self):
         for rec in self:
-            total = rec.visible_contract_amount or 0.0
+            total = rec.amount_untaxed or 0.0
             unreceived = total - (rec.received_amount or 0.0)
             rec.contract_unreceived_amount = unreceived
             if not total:
