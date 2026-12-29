@@ -290,6 +290,12 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         )
         self.assertEqual(selected("views/core/settlement_views.xml"), set())
         self.assertEqual(selected("models/core/office_admin_document.py"), {"documents"})
+        for path in (
+            "models/support/approval_reviewer_guard.py",
+            "services/review_work_item_service.py",
+            "tests/test_approval_contract_closure.py",
+        ):
+            self.assertEqual(selected(path), {"approval", "payment_reject"})
 
         # Keep the two real small-diff shapes as negative controls for future routing changes.
         with patch.object(impact, "_changed_methods", return_value={"_compute_contract_candidate_type"}):

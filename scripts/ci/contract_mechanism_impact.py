@@ -243,7 +243,10 @@ def _business_regressions(paths, configuration, *, root, base, head, changed_tes
     if names & {'hr_payroll_document.py', 'hr_payroll_document_views.xml', 'hr_payroll_form_productization_contract.xml'}:
         checks.add('payroll')
     if names & {'approval_policy.py', 'approval_policy_seed.xml', 'approval_policy_tier_sync.xml',
-                'approval_policy_configuration.py', 'safety_management.py', 'tier_validation.py'}:
+                'approval_policy_configuration.py', 'approval_reviewer_guard.py',
+                'review_work_item_service.py', 'safety_management.py', 'tier_validation.py'} or (
+        f'addons/{CONFIG_MODULE}/tests/test_approval_contract_closure.py' in paths
+    ):
         checks.update(('approval', 'payment_reject'))
     if names & {'payment_request.py', 'payment_request_line.py', 'payment_request_views.xml'}:
         checks.add('payment_amount')
