@@ -5,6 +5,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
+from .safety_disclosure_project_scope import assert_safety_disclosure_project_scope
 
 from odoo.addons.smart_construction_core.models.support.state_machine import ScStateMachine
 
@@ -2871,6 +2872,24 @@ class TestP0StateClosure(BusinessTransactionCase):
             disclosure.action_submit()
         disclosure.invalidate_recordset()
         self.assertEqual(disclosure.state, "draft")
+
+    def test_safety_disclosure_rejects_cross_project_plan_for_ordinary_actor(self):
+        home = self._create_project("Safety disclosure source project")
+        other = self._create_project("Safety disclosure alternate project")
+        groups = self.env.ref("base.group_user") | self.env.ref(
+            "smart_construction_core.group_sc_role_safety_quality_manager"
+        )
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Safety disclosure author",
+            "login": "safety-disclosure-author-1470",
+            "notification_type": "inbox",
+            "company_id": self.company.id,
+            "company_ids": [(6, 0, self.company.ids)],
+            "groups_id": [(6, 0, groups.ids)],
+        })
+        home.write({"user_id": actor.id})
+        other.write({"user_id": actor.id})
+        assert_safety_disclosure_project_scope(self, self.env(user=actor.id, su=False), home, other)
 
     def test_project_risk_action_claim_escalate_close_business_flow(self):
         project = self._create_project("P0 Project Risk Action Flow", with_boq=True)

@@ -106,6 +106,8 @@ class NativeModelFieldReconciliationMixin:
                 elif key == "help":
                     actual = field.help or ""
                     expected = expected or ""
+                elif key == "tracking":
+                    actual = getattr(field, "tracking", False) or False
                 else:
                     actual = getattr(field, key)
                 self.assertEqual(

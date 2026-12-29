@@ -49,7 +49,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             def __init__(self, advisory): self.advisory = advisory; self.state = "draft"
             def _check_operator(self): pass
             def filtered(self, predicate): return []
-            def write(self, values): self.state = values["state"]
+            def _check_issue_project(self): pass
+            def _write_acceptance_state(self, state): self.state = state
             def mapped(self, field): return [self.advisory]
         for empty in (False, ""):
             record = Record(empty)

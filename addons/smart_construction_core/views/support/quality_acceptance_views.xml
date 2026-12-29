@@ -21,7 +21,7 @@
         <sheet>
           <group name="quality_acceptance_overview">
             <group name="quality_acceptance_object" data-sc-anchor="quality_acceptance_object" string="验收对象">
-              <field name="project_id"/>
+              <field name="project_id" readonly="state != 'draft'"/>
               <field name="name"/>
               <field name="acceptance_type"/>
               <field name="acceptance_date"/>
@@ -30,16 +30,16 @@
             <group name="quality_acceptance_responsibility_result" data-sc-anchor="quality_acceptance_responsibility_result" string="责任与结果">
               <field name="responsible_id"/>
               <field name="participant_ids" widget="many2many_tags"/>
-              <field name="result"/>
+              <field name="result" readonly="state != 'draft'"/>
               <field name="rectification_deadline" invisible="result not in ['conditional','failed']"/>
             </group>
           </group>
           <group name="quality_acceptance_basis_opinion" data-sc-anchor="quality_acceptance_basis_opinion" string="验收依据与意见">
             <field name="standard"/>
-            <field name="conclusion"/>
+            <field name="conclusion" readonly="state != 'draft'"/>
           </group>
           <group name="quality_acceptance_issue_attachment" data-sc-anchor="quality_acceptance_issue_attachment" string="问题与资料">
-            <field name="issue_ids" widget="many2many_tags"/>
+            <field name="issue_ids" widget="many2many_tags" domain="[('project_id', '=', project_id)]" readonly="state != 'draft'"/>
             <field name="attachment_ids" widget="many2many_binary"/>
           </group>
           <div class="alert alert-info" role="status" invisible="not processing_advisory">
