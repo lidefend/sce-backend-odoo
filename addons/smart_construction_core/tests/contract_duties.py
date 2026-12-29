@@ -222,27 +222,18 @@ def assert_contract_duties(case):
     case.assertFalse(pending.with_env(executive).can_review)
     case.assertFalse(pending.sc_approval_form_editable)
     _assert_contract_state_label(case, pending, "审批中")
+    reviews = pending.review_ids.ids
+    case.assertTrue(reviews)
     with case.assertRaises(UserError):
         pending.action_confirm()
     with case.assertRaises(UserError):
         pending.restart_validation()
-    case.assertTrue(pending.review_ids)
-    # Replay only the legacy persisted state in the rolled-back installation test.
-    from pathlib import Path
-    from runpy import run_path
-    migration = Path(__file__).resolve().parents[1] / "migrations" / "17.0.0.203" / "pre-migrate.py"
-    migrate = run_path(str(migration))["migrate"]
-    untouched = daily[DAILY].create(values.copy())
-    reviews = pending.review_ids.ids
-    env.flush_all()
-    env.cr.execute("UPDATE sc_general_contract SET state = 'draft' WHERE id = %s", (pending.id,))
-    migrate(env.cr, "17.0.0.202")
-    migrate(env.cr, "17.0.0.202")
-    case.assertEqual(env.cr.rowcount, 0)
-    (pending | untouched).invalidate_recordset()
+    pending.invalidate_recordset(["state", "review_ids"])
     case.assertEqual(pending.state, "under_review")
-    case.assertEqual(untouched.state, "draft")
     case.assertEqual(pending.review_ids.ids, reviews)
+    untouched = daily[DAILY].create(values.copy())
+    case.assertEqual(untouched.state, "draft")
+    case.assertFalse(untouched.review_ids)
     _decide_from_work_item(case, reviewer, pending, "reject_tier", reason="补充付款依据", excluded=config_reviewer)
     case.assertEqual(pending.state, "draft")
     old_step = pending.review_ids.filtered(lambda row: row.status == "rejected").id

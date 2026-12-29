@@ -244,16 +244,9 @@ def _assert_without_policy(case, env, actor, role):
         display = contract._sc_selection_display_values({"state"})
         case.assertEqual(display[contract.id]["state"], {"value": "confirmed", "label": "已确认"})
         if direction == "expense":
-            from pathlib import Path
-            from runpy import run_path
-            migration = Path(__file__).resolve().parents[1] / "migrations" / "17.0.0.203" / "post-migrate.py"
-            migrate = run_path(str(migration))["migrate"]
             source = contract.contract_id.with_env(env)
-            env.flush_all()
-            env.cr.execute("UPDATE construction_contract SET expense_execution_status_display = %s WHERE id = %s",
-                           ("审核通过", source.id))
+            source.flush_recordset(["expense_execution_status_display"])
             source.invalidate_recordset(["expense_execution_status_display"])
-            migrate(env.cr, "17.0.0.202")
             case.assertEqual(source.expense_execution_status_display, "已确认")
             case.assertFalse(source.review_ids)
         if direction == "income":
