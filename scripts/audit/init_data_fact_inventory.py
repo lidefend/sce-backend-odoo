@@ -1347,6 +1347,14 @@ def _ensure_database_services(profile: dict[str, str], env: dict[str, str], outp
         raise RuntimeError("failed to start registered local.clean database services")
 
 
+def _demo_data_dir(database: str) -> str:
+    # Compose mounts odoo_data at /var/lib/odoo in each disposable container.
+    # Never select a shared database directory or accept a caller-supplied path.
+    if not SAFE_DB_RE.fullmatch(database) or not database.startswith("sc_demo_init_audit_"):
+        raise ValueError("unsafe demo audit identity")
+    return "/var/lib/odoo/" + database
+
+
 def _drop_database(profile: dict[str, str], env: dict[str, str], database: str, output: Path) -> str:
     if not SAFE_DB_RE.fullmatch(database):
         raise ValueError("unsafe audit database identity")
@@ -1366,6 +1374,15 @@ def _drop_database(profile: dict[str, str], env: dict[str, str], database: str, 
         output / "drop-database.log",
         timeout=120,
     )
+    if code == 0 and database.startswith("sc_demo_init_audit_"):
+        code = _run(
+            _compose(profile) + [
+                "run", "--rm", "--no-deps", "-T", "--entrypoint", "python3", "odoo",
+                "-c", "import os, shutil, sys; p = sys.argv[1]; os.path.lexists(p) and shutil.rmtree(p)",
+                _demo_data_dir(database),
+            ],
+            env, output / "drop-filestore.log", timeout=120,
+        )
     return "removed" if code == 0 else "failed"
 
 
@@ -1568,6 +1585,53 @@ if plan["mode"] == "demo":
                 ("user_id", "=", user.id), ("company_id", "=", payment.company_id.id), ("state", "=", "active"),
             ])
             payload["demo_payment_roles"][login] = assignments.mapped("role_id.code")
+        # Only the explicit Demo audit reads sample files. Never archive their contents.
+        import base64
+        import hashlib
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+        from odoo.addons.smart_core.handlers.file_download import FileDownloadHandler
+
+        downloads = []
+        for model_name, seats in (
+            ("sc.project.document", ("user_sc_project_user", "user_demo_full", "user_wutao_full_product")),
+            ("sc.expense.claim", ("user_sc_fin_01",)),
+            ("payment.request", ("user_demo_full", "user_wutao_full_product")),
+        ):
+            parents = env[model_name].search([("attachment_ids", "!=", False)])
+            for seat in seats:
+                user = env.ref("smart_construction_demo." + seat)
+                acting = parents.with_user(user).sudo(False).with_context(allowed_company_ids=payment.company_id.ids).env
+                for parent in parents:
+                    params = dict(model=model_name, res_id=parent.id, scope="attachments", include_audit=False)
+                    page, _meta = ChatterTimelineHandler(env=acting, payload=dict(params=params)).handle()
+                    downloadable = {{item["id"] for item in page.get("items", []) if item["attachment"]["can_download"]}}
+                    for attachment in parent.attachment_ids:
+                        result = FileDownloadHandler(env=acting, payload=dict(params=dict(id=attachment.id))).handle()
+                        raw = base64.b64decode((result.get("data") or {{}}).get("datas") or b"")
+                        digest = hashlib.sha1(raw).hexdigest() if raw else None
+                        downloads.append(dict(
+                            model=model_name, parent=parent.id, id=attachment.id, seat=seat,
+                            owner_matches=(attachment.res_model, attachment.res_id) == (model_name, parent.id),
+                            offered=attachment.id in downloadable, sha1=digest,
+                            opened=bool(result.get("ok") and digest and digest == attachment.checksum
+                                        and len(raw) == attachment.file_size),
+                        ))
+        payload["demo_downloads"] = downloads
+        images = []
+        for row in xmlid_rows:
+            if row["module"] != "smart_construction_demo" or row["model"] != "hr.employee":
+                continue
+            user = env["hr.employee"].browse(row["res_id"]).user_id
+            partner = user.partner_id.with_user(user).sudo(False)
+            for field in ("image_1920", "image_1024", "image_512", "image_256", "image_128"):
+                attachment = env["ir.attachment"].search([
+                    ("res_model", "=", "res.partner"), ("res_id", "=", partner.id), ("res_field", "=", field),
+                ])
+                raw = base64.b64decode(partner[field] or b"")
+                digest = hashlib.sha1(raw).hexdigest() if raw else None
+                images.append(dict(employee=row["name"], field=field, sha1=digest,
+                                   opened=bool(digest and digest == attachment.checksum)))
+        payload["demo_images"] = images
     project = env.ref("smart_construction_demo.sc_demo_project_001", raise_if_not_found=False)
     if project:
         variations = env["sc.site.variation"].search([
@@ -1650,7 +1714,7 @@ python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/
 exec python3 /usr/bin/odoo \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --data-dir=/tmp/init-data-audit --addons-path={addons} \
+  --data-dir={_demo_data_dir(database) if mode == "demo" else "/tmp/init-data-audit"} --addons-path={addons} \
   -i {",".join(modules)} --without-demo=all \
   --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=warn
 """
@@ -1713,7 +1777,7 @@ python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/
 exec python3 /usr/bin/odoo shell \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
+  --data-dir={_demo_data_dir(database)} --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
 """
     command = _compose(profile) + [
         "run",
@@ -1761,7 +1825,7 @@ python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/
 exec python3 /usr/bin/odoo shell \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
+  {"--data-dir=" + _demo_data_dir(database) if plan["mode"] == "demo" else ""} --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
 """
     command = _compose(profile) + [
         "run",

@@ -53,9 +53,9 @@ Generated from repository source files. This report is informational during the 
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2340 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2330 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2272 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
-| 2266 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -368,9 +368,9 @@ Generated from repository source files. This report is informational during the 
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2340 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2330 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2272 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
-| 2266 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |

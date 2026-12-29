@@ -30,7 +30,7 @@
   },
   "id": "DEMO-SEED-1459",
   "branch": "fix/demo-seed-1459",
-  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
   "status": "verification_pending",
   "goal": ".agent/goals/DEMO-SEED-1459.yaml",
   "record": ".agent/goals/DEMO-SEED-1459.yaml",
@@ -52,7 +52,8 @@
     "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
     "demo_addons/smart_construction_demo/seed/business_roles.py",
     "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
-    "demo_addons/smart_construction_demo/seed/steps/step_company_membership.py"
+    "demo_addons/smart_construction_demo/seed/steps/step_company_membership.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py"
   ],
   "checks": {
     "inventory": {
@@ -92,7 +93,11 @@
         "demo_addons/smart_construction_demo/seed/steps/step_90_verify_demo.py",
         "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
         "demo_addons/smart_construction_demo/data/demo/wutao_full_product_user.xml",
-        "addons/smart_construction_core/models/support/runtime_user_management.py"
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "docker-compose.yml"
       ]
     },
     "supplemental": {
@@ -117,7 +122,8 @@
         "demo_addons/smart_construction_demo/seed/steps/step_90_verify_demo.py",
         "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
         "demo_addons/smart_construction_demo/data/demo/wutao_full_product_user.xml",
-        "addons/smart_construction_core/models/support/runtime_user_management.py"
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py"
       ]
     },
     "lifecycle": {
@@ -133,7 +139,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Check both declared principals against the S69 payment before expansion and the floorplan payment in step 90. Require main-company reads and secondary-company exclusions. Archive clean install, full extension and cleanup before Draft.",
+  "next_exact_step": "Verify fresh Demo with one isolated data directory. Match actual attachment downloads and retained image bytes in addition to the original acceptance facts. Publish a Draft after cleanup.",
   "evidence": {
     "before": ".runtime/issue1459/before/evidence/",
     "before_result": "11 modules installed. release_seed failed at sc.general.contract.action_confirm write ACL for uid 38. profile not reached. Database removed.",
@@ -142,6 +148,8 @@
     "second_run": ".runtime/issue1459/after/evidence/ (ae9b8b848) 11 modules installed. S66 both signed, no approval required. S85 direct active price creation rejected. Database removed.",
     "third_run": ".runtime/issue1459/prices/evidence/ (956b23b90) Installed 11 modules. release_seed reached signed daily contracts and active prices. demo_full step 40 failed on settlement amount write by project member. Database removed.",
     "fourth_run": ".runtime/issue1459/step40/evidence/ (de43d3336) 11 modules, three signed contracts and active prices. Step 40 returned. Project approver denied read of general site variation. Profile rolled back, no generated payment IDs persisted. Database removed.",
-    "fifth_run": ".runtime/issue1459/roles/evidence/ (47d8ed66f) 11 modules, 3 signed contracts, 3 active prices. General variation and contract change returned. Journal posted in transaction. Original demo_90_verify rejected wutao/payment.request. Profile rolled back. Database removed."
+    "fifth_run": ".runtime/issue1459/roles/evidence/ (47d8ed66f) 11 modules, 3 signed contracts, 3 active prices. General variation and contract change returned. Journal posted in transaction. Original demo_90_verify rejected wutao/payment.request. Profile rolled back. Database removed.",
+    "original_full": ".runtime/issue1459/scope/evidence/ (0623bcd4b) installed 11, release_seed + 25 profile steps, 12 document identities, 26 missing-image reads. Database removed.",
+    "attachment_diagnostic": ".runtime/issue1459/attachment-review. See issue #1459. In disposable observations the 75 unowned project files failed file.download while four bound samples passed. Regenerated image hashes differed between runs, with the same 65 replaced employee image IDs. Both databases removed."
   }
 }

@@ -520,6 +520,20 @@ class AttachmentIdempotency(unittest.TestCase):
                 return type(self)(self.values[index])
             return self.values[index]
 
+    def test_project_file_is_owned_by_its_saved_document(self):
+        import base64
+        from unittest.mock import MagicMock
+        attachment = MagicMock()
+        document = MagicMock(_name="sc.project.document", id=17, company_id=SimpleNamespace(id=3))
+        document.env = {"ir.attachment": attachment}
+        document.__getitem__.side_effect = document.env.__getitem__
+        create = function("step_60_attachments_demo.py", "_create_attachment", base64=base64)
+        create(document, "sample.txt", "sample")
+        values = attachment.create.call_args.args[0]
+        self.assertEqual((values["res_model"], values["res_id"], values["company_id"]),
+                         (document._name, 17, 3))
+        self.assertEqual(base64.b64decode(values["datas"]), b"sample")
+
     def test_existing_named_attachment_is_reused(self):
         wanted = SimpleNamespace(name="合同附件清单 · DEMO-PJ-EXEC.txt")
         other = SimpleNamespace(name="其他附件.txt")

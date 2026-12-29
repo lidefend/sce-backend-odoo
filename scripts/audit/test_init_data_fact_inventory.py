@@ -318,8 +318,29 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["stdin_text"], audit._demo_seed_plan()[1])
         program = audit._capture_program({"mode": "demo"}, "readback.json")
         compile(program, "<demo_readback>", "exec")
-        for section in ("daily_contracts", "demo_prices", "demo_documents"):
+        for section in ("daily_contracts", "demo_prices", "demo_documents", "demo_downloads", "demo_images"):
             self.assertIn(f'payload["{section}"]', program)
+
+    def test_disposable_demo_filestore_spans_install_seed_and_capture_only(self):
+        db = "sc_demo_init_audit_0123456789ab"
+        profile = {"COMPOSE_PROJECT_NAME": "sc-local-clean", "DB_USER": "sc_clean_odoo"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(audit, "_run", return_value=0) as run:
+            output = Path(tmp)
+            audit._install(profile, {}, mode="demo", database=db, modules=["base"], output=output)
+            audit._run_demo_seed(profile, {}, db, output)
+            (output / "capture-output").mkdir()
+            (output / "capture-output/readback.json").write_text("{}")
+            audit._capture_runtime(profile, {}, db, {"mode": "demo"}, output)
+            for call in run.call_args_list:
+                self.assertIn("--data-dir=/var/lib/odoo/" + db + " ", call.args[0][-1])
+            self.assertEqual(audit._drop_database(profile, {}, db, output), "removed")
+            self.assertEqual(run.call_args.args[0][-1], "/var/lib/odoo/" + db)
+            run.reset_mock()
+            with self.assertRaises(ValueError):
+                audit._drop_database(profile, {}, "sc_demo", output)
+            run.assert_not_called()
+            run.side_effect = [0, 1]
+            self.assertEqual(audit._drop_database(profile, {}, db, output), "failed")
 
     def test_demo_reuse_needs_completed_current_seed_chain(self):
         plan = dict(mode="demo", modules=["smart_construction_demo"], source_digest="d" * 64)
