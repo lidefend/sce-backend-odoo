@@ -88,6 +88,13 @@ class _ConstructionContractProfessionalMixin(models.AbstractModel):
 
     _contract_type = None
 
+    def _sc_selection_display_values(self, field_names):
+        # Delegated fields use the underlying contract's decision and its id.
+        if not {"state", "validation_status"}.intersection(field_names):
+            return {}
+        parents = self.mapped("contract_id")._sc_selection_display_values(field_names)
+        return {row.id: parents[row.contract_id.id] for row in self if row.contract_id.id in parents}
+
     def _ensure_contract_type(self, vals):
         expected = self._contract_type
         if expected and vals.get("type") not in (None, "", expected):

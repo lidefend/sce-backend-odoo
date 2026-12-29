@@ -49,6 +49,7 @@ def run(env, stage):
         assert env.ref(prefix + "purchase_read") not in get("denied").groups_id
         assert get("revocation").validation_status == "rejected"
         assert get("payment0").state == "approved" and not get("payment0").is_fully_paid
+        assert get("payment0").document_status_display == "审批通过"
         assert get("payment1").state == get("payment2").state == "rejected"
         assert not get("payment1").reject_reason
         assert get("payment2").reject_reason == "请补充发票"

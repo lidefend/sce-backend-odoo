@@ -1029,7 +1029,7 @@ class TenderGuarantee(models.Model):
         "project_id",
         "type",
         "amount",
-        "state",
+        "state", "validation_status",
         "receipt_bank_account_id",
         "receipt_bank_account_id.partner_id",
         "bank_account_id",
@@ -1043,7 +1043,7 @@ class TenderGuarantee(models.Model):
             payload = payload_by_id.get(record.id, {})
             value = lambda label: record._deposit_return_payload_value(payload, label)
             project_name = record.project_id.display_name or ""
-            status = value("状态") or record._deposit_return_state_label(record.state)
+            status = value("状态") or record._sc_approval_state_label() or record._deposit_return_state_label(record.state)
             payment_account = value("支付账户") or record.bank_account_id.acc_number or ""
             payee_unit = value("收款单位") or record.receipt_bank_account_id.partner_id.display_name or ""
             created_at = value("录入时间")

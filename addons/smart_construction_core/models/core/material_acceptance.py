@@ -1409,12 +1409,12 @@ class ScMaterialInbound(models.Model):
         "project_id",
         "create_uid",
         "create_date",
-        "state",
+        "state", "validation_status",
     )
     def _compute_inbound_formal_visible_fields(self):
         state_labels = dict(self._fields["state"].selection)
         for record in self:
-            record.document_status = state_labels.get(record.state) or False
+            record.document_status = record._sc_approval_state_label() or state_labels.get(record.state) or False
             record.project_name_display = record.project_id.display_name if record.project_id else False
             record.payment_status_text = False
             record.settlement_status_text = False

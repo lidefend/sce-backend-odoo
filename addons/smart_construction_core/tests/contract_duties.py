@@ -29,8 +29,13 @@ def assert_contract_duties(case):
     case.assertTrue({DAILY, CHANGE, VARIATION, ROLE_CHANGE, "payment.request"} <= routed)
     for model in sorted(routed):
         case.assertTrue(callable(env[model]._sc_selection_display_values), model)
-        case.assertIn(env[model]._state_field, env[model]._fields, model)
-    _logger.info("APPROVAL-WORKSPACE-01 installed selection projection on %s tier models", len(routed))
+        if "construction.contract" in env[model]._inherits:
+            case.assertEqual(env[model]._inherits["construction.contract"], "contract_id")
+        else:
+            case.assertIn(env[model]._state_field, env[model]._fields, model)
+    delegated = {model for model in routed if "construction.contract" in env[model]._inherits}
+    _logger.info("APPROVAL-WORKSPACE-01 installed selection projection on %s tier models and %s delegated contracts",
+                 len(routed - delegated), len(delegated))
     policies = env["sc.approval.policy"]
     policies.search([
         ("target_model", "in", [ROLE_CHANGE, DAILY, CHANGE, VARIATION]),

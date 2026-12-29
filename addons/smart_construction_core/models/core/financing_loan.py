@@ -308,7 +308,7 @@ class ScFinancingLoan(models.Model):
 
     @api.depends(
         "legacy_document_state",
-        "state",
+        "state", "validation_status",
         "document_no",
         "name",
         "project_id",
@@ -328,7 +328,7 @@ class ScFinancingLoan(models.Model):
         for record in self:
             amount_text = record._financing_loan_amount_text()
             status_value = record.state
-            record.financing_loan_status_display = record._financing_loan_state_label(status_value)
+            record.financing_loan_status_display = record._sc_approval_state_label() or record._financing_loan_state_label(status_value)
             record.financing_loan_document_no = record.document_no or record.name or ""
             record.financing_loan_project_name = (
                 record._financing_loan_visible_value("project_name") or record.project_id.display_name or ""

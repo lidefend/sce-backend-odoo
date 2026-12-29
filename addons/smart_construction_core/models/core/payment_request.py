@@ -1090,7 +1090,7 @@ class PaymentRequest(models.Model):
 
     @api.depends(
         "legacy_document_state",
-        "state",
+        "state", "validation_status",
         "project_id",
         "partner_id",
         "actual_payee_unit",
@@ -1124,7 +1124,7 @@ class PaymentRequest(models.Model):
     def _compute_payment_apply_formal_visible_fields(self):
         state_labels = dict(self._fields["state"].selection)
         for record in self:
-            state_text = ""
+            state_text = record._sc_approval_state_label()
             has_related = any(
                 (
                     record.settlement_id,

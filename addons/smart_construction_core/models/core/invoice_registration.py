@@ -446,7 +446,7 @@ class ScInvoiceRegistration(models.Model):
                 rec.invoice_flow_label = _("发票登记")
 
     @api.depends(
-        "state",
+        "state", "validation_status",
         "project_id",
         "recipient_unit_name",
         "legacy_partner_name",
@@ -462,7 +462,7 @@ class ScInvoiceRegistration(models.Model):
     def _compute_formal_list_visible_fields(self):
         state_labels = dict(self._fields["state"].selection)
         for record in self:
-            record.document_status_display = state_labels.get(record.state) or ""
+            record.document_status_display = record._sc_approval_state_label() or state_labels.get(record.state) or ""
             record.project_name_display = record.project_id.display_name or ""
             record.recipient_unit_display = (
                 record.recipient_unit_name

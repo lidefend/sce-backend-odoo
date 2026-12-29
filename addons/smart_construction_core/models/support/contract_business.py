@@ -183,17 +183,16 @@ class ConstructionContractBusiness(models.Model):
             )
 
 
-    @api.depends("state")
+    @api.depends("state", "validation_status")
     def _compute_document_status(self):
         state_map = {
             "draft": "未提交",
-            "confirmed": "审核通过",
             "running": "审核通过",
             "closed": "审核通过",
             "cancel": "已作废",
         }
         for rec in self:
-            rec.document_status = state_map.get(rec.state) or rec.state or ""
+            rec.document_status = rec._sc_approval_state_label() or state_map.get(rec.state) or rec.state or ""
 
     @api.depends("amount_untaxed", "received_amount")
     def _compute_contract_receivable_amounts(self):
