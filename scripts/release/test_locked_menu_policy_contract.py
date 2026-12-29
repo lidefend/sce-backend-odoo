@@ -474,6 +474,22 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         self.assertEqual(module.variation_handling_scope_domain(env, quality), [("variation_scope", "in", [])])
         self.assertEqual(module.variation_handling_scope_domain(env, scene_role("project.delivery_record", general)),
                          [("variation_scope", "in", ["general"])])
+        both_scenes = scene_role("project.delivery_record", general)
+        both_scenes["handling_capability_keys"].append("resource.subcontract")
+        both_scenes["handling_capability_facts"].update(
+            scene_role("resource.subcontract", subcontract)["handling_capability_facts"]
+        )
+        self.assertEqual(module.variation_handling_scope_domain(env, both_scenes),
+                         [("variation_scope", "in", ["general", "subcontract"])])
+        menu_ref = module.native_delegate_reference_from_scene_key(module.native_delegate_scene_key(menu_xmlid=general))
+        self.assertEqual(menu_ref["xmlid"], general)
+        self.assertNotIn("action_xmlid", menu_ref)
+        action_xmlid = prefix + "action_sc_product_site_variation_v1"
+        menus[action_xmlid] = menus[general].sudo().action
+        self.assertEqual(
+            module.variation_handling_scope_domain(env, scene_role("project.delivery_record", action_xmlid)),
+            [("variation_scope", "in", [])],
+        )
         self.assertEqual(module.variation_handling_scope_domain(env, direct_general), [])
 
     def test_code_role_surface_maps_mirror_the_released_contract(self):

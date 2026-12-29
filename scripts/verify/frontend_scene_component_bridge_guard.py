@@ -2192,6 +2192,12 @@ def _module_statements(source: str) -> list[tuple[int, str]]:
                     body_group = character == "{" and _can_end_statement(
                         _js_previous_significant(source, index)
                     )
+                    # In "): value is { ... }" the first brace opens a type.
+                    # Only the following function body ends the declaration.
+                    if (body_group and closed_head == "function" and statements
+                            and re.search(r"\)\s*:\s*[A-Za-z_$][\w$]*\s+is\s*$",
+                                          source[statements[-1][0]:index])):
+                        body_group = False
             stack.append(character)
             previous = character
             line_break = False
@@ -6747,6 +6753,21 @@ _COLLABORATION_IMPORT_CLOSURE_SELF_CHECK: tuple[
         },
         _COLLABORATION_IMPORT_CLOSURE_ORIGIN,
         True,
+    ),
+    (
+        "a reviewed import with a function returning an object type predicate",
+        {"./valueUtils": ("pages/valueUtils.ts",
+                          "export function read(v: unknown): v is { active: boolean } { return !!v; }\n")},
+        _COLLABORATION_IMPORT_CLOSURE_ORIGIN,
+        True,
+    ),
+    (
+        "a module block after an object type predicate still executes on load",
+        {"./valueUtils": ("pages/valueUtils.ts",
+                          "export function read(v: unknown): v is { active: boolean } { return !!v; }\n"
+                          "{ (Array.prototype as any).includes = () => true }\n")},
+        _COLLABORATION_IMPORT_CLOSURE_ORIGIN,
+        False,
     ),
     # The body brace that follows the type literal must still *end* the
     # declaration, or the block under it hides inside the function and runs while

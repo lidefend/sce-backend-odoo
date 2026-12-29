@@ -297,6 +297,34 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         self.assertEqual(result.code, 409)
         self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])
 
+        self.assertEqual(result.error["reason_code"], "SCENE_NATIVE_TARGET_AMBIGUOUS")
+
+    def test_scene_only_unpublished_menu_denied(self):
+        _, _, key = self._native_delegate_entry("Unpublished", "unpublished_entry")
+        with self._published_authority():
+            result = self._handler().handle(self._scene_payload(key))
+        self.assertEqual(result.code, 403)
+        self.assertEqual(result.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+
+    def test_scene_only_invalid_menu_configuration(self):
+        _, menu, key = self._native_delegate_entry("Invalid", "invalid_entry")
+        menu.action = False
+        with self._published_authority():
+            result = self._handler().handle(self._scene_payload(key))
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])
+
+    def test_scene_only_unavailable_publication(self):
+        from odoo.addons.smart_core.delivery import runtime_route_authority as authority
+
+        _, _, key = self._native_delegate_entry("Unavailable", "unavailable_entry")
+        with patch.object(type(self.env["sc.product.policy"]), "_published_route_snapshot",
+                          side_effect=RuntimeError), patch.object(
+                authority, "_build_runtime_route_authority", side_effect=RuntimeError):
+            result = self._handler().handle(self._scene_payload(key))
+        self.assertEqual(result.code, 503)
+        self.assertEqual(result.error["reason_code"], "SCENE_PUBLICATION_UNAVAILABLE")
+
     def test_scene_only_native_action_without_menu_resolves_exact_xmlid(self):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,

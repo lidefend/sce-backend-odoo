@@ -127,7 +127,7 @@ def variation_handling_scope_domain(env, facts):
         return []
     categories = set()
     for entry in entry_keys:
-        reference = native_delegate_reference_from_scene_key(entry).get("action_xmlid")
+        reference = native_delegate_reference_from_scene_key(entry).get("xmlid")
         menu = env.ref(reference, raise_if_not_found=False) if reference else None
         if not menu or menu._name != "ir.ui.menu":
             continue
