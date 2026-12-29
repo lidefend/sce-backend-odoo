@@ -176,6 +176,30 @@ def discard_purchase_backups(env):
     print(f'[purchase.cleanup] retired={len(ids)}', flush=True)
 
 
+def business_decisions(env):
+    """Create approval samples only after the direct (no rule) workflow."""
+    output = command(['make', '--no-print-directory', 'acceptance.frontend.fixture'],
+                     dict(env, SC_DISPOSABLE_PURCHASE='1', SC_FE_STD_02='approval',
+                          SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT='1'), capture=True, check=False)
+    rows = [line.removeprefix('FE_DECISIONS=') for line in output.stdout.splitlines()
+            if line.startswith('FE_DECISIONS=')]
+    if output.returncode or len(rows) != 1:
+        for line in (output.stderr or '').splitlines():
+            if re.match(r'^(?:[a-zA-Z.]*Error|[a-zA-Z.]*Exception|  File )', line):
+                print(line[:240])
+        raise ValueError('expected owned approval fixture')
+    decisions = json.loads(rows[0])
+    if (not isinstance(decisions, list) or len(decisions) != 2
+            or any(not isinstance(row, dict) or not isinstance(row.get('id'), int)
+                   or row['id'] <= 0 or not str(row.get('login')).startswith('fixture_role_pending_')
+                   for row in decisions)
+            or decisions[0]['id'] == decisions[1]['id']
+            or decisions[0]['login'] == decisions[1]['login']):
+        raise ValueError('independent approval samples required')
+    return command(['node', 'scripts/verify/business_closure_browser.mjs'],
+                   dict(env, FE_DECISIONS=rows[0]), check=False).returncode
+
+
 def purchase_draft(env, *, snapshot=False):
     if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
             or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
@@ -210,8 +234,9 @@ def purchase_draft(env, *, snapshot=False):
                 env['FE_BUSINESS'] = facts[0]
     if env.get('SC_FE_STD_02') == '1':
         status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
-        if status:
-            return status
+        review = business_decisions(env)
+        if status or review:
+            return status or review
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 

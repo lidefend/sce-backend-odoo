@@ -1,5 +1,6 @@
 """Isolation and lifecycle safety for the local full-release carrier."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -147,6 +148,19 @@ for (const existing of [false, true]) {
             self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/purchase_draft_browser.mjs'])
             self.assertEqual(sum(c.args[1].get('SC_DISPOSABLE_PURCHASE') == '1'
                                  for c in invoke.call_args_list), 1)
+
+    def test_approval_requires_two_independent_owned_samples(self):
+        rows = [dict(id=i, login=f'fixture_role_pending_{i}') for i in (1, 2)]
+        with patch.object(runner, 'command') as invoke:
+            invoke.return_value.returncode = 0
+            for bad in [[], rows[:1], rows[:1] * 2, [rows[0], dict(rows[1], login='admin')]]:
+                invoke.return_value.stdout = 'FE_DECISIONS=' + json.dumps(bad)
+                with self.assertRaises(ValueError):
+                    runner.business_decisions({})
+            self.assertTrue(all(call.args[0][0] == 'make' for call in invoke.call_args_list))
+            invoke.return_value.stdout = 'FE_DECISIONS=' + json.dumps(rows)
+            self.assertEqual(runner.business_decisions({}), 0)
+            self.assertEqual(json.loads(invoke.call_args.args[1]['FE_DECISIONS']), rows)
 
     def test_cpu_profile_is_bounded_to_failure_probe_and_preserves_isolation(self):
         with patch.dict(os.environ, {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail',

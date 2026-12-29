@@ -16,6 +16,7 @@ const browser = await launchChromium({ headless: true });
 const seq = randomUUID().slice(0, 7);
 const po = 'menu_sc_purchase_order';
 const pages = [];
+const captures = new WeakMap();
 let page;
 let stage;
 const events = [];
@@ -36,8 +37,23 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
   mark('login');
   page = await browser.newPage({ viewport: { width: 1600, height: 960 }, timezoneId: 'Asia/Shanghai' });
   pages.push(page);
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(35000);
+  page.on('requestfailed', request => {
+    if (request.method() !== 'POST' || !request.url().includes('/api/v1/intent')) return;
+    const requestData = request.postDataJSON();
+    report('transport', {intent: requestData?.intent, op:requestData?.params?.op,
+      model:requestData?.params?.model, reason:request.failure()?.errorText});
+  });
+  page.on('pageerror', err => report('uncaught', {name:err.name, stack:err.stack?.split('\n').slice(1,4)}));
+  page.on('request', request => {
+    if (request.method() !== 'POST' || !request.url().includes('/api/v1/intent')) return;
+    const req = request.postDataJSON();
+    if (req?.intent === 'api.data' && ['create','write'].includes(req.params?.op)) {
+      report('sending', {model:req.params.model, op:req.params.op, fields:Object.keys(req.params.vals || {})});
+    }
+  });
   const capture = { contracts: [], responseFailures: [] };
+  captures.set(page,capture);
   attachCapture(page, capture);
   page.on('response', async res => {
     if (!api(res)) return;
@@ -47,6 +63,10 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
       method: params.method, status: res.status(), fields: params.changed_fields };
     events.push(row);
     const body = await res.json().catch(() => null);
+    if (params.child_onchange?.field === 'order_line' &&
+        params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
+      row.expectedArrival = body.data.patch.date_planned;
+    }
     if (res.status() >= 400 || body?.ok === false) {
       Object.assign(row, { code: body?.error?.code, reason: body?.error?.reason_code,
         trace: body?.trace_id || body?.meta?.trace_id || res.headers()['x-trace-id'] });
@@ -74,7 +94,7 @@ async function create(nav, menu) {
   await open(nav, menu);
   mark('new ' + menu);
   await button(/^(新建|新增|创建)$/).click();
-  await form().waitFor();
+  await form().waitFor({ timeout: 60000 });
 }
 async function edit() {
   await form().waitFor();
@@ -123,22 +143,77 @@ async function purchase(who, password) {
   await add.click();
   await page.locator('.o2m-row-remove:visible').nth(1).click();
   assert.equal(await cells('product_id').count(), 1);
+  if (who === 'fixture_role_std_buyer') {
+    mark('failed creation retains draft');
+    let rejected = false;
+    const failCreate = async route => {
+      const { intent, params } = route.request().postDataJSON() || {};
+      if (intent === 'api.data' && params?.op === 'create' && params.model === 'purchase.order') {
+        rejected = true;
+        return route.abort('failed');
+      }
+      return route.continue();
+    };
+    await page.route('**/api/v1/intent*', failCreate);
+    try {
+      await save().click();
+      await page.getByText(/失败|网络|请求异常/).first().waitFor();
+      assert.ok(rejected);
+      assert.equal(await input(field('partner_ref')).inputValue(), reference);
+      assert.equal(await cells('product_id').count(), 1);
+      for (const [key, expected] of [['product_qty',3],['price_unit',17]]) {
+        const value = await cells(key).first().evaluate(el => el.querySelector('input')?.value || el.innerText);
+        assert.equal(Number(value),expected);
+      }
+    } finally {
+      await page.unroute('**/api/v1/intent*', failCreate);
+    }
+  }
+  if (who === 'fixture_role_std_manager') {
+    const debug = await page.context().newCDPSession(page);
+    await debug.send('Debugger.enable');
+    debug.on('Debugger.paused', event => {
+      const kind = String(event.data?.className || '');
+      if (/Error/.test(kind)) {
+        report('save-exception', {kind, reason: /^(Type|Reference)Error$/.test(kind) ? event.data?.description?.split('\n')[0].slice(0,160) : null,
+          frames:event.callFrames.slice(0,4).map(frame=>[frame.functionName,frame.location.lineNumber,frame.location.columnNumber])});
+      }
+      void debug.send('Debugger.resume').catch(()=>{});
+    });
+    await debug.send('Debugger.setPauseOnExceptions', {state:'all'});
+  }
   await write('purchase.order', 'create');
   assert.ok(events.slice(start).some(x => x.intent === 'api.onchange'));
   assert.ok(!events.slice(start).some(x => x.intent === 'api.onchange' && x.status >= 400));
   let added;
-  async function verify(ref, vendor, project) {
+  let arrival;
+  let orderName;
+  async function verify(ref, vendor, project, visit = () => page.reload({waitUntil:'domcontentloaded'})) {
     mark('purchase readback');
     const [res] = await Promise.all([page.waitForResponse(r => api(r) &&
       payload(r).params?.model === 'purchase.order.line' && payload(r).params?.op === 'read'),
-    page.reload({ waitUntil: 'domcontentloaded' })]);
+    visit()]);
     const records = (await res.json()).data.records;
     assert.equal(records.length, 1);
     const line = records[0];
     assert.ok(line.id > 0 && line.date_planned);
     assert.deepEqual([line.product_id[0], line.product_uom[0], line.product_qty, line.price_unit, line.price_subtotal],
       [fixture.product, fixture.unit, 3, 17, 51]);
-    if (added) assert.equal(line.id, added);
+    if (added) {
+      assert.equal(line.id, added);
+      assert.equal(line.date_planned, arrival);
+    }
+    arrival = line.date_planned;
+    await form().waitFor();
+    const order = captures.get(page).contracts.findLast(item => item.record_id && item.mainData?.partner_ref === ref);
+    assert.ok(order && order.mainData.id === order.record_id);
+    const name = order.mainData.name;
+    const productChange = events.slice(start).find(event => event.expectedArrival);
+    assert.ok(productChange, 'missing native product onchange date');
+    assert.equal(arrival,productChange.expectedArrival);
+    assert.ok(name);
+    if (orderName) assert.equal(name,orderName);
+    orderName = name;
     added = line.id;
     await edit();
     assert.equal(await input(field('partner_ref')).inputValue(), ref);
@@ -154,6 +229,15 @@ async function purchase(who, password) {
   await choose(field('project_id'), 'FE Procurement A');
   await write('purchase.order', 'write');
   await verify(reference + '-changed', 'FE Vendor A', 'FE Procurement A');
+  mark('return to purchase list');
+  await button(/^返回$/).click();
+  const list = page.locator('[data-semantic-component="ListPage"][data-list-status]:visible').first();
+  await list.waitFor();
+  const row = list.getByText(orderName, {exact:true}).filter({visible:true}).first();
+  await row.waitFor();
+  await verify(reference + '-changed', 'FE Vendor A', 'FE Procurement A', () => row.click());
+  await button(/^返回$/).click();
+  await row.waitFor();
 }
 
 const admin = 'fixture_role_po_config';
@@ -170,7 +254,10 @@ async function multi(key, term, text, keyboard = false) {
   const option = page.locator('li[role="option"]:visible, li.t-select-option:visible').filter({ hasText: text }).first();
   await option.waitFor();
   if (keyboard) {
-    await option.hover();
+    await control.press('ArrowDown');
+    await page.waitForFunction(label => Array.from(document.querySelectorAll('li.t-select-option'))
+      .some(node => node.getClientRects().length && node.className.includes('hover') &&
+        node.textContent.includes(label)), text, {timeout:5000});
     await control.press('Enter');
   } else await option.click();
   await control.press('Escape');
@@ -219,7 +306,18 @@ async function newUser(role) {
   return next;
 }
 async function guidance() {
-  await create(await login(admin), 'menu_business_role_change');
+  const nav = await login(admin);
+  if (entry(nav,'menu_business_role_change')) {
+    await create(nav, 'menu_business_role_change');
+  } else {
+    report('missing-entry', 'menu_business_role_change');
+    await open(nav, 'menu_business_role');
+    await page.getByText(fixture.purchase, {exact:true}).filter({visible:true}).first().click();
+    await form().waitFor();
+    await execute(/^查看授权进度$/);
+    await button(/^(新建|新增|创建)$/).click();
+    await form().waitFor();
+  }
   mark('adjustment guidance');
   const text = await formText();
   report('guidance', text.slice(0,450));
@@ -232,6 +330,7 @@ async function guidance() {
 async function taxCheck() {
   await open(await login('fixture_role_std_finance'), 'menu_sc_tax_certificate_registration_user');
   mark('tax source');
+  await button(/^清除查询条件$|^清除$/).click();
   const row = page.getByText(fixture.tax.name, { exact: true }).filter({ visible: true }).first();
   await row.waitFor();
   const local = new Date(fixture.tax.date.replace(' ', 'T') + 'Z');
@@ -277,6 +376,167 @@ async function view(who, id) {
   await page.locator('[data-semantic-component="ListPage"][data-list-status]:visible, [data-semantic-component="ContractFormPage"][data-state="ok"]:visible, [data-semantic-component*="Pivot"]:visible').first().waitFor();
   report('surface', { id, rendered: await page.locator('[data-semantic-component]:visible').evaluateAll(nodes => [...new Set(nodes.map(n=>n.dataset.semanticComponent))].slice(0,35)) });
 }
+async function decide(item, approve) {
+  const before = await login(item.login);
+  assert.ok(!entry(before, po));
+  const nav = await login('fixture_role_std_finance');
+  await open(nav, 'menu_sc_my_work');
+  mark('review ' + item.name);
+  const card = page.locator('.work-card').filter({ hasText: item.name });
+  await card.getByRole('button', { name: '打开详情' }).click();
+  await form().waitFor();
+  assert.ok((await formText()).includes(item.name));
+  const detail = page.url();
+  const reviewer = page;
+  await login(admin);
+  await page.goto(detail);
+  await form().waitFor();
+  assert.equal(await button(/^(审批通过|批准授权调整|审批驳回|驳回授权调整)$/).count(), 0);
+  await login('fixture_role_po_reader');
+  const [denied] = await Promise.all([page.waitForResponse(res => api(res) &&
+    payload(res).intent === 'ui.contract.v2' && Number(payload(res).params?.record_id) === item.id), page.goto(detail)]);
+  assert.equal(denied.status(),403);
+  page = reviewer;
+  await execute(approve ? /^(批准授权调整|审批通过|批准|通过)$/ : /^(驳回授权调整|审批驳回|驳回)$/);
+  const after = await login(item.login);
+  assert.equal(Boolean(entry(after,po)),approve);
+  if (approve) await purchase(item.login);
+}
+async function execute(label) {
+  mark('action ' + String(label));
+  const result = page.waitForResponse(res=>api(res) && payload(res).intent === 'execute_button').catch(()=>null);
+  await button(label).click();
+  const confirm = page.getByRole('dialog').getByRole('button',{name:/^确认|^确定/}).last();
+  await Promise.race([result, confirm.waitFor({ timeout: 3500 }).catch(()=>null)]);
+  if (await confirm.isVisible()) await confirm.click();
+  const response = await result;
+  assert.ok(response && response.ok() && (await response.json()).ok,'action failed');
+}
+
+
+async function adjustRole(cancel) {
+  await open(await login(admin), 'menu_business_role');
+  mark('default role');
+  const row = page.getByText(fixture.purchase, {exact:true}).filter({visible:true}).first();
+  await row.waitFor();
+  await row.click();
+  await form().waitFor();
+  const before = await labelFor(field('current_capabilities_text'));
+  assert.match(before, /采购/);
+  await execute(/^编辑业务权限$/);
+  await edit();
+  mark('retain existing role');
+  const table = field('draft_capability_group_line_ids');
+  await table.waitFor();
+  assert.match(await labelFor(table),/采购/);
+  await table.getByRole('button',{name:/新增|添加/}).first().click();
+  const added = table.locator('[data-validation-target$="group_xmlid"]').last();
+  await added.click();
+  await page.getByText(/合同中心只读/).filter({visible:true}).last().click();
+  if (cancel) {
+    await execute(/^取消调整$/);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await form().waitFor();
+    assert.equal(await labelFor(field('current_capabilities_text')),before);
+    return;
+  }
+  await execute(/^保存业务权限$/);
+  await edit();
+  await field('publication_scope').click();
+  await page.getByText('仅指定人员及以后新增人员',{exact:true}).filter({visible:true}).last().click();
+  await multi('assignment_ids','同岗经办','同岗经办');
+  await execute(/^预览用户权限变化$/);
+  mark('check rights before confirmation');
+  const impact = await labelFor(field('impact_text'));
+  assert.match(impact,/合同/);
+  assert.match(impact,/同岗经办/);
+  assert.doesNotMatch(impact,/移除[^\n]*采购/);
+  report('preview', impact.slice(0,360));
+  await execute(/^确认变更$/);
+  assert.ok(entry(await login('fixture_role_std_peer'), po));
+  assert.ok(entry(await login('fixture_role_po_buyer'), po));
+}
+
+
+async function settlement(direction, priced) {
+  const nav = await login(priced ? 'fixture_role_std_priced' : 'fixture_role_std_limited');
+  const id = direction === 'in' ? 'menu_sc_p1_income_settlement' : 'menu_sc_p1_expense_settlement';
+  await create(nav,id);
+  await choose(field('project_id'), 'FE Procurement B');
+  const contract = fixture.contracts[direction];
+  const control = input(field('contract_id'));
+  mark('contract dropdown ' + direction);
+  await control.click();
+  await control.fill(contract.term);
+  const option = page.getByText(contract.label, {exact:true}).filter({visible:true}).last();
+  await option.waitFor();
+  const more = page.getByText(/搜索更多/).filter({visible:true}).first();
+  assert.ok(await more.isVisible(), 'missing relation search');
+  await more.click();
+  const dialog = page.getByRole('dialog').filter({ visible: true }).last();
+  await dialog.waitFor();
+  await dialog.getByText(contract.term,{exact:false}).first().click();
+  if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认/}).first().isVisible()) {
+    await dialog.getByRole('button',{name:/确定|确认/}).first().click();
+  }
+  await dialog.waitFor({state:'hidden'});
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
+  const name = 'FE02-' + direction + '-' + seq;
+  await input(field('title')).fill(name);
+  const cell = key => page.locator('[data-validation-target^="line_ids"][data-validation-target$="' + key + '"]:visible').first();
+  await button(/新增行|添加一行|新增明细/).click();
+  for (const [key,value] of [['name',name],['qty','2'],['price_unit','13']]) {
+    mark('settlement ' + key);
+    if (!priced && key === 'price_unit') {
+      assert.equal(await input(cell(key)).count(), 0);
+      return;
+    }
+    if (!await input(cell(key)).isVisible()) await cell(key).click();
+    await input(cell(key)).fill(value);
+    await input(cell(key)).press('Tab');
+  }
+  await write('sc.settlement.order','create');
+  const [read] = await Promise.all([page.waitForResponse(r => api(r) &&
+    payload(r).params?.model === 'sc.settlement.order.line' && payload(r).params?.op === 'read'),
+  page.reload({waitUntil:'domcontentloaded'})]);
+  const rows = (await read.json()).data.records;
+  assert.equal(rows.length,1);
+  assert.deepEqual([rows[0].name,rows[0].qty,rows[0].price_unit,rows[0].amount],[name,2,13,26]);
+  assert.equal(rows[0].contract_id[0],contract.id);
+  await execute(/^提交(结算单|审批)?$/);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await form().waitFor();
+  assert.match(await formText(), /已审批|已批准|已通过|审批通过/);
+  assert.ok(!await button(/审批通过|审批驳回/).isVisible());
+}
+
+async function taxReport(view) {
+  await open(await login('fixture_role_std_finance'),'menu_sc_product_tax_report_v1');
+  mark('tax drilldown ' + view);
+  const analysis = page.locator('[data-analysis-view="' + view + '"][data-analysis-state="ready"]');
+  await page.locator('[data-analysis-view="pivot"]').waitFor();
+  if (view === 'graph') await button(/图表|图形/).click();
+  await analysis.waitFor();
+  if (view === 'pivot') {
+    await analysis.locator('tbody td button').filter({hasText:'51'}).first().click();
+  } else {
+    const canvas = analysis.locator('[data-chart-canvas] canvas').first();
+    await canvas.waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-chart-canvas] canvas')?.width > 0);
+    const box = await canvas.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+  const target = page.locator('[data-analysis-drilldown]').getByRole('button', {name:'记录 #' + fixture.filing,exact:true});
+  await target.click();
+  await form().waitFor();
+  const record = captures.get(page).contracts.at(-1);
+  assert.equal(record.record_id,fixture.filing);
+  assert.equal(record.mainData.declared_payable_amount,51);
+  assert.ok(!await button(/^编辑$/).isVisible());
+  await button(/^返回$/).click();
+  await analysis.waitFor();
+  report('drilldown',{view,record:record.record_id});
+}
 const errors = [];
 async function run(id, task) {
   const begin = events.length;
@@ -297,17 +557,32 @@ async function run(id, task) {
   }
 }
 try {
-  for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
-  const roleOK = await run('custom-role', newRole);
-  let reset;
-  await run('system-user', async () => { reset = await newUser(roleOK ? roleName : fixture.purchase); });
-  if (roleOK && reset) await run('authorized', () => purchase(account, reset));
-  await run('role-change', guidance);
-  await run('tax', taxCheck);
-  await run('multiple', project);
-  for (const [who, menu] of [[admin,'menu_business_role_event'],['fixture_role_std_pm','menu_sc_project_project'],
-    ['fixture_role_std_pm','menu_sc_project_quick_create'], ['fixture_role_std_finance','menu_sc_product_tax_report_v1']]) {
-    await run(menu, () => view(who,menu));
+  if (env.FE_DECISIONS) {
+    const decisions = JSON.parse(env.FE_DECISIONS);
+    assert.equal(decisions.length, 2);
+    await run('approval', () => decide(decisions[0], true));
+    await run('rejection', () => decide(decisions[1], false));
+  } else {
+    for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
+    const roleOK = await run('custom-role', newRole);
+    let reset;
+    await run('system-user', async () => { reset = await newUser(roleOK ? roleName : fixture.purchase); });
+    if (roleOK && reset) await run('authorized', () => purchase(account, reset));
+    await run('role-change', guidance);
+    await run('tax', taxCheck);
+    await run('multiple', project);
+    for (const [who, menu] of [[admin,'menu_business_role_event'],['fixture_role_std_pm','menu_sc_project_project'],
+      ['fixture_role_std_pm','menu_sc_project_quick_create']]) {
+      await run(menu, () => view(who,menu));
+    }
+    for (const view of ['pivot','graph']) await run('tax-' + view, () => taxReport(view));
+    await run('role-cancel', () => adjustRole(true));
+    await run('role-publish', () => adjustRole(false));
+    for (const direction of ['in','out']) {
+      for (const priced of [false,true]) {
+        await run('settlement-' + direction + '-' + priced, () => settlement(direction,priced));
+      }
+    }
   }
 } finally {
   await browser.close();

@@ -35,6 +35,43 @@ if [[ "${SC_DISPOSABLE_PURCHASE:-}" == 1 ]]; then
   [[ "$SC_DISPOSABLE_PURPOSE" == purchase && "$COMPOSE_PROJECT_NAME" == sc-fe-local-purchase &&
      "$SC_ACCEPTANCE_RUNTIME_PROFILE" == disposable && "$DB_NAME" == sc_frontend_acceptance &&
      "$SC_FRONTEND_ACCEPTANCE_RUNTIME_ENTRY" == operation_entry_v1 ]] || exit 24
+if [[ "${SC_FE_STD_02:-}" == approval ]]; then
+  bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'REVIEW'
+import json
+from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
+fx._guard_acceptance_scope(env)
+company = fx._company(env, 'A')
+env = env(context=dict(env.context, allowed_company_ids=company.ids))
+config = env.ref(fx.MODULE + '.fe_user_po_config')
+Role = env['sc.business.role'].with_user(config)
+subjects = []
+for label in ['批准', '驳回']:
+    seq = str(env['sc.user.role.assignment'].search_count([])) + str(Role.search_count([]))
+    name = 'FE02' + label + seq
+    actor = fx._user(env, 'fixture_role_pending_' + seq, name, company, company, [])
+    role = Role.create(dict(name=name,company_id=company.id,
+        initial_capability_group_ids=[(6,0,[env.ref('smart_construction_core.group_sc_cap_purchase_user').id])]))
+    subjects.append((actor,role))
+policy = env['sc.approval.policy'].with_context(active_test=False).search([('code','=','fe02_role_review'),('company_id','=',company.id)])
+if not policy:
+    policy = env['sc.approval.policy'].create(dict(name='FE02 独立审核',code='fe02_role_review',
+        target_model='sc.business.role.change',company_id=company.id,approval_required=True,mode='single',
+        step_ids=[(0,0,dict(name='FE02 独立审核人',sequence=1,approval_scope_key='finance_manager'))]))
+else:
+    policy.ensure_one().active = True
+batches = []
+for person,role in subjects:
+    item=env['sc.user.role.assignment'].with_user(config).create(dict(user_id=person.id,role_id=role.id))
+    result=item.action_activate()
+    change=env['sc.business.role.change'].browse(result['res_id'])
+    if not change.review_ids or item.state=='active':
+        raise RuntimeError('expected a pending independent decision')
+    batches.append(dict(name=role.name,id=change.id,login=person.login))
+env.cr.commit()
+print("FE_DECISIONS=" + json.dumps(batches))
+REVIEW
+  exit 0
+fi
   bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'DRAFT'
 import json
 from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
@@ -227,6 +264,10 @@ def identity(code, name, group=None):
         raise RuntimeError('unexpected fixture identity')
     return actor
 
+policy = env['sc.approval.policy'].with_context(active_test=False).search([
+    ('code','=','fe02_role_review'), ('company_id','=',company.id)])
+if policy:
+    policy.ensure_one().active = False
 manager = identity('manager', 'FE 采购主管')
 operator = identity('buyer', 'FE 独立经办')
 pm = identity('pm', 'FE 项目经理', 'group_sc_role_project_manager')
@@ -267,9 +308,36 @@ if not record:
     record = tax.create(dict(project_id=project.id,taxpayer_name='FE 纳税人',taxpayer_identifier='FE-STD02',
         tax_report_management_no='FE-STD02-TAX',cross_region_business_address='FE 测试项目',
         validity_start_date='2026-01-01',validity_end_date='2027-12-31'))
+# No accounting or administrator groups on these two subjects.
+contracts = {}
+for direction in ('in','out'):
+    title = 'FE02 ' + direction.upper() + ' 合同'
+    contract = env['construction.contract'].search([('subject','=',title),('project_id','=',project.id)])
+    if not contract:
+        vendor = env['res.partner'].search([('name','=','FE Vendor B'), ('company_id','=',company.id)]).ensure_one()
+        contract = env['construction.contract'].create(dict(subject=title, type=direction, project_id=project.id,
+            company_id=company.id, partner_id=vendor.id, currency_id=company.currency_id.id,
+            tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
+        env['construction.contract.line'].create(dict(contract_id=contract.id,qty_contract=10,
+            price_contract=100,note='FE02 '+direction))
+    contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name, term=title)
+for code, amount in [('priced',True),('limited',False)]:
+    user = identity(code, 'FE 结算'+code)
+    key = 'fe02_'+code
+    if not roles.search_count([('code','=',key),('company_id','=',company.id)]):
+        roles.with_user(config).create(dict(name='FE 结算'+code,code=key,company_id=company.id,
+            initial_capability_group_ids=[(6,0,[env.ref(prefix+'group_sc_cap_settlement_user').id])],
+            draft_amount_operating=amount))
+    assign(user,role(key))
+
+filings = env['sc.tax.filing'].with_user(finance)
+filing = filings.search([('name','=','FE02-TAX-01'),('company_id','=',company.id)])
+if not filing:
+    filing = filings.create(dict(name='FE02-TAX-01',period_start='2026-01-01',period_end='2026-01-31',
+                                 other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.create_uid.name,
+print("FE_BUSINESS=" + json.dumps(dict(filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.create_uid.name,
     date=str(record.create_date)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH
