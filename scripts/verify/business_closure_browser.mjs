@@ -387,7 +387,12 @@ async function guidance() {
   for (const key of ['result_text','completed_at','approval_progress_text','impact_text']) assert.ok(!await field(key).isVisible(), key);
   assert.doesNotMatch(text, /\b(?:draft|preview|executed|cancelled)\b/i);
   if (!(await labelFor(field('role_id'))).includes(fixture.purchase)) await choose(field('role_id'), fixture.purchase);
-  await button(/打开企业业务角色/).waitFor();
+  mark('role selection and related action');
+  assert.ok((await labelFor(field('role_id'))).includes(fixture.purchase));
+  if (!await button(/^打开企业业务角色$/).isVisible() && await button(/^更多操作$/).isVisible()) {
+    await button(/^更多操作$/).click();
+  }
+  await page.getByText('打开企业业务角色',{exact:true}).filter({visible:true}).first().waitFor();
 }
 async function taxCheck() {
   await open(await login('fixture_role_std_finance'), 'menu_sc_tax_certificate_registration_user');
@@ -550,15 +555,20 @@ async function adjustRole(cancel) {
   await table.waitFor();
   assert.match(await labelFor(table),/采购/);
   await table.getByRole('button',{name:/新增|添加/}).first().click();
-  const added = table.locator('[data-validation-target$="group_xmlid"]:visible').last();
+  const added = table.getByRole('row').filter({hasText:'取消新增'});
+  await added.waitFor();
   mark('select extra duty');
   const declared = verifyDelivery({draft_capability_group_line_ids:'one2many'});
   const choices = declared.draft_capability_group_line_ids.selection;
   assert.equal(choices?.length, 1, 'V2 合同查看选项缺失或重复');
   const label = choices[0][1];
   assert.match(label,/合同/);
-  await added.locator('[data-semantic-component="ScSelect"]:visible').first().click();
-  await page.getByText(label,{exact:true}).filter({visible:true}).last().click();
+  const picker = added.locator('input[id$="-group_xmlid"]:visible, input[id*="-group_xmlid-"]:visible');
+  await picker.click();
+  const duty = page.getByText(label,{exact:true}).filter({visible:true});
+  await duty.click();
+  await picker.press('Tab');
+  assert.ok((await labelFor(added)).includes(label), '新增行应显示选中的合同查看职责');
   if (cancel) {
     await execute(/^取消调整$/);
     await page.reload({waitUntil:'domcontentloaded'});
@@ -566,21 +576,41 @@ async function adjustRole(cancel) {
     assert.equal(await labelFor(field('current_capabilities_text')),before);
     return;
   }
+  if (await save().isVisible()) await write('sc.business.role','write');
   await execute(/^保存业务权限$/);
+  await field('publication_scope').waitFor();
   await edit();
-  await input(field('publication_scope')).click();
-  await page.getByText('仅指定人员及以后新增人员',{exact:true}).filter({visible:true}).last().click();
-  if (!await field('assignment_ids').isVisible()) {
+  const publication = verifyDelivery({publication_scope:'selection',assignment_ids:'many2many'});
+  assert.equal(publication.assignment_ids.relation,'sc.user.role.assignment');
+  const selected = '仅指定人员及以后新增人员';
+  if (!(await labelFor(field('publication_scope'))).includes(selected)) {
+    await input(field('publication_scope')).click();
+    await page.getByText(selected,{exact:true}).filter({visible:true}).click();
     await write('sc.business.role.change','write');
     await edit();
   }
-  await multi('assignment_ids','同岗经办','同岗经办');
+  mark('search by actual staff name');
+  const staff = field('assignment_ids');
+  const search = input(staff);
+  await search.fill('同岗经办');
+  const person = page.getByText('FE 同岗经办',{exact:true}).filter({visible:true});
+  await person.click();
+  await search.press('Escape');
+  await staff.getByText('FE 同岗经办',{exact:true}).waitFor();
+  await write('sc.business.role.change','write');
+  await field('assignment_ids').getByText('FE 同岗经办',{exact:true}).waitFor();
   await execute(/^预览用户权限变化$/);
   mark('check rights before confirmation');
+  await field('impact_text').waitFor();
   const impact = await labelFor(field('impact_text'));
-  assert.match(impact,/合同/);
-  assert.match(impact,/同岗经办/);
+  assert.match(impact,/角色职责新增[：:][^\n]*合同/);
+  assert.match(impact,/FE 同岗经办/);
+  assert.match(impact,/角色职责移除[：:]无/);
   assert.doesNotMatch(impact,/移除[^\n]*采购/);
+  const preview = captures.get(page).contracts.at(-1)?.mainData;
+  assert.equal(preview?.affected_count,1,'仅更新选中人员');
+  assert.ok(preview.retained_count >= 1,'未选择的原采购经办应保持原授权');
+  report('scope-counts',{affected:preview.affected_count,retained:preview.retained_count});
   report('preview', impact.slice(0,360));
   await execute(/^确认变更$/);
   assert.ok(entry(await login('fixture_role_std_peer'), po));
