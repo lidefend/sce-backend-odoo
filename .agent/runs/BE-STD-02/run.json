@@ -34,7 +34,9 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_construction_core/models/core/settlement_order.py",
-    "addons/smart_construction_core/tests/test_daily_contract_settlement.py"
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/tests/test_business_role.py"
   ],
   "environment": {
     "kind": "offline",
@@ -128,7 +130,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "核对最新 Draft HEAD 四项 CI。与 FE-STD-02 配对完成收支结算高级搜索及剩余联合验收。",
+  "next_exact_step": "验证当前职责摘要、指定人员增减权及跨公司采购边界，完成后端 Draft 精确门禁和联合验收证据。",
   "id": "BE-STD-02",
   "branch": "feature/be-std-02-business-closure",
   "status": "active",
@@ -198,7 +200,9 @@
     "approval_surface_mechanism": "原候选先在隔离库发布快照回放，单源刷新后同一进程的正式浏览器恢复可用。普通管理层打开我的工作、只读审批详情并批准，邻接项目入口仍为其原生场景。",
     "scene_identity_r2": "显式场景仅投影精确菜单和 Action。共享导航、菜单解释及配置补全保留未匹配的原生 Action；模型视图回退仅接受无原生身份请求。安装态使用真实菜单与额外同模型 Action，隔离 Chromium 再次验证管理层从我的工作独立批准。",
     "scene_identity_cache": "导航身份进入组装缓存输入，按现有守卫提升 v350 并同步输入指纹。",
-    "settlement_onchange_root": "隔离 Odoo 17 复现原生 onchange 重放浏览器 Many2one 列表时清空记录。结算联动只赋值原生记录，由 Odoo 生成差异。收入和支出普通结算经办各两类金额权限验证均通过，原有受管安装态用例 1/1。"
+    "settlement_onchange_root": "隔离 Odoo 17 复现原生 onchange 重放浏览器 Many2one 列表时清空记录。结算联动只赋值原生记录，由 Odoo 生成差异。收入和支出普通结算经办各两类金额权限验证均通过，原有受管安装态用例 1/1。",
+    "final_pair_role_summary": "隔离库确认采购经办发布快照同时有采购职责组和我的工作场景。统一两种快照事实的标签汇总，既有发布快照和人员授权不变。",
+    "final_pair_purchase_candidate": "在前端 1b6de7cdd 配对中，浏览器新建的采购用户保留既有角色和权限。隔离 test 数据身份受管登记及进程刷新后，同账号完成选项目、采购保存、修改、重开。"
   },
   "verification_notes": {
     "purchase_date": "用现有原生字段 compute 声明区分计算字段；新增测试 test_one2many_creation_leaves_computed_schedule_to_native_create，从现有 verify.smart_core.api_data_list_boundaries.unit 运行。",
