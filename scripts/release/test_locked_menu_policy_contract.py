@@ -387,6 +387,109 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             self.assertEqual(receipt["contract_status"], "unavailable")
         self.assertEqual(overrides["pm"]["landing_scene_candidates"], ["workspace.home", "portal.dashboard"])
 
+    def test_material_entry_projection_requires_effective_same_role_duty(self):
+        module = _load_role_surface_contract_module()
+        material_xmlid = "smart_construction_core.group_sc_cap_material_user"
+        read_xmlid = "smart_construction_core.group_sc_cap_material_read"
+        prefix = "smart_construction_core."
+        entry_models = {
+            "menu_project_material_plan": "project.material.plan",
+            "menu_sc_material_purchase_request": "sc.material.purchase.request",
+            "menu_sc_material_rfq": "sc.material.rfq",
+            "menu_sc_material_acceptance": "sc.material.acceptance",
+            "menu_sc_material_inbound": "sc.material.inbound",
+            "menu_sc_material_outbound": "sc.material.outbound",
+            "menu_sc_material_transfer": "sc.material.outbound",
+            "menu_sc_product_material_return_v1": "sc.material.supplier.return",
+            "menu_sc_material_loss": "sc.material.outbound",
+            "menu_sc_material_catalog": "sc.material.catalog",
+            "menu_sc_purchase_order": "purchase.order",
+        }
+        menus = {}
+        for key, model in entry_models.items():
+            action = types.SimpleNamespace(
+                _name="ir.actions.act_window",
+                res_model=model,
+                groups_id=types.SimpleNamespace(ids=[2] if model != "purchase.order" else [3]),
+            )
+            menus[prefix + key] = types.SimpleNamespace(
+                _name="ir.ui.menu",
+                sudo=lambda action=action: types.SimpleNamespace(action=action),
+            )
+        acl = {
+            (index, model, 1): (True, True, True, False)
+            for index, model in enumerate(sorted(set(entry_models.values()) - {"purchase.order"}), 1)
+        }
+        groups = {material_xmlid: 1, read_xmlid: 2}
+        grants = []
+        user = types.SimpleNamespace(
+            _sc_business_role_grants=lambda: grants,
+            _sc_role_scope_native_acls=lambda model: acl,
+            _sc_resolved_group_ids=lambda names: {groups[name] for name in names},
+            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
+            has_group=lambda name: name in groups,
+        )
+        env = types.SimpleNamespace(
+            user=user, company=types.SimpleNamespace(id=7),
+            ref=lambda xmlid, raise_if_not_found=True: menus.get(xmlid),
+        )
+        source = Path(__file__).resolve().parents[2] / (
+            "addons/smart_construction_core/data/scenario_product_surface.json"
+        )
+        surface = json.loads(source.read_text(encoding="utf-8"))
+        scenarios = [
+            {**scene, "active": True}
+            for scene in surface["scenarios"]
+            if scene["key"] in ("supply.procurement", "supply.inventory")
+        ]
+        projection = types.SimpleNamespace(load_published_runtime_surface=lambda env: {"scenarios": scenarios})
+        roles = "odoo.addons.smart_construction_core.services.scenario_surface_projection"
+        material = {
+            "capability_group_xmlids": [material_xmlid],
+            "acl": [(*identity, *right) for identity, right in acl.items()],
+        }
+        assigned = ([7], ("direct",), material)
+        eligible = [
+            xmlid for scene in scenarios for xmlid in scene["intents"]["handle"]
+            if entry_models[xmlid.removeprefix(prefix)] not in {"sc.material.catalog", "purchase.order"}
+        ]
+        plan = prefix + "menu_project_material_plan"
+        plan_key = module.native_delegate_scene_key(menu_xmlid=plan)
+        explicit_plan = {
+            **material,
+            "handling_capability_keys": ["supply.procurement"],
+            "handling_capability_facts": {"supply.procurement": {"entry_scene_keys": [plan_key]}},
+        }
+        with patch.dict(sys.modules, {roles: projection}):
+            for label, source_grants, expected in (
+                ("direct material duty", [assigned], eligible),
+                ("only frozen plan entry", [([7], ("direct",), explicit_plan)], [plan]),
+                ("other company", [([8], ("direct",), material)], []),
+                ("no effective strategies", [([7], (), material)], []),
+                ("different role supplies ACL", [
+                    ([7], ("direct",), {**material, "acl": []}),
+                    ([7], ("direct",), {**material, "capability_group_xmlids": [read_xmlid]}),
+                ], []),
+                ("revoked material duty", [], []),
+            ):
+                with self.subTest(label=label):
+                    grants[:] = source_grants
+                    self.assertEqual(module.principal_duty_menu_xmlids(env), (expected, []))
+            grants[:] = [assigned]
+            user.groups_id.ids = [2, 3]
+            self.assertEqual(module.principal_duty_menu_xmlids(env), ([], []))
+            user.groups_id.ids = [1, 2, 3]
+
+            plan_acl = next(identity for identity in acl if identity[1] == "project.material.plan")
+            acl[plan_acl] = (True, False, False, False)
+            self.assertEqual(module.principal_duty_menu_xmlids(env)[0], [entry for entry in eligible if entry != plan])
+            inventory = next(scene for scene in scenarios if scene["key"] == "supply.inventory")
+            inventory["active"] = False
+            self.assertEqual(
+                module.principal_duty_menu_xmlids(env)[0],
+                [entry for entry in eligible if entry not in inventory["intents"]["handle"] and entry != plan],
+            )
+
     def test_role_entry_projection_respects_frozen_handling_sources(self):
         module = _load_role_surface_contract_module()
         prefix = "smart_construction_core."

@@ -480,7 +480,13 @@ class TestScenarioDirectInitialization(
             shortcut_fixture.rollback()
 
     def _assert_product_default_role_materialization(self):
-        from ..services.product_default_roles import load_product_default_roles
+        from ..services.product_default_roles import (
+            _native_authority_digest,
+            _native_authority_facts,
+            is_install_reconcilable_authority,
+            load_product_default_roles,
+            resolve_product_default_groups,
+        )
 
         catalog = load_product_default_roles(self.env)
         definitions = {
@@ -526,6 +532,23 @@ class TestScenarioDirectInitialization(
                     definition[field_name],
                     f"{role.code}:{field_name}",
                 )
+            roots = resolve_product_default_groups(self.env, {
+                "role_code": role.code,
+                "group_xmlids": definition["identity_group_xmlids"] + definition["capability_group_xmlids"],
+            })
+            closure, graph, acl = _native_authority_facts(self.env, roots)
+            self.assertEqual(snapshot["roots"], sorted(roots.ids), role.code)
+            self.assertEqual(snapshot["graph"], graph, role.code)
+            digest = _native_authority_digest(self.env, roots, closure, graph, acl)
+            self.assertEqual(definition["native_authority_digest"], digest, role.code)
+            if snapshot["acl"] == acl:
+                self.assertEqual(snapshot["native_authority_digest"], digest, role.code)
+            else:
+                self.assertFalse(role.assignment_ids, role.code)
+                self.assertTrue(is_install_reconcilable_authority(self.env, snapshot, {
+                    "roots": sorted(roots.ids), "graph": graph, "acl": acl,
+                }), role.code)
+
         office = definitions["office_admin"]
         self.assertEqual(
             set(office["business_capabilities"]),
@@ -533,6 +556,267 @@ class TestScenarioDirectInitialization(
         )
         self.assertNotIn("公司资料存档", office["description"])
         return definitions, {role.code: role for role in materialized}
+
+    def _assert_default_role_issuance_and_business_delivery(self):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_menu_ids,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import ScenarioActivationSetHandler
+        from ..core_extension import smart_core_identity_profile
+        from ..services.scenario_surface_projection import load_published_runtime_surface
+        from .business_case import BusinessTransactionCase
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        self.env["ir.config_parameter"].sudo().set_param(
+            "smart_core.platform_release_db", self.env.cr.dbname,
+        )
+        self._install_scope_snapshot_fixture(
+            EditionReleaseSnapshotService(self.env), check_full_release=False,
+        )
+        surface = load_published_runtime_surface(self.env)
+        self.assertTrue({"supply.procurement", "supply.inventory"} <= {
+            scene["key"] for scene in surface["scenarios"] if scene["active"]
+        })
+        company = self.env["res.company"].create({"name": "Material duty product fact"})
+        BusinessTransactionCase.register_business_company(company, tenant_key="material-duty-facts")
+        company_context = {"allowed_company_ids": company.ids, "company_id": company.id}
+        internal = self.env.ref("base.group_user")
+        admin_group = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
+        admin = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Material configuration admin",
+            "login": "material-duty-config",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "groups_id": [fields.Command.set((internal | admin_group).ids)],
+        })
+        Roles = self.env["sc.business.role"].with_user(admin).with_context(**company_context)
+        for scene in ("supply.procurement", "supply.inventory", "project.planning", "project.delivery_record"):
+            result = ScenarioActivationSetHandler(Roles.env).run(payload={
+                "intent": "scenario.activation.set",
+                "params": {
+                    "company_id": company.id, "scene_key": scene,
+                    "enablement_scope": "business.v1", "enabled": True,
+                },
+            })
+            self.assertTrue(result["ok"], result)
+        material = self.env.ref("smart_construction_core.group_sc_cap_material_user")
+        custom_role = Roles.create({
+            "name": "Material entry worker",
+            "code": "material_entry_worker",
+            "company_id": company.id,
+            "initial_capability_group_ids": [fields.Command.set(material.ids)],
+        })
+        Users = self.env["res.users"].with_user(admin).with_context(
+            **company_context,
+            sc_runtime_user_management=True,
+            sc_default_initial_password="material-duty-fixture-password",
+        )
+
+        def execute_native(record, entry, method, expected_state):
+            menu = self.env["ir.ui.menu"].browse(entry["menu_id"])
+            matrix = ProductCapabilityContractFacts
+            form = matrix._contract_for(
+                self, record.env, menu.action, menu, "form", record_id=record.id, render_profile="edit",
+            )
+            button, = (
+                button for button in matrix._contract_buttons(form)
+                if button["name"] == method and button["type"] == "object"
+            )
+            rule = button["rule"]
+            self.assertTrue(rule["allowed"] and rule["enabled"], rule)
+            response = ExecuteButtonHandler(
+                env=record.env, su_env=self.env, context=company_context,
+                payload={
+                    "meta": {"action_id": menu.action.id, "menu_id": menu.id, "scene_key": entry["scene_key"]},
+                    "params": {
+                        "model": record._name, "res_id": record.id,
+                        "button": {
+                            "type": "object", "name": method,
+                            "action_id": rule["actionId"], "backend_identity": rule["backendIdentity"],
+                            "source_widget_id": rule["sourceWidgetId"], "source_channel": rule["sourceChannel"],
+                        },
+                    },
+                },
+            ).handle()
+            self.assertTrue(response["ok"], response.get("error"))
+            record.invalidate_recordset()
+            self.assertEqual(record.state, expected_state)
+            reopened = matrix._contract_for(self, record.env, menu.action, menu, "form", record_id=record.id)
+            self.assertEqual(reopened["dataContract"]["mainData"]["id"], record.id)
+        default_codes = ("material_user", "pm", "finance_user")
+        Roles.import_product_default_roles(company_ids=company.ids, role_codes=default_codes)
+        defaults = {
+            role.code: role for role in Roles.search([
+                ("company_id", "=", company.id), ("code", "in", default_codes),
+            ])
+        }
+        self.assertEqual(set(defaults), set(default_codes))
+        menus = {
+            "smart_construction_core.menu_project_material_plan": "project.material.plan",
+            "smart_construction_core.menu_sc_material_acceptance": "sc.material.acceptance",
+            "smart_construction_core.menu_sc_material_inbound": "sc.material.inbound",
+            "smart_construction_core.menu_sc_material_outbound": "sc.material.outbound",
+        }
+        for case_name, role in (("default", defaults["material_user"]), ("custom", custom_role)):
+            principal = Users.create({
+                "name": "Material duty " + case_name,
+                "login": "material-duty-" + case_name,
+                "company_id": company.id,
+                "company_ids": [fields.Command.set(company.ids)],
+                "sc_business_role_selection_ids": [fields.Command.set(role.ids)],
+            })
+            actor_env = self.env(user=principal.id, context=company_context, su=False)
+            assignment = self.env["sc.user.role.assignment"].with_user(admin).with_context(**company_context).search([
+                ("role_id", "=", role.id), ("user_id", "=", principal.id),
+            ]).ensure_one()
+            self.assertEqual(assignment.state, "active")
+            self.assertEqual(assignment.version_id, role.current_version_id)
+            delivered = set(smart_core_identity_profile(actor_env)["principal_primary_menu_xmlids"])
+            self.assertTrue(set(menus) <= delivered, (case_name, delivered))
+            self.assertNotIn("smart_construction_core.menu_sc_material_catalog", delivered)
+            self.assertNotIn("smart_construction_core.menu_sc_purchase_order", delivered)
+            if case_name == "custom":
+                self.assertFalse(principal.has_group("smart_construction_core.group_sc_cap_project_read"))
+                intake_parent = self.env.ref("smart_construction_core.menu_sc_material_center")
+                self.assertIn(self.env.ref("smart_construction_core.group_sc_cap_material_read"),
+                              intake_parent.groups_id)
+                authority = published_route_authority(actor_env)
+                primary = {row.get("menu_xmlid"): row for row in authority["primary_actions"]}
+                self.assertTrue(set(menus) <= set(primary), sorted(key for key in primary if key))
+                project = self.env["project.project"].with_context(**company_context).create({
+                    "name": "Material duty project", "company_id": company.id, "user_id": principal.id,
+                })
+                unit = self.env.ref("uom.product_uom_unit")
+                catalog = self.env["sc.material.catalog"].with_context(**company_context).create({
+                    "name": "Material duty catalog sample", "company_id": company.id,
+                    "project_id": project.id, "uom_id": unit.id, "uom_po_id": unit.id,
+                })
+                for xmlid, model in menus.items():
+                    menu = self.env.ref(xmlid)
+                    contract = ProductCapabilityContractFacts._contract_for(
+                        self, actor_env, menu.action, menu, "tree",
+                    )
+                    self.assertEqual(contract["pageInfo"]["model"], model)
+                    values = {"name": "Material duty " + model, "project_id": project.id}
+                    if model == "project.material.plan":
+                        values.update(date_plan=fields.Date.add(fields.Date.today(), days=7), line_ids=[
+                            fields.Command.create({
+                                "material_catalog_id": catalog.id, "product_id": catalog.product_id.id,
+                                "quantity": 3, "uom_id": unit.id,
+                            }),
+                        ])
+                    record = actor_env[model].create(values)
+                    self.assertEqual(record.read(["state", "project_id"])[0]["state"], "draft")
+                    self.assertEqual(record.project_id.id, project.id)
+                    if model == "project.material.plan":
+                        execute_native(record, primary[xmlid], "action_submit", "approved")
+                        self.assertEqual(record.line_ids.material_catalog_id.id, catalog.id)
+                        self.assertEqual(record.total_plan_qty, 3.0)
+                        self.assertEqual(record.submitted_by.id, principal.id)
+                        print("MATERIAL_ROLE_ACCEPTANCE=plan_saved_submitted_reopened", flush=True)
+            assignment.action_revoke()
+            self.assertEqual(assignment.state, "revoked")
+            self.assertFalse(set(menus) & set(smart_core_identity_profile(actor_env)["principal_primary_menu_xmlids"]))
+            if case_name == "custom":
+                revoked_ids = {self.env.ref(xmlid).id for xmlid in menus}
+                self.assertFalse(revoked_ids & published_menu_ids(published_route_authority(actor_env)))
+
+        finance_role = defaults["finance_user"]
+        finance = Users.create({
+            "name": "Finance default role fixture",
+            "login": "material-duty-default-finance",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(finance_role.ids)],
+        })
+        finance_grant = finance_role.assignment_ids.filtered(lambda row: row.user_id == finance).ensure_one()
+        self.assertEqual(finance_grant.state, "active")
+        self.assertEqual(finance_grant.version_id, finance_role.current_version_id)
+        self.assertTrue(finance.has_group("smart_construction_core.group_sc_cap_finance_user"))
+        manager_role = defaults["pm"]
+        manager = Users.create({
+            "name": "Project manager default role fixture",
+            "login": "material-duty-default-project-manager",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(manager_role.ids)],
+        })
+        assignment = manager_role.assignment_ids.filtered(lambda row: row.user_id == manager).ensure_one()
+        self.assertEqual(assignment.state, "active")
+        previous = manager_role.current_version_id
+        self.assertEqual(assignment.version_id, previous)
+        original_groups = manager.groups_id
+        original_sources = deepcopy(manager.sudo().sc_group_authority_state["sources"])
+        self.assertTrue(manager.has_group("smart_construction_core.group_sc_role_project_manager"))
+        self.assertTrue(previous._grant_roots())
+        print("DEFAULT_ROLE_ACCEPTANCE=finance_material_and_project_manager_assignment", flush=True)
+
+        manager_env = self.env(user=manager.id, context=company_context, su=False)
+        plan_menu = "smart_construction_core.menu_sc_plan"
+        progress_menu = "smart_construction_core.menu_sc_construction_progress"
+        primary = {row.get("menu_xmlid"): row for row in
+                   published_route_authority(manager_env)["primary_actions"]}
+        self.assertIn(plan_menu, primary)
+        self.assertIn(progress_menu, primary)
+        self.assertTrue(manager.has_group("smart_construction_core.group_sc_cap_cost_user"))
+        self.assertTrue(manager_env["sc.plan"].check_access_rights("create", raise_exception=False))
+        self.assertTrue(manager_env["project.progress.entry"].check_access_rights("create", raise_exception=False))
+
+        # A group without ACLs represents a changed native graph in this
+        # disposable transaction. Existing personnel must keep their version.
+        role_group = self.env.ref("smart_construction_core.group_sc_role_project_manager")
+        witness = self.env["res.groups"].create({"name": "Product fact project manager graph witness"})
+        role_group.write({"implied_ids": [fields.Command.link(witness.id)]})
+        with self.assertRaisesRegex(ValidationError, "继承图.*恢复产品默认权限"), self.env.cr.savepoint():
+            Users.create({
+                "name": "Project manager blocked fixture",
+                "login": "material-duty-project-manager-blocked",
+                "company_id": company.id,
+                "company_ids": [fields.Command.set(company.ids)],
+                "sc_business_role_selection_ids": [fields.Command.set(manager_role.ids)],
+            })
+        self.assertFalse(self.env["res.users"].sudo().search_count([
+            ("login", "=", "material-duty-project-manager-blocked"),
+        ]))
+        self.assertEqual(manager_role.current_version_id, previous)
+        form, _view = Roles._get_view(
+            self.env.ref("smart_construction_core.view_business_role_form").id, "form",
+        )
+        self.assertEqual(len(form.xpath("//button[@name='action_reset_product_default']")), 1)
+        manager_role.action_reset_product_default()
+        self.assertNotEqual(manager_role.current_version_id, previous)
+        self.assertEqual(assignment.version_id, previous)
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(manager.groups_id - witness, original_groups)
+        self.assertIn(role_group.id, manager_role.current_version_id._grant_roots())
+
+        new_manager = Users.create({
+            "name": "Recovered project manager fixture",
+            "login": "material-duty-project-manager-blocked",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(manager_role.ids)],
+        })
+        fresh = manager_role.assignment_ids.filtered(lambda row: row.user_id == new_manager).ensure_one()
+        self.assertEqual(fresh.state, "active")
+        self.assertEqual(fresh.version_id, manager_role.current_version_id)
+        print("DEFAULT_ROLE_RECOVERY=new_user_assigned_current_version", flush=True)
+
+        action = manager_role.action_update_assigned_users()
+        batch = Roles.env[action["res_model"]].browse(action["res_id"]).ensure_one()
+        self.assertEqual(batch.assignment_ids, assignment)
+        with self.assertRaisesRegex(ValidationError, "继承图"), self.env.cr.savepoint():
+            batch.action_preview()
+        self.assertEqual(batch.state, "draft")
+        self.assertEqual(assignment.version_id, previous)
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(manager.sudo().sc_group_authority_state["sources"], original_sources)
+        print("DEFAULT_ROLE_RECOVERY=historical_preview_blocked_original_grant_retained", flush=True)
 
     def _assert_configurable_role_amount_access(self):
         from ..services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
@@ -1839,6 +2123,9 @@ class TestScenarioDirectInitialization(
             self._assert_employee_role_shortcut_action_identity()
             self._assert_configurable_role_amount_access()
             self._assert_office_admin_document_scope()
+            with self.env.cr.savepoint() as fixture:
+                self._assert_default_role_issuance_and_business_delivery()
+                fixture.rollback()
             completed.append("roles")
         if release or "cost_code" in selected:
             self._assert_cost_code_product_fact()
@@ -2204,11 +2491,11 @@ class TestScenarioDirectInitialization(
             raise ValueError("Invalid product fact release verification mode")
         return mode
 
-    def _install_scope_snapshot_fixture(self, release_service):
+    def _install_scope_snapshot_fixture(self, release_service, *, check_full_release=True):
         """Materialize the installed composition for readback in this savepoint."""
         product = "construction.standard"
         version = "synthetic-initialization-fact-closure"
-        if self._release_verification_mode() == "release":
+        if check_full_release and self._release_verification_mode() == "release":
             release_service.freeze_release_surface(
                 product_key=product,
                 version=version,
@@ -2224,6 +2511,10 @@ class TestScenarioDirectInitialization(
         payload["policy_sha256"] = hashlib.sha256(json.dumps(
             policy, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":")
         ).encode("utf-8")).hexdigest()
+        pages = release_service._draft_pages_from_policy(policy)
+        policy_record = self.env["sc.product.policy"].sudo().search([
+            ("product_key", "=", product), ("active", "=", True),
+        ], limit=1)
         snapshots = self.env["sc.edition.release.snapshot"].sudo()
         snapshots.search([("product_key", "=", product), ("is_active", "=", True)]).write({"is_active": False})
         snapshots.create({
@@ -2234,7 +2525,12 @@ class TestScenarioDirectInitialization(
             "state": "released",
             "is_active": True,
             "released_at": release_service.now(),
+            "source_policy_id": policy_record.id,
             "snapshot_json": payload,
+            "meta_json": {"release_draft": {
+                "pages": pages,
+                "fingerprint": release_service._draft_fingerprint(policy=policy, pages=pages),
+            }},
         })
 
     def _assert_enterprise_initialization_convergence(self):

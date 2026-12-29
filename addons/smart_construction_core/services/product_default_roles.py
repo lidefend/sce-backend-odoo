@@ -348,7 +348,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
         # never produce or validate a permission mapping.
         roots = resolve_product_default_groups(env, {
             "role_code": code,
-            "group_xmlids": group_xmlids,
+            "group_xmlids": identity_group_xmlids + capability_group_xmlids,
         })
         closure, graph, acl = _native_authority_facts(env, roots)
         native_authority_digest = _native_authority_digest(

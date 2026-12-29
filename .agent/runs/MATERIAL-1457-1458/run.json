@@ -1,0 +1,118 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7557ba4d67e4d8c62f60d6cdc2955e5eda63adae",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-1457-1458.yaml",
+    ".agent/runs/MATERIAL-1457-1458/run.json",
+    "docs/ops/iterations/material_role_1457_1458.md",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped disposable local.test with existing product fact closure entry; no tenant writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run existing role surface unit and exact product fact closure against frozen candidate."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four required checks on exact Draft PR HEAD against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "role_surface": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze and validate the combined v355 candidate via the existing roles scope, then publish one Draft PR.",
+  "id": "MATERIAL-1457-1458",
+  "branch": "feature/material-1457-1458",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MATERIAL-1457-1458.yaml",
+  "record": "docs/ops/iterations/material_role_1457_1458.md",
+  "observations": {
+    "baseline_install_receipt": ".runtime/test-baseline/1798553053323978801/receipt.json",
+    "baseline_install_log": ".runtime/test-baseline/1798553053323978801/odoo.log",
+    "baseline_install_result": "One targeted failure confirms material_user initial authority differs after install. Confirm the existing first-assignment convergence on the new candidate.",
+    "role_surface_before": ".runtime/material-1457-1458/navigation-before.log",
+    "role_surface_after": ".runtime/material-1457-1458/navigation-after.log",
+    "initial_candidate_orm": ".runtime/test-baseline/1798553668946796610/odoo.log",
+    "initial_candidate_orm_result": "Default role grant converged and user creation passed. Material navigation fixture stopped before delivery because the lean installation template had no bundle release snapshot.",
+    "cache_identity": "Combined base including #1463 and the material role projection use ui-contract-v2-demand-driven-snapshot-v355 with input SHA-256 8c97d347b181c3b88b68a7df9fee2765292fb709c67ae4a35410f7a44445a575.",
+    "product_facts_scope": "Reuses the existing installed roles companion and standard scenario snapshot fixture. Full release preflight in an earlier test attempt was stopped after locating the existing fixture, avoiding unrelated checks and a second database build.",
+    "native_parent_reproduction": {
+      "log": ".runtime/test-baseline/1798554524606853683/odoo.log",
+      "result": "Released role profile includes all required windows. Actual primary route authority misses inbound, outbound and supplier return because their final stock-menu parent only admits project read."
+    },
+    "practice_project_manager_drift": "RC29 regular enterprise user creation selecting only default PM returned HTTP 422, trace b35d5f11-edd4-4dd7-b90e-cb199696d830; no account created. Source diff from prior tested base dea353410 adds three PM inheritance edges, while exact Practice version graph remains unavailable.",
+    "combined_role_and_route_pass": {
+      "head": "2fd3b7037085dc12bbd1719331b7fab1b445c04f",
+      "receipt": ".runtime/test-baseline/1798554799203200800/receipt.json",
+      "log": ".runtime/test-baseline/1798554799203200800/odoo.log",
+      "remaining": "Fresh actual material plan submission, PM construction plan and progress, recovery retry, and original graph-drift migration preview."
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "357c34e5e0be308ee5454e1ec38b740ca25cb38eb4ac6027b47eb65c3032e6bb",
+    "decision": "沿用默认角色发布快照、首次分配校验和管理员显式恢复动作。正式入口沿用发布场景、原生动作及同角色权限范围。",
+    "upstream": "Odoo 原生角色组、传递继承、ACL 及窗口 Action。企业角色现有受管版本和人员授权记录决定正式业务授权。",
+    "gap": "目录与快照原生 ACL 摘要使用不同的根。物资单能力有效后既有导航投影未汇总其正式项目物资动作。",
+    "extension": "目录采用冻结版本的原生根计算摘要，保留 ACL 漂移拒绝与显式恢复。仅对当前公司和已发布场景，根据同角色明确物资职责和原生可操作模型投影对应窗口。",
+    "verification": "同一 roles 定向验证全部默认角色的原生闭包、项目经理及物资经办正式用户新建、图漂移拒绝、管理员恢复与保留原有分配。物资窗口验证正式发布路由、普通草稿与撤权。"
+  }
+}

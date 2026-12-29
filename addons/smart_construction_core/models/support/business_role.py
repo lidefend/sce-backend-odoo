@@ -1144,8 +1144,12 @@ class BusinessRoleVersion(models.Model):
                     raise ValidationError(_('产品默认角色原生权限组不存在：%s') % xmlid)
                 roots |= group
 
+        recovery = _(
+            '请由企业配置管理员在角色详情选择「恢复产品默认权限」后重试。'
+            '已有人员仍需通过授权调整流程更新。'
+        )
         if sorted(roots.ids) != sorted(snapshot.get('roots') or []):
-            raise ValidationError(_('产品默认角色版本的原生权限来源发生漂移。'))
+            raise ValidationError(_('产品默认角色版本的原生权限来源发生漂移。') + recovery)
         schema_version = int(snapshot.get('authority_snapshot_schema_version') or 0)
         if schema_version >= AUTHORITY_SNAPSHOT_SCHEMA_VERSION:
             closure = roots | roots.trans_implied_ids
@@ -1154,7 +1158,7 @@ class BusinessRoleVersion(models.Model):
                 for group in closure.sorted('id')
             ]
             if current_graph != snapshot.get('graph'):
-                raise ValidationError(_('产品默认角色版本的权限继承图发生漂移。'))
+                raise ValidationError(_('产品默认角色版本的权限继承图发生漂移。') + recovery)
             access = self.env['ir.model.access'].sudo().with_context(
                 active_test=False
             ).search([
@@ -1176,7 +1180,7 @@ class BusinessRoleVersion(models.Model):
             if current_acl != snapshot.get('acl') and not is_purchase_read_acl_completion(
                 self.env, snapshot.get('acl'), current_acl,
             ):
-                raise ValidationError(_('产品默认角色版本的 ACL 事实发生漂移。'))
+                raise ValidationError(_('产品默认角色的已发布 ACL 与当前产品配置不一致。') + recovery)
         return deepcopy(snapshot)
 
     def _resolve_authority(self):
