@@ -16,7 +16,8 @@
         "scripts/verify/test_formal_list_configuration_baseline.py",
         "scripts/verify/test_payment_approval_state_machine.py",
         "docs/engineering_convergence/complexity_budget_report.md",
-        "docs/engineering_convergence/split_plan_queue.md"
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
       "product_behavior": "使用所属表单原生关系子视图收紧增删策略，保留锁定、隔离与配置错误拒绝。"
     }

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "7557ba4d67e4d8c62f60d6cdc2955e5eda63adae",
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
   "scope": [
     ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     ".agent/active-runs.json",
@@ -10,7 +10,8 @@
     "scripts/verify/test_formal_list_configuration_baseline.py",
     "scripts/verify/test_payment_approval_state_machine.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
   ],
   "environment": {
     "kind": "offline",
@@ -80,9 +81,9 @@
     }
   },
   "blockers": [
-    "Integration scheduled after the v355 mainline cache pin and shared role fixture. No interim database or publication."
+    "The combined delivery owns the single cache version and digest update, assembler verification and managed installation. No separate database or publication."
   ],
-  "next_exact_step": "After v355 and the shared PM fixture land, synchronize their exact main. Preserve the fixture and add plan baseline denial and progress readback assertions in its transaction. Repin assembled cache once. Run targeted checks and one governed installed fact closure.",
+  "next_exact_step": "Integrate the scoped source and shared default-role test in the procurement batch. Confirm roles in the combined plan and inspect each PM marker from the managed ORM run.",
   "id": "PLAN-SUBVIEW-1464",
   "branch": "fix/plan-subview-1464",
   "status": "verification_pending",
@@ -90,10 +91,10 @@
   "record": "docs/ops/iterations/plan_subview_1464.md",
   "evidence": {
     "original": "material-1457-1458 .runtime/test-baseline/1798556111186584900/odoo.log SHA256 e62cc3c3d765ff29788a0a01569ccd93ad79c8117ac955436d372d2b922dab53",
-    "fixture": "b1729976c51a2417a7271b6317b9a4b103f9018a _assert_default_role_issuance_and_business_delivery",
+    "fixture": "Shared PM fixture on 2182127053f27dad9746dc13d837756d15421998, based on the failing PM sequence in b1729976c51a2417a7271b6317b9a4b103f9018a.",
     "reproduction": ".runtime/plan-1464/before-plan.log reproduced CONTRACT_RELATION_POLICY_GAP on line_ids before product changes.",
     "plan": ".runtime/plan-1464/plan-2.log passed 192 tests. The no-record case follows the handler and skips a missing hook payload.",
     "source": ".runtime/plan-1464/source-3.log passed 327 tests including actual V2 layout normalization for draft and confirmed.",
-    "pending": "No cache digest or installed results claimed. The source file participates in the pin."
+    "pending": "Batch verification pending for cache, native confirmation, node protection and progress submission. No installed results claimed."
   }
 }
