@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "BUSINESS-CAPABILITY-LOOKUP-1469",
   "branch": "feature/business-capability-lookup-1469",
-  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
   "goal": ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
   "record": "docs/ops/iterations/business_capability_lookup_1469.md",
   "status": "verification_pending",
@@ -38,9 +38,9 @@
       ]
     }
   },
-  "next_exact_step": "在企业授权合成候选用配置管理员回读正式契约、五类业务关系候选和角色保存后的业务权限名称。",
+  "next_exact_step": "提交 Draft 并对账四项必需 CI 与唯一安装态回执。在可复用的受管隔离载体验证正式表单及设备单职责办理。",
   "blockers": [
-    "等待企业授权合成候选的唯一安装态对账和实际浏览器确认。"
+    "等待精确候选的远端安装态回执及受管隔离 Chromium。"
   ],
   "environment": {
     "kind": "offline",
