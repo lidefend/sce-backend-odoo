@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "d724c24d5d81a1d7d31338a3f3dc1670a28563b7",
+  "baseline_sha": "06bf16ad36457048e4f6cd13eb1d3e20e2c5e12b",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/APPROVAL-WORKSPACE-01.yaml",
@@ -189,7 +189,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Update original Draft only. Recheck affected approval browser on the shared disposable lease. No ready, merge or deployment.",
+  "next_exact_step": "Review the synchronized Draft against #1451 and #1453. Require fresh exact-head CI. The isolated browser result belongs to 1698efe64. No deployment or carrier reacquisition.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -275,7 +275,40 @@
     "iteration-life3.log": "c6638fac2 ORM 1798535370458625924: verified projections on 52 tier models + 2 delegates, direct versus approved same state, upgrade replays, four decisions and parallel/role isolation. Failed later on legacy expectation 授权待审批 in settings instead of owner-requested 授权审批中. Update combined phrases in tests, preserving grant state checks.",
     "mergeFE1.log": "PASS merged #1443 disposable tests, approval closure, business semantics, generated reports. business_closure_browser.mjs syntax and fixture shell syntax passed.",
     "iteration-life4.log": "1aa356296 after #1443, 99/99 passed (57 executed, 42 reused), ORM 1798536826394052512 template reuse, 664.31s 544158 SQL, zero failures and cleanup absent. Mixed raw confirmation, migrations, delegates, 52 tier models, role result and four paths verified.",
-    "joint14.log": "No browser evidence. Disposable lease held by another purchase run. No new resources provisioned. Retry only on the registered lease when available."
+    "joint14.log": "No browser evidence. Disposable lease held by another purchase run. No new resources provisioned. Retry only on the registered lease when available.",
+    "browser-1698efe64": {
+      "head": "1698efe64990622e0db2d8560314ddf75c2a2b26",
+      "tree": "3b75b7bb506190bfc2bf5689006a9426071ea257",
+      "target": "make verify.frontend.approval_workspace.browser",
+      "result": "PASS",
+      "archive": ".runtime/approval-01/browser-1698efe64-20261229T102403Z",
+      "sha256": {
+        "run.log": "d86a0786f1493299b4c4284ff8c3f9d825d274dbd426d415b84e60639a07906c",
+        "approval.json": "7eb106b054d513c198029c164ac5260d4f8a07e0048d38fe1fe4769dda24991d",
+        "result.json": "fdafee30dd4eeea9a59b3f01620273ba0aca6d05622b05cab455fb8dc2c12626",
+        "stages.jsonl": "14e280f0bdf138abc1c166e4947cd00eecfbc00653a2d79ced218e1f4020e836",
+        "browser-children.jsonl": "9cb27eec9fb29624db71d36bef8b39c1e120f9f110852c55409630a79c8ff80d"
+      },
+      "coverage": "11 decisions, 2 independent contract rounds, first approval pending, final approved, blank and commented payment rejections, separate variation scopes, role grant and denial, denied revocation, mobile return and attachment preview, revoked history 0, extra count calls 0.",
+      "boundary": "No direct-confirmation browser sample. Installed evidence distinguishes 已确认 from 审批通过. No physical device or practice tenant.",
+      "resources_absent": true,
+      "source_unchanged": true,
+      "cleanup_status": [
+        0,
+        0,
+        0
+      ],
+      "duration_scope": "CLOCK_BOOTTIME seconds from /proc start ticks and ~150 ms exit polling. Stage totals exclusive. Browser script includes launch and assertions. Wall interval uses logfile birth and last observed process exit. Clocks diverged on this host.",
+      "exclusive_seconds": {
+        "infrastructure_before_install": 16.61,
+        "odoo_install": 1037.963,
+        "remaining_setup_including_build": 66.577,
+        "fixture_make": 281.594,
+        "browser_script_excluding_fixture_make": 99.12,
+        "cleanup_including_absence_check": 60.983
+      },
+      "wall_seconds": 1642.122
+    }
   },
   "native_reuse": {
     "candidate_digest": "999815f2e50ef855d35f8ad63cf6ab60bfab7eaf48a8e669c94bdd96ed6d9f44",
@@ -346,6 +379,12 @@
     "configured_navigation": "P0 delivery_engine.build consumes sc.edition release and native authorized menu facts. Published actionless menu targets were lost in native projection. Preserve the exact authorized leaf's target in the existing compiler. No new permission. P4 compare disabled/enabled for the same selected employee. verify.product.entry_publication.unit verify.backend.navigation_delivery.unit verify.acceptance.disposable.unit (367 passed, test-joint6.log).",
     "lifecycle": "Owner requires system-wide approval wording. All tier.validation documents use actual OCA validation_status for the decision stage. Pending is 审批中, validated is 审批通过 and direct confirmation is 已确认. Execution states and role outcomes stay independent.",
     "sync": "f759b3fec locally merged exact main 2da9bc0fa containing #1444 #1445 #1443. Retained both run registrations, refreshed derived reports. Adapt FE-STD-02 fixtures and step-specific embedded approval.",
-    "optimization": "Move blocked mapping detection before database preparation, measure phases and isolate invalidation of static and runtime checks. Keep mandatory installed fact reconciliation. Evidence and proposal in topic notes."
+    "optimization": "Move blocked mapping detection before database preparation, measure phases and isolate invalidation of static and runtime checks. Keep mandatory installed fact reconciliation. Evidence and proposal in topic notes.",
+    "sync_1451_1453": {
+      "base": "06bf16ad36457048e4f6cd13eb1d3e20e2c5e12b",
+      "local_merge": "433f051b9697b33003e17161eb440d7e7015a762",
+      "shared_paths": "Both parent patches verified for active-runs, contract_views.xml and test_scenario_direct_entry_initialization.py. Regenerated both reports with make refresh.generated_evidence.",
+      "impact": "#1451 selects approval and payment_reject from reviewer, work-item and assertion paths. #1453 changes contract execution profile, final and untaxed amounts, invoice amounts and four funding field groups. Browser evidence predates those changes. No approval engine, decision, browser script or frontend code changed in this sync."
+    }
   }
 }
