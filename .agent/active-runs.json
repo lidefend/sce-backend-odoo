@@ -496,6 +496,7 @@
     "fix/be-read-01-field-read-integrity": ".agent/runs/BE-READ-01/run.json",
     "feature/settlement-native-contract-candidates": ".agent/runs/BE-SETTLEMENT-RELATION-01/run.json",
     "fix/contract-amount-single-source": ".agent/runs/BE-CONTRACT-AMOUNT-SOURCE-01/run.json",
+    "feature/contract-ledger-source-amount-scope": ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
     "feature/native-amount-field-retirement-result": ".agent/runs/NATIVE-AMOUNT-FIELD-RETIREMENT-01/run.json"
   }
 }

@@ -128,7 +128,7 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
-| 1483 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
+| 1482 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_core/utils/contract_governance.py` |
@@ -204,6 +204,7 @@ Generated from repository source files. This report is informational during the 
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
 | 1092 | TypeScript source | `frontend/apps/web/src/composables/useScenarioActivation.ts` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
+| 1088 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1082 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
@@ -214,7 +215,6 @@ Generated from repository source files. This report is informational during the 
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
 | 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
-| 1051 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1050 | Python source | `scripts/dev/local_test_runner.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |

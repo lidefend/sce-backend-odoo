@@ -57,7 +57,9 @@ class ScopedRoleFields(models.AbstractModel):
             field = self._fields.get(name)
             group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
             if _AMOUNT_GROUPS.intersection(group_xmlids):
-                additional = tuple((group,) for group in self._sc_amount_additional_groups.get(name, ()))
+                owner = self.env[field.related_field.model_name] if field.inherited else self
+                additional_groups = getattr(owner, "_sc_amount_additional_groups", {})
+                additional = tuple((group,) for group in additional_groups.get(name, ()))
                 protected[(group_xmlids,) + additional].append(name)
         return protected
 

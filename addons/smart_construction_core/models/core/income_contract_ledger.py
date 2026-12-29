@@ -5,8 +5,11 @@ from odoo import fields, models, tools
 class ScIncomeContractLedger(models.Model):
     _name = "sc.income.contract.ledger"
     _description = "统一收入合同台账"
+    _inherit = "sc.role.scoped.fields.mixin"
     _auto = False
     _order = "contract_date desc, id desc"
+
+    _sc_amount_additional_groups = {"unreceived_amount": ("smart_construction_core.group_sc_cap_project_operation_read",)}
 
     source_model = fields.Selection(
         [
@@ -44,14 +47,24 @@ class ScIncomeContractLedger(models.Model):
     partner_name_text = fields.Char(string="合同方文本", readonly=True)
     contract_date = fields.Date(string="合同日期", readonly=True)
     contract_payment_method_text = fields.Text(string="合同约定付款方式", readonly=True)
-    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", readonly=True,
+    amount_total = fields.Monetary(
+        string="合同金额", currency_field="currency_id", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", readonly=True)
-    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id", readonly=True)
-    received_amount = fields.Monetary(string="收款金额", currency_field="currency_id", readonly=True)
-    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", readonly=True,
+    settlement_amount = fields.Monetary(
+        string="结算金额", currency_field="currency_id", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    invoice_amount = fields.Monetary(
+        string="开票金额", currency_field="currency_id", readonly=True,
+    )
+    received_amount = fields.Monetary(
+        string="收款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    unreceived_amount = fields.Monetary(
+        string="未收款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
     state = fields.Char(string="状态", readonly=True)

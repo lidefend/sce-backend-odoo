@@ -22,7 +22,7 @@ class ScGeneralContract(models.Model):
     _cancel_state = "cancel"
     _order = "contract_date desc, id desc"
     _sc_amount_additional_groups = dict.fromkeys(
-        ("uninvoiced_amount", "unreceived_amount", "unpaid_amount"),
+        ("unreceived_amount", "unpaid_amount"),
         ("smart_construction_core.group_sc_cap_project_operation_read",),
     )
     # Assigned reviewers decide tier.review; they need not edit the contract.
@@ -101,8 +101,8 @@ class ScGeneralContract(models.Model):
     amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", required=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     amount_untaxed = fields.Monetary(string="不含税金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
     settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
-    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
-    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id")
+    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     received_amount = fields.Monetary(string="收款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
     paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")

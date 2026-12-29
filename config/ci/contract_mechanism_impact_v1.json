@@ -12,6 +12,10 @@
         "expense_execution_amount_display": {
           "replacement": "amount_untaxed",
           "replacement_type": "monetary"
+        },
+        "expense_execution_uninvoiced_amount": {
+          "replacement": "uninvoiced_amount",
+          "replacement_type": "monetary"
         }
       }
     },
