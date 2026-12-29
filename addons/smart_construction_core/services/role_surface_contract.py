@@ -153,6 +153,7 @@ def principal_duty_menu_xmlids(env):
     variation_model = "sc.site.variation"
     settlement_model = "sc.settlement.order"
     settlement_xmlid = "smart_construction_core.group_sc_cap_settlement_user"
+    material_xmlid = "smart_construction_core.group_sc_cap_material_user"
     native_variation_acls = user._sc_role_scope_native_acls(variation_model)
     effective_groups = set(user.groups_id.ids)
     qualified_grants = []
@@ -174,11 +175,21 @@ def principal_duty_menu_xmlids(env):
                 variation_groups.add(group_id)
                 pending.extend(graph[group_id])
         settlement_allowed = settlement_xmlid in selected_xmlids and user.has_group(settlement_xmlid)
-        if variation_groups or settlement_allowed:
+        material_groups = (
+            user._sc_resolved_group_ids([material_xmlid]) & selected
+            if material_xmlid in selected_xmlids else set()
+        )
+        material_acl = {}
+        if material_groups:
+            for acl_id, model, group_id, readable, writable, creatable, *_ in facts.get("acl", ()):
+                if group_id in material_groups and readable and writable and creatable:
+                    material_acl.setdefault(model, set()).add((acl_id, model, group_id))
+        if variation_groups or settlement_allowed or material_acl:
             qualified_grants.append((
                 _handling_entry_scene_keys(facts),
                 variation_groups & effective_groups,
                 settlement_allowed,
+                material_acl,
             ))
     if not qualified_grants and not has_scene_grant:
         return [], []
@@ -191,26 +202,52 @@ def principal_duty_menu_xmlids(env):
     surface = load_published_runtime_surface(env) or {}
     entries = []
     denied = []
+    native_material_acls = {}
+    has_material_duty = any(material_acl for _, _, _, material_acl in qualified_grants)
     for scene in surface.get("scenarios", ()):
-        model = models_by_scene.get(scene.get("key"))
-        if not model or not scene.get("active"):
+        scene_key = scene.get("key")
+        model = models_by_scene.get(scene_key)
+        material_scene = has_material_duty and scene_key in ("supply.procurement", "supply.inventory")
+        if not (model or material_scene) or not scene.get("active"):
             continue
         for xmlid in (scene.get("intents") or {}).get("handle", ()):
             menu = env.ref(xmlid, raise_if_not_found=False)
             if not menu or menu._name != "ir.ui.menu":
                 continue
             action = menu.sudo().action
-            if not action or action._name != "ir.actions.act_window" or action.res_model != model:
+            if not action or action._name != "ir.actions.act_window":
+                continue
+            if model and action.res_model != model:
                 continue
 
             if model == settlement_model and _window_action_context(action).get("default_settlement_type") not in ("in", "out"):
                 continue
             entry_key = native_delegate_scene_key(menu_xmlid=xmlid)
             action_groups = set(action.groups_id.ids)
+            if material_scene:
+                # Material catalog administration is a separate entry from
+                # handling project procurement and stock documents.
+                target_model = action.res_model
+                if target_model == "sc.material.catalog" or not any(
+                    target_model in material_acl for _, _, _, material_acl in qualified_grants
+                ):
+                    continue
+                if action_groups and not action_groups & effective_groups:
+                    continue
+                if target_model not in native_material_acls:
+                    native_material_acls[target_model] = user._sc_role_scope_native_acls(target_model)
+                live = native_material_acls[target_model]
+                if any(
+                    (scene_keys is None or entry_key in scene_keys)
+                    and any(all(live.get(identity, (False,))[:3]) for identity in material_acl.get(target_model, ()))
+                    for scene_keys, _, _, material_acl in qualified_grants
+                ):
+                    entries.append(xmlid)
+                continue
             if any(
                 (scene_keys is None or entry_key in scene_keys)
                 and (settlement if model == settlement_model else bool(variation & action_groups))
-                for scene_keys, variation, settlement in qualified_grants
+                for scene_keys, variation, settlement, _ in qualified_grants
             ):
                 entries.append(xmlid)
             elif has_scene_grant:

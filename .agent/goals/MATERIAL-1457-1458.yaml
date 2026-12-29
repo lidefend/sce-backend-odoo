@@ -1,0 +1,12 @@
+schema_version: 1
+goal:
+  id: MATERIAL-1457-1458
+  status: active
+  title: 物资经办角色版本与正式入口
+  formal_product_layer: P1 施工行业标准产品
+  objective: 核对默认物资经办发布事实，按已生效职责交付正式项目物资办理入口。
+  exclusions:
+    - 练习租户和部署
+    - 权限组、原生 ACL 与记录规则扩张
+    - 材料档案维护和采购订单职责
+    - 旧库迁移和历史版本回填
