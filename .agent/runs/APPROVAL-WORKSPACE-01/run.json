@@ -122,7 +122,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Check canonical scene projection and reconcile current FE-STD-02 and BE-STD-02 head changes before integration.",
+  "next_exact_step": "Refresh main and both draft heads before integration. Independent review of native reuse, then reconcile derived artifacts, run protected PR checks and authorized paired actor acceptance. No persistent tenant writes.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -164,7 +164,9 @@
     "iteration13.log": "make ci.local.iteration passed 6 executed + 72 reused from iteration12. .runtime/frontend-dev-validation/executions/20261229T051031Z-3140705-497737647/receipt.json",
     "a07_orm": "HEAD 91dfabc82 plus A07 product/test changes. .runtime/test-baseline/1798521038943792970/receipt.json passed, source and test surface unchanged, cleanup absent. 1 selected test, database_installation and installed_facts_to_generated_contract matched, no release snapshot.",
     "auth13.log": "make verify.general_contract.review_authority.unit passed 22 tests, repeated inside iteration13 along with 52 execute_button tests.",
-    "navigation14.log": "Passed 247 tests. A read-only file merge simulation found that the extra menu identity test and BE worker test occupied the same insertion point. Move the identity test above the shared projection check and recheck."
+    "navigation14.log": "Passed 247 tests. A read-only file merge simulation found that the extra menu identity test and BE worker test occupied the same insertion point. Move the identity test above the shared projection check and recheck.",
+    "navigation15.log": "make verify.navigation.publication_consumers.unit passed 247 tests including explicit scene binding and source parity. Read-only git merge-file -p against fe47c8202 and base 87bb1b03b for test_action_only_scene_semantic_supply.py returned zero conflicts.",
+    "a07_code": "a7b54421351f4f0f0eb511de7d836b31a7ace841"
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -193,5 +195,12 @@
     "verify.frontend.build": "Production build after view changes.",
     "role_isolation": "Separate sc.business.role.change policy, configuration_approver and finance_manager. Reject cross-role decisions both ways. Reuse the native batch next_step_text to explain unchanged permissions for rejected grants and revocations. No permission, rule defaults or state machine changes.",
     "verify.navigation.publication_consumers.unit": "Compare projected scene entries with canonical product menu declarations, preserving explicit My Approval and role homepage binding checks while independent scenes are added by BE-STD-02."
+  },
+  "parallel_review": {
+    "base": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
+    "be_pr_1441": "fe47c82023e47d6b29cbe576fafb50430f32c271",
+    "fe_pr_1443": "1b6de7cdd28de79ad187eebcf6395f1430e43a14",
+    "fe_local": "c5cdf64431071e8422bfe485e82f8253962c4430",
+    "status": "Read-only comparison only. Reconcile V2 cache version/digest, run registry, regenerated menu and reports on actual integration base. Check role dialog versus routed form in paired browser acceptance."
   }
 }
