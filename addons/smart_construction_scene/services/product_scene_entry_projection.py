@@ -45,10 +45,17 @@ def _product_menu_source():
     return module
 
 
-@lru_cache(maxsize=1)
 def scene_entry_declarations() -> tuple[dict[str, str], ...]:
-    """Return only product-declared scene entries, never ordinary menu pages."""
-    source = _product_menu_source().load_source()
+    """Read the same product declaration after a managed source refresh."""
+    path = _product_menu_source().SOURCE_PATH
+    stat = path.stat()
+    revision = (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return _scene_entry_declarations(path, revision)
+
+
+@lru_cache(maxsize=1)
+def _scene_entry_declarations(path: Path, _source_revision: tuple[int, int, int, int]) -> tuple[dict[str, str], ...]:
+    source = _product_menu_source().load_source(path)
     rows: list[dict[str, str]] = []
     seen_scenes: set[str] = set()
     seen_menus: set[str] = set()

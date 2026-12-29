@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 import importlib.util
+import os
 import sys
 import types
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -71,13 +74,36 @@ workspace_provider = _load_module(
 class TestSceneBusinessFactBoundary(unittest.TestCase):
     def test_product_menu_source_is_the_only_scene_entry_authority(self):
         rows = product_scene_entry_projection.scene_entry_declarations()
+        product_source = product_scene_entry_projection._product_menu_source()
         self.assertEqual(
-            [(row["scene_key"], row["menu_xmlid"]) for row in rows],
-            [("workspace.home", "smart_construction_core.menu_sc_workspace_home")],
+            {(row["scene_key"], row["menu_xmlid"]) for row in rows},
+            {
+                (row["target_scene_key"], row["menu_xmlid"])
+                for row in product_source.load_raw_source()["entries"]
+                if row.get("entry_target_policy") == "scene_entry"
+            },
         )
         self.assertFalse(
             (SCENE_DIR.parents[1] / "config" / "product_scene_entry_bindings_v1.json").exists()
         )
+
+    def test_worker_refreshes_scene_entries_when_canonical_source_changes(self):
+        source = product_scene_entry_projection._product_menu_source()
+        native_facts = source.native_facts()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / source.SOURCE_PATH.name
+            xml = source.SOURCE_PATH.read_text(encoding="utf-8")
+            path.write_text(xml, encoding="utf-8")
+            with patch.object(source, "SOURCE_PATH", path), patch.object(source, "native_facts", return_value=native_facts):
+                first = scene_registry_content.list_scene_entries()
+                self.assertIn("my_work.workspace", {row["code"] for row in first})
+                self.assertNotIn("test.refreshed.scene", {row["code"] for row in first})
+                next_revision = path.stat().st_mtime_ns + 1_000_000_000
+                path.write_text(xml.replace("my_work.workspace", "test.refreshed.scene"), encoding="utf-8")
+                os.utime(path, ns=(next_revision, next_revision))
+                second = scene_registry_content.list_scene_entries()
+                self.assertIn("test.refreshed.scene", {row["code"] for row in second})
+                self.assertNotIn("my_work.workspace", {row["code"] for row in second})
 
     def test_scene_registry_content_is_a_read_only_projection(self):
         rows = scene_registry_content.list_scene_entries()
