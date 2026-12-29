@@ -46,7 +46,9 @@
     "docs/ops/iterations/fe-std-02.md",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+    "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
     "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/scripts/record_form_hydration_test.ts",
     "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
     "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
@@ -113,7 +115,9 @@
         "docs/ops/iterations/fe-std-02.md",
         "frontend/apps/web/src/pages/ContractFormPage.vue",
         "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+        "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
         "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
         "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
@@ -153,7 +157,9 @@
       "target": "verify.frontend.professional_relation_field.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
         "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
       ]
     },

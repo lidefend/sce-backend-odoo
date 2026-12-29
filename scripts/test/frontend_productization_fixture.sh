@@ -368,9 +368,9 @@ for direction in ('in','out'):
     contract_type = env['sc.settlement.order']._contract_type_for_settlement_type(direction)
     if not contract_type:
         raise RuntimeError('missing native settlement contract type')
-    title = 'FE02 收入结算合同' if direction == 'in' else 'FE02 支出结算合同'
+    title = 'FE02 同名结算合同'
     Contract = env['construction.contract']
-    domain = [('subject','=',title),('project_id','=',project.id),('type','=',contract_type)]
+    domain = [('subject','=',title),('project_id','=',project.id),('company_id','=',company.id),('type','=',contract_type)]
     contract = Contract.search(domain, order='id', limit=1)
     if not contract:
         vendor = env['res.partner'].search([('name','=','FE Vendor B'), ('company_id','=',company.id)]).ensure_one()
@@ -388,6 +388,8 @@ for direction in ('in','out'):
         raise RuntimeError('two same-title contracts with independent business numbers required')
     contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name,
         term=title, number=contract.name, numbers=pair.mapped('name'))
+if len(set(contracts['in']['numbers'] + contracts['out']['numbers'])) != 4:
+    raise RuntimeError('expected four distinct contract numbers across both directions')
 for code, amount in [('priced',True),('limited',False)]:
     user = identity(code, 'FE 结算'+code)
     key = 'fe02_'+code

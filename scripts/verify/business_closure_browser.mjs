@@ -541,6 +541,13 @@ async function project() {
   assert.deepEqual(await visibleLabels(),expected);
   report('project-retry',{attempts:writes.length,expected});
   await open(await login('fixture_role_std_finance'), 'menu_sc_project_project');
+  const tagRequests = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/api/v1/intent')) {
+      const body = req.postDataJSON();
+      if (body?.params?.model === 'project.tags') tagRequests.push(body.intent);
+    }
+  });
   await page.getByText('FE02 台账项目', {exact:true}).filter({visible:true}).first().click();
   await form().waitFor();
   mark('read-only project tags');
@@ -554,7 +561,8 @@ async function project() {
   assert.ok(fixture.tagAccess.field && fixture.tagAccess.relation,'read-only sample needs native tag visibility');
   for (const label of expected) await field('tag_ids').getByText(label,{exact:true}).first().waitFor({timeout:10000});
   assert.deepEqual(await visibleLabels(),expected);
-  report('project-readonly',{labels:expected,editor:false});
+  assert.deepEqual(tagRequests, [], '只读标签不应再发起关系查询');
+  report('project-readonly',{tagRequests,labels:expected,editor:false});
 }
 async function view(who, id) {
   await open(await login(who), id);
@@ -697,6 +705,17 @@ async function settlement(direction, priced) {
   await create(nav,id);
   await choose(field('project_id'), 'FE Procurement B');
   const contract = fixture.contracts[direction];
+  const opposite = fixture.contracts[direction === 'in' ? 'out' : 'in'];
+  assert.equal(contract.term, opposite.term);
+  assert.equal(new Set([...contract.numbers, ...opposite.numbers]).size, 4);
+  const checkCandidates = async (options, source) => {
+    for (const number of contract.numbers) await options.filter({hasText:number}).waitFor();
+    const labels = await options.allInnerTexts();
+    report('contract-candidates',{direction,priced,source,labels,excluded:opposite.numbers});
+    assert.equal(labels.length,2,source);
+    for (const number of opposite.numbers) assert.ok(!labels.some(label => label.includes(number)),source);
+    for (const number of contract.numbers) assert.equal(labels.filter(label => label.includes(number)).length,1);
+  };
   const delivery = verifyDelivery({contract_id:'many2one',project_id:'many2one',partner_id:'many2one'});
   assert.equal(delivery.contract_id.relation,'construction.contract');
   assert.equal(delivery.contract_id.display,'display_name', '结算合同缺少原生显示名称');
@@ -704,9 +723,7 @@ async function settlement(direction, priced) {
   mark('contract dropdown ' + direction);
   await control.click();
   await control.fill(contract.term);
-  for (const number of contract.numbers) {
-    await page.getByText(contract.term,{exact:false}).filter({visible:true,hasText:number}).first().waitFor();
-  }
+  await checkCandidates(page.getByRole('option').filter({visible:true,hasText:contract.term}), 'dropdown');
   await control.fill(contract.number);
   await page.getByText(contract.term,{exact:false}).filter({visible:true,hasText:contract.number}).first().waitFor();
   await page.getByText(/搜索更多/).filter({visible:true}).first().click();
@@ -736,15 +753,14 @@ async function settlement(direction, priced) {
     await dialog.getByText(/未找到|没有匹配|暂无数据/).first().waitFor();
     await query.fill(contract.term);
     await query.press('Enter');
-    for (const number of contract.numbers) await matches.filter({hasText:number}).waitFor();
-    assert.equal(await matches.count(),2);
+    await checkCandidates(matches, 'enter');
     const byKey = await matches.allInnerTexts();
     await query.fill(missing);
     await search.click();
     await dialog.getByText(/未找到|没有匹配|暂无数据/).first().waitFor();
     await query.fill(contract.term);
     await search.click();
-    for (const number of contract.numbers) await matches.filter({hasText:number}).waitFor();
+    await checkCandidates(matches, 'click');
     assert.deepEqual(await matches.allInnerTexts(),byKey);
     assert.deepEqual(sent,[missing,contract.term,missing,contract.term]);
     report('advanced-search',{direction,priced,byKey,requests:sent.length});
@@ -794,12 +810,14 @@ async function settlement(direction, priced) {
   assert.equal(rows[0].contract_id[0],contract.id);
   await form().waitFor();
   assert.ok((await labelFor(field('contract_id'))).includes(contract.term), '保存后看不到合同名称');
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.number));
   await execute(/^提交(结算单|审批)?$/);
   await page.reload({waitUntil:'domcontentloaded'});
   await form().waitFor();
   const delivered = captures.get(page).contracts.at(-1);
   const badge = form().locator('[data-professional-workflow-component="statusbar"] [data-status]:visible').first();
-  report('settlement-reopened',{direction,state:delivered?.mainData?.state,displayed:await badge.allInnerTexts()});
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.number));
+  report('settlement-reopened',{direction,number:contract.number,state:delivered?.mainData?.state,displayed:await badge.allInnerTexts()});
   assert.equal(delivered?.mainData?.state,'approve');
   assert.equal(await badge.getAttribute('data-status'),'approve');
   const statusLabel = (await badge.innerText()).trim();
@@ -885,7 +903,11 @@ try {
         await purchase(account,reset);
       });
     }
-    for (const direction of ['in','out']) await run('search-' + direction, () => settlement(direction,true));
+    for (const direction of ['in','out']) {
+      for (const priced of [false,true]) {
+        await run('search-' + direction + '-' + priced, () => settlement(direction,priced));
+      }
+    }
   } else if (env.FE_DISPLAY_ONLY === '1') {
     report('scope', 'display-and-purchase');
     await run('tax', taxCheck);
@@ -920,4 +942,3 @@ if (errors.length) {
   report('incomplete', errors);
   process.exitCode = 1;
 }
-
