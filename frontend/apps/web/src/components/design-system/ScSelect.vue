@@ -33,8 +33,8 @@
     @search="onSearch"
     @focus="onFocus"
     @blur="onBlur"
-    @keydown="onKeydown"
-    @keyup="onKeyup"
+    @keydown="onKeyboard"
+    @keyup="onKeyboard"
     @popup-visible-change="onPopupVisibleChange"
   />
 </template>
@@ -45,6 +45,7 @@ import { TDesignSelect } from './tdesignPrimitiveBridge';
 import { nativeControlProjection } from './nativeControlProjection';
 import {
   resolvePrimitiveControlUpdate,
+  createPrimitiveKeyboardHandler,
   resolvePrimitiveNativeEvent,
   selectPopupVisibilityEvent,
   type ScPrimitiveSize,
@@ -170,12 +171,7 @@ function onFocus(context: { value: unknown; e: FocusEvent | KeyboardEvent }) {
 function onBlur(context: { value: unknown; e: FocusEvent | KeyboardEvent }) {
   if (context.e instanceof FocusEvent) emit('blur', String(context.value ?? ''), context.e);
 }
-function onKeydown(event: KeyboardEvent) {
-  emit('keydown', event);
-}
-function onKeyup(event: KeyboardEvent) {
-  emit('keyup', event);
-}
+const onKeyboard = createPrimitiveKeyboardHandler(emit);
 
 defineExpose({
   focus: (options?: Parameters<HTMLElement['focus']>[0]) => (

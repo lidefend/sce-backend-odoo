@@ -62,7 +62,14 @@
     "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
     "frontend/apps/web/scripts/contract_shape_projection_test.ts",
     "frontend/apps/web/src/components/design-system/ScInput.vue",
-    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+    "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+    "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+    "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs",
+    "frontend/apps/web/src/components/design-system/ScDateField.vue",
+    "frontend/apps/web/src/components/design-system/ScSelect.vue",
+    "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue"
   ],
   "environment": {
     "kind": "runtime",
@@ -122,7 +129,14 @@
         "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
         "frontend/apps/web/scripts/contract_shape_projection_test.ts",
         "frontend/apps/web/src/components/design-system/ScInput.vue",
-        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+        "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+        "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScDateField.vue",
+        "frontend/apps/web/src/components/design-system/ScSelect.vue",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue"
       ]
     },
     "required": {
@@ -172,6 +186,20 @@
       "inputs": [
         "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
         "frontend/apps/web/scripts/contract_shape_projection_test.ts"
+      ]
+    },
+    "input_keyboard": {
+      "target": "verify.frontend.rendering_detail_state.browser",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+        "frontend/apps/web/src/components/design-system/ScDateField.vue",
+        "frontend/apps/web/src/components/design-system/ScSelect.vue",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue",
+        "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+        "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs"
       ]
     }
   },

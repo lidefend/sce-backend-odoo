@@ -15,6 +15,8 @@
     :placeholder="placeholder"
     :described-by="describedBy"
     :aria-label="ariaLabel"
+    @keydown="onNativeKeydown"
+    @keyup="onNativeKeyup"
   />
 </template>
 
@@ -222,8 +224,6 @@ function onNativeCompositionEnd(event: CompositionEvent) {
 function unbindNativeTextarea() {
   if (!nativeTextarea) return;
   nativeTextarea.removeEventListener('pointerdown', onNativePointerdown);
-  nativeTextarea.removeEventListener('keydown', onNativeKeydown);
-  nativeTextarea.removeEventListener('keyup', onNativeKeyup);
   nativeTextarea.removeEventListener('input', onNativeInput, true);
   nativeTextarea.removeEventListener('change', onNativeChange);
   nativeTextarea.removeEventListener('focus', onNativeFocus);
@@ -240,8 +240,6 @@ function bindNativeTextarea() {
   unbindNativeTextarea();
   nativeTextarea = target;
   nativeTextarea?.addEventListener('pointerdown', onNativePointerdown);
-  nativeTextarea?.addEventListener('keydown', onNativeKeydown);
-  nativeTextarea?.addEventListener('keyup', onNativeKeyup);
   nativeTextarea?.addEventListener('input', onNativeInput, true);
   nativeTextarea?.addEventListener('change', onNativeChange);
   nativeTextarea?.addEventListener('focus', onNativeFocus);

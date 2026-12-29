@@ -35,7 +35,14 @@
         "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
         "frontend/apps/web/scripts/contract_shape_projection_test.ts",
         "frontend/apps/web/src/components/design-system/ScInput.vue",
-        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+        "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+        "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScDateField.vue",
+        "frontend/apps/web/src/components/design-system/ScSelect.vue",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue"
       ],
       "product_behavior": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。"
     }
