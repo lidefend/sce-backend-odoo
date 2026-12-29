@@ -33,7 +33,6 @@
                 <field name="category_id" />
                 <field name="amount_tax" sum="税额合计" />
                 <field name="amount_final" sum="最终合同价合计" />
-                <field name="amount_untaxed" optional="show" sum="平台合同金额合计" />
                 <field name="uninvoiced_amount" sum="未开票金额合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />

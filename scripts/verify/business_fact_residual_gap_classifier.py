@@ -310,7 +310,6 @@ def classify_contract_residuals() -> tuple[dict[str, object], list[dict[str, obj
                subject,
                legacy_contract_amount,
                amount_untaxed,
-               amount_untaxed,
                entry_user_text,
                entry_time,
                note
