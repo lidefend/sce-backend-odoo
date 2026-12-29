@@ -3,7 +3,7 @@
   "id": "G1-ACCEPTANCE-FINGERPRINT",
   "branch": "refactor/g1-acceptance-evidence-drift",
   "status": "verification_pending",
-  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
+  "baseline_sha": "02db9a9c6bce47080ca720ced136510e700b0c3c",
   "goal": ".agent/goals/G1-ACCEPTANCE-FINGERPRINT.yaml",
   "record": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/scope.md",
   "scope": [
@@ -38,5 +38,5 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Review generated evidence and the exact new path binding before authorizing publication."
+  "next_exact_step": "Publish one Draft candidate and verify the exact remote G1 execution."
 }
