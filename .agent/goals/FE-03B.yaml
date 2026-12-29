@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-03B",
+    "title": "收支合同履约真实浏览器配对",
+    "status": "active",
+    "formal_product_layer": "P4 verification",
+    "objective": "配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/runs/FE-03B/run.json",
+        ".agent/goals/FE-03B.yaml",
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "docs/ops/iterations/fe-03b.md",
+        "AGENTS.md",
+        "docs/architecture/stable_baseline_iteration_invariants_v1.md"
+      ],
+      "product_behavior": "配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。"
+    }
+  }
+}

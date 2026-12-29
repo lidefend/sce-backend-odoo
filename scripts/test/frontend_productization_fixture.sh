@@ -285,7 +285,9 @@ print("FE_PURCHASE_DRAFT=" + json.dumps(dict(id=empty.id, name=empty.name, compa
     existing=dict(id=draft.id, name=draft.name, comparison=retained))))
 DRAFT
 if [[ "${SC_FE_STD_02:-}" == 1 ]]; then
-  bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'BATCH'
+  {
+    if [[ "${FE_LEDGER_ONLY:-}" == 1 ]]; then echo 'ledger_scope = True'; else echo 'ledger_scope = False'; fi
+    cat <<'BATCH'
 import json
 from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
 fx._guard_acceptance_scope(env)
@@ -407,11 +409,81 @@ if not filing:
     filing = filings.create(dict(name='FE02-TAX-01',period_start='2026-01-01',period_end='2026-01-31',
                                  other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
+ledger_cases = {}
+if ledger_scope:
+    from uuid import uuid4
+    policies = env['sc.approval.policy'].with_company(company)
+    for target in ('sc.settlement.order', 'sc.contract.change'):
+        code = 'fe03b_no_review_' + target.replace('.', '_')
+        policy = policies.with_context(active_test=False).search([
+            ('code', '=', code), ('company_id', '=', company.id),
+        ], limit=1)
+        if not policy:
+            policy = policies.create(dict(
+                name='FE03B 同公司直接生效', code=code, company_id=company.id,
+                target_model=target, sequence=0, approval_required=False, mode='none',
+            ))
+        elif not policy.active:
+            policy.active = True
+        if policies.is_approval_required(target, company=company):
+            raise RuntimeError('unexpected approval policy for ledger fixture: ' + target)
+    for level, operating, funding in (
+        ('both', True, True), ('operating', True, False), ('funding', False, True), ('none', False, False),
+    ):
+        user = identity('member_' + level, '履约核对项目成员 ' + level, 'group_sc_role_project_user')
+        key = 'fe03b_' + level
+        if not roles.search_count([('code','=',key),('company_id','=',company.id)]):
+            groups = [env.ref(prefix + 'group_sc_cap_' + name).id
+                      for name in ('contract_user','contract_change_user','settlement_user')]
+            roles.with_user(config).create(dict(name='履约核对 ' + level,code=key,company_id=company.id,
+                initial_capability_group_ids=[(6,0,groups)],draft_amount_operating=operating,
+                draft_amount_funding=funding))
+        assign(user, role(key))
+    vendor = env['res.partner'].search([('name','=','FE Vendor B'), ('company_id','=',company.id)]).ensure_one()
+    for kind, direction in [('income','in'), ('expense','out')]:
+        title = '履约核对' + ('收入' if direction == 'in' else '支出') + uuid4().hex[:7]
+        contract = Contract.create(dict(subject=title,
+            type=env['sc.settlement.order']._contract_type_for_settlement_type(direction),
+            project_id=project.id,company_id=company.id,partner_id=vendor.id,currency_id=company.currency_id.id,
+            tax_id=fx._tax(env,'A',company).id,contract_payment_method_text='按结算金额支付',state='confirmed'))
+        env['construction.contract.line'].create(dict(contract_id=contract.id,qty_contract=1,
+            price_contract=884.96,note=title))
+        anchor = dict(contract_id=contract.id, project_id=project.id, partner_id=vendor.id,
+                      currency_id=company.currency_id.id)
+        invoice = env['sc.invoice.registration'].create(dict(anchor,name=title,invoice_no='FE03B-'+str(contract.id),
+            direction='output' if direction=='in' else 'input',amount_total=300))
+        invoice.action_confirm()
+        invoice.action_register()
+        bank = dict(payment_account_name='隔离往来单位',payment_bank_name='隔离银行',payment_account_no='FE03B-CASH')
+        request = env['payment.request'].create(dict(anchor,**bank,name=title,
+            type='receive' if direction=='in' else 'pay',amount=100))
+        request.action_submit()
+        if request.state != 'approved':
+            raise RuntimeError('payment request not approved by native workflow')
+        if direction=='in':
+            cash = env['sc.receipt.income'].create(dict(anchor,payment_request_id=request.id,amount=100))
+            cash.receiving_account_no='FE03B-RECEIPT'
+            cash.action_confirm()
+            cash.action_received()
+        else:
+            cash = env['sc.payment.execution'].create(dict(bank,payment_request_id=request.id,
+                paid_amount=100,payment_method='bank_transfer'))
+            cash.action_confirm()
+            cash.action_paid()
+        settlement = env['sc.settlement.order'].create(dict(anchor, title=title, settlement_type=direction,
+            line_ids=[(0,0,dict(name=title,contract_id=contract.id,qty=1,price_unit=250))]))
+        adjustment = env['sc.settlement.adjustment'].create(dict(anchor,item_name=title,
+            adjustment_type='deduction',amount=20))
+        adjustment.action_confirm()
+        change = env['sc.contract.change'].create(dict(contract_id=contract.id,subject=title,
+            change_type='price',amount_delta=200))
+        ledger_cases[kind]=dict(title=title,number=contract.name,settlement=settlement.name,change=change.subject)
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(tagAccess=tag_access,picking=picking,filing=filing.id,filingLabel=filing.with_context(lang='zh_CN').display_name, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
+print("FE_BUSINESS=" + json.dumps(dict(ledger=ledger_cases,tagAccess=tag_access,picking=picking,filing=filing.id,filingLabel=filing.with_context(lang='zh_CN').display_name, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
     date=str(record.source_created_at)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH
+  } | bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh"
 fi
   exit 0
 fi

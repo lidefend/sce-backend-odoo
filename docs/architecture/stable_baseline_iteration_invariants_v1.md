@@ -5,6 +5,11 @@
 - Authority: `AGENTS.md`; this document defines the minimum responsibility set that an
   incremental iteration may not narrow away
 
+## 开发阶段适用范围
+
+所有迭代遵循 [开发阶段单向前迭代](../../AGENTS.md#开发阶段单向前迭代2026-12-29所有者裁定)。
+下文的基线回归保护当前有效行为。历史兼容、旧库升级及迁移仅在所有者明确指定的专项中适用。
+
 ## 1. Purpose
 
 An iteration may select a narrow implementation surface. It may not select a narrow
