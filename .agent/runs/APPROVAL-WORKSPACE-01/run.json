@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
+  "baseline_sha": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/APPROVAL-WORKSPACE-01.yaml",
@@ -171,7 +171,8 @@
     "a07_code": "a7b54421351f4f0f0eb511de7d836b31a7ace841",
     "work17.log": "Work and financial context, dashboard and approval guard passed. 9 product work cases.",
     "entry18.log": "46 frontend closure cases plus standard preview tests (41 Node, 149 Python). Browser probe syntax and static wiring only.",
-    "iteration18.log": "Pre-merge passes 50 executed and 29 reused. .runtime/frontend-dev-validation/executions/20261229T054147Z-3544524-560991244/receipt.json. Selected 1 ORM test .runtime/test-baseline/1798523225059468662/receipt.json. Corrected the single line-break warning after this check."
+    "iteration18.log": "Pre-merge passes 50 executed and 29 reused. .runtime/frontend-dev-validation/executions/20261229T054147Z-3544524-560991244/receipt.json. Selected 1 ORM test .runtime/test-baseline/1798523225059468662/receipt.json. Corrected the single line-break warning after this check.",
+    "menu19.log": "Initial generation could not parse unresolved canonical XML. Compared each parent to 87bb1b03b. Main changed only the Work binding and the topic added only Approval. Applied both by XML ID, verified the other 145 entries match main exactly before regeneration."
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -206,7 +207,10 @@
     "be_pr_1441": "fe47c82023e47d6b29cbe576fafb50430f32c271",
     "fe_pr_1443": "1b6de7cdd28de79ad187eebcf6395f1430e43a14",
     "fe_local": "31f2814c5a0c2db8decd6fb9da9701f58dc36388",
-    "status": "Read-only comparison only. Reconcile V2 cache version/digest, run registry, regenerated menu and reports on actual integration base. Check role dialog versus routed form in paired browser acceptance."
+    "status": "Authorized local merge only. Retain both native scenes, pin combined V2 inputs and regenerate all menu projections and reports. No remote writes.",
+    "main": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
+    "be_state": "PR 1441 merged as ea2425a05",
+    "approval_parent": "6468f5e14182284df512b2dbbf981c72fa59d073"
   },
   "entry_plan": {
     "identity": "6d9b185b379f7509dc3fec4c1c41ac1bea766e52 clean, feature/approval-workspace-01. Main and both draft bases still 87bb1b03b.",

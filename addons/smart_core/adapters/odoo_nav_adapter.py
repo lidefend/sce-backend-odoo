@@ -131,23 +131,22 @@ class OdooNavAdapter:
         for node in nodes or []:
             meta = node.get("meta") or {}
             menu_xmlid = meta.get("menu_xmlid") or node.get("xmlid")
+            menu_id = meta.get("menu_id") or node.get("menu_id")
+            action_xmlid = meta.get("action_xmlid")
+            action_id = meta.get("action_id") or node.get("action_id")
+            if isinstance(action_id, str) and action_id.isdigit():
+                action_id = int(action_id)
             if menu_xmlid:
                 node["xmlid"] = menu_xmlid
             scene_key = None
             if menu_xmlid and menu_xmlid in self.menu_scene_map:
                 scene_key = self.menu_scene_map[menu_xmlid]
-            if not scene_key:
-                action_id = meta.get("action_id")
-                if isinstance(action_id, str) and action_id.isdigit():
-                    action_id = int(action_id)
-                if action_id in action_id_map:
-                    scene_key = action_id_map[action_id]
-            if not scene_key:
-                action_xmlid = meta.get("action_xmlid")
-                if action_xmlid and action_xmlid in self.action_xmlid_scene_map:
-                    scene_key = self.action_xmlid_scene_map[action_xmlid]
-                    meta["scene_key_inferred_from"] = "action_xmlid"
-            if not scene_key:
+            if not scene_key and action_id in action_id_map:
+                scene_key = action_id_map[action_id]
+            if not scene_key and action_xmlid in self.action_xmlid_scene_map:
+                scene_key = self.action_xmlid_scene_map[action_xmlid]
+                meta["scene_key_inferred_from"] = "action_xmlid"
+            if not scene_key and not (menu_id or menu_xmlid or action_id or action_xmlid):
                 model = meta.get("model")
                 view_mode = meta.get("view_mode") or meta.get("view_type")
                 if not view_mode:

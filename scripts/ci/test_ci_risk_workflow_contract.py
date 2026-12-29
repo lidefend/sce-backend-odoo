@@ -569,6 +569,67 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "steps.product_fact_closure.outcome == 'success'",
         )
 
+    def test_product_fact_closure_archives_only_the_current_failed_attempt(self):
+        steps = yaml.safe_load(self.text("professional_quality_gate.yml"))[
+            "jobs"
+        ]["owned_logic_checks"]["steps"]
+        execute = next(step for step in steps if step.get("id") == "product_fact_closure")
+        diagnostics = next(
+            step for step in steps
+            if step.get("name") == "Upload product-fact closure failure diagnostics"
+        )
+        self.assertEqual(
+            diagnostics["if"], "failure() && steps.product_fact_closure.outcome == 'failure'"
+        )
+        self.assertIn(
+            "${{ github.run_id }}-${{ github.run_attempt }}-${{ env.HEAD_SHA }}",
+            diagnostics["with"]["name"],
+        )
+        for failed_stage in ("prerequisites", "prepare", "execute"):
+            with self.subTest(stage=failed_stage), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                old = root / ".runtime/test-baseline/11"
+                old.mkdir(parents=True)
+                (old / "receipt.json").write_text("previous attempt")
+                (root / "owned-logic-backend-plan.json").write_text("{}")
+                make = root / "make"
+                make.write_text(
+                    "#!/bin/bash\n"
+                    "set -eu\n"
+                    "if [ \"$FAILED_STAGE\" != prerequisites ]; then\n"
+                    "  attempt=.runtime/test-baseline/22\n"
+                    "  mkdir -p \"$attempt\"\n"
+                    "  echo '[local.test] attempt=22'\n"
+                    "  echo 'current preparation' > \"$attempt/prepare.log\"\n"
+                    "  if [ \"$FAILED_STAGE\" = execute ]; then\n"
+                    "    echo 'current execution' > \"$attempt/odoo.log\"\n"
+                    "    echo 'current receipt' > \"$attempt/receipt.json\"\n"
+                    "  fi\n"
+                    "fi\n"
+                    "exit 2\n",
+                    encoding="utf-8",
+                )
+                make.chmod(0o755)
+                result = subprocess.run(
+                    ["bash", "-c", execute["run"]], cwd=root, capture_output=True, text=True,
+                    env={
+                        **os.environ, "PATH": f"{root}:{os.environ['PATH']}",
+                        "PYTHONPATH": str(ROOT), "RUNNER_TEMP": work,
+                        "FAILED_STAGE": failed_stage, "MAINLINE_RELEASE": "false",
+                        "CANDIDATE_REQUESTED": "false",
+                    },
+                )
+                self.assertNotEqual(result.returncode, 0)
+                evidence = root / "product-fact-closure"
+                self.assertIn("exit status 2", (evidence / "make.log").read_text())
+                expected = {"make.log"}
+                if failed_stage != "prerequisites":
+                    expected.add("prepare.log")
+                if failed_stage == "execute":
+                    expected.update({"odoo.log", "receipt.json"})
+                    self.assertEqual((evidence / "receipt.json").read_text(), "current receipt\n")
+                self.assertEqual({path.name for path in evidence.iterdir()}, expected)
+
     def test_professional_tool_and_full_baseline_prepare_locked_decoder_dependencies(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
         steps = workflow["jobs"]["professional_quality_checks"]["steps"]

@@ -5,6 +5,10 @@ from odoo.tests.common import tagged
 from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+from odoo.addons.smart_core.core.native_onchange_spec import (
+    build_native_onchange_spec,
+    normalize_native_onchange_values,
+)
 from .business_case import BusinessTransactionCase
 
 
@@ -117,7 +121,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         actor = self.env(user=user, context=scope)
         order_model = actor["sc.settlement.order"]
         self.assertFalse(actor["construction.contract"].check_access_rights("create", False))
-        for contract_type, direction in (("out", "in"), ("in", "out")):
+        for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
                 "subject": "Settlement scope " + direction,
                 "type": contract_type,
@@ -133,6 +137,21 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     "name": "Priced line", "contract_id": contract.id, "qty": 2.0, "price_unit": 25.0,
                 })],
             }
+            action = self.env.ref("smart_construction_core.action_sc_settlement_order_" + action_suffix)
+            view_id = next(view_id for view_id, kind in action.views if kind == "form")
+            form = order_model.with_context(**safe_eval(action.context or "{}"))
+            fields_spec = build_native_onchange_spec(form, view_id=view_id or None)
+            draft = dict(values, partner_id=False, settlement_unit_id=False)
+            patch = normalize_native_onchange_values(
+                form, form.onchange(draft, ["contract_id"], fields_spec)["value"],
+            )
+            self.assertEqual(patch["partner_id"][0], self.partner.id)
+            self.assertEqual(patch["settlement_unit_id"][0], self.partner.id)
+            followup = normalize_native_onchange_values(
+                form, form.onchange(values, ["contract_id", "partner_id", "line_ids"], fields_spec)["value"],
+            )
+            self.assertEqual(followup.get("partner_id", [self.partner.id])[0], self.partner.id)
+
             with self.assertRaises(AccessError), self.env.cr.savepoint():
                 order_model.with_user(native).create(values)
             order = order_model.create(values)

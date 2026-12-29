@@ -728,6 +728,7 @@ def main(argv=None):
                 raise ValueError('database role readback mismatch')
             output = ROOT / '.runtime/test-baseline' / str(time.time_ns())
             output.mkdir(parents=True)
+            print('[local.test] attempt=' + output.name, flush=True)
             database = attempt_database_name(output.name)
             runtime_identity = attempt_identity(database)
             runtime_env = dict(env, **runtime_identity)
