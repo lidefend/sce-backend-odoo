@@ -409,6 +409,24 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(inbound.dest_location_id, picking.location_dest_id)
         return inbound
 
+    def prepare_partial_acceptance(self, order, purchase_line, qty):
+        form = Form(
+            self.as_role("sc.material.acceptance"),
+            view="smart_construction_core.view_sc_material_acceptance_form",
+        )
+        form.purchase_order_id = order
+        self.assertEqual(len(form.line_ids), 2)
+        for index in reversed(range(len(form.line_ids))):
+            if form.line_ids[index].purchase_order_line_id != purchase_line:
+                form.line_ids.remove(index)
+        with form.line_ids.edit(0) as arrival:
+            arrival.received_qty = qty
+            arrival.accepted_qty = qty
+        delivery = form.save()
+        self.assertEqual(delivery.line_ids.purchase_order_line_id, purchase_line)
+        self.assertEqual(delivery.line_ids.product_id, purchase_line.product_id)
+        return delivery
+
     def test_mixed_receipt_authority(self):
         acceptance = self.prepare_receipt(catalog=False)
         order = acceptance.purchase_order_id
@@ -434,21 +452,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             self.prepare_inbound(acceptance, "warehouse").action_receive()
         self.assertEqual(physical_stock(), expected_stock)
 
-        form = Form(
-            self.as_role("sc.material.acceptance"),
-            view="smart_construction_core.view_sc_material_acceptance_form",
-        )
-        form.purchase_order_id = order
-        self.assertEqual(len(form.line_ids), 2)
-        for index in reversed(range(len(form.line_ids))):
-            if form.line_ids[index].purchase_order_line_id != accepted.purchase_order_line_id:
-                form.line_ids.remove(index)
-        with form.line_ids.edit(0) as arrival:
-            arrival.received_qty = 20
-            arrival.accepted_qty = 20
-        delivery = form.save()
-        self.assertEqual(delivery.line_ids.purchase_order_line_id, accepted.purchase_order_line_id)
-        self.assertEqual(delivery.line_ids.product_id, accepted.product_id)
+        delivery = self.prepare_partial_acceptance(order, accepted.purchase_order_line_id, 20)
         rejected = acceptance.line_ids - accepted
         with self.assertRaisesRegex(ValidationError, "明细品项必须与来源"), self.env.cr.savepoint():
             self.as_role("sc.material.acceptance").create({
@@ -501,6 +505,44 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
         self.assertEqual(physical_stock(), expected_stock)
 
+        # Validate another legitimate partial receipt with the same documented
+        # warehouse role, now with no personal address. Only the native
+        # stock-move internal note may use the configured technical sender.
+        warehouse_user = self.actors["material_manager"]
+        warehouse_user.email = False
+        configured_sender = "stock-note@example.invalid"
+        self.env["ir.config_parameter"].set_param("mail.default.from", configured_sender)
+        self.assertFalse(remaining.env.user.partner_id.email)
+        previous_messages = remaining.message_ids
+        queue = self.env["mail.mail"]
+        related_mail = [("model", "=", "stock.picking"), ("res_id", "=", remaining.id)]
+        outbox_size = queue.search_count(related_mail)
+        remaining.move_ids.filtered(lambda move: move.purchase_line_id == accepted.purchase_order_line_id).write({
+            "quantity": 20,
+        })
+        self.validate_native_receipt(remaining)
+        from_native_note = (remaining.message_ids - previous_messages).filtered(
+            lambda message: message.subtype_id == self.env.ref("mail.mt_note")
+            and message.author_id == warehouse_user.partner_id
+        )
+        self.assertTrue(from_native_note)
+        self.assertEqual(set(from_native_note.mapped("email_from")), {configured_sender})
+        self.assertFalse(warehouse_user.email)
+        self.assertEqual(queue.search_count(related_mail), outbox_size)
+        self.assertTrue(remaining.backorder_ids)
+        expected_stock[accepted.product_id.id] = 80
+        self.assertEqual(physical_stock(), expected_stock)
+        self.assertEqual(accepted.purchase_order_line_id.qty_received, 80)
+
+        # A separately completed, uniquely matching native receipt is attached
+        # to the industry acceptance without applying its movement a second time.
+        final_delivery = self.prepare_partial_acceptance(order, accepted.purchase_order_line_id, 20)
+        final_delivery.action_submit()
+        final_delivery.with_user(warehouse_user).action_accept()
+        final_inbound = self.prepare_inbound(final_delivery, "warehouse")
+        final_inbound.action_receive()
+        self.assertEqual(final_inbound.stock_picking_id, remaining)
+        self.assertEqual(physical_stock(), expected_stock)
 
 
 @tagged("post_install", "-at_install")
