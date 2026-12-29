@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: P4-DELIVERY-EFFICIENCY-20261229
+  status: verification_pending
+  title: 交付效率与验证职责收敛
+  formal_product_layer: P4
+  objective: 复用现有产品安装对账、影响选择和证据校验，区分日常迭代与发布回归，回放结算小改动。
+  exclusions: [产品事实与业务行为, 租户数据, 降低模板身份要求, 变更主线保护, 新增守卫或台账]

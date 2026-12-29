@@ -133,6 +133,9 @@ pr.create: pr.publish.preflight
         self.assertIn("scripts/ci/ci_path_ownership.py", recipe)
         self.assertIn('git diff --name-only "$(PR_BACKEND_PLAN_BASE)" "$(PR_BACKEND_PLAN_HEAD)"', recipe)
         self.assertIn("ownership paths=", recipe)
+        self.assertLess(recipe.index("ci_risk_classifier.py"), recipe.index("ci.local.iteration"))
+        self.assertIn('--head "$(EXPECTED_HEAD)" --head-ref "$$(git branch --show-current)"', recipe)
+        self.assertIn("NATIVE_REUSE_REVIEW_EVIDENCE_REQUIRED", recipe)
 
     def test_stacked_pr_retarget_is_exact_and_readback_bound(self):
         makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")

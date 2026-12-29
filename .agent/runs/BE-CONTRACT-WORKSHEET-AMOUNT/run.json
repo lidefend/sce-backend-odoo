@@ -33,7 +33,7 @@
   "status": "verification_pending",
   "goal": ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
   "record": ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
-  "baseline_sha": "1a7d1508d2a2ea699c22dc5fe915a9688c6b3e52",
+  "baseline_sha": "e7930939f6f12ce2c6137bba02b0a5a39922d5d7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
@@ -73,5 +73,10 @@
     "verification": "验证原生树表、安装契约投影及同组真实业务事实",
     "candidate_digest": ""
   },
-  "execution_evidence": {}
+  "execution_evidence": {
+    "targeted_head": "00d3d33bb",
+    "targeted_result": "受管全新安装，工作表契约与金额权限专项 6/6，零失败或错误。",
+    "receipt_sha256": "493aefb9520d24973fe0f76417c9c08c14732b571fa8eff7fbad5dd810dbbbc3",
+    "log_sha256": "13579cba4ef600f693184eca29cea0dd3d571aa0ee11321b2eaf5b16f39b1a06"
+  }
 }
