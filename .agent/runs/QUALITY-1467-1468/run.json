@@ -1,0 +1,97 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the existing native workflow guard and exact native_operations product fact closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the four required checks on the eventual integrated PR against its exact main base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "QUALITY-1467-1468",
+  "branch": "feature/quality-acceptance-project-1467",
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "status": "verification_pending",
+  "goal": ".agent/goals/QUALITY-1467-1468.yaml",
+  "record": "docs/ops/iterations/quality_acceptance_1467_1468.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/QUALITY-1467-1468.yaml",
+    ".agent/runs/QUALITY-1467-1468/run.json",
+    "docs/ops/iterations/quality_acceptance_1467_1468.md",
+    "addons/smart_construction_core/models/support/quality_acceptance.py",
+    "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped synthetic local.test, using the sole installed product-fact entry."
+  },
+  "checks": {
+    "workflow_action": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/support/quality_acceptance.py",
+        "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+      ]
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/support/quality_acceptance.py",
+        "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "observations": {
+    "practice_project_link_sha256": "9c1499e09a637b76a2dd120432ef47669648dc1cf8c099139765caba7ae4a536",
+    "practice_unconfirmed_amendment_sha256": "75907b0a14a2d25669a170ba25198cafbb17e8f4dc1e0de9c7e8953e36d76798",
+    "baseline_project_link": ".runtime/quality-1467/baseline-source-replay.log",
+    "baseline_unconfirmed_amendment": ".runtime/quality-1467/baseline-confirmed-amendment.log",
+    "recovery_review_before": {
+      "head": "09644f1b14355c68dd8410517e485594a869d9a7",
+      "receipt": ".runtime/test-baseline/1798559611872128787/receipt.json",
+      "log": ".runtime/test-baseline/1798559611872128787/odoo.log",
+      "result": "Existing template reused with new regression only. Prior action_cancel is rejected by relation validation after its state write."
+    }
+  },
+  "next_exact_step": "Validate native_operations in the isolated installed product fact closure and keep the commits for the next field lifecycle batch.",
+  "native_reuse": {
+    "candidate_digest": "e01d811186e4034180a2571f12990ca8e62e22117333f03325f67269aedf9daf",
+    "decision": "沿用 Odoo 有效关系域、原生 ORM 校验、现有正式更正动作和原生字段追踪。",
+    "upstream": "Odoo 原生 many2many 关系字段、表单域、@api.constrains 和 mail.thread。项目现有草稿创建守卫及质量验收正式状态动作已可复用。",
+    "gap": "当前原生验收表单不按项目筛选质量问题，模型未校验项目归属。普通保存可以更换已确认的结论或状态，验收意见缺少追踪。",
+    "extension": "P1 验收模型按项目及关联字段执行 ORM 校验。正式确认复用校验，取消及重置保留修正路径。原生表单消费项目域、确认后只读及现有协作追踪。",
+    "verification": "唯一安装态 ORM 的 native_operations 核对普通安全质量管理员的两个授权项目、正式更正及实际协作时间线。"
+  }
+}

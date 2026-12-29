@@ -111,6 +111,7 @@ FIELD_STATIC_KWARGS = {
     "selection",
     "store",
     "string",
+    "tracking",
 }
 FIELD_UNRESOLVED_KWARGS = {
     "default",
@@ -121,6 +122,7 @@ FIELD_KEYWORD_DEFAULTS = {
     "readonly": False,
     "required": False,
     "store": True,
+    "tracking": False,
 }
 LOCAL_TEST_RECEIPT = re.compile(r'^\[local\.test\] receipt=(.+)$', re.M)
 FIELD_POSITIONAL_ARGS = {
@@ -959,6 +961,9 @@ def _field_change_properties(old_call, new_call, *, field_name):
         if value is _UNRESOLVED:
             reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
             continue
+        if name == "tracking" and (type(value) not in (bool, int) or value < 0):
+            reasons.append("tracking requires a boolean or non-negative integer")
+            continue
         assign_property(name, value, f"keyword:{name}")
     return field_type, properties, reasons
 
@@ -971,7 +976,7 @@ def _valid_native_fallback(removal):
         return False
     properties = fallback["properties"]
     supported_properties = FIELD_STATIC_KWARGS - {"comodel_name"}
-    supported_properties |= {"change_default", "tracking", "unaccent"}
+    supported_properties |= {"change_default", "unaccent"}
     if (
         not isinstance(properties, dict)
         or not properties.keys() <= supported_properties

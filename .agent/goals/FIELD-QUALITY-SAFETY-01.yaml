@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: FIELD-QUALITY-SAFETY-01
+  status: active
+  title: 质量验收与安全交底现场办理合成
+  formal_product_layer: P1 施工行业标准产品
+  objective: 在现有业务入口内验证验收与交底使用本项目依据，并核对正式更正及复办。
+  exclusions:
+    - 平台权限、场景发布和审批机制变化
+    - 历史修复、部署、练习租户写入及问题关闭
+    - 独立采购及项目物资候选

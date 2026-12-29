@@ -1012,6 +1012,36 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 missing_manifest['blocked_reasons'],
             )
 
+    def test_static_tracking_mapping_and_native_default(self):
+        def properties(before, after):
+            return impact._field_change_properties(
+                ast.parse(before, mode="eval").body,
+                ast.parse(after, mode="eval").body,
+                field_name="conclusion",
+            )[1:]
+
+        plain = 'fields.Text("Conclusion")'
+        tracked = 'fields.Text("Conclusion", tracking=True)'
+        for value in (True, False, 0, 17):
+            with self.subTest(tracking=value):
+                expected, reasons = properties(plain, f'fields.Text("Conclusion", tracking={value!r})')
+                self.assertEqual(reasons, [])
+                self.assertEqual(expected, {"tracking": value})
+                self.assertIs(type(expected["tracking"]), type(value))
+        self.assertEqual(properties(tracked, plain), ({"tracking": False}, []))
+        self.assertEqual(properties(plain, plain), ({}, []))
+
+        for expression in ('-1', '1.5', '"true"', 'None', '[]'):
+            with self.subTest(tracking=expression):
+                self.assertEqual(
+                    properties(plain, f'fields.Text("Conclusion", tracking={expression})'),
+                    ({}, ["tracking requires a boolean or non-negative integer"]),
+                )
+        self.assertEqual(
+            properties(plain, 'fields.Text("Conclusion", tracking=runtime_flag)'),
+            ({}, ["dynamic field declaration requires explicit mapping: tracking"]),
+        )
+
     def test_added_modified_and_deleted_model_files_have_explicit_field_scope(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

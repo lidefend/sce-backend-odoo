@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: QUALITY-1467-1468
+  status: active
+  title: 质量验收的项目归属与正式更正
+  formal_product_layer: P1 施工行业标准产品
+  objective: 质量验收仅关联本项目问题，确认后的结论经已有动作更正并留下记录。
+  exclusions:
+    - 原生权限及场景改造
+    - 历史数据回填与兼容
+    - 已冻结项目物资批次、部署及练习租户写入

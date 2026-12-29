@@ -1,6 +1,8 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/field-quality-safety-closure": ".agent/runs/FIELD-QUALITY-SAFETY-01/run.json",
+    "feature/quality-acceptance-project-1467": ".agent/runs/QUALITY-1467-1468/run.json",
     "feature/material-1457-1458": ".agent/runs/MATERIAL-1457-1458/run.json",
     "feature/approval-workspace-01": ".agent/runs/APPROVAL-WORKSPACE-01/run.json",
     "feature/fe-03b-final": ".agent/runs/FE-03B/run.json",
@@ -505,6 +507,7 @@
     "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json",
     "fix/contract-worksheet-final-price": ".agent/runs/BE-CONTRACT-WORKSHEET-AMOUNT/run.json",
     "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
-    "fix/employee-role-1455-1456": ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json"
+    "fix/employee-role-1455-1456": ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json",
+    "fix/safety-disclosure-project-1470": ".agent/runs/SAFETY-DISCLOSURE-1470/run.json"
   }
 }

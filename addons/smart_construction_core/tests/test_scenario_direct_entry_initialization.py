@@ -1615,8 +1615,164 @@ class TestScenarioDirectInitialization(
             self.assertEqual(account.current_account_balance, 271)
             self.assertEqual(account.balance_source_operation_id, daily)
             self._assert_native_catalog_and_safety_forms(project, buttons)
+            native_views.update(self._assert_native_issue_acceptance_project_scope())
             fixture.rollback()
         return native_views
+
+    def _assert_native_issue_acceptance_project_scope(self):
+        from odoo.addons.smart_core.core.native_relation_context import (
+            candidate_dependency_status, load_relation_view, relation_fields,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .business_case import BusinessTransactionCase
+        from .safety_disclosure_project_scope import assert_safety_disclosure_project_scope
+
+        company = self.env["res.company"].create({"name": "质量验收项目校验"})
+        BusinessTransactionCase.register_business_company(company)
+        groups = self.env.ref("base.group_user") | self.env.ref(
+            "smart_construction_core.group_sc_role_safety_quality_manager",
+        )
+        operator = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "质量验收办理人", "login": "product-fact-quality-acceptance-projects",
+            "company_id": company.id, "company_ids": [fields.Command.set(company.ids)],
+            "groups_id": [fields.Command.set(groups.ids)], "notification_type": "inbox",
+        })
+        actor = self.env(user=operator.id, context={"allowed_company_ids": company.ids}, su=False)
+        project_defaults = {"company_id": company.id, "user_id": operator.id}
+        projects = self.env["project.project"].with_company(company).create([
+            {**project_defaults, "name": "验收直营项目", "operation_strategy": "direct"},
+            {**project_defaults, "name": "验收联营项目", "operation_strategy": "joint"},
+        ])
+        self.assertEqual(projects.company_id, company)
+        self.assertEqual(projects.user_id, operator)
+        self.assertIn(company.id, actor.user._sc_data_company_ids())
+        self.assertEqual(set(actor["project.project"].search([("id", "in", projects.ids)]).ids), set(projects.ids))
+        first, second = projects
+        Issue = actor["sc.quality.issue"]
+        local, foreign = Issue.create([
+            {"name": "本项目质量问题", "project_id": first.id, "location": "现场"},
+            {"name": "另一项目质量问题", "project_id": second.id, "location": "现场"},
+        ])
+        issue_domain = [("id", "in", [local.id, foreign.id])]
+        self.assertEqual(set(Issue.search(issue_domain).ids), {local.id, foreign.id})
+
+        Acceptance = actor["sc.quality.acceptance"]
+        view = self.env.ref("smart_construction_core.view_sc_quality_acceptance_form")
+        action = self.env.ref("smart_construction_core.action_sc_product_quality_acceptance_v1")
+        action_form, = [view_id for view_id, kind in action.views if kind == "form"]
+        self.assertEqual(Acceptance.get_view(view_id=action_form, view_type="form")["id"], view.id)
+        (locator, node), = [
+            (path, node) for path, node in relation_fields(load_relation_view(Acceptance, view.id))
+            if node.get("name") == "issue_ids"
+        ]
+        self.assertEqual(candidate_dependency_status(Acceptance, 0, "issue_ids", "{}", node.get("domain")), (
+            "requires_draft_values", {"parent_field": "project_id", "target_field": "project_id", "operator": "="},
+        ))
+        relation = {"model": Acceptance._name, "view_id": view.id, "field": "issue_ids", "locator": locator}
+        api = ApiDataHandler(actor)
+        for project, issue in ((first, local), (second, foreign)):
+            data, _meta = api.handle(params={
+                "op": "list", "model": Issue._name, "fields": ["id"],
+                "domain": [*issue_domain, ("project_id", "=", project.id)],
+                "relation_context": {**relation, "record_id": 0},
+            })
+            self.assertEqual([row["id"] for row in data["records"]], [issue.id])
+
+        same_project = "关联质量问题必须属于验收项目"
+        values = {"name": "项目质量验收回归", "project_id": first.id, "result": "passed", "conclusion": "初次检查合格"}
+        self._assert_native_draft_creation(Acceptance, values, "confirmed")
+        with self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+            Acceptance.create({**values, "issue_ids": [fields.Command.link(foreign.id)]})
+        self.assertFalse(Acceptance.search_count([("name", "=", values["name"])]))
+        record = Acceptance.create({**values, "issue_ids": [fields.Command.link(local.id)]})
+        data, _meta = api.handle(params={
+            "op": "list", "model": Issue._name, "fields": ["id"], "domain": issue_domain,
+            "relation_context": {**relation, "record_id": record.id},
+        })
+        self.assertEqual([row["id"] for row in data["records"]], [local.id])
+
+        for changes in ({"issue_ids": [fields.Command.link(foreign.id)]}, {"project_id": second.id}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+                record.write(changes)
+            record.invalidate_recordset()
+            self.assertEqual(record.project_id.id, first.id)
+            self.assertEqual(record.issue_ids.ids, [local.id])
+
+        local.write({"project_id": second.id})
+        with self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+            record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual(record.state, "draft")
+        record.action_cancel()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("cancelled", first.id, [local.id]))
+        record.action_reset_draft()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("draft", first.id, [local.id]))
+        with self.assertRaisesRegex(ValidationError, same_project):
+            record.action_confirm()
+        record.write({"project_id": second.id, "issue_ids": [fields.Command.set(foreign.ids)]})
+        record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("confirmed", second.id, foreign.ids))
+        print("QUALITY_PROJECT_ACCEPTANCE=wrong_link_rejected_cancelled_reset_corrected_confirmed", flush=True)
+        self._assert_native_issue_acceptance_amendment(record, view)
+        safety_view_id = assert_safety_disclosure_project_scope(self, actor, first, second)
+        return view.id, safety_view_id
+
+    def _assert_native_issue_acceptance_amendment(self, record, view):
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+
+        arch = etree.fromstring(record.get_view(view_id=view.id, view_type="form")["arch"].encode())
+        for field_name in ("project_id", "issue_ids", "result", "conclusion"):
+            field, = arch.xpath(f"//field[@name='{field_name}']")
+            self.assertEqual(field.get("readonly"), "state != 'draft'", field_name)
+        (attachment_field,) = arch.xpath("//field[@name='attachment_ids']")
+        self.assertFalse(attachment_field.get("readonly"))
+        original = record.conclusion
+        self.env.cr.precommit.run()
+
+        with self.assertRaisesRegex(UserError, "正式办理动作"), self.env.cr.savepoint():
+            record.with_context(sc_quality_acceptance_state_transition=True).write({"state": "draft"})
+        corrected = "补测发现渗水，此次更正为不合格"
+        with self.assertRaisesRegex(UserError, "重置为草稿"), self.env.cr.savepoint():
+            record.write({"result": "failed", "conclusion": corrected})
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.result, record.conclusion), ("confirmed", "passed", original))
+
+        attachment = record.env["ir.attachment"].create({
+            "name": "补充验收资料.txt", "datas": base64.b64encode(b"Supplemental material"),
+            "res_model": record._name, "res_id": record.id,
+        })
+        record.write({"attachment_ids": [fields.Command.link(attachment.id)], "location": "补充验收部位"})
+        self.assertEqual(record.attachment_ids, attachment)
+        self.assertEqual((record.state, record.result), ("confirmed", "passed"))
+
+        record.action_cancel()
+        self.assertEqual(record.state, "cancelled")
+        self.env.cr.precommit.run()
+        record.action_reset_draft()
+        self.assertEqual(record.state, "draft")
+        self.env.cr.precommit.run()
+        record.write({"result": "failed", "conclusion": corrected})
+        self.assertEqual((record.state, record.result), ("draft", "failed"))
+        self.env.cr.precommit.run()
+        record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.result, record.conclusion), ("confirmed", "failed", corrected))
+        self.env.cr.precommit.run()
+
+        timeline, _meta = ChatterTimelineHandler(record.env, payload={"params": {
+            "model": record._name, "res_id": record.id, "scope": "activity",
+        }}).handle()
+        changes = {(row["field"], row["old"], row["new"]) for item in timeline["items"]
+                   for row in item.get("changes", [])}
+        states = dict(record._fields["state"]._description_selection(record.env))
+        results = dict(record._fields["result"]._description_selection(record.env))
+        self.assertIn(("state", states["confirmed"], states["cancelled"]), changes)
+        self.assertIn(("state", states["cancelled"], states["draft"]), changes)
+        self.assertIn(("state", states["draft"], states["confirmed"]), changes)
+        self.assertIn(("result", results["passed"], results["failed"]), changes)
+        self.assertIn(("conclusion", original, corrected), changes)
+        print("QUALITY_ACCEPTANCE_AMENDMENT=direct_edit_rejected_supplied_corrected_confirmed_audited", flush=True)
 
     def _assert_native_catalog_and_safety_forms(self, project, buttons):
         for family in ("equipment", "labor", "subcontract"):
