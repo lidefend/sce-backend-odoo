@@ -258,6 +258,10 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             direct_daily.write({"paid_amount": 100})
         self.assertEqual(direct_daily.invoice_amount, 300.0)
         direct_ledgers = {}
+        historical_cash_fields = [
+            "historical_confirmed_paid_amount", "historical_amount_pending_confirmation",
+            "new_system_flow_paid_amount", "cumulative_paid_amount",
+        ]
         for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
                 "subject": "Settlement scope " + direction,
@@ -282,8 +286,10 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             ).ensure_one()
             for record in (contract, contract_wrapper):
                 self.assertFalse(record.with_env(actor).fields_get([
-                    "cash_executed_amount", "cash_balance", "cash_execution_rate",
+                    "cash_executed_amount", "cash_balance", "cash_execution_rate", *historical_cash_fields,
                 ]))
+            if action_suffix == "expense":
+                direct_expense_records = (contract, contract_wrapper)
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
             direct_ledgers[action_suffix] = (ledger.id, contract.amount_final)
@@ -393,6 +399,9 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     self.assertEqual((row["invoice_amount"], row["cash_executed_amount"]), (300.0, 100.0))
                     self.assertIsNone(row["uninvoiced_amount"])
                     self.assertTrue(all(row[name] is None for name in cash_composites), row)
+                    if ledger_kind == "expense":
+                        paid = record.with_env(actor).read(historical_cash_fields)[0]
+                        self.assertEqual((paid["new_system_flow_paid_amount"], paid["cumulative_paid_amount"]), (100.0, 100.0))
                 ledger_model = f"sc.{ledger_kind}.contract.ledger"
                 direct_id, direct_total = direct_ledgers[ledger_kind]
                 joint_ids = [wrapper.id * 2, daily_contract.id * 2 + 1]
@@ -419,6 +428,10 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     self.assertEqual(amounts[joint_id][cash_field], 100.0)
                 for row in amounts.values():
                     self.assertIsNone(row[balance_field])
+
+        for record in direct_expense_records:
+            scoped_amounts = record.with_env(actor).read(historical_cash_fields)[0]
+            self.assertTrue(all(scoped_amounts[name] is None for name in historical_cash_fields), scoped_amounts)
 
         assignment.action_revoke()
         self.assertEqual(assignment.state, "revoked")
