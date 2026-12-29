@@ -395,9 +395,12 @@ class SceneShellCompilerTests(unittest.TestCase):
             "entry.smart_construction_core.action_sc_enterprise_company"
         )
         self.assertEqual(
-            reference["action_xmlid"],
+            reference["xmlid"],
             "smart_construction_core.action_sc_enterprise_company",
         )
+        menu = IDENTITY.native_delegate_reference_from_scene_key("entry.smart_core.menu_example")
+        self.assertEqual(menu["xmlid"], "smart_core.menu_example")
+        self.assertNotIn("action_xmlid", menu)
         self.assertEqual(reference["menu_id"], 0)
         self.assertEqual(reference["action_id"], 0)
         self.assertEqual(

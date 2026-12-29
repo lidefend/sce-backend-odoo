@@ -166,8 +166,8 @@ def published_scene_targets(env, scene_key: str) -> tuple:
     except Exception:
         try:
             return index_published_scene_targets(_build_runtime_route_authority(env)).get(scene_key, ())
-        except Exception:
-            return ()
+        except Exception as exc:
+            raise RuntimeError("route publication unavailable") from exc
 
 
 def published_pairs(authority: dict) -> set:
