@@ -5,6 +5,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 
+from .role_scope import check_role_scope_after_write
 from . import operating_metrics as opm
 from .state_machine import ScStateMachine
 from .state_guard import raise_guard
@@ -31,7 +32,7 @@ class ConstructionContract(models.Model):
 
     _name = "construction.contract"
     _description = "项目合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin", "sc.approval.draft.form.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin", "sc.approval.draft.form.mixin", "sc.role.scoped.fields.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
@@ -222,7 +223,12 @@ class ConstructionContract(models.Model):
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    invoice_unreceived_amount = fields.Monetary(
+        string="开票未收款",
+        currency_field="currency_id",
+        compute="_compute_invoice_unreceived_amount",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     uninvoiced_amount = fields.Monetary(
         string="未开票金额",
@@ -735,6 +741,13 @@ class ConstructionContract(models.Model):
                 contract.invoice_rate = False
                 contract.cash_execution_rate = False
 
+    @api.depends("type", "invoice_amount", "received_amount")
+    def _compute_invoice_unreceived_amount(self):
+        for contract in self:
+            contract.invoice_unreceived_amount = (
+                contract.invoice_amount - contract.received_amount if contract.type == "out" else 0.0
+            )
+
     def action_open_execution_source_contract(self):
         self.ensure_one()
         action_xmlid = (
@@ -997,6 +1010,7 @@ class ConstructionContract(models.Model):
             record.expense_contract_category_id = record.expense_contract_category_auto_id.id
         return records
 
+    @check_role_scope_after_write("company_id", "project_id", "original_contract_id")
     def write(self, vals):
         vals = dict(vals or {})
         if "state" in vals and not self.env.context.get("allow_transition"):
@@ -1243,6 +1257,7 @@ class ConstructionContractLine(models.Model):
     """Business contract details with optional BoQ linkage."""
 
     _name = "construction.contract.line"
+    _inherit = ["sc.role.scoped.fields.mixin"]
     _description = "合同明细"
     _order = "sequence, id"
 
@@ -1373,6 +1388,10 @@ class ConstructionContractLine(models.Model):
     )
 
     note = fields.Char("备注")
+
+    @check_role_scope_after_write("contract_id", enforce_native=True)
+    def write(self, vals):
+        return super().write(vals)
 
     @api.depends("qty_contract", "price_contract")
     def _compute_amount_contract(self):

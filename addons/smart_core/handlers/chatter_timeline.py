@@ -334,10 +334,15 @@ class ChatterTimelineHandler(BaseIntentHandler):
             order="date desc, id desc",
             limit=limit,
         )
-        message_ids = list(rows.ids) if hasattr(rows, "ids") else [
-            row.id for row in rows
-        ]
-        tracking_changes = self._load_tracking_changes(model, message_ids)
+        if not rows:
+            return []
+        message_ids = rows.ids
+        message_subjects = {entry["id"]: entry["subject"] for entry in rows.read(["subject"])}
+        tracked_message_ids = set()
+        tracking_changes = self._load_tracking_changes(
+            model, message_ids, record=self.env[model].browse(res_id),
+            tracked_message_ids=tracked_message_ids,
+        )
         is_admin = self.env.user._is_admin()
         deletable_attachments = self._deletable_attachments(
             model, res_id, (attachment for row in rows for attachment in row.attachment_ids), is_admin,
@@ -356,7 +361,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 else "评论"
             )
             tracking_notification = bool(
-                changes and row.message_type == "notification"
+                row.id in tracked_message_ids and row.message_type == "notification"
             )
             is_owner = bool(row.author_id and row.author_id.id == self.env.user.partner_id.id)
             can_modify = bool(can_reply and not tracking_notification)
@@ -372,7 +377,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "key": f"m-{row.id}",
                     "type": "message",
                     "typeLabel": type_label,
-                    "title": row.subject or "、".join(
+                    "title": message_subjects.get(row.id) or "、".join(
                         change["label"] for change in changes
                     ) or type_label,
                     "meta": f"{_message_author_display(row)} · {date_value or '-'}",
@@ -456,6 +461,9 @@ class ChatterTimelineHandler(BaseIntentHandler):
         self,
         model: str,
         message_ids: List[int],
+        *,
+        record=None,
+        tracked_message_ids=None,
     ) -> Dict[int, List[Dict[str, Any]]]:
         Tracking = self.env.get("mail.tracking.value")
         if Tracking is None or not message_ids:
@@ -468,6 +476,11 @@ class ChatterTimelineHandler(BaseIntentHandler):
             [("mail_message_id", "in", message_ids)],
             order="id asc",
         )
+        if tracked_message_ids is not None:
+            tracked_message_ids.update(row.mail_message_id.id for row in rows)
+        native_filter = getattr(record, "_track_filter_for_display", None)
+        if native_filter:
+            rows = native_filter(rows)
         changes: Dict[int, List[Dict[str, Any]]] = {}
         for row in rows:
             field = row.field_id

@@ -489,6 +489,7 @@ verify.frontend.professional_workflow.unit: guard.prod.forbid
 	@python3 scripts/verify/frontend_professional_workflow_guard.py
 	@node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs
 	@node frontend/apps/web/scripts/form_contract_authority_browser_test.mjs
+	@node frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs
 
 .PHONY: verify.frontend.professional_audit.unit
 verify.frontend.professional_audit.unit: guard.prod.forbid
@@ -935,7 +936,7 @@ verify.frontend.hierarchical_worksheet.unit: guard.prod.forbid
 	@node /tmp/hierarchical-worksheet-interaction-test.mjs
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/hierarchical_worksheet_domain_tab_test.ts --bundle --platform=node --format=esm --outfile=/tmp/hierarchical-worksheet-domain-tab-test.mjs >/dev/null
 	@node /tmp/hierarchical-worksheet-domain-tab-test.mjs
-	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/hierarchical-worksheet-load-stage-test.mjs >/dev/null
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/hierarchical_worksheet_load_stage.test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/hierarchical-worksheet-load-stage-test.mjs >/dev/null
 	@node /tmp/hierarchical-worksheet-load-stage-test.mjs
 
 verify.frontend.page_pattern_reference_parity.unit: guard.prod.forbid
@@ -2165,6 +2166,10 @@ verify.frontend.release.unit: verify.frontend.scene_primitive_adapter.unit verif
 .PHONY: verify.frontend.release.disposable
 verify.frontend.release.disposable: guard.prod.forbid confirm.frontend.release.audit
 	@python3 scripts/dev/frontend_release_disposable.py $(if $(filter 1,$(FRONTEND_RELEASE_FAILURE_PROBE)),--probe,)
+
+.PHONY: verify.frontend.purchase_draft.browser
+verify.frontend.purchase_draft.browser: guard.prod.forbid
+	@python3 scripts/dev/frontend_release_disposable.py --purchase-draft
 
 .PHONY: verify.acceptance.disposable.unit
 verify.acceptance.disposable.unit:

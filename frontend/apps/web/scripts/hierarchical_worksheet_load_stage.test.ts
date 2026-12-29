@@ -3,6 +3,7 @@ import {
   isContractGapError,
   loadHierarchicalWorksheet,
   type WorksheetHierarchyConfig,
+  type WorksheetListSource,
   type WorksheetLoadResult,
   type WorksheetSheetConfig,
 } from '../src/app/action_runtime/hierarchicalWorksheetDataSource';
@@ -260,6 +261,34 @@ async function caseLeavingStopsBackgroundDrain(): Promise<void> {
   assert.deepEqual(limits, [1], 'no additional page is requested after the worksheet loses ownership');
 }
 
+async function caseGroupIdentityFollowsNativeValues(): Promise<void> {
+  const hierarchy = {
+    ...sheetGroupsHierarchy,
+    navigation_groups: [
+      ...sheetGroupsHierarchy.navigation_groups,
+      { field: 'partner_id', label: '往来单位', empty_label: '未归属单位' },
+    ],
+  };
+  const input = [
+    { id: 10, project_id: [1, '一期'], partner_id: [7, '同名单位'] },
+    { id: 11, project_id: [2, '一期'], partner_id: [7, '同名单位'] },
+    { id: 12, project_id: [1, '一期（已更名）'], partner_id: [8, '同名单位'] },
+    { id: 13, project_id: false, partner_id: false },
+    { id: 14, project_id: '未归属项目', partner_id: false },
+  ];
+  const list = (async ({ offset = 0, limit = 100 }) => ({
+    records: input.slice(offset, offset + limit),
+  })) as WorksheetListSource;
+  const early: WorksheetLoadResult[] = [];
+  const full = await loadHierarchicalWorksheet(hierarchy, { ...sheet, page_size: 2 }, {
+    onUsable: (result) => early.push(result),
+  }, { list, drainBatchYieldMs: 0 });
+  assert.deepEqual(full.roots.map((node) => node.recordIds), [[10, 12], [11], [13], [14]]);
+  assert.equal(early[0].roots[0].key, full.roots[0].key);
+  assert.equal(early[0].roots[0].children[0].key, full.roots[0].children[0].key);
+  assert.deepEqual(full.roots[0].children.map((node) => node.recordIds), [[10], [12]]);
+}
+
 await caseFirstBatchIsReadyBeforeWholeTable();
 await caseUsableFiresOnceWhileDraining();
 await caseRelationModeWaitsForBothFirstBatches();
@@ -272,5 +301,6 @@ await caseDeclaredPageSizeIsConsumedWithoutFrontendClamping();
 await caseFirstBatchFailureDoesNotDeclareUsable();
 
 await caseLeavingStopsBackgroundDrain();
+await caseGroupIdentityFollowsNativeValues();
 
-console.log('[hierarchical_worksheet_load_stage_test] PASS cases=11');
+console.log('[hierarchical_worksheet_load_stage_test] PASS cases=12');

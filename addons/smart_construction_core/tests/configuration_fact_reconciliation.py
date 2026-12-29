@@ -3,8 +3,11 @@
 import ast
 import csv
 import hashlib
+import json
+import os
 import re
 from pathlib import Path
+from time import perf_counter
 
 from lxml import etree
 
@@ -18,6 +21,7 @@ NATIVE_CONFIGURATION_MODELS = {
     "ir.ui.menu",
     "ir.actions.act_window",
     "ir.actions.act_window.view",
+    "ir.actions.server",
     "ui.business.config.contract",
     "ir.model.access",
     "ir.rule",
@@ -31,6 +35,15 @@ POLICY_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_policy_menu_sync.xml"
 )
 INITIALIZATION_FUNCTIONS = {
+    "sc.approval.policy": {
+        "sync_all_tier_definitions": 0,
+    },
+    "ir.config_parameter": {
+        "set_param": ("literal", "literal"),
+    },
+    "ir.ui.menu": {
+        "write": ("search", "literal"),
+    },
     "sc.product.scenario": {
         "initialize_navigation_entry_exemptions": 1,
         "import_scenario_product_surface": 1,
@@ -43,6 +56,10 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "construction.contract": {
+        "models": ("construction.contract.income", "construction.contract.expense", "sc.contract.change"),
+        "reason": "收支合同通过 contract_id 委托原合同，合同变更通过 contract_id 引用同一主记录。",
+    },
     "purchase.order": {
         "models": ("project.material.plan", "sc.material.acceptance"),
         "reason": "材料计划的采购单按钮及材料进场验收的来源采购单均读取原生订单。",
@@ -50,6 +67,10 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
     "purchase.order.line": {
         "models": ("sc.material.acceptance",),
         "reason": "材料进场验收的明细通过来源采购明细字段读取原生采购订单行。",
+    },
+    "sc.settlement.order.line": {
+        "models": ("sc.settlement.order",),
+        "reason": "收支合同结算与结算单的原生表单通过 line_ids 读取并编辑明细。",
     },
     "project.budget": {
         "models": ("project.project",),
@@ -80,6 +101,22 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
             "该模型不进入本轮正式产品页面矩阵。"
         ),
     },
+    "sc.business.role.assignment.wizard": {
+        "models": ("sc.business.role",),
+        "reason": "企业业务角色详情的分配人员操作打开原生向导，承接选人及授权确认。",
+    },
+    "sc.organization.template.department": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "组织架构和岗位管理中的模板采用向导读取并保存当前公司的部门匹配。",
+    },
+    "sc.organization.template.wizard": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "组织架构和岗位管理的列表操作打开同一个原生采用向导。",
+    },
+    "sc.organization.template.line": {
+        "models": ("hr.department", "hr.job"),
+        "reason": "两处模板采用入口使用向导明细预览部门和岗位、确认选择及已有部门匹配。",
+    },
     "project.boq.import.wizard": {
         "models": ("project.cost.plan",),
         "reason": (
@@ -88,6 +125,16 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
         ),
     },
 }
+
+
+def configuration_fact_scope():
+    raw = os.environ.get("SC_CONFIGURATION_FACT_SCOPE", "")
+    if raw.startswith("zlib-base64:"):
+        # Supplied alongside the governed order driver. Plain Odoo test runs
+        # without a transported scope have no dependency on runner scripts.
+        from product_fact_scope_transport import decode_scope
+        raw = decode_scope(raw)
+    return json.loads(raw) if raw else None
 
 
 def select_configuration_consumer_rows(
@@ -191,6 +238,195 @@ def select_configuration_consumer_rows(
 class ConfigurationFactReconciliationMixin:
     """Reconcile only the changed installed configuration declarations."""
 
+    def _widget_action_uses_relation_models(self, action, changed_models):
+        def contains_relation(model, root):
+            for element in root:
+                field = model._fields.get(element.get("name")) if element.tag == "field" else None
+                if field and field.type in {"one2many", "many2many"}:
+                    if field.comodel_name in changed_models:
+                        return True
+                    for subview in element:
+                        if subview.tag in {"form", "tree", "list", "kanban"} and contains_relation(
+                            self.env[field.comodel_name], subview
+                        ):
+                            return True
+                elif contains_relation(model, element):
+                    return True
+            return False
+
+        model = self.env[action.res_model]
+        for view_id, view_type in action.views:
+            if view_type in {"form", "tree", "list", "kanban"}:
+                try:
+                    resolved = model.get_view(view_id=view_id, view_type=view_type, action_id=action.id)
+                    arch = etree.fromstring(resolved["arch"].encode())
+                except (ValueError, KeyError, etree.XMLSyntaxError):
+                    # View resolution remains an obligation of release preflight.
+                    return True
+                if contains_relation(model, arch):
+                    return True
+        return False
+
+    def assert_incremental_native_widget_support(self, scope):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        impact = (scope or {}).get("native_widget_impact") or {}
+        if not impact:
+            return None
+        started = perf_counter()
+        product = self.env["sc.product.policy"].search([
+            ("product_key", "=", "construction.standard"), ("active", "=", True),
+        ])
+        self.assertEqual(len(product), 1, "canonical formal product policy is unavailable")
+        policy = product.to_runtime_dict()
+        service = EditionReleaseSnapshotService(self.env)
+        pages = service._widget_release_targets(service._draft_pages_from_policy(policy), policy)
+        reason = impact.get("expand")
+        requirements = {("ir.ui.menu", xmlid) for xmlid in impact.get("menus", ())}
+        for identity, expected_model in impact.get("records", ()):
+            xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+            requirements.add((expected_model, xmlid))
+
+        installed_pages = []
+        for page in pages:
+            xmlid = page.get("menu_xmlid")
+            menu = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+            action = menu.action if menu and menu._name == "ir.ui.menu" else False
+            installed_pages.append((page, action))
+
+        parents_by_model = {}
+        if any(model in {"ir.ui.view", "ui.business.config.contract"} for model, _ in requirements):
+            for name, model in self.env.registry.models.items():
+                for field in model._fields.values():
+                    if field.type in {"one2many", "many2many"}:
+                        parents_by_model.setdefault(field.comodel_name, set()).add(name)
+
+        targets = {}
+        relation_cache = {}
+        resolutions = []
+        unresolved_native_targets = []
+        for expected_model, xmlid in sorted(requirements):
+            record = self.env.ref(xmlid, raise_if_not_found=False)
+            matches = []
+            native_actions = []
+            native_problem = None
+            detail = "unresolved_installed_record"
+            if record and record.exists() and record._name == expected_model:
+                if expected_model == "ir.ui.menu":
+                    declared = [page for page, _ in installed_pages if page.get("menu_xmlid") == xmlid]
+                    if record.action and record.action._name == "ir.actions.act_window":
+                        matches = declared
+                        detail = "window_menu_without_formal_binding"
+                    elif record.action or not any(
+                        page.get("action_xmlid") or page.get("action_id")
+                        or str(page.get("route") or "").startswith("/a/")
+                        for page in declared
+                    ):
+                        detail = "no_formal_consumer"
+                    else:
+                        detail = "unresolved_formal_action"
+                elif expected_model in {"ir.actions.act_window", "ir.actions.act_window.view"}:
+                    action = record if expected_model == "ir.actions.act_window" else record.act_window_id
+                    matches = [page for page, installed in installed_pages if installed == action]
+                    if not action or action.res_model not in self.env:
+                        native_problem = "unresolved_window_action"
+                    elif not matches and self.env[action.res_model]._transient:
+                        native_actions = [action]
+                        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(action.res_model, {})
+                        matches = [
+                            page for page, installed in installed_pages
+                            if installed and installed._name == "ir.actions.act_window"
+                            and installed.res_model in auxiliary.get("models", ())
+                        ]
+                    detail = "action_without_proven_formal_consumer"
+                elif record.model:
+                    model = record.model
+                    auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(model, {})
+                    possible_parents = {model}
+                    pending = [model]
+                    while pending:
+                        parents = parents_by_model.get(pending.pop(), set()) - possible_parents
+                        possible_parents.update(parents)
+                        pending.extend(parents)
+                    for page, action in installed_pages:
+                        if not action:
+                            declared_model = page.get("res_model")
+                            if (page.get("action_xmlid") or page.get("action_id")) and (
+                                not declared_model or declared_model in possible_parents
+                            ):
+                                reason = reason or "unresolved_formal_action"
+                            continue
+                        if action._name != "ir.actions.act_window":
+                            continue
+                        if action.res_model == model or action.res_model in auxiliary.get("models", ()):
+                            matches.append(page)
+                        elif action.res_model in possible_parents:
+                            key = (action.id, model)
+                            if key not in relation_cache:
+                                relation_cache[key] = self._widget_action_uses_relation_models(action, {model})
+                            if relation_cache[key]:
+                                matches.append(page)
+                    detail = "view_without_proven_formal_consumer"
+                    if model not in self.env:
+                        native_problem = "unresolved_view_model"
+                    elif self.env[model]._transient:
+                        native_actions = self.env["ir.actions.act_window"].search([("res_model", "=", model)])
+                        if not native_actions:
+                            native_problem = "unresolved_wizard_action"
+                else:
+                    detail = "unresolved_view_model"
+                    if expected_model == "ir.ui.view":
+                        native_problem = detail
+            elif expected_model in {"ir.ui.view", "ir.actions.act_window", "ir.actions.act_window.view"}:
+                native_problem = detail
+
+            for page in matches:
+                key = page.get("menu_xmlid") or f"action:{page.get('action_id')}"
+                targets[key] = page
+            for action in native_actions:
+                action_xmlid = action.get_external_id().get(action.id)
+                key = f"action:{action.id}"
+                targets[key] = {
+                    "page_key": action_xmlid or key,
+                    "action_xmlid": action_xmlid,
+                    "action_id": action.id,
+                    "res_model": action.res_model,
+                }
+            status = "mapped" if matches else detail
+            resolution = {"xmlid": xmlid, "model": expected_model, "status": status}
+            if native_actions:
+                resolution["window_action_ids"] = [action.id for action in native_actions]
+            if native_problem:
+                unresolved_native_targets.append({**resolution, "reason": native_problem})
+            resolutions.append(resolution)
+            if status not in {"mapped", "no_formal_consumer"}:
+                reason = reason or status
+
+        if reason:
+            targets.update({page.get("menu_xmlid") or page["page_key"]: page for page in pages})
+        if reason:
+            self.assertTrue(targets, "native widget verification has no formal targets")
+        targets = list(targets.values())
+        issues = service._source_target_issues(self.env, targets, validate_widgets=True)
+        result = {
+            "mode": "expanded" if reason else ("incremental" if targets else "no_formal_consumer"),
+            "reason": reason or "installed_native_consumers",
+            "resolutions": resolutions,
+            "entries": len(targets),
+            "total": len(pages),
+            "menus": [page.get("menu_xmlid") for page in targets],
+            "standalone_actions": [page["page_key"] for page in targets if not page.get("menu_xmlid")],
+            "unresolved_native_targets": unresolved_native_targets,
+            "elapsed_ms": round((perf_counter() - started) * 1000, 1),
+            "issues": issues,
+        }
+        print("NATIVE_WIDGET_IMPACT=" + json.dumps(result, ensure_ascii=False, sort_keys=True), flush=True)
+        self.assertFalse(unresolved_native_targets, json.dumps(unresolved_native_targets, ensure_ascii=False))
+        self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
+        return result
+
     def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
         scope = scope or {}
         if scope.get("unresolved_fact_scope"):
@@ -208,6 +444,7 @@ class ConfigurationFactReconciliationMixin:
         initialization_functions = scope.get("initialization_functions") or {}
         previous_scope = getattr(self, "fact_scope", None)
         self.fact_scope = scope
+        self._installed_tier_callback_groups = {}
         try:
             for path in scope["paths"]:
                 if not path.startswith(CONFIGURATION_PREFIX):
@@ -227,9 +464,25 @@ class ConfigurationFactReconciliationMixin:
                         path,
                         initialization_functions[path],
                     )
-                    continue
+                    if path in scope.get("initialization_paths", []):
+                        continue
                 identities = scope.get("record_identities", {}).get(path, [])
                 if relative.endswith(".csv"):
+                    for retired in scope.get("retired_acls", {}).get(path, []):
+                        identity = retired["identity"]
+                        xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+                        self.assertFalse(self.env.ref(xmlid, raise_if_not_found=False), xmlid)
+                        model_ref = retired["model_ref"]
+                        group_ref = retired["group_ref"]
+                        def resolve_ref(value):
+                            return self.env.ref(value if "." in value else f"{CONFIGURATION_MODULE}.{value}").id
+
+                        remaining = self.env["ir.model.access"].sudo().with_context(active_test=False).search([
+                            ("model_id", "=", resolve_ref(model_ref)),
+                            ("group_id", "=", resolve_ref(group_ref) if group_ref else False),
+                        ])
+                        self.assertFalse(remaining, (xmlid, "retired ACL model and group remain", remaining.ids))
+                        checked += 1
                     for identity, model in identities:
                         xmlid = (
                             identity
@@ -250,7 +503,7 @@ class ConfigurationFactReconciliationMixin:
                             changed_records.append((path, identity, model))
                     continue
 
-                if not relative.startswith(("views/", "data/", "security/")):
+                if not relative.endswith(".xml"):
                     continue
                 tree = etree.parse(str(source))
                 declared_identities = []
@@ -295,6 +548,69 @@ class ConfigurationFactReconciliationMixin:
                     sorted(identities),
                     (path, "installed record identities differ from plan"),
                 )
+                for restored in scope.get("restored_action_groups", {}).get(path, []):
+                    owner_path = restored["owner_path"]
+                    self.assertTrue(owner_path.startswith(CONFIGURATION_PREFIX), restored)
+                    owner = owner_path.removeprefix(CONFIGURATION_PREFIX)
+                    self.assertIn(owner, manifest["data"], restored)
+                    owner_bytes = (root / owner).read_bytes()
+                    self.assertEqual(hashlib.sha256(owner_bytes).hexdigest(), restored["owner_sha256"], owner)
+                    identity = restored["owner_identity"]
+                    group, = etree.fromstring(owner_bytes).xpath(
+                        "//record[@id=$identity and @model='ir.actions.act_window']/field[@name='groups_id']",
+                        identity=identity,
+                    )
+                    xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+                    record = self.env.ref(xmlid)
+                    self.assertEqual(record._name, "ir.actions.act_window", xmlid)
+                    self._assert_source_values(owner, identity, record, {"groups_id": etree.tostring(group, encoding="unicode")})
+                    changed_records.append((owner_path, identity, record._name))
+                    checked += 1
+                declared_deletions = []
+                for declaration in tree.xpath("//delete"):
+                    self.assertEqual(
+                        set(declaration.attrib),
+                        {"model", "search"},
+                        (path, "delete declaration attributes"),
+                    )
+                    self.assertEqual(
+                        declaration.get("model"),
+                        "ir.ui.menu",
+                        (path, "delete declaration model"),
+                    )
+                    self.assertEqual(
+                        len(declaration),
+                        0,
+                        (path, "delete declaration children"),
+                    )
+                    search = safe_eval(
+                        declaration.get("search"),
+                        {
+                            "ref": lambda xmlid: self.env.ref(xmlid).id,
+                        },
+                    )
+                    self.assertIsInstance(search, list)
+                    rows = self.env[
+                        declaration.get("model")
+                    ].sudo().with_context(active_test=False).search(search)
+                    self.assertFalse(
+                        rows,
+                        (
+                            path,
+                            "installed records remain after delete declaration",
+                            rows.ids,
+                        ),
+                    )
+                    declared_deletions.append({
+                        "model": declaration.get("model"),
+                        "search": declaration.get("search"),
+                    })
+                    checked += 1
+                self.assertEqual(
+                    declared_deletions,
+                    scope.get("deletions", {}).get(path, []),
+                    (path, "delete declarations differ from plan"),
+                )
         finally:
             if previous_scope is None:
                 if hasattr(self, "fact_scope"):
@@ -312,7 +628,7 @@ class ConfigurationFactReconciliationMixin:
 
     def _configuration_consumer_rows(self, scope, changed_records, verified_native_views=()):
         requirements = []
-        for path, identity, model in changed_records:
+        for path, identity, model in dict.fromkeys(changed_records):
             xmlid = (
                 identity
                 if "." in identity
@@ -330,7 +646,7 @@ class ConfigurationFactReconciliationMixin:
             elif model == "sc.dictionary":
                 models.add(model)
                 target_model = model
-            elif model in {"ir.model.access", "ir.rule"}:
+            elif model in {"ir.model.access", "ir.rule", "ir.actions.server"}:
                 if record.model_id:
                     models.add(record.model_id.model)
                     target_model = record.model_id.model
@@ -345,6 +661,10 @@ class ConfigurationFactReconciliationMixin:
                 target_model = record.res_model or ""
                 if xmlid == "smart_construction_core.action_sc_enterprise_company":
                     menus.add("smart_construction_core.menu_sc_enterprise_initialization")
+                if xmlid == "smart_construction_core.action_sc_site_variation":
+                    # The auxiliary native action uses the same model and views as
+                    # the formally delivered general variation action.
+                    actions.add("smart_construction_core.action_sc_product_site_variation_v1")
                 if xmlid == "smart_construction_core.action_sc_employee_work_phone":
                     menus.add("smart_construction_core.menu_sc_employee_management")
             elif model == "ir.actions.act_window.view":
@@ -406,6 +726,9 @@ class ConfigurationFactReconciliationMixin:
         self.assertTrue(matrix_path, "formal product entry matrix is unavailable")
         with matrix_path.open(encoding="utf-8", newline="") as handle:
             all_rows = list(csv.DictReader(handle))
+        self._resolve_related_menu_consumers(requirements, all_rows)
+        verified_native_views = set(verified_native_views)
+        verified_native_views.update(self._assert_contract_ledger_native_consumers(requirements))
         try:
             return select_configuration_consumer_rows(
                 all_rows,
@@ -414,6 +737,82 @@ class ConfigurationFactReconciliationMixin:
             )
         except ValueError as exc:
             self.fail(str(exc))
+
+    def _assert_contract_ledger_native_consumers(self, requirements):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        observed = set()
+        service = EditionReleaseSnapshotService(self.env)
+        for direction in ("income", "expense"):
+            model_name = f"sc.{direction}.contract.ledger"
+            changed_views = {
+                source["native_view_id"]
+                for requirement in requirements
+                for source in (requirement["source"],)
+                if source["target_model"] == model_name and source["record_model"] == "ir.ui.view"
+            }
+            if not changed_views:
+                continue
+            menu_xmlid = f"{CONFIGURATION_MODULE}.menu_sc_contract_{direction}"
+            action_xmlid = f"{CONFIGURATION_MODULE}.action_sc_{direction}_contract_ledger"
+            menu = self.env.ref(menu_xmlid)
+            action = self.env.ref(action_xmlid)
+            self.assertTrue(menu.active, menu_xmlid)
+            self.assertEqual(menu.action, action, menu_xmlid)
+            self.assertEqual(action.res_model, model_name, action_xmlid)
+            effective_views = set()
+            for view_id, view_type in action.views:
+                native = self.env[model_name].get_view(
+                    view_id=view_id, view_type=view_type, action_id=action.id,
+                )
+                effective_views.add(native.get("id") or native.get("view_id"))
+            if action.search_view_id:
+                effective_views.add(action.search_view_id.id)
+            self.assertFalse(changed_views - effective_views, (action_xmlid, changed_views, effective_views))
+            target = {
+                "page_key": menu_xmlid,
+                "menu_id": menu.id,
+                "menu_xmlid": menu_xmlid,
+                "action_id": action.id,
+                "action_xmlid": action_xmlid,
+                "res_model": model_name,
+            }
+            issues = service._source_target_issues(self.env, [target], validate_widgets=True)
+            self.assertFalse(issues, (action_xmlid, issues))
+            observed.update(changed_views)
+        return observed
+
+    def _resolve_related_menu_consumers(self, requirements, rows):
+        """Match containers and alternate menus against installed entry facts.
+
+        A shared model alone does not prove shared access. Require the exact
+        action and groups for an alias, or an actual ancestor for a container.
+        Leave unresolved requirements intact for the strict selector.
+        """
+        formal = {row["menu_xmlid"] for row in rows}
+        for requirement in requirements:
+            source = requirement["source"]
+            xmlid = source["xmlid"]
+            if source["record_model"] != "ir.ui.menu" or xmlid in formal:
+                continue
+            menu = self.env.ref(xmlid)
+            consumers = set()
+            for row in rows:
+                entry = self.env.ref(row["menu_xmlid"])
+                if menu.action:
+                    if entry.action != menu.action or entry.groups_id != menu.groups_id:
+                        continue
+                    self.assertEqual(entry.action, self.env.ref(row["action_xmlid"]))
+                else:
+                    parent = entry.parent_id
+                    while parent and parent != menu:
+                        parent = parent.parent_id
+                    if not parent:
+                        continue
+                consumers.add(row["menu_xmlid"])
+            requirement["menus"] = sorted(set(requirement["menus"]) | consumers)
 
     def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=()):
         import unittest
@@ -448,13 +847,19 @@ class ConfigurationFactReconciliationMixin:
         relative = path.removeprefix(CONFIGURATION_PREFIX)
         root = Path(__file__).resolve().parents[1]
         tree = etree.parse(str(root / relative))
-        self.assertFalse(
-            tree.xpath("//record[@id] | //menuitem[@id]"),
-            path + " mixes initialization functions with record declarations",
-        )
+        pure_functions = path in getattr(
+            self,
+            "fact_scope",
+            {},
+        ).get("initialization_paths", [])
+        if pure_functions:
+            self.assertFalse(
+                tree.xpath("//record[@id] | //menuitem[@id] | //delete"),
+                path + " mixes initialization functions with record declarations",
+            )
         functions = []
         checked = 0
-        for node in tree.xpath("//function"):
+        for node in tree.xpath("/odoo/function | /odoo/data/function"):
             model = node.get("model")
             name = node.get("name")
             allowed = INITIALIZATION_FUNCTIONS.get(model, {})
@@ -463,27 +868,173 @@ class ConfigurationFactReconciliationMixin:
                 allowed,
                 "unregistered initialization function",
             )
+            required_attributes = {"model", "name"}
+            self.assertTrue(
+                required_attributes.issubset(node.attrib)
+                and set(node.attrib) - required_attributes
+                in (set(), {"context"}),
+                (path, model, name, "function attributes"),
+            )
+            if model == "ir.ui.menu" and name == "write":
+                self.assertEqual(
+                    ast.literal_eval(node.get("context", "{}")),
+                    {"lang": "en_US"},
+                    (path, model, name, "menu correction context"),
+                )
+            else:
+                self.assertNotIn(
+                    "context",
+                    node.attrib,
+                    (path, model, name, "function context"),
+                )
             values = list(node)
+            argument_kinds = (
+                allowed[name]
+                if isinstance(allowed[name], tuple)
+                else ("literal",) * allowed[name]
+            )
             self.assertEqual(
                 len(values),
-                allowed[name],
+                len(argument_kinds),
                 (path, model, name, "argument count"),
             )
             args = []
-            for value in values:
+            argument_signatures = []
+            for value, kind in zip(values, argument_kinds):
+                if kind == "search":
+                    self.assertEqual(
+                        value.tag,
+                        "function",
+                        (path, model, name, "search argument required"),
+                    )
+                    self.assertEqual(
+                        value.get("model"),
+                        model,
+                        (path, model, name, "search model"),
+                    )
+                    self.assertEqual(
+                        value.get("name"),
+                        "search",
+                        (path, model, name, "search method"),
+                    )
+                    self.assertEqual(
+                        set(value.attrib),
+                        {"model", "name"},
+                        (path, model, name, "search attributes"),
+                    )
+                    operands = list(value)
+                    self.assertTrue(
+                        1 <= len(operands) <= 2,
+                        (path, model, name, "search operand count"),
+                    )
+                    operand = operands[0]
+                    self.assertEqual(
+                        operand.tag,
+                        "value",
+                        (path, model, name, "search domain"),
+                    )
+                    self.assertEqual(
+                        set(operand.attrib),
+                        {"eval"},
+                        (path, model, name, "search domain eval"),
+                    )
+                    args.append(safe_eval(
+                        operand.get("eval"),
+                        {
+                            "ref": lambda xmlid: self.env.ref(xmlid).id,
+                        },
+                    ))
+                    signature = "search:" + operand.get("eval")
+                    if len(operands) == 2:
+                        context = operands[1]
+                        self.assertEqual(
+                            context.tag,
+                            "value",
+                            (path, model, name, "search context"),
+                        )
+                        self.assertEqual(
+                            set(context.attrib),
+                            {"name", "eval"},
+                            (path, model, name, "search context attributes"),
+                        )
+                        self.assertEqual(
+                            context.get("name"),
+                            "context",
+                            (path, model, name, "search context name"),
+                        )
+                        self.assertEqual(
+                            ast.literal_eval(context.get("eval")),
+                            {
+                                "active_test": False,
+                                "ir.ui.menu.full_list": True,
+                            },
+                            (
+                                path,
+                                model,
+                                name,
+                                "search context differs",
+                            ),
+                        )
+                        signature += ";context:" + context.get("eval")
+                    argument_signatures.append(signature)
+                    continue
                 self.assertEqual(value.tag, "value", (path, model, name))
-                self.assertEqual(
-                    set(value.attrib),
-                    {"eval"},
+                self.assertTrue(
+                    set(value.attrib) == {"eval"}
+                    or (
+                        not value.attrib
+                        and value.text is not None
+                    ),
                     (path, model, name, "literal argument required"),
                 )
-                args.append(ast.literal_eval(value.get("eval")))
+                args.append(
+                    ast.literal_eval(value.get("eval"))
+                    if value.get("eval") is not None
+                    else value.text
+                )
+                argument_signatures.append(
+                    "eval:" + value.get("eval")
+                    if value.get("eval") is not None
+                    else "text:" + value.text
+                )
             functions.append({
                 "model": model,
                 "name": name,
                 "argument_count": len(values),
+                "arguments": argument_signatures,
+                "identity": (
+                    [model, name, argument_signatures[0]]
+                    if (model, name)
+                    == ("ir.config_parameter", "set_param")
+                    else [model, name]
+                ),
             })
-            if model == "sc.product.scenario" and name == (
+            if model == "ir.config_parameter" and name == "set_param":
+                self.assertEqual(
+                    self.env["ir.config_parameter"].sudo().get_param(args[0]),
+                    args[1],
+                    (path, model, name, "installed parameter differs"),
+                )
+                checked += 1
+            elif model == "ir.ui.menu" and name == "write":
+                target = self.env.ref(
+                    "smart_construction_core.menu_sc_project_cost_code"
+                )
+                self.assertEqual(
+                    args[0],
+                    [
+                        ("id", "=", target.id),
+                        ("name", "=", "预算类型"),
+                    ],
+                    (path, model, name, "menu correction scope differs"),
+                )
+                self.assertEqual(
+                    args[1],
+                    {"name": "成本科目"},
+                    (path, model, name, "menu correction fields differ"),
+                )
+                checked += 1
+            elif model == "sc.product.scenario" and name == (
                 "initialize_navigation_entry_exemptions"
             ):
                 checked += self._assert_direct_platform_declarations(args[0])
@@ -518,6 +1069,8 @@ class ConfigurationFactReconciliationMixin:
                 self.assertTrue(rows)
                 self.assertTrue(all(rows.mapped("noupdate")))
                 checked += len(rows)
+            elif model == "sc.approval.policy" and name == "sync_all_tier_definitions":
+                checked += self._assert_synced_tier_definitions()
         self.assertEqual(
             functions,
             expected,
@@ -525,6 +1078,51 @@ class ConfigurationFactReconciliationMixin:
         )
         self.assertGreater(checked, 0)
         return checked
+
+    def _assert_synced_tier_definitions(self):
+        policies = self.env["sc.approval.policy"].sudo().search([])
+        steps = self.env["sc.approval.step"].sudo()
+        pending = self.env["tier.review"].sudo().search([
+            ("model", "in", policies.mapped("target_model")),
+            ("status", "in", ["waiting", "pending"]),
+            ("reviewer_group_id", "!=", False),
+        ])
+        for model in sorted(set(policies.mapped("target_model"))):
+            callbacks = policies._tier_server_action_xmlids(model)
+            if not callbacks[0]:
+                continue
+            groups = steps.search([
+                ("policy_id.target_model", "=", model),
+                ("approve_group_id", "!=", False),
+            ]).mapped("approve_group_id")
+            groups |= pending.filtered(lambda review: review.model == model).mapped("reviewer_group_id")
+            if groups:
+                for xmlid in callbacks:
+                    action = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+                    if action:
+                        self._installed_tier_callback_groups[action.id] = set(groups.ids)
+
+        for action_id, groups in self._installed_tier_callback_groups.items():
+            action = self.env["ir.actions.server"].browse(action_id)
+            self.assertEqual(set(action.groups_id.ids), groups, (action.name, "installed tier callback groups"))
+
+        for policy in policies:
+            policy_steps = steps.with_context(active_test=False).search(
+                [("policy_id", "=", policy.id)], order="sequence, id",
+            )
+            if not policy._tier_sync_supported():
+                self.assertFalse(policy_steps.mapped("tier_definition_id").filtered("active"), policy.code)
+                continue
+            self.assertEqual(policy.runtime_state, "tier_validation", policy.code)
+            active_steps = policy_steps.filtered(lambda step: step.active and step.approve_group_id)
+            self.assertFalse((policy_steps - active_steps).mapped("tier_definition_id"), policy.code)
+            for index, run in enumerate(policy._coalesced_tier_step_runs(active_steps), start=1):
+                definition, = {step.tier_definition_id for step in run}
+                self.assertTrue(definition, policy.code)
+                expected = policy._tier_definition_vals(run[0], tier_index=index)
+                self.assertEqual(definition.active, expected["active"], policy.code)
+                self.assertFalse(policy._tier_definition_semantics_changed(definition, expected), policy.code)
+        return len(policies) + len(self._installed_tier_callback_groups)
 
     def _assert_direct_platform_declarations(self, declarations):
         self.assertIsInstance(declarations, list)
@@ -773,12 +1371,18 @@ class ConfigurationFactReconciliationMixin:
                 checked += 1
         return checked
 
-    def _assert_source_values(self, relative, identity, record):
+    def _assert_source_values(self, relative, identity, record, changes=None):
         if not self.fact_scope:
             return
         path = CONFIGURATION_PREFIX + relative
-        changes = self.fact_scope["changed_values"][path][identity]
+        if changes is None:
+            changes = self.fact_scope["changed_values"][path][identity]
         for name, source in changes.items():
+            if record._name == "ir.actions.server" and name == "groups_id":
+                groups = getattr(self, "_installed_tier_callback_groups", {}).get(record.id)
+                if groups is not None:
+                    self.assertEqual(set(record.groups_id.ids), groups, identity)
+                    continue
             if record._name == "ir.ui.menu" and not source.startswith("<field"):
                 field_name = {"parent": "parent_id"}.get(name, name)
                 expected = source
@@ -931,6 +1535,7 @@ class ConfigurationFactReconciliationMixin:
                                 self.assertEqual(
                                     set(record[name].ids),
                                     set(command[2]),
+                                    (identity, name, "installed relation differs from source"),
                                 )
                             elif command[0] in (3, 4):
                                 self.assertEqual(
@@ -942,6 +1547,18 @@ class ConfigurationFactReconciliationMixin:
                                     "unsupported relational result obligation: "
                                     + repr(command)
                                 )
+                        continue
+                    if (
+                        record._name == "ir.actions.act_window"
+                        and name == "context"
+                        and isinstance(expected, dict)
+                    ):
+                        # Native window actions store the evaluated context as text.
+                        self.assertEqual(
+                            ast.literal_eval(record.with_context(lang=None).context),
+                            expected,
+                            (identity, name, "installed action context differs from source"),
+                        )
                         continue
                     if (
                         isinstance(expected, (list, tuple, dict))

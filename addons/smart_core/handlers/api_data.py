@@ -14,6 +14,7 @@ import csv
 import io
 import hashlib
 import json
+import math
 import xml.etree.ElementTree as ET
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -776,11 +777,18 @@ class ApiDataHandler(BaseIntentHandler):
         if not records:
             return records
         relation_fields = {}
+        detail_relations = set()
         for field_name in attachment_fields:
             field = env_model._fields.get(field_name)
-            if (getattr(field, "type", None) in {"many2many", "one2many"}
-                    and getattr(field, "comodel_name", None) == "ir.attachment"):
-                relation_fields[field_name] = "ir.attachment"
+            field_type = getattr(field, "type", None)
+            comodel = getattr(field, "comodel_name", None)
+            if field_type in {"many2many", "one2many"} and comodel == "ir.attachment":
+                relation_fields[field_name] = comodel
+            elif field_semantics is None and field_type == "many2many" and comodel:
+                # Detail reads have no list-column semantics. Their readable
+                # Many2many values use the same display projection as list tags.
+                relation_fields[field_name] = comodel
+                detail_relations.add(field_name)
         for display_field, semantic in (field_semantics or {}).items():
             if str(semantic.get("presentation") or "").strip() != "relation_tags":
                 continue
@@ -826,8 +834,14 @@ class ApiDataHandler(BaseIntentHandler):
                     )
                     continue
                 try:
-                    related_rows = related_model.browse(ids).exists().read(label_fields)
+                    related_records = (
+                        related_model.search([("id", "in", ids)])
+                        if field_name in detail_relations else related_model.browse(ids).exists()
+                    )
+                    related_rows = related_records.read(label_fields)
                 except AccessError as batch_error:
+                    if field_name in detail_relations:
+                        raise
                     # Record rules can reject a batch because one related record
                     # is outside the caller's scope. Keep the same ACL and
                     # project labels only for records that are individually
@@ -1059,7 +1073,7 @@ class ApiDataHandler(BaseIntentHandler):
         summary = group_summary if isinstance(group_summary, list) else self._build_group_summary(env_model, domain, group_by, limit=limit)
         if not summary:
             return []
-        row_fields = list(self._read_fields_with_reference_models(env_model, fields_safe or ["id", "name"]))
+        row_fields = list(fields_safe or ["id", "name"])
         if "id" not in row_fields:
             row_fields.insert(0, "id")
         page_offsets = group_page_offsets if isinstance(group_page_offsets, dict) else {}
@@ -1091,6 +1105,8 @@ class ApiDataHandler(BaseIntentHandler):
                 )
                 if order_error:
                     sample_rows = []
+            except AccessError:
+                raise
             except Exception:
                 _logger.exception("group sample query failed model=%s group=%s", env_model._name, item.get("label"))
                 sample_rows = []
@@ -1146,7 +1162,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
         return out
 
-    def _safe_eval_with_runtime(self, raw: str):
+    def _safe_eval_with_runtime(self, raw: str, *, search_input=None):
         if not isinstance(raw, str):
             return None
         text = raw.strip()
@@ -1168,6 +1184,8 @@ class ApiDataHandler(BaseIntentHandler):
             "context_today": lambda: datetime.now().date(),
             "datetime": datetime,
         }
+        if search_input is not None:
+            runtime_env["self"] = search_input
         try:
             return safe_eval(text, runtime_env)
         except Exception:
@@ -1405,7 +1423,7 @@ class ApiDataHandler(BaseIntentHandler):
             rows = self._sort_rows_by_python_clause(rows, field_name, direction)
         start = max(0, int(offset or 0))
         end = start + int(limit or 0) if int(limit or 0) > 0 else None
-        return rows[start:end], None, True
+        return [{name: row[name] for name in fields_safe if name in row} for row in rows[start:end]], None, True
 
     def _current_project_id(self, p: Dict[str, Any], ctx: Dict[str, Any]) -> int:
         return selected_record_context_id_from_context(p, ctx)
@@ -1949,13 +1967,23 @@ class ApiDataHandler(BaseIntentHandler):
 
         # Copy same-name backend-owned fields for child records when a subview
         # omits hidden required values; this preserves ORM facts and does not
-        # classify partners or infer customer/supplier semantics.
+        # classify partners or infer customer/supplier semantics. A readonly
+        # related field derives its value from the record that owns the relation.
         for name in ("company_id", "currency_id", "partner_id"):
-            if name in child_model._fields and vals.get(name) in (None, False, ""):
+            field = child_model._fields.get(name)
+            if field is None or (getattr(field, "related", None) and getattr(field, "readonly", False)):
+                continue
+            if vals.get(name) in (None, False, ""):
                 parent_value = self._record_field_value_for_child(parent, name)
                 if parent_value:
                     vals[name] = parent_value
-        if "date_planned" in child_model._fields and vals.get("date_planned") in (None, False, ""):
+        planned_date = child_model._fields.get("date_planned")
+        # Leave computed schedules to the child model, such as vendor lead time.
+        if (
+            planned_date is not None
+            and not planned_date.compute
+            and vals.get("date_planned") in (None, False, "")
+        ):
             parent_date = self._record_field_value_for_child(parent, "date_order")
             if parent_date:
                 vals["date_planned"] = parent_date
@@ -2087,6 +2115,35 @@ class ApiDataHandler(BaseIntentHandler):
             return False
         return True
 
+    def _resolve_native_field_filter(self, model, reference):
+        from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
+
+        action = self.env["ir.actions.act_window"].sudo().browse(reference["action_id"]).exists()
+        if (not action or action.res_model != model
+                or (action.groups_id and not action.groups_id & self.env.user.groups_id)):
+            raise ValueError("action unavailable")
+
+        view, identity = PageAssembler(self.env)._resolve_search_view_projection(
+            env=self.env, model=model,
+            action={"id": action.id, "search_view_id": action.search_view_id.id},
+            view_projection_sources={},
+            view_context={"contract_action_id": action.id, "contract_projection_readonly": True},
+        )
+        if identity.get("viewId") != reference["view_id"]:
+            raise ValueError("search view changed")
+
+        search = self.env["app.search.config"]
+        _, _, fields, _ = search._parse_search_view(view["arch"])
+        for field in search._project_native_search_fields(model, fields):
+            if (field["field"] == reference["field"]
+                    and field["occurrence_key"] == reference["occurrence_key"]
+                    and field["filter_domain_requires_input"]
+                    and not field["context_raw"]
+                    and field["attributes"].get("invisible") in (None, "", "False", "0")):
+                self.env[model].check_field_access_rights("read", [field["field"]])
+                return field["filter_domain_raw"], action.domain or "[]"
+        raise ValueError("search field unavailable")
+
     def _op_list(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         fields, fields_error = self._read_fields_param(p, [])
         if fields_error:
@@ -2105,9 +2162,28 @@ class ApiDataHandler(BaseIntentHandler):
             return self._err(400, "domain 无效")
         domain_raw = self._get_str(p, "domain_raw", "").strip()
         filter_domain_raw = self._dig(p, "filter_domain_raw", [])
-        if not isinstance(filter_domain_raw, list) or any(not isinstance(raw, str) for raw in filter_domain_raw):
+        if not isinstance(filter_domain_raw, list):
             return self._err(400, "filter_domain_raw 无效")
-        filter_domains = [raw.strip() for raw in filter_domain_raw if raw.strip()]
+        filter_domains = []
+        native_field_filter = None
+        for layer in filter_domain_raw:
+            if isinstance(layer, str):
+                if layer.strip():
+                    filter_domains.append(layer.strip())
+                continue
+            if (native_field_filter is not None or sudo or not isinstance(layer, dict)
+                    or layer.keys() != {"action_id", "view_id", "field", "occurrence_key", "value"}):
+                return self._err(400, "filter_domain_raw 无效")
+            value = layer["value"]
+            if (
+                any(type(layer[key]) is not int or layer[key] <= 0 for key in ("action_id", "view_id"))
+                or any(not isinstance(layer[key], str) or not layer[key].strip()
+                       for key in ("field", "occurrence_key"))
+                or type(value) not in (str, bool, int, float)
+                or (type(value) is float and not math.isfinite(value))
+            ):
+                return self._err(400, "filter_domain_raw 无效")
+            native_field_filter = layer
         context_raw = self._get_str(p, "context_raw", "").strip()
         filter_context = self._dig(p, "filter_context", [])
         if not isinstance(filter_context, list):
@@ -2147,7 +2223,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
-            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or filter_domains or group_by is not None:
+            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or filter_domains or native_field_filter or group_by is not None:
                 return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
@@ -2165,15 +2241,19 @@ class ApiDataHandler(BaseIntentHandler):
         elif relation_context is not None:
             from ..core.native_relation_context import (
                 RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
-                resolve_candidate_query,
+                candidate_source, record_context, resolve_candidate_query,
             )
             from ..core.project_context import record_in_business_scope
 
-            if context_raw or filter_context or filter_domains or sudo:
+            if context_raw or filter_context or filter_domains or native_field_filter or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
-                field_context, draft_candidate_domain = resolve_candidate_query(
-                    self.env, relation_context, model, p, ctx, record_in_business_scope, domain,
+                parent, node = candidate_source(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                )
+                field_context = record_context(parent, parent.id if parent else 0, node.get("context") or "{}")
+                draft_candidate_domain = resolve_candidate_query(
+                    parent, node, relation_context["field"], p, record_in_business_scope, domain,
                 )
             except NativeRelationDraftContextRequired:
                 return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code=RELATION_DRAFT_CONTEXT_REQUIRED)
@@ -2221,6 +2301,16 @@ class ApiDataHandler(BaseIntentHandler):
             if not isinstance(parsed, list) or not self._is_valid_list_domain(parsed):
                 return self._err(400, f"{key} 无效")
             domains.append(parsed)
+        if native_field_filter:
+            try:
+                expression, action_domain = self._resolve_native_field_filter(model, native_field_filter)
+            except (AccessError, MissingError, ValueError):
+                return self._err(422, "原生字段筛选声明不可用，请刷新列表", "NATIVE_FIELD_FILTER_UNAVAILABLE")
+            bound = self._safe_eval_with_runtime(expression, search_input=native_field_filter["value"])
+            fixed = self._safe_eval_with_runtime(action_domain)
+            if not all(isinstance(part, list) and self._is_valid_list_domain(part) for part in (fixed, bound)):
+                return self._err(422, "原生字段筛选声明不可用，请刷新列表", "NATIVE_FIELD_FILTER_UNAVAILABLE")
+            domains.extend((fixed, bound))
         if draft_candidate_domain:
             domains.append(draft_candidate_domain)
         if len(domains) > 1:
@@ -2236,8 +2326,7 @@ class ApiDataHandler(BaseIntentHandler):
         if fields == ["*"] or fields == "*":
             fields = list(env_model._fields.keys())
 
-        # 先按 groups 过滤一遍，避免 AccessError
-        fields_safe = self._filter_readable_fields(env_model, fields or ["id", "name"])
+        fields_safe = self._read_fields_with_reference_models(env_model, fields or ["id", "name"])
         field_semantics = self._normalize_list_field_semantics(
             env_model,
             self._dig(p, "field_semantics", []),
@@ -2266,35 +2355,22 @@ class ApiDataHandler(BaseIntentHandler):
         else:
             domain, search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
             domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
-        read_fields = self._read_fields_with_reference_models(env_model, fields_safe)
 
         try:
             rows, order_error, python_order_applied = self._search_read_with_order(
                 env_model,
                 domain,
-                read_fields,
+                fields_safe,
                 order,
                 limit,
                 offset,
             )
             if order_error:
                 return order_error
-        except AccessError as ae:
-            # 兜底：仍然被 field-level 权限阻断时，退回最小安全字段集
-            _logger.warning("read() AccessError on %s, fallback to minimal fields. err=%s", model, ae)
-            fallback_fields = ["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"]
-            rows, order_error, python_order_applied = self._search_read_with_order(
-                env_model,
-                domain,
-                fallback_fields,
-                order,
-                limit,
-                offset,
-            )
-            if order_error:
-                return order_error
+        except AccessError:
+            return self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
 
-        self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=read_fields)
+        self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=fields_safe)
 
         need_total = self._get_bool(p, "need_total", False)
         total = env_model.search_count(domain or []) if need_total else None
@@ -2425,8 +2501,8 @@ class ApiDataHandler(BaseIntentHandler):
             "python_order_applied": bool(python_order_applied),
             "count": len(rows),
             "aggregates": bool(aggregates),
-            "fields": read_fields,
-            "domain_raw_applied": bool(domain_raw or filter_domains),
+            "fields": fields_safe,
+            "domain_raw_applied": bool(domain_raw or filter_domains or native_field_filter),
             "context_raw_applied": raw_context_applied,
             "group_by": group_by,
             "group_by_field": primary_group_field or None,
@@ -2453,18 +2529,29 @@ class ApiDataHandler(BaseIntentHandler):
         return data, meta
 
     def _read_fields_with_reference_models(self, env_model, fields):
-        companions = []
-        for name in fields:
-            field = env_model._fields.get(name)
-            if getattr(field, "type", None) != "many2one_reference":
-                continue
-            companion = getattr(field, "model_field", None)
-            if companion in env_model._fields and companion not in fields:
-                companions.append(companion)
-        if not companions:
-            return fields
+        """Resolve the native read projection once for detail, list and grouped rows."""
         allowed = set(env_model.check_field_access_rights("read", None))
-        return [*fields, *dict.fromkeys(name for name in companions if name in allowed)]
+        selected = dict.fromkeys(name for name in fields if name == "id" or name in allowed)
+        if "id" not in selected:
+            selected = {"id": None, **selected}
+        comodel_read_access = {}
+        for name in tuple(selected):
+            field = env_model._fields.get(name)
+            field_type = getattr(field, "type", None)
+            if field_type == "many2one_reference":
+                companion = field.model_field
+                if companion in allowed:
+                    selected[companion] = None
+            elif (field_type in ("one2many", "many2many") and field.comodel_name
+                    and field.store and not field.compute and not field.related):
+                comodel = field.comodel_name
+                if comodel not in comodel_read_access:
+                    comodel_read_access[comodel] = env_model.env[comodel].check_access_rights(
+                        "read", raise_exception=False,
+                    )
+                if not comodel_read_access[comodel]:
+                    del selected[name]
+        return list(selected)
 
     def _op_read(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         ids, ids_error = self._read_ids_param(p)
@@ -2488,23 +2575,26 @@ class ApiDataHandler(BaseIntentHandler):
             if not supports_field_action(env_model, field_action):
                 return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
 
-        fields_safe = self._read_fields_with_reference_models(env_model, self._filter_readable_fields(env_model, fields))
+        fields_safe = self._read_fields_with_reference_models(env_model, fields)
+        if field_action is not None and field_action not in fields_safe:
+            return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
         if TOKEN_FIELD in fields and supports_record_version(env_model):
             rows, project_scope_meta, error = self._read_versioned_rows(
                 env_model, ids, fields_safe, p, ctx, write_access=field_action is not None,
             )
             if error:
                 return error
+            if rows:
+                fields_safe = [*fields_safe, TOKEN_FIELD]
         else:
             scoped_error = self._ensure_records_in_record_scope(env_model, ids, p, ctx)
             if scoped_error:
                 return scoped_error
-            recs = env_model.browse(ids).exists()
             try:
-                rows = recs.read(fields_safe or ["id", "name"])
-            except AccessError as ae:
-                _logger.warning("read() AccessError on %s(read), fallback. err=%s", model, ae)
-                rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
+                recs = env_model.browse(ids).exists()
+                rows = recs.read(fields_safe)
+            except AccessError:
+                return self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
             _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
         rows = self._normalize_display_rows(env_model, rows)
         self._attach_relation_display_values(env_model, rows, attachment_fields=fields_safe)

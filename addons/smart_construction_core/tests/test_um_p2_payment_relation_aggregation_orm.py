@@ -1,6 +1,14 @@
 # -*- coding: utf-8 -*-
+import json
+
+from lxml import etree
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 
 
 @tagged("post_install", "-at_install", "admin_vis_p3_project_record_rule_orm")
@@ -200,6 +208,128 @@ class TestUmP2PaymentRelationAggregationOrm(TransactionCase):
         self._line(request, "same-a2", self.settlement_a2)
         execution = self._execution(request)
         self.assertEqual(execution.contract_id, self.contract_a)
+
+    def test_formal_payment_list_finds_and_opens_its_basis(self):
+        request = self._request("basis-lookup", contract_id=self.contract_a.id, settlement_id=self.settlement_a1.id)
+        self._line(request, "basis-lookup", self.settlement_a1)
+        action = self.env.ref("smart_construction_core.menu_sc_user_payment_apply").action.read()[0]
+        env = self.caller_env
+        self.assertFalse(env.su)
+        page, _versions = PageAssembler(env, env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": action["res_model"], "view_types": ["tree"], "action_id": action["id"], "context": safe_eval(action["context"])},
+            action=action,
+        )
+        fields = ["name", "contract_id", "settlement_id", "line_settlement_summary"]
+        labels = {row["name"]: row["label"] for row in page["views"]["tree"]["columns_schema"] if row["name"] in fields}
+        self.assertEqual(set(labels), set(fields))
+        self.assertEqual(page["domain"], [("type", "=", "pay")])
+        self.assertEqual([row["field"] for row in page["search"]["group_by"] if row.get("default")], ["project_id"])
+
+        api = ApiDataHandler(env)
+        lookups = []
+        for term in (self.contract_a.name, self.settlement_a1.name):
+            result, _meta = api.handle(params={
+                "op": "list", "model": action["res_model"], "fields": fields,
+                "domain": page["domain"], "search_term": term,
+            })
+            self.assertEqual([row["id"] for row in result["records"]], request.ids)
+            lookups.append({"term": term, "records": result["records"]})
+        detail, _meta = api.handle(params={
+            "op": "read", "model": action["res_model"], "ids": request.ids, "fields": fields,
+        })
+        record = detail["records"][0]
+        self.assertEqual(record["contract_id"][0], self.contract_a.id)
+        self.assertEqual(record["settlement_id"][0], self.settlement_a1.id)
+        self.assertEqual(record["line_settlement_summary"], self.settlement_a1.name)
+        print("PAYMENT_BASIS_BROWSER_FIXTURE=" + json.dumps({
+            "model": action["res_model"], "labels": labels, "lookups": lookups, "recordId": request.id,
+            "fields": env[action["res_model"]].fields_get(fields, attributes=["type", "relation"]),
+        }, ensure_ascii=False))
+
+    def test_formal_native_filter_finds_the_fourth_detail_settlement(self):
+        request = self._request("pay02", amount=400)
+        settlements = self.settlement_a1 | self.settlement_a2
+        for index in (3, 4):
+            record = self.env["sc.settlement.order"].with_context(self.context).create({
+                "name": f"PAY02-SET-{index}",
+                "project_id": self.project.id,
+                "company_id": self.company.id,
+                "contract_id": self.contract_a.id,
+                "partner_id": self.partners[0].id,
+                "settlement_type": "out",
+                "title": f"PAY02 settlement {index}",
+                "line_ids": [(0, 0, {"name": "PAY02", "qty": 1.0, "price_unit": 100.0})],
+            })
+            record.action_submit()
+            settlements |= record
+        for index, settlement in enumerate(settlements, 1):
+            self._line(request, f"pay02-{index}", settlement)
+        names = request.outflow_line_ids.mapped("settlement_id").mapped("name")
+        self.assertEqual(len(names), 4)
+        self.assertNotIn(names[3], request.line_settlement_summary)
+
+        env = self.caller_env
+        self.assertFalse(env.su)
+        action = self.env.ref("smart_construction_core.menu_sc_user_payment_apply").action.read()[0]
+        page, _versions = PageAssembler(env, env["ir.model"].sudo().env).assemble_page_contract(
+            {"model": action["res_model"], "view_types": ["tree"], "action_id": action["id"], "context": safe_eval(action["context"])},
+            action=action,
+        )
+        native = next(field for field in page["search"]["fields"] if field["name"] == "line_settlement_summary")
+        self.assertEqual(native["query_mode"], "filter_domain")
+        self.assertTrue(native["filter_domain_requires_input"])
+        self.assertEqual(page["domain"], [("type", "=", "pay")])
+        api = ApiDataHandler(env)
+
+        self.assertEqual(native["operators"], [{"value": "ilike", "label": "包含", "needs_value": True}])
+        search_identity = page["search"]["nativeIdentity"]
+        reference = {
+            "action_id": search_identity["actionId"], "view_id": search_identity["viewId"],
+            "field": native["field"], "occurrence_key": native["occurrence_key"],
+        }
+
+        def call(number, scope=None, **overrides):
+            return api.handle(params={
+                "op": "list", "model": "payment.request", "fields": ["name"],
+                "domain": page["domain"] if scope is None else scope,
+                "filter_domain_raw": [{**reference, "value": number, **overrides}],
+            })
+
+        def query(number, scope=None):
+            data, _meta = call(number, scope)
+            return [row["id"] for row in data["records"]]
+
+        self.assertEqual(query(names[0]), request.ids)
+        self.assertEqual(query(names[3]), request.ids)
+        self.assertEqual(query("NO MATCH '"), [])
+        self.assertEqual(query(names[3], [*page["domain"], ("type", "=", "receive")]), [])
+
+        for override in (
+            {"action_id": self.env.ref("smart_construction_core.action_sc_settlement_order_income").id},
+            {"view_id": reference["view_id"] + 1000000},
+            {"field": "name"},
+            {"occurrence_key": "line_settlement_summary@/search[1]/field[200]"},
+        ):
+            error = call(names[3], **override)
+            self.assertEqual(error["error"]["code"], 422)
+        self.assertEqual(call(names[3], expression="[]")["error"]["code"], 400)
+
+        # A number the actor cannot read must not become discoverable via a match.
+        self.env["ir.rule"].create({
+            "name": "PAY-02 hidden settlement",
+            "model_id": self.env["ir.model"]._get_id("sc.settlement.order"),
+            "domain_force": str([("id", "!=", settlements[-1].id)]),
+        })
+        self.assertFalse(env["sc.settlement.order"].search([("id", "=", settlements[-1].id)]))
+        self.assertEqual(query(names[3]), [])
+        self.assertEqual(query(names[0]), request.ids)
+
+        # Removing just the expression leaves the same field, view and occurrence.
+        view = self.env["ir.ui.view"].browse(reference["view_id"])
+        arch = etree.fromstring(view.arch_db.encode())
+        del arch.xpath(".//field[@name='line_settlement_summary']")[0].attrib["filter_domain"]
+        view.write({"arch_db": etree.tostring(arch, encoding="unicode")})
+        self.assertEqual(call(names[0])["error"]["code"], 422)
 
     def test_multiple_contract_details_preserve_lines_and_empty_execution_contract(self):
         request = self._request("multi-contract-details")

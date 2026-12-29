@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "82e6df8f0dff8712ae5a40846dc0703c49ebf93c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PUB-01.yaml",
+    ".agent/runs/PUB-01/run.json",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
+    "addons/smart_construction_core/data/product_scenario_seed.xml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "场景生成与安装 XML 对账"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确候选四项集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.scenario.organization.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "addons/smart_construction_core/data/product_scenario_seed.xml"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "补齐静态对账并复跑现有精准入口。",
+  "id": "PUB-01",
+  "branch": "feature/pub-01-scenario-seed",
+  "status": "active",
+  "goal": ".agent/goals/PUB-01.yaml",
+  "record": ".agent/goals/PUB-01.yaml"
+}

@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "id": "FIRST-AUTH-04C-20261227",
+  "branch": "feature/first-auth-04c-practice-reconciliation-20261227",
+  "baseline_sha": "b1d5d83d1c90a36d3a07e53ba0b0c8a4344dbb9a",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FIRST-AUTH-04C-20261227.yaml",
+  "record": ".agent/runs/FIRST-AUTH-04C-20261227/run.json",
+  "scope": [
+    ".agent/goals/FIRST-AUTH-04C-20261227.yaml",
+    ".agent/runs/FIRST-AUTH-04C-20261227/run.json",
+    ".agent/active-runs.json",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "make/codex.mk",
+    "docs/ops/platform_tenant_instance_generation.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing governed local synthetic ORM. Actual tenant readback only until a qualified deployment and reviewed write plan."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus registered first-auth isolated acceptance and sole product-fact closure entries",
+      "reason": "Precise legacy evidence validation and installed platform reconciliation controls."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The legacy instance reconciliation candidate must pass the remote PR gates against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The current mainline foundation release is qualified separately from this candidate."
+    }
+  },
+  "checks": {
+    "opening_unit": {
+      "kind": "offline",
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/tests/test_platform_database_governance_orm.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    },
+    "opening_orm": {
+      "kind": "runtime",
+      "target": "verify.first_authorization.orm",
+      "inputs": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/tests/test_platform_database_governance_orm.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review and qualify the legacy identity reconciliation independently. The role supplement awaits an approved operator declaration and independent authority.",
+  "isolated_legacy_reconciliation": {
+    "candidate_source_sha256": {
+      "addons/smart_core/models/platform_namespace.py": "437bc78a4342e0ffe52b40a93cca97736116c679e379450d3ec93b126073a1a2",
+      "addons/smart_core/tests/test_platform_database_governance_orm.py": "3f046a7a0cc89f979612b37d3aefe736fd4a2b656070b806118e0d3db8373354",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": "4e7292e7b4afe61a6d616c52b1fb14a22ac4c651aff5224556baa380c7ddc595",
+      "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py": "13c9cf2ac59fa087a0420634782bc3b3d73ce8af38125f02e960dd990701a17f",
+      "make/codex.mk": "9335c438a87abe958f4a06f999ea924968c73efe64abcc74eda32c70b3c524bd"
+    },
+    "scope": "Real isolated Odoo and PostgreSQL, local transport adapter, independent synthetic signature",
+    "plan_writes": false,
+    "apply_writes": true,
+    "completed_retry_writes": false,
+    "wrong_company_rejected": true,
+    "same_uuid_wrong_postgres_oid_rejected": true,
+    "historical_proof_unchanged": true,
+    "new_activation_eligible": false,
+    "audit_rows": 2,
+    "unit_count": 46,
+    "local_receipt": ".runtime/first-auth-04c/legacy-oid-live-evidence.json"
+  },
+  "native_reuse": {
+    "candidate_digest": "4cd39328015dec266e0d7fb7caa66a03cc418b6dc76893287726fb15b90e0172",
+    "decision": "Reuse the platform database registration and append-only operational audit. Reuse the customer instance projection and existing signed bootstrap verification.",
+    "upstream": "sc.platform.namespace, sc.platform.database.registration, sc.platform.database.operation, and project_opening_instance",
+    "gap": "After formal first authorization was introduced, its restore workflow requires the unavailable formal predecessor proof and cannot bind a legacy database.",
+    "extension": "A signed legacy identity witness binds both the current PostgreSQL identity and earlier receipt digest. It enrolls only a previously unbound legacy ID, and retains the historical proof and current activation gate.",
+    "verification": "Focused opening-tool tests, installed platform ORM negative cases and real two-database isolated signed plan/apply/retry."
+  }
+}

@@ -401,7 +401,8 @@
                     <field name="contract_id"/>
                     <field name="settlement_id"/>
                     <field name="payment_basis_type"/>
-                    <field name="line_settlement_summary"/>
+                    <field name="line_settlement_summary" string="明细结算单号" operator="ilike"
+                           filter_domain="[('outflow_line_ids', 'any', [('settlement_id', 'any', [('name', 'ilike', self)])])]"/>
                     <field name="material_settlement_id"/>
                     <field name="cost_category_name"/>
                     <field name="partner_bank_name"/>

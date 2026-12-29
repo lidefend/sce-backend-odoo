@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
 
 
 class ProjectCostPeriod(models.Model):
     _name = "project.cost.period"
+    _inherit = ["sc.role.scoped.fields.mixin"]
     _description = "项目成本期间"
     _order = "period desc, id desc"
 
@@ -48,6 +50,10 @@ class ProjectCostPeriod(models.Model):
                 project_id=rec.project_id.id if rec.project_id else False,
                 company_id=rec.project_id.company_id.id if rec.project_id else False,
             )
+
+    @check_role_scope_after_write("project_id")
+    def write(self, vals):
+        return super().write(vals)
 
     def action_lock_period(self, reason=None):
         ledger = self.env["project.cost.ledger"]

@@ -161,8 +161,8 @@
         <field name="inherit_id" ref="view_project_cost_code_tree" />
         <field name="arch" type="xml">
             <xpath expr="//tree" position="inside">
-                <field name="create_uid" string="创建人" />
-                <field name="create_date" string="创建时间" />
+                <field name="create_uid" string="创建人" optional="hide" />
+                <field name="create_date" string="创建时间" optional="hide" />
             </xpath>
         </field>
     </record>

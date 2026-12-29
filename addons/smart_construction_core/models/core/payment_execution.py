@@ -7,6 +7,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 from psycopg2.errors import UniqueViolation
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import readiness_blocker, raise_guard
 
 
@@ -20,7 +21,7 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScPaymentExecution(models.Model):
     _name = "sc.payment.execution"
     _description = "付款执行"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
     _order = "date_payment desc, id desc"
 
     def _sc_can_save_form(self):
@@ -160,9 +161,9 @@ class ScPaymentExecution(models.Model):
     receipt_account_no = fields.Char(string="收款账号", index=True)
     receipt_bank_name = fields.Char(string="收款开户行", index=True)
     handler_name = fields.Char(string="经办人", index=True)
-    planned_amount = fields.Monetary(string="申请/计划金额", currency_field="currency_id")
-    paid_amount = fields.Monetary(string="实付金额", currency_field="currency_id")
-    invoice_amount = fields.Monetary(string="发票金额", currency_field="currency_id")
+    planned_amount = fields.Monetary(string="申请/计划金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    paid_amount = fields.Monetary(string="实付金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    invoice_amount = fields.Monetary(string="发票金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -207,7 +208,7 @@ class ScPaymentExecution(models.Model):
     partner_payment_date_display = fields.Char(string="付款日期", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
     partner_payment_payee_unit = fields.Char(string="收款单位", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
     partner_payment_actual_payee_unit = fields.Char(string="实际收款单位（合作方付款）", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
-    partner_payment_amount_display = fields.Char(string="付款金额（合作方付款）", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
+    partner_payment_amount_display = fields.Char(string="付款金额（合作方付款）", compute="_compute_partner_payment_visible_fields", store=True, readonly=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
     partner_payment_category_display = fields.Char(string="支付类别", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
     partner_payment_content_display = fields.Char(string="付款内容", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
     partner_payment_method_display = fields.Char(string="付款方式名称", compute="_compute_partner_payment_visible_fields", store=True, readonly=True)
@@ -223,7 +224,7 @@ class ScPaymentExecution(models.Model):
     company_finance_status_display = fields.Char(string="单据状态", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
     company_finance_push_result = fields.Char(string="推送结果（公司财务）", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
     company_finance_document_no = fields.Char(string="单据编号", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
-    company_finance_amount_display = fields.Char(string="付款金额", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
+    company_finance_amount_display = fields.Char(string="付款金额", compute="_compute_company_finance_visible_fields", store=True, readonly=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
     company_finance_cost_type_display = fields.Char(string="成本类别", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
     company_finance_payee_unit = fields.Char(string="收款单位名称", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
     company_finance_payment_account_name = fields.Char(string="付款账户名称（公司财务）", compute="_compute_company_finance_visible_fields", store=True, readonly=True)
@@ -778,6 +779,7 @@ class ScPaymentExecution(models.Model):
                 )
         return True
 
+    @check_role_scope_after_write("project_id")
     def write(self, vals):
         if self.env.context.get("sc_document_state_token") is not _DOCUMENT_STATE_TOKEN and {"state", "source_origin"}.intersection(vals):
             raise UserError(_("单据状态与来源只能由正式业务动作写入。"))

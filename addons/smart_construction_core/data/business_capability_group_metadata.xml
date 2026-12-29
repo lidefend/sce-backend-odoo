@@ -27,6 +27,102 @@
             <field name="sc_business_capability_surface">项目中心</field>
             <field name="sc_business_capability_sequence">12</field>
         </record>
+        <record id="group_sc_cap_general_contract_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">general_contract.view</field>
+            <field name="sc_business_capability_label">日常合同查看</field>
+            <field name="sc_business_capability_description">查看日常合同</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">23</field>
+        </record>
+        <record id="group_sc_cap_general_contract_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">general_contract.operate</field>
+            <field name="sc_business_capability_label">日常合同经办</field>
+            <field name="sc_business_capability_description">创建、修改并提交日常合同</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">24</field>
+        </record>
+        <record id="group_sc_cap_general_contract_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">general_contract.manage</field>
+            <field name="sc_business_capability_label">日常合同管理</field>
+            <field name="sc_business_capability_description">管理日常合同，含签署、取消和删除</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">25</field>
+        </record>
+        <record id="group_sc_cap_contract_change_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract_change.view</field>
+            <field name="sc_business_capability_label">合同变更查看</field>
+            <field name="sc_business_capability_description">查看合同变更</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">26</field>
+        </record>
+        <record id="group_sc_cap_contract_change_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract_change.operate</field>
+            <field name="sc_business_capability_label">合同变更经办</field>
+            <field name="sc_business_capability_description">创建、修改并提交合同变更</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">27</field>
+        </record>
+        <record id="group_sc_cap_contract_change_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract_change.manage</field>
+            <field name="sc_business_capability_label">合同变更管理</field>
+            <field name="sc_business_capability_description">管理合同变更，含删除</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">28</field>
+        </record>
+        <record id="group_sc_cap_site_variation_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">site_variation.view</field>
+            <field name="sc_business_capability_label">工程签证查看</field>
+            <field name="sc_business_capability_description">查看授权范围内的记录</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">110</field>
+        </record>
+        <record id="group_sc_cap_site_variation_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">site_variation.operate</field>
+            <field name="sc_business_capability_label">工程签证经办</field>
+            <field name="sc_business_capability_description">新建、修改及提交授权范围内的记录</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">111</field>
+        </record>
+        <record id="group_sc_cap_site_variation_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">site_variation.manage</field>
+            <field name="sc_business_capability_label">工程签证管理</field>
+            <field name="sc_business_capability_description">经办及删除授权范围内的草稿</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">112</field>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract_variation.view</field>
+            <field name="sc_business_capability_label">分包签证查看</field>
+            <field name="sc_business_capability_description">查看授权范围内的记录</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">113</field>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract_variation.operate</field>
+            <field name="sc_business_capability_label">分包签证经办</field>
+            <field name="sc_business_capability_description">新建、修改及提交授权范围内的记录</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">114</field>
+        </record>
+        <record id="group_sc_cap_subcontract_variation_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract_variation.manage</field>
+            <field name="sc_business_capability_label">分包签证管理</field>
+            <field name="sc_business_capability_description">经办及删除授权范围内的草稿</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">115</field>
+        </record>
         <record id="group_sc_cap_contract_read" model="res.groups">
             <field name="sc_business_capability_selectable" eval="True"/>
             <field name="sc_business_capability_code">contract.view</field>
@@ -38,8 +134,8 @@
         <record id="group_sc_cap_contract_user" model="res.groups">
             <field name="sc_business_capability_selectable" eval="True"/>
             <field name="sc_business_capability_code">contract.operate</field>
-            <field name="sc_business_capability_label">创建、修改并提交合同</field>
-            <field name="sc_business_capability_description">创建、修改并提交合同</field>
+            <field name="sc_business_capability_label">创建、修改并提交收入或支出合同</field>
+            <field name="sc_business_capability_description">创建、修改并提交收入或支出合同</field>
             <field name="sc_business_capability_surface">合同中心</field>
             <field name="sc_business_capability_sequence">21</field>
         </record>

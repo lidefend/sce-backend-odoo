@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: PUR-02
+  status: active
+  title: Initialize purchase drafts with native onchange
+  formal_product_layer: P0 native form delivery
+  objective: Preserve native default hydration for new records and retain existing field and access checks.
+  exclusions:
+    - Practice deployment
+    - Unrelated workflow changes

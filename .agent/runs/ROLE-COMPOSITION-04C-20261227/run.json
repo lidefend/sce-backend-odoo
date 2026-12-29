@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b451cde0cc609849532654445786ab61c0924cfa",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-COMPOSITION-04C-20261227.yaml",
+    ".agent/runs/ROLE-COMPOSITION-04C-20261227/run.json",
+    ".agent/runs/ROLE-COMPOSITION-04C-20261227/evidence/acceptance.json",
+    "addons/smart_construction_core/models/core/purchase_extend.py",
+    "addons/smart_construction_core/models/support/task_extend.py",
+    "addons/smart_construction_core/models/core/progress_entry.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Dedicated disposable local contract lifecycle profile."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Installed facts and targeted contract and period regressions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact draft checks for contract and cost surfaces."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/purchase_extend.py",
+        "addons/smart_construction_core/models/support/task_extend.py",
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Read exact-head CI and the product-fact artifact for the 04C Draft PR, then hand off for independent review.",
+  "id": "ROLE-COMPOSITION-04C-20261227",
+  "branch": "feature/role-composition-04c-20261227",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-COMPOSITION-04C-20261227.yaml",
+  "record": ".agent/runs/ROLE-COMPOSITION-04C-20261227/run.json",
+  "native_reuse": {
+    "candidate_digest": "a85078f804fc65afa18fa066d1336110f74a0d033f58e1fd82f5ea9f87a19adf",
+    "decision": "Reuse native ORM authorization and the existing scoped amount mixin, published role facts and project boundary.",
+    "upstream": "Odoo ACL, record rules and field groups plus the #1380 and #1381 P1 role range mechanisms.",
+    "gap": "Installed purchase orders, project tasks and progress entries bypassed their published role company or operating strategy scope.",
+    "extension": "Register the existing project and company anchors. Reuse company-level scope for projectless purchase orders and keep native-only paths. Require the same role to read the parent purchase document before accessing its lines. For enterprise task scope, shared internal identity does not stand in for a task capability. Recheck destination scope on re-anchoring writes. Purchase authorization covers the actual line project, and one role must cover all contributing lines before the document's full amount can be accessed. Use Odoo's SQL rule evaluator for the relation subquery.",
+    "verification": "Installed non-sudo cases demonstrate company and operating strategy isolation, native forms, exports, rollback on anchor changes, role revocation, native-only compatibility and authorized workflows. The mixed-project counterexample verifies parent and line reads, summaries, direct and nested writes, denied creation and a positive complete grant."
+  },
+  "acceptance": {
+    "baseline": "b451cde0cc609849532654445786ab61c0924cfa",
+    "artifact": ".agent/runs/ROLE-COMPOSITION-04C-20261227/evidence/acceptance.json",
+    "sha256": "cb734e907e5a091f56f3aa8ca40bb230f90459cd2d38e3a7ce79a8b012e1d658"
+  }
+}

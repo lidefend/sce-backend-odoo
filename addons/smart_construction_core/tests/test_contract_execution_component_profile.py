@@ -66,13 +66,16 @@ class TestContractExecutionComponentProfile(TransactionCase):
                 root = etree.fromstring(view.arch_db.encode("utf-8"))
                 self.assertEqual(root.tag, "tree")
                 self.assertEqual(root.get("js_class"), "smart_hierarchical_worksheet")
+                field_names = [field.get("name") for field in root.xpath("./field")]
+                number_fields = root.xpath("./field[@name='name']")
+                self.assertEqual(len(number_fields), 1)
+                self.assertEqual(number_fields[0].get("string"), "平台合同编号")
                 if case.get("leading_columns"):
                     self.assertEqual(
-                        [field.get("name") for field in root.xpath("./field")][
-                            : len(case["leading_columns"])
-                        ],
+                        field_names[: len(case["leading_columns"])],
                         case["leading_columns"],
                     )
+                    self.assertEqual(field_names[len(case["leading_columns"])], "name")
 
     def test_actions_declare_field_owned_execution_profiles(self):
         for case in PROFILE_CASES:
@@ -135,6 +138,11 @@ class TestContractExecutionComponentProfile(TransactionCase):
                         case["leading_columns"],
                     )
                 self.assertGreater(len(config["sheet"]["columns"]), 5)
+                self.assertIn("name", config["sheet"]["fields"])
+                self.assertEqual(
+                    [column["label"] for column in config["sheet"]["columns"] if column["field"] == "name"],
+                    ["平台合同编号"],
+                )
                 self.assertGreaterEqual(len(config["detail"]["tabs"]), 2)
 
     def test_contract_reader_receives_same_registered_semantic(self):

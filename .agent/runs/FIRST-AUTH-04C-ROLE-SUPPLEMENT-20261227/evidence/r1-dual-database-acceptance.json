@@ -1,0 +1,323 @@
+{
+  "status": "PASS",
+  "head": "b4236ba9b8258125c12dfba403bbf91eb263c72f",
+  "control": "sc_fa1378_r1_ctl",
+  "customers": [
+    "sc_fa1378_r1_a_dev",
+    "sc_fa1378_r1_b_dev"
+  ],
+  "transport": "Local SSH adapter to isolated Docker only. Formal Make entry; real Odoo and PostgreSQL.",
+  "scenarios": {
+    "E1": {
+      "approval_id": 1,
+      "approval_required": false,
+      "approval_status": null,
+      "approved_subject_sha256": "0292c378f2357c56b23ed2d7bbb61c078f1d2ad90a605dfc5e2312622c7ed0a3",
+      "assignment_id": 1,
+      "assignment_state": "draft",
+      "authorization_id": "853e0868-3f10-49c1-a873-d14e52730bd0",
+      "batch_id": null,
+      "batch_state": null,
+      "database": "sc_fa1378_r1_a_dev",
+      "evidence_ref": "isolated/fa1378/role/without-approval-policy",
+      "executor_id": 7,
+      "instance_generation": "21a7ad2d-bff7-44be-8397-94a0cb4a64a5",
+      "manifest_sha256": "bc5b605a53a8b6010df480698f34c612e448f87110cab65ad323302db83bf879",
+      "operation": "supplement-role-plan",
+      "public_key_sha256": "274a49b229efbbb4a1c11262088d47e321037d2d65ba81aede2b5f23691b9f9a",
+      "status": "PASS",
+      "tenant_key": "fa1378_r1_a",
+      "writes": false,
+      "unapproved_signing_key_refused": true
+    },
+    "E2": {
+      "assignment": 1,
+      "state": "active",
+      "version": 23,
+      "changes": [
+        [
+          1,
+          "done",
+          "verified_supplement",
+          "no",
+          0
+        ]
+      ],
+      "events": [
+        [
+          1,
+          "activate",
+          1
+        ]
+      ],
+      "source_present": true
+    },
+    "E7": {
+      "approval_id": 1,
+      "approval_required": false,
+      "approval_status": "no",
+      "approved_subject_sha256": "0292c378f2357c56b23ed2d7bbb61c078f1d2ad90a605dfc5e2312622c7ed0a3",
+      "assignment_id": 1,
+      "assignment_state": "active",
+      "authorization_id": "853e0868-3f10-49c1-a873-d14e52730bd0",
+      "batch_id": 1,
+      "batch_state": "done",
+      "current_assignment_source": "business_role_assignment:1:version:23",
+      "current_authority_batch_id": 1,
+      "current_authority_event_id": 1,
+      "current_authority_source": "verified_supplement",
+      "database": "sc_fa1378_r1_a_dev",
+      "evidence_ref": "isolated/fa1378/role/without-approval-policy",
+      "executor_id": 7,
+      "historical_activation_event_id": 1,
+      "instance_generation": "21a7ad2d-bff7-44be-8397-94a0cb4a64a5",
+      "last_lifecycle_action": "activate",
+      "last_lifecycle_event_id": 1,
+      "manifest_sha256": "bc5b605a53a8b6010df480698f34c612e448f87110cab65ad323302db83bf879",
+      "operation": "supplement-role",
+      "public_key_sha256": "274a49b229efbbb4a1c11262088d47e321037d2d65ba81aede2b5f23691b9f9a",
+      "status": "PASS",
+      "supplement_effective": true,
+      "tenant_key": "fa1378_r1_a",
+      "writes": false
+    },
+    "E6": {
+      "approval_id": 1,
+      "approval_required": false,
+      "approval_status": "no",
+      "approved_subject_sha256": "0292c378f2357c56b23ed2d7bbb61c078f1d2ad90a605dfc5e2312622c7ed0a3",
+      "assignment_id": 1,
+      "assignment_state": "active",
+      "authorization_id": "853e0868-3f10-49c1-a873-d14e52730bd0",
+      "batch_id": 1,
+      "batch_state": "done",
+      "current_assignment_source": "business_role_assignment:1:version:23",
+      "current_authority_batch_id": 3,
+      "current_authority_event_id": 3,
+      "current_authority_source": "enterprise_admin",
+      "database": "sc_fa1378_r1_a_dev",
+      "evidence_ref": "isolated/fa1378/role/without-approval-policy",
+      "executor_id": 7,
+      "historical_activation_event_id": 1,
+      "instance_generation": "21a7ad2d-bff7-44be-8397-94a0cb4a64a5",
+      "last_lifecycle_action": "activate",
+      "last_lifecycle_event_id": 3,
+      "manifest_sha256": "bc5b605a53a8b6010df480698f34c612e448f87110cab65ad323302db83bf879",
+      "operation": "supplement-role",
+      "public_key_sha256": "274a49b229efbbb4a1c11262088d47e321037d2d65ba81aede2b5f23691b9f9a",
+      "status": "NOT_EFFECTIVE",
+      "supplement_effective": false,
+      "tenant_key": "fa1378_r1_a",
+      "writes": false
+    },
+    "E4": {
+      "ordinary_first": {
+        "batch_id": 1
+      },
+      "supplement_first": {
+        "batch_id": 3
+      },
+      "concurrent": [
+        {
+          "batch_id": 2
+        },
+        {
+          "returncode": 2
+        }
+      ],
+      "concurrent_readback": {
+        "assignment": 1,
+        "state": "draft",
+        "version": 23,
+        "changes": [
+          [
+            2,
+            "preview",
+            "enterprise_admin",
+            "pending",
+            1
+          ],
+          [
+            1,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ]
+        ],
+        "events": [],
+        "source_present": false
+      }
+    },
+    "E3": {
+      "before": {
+        "assignment": 1,
+        "state": "draft",
+        "version": 23,
+        "changes": [
+          [
+            3,
+            "preview",
+            "verified_supplement",
+            "pending",
+            1
+          ],
+          [
+            2,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ],
+          [
+            1,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ]
+        ],
+        "events": [],
+        "source_present": false
+      },
+      "after": {
+        "assignment": 1,
+        "state": "active",
+        "version": 23,
+        "changes": [
+          [
+            3,
+            "done",
+            "verified_supplement",
+            "validated",
+            1
+          ],
+          [
+            2,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ],
+          [
+            1,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ]
+        ],
+        "events": [
+          [
+            1,
+            "activate",
+            3
+          ]
+        ],
+        "source_present": true
+      },
+      "receipt": {
+        "approval_id": 2,
+        "approval_required": true,
+        "approval_status": "validated",
+        "approved_subject_sha256": "075396b621b84ef213f7752c17506f3e75a9f2e3a242123ea5a21d03d148f8fb",
+        "assignment_id": 1,
+        "assignment_state": "active",
+        "authorization_id": "8086f054-b9b8-4037-8771-68a9ffc202c5",
+        "batch_id": 3,
+        "batch_state": "done",
+        "current_assignment_source": "business_role_assignment:1:version:23",
+        "current_authority_batch_id": 3,
+        "current_authority_event_id": 1,
+        "current_authority_source": "verified_supplement",
+        "database": "sc_fa1378_r1_b_dev",
+        "evidence_ref": "isolated/fa1378/role/approval-one",
+        "executor_id": 7,
+        "historical_activation_event_id": 1,
+        "instance_generation": "dc415d1b-48ed-4f06-8d95-389ce03d68d5",
+        "last_lifecycle_action": "activate",
+        "last_lifecycle_event_id": 1,
+        "manifest_sha256": "8d60573396c40b2a951f65380480256553c9f4903e20b6d0babf14a5c6847b32",
+        "operation": "supplement-role",
+        "public_key_sha256": "274a49b229efbbb4a1c11262088d47e321037d2d65ba81aede2b5f23691b9f9a",
+        "status": "PASS",
+        "supplement_effective": true,
+        "tenant_key": "fa1378_r1_b",
+        "writes": false
+      }
+    },
+    "E5": {
+      "two_customer_processes": true,
+      "outcomes": [
+        {
+          "approval_id": 2,
+          "approval_required": true,
+          "approval_status": "waiting",
+          "approved_subject_sha256": "075396b621b84ef213f7752c17506f3e75a9f2e3a242123ea5a21d03d148f8fb",
+          "assignment_id": 1,
+          "assignment_state": "draft",
+          "authorization_id": "8086f054-b9b8-4037-8771-68a9ffc202c5",
+          "batch_id": 3,
+          "batch_state": "preview",
+          "current_assignment_source": null,
+          "current_authority_batch_id": null,
+          "current_authority_event_id": null,
+          "current_authority_source": null,
+          "database": "sc_fa1378_r1_b_dev",
+          "evidence_ref": "isolated/fa1378/role/approval-one",
+          "executor_id": 7,
+          "historical_activation_event_id": null,
+          "instance_generation": "dc415d1b-48ed-4f06-8d95-389ce03d68d5",
+          "last_lifecycle_action": null,
+          "last_lifecycle_event_id": null,
+          "manifest_sha256": "8d60573396c40b2a951f65380480256553c9f4903e20b6d0babf14a5c6847b32",
+          "operation": "supplement-role",
+          "public_key_sha256": "274a49b229efbbb4a1c11262088d47e321037d2d65ba81aede2b5f23691b9f9a",
+          "status": "PENDING_AUTHORIZATION",
+          "supplement_effective": false,
+          "tenant_key": "fa1378_r1_b",
+          "writes": true
+        },
+        {
+          "returncode": 2
+        }
+      ],
+      "final": {
+        "assignment": 1,
+        "state": "active",
+        "version": 23,
+        "changes": [
+          [
+            3,
+            "done",
+            "verified_supplement",
+            "validated",
+            1
+          ],
+          [
+            2,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ],
+          [
+            1,
+            "cancelled",
+            "enterprise_admin",
+            "no",
+            0
+          ]
+        ],
+        "events": [
+          [
+            1,
+            "activate",
+            3
+          ]
+        ],
+        "source_present": true
+      }
+    }
+  }
+}

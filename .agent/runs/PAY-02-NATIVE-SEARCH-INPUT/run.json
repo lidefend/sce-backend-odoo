@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "id": "PAY-02-NATIVE-SEARCH-INPUT",
+  "branch": "feature/native-search-field-input",
+  "status": "verification_pending",
+  "baseline_sha": "4bffe3dc6f68949f323babe0a14f8bc4ce9c0ca4",
+  "goal": ".agent/goals/PAY-02-NATIVE-SEARCH-INPUT.yaml",
+  "record": ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PAY-02-NATIVE-SEARCH-INPUT.yaml",
+    ".agent/runs/PAY-02-NATIVE-SEARCH-INPUT/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_construction_core/views/core/payment_request_views.xml",
+    "addons/smart_construction_core/tests/test_um_p2_payment_relation_aggregation_orm.py",
+    "frontend/apps/web/src/app/runtime/actionViewFieldFilterRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/api/data.ts",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts",
+    "addons/smart_core/app_config_engine/models/app_search_config.py",
+    "addons/smart_core/tests/test_contract_projection_json_boundaries.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "checks": {},
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped synthetic ORM and frontend tests."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.collection_view_semantics.unit",
+      "reason": "Check native field filter consumption and affected tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 request path and P1 native view."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment or formal release."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the current Search View identity recheck and Chinese operator label on Draft PR #1392.",
+  "acceptance": {
+    "cases": [
+      "first and fourth detail settlement",
+      "no match and apostrophe input",
+      "fixed pay Action domain",
+      "relation record rule hides fourth settlement",
+      "existing contract number and settlement number search",
+      "wrong Action, Search View and occurrence",
+      "caller expression rejected",
+      "removed native declaration invalidates saved filter identity",
+      "localized native operator"
+    ],
+    "browser_scope": "Native field identity and persisted value are tested in the browser runtime unit. No authenticated live-site browser run.",
+    "limits": "Native input binding applies to list queries. Analysis and saving a favorite while this filter is active are guarded against silently dropping it."
+  },
+  "native_reuse": {
+    "candidate_digest": "fdeb90660d7053ea087a52d3e02468403fc28907d4a6a44cb35af240c5b0a33c",
+    "decision": "Resolve native Search fields from the current Action and effective Search View. Bind the literal input server-side and project the existing localized operator label.",
+    "upstream": "Use the Odoo Action domain, actor-specific Search View projection, native occurrence locator, native filter_domain binding and Record Rules.",
+    "gap": "The previous candidate accepted a browser-provided expression, and explicit ilike bypassed the existing operator label table.",
+    "extension": "Reuse the existing Search View resolver, parser and operator labels; remove expression from the bound request. Retain privileged access only for native Action metadata and the existing field projection. Effective view and record queries use the ordinary actor.",
+    "verification": "Installed ordinary-role fixed Action and fourth-settlement queries; denied related record, wrong/missing view and occurrence, forged expression and removed declaration; Chromium label and outbound identity checks; exact remote integration."
+  }
+}

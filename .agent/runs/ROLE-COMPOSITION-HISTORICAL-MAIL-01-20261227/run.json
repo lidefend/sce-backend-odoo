@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7b568e77cec6e391bf6613b448752d310e9671ba",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227.yaml",
+    ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/run.json",
+    ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/evidence/acceptance.json",
+    "addons/smart_construction_core/models/support/mail_notification_product.py",
+    "addons/smart_construction_core/models/support/mail_message_payment_title.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_construction_core/handlers/my_work_summary.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Dedicated disposable local contract lifecycle profile."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Installed product facts plus payment message title and projection cases."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact draft checks for historical payment message titles."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/mail_notification_product.py",
+        "addons/smart_construction_core/models/support/mail_message_payment_title.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_construction_core/handlers/my_work_summary.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Read exact-head CI and the product-fact artifact for the historical payment message Draft PR, then hand off for independent review.",
+  "id": "ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227",
+  "branch": "feature/historical-mail-01-20261227",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227.yaml",
+  "record": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/run.json",
+  "native_reuse": {
+    "candidate_digest": "49b167b13dbd938306f6c97675812190480956c3e96d818f6be524d665f56937",
+    "decision": "Reuse native mail visibility and payment amount entitlement for the historical title projection.",
+    "upstream": "Odoo mail.message and mail.notification for audience and original audit facts. Payment request's existing amount field group and company/strategy record rules for amount authority.",
+    "gap": "Old native payment message subjects and stored record labels included amounts that ordinary recipients could retrieve through raw titles.",
+    "extension": "Use the existing payment amount domain for raw titles, search predicates and recipient projections. Use the current safe label for shared chatter payloads, and reuse native message reads and tracking projection in the product endpoints. Preserve stored raw titles and message audience.",
+    "verification": "Isolated non-sudo raw and related reads, search, sorting, notifications, shared chatter payloads, read-only audit facts, reference changes, entitlement revocation and the actual chatter.timeline and my.work.summary product handlers."
+  },
+  "acceptance": {
+    "baseline": "7b568e77cec6e391bf6613b448752d310e9671ba",
+    "artifact": ".agent/runs/ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227/evidence/acceptance.json",
+    "sha256": "891286fffaf2b518a55bd56f09e5d798f44b6faf583d87a8ceff40baf2d6bc98"
+  }
+}

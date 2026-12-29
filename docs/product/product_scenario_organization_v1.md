@@ -1,11 +1,11 @@
-# 144 个办理面业务组织整合
+# 145 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`144`
-- 已组织办理面：`144`
+- 已发布办理面：`145`
+- 已组织办理面：`145`
 - 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`144/144`
+- 去重覆盖：`145/145`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -74,7 +74,7 @@
 | 中心／工作台 | 业务办理分组 | 办理面身份及名称 | 在办理中的用途 | 前置或关联办理面 | 后续办理面 | 进入上下文与返回位置 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 工作台 | 角色首页<br>`workspace.home` | `smart_construction_core.menu_sc_workspace_home`<br>角色首页 | 独立：查看当前角色的首页入口和工作提示；本页产出：显示当前角色可用的工作台入口和提示 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回角色首页 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择角色首页对应的业务记录；续办时携带 业务记录 ID；结果展示：显示当前角色可用的工作台入口和提示后到工作台/角色首页回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 工作台 | 处理我的工作与消息<br>`work.my_queue` | `smart_construction_core.menu_sc_my_work`<br>我的工作 | 独立：查看本人跨业务待办、审批和最近事项；本页产出：返回当前用户的跨业务工作和最近事项 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回工作台 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择我的工作对应的业务记录；续办时携带 project.project ID；结果展示：返回当前用户的跨业务工作和最近事项后到工作台/我的工作回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 工作台 | 处理我的工作与消息<br>`work.my_queue` | `smart_construction_core.menu_sc_my_work`<br>我的工作 | 独立：查看本人跨业务待办、审批和最近事项；本页产出：返回当前用户的跨业务工作和最近事项 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回工作台 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择我的工作对应的业务记录；续办时携带 业务记录 ID；结果展示：返回当前用户的跨业务工作和最近事项后到工作台/我的工作回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 工作台 | 处理我的工作与消息<br>`work.my_queue` | `smart_construction_core.menu_sc_workbench_my_todo_fact`<br>待办事项 | 独立：处理本人的待办事项并进入来源业务；本页产出：产生或更新工作台待办处理状态 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回工作台 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择待办事项对应的业务记录；续办时携带 sc.workbench.item ID；结果展示：产生或更新工作台待办处理状态后到工作台/待办事项回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 工作台 | 处理我的工作与消息<br>`work.my_queue` | `smart_construction_core.menu_sc_product_message_notification_v1`<br>消息通知 | 独立：查看业务消息并返回对应办理；本页产出：返回当前用户消息并保留已读状态 | 本组独立维护项，无同组前置 | 待办和消息按目标办理打开对应业务场景，完成后返回工作台 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择消息通知对应的业务记录；续办时携带 mail.notification ID；结果展示：返回当前用户消息并保留已读状态后到工作台/消息通知回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 工作台 | 项目经营态势查看<br>`reporting.project_portfolio` | `smart_construction_core.menu_sc_operating_metrics_project`<br>数据总览 | 查看：按项目和币种查看累计收款、入账收支、发票与支出结算；本页产出：返回项目经营指标和异常结果；工作台展示经营指标；报表场景负责口径解释 | 启动依据：已授权项目范围；项目及经营指标事实 | 以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台 | 必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.operating.metrics.project ID 和筛选上下文；结果展示：返回项目经营指标和异常结果后到工作台/数据总览回读；执行返回：有来源则回原来源，无来源则回该列表；工作台展示经营指标；报表场景负责口径解释。 |
@@ -138,7 +138,8 @@
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_project_material_plan`<br>材料计划 | 先办：编制项目材料需求和进场计划；本页产出：产生或更新 project.material.plan 业务记录（材料计划）；采购场景主归属；成本场景引用材料计划作为成本控制依据 | 同组前序：材料档案 | 同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料档案；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_purchase_request`<br>采购申请 | 办理：把材料需求转为采购申请并提交审批；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请） | 同组前序：材料计划 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料计划；可选择或新建：可新建或选择采购申请对应的业务记录；续办时携带 sc.material.purchase.request ID；结果展示：产生或更新 sc.material.purchase.request 业务记录（采购申请）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_rfq`<br>询比价 | 并列：向合格供应商询价并比较报价；本页产出：产生或更新 sc.material.rfq 业务记录（询比价） | 依赖：已审批采购申请和采购范围；询价结果供验收使用 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；依赖：已审批采购申请和采购范围；询价结果供验收使用；可选择或新建：可新建或选择询比价对应的业务记录；续办时携带 sc.material.rfq ID；结果展示：产生或更新 sc.material.rfq 业务记录（询比价）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_acceptance`<br>材料进场验收 | 办理：登记采购到货和进场验收结果；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收） | 同组前序：采购申请 | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_acceptance`<br>材料进场验收 | 办理：登记采购到货和进场验收结果；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收） | 同组前序：采购申请 | 同组后续：采购订单；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_purchase_order`<br>采购订单 | 办理：维护采购订单及明细，按企业审批规则办理采购；本页产出：产生或更新 purchase.order 业务记录（采购订单） | 同组前序：材料进场验收 | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料进场验收；可选择或新建：可新建或选择采购订单对应的业务记录；续办时携带 purchase.order ID；结果展示：产生或更新 purchase.order 业务记录（采购订单）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_inbound`<br>材料入库 | 先办：依据采购验收办理材料入库；本页产出：产生或更新 sc.material.inbound 业务记录（材料入库） | 启动依据：材料验收或库存来源；项目/仓库范围；经办人和数量 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：材料验收或库存来源；项目/仓库范围；经办人和数量；可选择或新建：可新建或选择材料入库对应的业务记录；续办时携带 sc.material.inbound ID；结果展示：产生或更新 sc.material.inbound 业务记录（材料入库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_outbound`<br>材料出库 | 并列：办理项目领用或现场出库；本页产出：产生或更新 sc.material.outbound 业务记录（材料出库） | 基于现有库存或实际领用需求；不要求先办理当期材料入库 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：当前公司＋项目/仓库；基于现有库存或实际领用需求；不要求先办理当期材料入库；可选择或新建：可新建或选择材料出库对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料出库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | `smart_construction_core.menu_sc_material_transfer`<br>材料调拨 | 并列：办理项目或仓库之间的材料调拨；本页产出：产生或更新 sc.material.outbound 业务记录（材料调拨） | 基于调出方现有库存和调入项目；不要求先办理当期材料入库 | 材料消耗和结算事实进入材料结算、成本归集和报表 | 必须/可选事实：必须已有：当前公司＋项目/仓库；基于调出方现有库存和调入项目；不要求先办理当期材料入库；可选择或新建：可新建或选择材料调拨对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料调拨）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -201,9 +202,9 @@
 | 行政中心 | 证照与制度文件<br>`admin.documents` | `smart_construction_core.menu_sc_product_policy_document_v1`<br>制度文件 | 独立：维护企业制度文件及版本；本页产出：产生或更新 sc.document.admin.document 业务记录（制度文件） | 独立维护项：制度文件不依赖证照 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择制度文件对应的业务记录；续办时携带 sc.document.admin.document ID；结果展示：产生或更新 sc.document.admin.document 业务记录（制度文件）后到行政中心/制度文件回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 行政中心 | 行政资产管理<br>`admin.assets` | `smart_construction_core.menu_sc_product_office_asset_v1`<br>办公资产 | 独立：登记、领用和归还行政办公资产；本页产出：产生或更新 sc.office.asset 业务记录（办公资产） | 独立维护项：资产登记不依赖制度文件或证照 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择办公资产对应的业务记录；续办时携带 sc.office.asset ID；结果展示：产生或更新 sc.office.asset 业务记录（办公资产）后到行政中心/办公资产回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业设置<br>`config.enterprise_initialization` | `smart_construction_core.menu_sc_enterprise_initialization`<br>企业设置 | 办理：维护当前企业信息，创建或导入系统用户并选择企业角色；本页产出：产生或更新 res.company 业务记录（企业设置） | 启动依据：当前企业；配置管理员权限 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业设置对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业设置）后到产品配置/企业设置回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_dictionary`<br>数据字典 | 办理：查阅与维护现有授权范围内的业务字典；本页产出：产生或更新 sc.dictionary 业务记录（数据字典） | 启动依据：当前企业；配置管理员权限 | 同组后续：预算类型 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_cost_code`<br>预算类型 | 办理：维护预算类型；本页产出：产生或更新 project.cost.code 业务记录（预算类型） | 同组前序：数据字典 | 同组后续：阶段要求配置 | 必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择预算类型对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（预算类型）后到产品配置/预算类型回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_stage_requirement_items`<br>阶段要求配置 | 办理：维护项目阶段要求；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置） | 同组前序：预算类型 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；前置办理：预算类型；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_dictionary`<br>数据字典 | 办理：查阅与维护现有授权范围内的业务字典；本页产出：产生或更新 sc.dictionary 业务记录（数据字典） | 启动依据：当前企业；配置管理员权限 | 同组后续：成本科目 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_cost_code`<br>成本科目 | 办理：维护成本科目；本页产出：产生或更新 project.cost.code 业务记录（成本科目） | 同组前序：数据字典 | 同组后续：阶段要求配置 | 必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择成本科目对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（成本科目）后到产品配置/成本科目回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_stage_requirement_items`<br>阶段要求配置 | 办理：维护项目阶段要求；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置） | 同组前序：成本科目 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；前置办理：成本科目；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_business_role`<br>企业业务角色 | 先办：定义企业业务角色与能力组合，发布后保留原有授权事实；本页产出：产生或更新 sc.business.role 业务记录（企业业务角色） | 启动依据：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司 | 同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_user_role_assignment`<br>企业角色分配 | 办理：导入或选择人员分配企业角色，按企业审批规则生效；本页产出：产生或更新 sc.user.role.assignment 业务记录（企业角色分配） | 同组前序：企业业务角色 | 同组后续：数据权限；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：当前企业；前置办理：企业业务角色；可选择或新建：可新建或选择企业角色分配对应的业务记录；续办时携带 sc.user.role.assignment ID；结果展示：产生或更新 sc.user.role.assignment 业务记录（企业角色分配）后到产品配置/企业角色分配回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_sc_product_data_permission_v1`<br>数据权限 | 办理：选择目标用户，分配允许角色和公司范围并回读；本页产出：更新目标用户的业务角色和允许公司范围 | 同组前序：企业角色分配 | 同组后续：角色授权调整；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：目标用户及其当前角色、公司范围；只能选择已有 res.users，不在权限页新建用户；续办时携带 user_id；结果展示：更新目标用户的业务角色和允许公司范围后到产品配置/数据权限回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -304,7 +305,8 @@
   - 材料计划（`smart_construction_core.menu_project_material_plan`，先办；主归属；本页产出：产生或更新 project.material.plan 业务记录（材料计划））；后续：同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 采购申请（`smart_construction_core.menu_sc_material_purchase_request`，办理；主归属；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 询比价（`smart_construction_core.menu_sc_material_rfq`，并列；主归属；本页产出：产生或更新 sc.material.rfq 业务记录（询比价））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
-  - 材料进场验收（`smart_construction_core.menu_sc_material_acceptance`，办理；主归属；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收））；后续：验收入库：supply.inventory，携带采购申请、供应商和验收记录
+  - 材料进场验收（`smart_construction_core.menu_sc_material_acceptance`，办理；主归属；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收））；后续：同组后续：采购订单；验收入库：supply.inventory，携带采购申请、供应商和验收记录
+  - 采购订单（`smart_construction_core.menu_sc_purchase_order`，办理；主归属；本页产出：产生或更新 purchase.order 业务记录（采购订单））；后续：验收入库：supply.inventory，携带采购申请、供应商和验收记录
 - **材料入库、出库与库存移动** (`supply.inventory`)：办理材料入库、出库、调拨、退库和损耗，形成项目库存事实。
   - 材料入库（`smart_construction_core.menu_sc_material_inbound`，先办；主归属；本页产出：产生或更新 sc.material.inbound 业务记录（材料入库））；后续：材料消耗和结算事实进入材料结算、成本归集和报表
   - 材料出库（`smart_construction_core.menu_sc_material_outbound`，并列；主归属；本页产出：产生或更新 sc.material.outbound 业务记录（材料出库））；后续：材料消耗和结算事实进入材料结算、成本归集和报表
@@ -425,8 +427,8 @@
 - **企业设置** (`config.enterprise_initialization`)：维护企业信息和系统用户
   - 企业设置（`smart_construction_core.menu_sc_enterprise_initialization`，办理；主归属；本页产出：产生或更新 res.company 业务记录（企业设置））；后续：无已发布后续办理面；完成后在本页或默认列表回读本页结果
 - **业务基础配置** (`config.business_foundation`)：业务基础配置
-  - 数据字典（`smart_construction_core.menu_sc_dictionary`，办理；主归属；本页产出：产生或更新 sc.dictionary 业务记录（数据字典））；后续：同组后续：预算类型
-  - 预算类型（`smart_construction_core.menu_sc_project_cost_code`，办理；主归属；本页产出：产生或更新 project.cost.code 业务记录（预算类型））；后续：同组后续：阶段要求配置
+  - 数据字典（`smart_construction_core.menu_sc_dictionary`，办理；主归属；本页产出：产生或更新 sc.dictionary 业务记录（数据字典））；后续：同组后续：成本科目
+  - 成本科目（`smart_construction_core.menu_sc_project_cost_code`，办理；主归属；本页产出：产生或更新 project.cost.code 业务记录（成本科目））；后续：同组后续：阶段要求配置
   - 阶段要求配置（`smart_construction_core.menu_sc_project_stage_requirement_items`，办理；主归属；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置））；后续：无已发布后续办理面；完成后在本页或默认列表回读本页结果
 - **企业人员权限配置** (`config.enterprise_access`)：为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。
   - 企业业务角色（`smart_construction_core.menu_business_role`，先办；主归属；本页产出：产生或更新 sc.business.role 业务记录（企业业务角色））；后续：同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断

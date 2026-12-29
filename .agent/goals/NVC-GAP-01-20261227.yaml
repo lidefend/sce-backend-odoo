@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: NVC-GAP-01-20261227
+  status: active
+  title: Consume native Action search defaults in ordinary lists
+  formal_product_layer: P0 shared contract projection and list consumption
+  objective: Preserve published default grouping priority and initialize the existing first-level grouping and single named filter on ordinary lists.
+  exclusions:
+    - New search configuration or authorization mechanism
+    - Field-value defaults, multiple ordinary filter combinations and nested list grouping execution
+    - Industry model or menu configuration changes, deployment and practice tenant writes

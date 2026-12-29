@@ -54,15 +54,16 @@
     <record id="action_sc_product_site_variation_v1" model="ir.actions.act_window">
       <field name="name">签证变更</field><field name="res_model">sc.site.variation</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_site_variation_search"/>
-      <field name="context">{'search_default_group_project': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/>
+      <field name="domain">[('variation_scope', '=', 'general')]</field>
+      <field name="context">{'default_variation_scope': 'general', 'search_default_group_project': 1}</field>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_site_variation_read')])]"/>
     </record>
     <record id="action_sc_product_subcontract_variation_v1" model="ir.actions.act_window">
       <field name="name">分包签证费用</field><field name="res_model">sc.site.variation</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_site_variation_search"/>
       <field name="domain">[('variation_scope', '=', 'subcontract')]</field>
       <field name="context">{'default_variation_scope': 'subcontract', 'search_default_group_project': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_variation_read')])]"/>
     </record>
     <record id="action_sc_product_labor_realname_v1" model="ir.actions.act_window">
       <field name="name">劳务实名制</field><field name="res_model">sc.labor.worker</field><field name="view_mode">tree,form</field>
@@ -143,7 +144,7 @@
       <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
       <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_data_read')])]"/>
     </record>
-    <record id="view_sc_product_job_tree_v1" model="ir.ui.view"><field name="name">hr.job.sc.product.tree.v1</field><field name="model">hr.job</field><field name="arch" type="xml"><tree string="岗位管理" delete="0"><field name="sc_job_code"/><field name="name"/><field name="department_id"/><field name="company_id"/><field name="no_of_employee"/><field name="expected_employees"/><field name="active"/></tree></field></record>
+    <record id="view_sc_product_job_tree_v1" model="ir.ui.view"><field name="name">hr.job.sc.product.tree.v1</field><field name="model">hr.job</field><field name="arch" type="xml"><tree string="岗位管理" delete="0"><header><button name="%(smart_construction_core.action_sc_organization_template_wizard)d" type="action" string="采用标准组织模板" display="always" groups="smart_construction_core.group_sc_cap_business_config_admin"/></header><field name="sc_job_code"/><field name="name"/><field name="department_id"/><field name="company_id"/><field name="no_of_employee"/><field name="expected_employees"/><field name="active"/></tree></field></record>
     <!-- U-C4 G11: 883 岗位管理（menu 705 / action `action_sc_product_job_management_v1`）
          的原生承载。业务分组带稳定 `data-sc-anchor`，消费方按它生成本入口的业务章节与章节
          导航（`nativeBusinessSectionIdentity` 要求 group 同时具备锚点与业务标题）。
@@ -427,7 +428,7 @@
     <record id="menu_sc_material_center" model="ir.ui.menu"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/></record>
     <menuitem id="menu_sc_product_labor_cost_group_v1" name="劳务成本" parent="smart_construction_core.menu_sc_project_center" sequence="50" groups="smart_construction_core.group_sc_cap_project_read"/>
     <menuitem id="menu_sc_product_equipment_cost_group_v1" name="机械成本" parent="smart_construction_core.menu_sc_project_center" sequence="70" groups="smart_construction_core.group_sc_cap_project_read"/>
-    <menuitem id="menu_sc_product_subcontract_cost_group_v1" name="分包成本" parent="smart_construction_core.menu_sc_project_center" sequence="80" groups="smart_construction_core.group_sc_cap_project_read"/>
+    <menuitem id="menu_sc_product_subcontract_cost_group_v1" name="分包成本" parent="smart_construction_core.menu_sc_project_center" sequence="80" groups="smart_construction_core.group_sc_cap_project_read,smart_construction_core.group_sc_cap_subcontract_variation_read"/>
     <menuitem id="menu_sc_product_project_payroll_group_v1" name="项目薪资" parent="smart_construction_core.menu_sc_project_center" sequence="90" groups="smart_construction_core.group_sc_cap_project_manager"/>
     <menuitem id="menu_sc_product_team_loan_group_v1" name="班组借/扣款" parent="smart_construction_core.menu_sc_project_center" sequence="100" groups="smart_construction_core.group_sc_cap_project_manager"/>
 
@@ -441,7 +442,7 @@
     <field name="action" ref="smart_construction_core.action_sc_product_quality_acceptance_v1"/>
     <field name="sequence">20</field>
     <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]"/>
-</record><menuitem id="menu_sc_product_site_variation_v1" name="签证变更" parent="smart_construction_core.menu_sc_construction_management_center" action="smart_construction_core.action_sc_product_site_variation_v1" sequence="60" groups="smart_construction_core.group_sc_cap_project_read"/>
+</record><menuitem id="menu_sc_product_site_variation_v1" name="签证变更" parent="smart_construction_core.menu_sc_construction_management_center" action="smart_construction_core.action_sc_product_site_variation_v1" sequence="60" groups="smart_construction_core.group_sc_cap_site_variation_read"/>
     <record id="menu_sc_product_labor_realname_v1" model="ir.ui.menu">
     <field name="name">劳务实名制</field>
     <field name="parent_id" ref="smart_construction_core.menu_sc_product_labor_cost_group_v1"/>
@@ -478,7 +479,7 @@
     <field name="parent_id" ref="smart_construction_core.menu_sc_product_subcontract_cost_group_v1"/>
     <field name="action" ref="smart_construction_core.action_sc_product_subcontract_variation_v1"/>
     <field name="sequence">20</field>
-    <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]"/>
+    <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_variation_read')])]"/>
 </record><menuitem id="menu_sc_product_project_payroll_v1" name="薪资核算清单" parent="smart_construction_core.menu_sc_product_project_payroll_group_v1" action="smart_construction_core.action_sc_product_project_payroll_v1" sequence="10" groups="smart_construction_core.group_sc_cap_project_manager"/>
     <menuitem id="menu_sc_product_project_salary_payment_v1" name="薪资发放登记" parent="smart_construction_core.menu_sc_product_project_payroll_group_v1" action="smart_construction_core.action_sc_product_project_salary_payment_v1" sequence="20" groups="smart_construction_core.group_sc_cap_project_manager"/>
     <menuitem id="menu_sc_product_team_loan_deduction_v1" name="班组借/扣款登记" parent="smart_construction_core.menu_sc_product_team_loan_group_v1" action="smart_construction_core.action_sc_product_team_loan_deduction_v1" sequence="10" groups="smart_construction_core.group_sc_cap_project_manager"/>

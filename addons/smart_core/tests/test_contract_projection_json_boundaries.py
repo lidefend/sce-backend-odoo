@@ -256,7 +256,7 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
             <search>
                 <field name="name"/>
                 <field name="project_id" string="Project" domain="[('active', '=', True)]"/>
-                <field name="project_id" string="Project contains" filter_domain="[('project_id.name', 'ilike', self)]"/>
+                <field name="project_id" string="Project contains" operator="ilike" filter_domain="[('project_id.name', 'ilike', self)]"/>
                 <field name="state" string="State" operator="!="/>
             </search>
         """)
@@ -273,6 +273,7 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
         self.assertEqual(projected[1]["value_domain"], [("active", "=", True)])
         self.assertEqual(projected[2]["query_mode"], "filter_domain")
         self.assertTrue(projected[2]["filter_domain_requires_input"])
+        self.assertEqual(projected[2]["operators"], [{"value": "ilike", "label": "包含", "needs_value": True}])
         self.assertEqual(projected[2]["filter_domain_raw"], "[('project_id.name', 'ilike', self)]")
         self.assertEqual(projected[3]["operator"], "!=")
         self.assertEqual(

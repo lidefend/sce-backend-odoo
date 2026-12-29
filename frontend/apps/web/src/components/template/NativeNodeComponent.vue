@@ -7,12 +7,10 @@
     :data-contract-container-id="containerId"
     tabindex="-1"
   >
-    <TDesignAlert
+    <ScInlineState
       v-if="presentation.purpose !== 'explanation'"
-      :theme="presentation.purpose === 'error' ? 'error' : presentation.purpose === 'warning' ? 'warning' : 'info'"
-      :role="presentation.role"
-      :aria-live="presentation.purpose === 'error' ? 'assertive' : 'polite'"
-    >{{ presentation.content }}</TDesignAlert>
+      :state="presentation.purpose === 'error' ? 'error' : presentation.purpose === 'warning' ? 'warning' : 'info'"
+    >{{ presentation.content }}</ScInlineState>
     <p v-else>{{ presentation.content }}</p>
   </div>
   <ScButton
@@ -31,19 +29,18 @@
     :data-contract-container-id="containerId"
     data-native-widget="web_ribbon"
   >{{ presentation.content }}</div>
-  <TDesignAlert
+  <ScInlineState
     v-else-if="presentation.kind === 'insight_summary' && presentation.insight"
     class="native-node-insight"
     data-semantic-component="NativeNodeComponent"
-    :theme="presentation.insight.tone"
-    role="status"
+    :state="presentation.insight.tone"
     :data-contract-container-id="containerId"
     :data-native-node-payload="presentation.insight.title"
   >
     <strong>{{ presentation.insight.title }}</strong>
-    <p v-if="presentation.insight.message">{{ presentation.insight.message }}</p>
-    <p v-if="presentation.insight.detail" class="native-node-muted">{{ presentation.insight.detail }}</p>
-  </TDesignAlert>
+    <span v-if="presentation.insight.message">{{ presentation.insight.message }}</span>
+    <span v-if="presentation.insight.detail" class="native-node-muted">{{ presentation.insight.detail }}</span>
+  </ScInlineState>
   <ScCard
     v-else-if="presentation.kind === 'action_list' && presentation.actionList"
     class="native-node-action-list"
@@ -90,7 +87,7 @@ import type { NodeComponentPresentation } from '../../app/presentation/nodeCompo
 import ScButton from '../design-system/ScButton.vue';
 import ScCard from '../design-system/ScCard.vue';
 import ScEmptyState from '../design-system/ScEmptyState.vue';
-import { TDesignAlert } from '../design-system/tdesignPrimitiveBridge';
+import ScInlineState from '../design-system/ScInlineState.vue';
 
 defineProps<{
   presentation: NodeComponentPresentation;
@@ -139,7 +136,7 @@ function actionPayload(item: NonNullable<NodeComponentPresentation['actionList']
   width: 100%;
 }
 
-.native-node-insight p {
+.native-node-insight span {
   margin: 6px 0 0;
 }
 

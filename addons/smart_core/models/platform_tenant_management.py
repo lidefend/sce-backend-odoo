@@ -176,11 +176,39 @@ def _assign_tenant_admin_groups(db_name, admin_login, admin_group_xmlids):
         cr.commit()
 
 
+def _prepare_customer_admin_account(db_name, admin_login):
+    """Prepare the customer first-admin account without assigning a role.
+
+    A customer's business_config_admin authority is obtained only through the
+    verified V2 opening declaration and the product's role assignment,
+    approval, execution and receipt chain.  Database provisioning may prepare
+    the native internal-user account but must not pre-grant a business role.
+    """
+    registry = Registry(db_name)
+    with registry.cursor() as cr:
+        tenant_env = api.Environment(cr, SUPERUSER_ID, {})
+        admin_user = tenant_env["res.users"].sudo().with_context(
+            active_test=False
+        ).search([("login", "=", admin_login)], limit=1)
+        if not admin_user.active:
+            raise ValidationError(
+                "PLATFORM_TENANT_ADMIN_USER_MISSING:%s" % admin_login
+            )
+        internal = tenant_env.ref("base.group_user", raise_if_not_found=False)
+        if not internal:
+            raise ValidationError("PLATFORM_TENANT_INTERNAL_GROUP_MISSING")
+        admin_user.write({"groups_id": [(6, 0, [internal.id])]})
+        if not admin_user.has_group("base.group_user"):
+            raise ValidationError("PLATFORM_TENANT_ADMIN_ACCOUNT_NOT_PREPARED")
+        cr.commit()
+
+
 def _bind_tenant_environment_identity(
     db_name,
     *,
     tenant_key,
     environment_role,
+    instance_generation=None,
 ):
     """Bind the provisioned database to the platform tenant registration."""
     tenant_key = str(tenant_key or "").strip()
@@ -212,7 +240,13 @@ def _bind_tenant_environment_identity(
             raise ValidationError(
                 "PLATFORM_TENANT_ENVIRONMENT_IDENTITY_READBACK_FAILED"
             )
+        database_uuid = params.get_param("database.uuid")
+        if instance_generation:
+            provisioning.project_opening_instance(
+                tenant_env, tenant_key=tenant_key, generation=instance_generation, database_uuid=database_uuid,
+            )
         cr.commit()
+        return database_uuid
 
 
 def _prepare_customer_business_company(
@@ -713,12 +747,32 @@ def _provision_database_job(env, job, *, commit):
         current_stage="检查产品模块",
         status_message="正在检查数据库与产品模块安装状态。",
     )
-    if registration.lifecycle_state == "provisioned":
-        _bind_tenant_environment_identity(
+    def bind_identity():
+        binding = None
+        if registration.data_purpose == "customer":
+            target = {
+                "database": db_name,
+                "tenant_key": registration.tenant_key,
+                "duty_key": namespace.duty_key,
+            }
+            Namespaces = namespace.with_user(SUPERUSER_ID).sudo()
+            binding = Namespaces._begin_database_instance(
+                **target, operation="provision", evidence_ref="job:%s" % job.id,
+                previous_generation=None,
+            )
+        database_uuid = _bind_tenant_environment_identity(
             db_name,
             tenant_key=registration.tenant_key,
             environment_role=registration.environment_role,
+            instance_generation=binding["generation"] if binding else None,
         )
+        if binding:
+            Namespaces._bind_database_instance(
+                **target, instance_generation=binding["generation"], database_uuid=database_uuid,
+            )
+
+    if registration.lifecycle_state == "provisioned":
+        bind_identity()
         _update_provision_job(
             env,
             job,
@@ -800,11 +854,7 @@ def _provision_database_job(env, job, *, commit):
         current_stage="绑定租户身份",
         status_message="标准产品模块已安装，正在绑定平台登记的租户身份。",
     )
-    _bind_tenant_environment_identity(
-        db_name,
-        tenant_key=registration.tenant_key,
-        environment_role=registration.environment_role,
-    )
+    bind_identity()
 
     _update_provision_job(
         env,
@@ -812,13 +862,23 @@ def _provision_database_job(env, job, *, commit):
         commit=commit,
         progress=88,
         current_stage="配置初始管理员",
-        status_message="标准产品模块已安装，正在配置初始管理员角色。",
+        status_message=(
+            "标准产品模块已安装，正在准备初始管理员账号。"
+            if registration.data_purpose == "customer"
+            else "标准产品模块已安装，正在配置初始管理员角色。"
+        ),
     )
-    _assign_tenant_admin_groups(
-        db_name,
-        str(payload["admin_login"]),
-        list(payload["admin_group_xmlids"]),
-    )
+    if registration.data_purpose == "customer":
+        _prepare_customer_admin_account(
+            db_name,
+            str(payload["admin_login"]),
+        )
+    else:
+        _assign_tenant_admin_groups(
+            db_name,
+            str(payload["admin_login"]),
+            list(payload["admin_group_xmlids"]),
+        )
 
     _update_provision_job(
         env,

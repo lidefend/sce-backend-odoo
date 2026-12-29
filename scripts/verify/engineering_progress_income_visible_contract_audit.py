@@ -35,6 +35,7 @@ EXPECTED_FIELDS = [
     ("receipt_income_attachment_text_display", "附件"),
     ("creator_name", "录入人"),
     ("created_time", "录入时间"),
+    ("payment_request_id", "收款申请"),
 ]
 
 

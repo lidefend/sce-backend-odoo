@@ -7,10 +7,12 @@ while preserving the locked workbench-plus-ten-center center skeleton.
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +22,10 @@ CENTER_PATH = ROOT / "config/product_primary_center_baseline_v1.json"
 JSON_OUTPUT = ROOT / "config/product_scenario_organization_v1.json"
 MARKDOWN_OUTPUT = ROOT / "docs/product/product_scenario_organization_v1.md"
 SURFACE_OUTPUT = MODULE / "data/scenario_product_surface.json"
+SEED_OUTPUT = MODULE / "data/product_scenario_seed.xml"
+SEED_EXEMPTIONS = "initialize_navigation_entry_exemptions"
+SEED_IMPORT = "import_scenario_product_surface"
+SEED_VALIDATE = "validate_handling_admission"
 DIRECT_PLATFORM_PAGES = (
     ("smart_construction_core.menu_sc_workspace_home", "workbench_direct"),
     ("smart_construction_core.menu_sc_my_work", "workbench_direct"),
@@ -2276,6 +2282,80 @@ def render_markdown(payload):
     return "\n".join(lines)
 
 
+def installation_seed_values(root):
+    """Locate the actual Odoo loader arguments in installation order."""
+    containers = {"odoo", "data", "openerp"}
+    required = (SEED_EXEMPTIONS, SEED_IMPORT, SEED_VALIDATE)
+
+    def calls(container, noupdate=False):
+        value = container.get("noupdate", "").strip().lower()
+        if value:
+            noupdate = value not in {"0", "false", "off"}
+        for node in container:
+            if node.tag in containers:
+                yield from calls(node, noupdate)
+            elif (
+                node.tag == "function"
+                and node.get("model") == "sc.product.scenario"
+                and node.get("name") in required
+            ):
+                if noupdate:
+                    raise ValueError(f"installation seed call skipped on upgrade: {node.get('name')}")
+                yield node
+
+    if root.tag not in containers:
+        raise ValueError("invalid installation seed root")
+    functions = list(calls(root))
+    names = [node.get("name") for node in functions]
+    if names != list(required):
+        raise ValueError("installation seed calls must be unique and ordered")
+    slots = {}
+    for name in (SEED_EXEMPTIONS, SEED_IMPORT):
+        function = functions[names.index(name)]
+        if len(function) != 1 or function[0].tag != "value" or set(function[0].attrib) != {"eval"}:
+            raise ValueError(f"installation seed requires one literal argument: {name}")
+        slots[name] = function[0]
+    return slots
+
+
+def validate_seed_manifest():
+    manifest = ast.literal_eval((MODULE / "__manifest__.py").read_text(encoding="utf-8"))
+    registrations = [
+        section
+        for section in ("data", "demo", "init_xml", "update_xml", "demo_xml")
+        for filename in manifest.get(section, ())
+        if (MODULE / filename).resolve() == SEED_OUTPUT.resolve()
+    ]
+    if registrations != ["data"]:
+        raise ValueError("installation seed must be registered exactly once in manifest data")
+
+
+def verify_installation_seed(seed, surface):
+    validate_seed_manifest()
+    slots = installation_seed_values(ElementTree.fromstring(seed))
+    if ast.literal_eval(slots[SEED_IMPORT].get("eval")) != surface:
+        raise ValueError("installation scenario surface differs from generated surface")
+    if ast.literal_eval(slots[SEED_EXEMPTIONS].get("eval")) != surface["direct_platform_pages"]:
+        raise ValueError("installation direct entries differ from generated surface")
+
+
+def render_installation_seed(seed, surface):
+    validate_seed_manifest()
+    root = ElementTree.fromstring(seed)
+    slots = installation_seed_values(root)
+    expected = {SEED_EXEMPTIONS: surface["direct_platform_pages"], SEED_IMPORT: surface}
+    changes = {
+        name: payload for name, payload in expected.items()
+        if ast.literal_eval(slots[name].get("eval")) != payload
+    }
+    if not changes:
+        return seed
+    for name, payload in changes.items():
+        slots[name].set("eval", repr(payload))
+    # Preserve the unrelated external-navigation initializer and validator.
+    return ElementTree.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
+
+
 def main():
     product_pages = flatten_product_pages()
     payload = build_payload(product_pages)
@@ -2295,6 +2375,8 @@ def main():
         json.dumps(runtime_surface, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    seed = render_installation_seed(SEED_OUTPUT.read_text(encoding="utf-8"), runtime_surface)
+    SEED_OUTPUT.write_text(seed, encoding="utf-8")
     print(json.dumps({
         **payload["validation"],
         "runtime_surface": runtime_surface["validation"],

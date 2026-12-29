@@ -50,18 +50,28 @@
                 <ScButton type="button" variant="ghost" size="small" aria-label="关闭列设置" @click="closeColumnPanel">关闭</ScButton>
               </div>
               <p v-if="columnSettingsMessage" class="list-surface-column-summary" role="note">{{ columnSettingsMessage }}</p>
-              <ScCheckbox
-                v-for="column in columns"
-                :key="column.name"
-                class="list-surface-column-choice"
-                appearance="menu-choice"
-                size="small"
-                :checked="visibleColumns.includes(column.name)"
-                :disabled="loading || Boolean(columnDisabledReasons?.[column.name]) || lastVisibleColumn === column.name"
-                :label="column.label"
-                :title="columnDisabledReasons?.[column.name] || (lastVisibleColumn === column.name ? '至少保留一列' : undefined)"
-                @change="(checked) => emitVisibility(column.name, checked)"
-              />
+              <p
+                v-if="displayedColumns && visibleColumns.some(name => !displayedColumns?.includes(name))"
+                class="list-surface-column-summary list-surface-collapse-note"
+              >部分已启用列因宽度收起，可选择「显示此列」保留。</p>
+              <div v-for="column in columns" :key="column.name" class="list-surface-column-row">
+                <ScCheckbox
+                  class="list-surface-column-choice"
+                  appearance="menu-choice"
+                  size="small"
+                  :checked="visibleColumns.includes(column.name)"
+                  :disabled="loading || Boolean(columnDisabledReasons?.[column.name]) || lastVisibleColumn === column.name"
+                  :label="column.label"
+                  :title="columnDisabledReasons?.[column.name] || (lastVisibleColumn === column.name ? '至少保留一列' : undefined)"
+                  @change="(checked) => emitVisibility(column.name, checked)"
+                />
+                <ScButton
+                  v-if="displayedColumns && visibleColumns.includes(column.name) && !displayedColumns.includes(column.name)"
+                  class="list-surface-show-column" type="button" size="small" variant="ghost"
+                  :aria-label="'显示已收起的' + column.label" :disabled="loading || Boolean(columnDisabledReasons?.[column.name])"
+                  @click="emitVisibility(column.name, true)"
+                >显示此列</ScButton>
+              </div>
               <ScButton type="button" class="list-surface-column-reset" appearance="outline-action" variant="secondary" size="small" :disabled="loading" @click="$emit('column-reset')">恢复默认</ScButton>
               <p v-if="saveStatusText" class="list-surface-save-message" :class="`is-${saveStatus}`">{{ saveStatusText }}</p>
             </div>
@@ -91,6 +101,7 @@ const props = defineProps<{
   searchPlaceholder: string;
   columns: ColumnChoice[];
   visibleColumns: string[];
+  displayedColumns?: string[];
   lastVisibleColumn?: string;
   columnDisabledReasons?: Record<string, string>;
   columnSettingsMessage?: string;
@@ -146,6 +157,8 @@ function emitVisibility(name: string, checked: boolean) {
 .list-surface-save-badge.is-saving, .list-surface-save-message.is-saving { border-color: var(--sc-app-info-border); background: var(--sc-app-info-bg); color: var(--sc-app-info-text); }
 .list-surface-save-badge.is-error, .list-surface-save-message.is-error { border-color: var(--sc-app-danger-border); background: var(--sc-app-danger-bg); color: var(--sc-app-danger-text); }
 .list-surface-column-panel { display: grid; gap: var(--sc-space-2xs); min-width: 210px; max-height: min(320px, 70vh); overflow: auto; }
+.list-surface-collapse-note { max-width: 18em; white-space: normal; }
+.list-surface-column-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .list-surface-column-choice { display: flex; align-items: center; gap: var(--sc-space-xs); min-height: 44px; font-size: 13px; white-space: nowrap; }
 .list-surface-column-reset { min-height: 40px; margin-top: var(--sc-space-2xs); }
 .list-surface-save-message { margin: 2px 0 0; padding: var(--sc-space-2xs) var(--sc-space-xs); }
@@ -157,6 +170,7 @@ function emitVisibility(name: string, checked: boolean) {
    onto its own row and loses its declared same-row relationship with the query
    track. */
 @media (max-width: 760px) {
+  .list-surface-show-column, .list-surface-collapse-note { display: none; }
   .list-surface-column-label { display: none; }
 }
 </style>

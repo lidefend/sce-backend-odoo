@@ -1,4 +1,4 @@
-import { downloadFile } from '../api/files';
+import { downloadContractReport, downloadFile } from '../api/files';
 import type { FileDownloadRequest, FileDownloadResponse } from '@sc/schema';
 
 const INLINE_MIMETYPE_PREFIXES = ['image/', 'text/'];
@@ -64,6 +64,11 @@ function downloadBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(objectUrl);
 }
 
+export function downloadLayoutSample(data: string) {
+  if (!data.startsWith('JVBERi0')) throw new Error('无效的 PDF 样张。');
+  downloadBlob(base64ToBlob(data, 'application/pdf'), '打印样式样张.pdf');
+}
+
 function previewBlob(objectUrl: string, name: string, previewWindow?: Window | null) {
   if (!previewWindow) {
     window.open(objectUrl, '_blank', 'noopener');
@@ -110,14 +115,36 @@ export function openDownloadedFile(payload: FileDownloadResponse, fallbackName?:
   downloadBlob(blob, name);
 }
 
-export async function previewOrDownloadFile(params: FileDownloadRequest, fallbackName?: string) {
+function openPreviewWindow(message: string) {
   const previewWindow = window.open('', '_blank');
+  if (previewWindow) {
+    previewWindow.opener = null;
+    previewWindow.document.documentElement.lang = document.documentElement.lang;
+    previewWindow.document.body.textContent = message;
+  }
+  return previewWindow;
+}
+
+export async function previewContractReport(...args: Parameters<typeof downloadContractReport>) {
+  const preview = openPreviewWindow('正在生成单据…');
   try {
-    if (previewWindow) {
-      previewWindow.opener = null;
-      previewWindow.document.title = fallbackName || '附件预览';
-      previewWindow.document.body.textContent = '附件加载中...';
+    const file = await downloadContractReport(...args);
+    if (file?.mimetype === 'application/pdf' && preview && !preview.closed) {
+      openDownloadedFile(file, file.name, preview);
+      return;
     }
+    preview?.close();
+    // Never run returned HTML in a same-origin preview.
+    if (file) downloadBlob(base64ToBlob(file.datas, file.mimetype), file.name);
+  } catch (error) {
+    preview?.close();
+    throw error;
+  }
+}
+
+export async function previewOrDownloadFile(params: FileDownloadRequest, fallbackName?: string) {
+  const previewWindow = openPreviewWindow('附件加载中...');
+  try {
     const payload = await downloadFile(params);
     openDownloadedFile(payload, fallbackName, previewWindow);
   } catch (err) {

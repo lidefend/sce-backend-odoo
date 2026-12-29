@@ -1,10 +1,13 @@
 from pathlib import Path
+import ast
 import json
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
 
 try:
@@ -12,9 +15,259 @@ try:
 except ImportError:
     import contract_mechanism_impact as impact
     import ci_risk_classifier as risk
+from scripts.test.product_fact_scope_transport import decode_scope
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_withdrawn_action_group_overlay_and_retired_acl_have_distinct_obligations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = Path("addons/smart_construction_core")
+            owner = module / "views/actions.xml"
+            overlay = module / "security/action_groups_patch.xml"
+            acl = module / "security/ir.model.access.csv"
+            for path in (owner, overlay, acl):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / module / "__manifest__.py").write_text(
+                repr({"data": [str(path.relative_to(module)) for path in (owner, acl, overlay)]})
+            )
+            owning_source = (
+                '<odoo><record id="window" model="ir.actions.act_window">'
+                '<field name="res_model">sc.fixture</field>'
+                '<field name="groups_id" eval="[(6, 0, [ref(\'group_current\')])]"/>'
+                '</record></odoo>'
+            )
+            (root / owner).write_text(owning_source)
+            callback = '<record id="callback" model="ir.actions.server"><field name="groups_id" eval="[]"/></record>'
+            sync = '<function model="sc.approval.policy" name="sync_all_tier_definitions"/>'
+            (root / overlay).write_text(
+                '<odoo><data><record id="window" model="ir.actions.act_window">'
+                '<field name="groups_id" eval="[(4, ref(\'group_old\'))]"/>'
+                f'</record>{callback}{sync}</data></odoo>'
+            )
+            header = "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n"
+            current = "current,Current,model_fixture,group_current,1,0,0,0\n"
+            old = "retired,Retired,model_fixture,group_old,1,1,1,1\n"
+            (root / acl).write_text(header + current + old)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+            (root / overlay).write_text(f"<odoo><data>{callback}{sync}</data></odoo>")
+            (root / acl).write_text(header + current)
+            paths = [str(overlay), str(acl)]
+            scope = impact.native_configuration_scope(paths, root=root, base=base)
+            self.assertNotIn("unresolved_fact_scope", scope)
+            self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+            self.assertEqual(scope["record_identities"][str(overlay)], [["callback", "ir.actions.server"]])
+            self.assertEqual(scope["initialization_functions"][str(overlay)][0]["name"], "sync_all_tier_definitions")
+            restored, = scope["restored_action_groups"][str(overlay)]
+            self.assertEqual((restored["identity"], restored["owner_path"]), ("window", str(owner)))
+            self.assertEqual(scope["retired_acls"][str(acl)], [{
+                "identity": "retired", "model_ref": "model_fixture", "group_ref": "group_old",
+            }])
+            for broken_owner in ("<odoo/>", owning_source.replace("(6, 0, [ref('group_current')])", "(4, ref('group_current'))")):
+                (root / owner).write_text(broken_owner)
+                negative = impact.native_configuration_scope(paths, root=root, base=base)
+                self.assertIn("record lifecycle requires explicit presence/absence mapping", negative["unresolved_fact_scope"])
+
+    def test_large_configuration_scope_survives_real_child_process(self):
+        from scripts.test.product_fact_scope_transport import encode_scope
+        root = Path(__file__).resolve().parents[2]
+        source = root / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+        reader = next(node for node in ast.parse(source.read_text()).body
+                      if isinstance(node, ast.FunctionDef) and node.name == "configuration_fact_scope")
+        raw = json.dumps({"paths": ["配置审批"] * 20000}, ensure_ascii=False)
+        wire = encode_scope(raw)
+        self.assertGreater(len(raw.encode()), 131072)
+        self.assertLess(len(wire.encode()), 65536)
+        driver = root / "scripts/test/odoo_ordered_tests.py"
+        # Execute the actual driver with a stub CLI. Process creation would
+        # raise E2BIG if the driver re-exported the uncompressed value.
+        code = """
+import json, os, runpy, subprocess, sys, types
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+def main():
+    assert configuration_fact_scope() == {"paths": ["配置审批"] * 20000}
+    subprocess.run([sys.executable, "-c", "pass"], check=True)
+odoo = types.ModuleType("odoo")
+odoo.cli = types.ModuleType("odoo.cli")
+odoo.cli.main = main
+sys.modules.update({"odoo": odoo, "odoo.cli": odoo.cli})
+runpy.run_path(sys.argv[1], run_name="__main__")
+"""
+        subprocess.run([sys.executable, "-c", ast.unparse(reader) + "\n" + code, str(driver)],
+                       env={"SC_CONFIGURATION_FACT_SCOPE": wire, "SC_TEST_ORDER": "forward",
+                            "SC_TEST_ORDER_SEED": "1"}, check=True)
+
+    def test_native_widget_scope_follows_installed_record_types_and_manifest(self):
+        self.assertIsNone(impact.product_fact_closure_scope(["docs/product/notes.md"]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = "addons/smart_construction_core"
+            manifest = root / module / "__manifest__.py"
+            files = {
+                "views/purchase.xml": ("fixture_purchase", "ir.actions.act_window", "purchase.order"),
+                "wizard/organization.xml": ("fixture_org_wizard", "ir.ui.view", "sc.organization.template.wizard"),
+                "wizard/rfq.xml": ("fixture_rfq_wizard", "ir.ui.view", "material.plan.to.rfq.wizard"),
+                "wizard/rfq_action.xml": ("fixture_rfq_action", "ir.actions.act_window", "material.plan.to.rfq.wizard"),
+                "native/inherited.xml": ("fixture_inherited", "ir.ui.view", "purchase.order"),
+            }
+            def write_manifest(names):
+                manifest.write_text(repr({"data": names}))
+
+            def write_xml(relative, label):
+                identity, model, value = files[relative]
+                path = root / module / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    f'<odoo><record id="{identity}" model="{model}">'
+                    f'<field name="name">{label}</field><field name="model">{value}</field>'
+                    '</record></odoo>'
+                )
+
+            first = list(files)[:-1]
+            for path in files:
+                write_xml(path, "before")
+            write_manifest(first)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+
+            for changed, manifest_data, expected, expanded in (
+                ([first[0]], first, {"fixture_purchase"}, False),
+                ([first[1]], first, {"fixture_org_wizard"}, False),
+                (first[:2], first, {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([first[2]], first, {"fixture_rfq_wizard"}, False),
+                ([first[3]], first, {"fixture_rfq_action"}, False),
+                ([first[0], first[2]], first, {"fixture_purchase", "fixture_rfq_wizard"}, False),
+                ([], list(files), {"fixture_inherited"}, False),
+                ([], [first[1], first[0], *first[2:]], {"fixture_purchase", "fixture_org_wizard"}, False),
+                ([], [first[0], *first[2:]], {"fixture_org_wizard"}, True),
+            ):
+                with self.subTest(changed=changed, manifest_data=manifest_data):
+                    for path in files:
+                        write_xml(path, "after" if path in changed else "before")
+                    write_manifest(manifest_data)
+                    paths = [f"{module}/{path}" for path in changed]
+                    if manifest_data != first:
+                        paths.append(f"{module}/__manifest__.py")
+                    scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+                    self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                    configuration = scope["configuration_fact_scope"]
+                    self.assertEqual(configuration["target"], impact.CONFIG_TARGET)
+                    widget = configuration["native_widget_impact"]
+                    self.assertEqual({row[0].split(".")[-1] for row in widget["records"]}, expected)
+                    self.assertEqual(bool(widget.get("expand")), expanded)
+
+            (root / module / first[1]).write_text("<invalid")
+            paths = [f"{module}/{first[0]}", f"{module}/{first[1]}"]
+            write_manifest(first)
+            scope = impact.product_fact_closure_scope(paths, root=root, base=base)
+            self.assertEqual(scope["configuration_fact_scope"]["native_widget_impact"]["expand"],
+                             "unmapped_native_configuration")
+
+    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+        # Run the installed selector with an in-memory recordset boundary; no new
+        # ORM selector is needed to exercise the scope decision.
+        path = impact.ROOT / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        mixin = next(node for node in tree.body if isinstance(node, ast.ClassDef)
+                     and node.name == "ConfigurationFactReconciliationMixin")
+        entry = next(node for node in mixin.body if isinstance(node, ast.FunctionDef)
+                     and node.name == "assert_incremental_native_widget_support")
+        scope = {"perf_counter": lambda: 0, "json": json, "CONFIGURATION_MODULE": impact.CONFIG_MODULE,
+                 "CONFIGURATION_AUXILIARY_CONSUMERS": {},
+                 "print": Mock()}
+        exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
+        purchase = "fixture.purchase"
+        home = "fixture.home"
+        unknown = "fixture.missing"
+        action = SimpleNamespace(_name="ir.actions.act_window", res_model="purchase.order")
+        menus = {
+            purchase: SimpleNamespace(_name="ir.ui.menu", action=action, exists=lambda: True),
+            home: SimpleNamespace(_name="ir.ui.menu", action=False, exists=lambda: True),
+        }
+        env = MagicMock()
+        env.ref.side_effect = lambda xmlid, **kwargs: menus.get(xmlid, False)
+        policy = MagicMock()
+        policy.__len__.return_value = 1
+        policy.to_runtime_dict.return_value = {}
+        env.__getitem__.return_value.search.return_value = policy
+        wizard_model = "material.plan.to.rfq.wizard"
+        wizard_view = "smart_construction_core.view_material_plan_to_rfq_wizard"
+        wizard_action = "smart_construction_core.action_material_plan_to_rfq_wizard"
+        rfq = SimpleNamespace(_name="ir.actions.act_window", id=98, res_model=wizard_model,
+                              exists=lambda: True, get_external_id=lambda: {98: wizard_action})
+        menus[wizard_action] = rfq
+        menus[wizard_view] = SimpleNamespace(_name="ir.ui.view", model=wizard_model, exists=lambda: True)
+        env.registry.models = {}
+        env.__contains__.side_effect = lambda model: model == wizard_model
+        env[wizard_model]._transient = True
+        action_model = Mock()
+        action_model.search.return_value = [rfq]
+        env.__getitem__.side_effect = lambda model: (
+            action_model if model == "ir.actions.act_window" else env.__getitem__.return_value
+        )
+        service = Mock()
+        service._widget_release_targets.return_value = [{"menu_xmlid": purchase}, {"menu_xmlid": home}]
+        service._source_target_issues.return_value = []
+        renderer = "odoo.addons.smart_core.delivery.edition_release_snapshot_service"
+        with patch.dict(sys.modules, {renderer: SimpleNamespace(EditionReleaseSnapshotService=lambda env: service)}):
+            for inputs, records, expected, standalone in (
+                ([purchase], [], ("incremental", 1), []),
+                ([unknown], [], ("expanded", 2), []),
+                ([purchase, unknown], [], ("expanded", 2), []),
+                ([purchase, home], [], ("incremental", 1), []),
+                ([home], [], ("no_formal_consumer", 0), []),
+                ([], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+                ([], [[wizard_action, "ir.actions.act_window"]], ("expanded", 3), [wizard_action]),
+                ([purchase], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+            ):
+                with self.subTest(inputs=inputs, records=records):
+                    probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
+                                            assertTrue=self.assertTrue, assertFalse=self.assertFalse)
+                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs, "records": records}})
+                    self.assertEqual((result["mode"], result["entries"]), expected)
+                    self.assertEqual(result["standalone_actions"], standalone)
+            action_model.search.return_value = []
+            with self.assertRaisesRegex(AssertionError, "unresolved_wizard_action"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_view, "ir.ui.view"]],
+                }})
+            menus.pop(wizard_action)
+            with self.assertRaisesRegex(AssertionError, f"{wizard_action}.*unresolved_installed_record"):
+                scope[entry.name](probe, {"native_widget_impact": {
+                    "menus": [purchase], "records": [[wizard_action, "ir.actions.act_window"]],
+                }})
+
+    def test_new_or_changed_formal_entry_selects_its_menu_identity(self):
+        from xml.sax.saxutils import quoteattr
+
+        def declaration(rows):
+            return ("<odoo><data><function name='sync_construction_menu_product_policies'>"
+                    f"<value eval={quoteattr(repr({'entries': rows}))}/></function></data></odoo>")
+
+        one = {"menu_xmlid": "fixture.first", "release_state": "preview"}
+        same = {"menu_xmlid": "fixture.unchanged", "release_state": "released"}
+        new = {"menu_xmlid": "fixture.new", "release_state": "released"}
+        before = declaration([one, same])
+        after = declaration([same, {**one, "release_state": "released"}, new])
+        self.assertEqual(impact._widget_entry_changes(before, after), ["fixture.first", "fixture.new"])
+
     def test_product_fact_closure_is_the_sole_product_iteration_proof(self):
         paths = [
             'addons/smart_construction_core/models/support/business_role.py',
@@ -66,6 +319,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 f'*/{impact.CONFIG_MODULE}:{impact.CONFIG_TEST_CLASS}.test_installed_native_configuration_facts'
             ],
             'paths': ['addons/smart_construction_core/data/example.xml'],
+            'padding': 'scope-' * 22000,
             'base': 'a' * 40,
             'head': 'b' * 40,
             'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
@@ -92,7 +346,13 @@ class ContractMechanismImpactTests(unittest.TestCase):
             ['make', '--no-print-directory', 'verify.product.fact_closure.orm'],
         )
         env = run.call_args.args[1]
-        self.assertEqual(json.loads(env['SC_CONFIGURATION_FACT_SCOPE']), scope)
+        self.assertTrue(
+            env['SC_CONFIGURATION_FACT_SCOPE'].startswith('zlib-base64:')
+        )
+        self.assertEqual(
+            json.loads(decode_scope(env['SC_CONFIGURATION_FACT_SCOPE'])),
+            scope,
+        )
         self.assertEqual(
             run.call_args.kwargs['expected_selectors'],
             [impact.product_fact_closure_policy()['selector']],
@@ -141,7 +401,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
             ['make', '--no-print-directory', 'verify.product.fact_closure.orm'],
         )
         self.assertEqual(
-            json.loads(env['SC_NATIVE_FIELD_SCOPE']),
+            json.loads(decode_scope(env['SC_NATIVE_FIELD_SCOPE'])),
             scope,
         )
         self.assertEqual(
@@ -802,6 +1062,10 @@ class ContractMechanismImpactTests(unittest.TestCase):
             }
             for result, expected in (
                 ({"replacement": None}, "ready"),
+                ({"replacement": "amount", "replacement_type": "monetary"}, "ready"),
+                ({"replacement": "amount", "replacement_type": "float"}, "blocked"),
+                ({"replacement": None, "replacement_type": "monetary"}, "blocked"),
+                ({"replacement": field["field"], "replacement_type": "monetary"}, "blocked"),
                 (fallback, "ready"),
                 ({"replacement": field["field"]}, "blocked"),
                 ({**fallback, "replacement": None}, "blocked"),
@@ -1078,6 +1342,12 @@ class ContractMechanismImpactTests(unittest.TestCase):
     def test_initialization_function_files_have_scoped_obligations(self):
         for path, expected_names in (
             (
+                'addons/smart_construction_core/data/menu_config_runtime_params.xml',
+                {
+                    'set_param',
+                },
+            ),
+            (
                 'addons/smart_construction_core/data/product_scenario_seed.xml',
                 {
                     'initialize_navigation_entry_exemptions',
@@ -1174,6 +1444,310 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     removed['unresolved_fact_scope'],
                 )
 
+    def test_initialization_function_parameter_change_keeps_identity(self):
+        path = (
+            'addons/smart_construction_core/data/'
+            'product_policy_menu_sync.xml'
+        )
+        candidate = (impact.ROOT / path).read_text(encoding='utf-8')
+        self.assertEqual(candidate.count('维护成本科目。'), 1)
+        baseline = candidate.replace(
+            '维护成本科目。',
+            '维护预算类型。',
+            1,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            target = root / path
+            target.parent.mkdir(parents=True)
+            target.write_text(baseline, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({
+                    'data': ['data/product_policy_menu_sync.xml'],
+                }),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            target.write_text(candidate, encoding='utf-8')
+
+            scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn('unresolved_fact_scope', scope)
+            functions = scope['initialization_functions'][path]
+            self.assertEqual(
+                [
+                    ['sc.product.policy', 'sync_construction_menu_product_policies'],
+                    ['sc.product.policy', 'protect_product_menu_records'],
+                ],
+                [row['identity'] for row in functions],
+            )
+            self.assertTrue(
+                any(
+                    '维护成本科目。' in argument
+                    for argument in functions[0]['arguments']
+                )
+            )
+
+    def test_initialization_function_identity_preserves_key_and_count(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            def scope_for(path, baseline, candidate):
+                target = root / path
+                target.parent.mkdir(parents=True)
+                target.write_text(baseline, encoding='utf-8')
+                manifest = (
+                    root
+                    / 'addons/smart_construction_core/__manifest__.py'
+                )
+                manifest.write_text(
+                    repr({'data': [path.split('/', 2)[2]]}),
+                    encoding='utf-8',
+                )
+                git('add', '.')
+                git('commit', '-qm', 'base')
+                base = git('rev-parse', 'HEAD')
+                target.write_text(candidate, encoding='utf-8')
+                return impact.native_configuration_scope(
+                    [path],
+                    root=root,
+                    base=base,
+                )
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+
+            menu_path = (
+                'addons/smart_construction_core/data/'
+                'menu_config_runtime_params.xml'
+            )
+            menu_baseline = (
+                impact.ROOT / menu_path
+            ).read_text(encoding='utf-8')
+            renamed_key = menu_baseline.replace(
+                'smart_core.nav.user_menu_config.enabled',
+                'smart_core.nav.user_menu_config.renamed',
+                1,
+            )
+            key_scope = scope_for(
+                menu_path,
+                menu_baseline,
+                renamed_key,
+            )
+            self.assertIn(
+                'removed initialization fact function',
+                key_scope['unresolved_fact_scope'],
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            path = (
+                'addons/smart_construction_core/data/'
+                'product_policy_menu_sync.xml'
+            )
+            function = (
+                '<function model="sc.product.policy" '
+                'name="protect_product_menu_records"/>'
+            )
+            baseline = f'<odoo><data>{function}{function}</data></odoo>'
+            candidate = f'<odoo><data>{function}</data></odoo>'
+            target = root / path
+            target.parent.mkdir(parents=True)
+            target.write_text(baseline, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({'data': ['data/product_policy_menu_sync.xml']}),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            target.write_text(candidate, encoding='utf-8')
+            count_scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertIn(
+                'removed initialization fact function',
+                count_scope['unresolved_fact_scope'],
+            )
+
+    def test_menu_taxonomy_deletes_are_explicit_and_fact_scoped(self):
+        path = 'addons/smart_construction_core/views/menu_business_taxonomy.xml'
+        tree = ElementTree.parse(impact.ROOT / path)
+        deletions = tree.findall('.//delete')
+        self.assertEqual(len(deletions), 6)
+        for node in deletions:
+            self.assertEqual(set(node.attrib), {'model', 'search'})
+            self.assertEqual(node.get('model'), 'ir.ui.menu')
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            target = root / path
+            target.parent.mkdir(parents=True)
+            original = (impact.ROOT / path).read_text(encoding='utf-8')
+            target.write_text(original, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({'data': ['views/menu_business_taxonomy.xml']}),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            target.write_text(original + '\n', encoding='utf-8')
+            scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(6, len(scope['deletions'][path]))
+            self.assertEqual(
+                ['write'],
+                [
+                    row['name']
+                    for row in scope['initialization_functions'][path]
+                ],
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            target = root / path
+            target.parent.mkdir(parents=True)
+            original = (
+                '<odoo><data><menuitem id="current" name="当前菜单" '
+                'parent="parent" action="action"/></data></odoo>'
+            )
+            target.write_text(original, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({'data': ['views/menu_business_taxonomy.xml']}),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            search = (
+                "[('name', 'in', ['旧菜单']), "
+                "('id', 'not in', [ref('smart_construction_core.current')])]"
+            )
+            target.write_text(
+                original.replace(
+                    '</data>',
+                    f'<delete model="ir.ui.menu" search="{search}"/></data>',
+                ),
+                encoding='utf-8',
+            )
+            scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(
+                [{'model': 'ir.ui.menu', 'search': search}],
+                scope['deletions'][path],
+            )
+            self.assertNotIn(
+                path,
+                scope.get('initialization_functions', {}),
+            )
+
+            invalid = {
+                'unsupported-model': (
+                    '<delete model="res.partner" '
+                    'search="[(\'name\', \'=\', \'旧值\')]"/>'
+                ),
+                'extra-attribute': (
+                    '<delete model="ir.ui.menu" '
+                    'search="[(\'name\', \'=\', \'旧值\')]" '
+                    'method="unlink"/>'
+                ),
+                'dynamic-search': (
+                    '<delete model="ir.ui.menu" '
+                    'search="__import__(\'os\').system(\'true\')"/>'
+                ),
+            }
+            for label, directive in invalid.items():
+                with self.subTest(label=label):
+                    target.write_text(
+                        original.replace('</data>', directive + '</data>'),
+                        encoding='utf-8',
+                    )
+                    failed = impact.native_configuration_scope(
+                        [path],
+                        root=root,
+                        base=base,
+                    )
+                    self.assertIn('unresolved_fact_scope', failed)
+
     def test_initialization_function_parser_rejects_bypasses(self):
         valid = (
             '<odoo><data>'
@@ -1186,6 +1760,11 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 'model': 'sc.product.policy',
                 'name': 'protect_product_menu_records',
                 'argument_count': 0,
+                'arguments': [],
+                'identity': [
+                    'sc.product.policy',
+                    'protect_product_menu_records',
+                ],
             }],
             impact.initialization_function_declarations(
                 'data/example.xml',
@@ -1193,35 +1772,68 @@ class ContractMechanismImpactTests(unittest.TestCase):
             ),
         )
         invalid = {
-            'extra-block': '<odoo><data>...</data><data/></odoo>',
+            'extra-block': (
+                '<odoo><data>...</data><data/></odoo>',
+                None,
+            ),
             'record': (
                 '<odoo><data><record id="x" '
-                'model="ir.ui.menu"/></data></odoo>'
+                'model="ir.ui.menu"/></data></odoo>',
+                None,
             ),
             'unknown-function': (
                 '<odoo><data><function model="sc.product.policy" '
-                'name="unknown"/></data></odoo>'
+                'name="unknown"/></data></odoo>',
+                None,
             ),
             'wrong-arguments': (
                 '<odoo><data><function model="sc.product.policy" '
                 'name="protect_product_menu_records">'
-                '<value eval="1"/></function></data></odoo>'
+                '<value eval="1"/></function></data></odoo>',
+                None,
             ),
             'non-literal': (
                 '<odoo><data><function model="sc.product.policy" '
                 'name="sync_construction_menu_product_policies">'
-                '<value eval="unsafe()"/></function></data></odoo>'
+                '<value eval="unsafe()"/></function></data></odoo>',
+                None,
+            ),
+            'nested-wrong-model': (
+                '<odoo><data><function model="ir.ui.menu" name="write" '
+                'context="{\'lang\': \'en_US\'}">'
+                '<function model="ir.model.data" name="search">'
+                '<value eval="[]"/></function>'
+                '<value eval="{\'name\': \'成本科目\'}"/>'
+                '</function></data></odoo>',
+                'same-model search argument',
+            ),
+            'nested-dynamic-search': (
+                '<odoo><data><function model="ir.ui.menu" name="write" '
+                'context="{\'lang\': \'en_US\'}">'
+                '<function model="ir.ui.menu" name="search">'
+                '<value eval="unsafe()"/></function>'
+                '<value eval="{\'name\': \'成本科目\'}"/>'
+                '</function></data></odoo>',
+                'native reference call requires one XML-ID string',
+            ),
+            'config-param-dynamic': (
+                '<odoo><data><function model="ir.config_parameter" '
+                'name="set_param"><value>key</value>'
+                '<value eval="unsafe()"/></function></data></odoo>',
+                None,
             ),
         }
-        for label, text in invalid.items():
+        for label, (text, reason) in invalid.items():
             with self.subTest(label=label):
                 with self.assertRaises(
                     (ValueError, SyntaxError)
-                ):
+                ) as raised:
                     impact.initialization_function_declarations(
                         'data/example.xml',
                         text,
                     )
+                if reason is not None:
+                    self.assertRegex(str(raised.exception), reason)
 
     def test_mixed_config_field_and_auxiliary_changes_keep_both_scopes(self):
         with tempfile.TemporaryDirectory() as directory:

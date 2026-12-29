@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import readiness_blocker, raise_guard
 from odoo.exceptions import AccessError, UserError
 from odoo.tools.float_utils import float_compare
@@ -12,7 +13,7 @@ _INVOICE_STATE_TOKEN = object()
 class ScInvoiceRegistration(models.Model):
     _name = "sc.invoice.registration"
     _description = "发票登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "invoice_date desc, id desc"
     submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
     review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
@@ -131,13 +132,13 @@ class ScInvoiceRegistration(models.Model):
     expected_receipt_date = fields.Date(string="预计回款日期", index=True)
     applicant_name = fields.Char(string="申请人", index=True)
     invoice_count = fields.Integer(string="开票张数", default=0)
-    contract_amount = fields.Monetary(string="合同额", currency_field="currency_id")
-    amount_no_tax = fields.Monetary(string="不含税金额", currency_field="currency_id")
-    tax_amount = fields.Monetary(string="税额", currency_field="currency_id")
-    amount_total = fields.Monetary(string="价税合计", currency_field="currency_id")
-    actual_invoice_amount = fields.Monetary(string="实开总金额", currency_field="currency_id")
-    surcharge_amount = fields.Monetary(string="附加税", currency_field="currency_id")
-    related_receipt_amount = fields.Monetary(string="关联回款金额", currency_field="currency_id")
+    contract_amount = fields.Monetary(string="合同额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    amount_no_tax = fields.Monetary(string="不含税金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    tax_amount = fields.Monetary(string="税额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    amount_total = fields.Monetary(string="价税合计", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    actual_invoice_amount = fields.Monetary(string="实开总金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    surcharge_amount = fields.Monetary(string="附加税", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    related_receipt_amount = fields.Monetary(string="关联回款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -501,6 +502,7 @@ class ScInvoiceRegistration(models.Model):
     def _history_surface_allowed_write_fields(self):
         return set()
 
+    @check_role_scope_after_write("project_id")
     def write(self, vals):
         authoritative = self.env.context.get("sc_invoice_state_token") is _INVOICE_STATE_TOKEN
         if not authoritative and {"state", "source_origin", "red_flush_adjustment_id", "red_flush_origin_source_model", "red_flush_origin_source_record_id", "red_flush_origin_invoice_no"}.intersection(vals):

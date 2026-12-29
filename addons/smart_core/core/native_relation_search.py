@@ -14,7 +14,7 @@ from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from .native_action_search_view import native_search_items
 from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
-    SCOPE_KEYS, record_context, resolve_candidate_domain,
+    SCOPE_KEYS, candidate_dependency_status, record_context, resolve_candidate_domain, resolve_candidate_query,
 )
 from .native_search_periods import (
     NATIVE_SEARCH_PERIODS, native_default_periods, native_period_domain, valid_search_periods,
@@ -239,7 +239,14 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
             raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
             candidate_parent, target = _effective_candidate_target(contract, parent, model, raw_context)
             if not candidate_parent:
-                resolve_candidate_domain(candidate_parent, source["field"], (node.get("attributes") or {}).get("domain"))
+                status, _binding = candidate_dependency_status(
+                    candidate_parent, 0, source["field"], raw_context,
+                    (node.get("attributes") or {}).get("domain"),
+                )
+                if status == "requires_saved_parent":
+                    raise NativeRelationDraftContextRequired("missing parent draft field values")
+                if status == "unresolved":
+                    raise NativeRelationContextError("relation draft inputs are unavailable")
             search_view = _target_search_view(target, entry)
             key = (model, search_view, json.dumps(dict(target.env.context), default=str, sort_keys=True))
             if key not in compiled:
@@ -443,8 +450,13 @@ def prepare_relation_search(handler, model, search, params, context):
         raise RelationSearchError("RELATION_SEARCH_GROUP_UNAVAILABLE")
     if any(key not in facets or not facets[key]["available"] for key in facet_ids):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
-    domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node.get("domain")),
-                  entry.get("domain") or [], _select_filters(target, filters, definitions),
+    from .project_context import record_in_business_scope
+
+    parent_domain = resolve_candidate_query(
+        parent, node, search["source"]["field"], params, record_in_business_scope,
+        handler._dig(params, "domain", []),
+    )
+    domain = AND([parent_domain, entry.get("domain") or [], _select_filters(target, filters, definitions),
                   select_facet_domain(target, facets, facet_values)])
     return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids]
 

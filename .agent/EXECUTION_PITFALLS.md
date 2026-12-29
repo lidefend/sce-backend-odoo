@@ -1380,3 +1380,11 @@
 - 必须：等待受管容器健康后再执行依赖浏览器的回归。按环境变化重试受影响的检查，复用独立通过结果。
 - 验证：同一源码在隔离环境稳定后通过系统用户桌面端与移动端导入、读回和角色页签复验。
 - 来源：.runtime/system-users-current-main-iteration.log 与 .runtime/system-users-current-main-clean-upgrade.log
+
+### PIT-171 — 平台 ORM 测试复用克隆模板的控制职责
+
+- 现象：独立安装态的测试初始化触发 sc_platform_namespace_bound_duty_uniq，未执行开通回执的业务断言。
+- 根因：受管测试模板预置 platform_control namespace，克隆后的库名不同，夹具按当前库名查询遗漏该记录。
+- 必须：在同一隔离事务内将预置控制 namespace 绑定当前测试库，再由测试夹具配置入口。
+- 验证：在重新构建的 smart_core 测试模板上执行回执门禁与建库任务恢复两个方法，通过 2/2。
+- 来源：FIRST-AUTH-04A

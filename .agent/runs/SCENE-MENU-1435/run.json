@@ -1,0 +1,97 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "仅按已发布路由判断菜单交付。保持合法原生动作、缺失配置与歧义边界。verify.scene.shell_compiler.unit 验证 XMLID 反解，verify.product.entry_publication.unit 验证发布资格，隔离 local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_resolves_published_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_without_menu_resolves_exact_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_resolves_without_navigation_entry,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_rejects_wrong_company,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_identity_rejects_missing_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_action_identity_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unpublished_menu_denied,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_invalid_menu_configuration,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unavailable_publication"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "SCENE-MENU-1435",
+  "branch": "fix/scene-unpublished-menu-1435",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-MENU-1435.yaml",
+  "record": ".agent/goals/SCENE-MENU-1435.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/SCENE-MENU-1435/run.json",
+    ".agent/goals/SCENE-MENU-1435.yaml",
+    "addons/smart_core/delivery/scene_identity.py",
+    "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    ".agent/goals/SCENE-PREDICATE-GUARD.yaml",
+    ".agent/runs/SCENE-PREDICATE-GUARD/run.json",
+    "scripts/verify/frontend_scene_component_bridge_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "local.test"
+  },
+  "baseline_sha": "4c5244df651c2557edd00c425865ab9c226ab4fc",
+  "checks": {
+    "scene": {
+      "target": "verify.scene.shell_compiler.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "authority": {
+      "target": "verify.product.entry_publication.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "orm": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "区分未授权菜单与失效的原生委托场景",
+  "validation_trace": "仅按已发布路由判断菜单交付。保持合法原生动作、缺失配置与歧义边界。verify.scene.shell_compiler.unit 验证 XMLID 反解，verify.product.entry_publication.unit 验证发布资格，隔离 local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_resolves_published_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_delegate_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_without_menu_resolves_exact_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_resolves_without_navigation_entry,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_runtime_action_identity_rejects_wrong_company,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_native_action_identity_rejects_missing_xmlid,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_action_identity_rejects_ambiguous_route_authority,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unpublished_menu_denied,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_invalid_menu_configuration,/smart_core:TestUiContractV2RevalidationOrm.test_scene_only_unavailable_publication 独立验证前置仅处理主线场景桥接类型谓词误报。"
+}

@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "id": "COST-CODE-01-20261225",
+  "goal": ".agent/goals/COST-CODE-01-20261225.yaml",
+  "record": "docs/ops/iterations/cost_code_01_20261225.md",
+  "branch": "fix/cost-code-01-20261225",
+  "baseline_sha": "97f673f55221597905c7c6ca781725f5cfec93b0",
+  "candidate_code_head": "44c8dc76015ece1967c559fa16db008f1f2f159f",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COST-CODE-01-20261225.yaml",
+    ".agent/runs/COST-CODE-01-20261225/run.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/menu_config_runtime_params.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/support/audit_list_fields_views.xml",
+    "addons/smart_core/tests/test_menu_configuration_audit.py",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/cost_code_01_20261225.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+    "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+    "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "make/ci.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_cost_domain_browser.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_page_identity_runtime_metadata.py",
+    "scripts/verify/hierarchy_browser_architecture_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/verify/test_product_menu_contract_v1_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "isolated acceptance profile local managed by governed Make entries",
+    "acceptance_profile": "local",
+    "compose_project": "sc-fe-r2-p1-01",
+    "database": "sc_frontend_acceptance"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "registered COST-CODE-01 precise checks",
+      "reason": "R2 fixes affect initialization function identity, complete-scope transport, and proof of the real main-to-candidate product fact scope."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Each new PR #1369 candidate requires the four current required checks against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a bounded P1 remediation inside fix PR #1369; scheduled release qualification is separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Hierarchy page and collection actions consume the same installed contract facts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_menu_contract": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/services/product_menu_source.py",
+        "scripts/verify/test_product_menu_contract_v1_guard.py"
+      ]
+    },
+    "product_scenario_organization": {
+      "target": "verify.product.scenario.organization.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/views/support/audit_list_fields_views.xml",
+        "config/product_scenario_organization_v1.json"
+      ]
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/data/menu_config_runtime_params.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/views/support/audit_list_fields_views.xml",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json"
+      ]
+    },
+    "hierarchy_architecture": {
+      "target": "verify.frontend.hierarchy_browser.architecture.guard",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+        "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "scripts/verify/hierarchy_browser_architecture_guard.py"
+      ]
+    },
+    "collection_action_toolbar": {
+      "target": "verify.frontend.collection_action_toolbar.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+        "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+        "frontend/apps/web/src/views/ActionView.vue"
+      ]
+    },
+    "product_page_header": {
+      "target": "verify.frontend.product_page_header.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue"
+      ]
+    },
+    "frontend_strict_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+        "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+        "frontend/apps/web/src/views/ActionView.vue"
+      ]
+    },
+    "cost_code_browser": {
+      "target": "verify.frontend.cost_code.hierarchy.browser",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/data/cost_code_data.xml",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+        "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+        "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "make/ci.mk",
+        "scripts/verify/frontend_cost_domain_browser.mjs",
+        "scripts/verify/frontend_page_identity_runtime_metadata.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run affected validation on the synced candidate, push the new HEAD to PR #1369, wait for four required CI checks, then merge through the protected PR path and verify main without deploying.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}

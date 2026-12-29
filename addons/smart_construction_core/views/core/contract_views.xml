@@ -11,12 +11,12 @@
                 <field name="project_id" string="项目名称" />
                 <field name="engineering_category_text" />
                 <field name="subject" string="合同标题" />
-                <field name="visible_contract_amount" string="合同金额" sum="合同金额合计" />
+                <field name="amount_untaxed" string="未税合同金额" sum="未税合同金额合计" />
                 <field name="settlement_amount" sum="结算金额合计" />
-                <field name="visible_invoice_amount" sum="累计开票合计" />
-                <field name="visible_received_amount" sum="累计收款合计" />
-                <field name="visible_unreceived_amount" sum="未收款合计" />
-                <field name="visible_unreceived_rate" />
+                <field name="invoice_amount" sum="累计开票合计" />
+                <field name="received_amount" sum="累计收款合计" />
+                <field name="unreceived_amount" sum="未收款合计" />
+                <field name="cash_execution_rate" string="现金执行比例（%）" />
                 <field name="affiliated_person" />
                 <field name="engineering_address" />
                 <field name="engineering_content" />
@@ -33,7 +33,6 @@
                 <field name="category_id" />
                 <field name="amount_tax" sum="税额合计" />
                 <field name="amount_final" sum="最终合同价合计" />
-                <field name="amount_untaxed" optional="show" sum="平台合同金额合计" />
                 <field name="uninvoiced_amount" sum="未开票金额合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />
@@ -49,16 +48,17 @@
                 <field name="subject" string="合同标题" />
                 <field name="document_status" string="单据状态" />
                 <field name="date_contract" string="合同订立日期" />
+                <field name="name" string="平台合同编号" />
                 <field name="archived" string="原件是否归档" />
                 <field name="partner_id" string="发包人" />
                 <field name="project_id" string="项目名称" />
                 <field name="engineering_category_text" string="工程类别" />
-                <field name="visible_contract_amount" string="合同金额" sum="合同金额合计" />
+                <field name="amount_untaxed" string="未税合同金额" sum="未税合同金额合计" />
                 <field name="settlement_amount" string="结算金额" sum="结算金额合计" />
                 <field name="invoice_amount" string="累计开票" sum="累计开票合计" />
                 <field name="received_amount" string="累计收款" sum="累计收款合计" />
                 <field name="unreceived_amount" string="未收款" sum="未收款合计" />
-                <field name="visible_unreceived_rate" string="未收款比例" />
+                <field name="cash_execution_rate" string="收款比例（%）" />
                 <field name="affiliated_person" string="挂靠人" />
                 <field name="engineering_address" string="工程地址" />
                 <field name="engineering_content" string="工程内容" />
@@ -80,8 +80,9 @@
                 <field name="partner_id" string="供应商/分包方" />
                 <field name="project_id" />
                 <field name="subject" />
+                <field name="name" string="平台合同编号" />
                 <field name="expense_contract_category_id" />
-                <field name="visible_contract_amount" sum="支出合同金额合计" />
+                <field name="amount_untaxed" string="未税合同金额" sum="未税合同金额合计" />
                 <field name="settlement_amount" sum="结算金额合计" />
                 <field name="paid_amount" sum="付款金额合计" />
                 <field name="unpaid_amount" sum="未付款金额合计" />
@@ -159,7 +160,6 @@
                         <field name="amount_total" string="含税金额" readonly="1"/>
                         <field name="line_amount_total" string="合同明细合计" readonly="1"/>
                         <field name="tax_id" string="税率"/>
-                        <field name="visible_contract_amount" string="合同金额" readonly="1"/>
                     </group>
                     <group name="sc_contract_amount_change" string="合同变更" col="4" data-sc-anchor="contract-amount-change">
                         <field name="amount_change" string="累计变更金额" readonly="1"/>
@@ -181,13 +181,7 @@
                         <field name="historical_confirmed_paid_amount" string="历史已确认付款" readonly="1"/>
                         <field name="historical_amount_pending_confirmation" string="历史待确认付款" readonly="1"/>
                         <field name="new_system_flow_paid_amount" string="新系统流付款" readonly="1"/>
-                        <field name="cumulative_paid_amount" string="累计付款" readonly="1"/>
-                        <field name="visible_invoice_amount" string="可见开票金额" invisible="type == 'in'"/>
-                        <field name="visible_received_amount" string="可见收款金额" invisible="type == 'in'"/>
-                        <field name="visible_unreceived_amount" string="可见未收款金额" invisible="type == 'in'"/>
-                        <field name="visible_unreceived_rate" string="可见未收款比例" invisible="type == 'in'"/>
-                        <field name="contract_unreceived_amount" string="合同未收款金额" readonly="1" invisible="type == 'in'"/>
-                        <field name="contract_unreceived_rate" string="合同未收款比例" readonly="1" invisible="type == 'in'"/>
+                        <field name="cumulative_paid_amount" string="历史与新系统已付汇总" readonly="1"/>
                     </group>
                     <group string="审批信息" colspan="2">
                         <field name="approval_info" />
@@ -306,7 +300,6 @@
                             <group>
                                 <field name="tax_id" />
                                 <field name="line_amount_total" readonly="1" />
-                                <field name="visible_contract_amount" readonly="1" />
                                 <field name="amount_untaxed" readonly="1" />
                             </group>
                             <group>
@@ -335,10 +328,7 @@
                         <field name="uninvoiced_amount" readonly="1" />
                         <field name="received_amount" readonly="1" />
                         <field name="unreceived_amount" readonly="1" />
-                        <field name="visible_invoice_amount" />
-                        <field name="visible_received_amount" />
-                        <field name="visible_unreceived_amount" />
-                        <field name="visible_unreceived_rate" />
+                        <field name="cash_execution_rate" string="收款比例（%）" readonly="1" />
                     </group>
                     <group name="sc_income_contract_source_trace" string="来源与系统追溯" col="4" data-sc-anchor="income-contract-source-trace" data-sc-collapsible="1" data-sc-collapsed-by-default="1" groups="smart_construction_core.group_sc_cap_config_admin">
                         <field name="company_id" readonly="1" />
@@ -425,7 +415,6 @@
                             <group>
                                 <field name="tax_id" />
                                 <field name="line_amount_total" readonly="1" />
-                                <field name="visible_contract_amount" readonly="1" />
                                 <field name="amount_untaxed" readonly="1" />
                             </group>
                             <group>
@@ -454,7 +443,7 @@
                         <field name="historical_confirmed_paid_amount" readonly="1" />
                         <field name="historical_amount_pending_confirmation" readonly="1" />
                         <field name="new_system_flow_paid_amount" readonly="1" />
-                        <field name="cumulative_paid_amount" readonly="1" />
+                        <field name="cumulative_paid_amount" string="历史与新系统已付汇总" readonly="1" />
                     </group>
                     <group name="sc_expense_contract_source_trace" string="来源与系统追溯" col="4" data-sc-anchor="expense-contract-source-trace" data-sc-collapsible="1" data-sc-collapsed-by-default="1" groups="smart_construction_core.group_sc_cap_config_admin">
                         <field name="company_id" readonly="1" />
@@ -524,7 +513,6 @@
                 <field name="project_id" />
                 <field name="operation_strategy" />
                 <field name="partner_id" />
-                <filter name="visible_income" string="台账可见" domain="[('type', '=', 'out')]" />
                 <filter name="state_confirmed" string="已确认" domain="[('state', '=', 'confirmed')]" />
                 <filter name="state_running" string="执行中" domain="[('state', '=', 'running')]" />
                 <filter name="operation_direct" string="公司直营" domain="[('operation_strategy', '=', 'direct')]" />

@@ -111,6 +111,8 @@
       "menu_xmlid": "smart_construction_core.menu_sc_my_work",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
+      "entry_target_policy": "scene_entry",
+      "target_scene_key": "my_work.workspace",
       "release_state": "released"
     },
     {
@@ -828,6 +830,12 @@
       "release_state": "released"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_order",
+      "delivery": "RELEASED_FOUNDATION",
+      "source_kind": "p1_locked_menu_surface_projection",
+      "release_state": "released"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_material_acceptance",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
@@ -1029,7 +1037,8 @@
         "finance",
         "finance_user",
         "cost",
-        "project_member"
+        "project_member",
+        "purchase_user"
       ],
       "default_roles": [
         {
@@ -1101,6 +1110,9 @@
             "contract.approve",
             "contract.operate",
             "contract.view",
+            "contract_change.manage",
+            "contract_change.operate",
+            "contract_change.view",
             "cost.approve",
             "cost.operate",
             "cost.view",
@@ -1111,6 +1123,9 @@
             "finance.approve",
             "finance.operate",
             "finance.view",
+            "general_contract.manage",
+            "general_contract.operate",
+            "general_contract.view",
             "labor.approve",
             "labor.operate",
             "labor.view",
@@ -1133,9 +1148,15 @@
             "settlement.approve",
             "settlement.operate",
             "settlement.view",
+            "site_variation.manage",
+            "site_variation.operate",
+            "site_variation.view",
             "subcontract.approve",
             "subcontract.operate",
-            "subcontract.view"
+            "subcontract.view",
+            "subcontract_variation.manage",
+            "subcontract_variation.operate",
+            "subcontract_variation.view"
           ],
           "exclusive_surface": true,
           "group_xmlids": [
@@ -1190,13 +1211,17 @@
           "business_capabilities": [
             "business.executive_approve",
             "contract.view",
+            "contract_change.view",
             "cost.view",
             "data.view",
             "finance.view",
+            "general_contract.view",
             "material.view",
             "project.view",
             "purchase.view",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.view",
+            "subcontract_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_executive"
@@ -1224,10 +1249,14 @@
           "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "contract.view",
+            "contract_change.view",
             "data.view",
+            "general_contract.view",
             "project.view",
             "settlement.operate",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.view",
+            "subcontract_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_owner"
@@ -1255,10 +1284,12 @@
           "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "contract.view",
+            "contract_change.view",
             "cost.operate",
             "cost.view",
             "data.view",
             "finance.view",
+            "general_contract.view",
             "material.approve",
             "material.operate",
             "material.view",
@@ -1266,7 +1297,10 @@
             "project.operate",
             "project.view",
             "settlement.operate",
-            "settlement.view"
+            "settlement.view",
+            "site_variation.manage",
+            "site_variation.operate",
+            "site_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_manager"
@@ -1296,7 +1330,11 @@
           "business_capabilities": [
             "contract.operate",
             "contract.view",
+            "contract_change.operate",
+            "contract_change.view",
             "data.view",
+            "general_contract.operate",
+            "general_contract.view",
             "partner.manage",
             "project.view",
             "settlement.operate",
@@ -1328,7 +1366,13 @@
             "contract.approve",
             "contract.operate",
             "contract.view",
+            "contract_change.manage",
+            "contract_change.operate",
+            "contract_change.view",
             "data.view",
+            "general_contract.manage",
+            "general_contract.operate",
+            "general_contract.view",
             "partner.manage",
             "project.view",
             "settlement.approve",
@@ -1431,6 +1475,12 @@
             "contract.approve",
             "contract.operate",
             "contract.view",
+            "contract_change.manage",
+            "contract_change.operate",
+            "contract_change.view",
+            "general_contract.manage",
+            "general_contract.operate",
+            "general_contract.view",
             "project.view",
             "settlement.approve",
             "settlement.operate",
@@ -1466,6 +1516,9 @@
           "exclusive_surface": false,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_purchase_user"
+          ],
+          "capability_group_xmlids": [
+            "smart_construction_core.group_sc_cap_purchase_user"
           ]
         },
         {
@@ -1747,7 +1800,9 @@
           "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "project.operate",
-            "project.view"
+            "project.view",
+            "site_variation.operate",
+            "site_variation.view"
           ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_user"
@@ -2284,7 +2339,15 @@
       "evidence": "addons/smart_construction_core/models/support/project_capability_roadmap.py"
     }
   ],
-  "scenario_page_extensions": [],
+  "scenario_page_extensions": [
+    {
+      "scenario_key": "supply.procurement",
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_order",
+      "purpose": "维护采购订单及明细，按企业审批规则办理采购。",
+      "mode": "办理",
+      "intent": "handle"
+    }
+  ],
   "scenario_definitions": [
     {
       "key": "config.enterprise_initialization",
@@ -2349,7 +2412,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_cost_code",
-          "purpose": "维护预算类型。",
+          "purpose": "维护成本科目。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration"

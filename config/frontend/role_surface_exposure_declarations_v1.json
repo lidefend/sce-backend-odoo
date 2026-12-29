@@ -142,6 +142,7 @@
       "addons/smart_construction_core/views/core/contract_event_views.xml",
       "addons/smart_construction_core/views/core/general_contract_views.xml",
       "addons/smart_construction_core/views/core/payment_request_views.xml",
+      "addons/smart_construction_core/views/core/payment_request_report.xml",
       "addons/smart_construction_core/views/core/project_overview_views.xml",
       "addons/smart_construction_core/actions/project_actions_views.xml",
       "addons/smart_construction_core/views/core/settlement_views.xml",
@@ -176,6 +177,7 @@
       "addons/smart_construction_core/views/support/approval_policy_views.xml",
       "addons/smart_construction_core/views/support/approval_scope_views.xml",
       "addons/smart_construction_core/views/core/construction_diary_views.xml",
+      "addons/smart_construction_core/wizard/organization_template_views.xml",
       "addons/smart_construction_core/views/support/organization_department_views.xml",
       "addons/smart_construction_core/views/support/business_entity_views.xml",
       "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
@@ -634,7 +636,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "config/frontend/authoritative_navigation.json#scene_targets; action_rows=143; scene_rows=0"
+      "evidence": "config/frontend/authoritative_navigation.json#scene_targets; action_rows=144; scene_rows=0"
     }
   },
   "non_action_delivery_reason": "非动作交付入口由 authoritative_navigation.scene_targets 与动作验收入口清单的差集生成。"

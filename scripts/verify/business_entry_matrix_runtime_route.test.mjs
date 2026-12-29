@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import { declaredPresentations, detectPresentation, readScenarioCatalog } from './business_entry_matrix_browser.mjs';
 
 import {
   applyReleasedNavigationTarget,
@@ -12,6 +13,8 @@ import {
   entryFingerprint,
   loadDeclaredSceneEntries,
   loadOverlay,
+  loadMatrix,
+  selectEntries,
   matrixSucceeded,
   negativePlanByCandidate,
   observedContractIdentity,
@@ -367,5 +370,68 @@ assert.notEqual(
   'a changed scene overlay assertion invalidates its unit',
 );
 cases += 1;
+
+const matrix = loadMatrix('docs/product/frontend_business_entry_acceptance_v1.csv');
+for (const skipPassed of [true, false]) {
+  const selected = selectEntries(matrix, overlay, { skipPassed });
+  const expected = matrix.filter(row => skipPassed || row.acceptance_status !== 'passed');
+  check(selected.length, expected.length, 'the selector must not drop any action declaration');
+  const incompatible = selected.filter(({ row, behaviour }) => {
+    const kinds = declaredPresentations(row.rendering_path);
+    return !kinds.length || (behaviour.presentation && !kinds.includes(behaviour.presentation));
+  });
+  check(incompatible.map(({ row }) => row.menu_xmlid), [], 'all selected entries have a compatible adapter');
+  console.log(`[matrix-presentation] scope=${skipPassed ? 'all' : 'pending'} compatible=${selected.length} incompatible=0`);
+}
+
+const scope = matrix.find(row => row.action_xmlid === 'smart_construction_core.action_sc_product_scenario_business_scope');
+check(declaredPresentations(scope.rendering_path), ['enterprise_business_scope'], 'scope has no record adapter');
+const route = '/admin/enterprise-initialization/business-scope';
+const node = {
+  menu_xmlid: scope.menu_xmlid, action_xmlid: scope.action_xmlid, menu_id: 7, action_id: 8, route,
+  entry_target: { type: 'admin_surface', surface: 'enterprise_business_scope', route },
+};
+const shared = { ...node, action_xmlid: 'smart_construction_core.action_sc_product_scenario' };
+check(findReleasedNavigationTargetByMenuXmlid([shared], scope.menu_xmlid, scope.action_xmlid), null,
+  'the shared maintenance action cannot satisfy the enterprise declaration');
+check(findReleasedNavigationTargetByMenuXmlid([node], shared.menu_xmlid, shared.action_xmlid), null,
+  'the enterprise action cannot satisfy shared maintenance');
+const target = findReleasedNavigationTargetByMenuXmlid([node], scope.menu_xmlid, scope.action_xmlid);
+const page = {
+  locator: selector => ({
+    count: async () => Number(selector.includes('ScenarioActivationPanel')),
+    getAttribute: async key => key === 'data-state' ? 'ready' : null,
+    locator: () => ({ evaluateAll: async () => [['finance', 'partial']] }),
+  }),
+};
+const catalog = {
+  company_id: 3, catalog_status: 'ready',
+  target_scope: { company_id: 3, is_global_product_release: false },
+  business_centers: [{ key: 'finance', status: 'partial' }, { key: 'unused', status: 'blocked' }],
+  business_scenarios: [{ placements: [{ center_key: 'finance' }] }],
+};
+const request = (data, ok = true) => ({
+  response: async () => ({ status: () => 200, json: async () => ({ ok, data }) }),
+});
+check((await detectPresentation(page)).presentation, 'enterprise_business_scope', 'panel needs no generic admin mode');
+check(await readScenarioCatalog(page, target, request({ data: catalog }), 3),
+  { company_id: 3, centers: 1, scenarios: 1 }, 'only centers with scenario placements are rendered');
+for (const [source, response, company] of [
+  [{ ...target, entry_target: { type: 'compatibility' } }, request(catalog), 3],
+  [target, null, 3],
+  [target, request(catalog, false), 3],
+  [target, request(catalog), 4],
+  [target, request({ ...catalog, target_scope: { company_id: 3, is_global_product_release: true } }), 3],
+  [target, request({ ...catalog, catalog_status: 'blocked' }), 3],
+  [target, request({ ...catalog, business_centers: [{ key: 'finance', status: 'enabled' }] }), 3],
+]) {
+  await assert.rejects(readScenarioCatalog(page, source, response, company), /target|catalog/);
+  cases += 1;
+}
+for (const status of ['loading', 'error']) {
+  const unavailable = { locator: () => ({ count: async () => 1, getAttribute: async () => status }) };
+  await assert.rejects(readScenarioCatalog(unavailable, target, request(catalog), 3), /not ready/);
+  cases += 1;
+}
 
 console.log(`[business_entry_matrix_runtime_route_test] PASS cases=${cases}`);

@@ -9,8 +9,7 @@ template for that worktree. The template never records a test verdict.
 """
 from __future__ import annotations
 import argparse
-import ast
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 import fcntl
 import hashlib
 from ipaddress import IPv4Network
@@ -22,10 +21,13 @@ import shlex
 import subprocess
 import sys
 import time
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
+from scripts.dev.local_test_inputs import (
+    fingerprint as test_surface_fingerprint, freeze_inputs, frozen_path, module_dependencies, observe_install, runtime_candidates,
+)
 from scripts.dev import product_test_template_archive as template_archive
 from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
 
@@ -278,6 +280,10 @@ def compose_config(config: dict, identity: dict | None = None) -> None:
             raise ValueError('stale candidate bind mount')
 
 
+def execution_order(log: str, database: str) -> list[str]:
+    return [f"{m}:{case}" for db, m, case in START.findall(log) if db == database]
+
+
 def outcome(log: str, module: str, database: str) -> list[str]:
     rows = START.findall(log)
     databases = {row[0] for row in rows}
@@ -305,11 +311,12 @@ def orm_execution_metrics(log, database):
     return metrics
 
 
-def source_fingerprint(env):
+def source_fingerprint(env, snapshot=None):
     paths = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
     digest = hashlib.sha256()
     for name in sorted(set(paths) - {''}):
-        path = ROOT / name
+        base = snapshot if snapshot and frozen_path(name) else ROOT
+        path = base / name
         digest.update(name.encode() + b'\0')
         if path.is_symlink():
             digest.update(b'link:' + os.readlink(path).encode())
@@ -352,9 +359,74 @@ def schema_fingerprint(env, *, include_migrations=False):
     return digest.hexdigest()
 
 
-def product_template_installation_sources(env):
+def installation_test_directories():
+    """Only exclude first-party test packages we can hide from the installer."""
+    return tuple(sorted(
+        path.relative_to(ROOT).as_posix()
+        for path in (ROOT / 'addons').glob('*/tests')
+        if path.is_dir() and not path.is_symlink() and not path.parent.is_symlink()
+        and re.fullmatch('[a-z][a-z0-9_]*', path.parent.name)
+    ))
+
+
+def installation_test_mounts(output, directories):
+    empty = output / 'empty-tests'
+    empty.mkdir()
+    return [
+        arg for directory in directories
+        for arg in ('-v', f"{empty}:/mnt/source-addons/{directory.removeprefix('addons/')}:ro")
+    ]
+
+
+def product_template_installation_sources(env, hidden_tests=(), *, snapshot=None, unread=()):
     paths = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
-    return template_archive.installation_source_fingerprint(ROOT, sorted(set(paths) - {''}))
+    prefixes = tuple(directory + '/' for directory in hidden_tests)
+    visible = {name for name in paths if name and not name.startswith(prefixes)}
+    root = snapshot or ROOT
+    # Never trust the sidecar by itself. The database comment commits to the
+    # exact exclusion set, names and modes as well as every other input byte.
+    excluded = set(unread)
+    if excluded and not excluded <= (visible & runtime_candidates(root)):
+        raise ValueError("invalid deferred input set")
+    sources = template_archive.installation_source_fingerprint(root, sorted(visible - excluded))
+    identity = [sources, hidden_tests]
+    if excluded:
+        identity.append([(name, (root / name).stat().st_mode) for name in sorted(excluded)])
+    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def prior_unread_inputs(marker, snapshot):
+    try:
+        if marker.is_symlink():
+            return ()
+        data = json.loads(marker.read_text())
+        names = data.get("unread_helpers") if isinstance(data, dict) else None
+        if isinstance(names, list) and all(isinstance(n, str) for n in names):
+            if set(names) <= runtime_candidates(snapshot):
+                return tuple(sorted(set(names)))
+    except (OSError, ValueError):
+        pass
+    return ()
+
+
+def formal_candidate():
+    return os.environ.get("GITHUB_ACTIONS") == "true" or "LOCAL_TEST_EXPECTED_HEAD" in os.environ
+
+
+def candidate_head(env):
+    head = command(["git", "rev-parse", "HEAD"], env).stdout.strip()
+    if formal_candidate():
+        if os.environ.get("LOCAL_TEST_EXPECTED_HEAD", head) != head:
+            raise ValueError("formal candidate HEAD mismatch")
+        if command(["git", "status", "--porcelain", "--untracked-files=normal"], env).stdout:
+            raise ValueError("formal candidate requires a clean worktree")
+    return head
+
+
+def check_frozen(env, head, source, snapshot=None):
+    if (candidate_head(env) != head
+            or source_fingerprint(env, snapshot) != source):
+        raise ValueError("test candidate changed before execution; freeze inputs and retry")
 
 
 def upgrade_schema_fingerprint(env):
@@ -377,37 +449,7 @@ def template_marker(template_module):
 
 def module_dependency_closure(template_module):
     """Return in-repository dependencies of a module using its manifest."""
-    closure = set()
-    pending = [template_module]
-    while pending:
-        module = pending.pop()
-        if module in closure:
-            continue
-        closure.add(module)
-        manifest = next(
-            (
-                ROOT / folder / module / '__manifest__.py'
-                for folder in ('addons', 'demo_addons')
-                if (ROOT / folder / module / '__manifest__.py').is_file()
-            ),
-            None,
-        )
-        if manifest is None:
-            continue
-        try:
-            payload = ast.literal_eval(manifest.read_text(encoding='utf-8'))
-        except (OSError, SyntaxError, ValueError) as exc:
-            raise ValueError('invalid module manifest: ' + module) from exc
-        if not isinstance(payload, dict):
-            raise ValueError('module manifest must be an object: ' + module)
-        depends = payload.get('depends', [])
-        if not isinstance(depends, (list, tuple)) or any(
-            not isinstance(dep, str) or not re.fullmatch('[a-z][a-z0-9_]*', dep)
-            for dep in depends
-        ):
-            raise ValueError('invalid module dependencies: ' + module)
-        pending.extend(depends)
-    return frozenset(closure)
+    return frozenset(module_dependencies(ROOT, template_module))
 
 
 def require_template_coverage(template_module, requested_module):
@@ -576,6 +618,30 @@ def upgrade_rehearsal_outcome(log, scenario, database):
     return rows
 
 
+def managed_runtime(path):
+    values = profile(path)
+    identity = test_identity(ROOT)
+    profile_sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    env = {k: os.environ[k] for k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG') if k in os.environ}
+    env.update(values)
+    env.update(identity)
+    env.update(ENV_FILE=str(path), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
+    dc = [
+        'docker', 'compose', '--env-file', str(path),
+        '-p', identity['COMPOSE_PROJECT_NAME'],
+        '-f', str(ROOT / 'docker-compose.yml'),
+        '-f', str(ROOT / 'docker-compose.test-isolation.yml'),
+    ]
+    config = json.loads(command(dc + ['config', '--format', 'json'], env).stdout)
+    compose_config(config, identity)
+    return values, identity, profile_sha, env, dc, config
+
+
+def image_identity(config, env):
+    return command(['docker', 'image', 'inspect', config['services']['odoo']['image'],
+                    '--format', '{{.Id}}'], env).stdout.strip()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('action', choices=['prepare', 'up', 'down', 'test'])
@@ -600,6 +666,7 @@ def main(argv=None):
                 native_field_scope,
                 scope_sha256,
             ) = test_scope_receipt_values()
+            release_mode = product_fact_release_mode()
             template_module = str(
                 os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
             ).strip()
@@ -609,21 +676,9 @@ def main(argv=None):
         validate_upgrade_rehearsal(args.upgrade_scenario, module)
         if args.upgrade_scenario and args.action != 'test':
             raise ValueError('upgrade rehearsal is only a fresh test attempt')
-        values = profile(args.env_file)
-        identity = test_identity(ROOT)
-        profile_sha = hashlib.sha256(args.env_file.read_bytes()).hexdigest()
-        env = {k: os.environ[k] for k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG') if k in os.environ}
-        env.update(values)
-        env.update(identity)
-        env.update(ENV_FILE=str(args.env_file), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
-        dc = [
-            'docker', 'compose', '--env-file', str(args.env_file),
-            '-p', identity['COMPOSE_PROJECT_NAME'],
-            '-f', str(ROOT / 'docker-compose.yml'),
-            '-f', str(ROOT / 'docker-compose.test-isolation.yml'),
-        ]
-        config = json.loads(command(dc + ['config', '--format', 'json'], env).stdout)
-        compose_config(config, identity)
+        values, identity, profile_sha, env, dc, config = managed_runtime(args.env_file)
+        if args.action == "test":
+            head_before = candidate_head(env)
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
@@ -673,6 +728,7 @@ def main(argv=None):
                 raise ValueError('database role readback mismatch')
             output = ROOT / '.runtime/test-baseline' / str(time.time_ns())
             output.mkdir(parents=True)
+            print('[local.test] attempt=' + output.name, flush=True)
             database = attempt_database_name(output.name)
             runtime_identity = attempt_identity(database)
             runtime_env = dict(env, **runtime_identity)
@@ -685,10 +741,16 @@ def main(argv=None):
             if args.reuse_database and rehearsal_script:
                 raise ValueError('upgrade rehearsal requires a fresh database attempt')
             log = output / 'odoo.log'
-            image_id = command(['docker','image','inspect',config['services']['odoo']['image'],'--format','{{.Id}}'],env).stdout.strip()
+            image_id = image_identity(config, env)
+            if candidate_head(env) != head_before:
+                raise ValueError('candidate changed during prerequisites')
             source_before = source_fingerprint(env)
             test_surface_before = test_surface_fingerprint(ROOT, module)
-            head_before = command(['git','rev-parse','HEAD'],env).stdout.strip()
+            names = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
+            snapshot = Path(teardown.enter_context(tempfile.TemporaryDirectory(dir=output)))
+            override = freeze_inputs(ROOT, snapshot, set(names) - {""}, image_id)
+            frozen_dc = dc + ["-f", str(override)]
+            check_frozen(env, head_before, source_before, snapshot)
             schema_sha = schema_fingerprint(env)
             upgrade_schema_sha = upgrade_schema_fingerprint(env)
             shared_archive = (
@@ -698,6 +760,15 @@ def main(argv=None):
                 )
                 else None
             )
+            hidden_tests = installation_test_directories() if args.reuse_database else ()
+            for directory in hidden_tests:
+                (snapshot / directory).mkdir(parents=True, exist_ok=True)
+            marker = template_marker(template_module)
+            local_observation = args.reuse_database and os.environ.get("GITHUB_ACTIONS") != "true"
+            unread = prior_unread_inputs(marker, snapshot) if local_observation else ()
+            installation_sources = product_template_installation_sources(
+                env, hidden_tests, snapshot=snapshot, unread=unread,
+            ) if args.reuse_database else None
             shared_identity = None
             pg = dc + ['exec', '-T', 'db']
             if shared_archive is not None:
@@ -706,7 +777,6 @@ def main(argv=None):
                     ['docker', 'inspect', postgresql_container, '--format', '{{.Image}}'], runtime_env,
                 ).stdout.strip()
                 base_image = config['services']['odoo']['build']['args']['ODOO_BASE_IMAGE']
-                installation_sources = product_template_installation_sources(env)
                 odoo_runtime = template_archive.installation_witness(
                     shared_archive, odoo_image_id=image_id, postgres_image_id=postgres_image,
                     base_image=base_image, source_sha256=installation_sources,
@@ -720,11 +790,13 @@ def main(argv=None):
                         profile=values, template_module=template_module,
                     )
             template_key_inputs = {
-                'schema': schema_sha, 'profile': profile_sha, 'image': image_id, 'template_module': template_module,
+                'schema': schema_sha, 'installation_sources': installation_sources,
+                'profile': profile_sha, 'image': image_id, 'template_module': template_module,
             }
             if shared_identity is not None:
                 template_key_inputs['portable_template'] = shared_identity
             template_key = hashlib.sha256(json.dumps(template_key_inputs, sort_keys=True).encode()).hexdigest()
+            check_frozen(env, head_before, source_before)
             archive_restored = False
             archive_exported = False
             template_reused = False
@@ -779,11 +851,13 @@ def main(argv=None):
             command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
             if args.reuse_database:
                 if not template_ready:
-                    command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', template_database], runtime_env)
                     prepare_carrier = (
                         identity['COMPOSE_PROJECT_NAME'] + '-prepare-' + output.name
                     )
                     prepare_script = '''set -euo pipefail
+for root in /mnt/source-addons /mnt/demo-addons /mnt/addons_external /mnt/scripts /mnt/config /mnt/docs; do
+    grep -q " $root [^ ]* ro," /proc/self/mounts || { echo "expected read-only snapshot: $root"; exit 2; }
+done
 python3 -m pip install -q -r /mnt/config/requirements-test.txt
 python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"'
 exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -i "$SC_TEST_MODULE" --without-demo=all --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=test
@@ -798,18 +872,19 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         '__ATTEMPT_DATABASE__',
                         database,
                     )
-                    prepare_run = dc + [
+                    prepare_run = frozen_dc + [
                         'run', '--name', prepare_carrier, '--rm', '--no-deps', '-T',
-                        '-v', str(ROOT / 'config') + ':/mnt/config:ro',
                         '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0',
                         '-e', 'DB_NAME=' + database,
                         '-e', 'ODOO_DBFILTER=^' + database + '$',
                         '-e', 'SC_TEST_DB_NAME=' + database,
+                        *installation_test_mounts(output, hidden_tests),
                         '-e', 'SC_TEST_MODULE=' + template_module,
                         '--entrypoint', 'bash', 'odoo', '-ec', prepare_script,
                     ]
                     try:
-                        with (output / 'prepare.log').open('w') as stream:
+                        observer = observe_install(snapshot, template_module) if local_observation else nullcontext(())
+                        with (output / 'prepare.log').open('w') as stream, observer as observed:
                             prepare_result = subprocess.run(
                                 prepare_run,
                                 cwd=ROOT,
@@ -826,6 +901,18 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                             env,
                             project_name=identity['COMPOSE_PROJECT_NAME'],
                         )
+                    check_frozen(env, head_before, source_before)
+                    if local_observation:
+                        unread = sorted(observed)
+                        template_key_inputs['installation_sources'] = product_template_installation_sources(
+                            env, hidden_tests, snapshot=snapshot, unread=unread,
+                        )
+                        template_key = hashlib.sha256(json.dumps(template_key_inputs, sort_keys=True).encode()).hexdigest()
+                    # Never evict a validated template on failed install or candidate drift.
+                    if (image_identity(config, env) != image_id
+                            or hashlib.sha256(args.env_file.read_bytes()).hexdigest() != profile_sha):
+                        raise ValueError("test environment changed before publishing the template")
+                    command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', template_database], runtime_env)
                     command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', database, template_database], runtime_env)
                     command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
                     if not module_is_installed(dc, runtime_env, module, template_database):
@@ -837,7 +924,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     marker = template_marker(template_module)
                     marker.parent.mkdir(parents=True, exist_ok=True)
                     marker.write_text(json.dumps({
-                        'key': template_key,
+                        'key': template_key, 'unread_helpers': unread,
                         'schema_fingerprint': schema_sha,
                         'upgrade_schema_fingerprint': upgrade_schema_sha,
                         'profile_sha256': profile_sha,
@@ -845,6 +932,8 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         'template_module': template_module,
                         'template_database': template_database,
                     }, indent=2) + '\n')
+                if template_ready:
+                    check_frozen(env, head_before, source_before)
                 if shared_archive is not None and not archive_restored:
                     archive_exported = template_archive.export_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database, values,
@@ -854,9 +943,13 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
             carrier = identity['COMPOSE_PROJECT_NAME'] + '-attempt-' + output.name
             # Transient data-dir prevents prior filestore/sessions/config leakage.
             script = '''set -euo pipefail
+for root in /mnt/source-addons /mnt/demo-addons /mnt/addons_external /mnt/scripts /mnt/config /mnt/docs; do
+    grep -q " $root [^ ]* ro," /proc/self/mounts || { echo "expected read-only snapshot: $root"; exit 2; }
+done
 python3 -m pip install -q -r /mnt/config/requirements-test.txt
 python3 -c 'import importlib.metadata as m,hashlib; print("LOCAL_TEST_PACKAGES="+hashlib.sha256("\\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions())).encode()).hexdigest())'
 python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"; print("LOCAL_TEST_IDENTITY=__ENVIRONMENT__")'
+echo "LOCAL_TEST_RELEASE_MODE=$SC_PRODUCT_FACT_RELEASE_MODE"
 exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -i "$SC_TEST_MODULE" --without-demo=all --no-http --workers=0 --max-cron-threads=0 --test-enable --test-tags="$SC_TEST_TAGS" --stop-after-init --log-level=test
 '''
             script = script.replace('__ATTEMPT_DATABASE__', database)
@@ -870,7 +963,8 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 for value in selected_test_scope_environment()
                 for part in ('-e', value)
             ]
-            run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(SCOPE_TRANSPORT) + ':/tmp/product_fact_scope_transport.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
+            check_frozen(env, head_before, source_before)
+            run = frozen_dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(snapshot / ORDER_DRIVER.relative_to(ROOT)) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(snapshot / SCOPE_TRANSPORT.relative_to(ROOT)) + ':/tmp/product_fact_scope_transport.py:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
             template_ready_at = time.monotonic()
             process_status = 1
             cleanup = 'not_run'
@@ -898,33 +992,39 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 if values.get(key): text = text.replace(values[key], '[REDACTED]')
             log.write_text(text)
             guard_env = dict(runtime_env, orm_expect_database=database, orm_expect_identity=module + '.tests.')
-            guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=ROOT, env=guard_env, capture_output=True, text=True)
+            guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=snapshot, env=guard_env, capture_output=True, text=True)
+            dirty = command(["git", "status", "--porcelain", "--untracked-files=normal"], env).stdout
+            head_after = command(['git', 'rev-parse', 'HEAD'], env).stdout.strip()
             source_after = source_fingerprint(env)
             test_surface_after = test_surface_fingerprint(ROOT, module)
             profile_unchanged = (
                 profile_sha
                 == hashlib.sha256(args.env_file.read_bytes()).hexdigest()
             )
-            image_after = command(['docker','image','inspect',config['services']['odoo']['image'],'--format','{{.Id}}'],env).stdout.strip()
+            image_after = image_identity(config, env)
             rehearsal = []
             try:
                 rehearsal = upgrade_rehearsal_outcome(text, args.upgrade_scenario, database)
-                cases = outcome(text, module, database) if guard.returncode == 0 and source_before == source_after and image_id == image_after and profile_unchanged else []
+                stable = (head_before == head_after and source_before == source_after
+                          and test_surface_before == test_surface_after and image_id == image_after
+                          and profile_unchanged and not (formal_candidate() and dirty))
+                cases = outcome(text, module, database) if guard.returncode == 0 and stable else []
             except ValueError:
                 cases = []
-            receipt = dict(schema='local-test-execution/v1', head=head_before, source_fingerprint=source_before, source_unchanged=source_before == source_after, cleanup=cleanup,
-                dirty=command(['git','status','--porcelain'],env).stdout, profile=identity, purpose='test',
+            receipt = dict(schema='local-test-execution/v1', head=head_before, head_unchanged=head_before == head_after, frozen_inputs=True, source_fingerprint=source_before, source_unchanged=source_before == source_after, cleanup=cleanup,
+                dirty=dirty, formal_candidate=formal_candidate(), profile=identity, purpose='test',
                 attempt_database=database,
                 configuration_fact_scope=configuration_fact_scope,
                 native_field_scope=native_field_scope,
-                scope_sha256=scope_sha256,
+                scope_sha256=scope_sha256, product_fact_release_mode=release_mode,
                 test_surface_fingerprint=test_surface_before,
                 test_surface_unchanged=test_surface_before == test_surface_after,
-                profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=[f'{m}:{case}' for db,m,case in START.findall(text) if db == database], packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,
+                profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=execution_order(text, database), packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,
                 database_template_reused=template_reused, schema_fingerprint=schema_sha,
                 upgrade_schema_fingerprint=upgrade_schema_sha,
                 template_module=template_module, template_database=template_database,
-                template_decision=template_decision,
+                extension_matrix=os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'),
+                template_decision=template_decision, template_key=template_key, unread_helper_count=len(unread),
                 template_archive_identity=shared_identity,
                 template_archive_restored=archive_restored,
                 template_archive_exported=archive_exported,

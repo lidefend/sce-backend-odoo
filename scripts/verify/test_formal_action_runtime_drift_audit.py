@@ -101,6 +101,22 @@ class FormalActionRuntimeDriftAuditTest(unittest.TestCase):
         candidates = ast.unparse(assignments["ADDON_ROOT_CANDIDATES"])
         self.assertIn("/mnt/source-addons/smart_construction_core", candidates)
 
+    def test_engineering_progress_receipt_columns_match_release_audit(self) -> None:
+        audit_path = AUDIT.with_name("engineering_progress_income_visible_contract_audit.py")
+        assignments = {
+            node.targets[0].id: ast.literal_eval(node.value)
+            for node in ast.parse(audit_path.read_text(encoding="utf-8")).body
+            if isinstance(node, ast.Assign)
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id in {"VIEW_XMLID", "EXPECTED_FIELDS"}
+        }
+        view_id = assignments["VIEW_XMLID"].split(".", 1)[1]
+        arch = self._record(FORMAL_LISTS, view_id).find("field[@name='arch']")
+        self.assertEqual(
+            [(node.get("name"), node.get("string", "")) for node in arch.iter("field") if node is not arch],
+            assignments["EXPECTED_FIELDS"],
+        )
+
     def test_runtime_drift_audit_follows_manifest_load_order(self) -> None:
         assignments = self._assignments()
         audited_files = ast.literal_eval(assignments["HIGH_RISK_XML_FILES"])

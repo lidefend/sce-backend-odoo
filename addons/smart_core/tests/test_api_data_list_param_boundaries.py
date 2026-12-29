@@ -119,6 +119,57 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.module = _load_handler()
         self.handler = self.module.ApiDataHandler(env={})
 
+    def test_one2many_creation_keeps_readonly_company_under_native_owner(self):
+        company = types.SimpleNamespace(related="version_id.company_id", readonly=True)
+        partner = types.SimpleNamespace(related=None, readonly=False)
+        child = Mock()
+        child.with_context.return_value = child
+        child._fields = {"company_id": company, "partner_id": partner}
+        self.handler.env = type("ContextEnv", (dict,), {"context": {}})({"x.line": child})
+        self.handler._prepare_create_vals = Mock(side_effect=lambda model, vals: vals)
+        self.handler._record_field_value_for_child = Mock(
+            side_effect=lambda parent, field: {"company_id": 3, "partner_id": 5}.get(field),
+        )
+        relation = types.SimpleNamespace(comodel_name="x.line", inverse_name=None)
+        record = types.SimpleNamespace(id=7)
+
+        incoming = {"group_xmlid": "x.group"}
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, incoming),
+            {"group_xmlid": "x.group", "partner_id": 5},
+        )
+        self.handler._record_field_value_for_child.assert_called_once_with(record, "partner_id")
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, {"company_id": 9}),
+            {"company_id": 9, "partner_id": 5},
+        )
+
+    def test_one2many_creation_leaves_computed_schedule_to_native_create(self):
+        child = Mock()
+        child.with_context.return_value = child
+        planned_date = types.SimpleNamespace(compute="_compute_native_schedule")
+        child._fields = {"date_planned": planned_date}
+        self.handler.env = type("ContextEnv", (dict,), {"context": {}})({"x.line": child})
+        self.handler._prepare_create_vals = Mock(side_effect=lambda model, vals: vals)
+        self.handler._record_field_value_for_child = Mock(return_value="2026-12-29 09:30:00")
+        relation = types.SimpleNamespace(comodel_name="x.line", inverse_name=None)
+        record = types.SimpleNamespace(id=7)
+
+        for incoming in ({}, {"date_planned": False}, {"date_planned": "2027-01-11 09:30:00"}):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(
+                    self.handler._prepare_one2many_create_vals(record, relation, incoming),
+                    incoming,
+                )
+        self.handler._record_field_value_for_child.assert_not_called()
+
+        planned_date.compute = None
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, {}),
+            {"date_planned": "2026-12-29 09:30:00"},
+        )
+        self.handler._record_field_value_for_child.assert_called_once_with(record, "date_order")
+
     def test_create_defaults_do_not_materialize_unsupplied_readonly_fields(self):
         policy_path = Path(__file__).resolve().parents[1] / "core" / "api_data_execution_policy.py"
         spec = importlib.util.spec_from_file_location("create_default_policy_under_test", policy_path)
@@ -324,7 +375,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         }, env={"ir.attachment": attachments})
         self.handler._filter_readable_fields = lambda _model, _names: ["id", "name"]
         rows = [{"id": 1, "tech_attachment_ids": [11, 22], "biz_attachment_ids": [33], "other_ids": [44]}]
-        self.handler._attach_relation_display_values(model, rows, attachment_fields=list(model._fields))
+        self.handler._attach_relation_display_values(model, rows, {}, attachment_fields=list(model._fields))
         self.assertEqual(rows[0]["__display_values"], {
             "tech_attachment_ids": [{"id": 11, "label": "Technical attachment"}],
             "biz_attachment_ids": [{"id": 33, "label": "Business attachment"}],
@@ -342,9 +393,93 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "id"]),
                          ["source_id", "id", "source_model"])
         self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "source_model"]),
-                         ["source_id", "source_model"])
+                         ["id", "source_id", "source_model"])
         model.check_field_access_rights.return_value = ["source_id", "other_field"]
-        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id"]), ["source_id"])
+        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id"]), ["id", "source_id"])
+
+    def test_read_projection_preserves_allowed_fields_and_checks_comodel_once(self):
+        def relation(field_type, comodel, **overrides):
+            return types.SimpleNamespace(**{
+                "type": field_type, "comodel_name": comodel,
+                "store": True, "compute": None, "related": None, **overrides,
+            })
+
+        restricted = Mock()
+        restricted.check_access_rights.return_value = False
+        allowed = Mock()
+        allowed.check_access_rights.return_value = True
+        model = Mock(_fields={
+            "name": object(),
+            "private_note": object(),
+            "tags": relation("many2many", "x.tag"),
+            "lines": relation("one2many", "x.restricted"),
+            "other_lines": relation("many2many", "x.restricted"),
+            "computed_lines": relation("one2many", "x.restricted", compute="_compute_lines"),
+            "related_lines": relation("many2many", "x.restricted", related="other_id.line_ids"),
+            "owner": relation("many2one", "x.restricted"),
+        }, env={"x.restricted": restricted, "x.tag": allowed})
+        model.check_field_access_rights.return_value = [name for name in model._fields if name != "private_note"]
+
+        self.assertEqual(
+            self.handler._read_fields_with_reference_models(model, list(model._fields)),
+            ["id", "name", "tags", "computed_lines", "related_lines", "owner"],
+        )
+        model.check_field_access_rights.assert_called_once_with("read", None)
+        restricted.check_access_rights.assert_called_once_with("read", raise_exception=False)
+        allowed.check_access_rights.assert_called_once_with("read", raise_exception=False)
+
+    def test_detail_projects_only_native_readable_many2many_labels(self):
+        tags = Mock()
+        tags._rec_name = "name"
+        tags.search.return_value.read.return_value = [{"id": 5, "name": "Available tag"}]
+        model = types.SimpleNamespace(
+            _fields={
+                "tag_ids": types.SimpleNamespace(type="many2many", comodel_name="x.tag"),
+                "line_ids": types.SimpleNamespace(type="one2many", comodel_name="x.tag"),
+            },
+            env={"x.tag": tags},
+        )
+        self.handler._filter_readable_fields = Mock(return_value=["id", "name"])
+        rows = [{"tag_ids": [5, 6], "line_ids": [5]}, {"tag_ids": []}]
+        self.handler._attach_relation_display_values(model, rows, attachment_fields=model._fields)
+
+        tags.search.assert_called_once_with([("id", "in", [5, 6])])
+        tags.browse.assert_not_called()
+        self.assertEqual(rows[0]["__display_values"], {"tag_ids": [{"id": 5, "label": "Available tag"}]})
+        self.assertEqual(rows[0]["tag_ids"], [5, 6])
+        self.assertNotIn("__display_values", rows[1])
+
+    def test_read_and_list_share_filtered_projection_and_fail_closed(self):
+        for operation in ("read", "versioned_read", "list"):
+            with self.subTest(operation=operation):
+                handler, records = self._versioned_read_fixture()
+                model = handler.env["x.model"]
+                model._fields["lines"] = types.SimpleNamespace(
+                    type="one2many", comodel_name="x.order.line",
+                    store=True, compute=None, related=None,
+                )
+                model.env["x.order.line"].check_access_rights.return_value = False
+                model.search.return_value = records
+                params = {"ids": [1], "fields": ["amount", "lines"]}
+                invoke = handler._op_list if operation == "list" else handler._op_read
+                token = self.module.TOKEN_FIELD
+                if operation == "versioned_read":
+                    params["fields"].append(token)
+
+                records.read.return_value = [{"id": 1, "amount": 100}]
+                with patch.object(self.module, "read_row_version", return_value="row:ok"):
+                    data, meta = invoke("x.model", params, {}, False)
+                row, = data["records"]
+                self.assertEqual(list(row), meta["fields"])
+                self.assertEqual(set(row), {"id", "amount", token} if operation == "versioned_read" else {"id", "amount"})
+                records.read.assert_called_once_with(["id", "amount"])
+
+                records.read.reset_mock()
+                records.read.side_effect = self.module.AccessError("unexpected native denial")
+                with patch.object(self.module, "read_row_version", return_value="row:ok"):
+                    error = invoke("x.model", params, {}, False)
+                self.assertEqual(error["error"]["code"], 403)
+                records.read.assert_called_once_with(["id", "amount"])
 
     def test_x2many_display_projection_requires_relation_tag_semantics(self):
         field = lambda field_type, comodel_name="": types.SimpleNamespace(
@@ -659,16 +794,91 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
 
             query = [("project_id", "=", 7)]
             scope = Mock(return_value=(True, {}))
-            self.assertEqual(native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query),
-                             ({}, [["project_id", "=", 7]]))
+            self.assertEqual(native.resolve_candidate_query(parent, occurrence, "target_id", {}, scope, query),
+                             [["project_id", "=", 7]])
             project.browse.assert_called_once_with(7)
             scope.assert_called_once_with(project, 7, {}, {})
             project.browse.return_value.exists.return_value.check_access_rule.assert_called_once_with("read")
 
             with self.assertRaises(native.NativeRelationDraftContextRequired):
-                native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query + [("project_id", "=", 8)])
+                native.resolve_candidate_query(parent, occurrence, "target_id", {}, scope, query + [("project_id", "=", 8)])
             with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
-                native.resolve_candidate_query({}, reference, "x.target", {}, {}, Mock(return_value=(False, {})), query)
+                native.resolve_candidate_query(parent, occurrence, "target_id", {}, Mock(return_value=(False, {})), query)
+
+    def test_draft_project_binds_with_server_default_company(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        project_field = Mock(type="many2one", comodel_name="x.project")
+        company_field = Mock(type="many2one", comodel_name="res.company")
+        fields = {
+            "project_id": project_field,
+            "company_id": company_field,
+            "target_id": Mock(type="many2one", comodel_name="x.target"),
+        }
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+        parent.env["x.target"]._fields = fields
+
+        class Draft:
+            _fields = fields
+
+            def __getitem__(self, name):
+                return types.SimpleNamespace(id=3) if name == "company_id" else False
+
+        parent.new.return_value = Draft()
+        domain = "[('project_id','=',project_id),('company_id','=',company_id)]"
+        policy = {}
+        native.declare_parent_dependency(
+            policy, "candidate_query",
+            *native.candidate_dependency_status(parent, 0, "target_id", "{}", domain),
+        )
+        declared = policy["relationDraftPolicy"]["candidate_query"]
+        self.assertTrue(declared["accepts_draft_values"])
+        self.assertEqual(declared["draft_defaults"], {"company_id": 3})
+        self.assertEqual(declared["draft_input"], {
+            "carrier": "domain", "parent_field": "project_id", "target_field": "project_id", "operator": "=",
+        })
+        occurrence = ElementTree.Element("field", {"domain": domain})
+        allowed = Mock(return_value=(True, {}))
+        self.assertEqual(native.resolve_candidate_query(
+            parent, occurrence, "target_id", {}, allowed, [("project_id", "=", 77), ("company_id", "=", 9)],
+        ), [["project_id", "=", 77], ["company_id", "=", 3]])
+        with self.assertRaises(native.NativeRelationDraftContextRequired):
+            native.resolve_candidate_query(parent, occurrence, "target_id", {}, allowed, [])
+        with self.assertRaises(native.NativeRelationContextError):
+            native.resolve_candidate_query(
+                parent, occurrence, "target_id", {}, Mock(return_value=(False, {})), [("project_id", "=", 77)],
+            )
+        self.assertEqual(native.candidate_dependency_status(
+            parent, 0, "target_id", "{}", "['|',('project_id','=',project_id),('company_id','=',company_id)]",
+        ), ("requires_saved_parent", None))
+
+    def test_relation_query_keeps_native_domain_without_client_domain(self):
+        from xml.etree import ElementTree
+
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        fields = {"company_id": types.SimpleNamespace(type="many2one", comodel_name="res.company")}
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.env.context = {}
+        parent.env.uid = 7
+        parent.read.return_value = [{"company_id": [8, "Assigned company"]}]
+        for record_id, domain, expected in (
+            (0, "[('state', '=', 'enabled')]", [["state", "=", "enabled"]]),
+            (0, "[('id', '!=', uid), ('active', '=', True)]", [["id", "!=", 7], ["active", "=", True]]),
+            (12, "[('company_id', '=', company_id)]", [["company_id", "=", 8]]),
+        ):
+            with self.subTest(record_id=record_id, domain=domain):
+                parent.__bool__.return_value = bool(record_id)
+                parent.id = record_id
+                occurrence = ElementTree.Element("field", {"domain": domain})
+                self.assertEqual(native.resolve_candidate_query(
+                    parent, occurrence, "target_id", {}, Mock(), [],
+                ), expected)
+        parent.read.assert_called_once_with(["company_id"])
 
     def test_virtual_draft_defaults_resolve_native_many2one_domains_without_saving(self):
         from odoo.addons.smart_core.core import native_relation_context as native
@@ -797,7 +1007,8 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         handler = self.module.ApiDataHandler(env={"x.model": model})
         handler._ensure_records_in_record_scope = Mock(return_value=None)
         handler._apply_record_scope = Mock(return_value=([], {"project_id": 4}))
-        handler._filter_readable_fields = Mock(return_value=["id", "amount"])
+        model._fields["amount"] = object()
+        model.check_field_access_rights.side_effect = lambda operation, fields: list(model._fields)
         handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
         return handler, records
 
@@ -899,7 +1110,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         records.ids = [1]
         records.__len__.return_value = 1
         records.read.return_value = [{"id": 1, field: False}]
-        handler._filter_readable_fields.return_value = ["id", field]
+        handler._filter_readable_fields = Mock(return_value=["id", field])
         self.enterContext(patch.dict(_LEGACY_FIELD_PRESENTATION_REGISTRY))
         register_legacy_field_presentation(model_name, field, {
             "mutation": {
@@ -1221,8 +1432,46 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(model.search.call_args.args[0], combined)
         self.assertTrue(result[1]["domain_raw_applied"])
 
+    def test_list_binds_native_filter_input_before_intersecting_domains(self):
+        model = MagicMock()
+        model._name = "x.model"
+        model._fields = {"id": types.SimpleNamespace(type="integer", groups="", store=True)}
+        model.with_context.return_value = model
+        model.search.return_value.read.return_value = [{"id": 1}]
+        self.handler.env = {"x.model": model}
+        fixed_domain = [("type", "=", "pay")]
+        expression = "[('name', 'ilike', self)]"
+        value = "Q'4"
+        bound_domain = [("name", "ilike", value)]
+
+        reference = {"action_id": 12, "view_id": 8, "field": "name", "occurrence_key": "name@/search[1]/field[1]", "value": value}
+        self.handler._resolve_native_field_filter = Mock(return_value=(expression, repr(fixed_domain)))
+        self.handler._safe_eval_with_runtime = Mock(side_effect=[bound_domain, fixed_domain])
+        combined = ["&", "&", *fixed_domain, *fixed_domain, *bound_domain]
+        with patch.object(sys.modules["odoo.osv.expression"], "AND", return_value=combined) as and_domains:
+            result = self.handler._op_list("x.model", {
+                "fields": ["id"],
+                "domain": fixed_domain,
+                "filter_domain_raw": [reference],
+            }, {}, False)
+        self.assertIsInstance(result, tuple)
+        self.handler._resolve_native_field_filter.assert_called_once_with("x.model", reference)
+        self.assertEqual(self.handler._safe_eval_with_runtime.call_args_list[0].kwargs, {"search_input": value})
+        and_domains.assert_called_once_with([fixed_domain, fixed_domain, bound_domain])
+
+    def test_list_never_evaluates_filter_expression_from_request_or_unavailable_identity(self):
+        reference = {"action_id": 12, "view_id": 8, "field": "name", "occurrence_key": "name@/search[1]/field[1]", "value": "Q"}
+        self.handler._resolve_native_field_filter = Mock(side_effect=ValueError("search view changed"))
+        self.handler._safe_eval_with_runtime = Mock()
+        for layer, code in ((reference, 422), ({**reference, "expression": "[]"}, 400)):
+            result = self.handler._op_list("x.model", {"filter_domain_raw": [layer]}, {}, False)
+            self.assertEqual(result["error"]["code"], code)
+        self.handler._resolve_native_field_filter.assert_called_once_with("x.model", reference)
+        self.handler._safe_eval_with_runtime.assert_not_called()
+
     def test_list_rejects_invalid_filter_domain_expressions(self):
-        for value in ("[]", [False], ["{'not': 'a domain'}"]):
+        for value in ("[]", [False], ["{'not': 'a domain'}"], [{"expression": "[]"}],
+                      [{"expression": "[]", "value": {"self": 1}}]):
             with self.subTest(value=value):
                 result = self.handler._op_list("x.model", {"filter_domain_raw": value}, {}, False)
                 self.assertFalse(result["ok"])
@@ -1314,6 +1563,9 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             def with_context(self, ctx):
                 self.context = ctx
                 return self
+
+            def check_field_access_rights(self, operation, fields):
+                return list(self._fields)
 
             def search(self, domain, order=None, limit=None, offset=0):
                 self.search_domains.append(list(domain or []))
@@ -2286,16 +2538,37 @@ class TestNativeRelationSearch(unittest.TestCase):
         node = {"type": "field", "fieldInfo": info, "attributes": {"context": raw}}
         contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
                     "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}}}
+        contract["dataContract"] = {
+            "dataMeta": {"sourceContext": {"context": {"default_direction": "out"}}},
+        }
         self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
         entry = info["relation_entry"]
         spec = entry["search_dialog"]["execution"]
         self.assertTrue(spec["filters"][0]["available"])
-        native = ElementTree.Element("field", {"context": raw, "domain": "[]"})
+        native = ElementTree.Element("field", {
+            "context": raw,
+            "domain": "[('direction', '=', context.get('default_direction', 'unset'))]",
+        })
         params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
         handler = self.module.ApiDataHandler()
-        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)):
-            returned, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
-            self.assertEqual(returned.env.context["search_mode"], "customer")
+        from odoo.addons.smart_core.core import native_relation_context
+        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)), \
+                patch.object(native_relation_context, "candidate_source") as reopen:
+            for request_context in ({}, {"default_direction": "in"}, {"default_direction": "out"}):
+                with self.subTest(request_context=request_context):
+                    apply_context(request_context)
+                    returned, domain, *_ = self.search.prepare_relation_search(
+                        handler, "x.target", params, {}, request_context,
+                    )
+                    self.assertEqual(returned.env.context["search_mode"], "customer")
+                    self.assertEqual(domain[1][0], [["direction", "=", "out"]])
+                    self.assertEqual(
+                        native_relation_context.resolve_candidate_query(
+                            parent, native, "target_id", {}, Mock(), [],
+                        ),
+                        domain[1][0],
+                    )
+            reopen.assert_not_called()
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", params, {}, {})

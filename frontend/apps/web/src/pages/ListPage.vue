@@ -105,6 +105,7 @@
         :search-placeholder="uiLabel('plain_search_placeholder', '输入业务编号或名称')"
         :columns="columnChoices"
         :visible-columns="enabledColumns"
+        :displayed-columns="displayedColumns"
         :last-visible-column="lastVisibleColumnName"
         :column-disabled-reasons="columnVisibilityDisabledReasons"
         :column-settings-message="columnVisibilityMessage"
@@ -374,6 +375,7 @@ type ColumnOption = {
   name: string;
   label: string;
   optional?: string;
+  nativeFixed?: boolean;
   defaultVisible?: boolean;
   sortable?: boolean;
   type?: string;
@@ -1422,6 +1424,8 @@ const desktopResponsiveCandidates = computed(() => {
   return resolveDesktopListCandidates({
     fields: prioritizedEnabledColumns.value.map((field) => ({
       field,
+      nativeFixed: columnOption(field)?.nativeFixed === true || crossDeviceCriticalColumns.value.includes(field)
+        || field === rowPrimary.value,
       width: resolveListColumnBudgetWidth({
         customWidth: effectiveColumnWidth(field),
         derivedWidth: derivedColumnWidth(field),
@@ -1465,6 +1469,7 @@ const columnDecisionTraceJson = computed(() => JSON.stringify({
   columnOptions: columnChoices.value.map((column) => ({
     name: column.name,
     optional: column.optional,
+    nativeFixed: column.nativeFixed,
     defaultVisible: column.defaultVisible,
     type: column.type,
     cellRole: column.cellRole,

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import _, api, fields, models, tools
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
 
 
@@ -36,7 +36,7 @@ class ScContractExecutionPosition(models.Model):
     ratio_defined = fields.Boolean(string="比例有效", readonly=True, index=True)
 
     def init(self):
-        tools.drop_view_if_exists(self.env.cr, self._table)
+        # Keep dependent contract ledger views in place during module upgrades.
         self.env.cr.execute(
             f"""
             CREATE OR REPLACE VIEW {self._table} AS (
@@ -59,6 +59,7 @@ class ScContractExecutionPosition(models.Model):
                       FROM sc_invoice_registration
                      WHERE contract_id IS NOT NULL
                        AND state IN ('registered', 'legacy_confirmed')
+                       AND active IS TRUE
                      GROUP BY contract_id, direction
                 ), receipt AS (
                     SELECT request.contract_id, SUM(ledger.amount)::numeric AS amount

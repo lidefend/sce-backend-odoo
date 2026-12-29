@@ -197,6 +197,7 @@ from . import test_form_structure_surface_capability_orm
 
 from . import test_native_company_project_isolation
 from . import test_business_role
+from . import test_first_authorization
 
 from . import test_native_business_execution
 
@@ -205,3 +206,5 @@ from . import test_configuration_pack_execution
 from . import test_configuration_fact_validity
 
 from . import test_intent_runtime_first_batch
+
+from . import test_organization_template

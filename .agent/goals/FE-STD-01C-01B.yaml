@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-STD-01C-01B",
+    "title": "采购页面验收守卫对齐当前交互",
+    "status": "active",
+    "formal_product_layer": "P4 verification",
+    "objective": "P4 标准验证工具。明细各编辑分支权限与新增控件参数、表头间距与事件隔离。验证旧断言偏离，不改产品、配置、权限或租户。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/runs/FE-STD-01C-01B/run.json",
+        ".agent/goals/FE-STD-01C-01B.yaml",
+        "scripts/verify/x2many_inline_edit_guard.py",
+        "scripts/verify/frontend_collection_navigation_controls_guard.py",
+        "scripts/verify/test_frontend_collection_navigation_controls_guard.py",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+      ],
+      "product_behavior": "P4 标准验证工具。明细各编辑分支权限与新增控件参数、表头间距与事件隔离。验证旧断言偏离，不改产品、配置、权限或租户。"
+    }
+  }
+}

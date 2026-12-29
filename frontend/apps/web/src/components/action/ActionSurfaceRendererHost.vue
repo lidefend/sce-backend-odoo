@@ -18,8 +18,10 @@
       :action-meta="actionMeta"
       :preference-scope="preferenceScope"
       :reason-code="descriptor.reasonCode"
+      :collection-actions="descriptor.activeRendererKey === 'core.hierarchy_planner' ? collectionActions : undefined"
       @open-record="emit('open-record', $event)"
       @open-action="emit('open-action', $event)"
+      @collection-action="emit('collection-action', $event)"
       @driver-change="emit('driver-change', $event)"
     />
     <slot v-else name="standard" />
@@ -29,16 +31,24 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ActionSurfaceRendererDescriptor } from '../../app/renderers/actionSurfaceRendererRegistry';
+import type { SurfaceCapabilityAction } from '../../app/runtime/actionViewCollectionCapabilityRuntime';
 import { ACTION_SURFACE_RENDERER_COMPONENTS } from './actionSurfaceRendererComponents';
 
 type Dict = Record<string, unknown>;
-const props = withDefaults(defineProps<{ descriptor: ActionSurfaceRendererDescriptor; preferenceScope?: string; actionMeta?: Dict }>(), {
+const props = withDefaults(defineProps<{
+  descriptor: ActionSurfaceRendererDescriptor;
+  preferenceScope?: string;
+  actionMeta?: Dict;
+  collectionActions?: SurfaceCapabilityAction[];
+}>(), {
   preferenceScope: 'default',
   actionMeta: () => ({}),
+  collectionActions: () => [],
 });
 const emit = defineEmits<{
   'open-record': [row: Dict];
   'open-action': [action: Dict];
+  'collection-action': [key: string];
   'driver-change': [kit: string];
 }>();
 const rendererComponent = computed(() => (

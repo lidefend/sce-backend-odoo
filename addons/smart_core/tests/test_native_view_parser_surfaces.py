@@ -6,6 +6,7 @@ import types
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 
 class _ElementWrapper:
@@ -306,6 +307,102 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.tree_form_parser = _TreeFormParserProbe()
         self.base_parser = _BaseParserProbe()
 
+    def test_normalize_toolbar_preserves_action_and_print_semantics(self):
+        toolbar = self.base_parser._normalize_toolbar({
+            "action": [{
+                "id": 12,
+                "type": "ir.actions.act_window",
+                "name": "Open records",
+                "binding_type": "action",
+                "binding_view_types": "list,form",
+                "groups_id": "smart_construction_core.group_sc_role_project_manager,base.group_user",
+            }],
+            "print": [{
+                "id": 21,
+                "type": "ir.actions.report",
+                "name": "Payment request",
+                "binding_type": "report",
+                "binding_view_types": "form,list",
+                "groups_id": "smart_construction_core.group_sc_role_finance_user",
+                "report_name": "smart_construction_core.report_payment_request",
+                "report_type": "qweb-pdf",
+            }],
+        })
+
+        self.assertEqual([row["kind"] for row in toolbar["header"]], ["open", "report"])
+        self.assertEqual([row["source_group"] for row in toolbar["header"]], ["action", "print"])
+        action_payload = toolbar["header"][0]["payload"]
+        self.assertEqual(action_payload["native_type"], "ir.actions.act_window")
+        self.assertEqual(action_payload["binding_type"], "action")
+        self.assertEqual(action_payload["binding_view_types"], ["list", "form"])
+        self.assertEqual(action_payload["groups_xmlids"], [
+            "smart_construction_core.group_sc_role_project_manager",
+            "base.group_user",
+        ])
+        report_payload = toolbar["header"][1]["payload"]
+        self.assertEqual(report_payload["native_type"], "ir.actions.report")
+        self.assertEqual(report_payload["binding_type"], "report")
+        self.assertEqual(report_payload["binding_view_types"], ["form", "list"])
+        self.assertEqual(report_payload["report_name"], "smart_construction_core.report_payment_request")
+        self.assertEqual(report_payload["report_type"], "qweb-pdf")
+
+    def test_safe_get_view_data_requests_native_toolbar_with_get_views(self):
+        class _NativeViewModel:
+            _name = "demo.native.view"
+
+            def __init__(self):
+                self.get_views_calls = []
+
+            def get_views(self, views, options=None):
+                self.get_views_calls.append((views, options))
+                return {
+                    "views": {
+                        "form": {
+                            "id": 77,
+                            "model": self._name,
+                            "arch": "<form><field name=\"name\"/></form>",
+                            "toolbar": {
+                                "print": [{
+                                    "id": 21,
+                                    "type": "ir.actions.report",
+                                    "name": "Payment request",
+                                    "binding_view_types": "form,list",
+                                }],
+                            },
+                        },
+                    },
+                    "models": {
+                        self._name: {
+                            "name": {"type": "char", "string": "Name"},
+                        },
+                    },
+                }
+
+            def get_view(self, *args, **kwargs):
+                raise AssertionError("get_view must not bypass Odoo 17 toolbar-aware get_views")
+
+        model = _NativeViewModel()
+        self.base_parser.env = types.SimpleNamespace(context={})
+        result = self.base_parser._safe_get_view_data(model, "form")
+
+        self.assertEqual(model.get_views_calls, [
+            ([(False, "form")], {"toolbar": True}),
+        ])
+        self.assertEqual(result["_source_view_id"], 77)
+        self.assertEqual(result["fields"]["name"]["type"], "char")
+        self.assertEqual(result["toolbar"]["print"][0]["id"], 21)
+
+    def test_tree_requests_odoo_list_toolbar_key(self):
+        class NativeList:
+            def get_views(self, views, options=None):
+                key = views[0][1]
+                toolbar = {"print": [{"id": 21}]} if key == "list" and options.get("toolbar") else {}
+                return {"views": {key: {"arch": "<tree/>", "type": "tree", "toolbar": toolbar}}}
+
+        self.base_parser.env = types.SimpleNamespace(context={})
+        result = self.base_parser._safe_get_view_data(NativeList(), "tree")
+        self.assertEqual(result["toolbar"]["print"], [{"id": 21}])
+
     def test_analysis_fields_use_native_metadata_and_xml_label_precedence(self):
         metadata = {
             "state": {"string": "状态", "type": "selection", "selection": [("draft", "草稿")]},
@@ -378,6 +475,89 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(result["filters"][0]["name"], "mine")
         self.assertEqual(result["group_by"], ["user_id"])
         self.assertEqual(result["group_by_fields"][0]["field"], "user_id")
+
+    @patch.dict(sys.modules)
+    def test_treasury_action_defaults_survive_native_search_projection(self):
+        from test_page_assembler_view_orchestration_versions import _load_page_assembler
+
+        assembler_class = _load_page_assembler()
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import assemble_unified_page_contract_v2
+
+        assembler = assembler_class.__new__(assembler_class)
+        xml = ET.parse(
+            Path(__file__).resolve().parents[3] / "addons/smart_construction_core/views/projection/treasury_ledger_views.xml"
+        )
+        for action_id, direction in (
+            ("action_sc_treasury_ledger_income", "in"),
+            ("action_sc_treasury_ledger_payment", "out"),
+        ):
+            with self.subTest(action=action_id):
+                action = xml.find(f".//record[@id='{action_id}']")
+                search_id = action.find("field[@name='search_view_id']").get("ref")
+                arch = xml.find(f".//record[@id='{search_id}']/field[@name='arch']/search")
+                native_search = self.parser._parse_search_from_arch(ET.tostring(arch, encoding="unicode"))
+                raw_filter = next(row for row in native_search["filters"] if row["name"] == f"direction_{direction}")
+                self.assertNotIn("key", raw_filter)
+                domain = ast.literal_eval(action.findtext("field[@name='domain']"))
+                context = ast.literal_eval(action.findtext("field[@name='context']"))
+                model = action.findtext("field[@name='res_model']")
+                data = {
+                    "views": {},
+                    "model": model,
+                    "view_type": "tree",
+                    "domain": domain,
+                    "context": context,
+                    "action_identity": {"action_id": 1, "action_xmlid": f"smart_construction_core.{action_id}"},
+                    "action_view_set": {
+                        "complete": True,
+                        "orderedViews": [
+                            {"viewType": view_type, "projectionStatus": "ready"}
+                            for view_type in action.findtext("field[@name='view_mode']").split(",")
+                        ],
+                    },
+                }
+                assembler._inject_search_view_orchestration(
+                    data, env={"app.view.config": None}, model=model,
+                    view_context={}, search_contract={"search": native_search},
+                )
+                assembler._apply_action_search_defaults(data, context)
+                contract = assemble_unified_page_contract_v2(data, source_type="ui.contract")
+                projected = contract["searchContract"]
+                self.assertEqual([row["key"] for row in projected["filters"] if row.get("default")], [f"direction_{direction}"])
+                self.assertEqual([row["field"] for row in projected["group_by"] if row.get("default")], ["project_id"])
+                self.assertEqual(contract["nativeActionContract"]["actionScope"]["domain"], [("direction", "=", direction)])
+
+    @patch.dict(sys.modules)
+    def test_contract_worksheets_project_the_native_contract_number(self):
+        from test_page_assembler_view_orchestration_versions import _load_page_assembler
+
+        root = Path(__file__).resolve().parents[2] / "smart_construction_core"
+        views = ET.parse(root / "views/core/contract_views.xml")
+        profiles = ET.parse(root / "data/contract_execution_component_profile_data.xml")
+        assembler_class = _load_page_assembler()
+        assembler = assembler_class.__new__(assembler_class)
+        assembler.env = {}
+        for direction, contract_type in (("income", "out"), ("expense", "in")):
+            with self.subTest(direction=direction):
+                selector = f".//record[@id='action_construction_contract_{direction}']"
+                action = views.find(selector)
+                context = ast.literal_eval(profiles.find(f"{selector}/field[@name='context']").get("eval"))
+                view_id = action.find("field[@name='view_id']").get("ref")
+                arch = views.find(f".//record[@id='{view_id}']/field[@name='arch']/tree")
+                fields_info = {node.get("name"): {"type": "char"} for node in arch.findall("field")}
+                tree = self.tree_form_parser._parse_tree_view(ET.tostring(arch, encoding="unicode"), fields_info)
+                data = {
+                    "head": {"model": action.findtext("field[@name='res_model']")},
+                    "domain": ast.literal_eval(action.findtext("field[@name='domain']")),
+                    "fields": fields_info,
+                    "views": {"tree": tree},
+                }
+                assembler._inject_native_collection_presentation(data, context)
+
+                sheet = tree["collection_presentation"]["config"]["sheet"]
+                self.assertIn("name", sheet["fields"])
+                self.assertEqual(next(col["label"] for col in sheet["columns"] if col["field"] == "name"), "平台合同编号")
+                self.assertEqual(sheet["domain"], [("type", "=", contract_type)])
 
     def test_search_parser_separates_search_panel_and_duplicate_group_by_occurrences(self):
         result = self.parser._parse_search_from_arch("""
@@ -1282,6 +1462,13 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         action = self.tree_form_parser._button_to_action(element, level="header")
 
         self.assertEqual(action["presentation"]["tier"], "secondary")
+
+    def test_object_button_projects_declared_public_parameters(self):
+        for key in ("document_layout", "_private", "invalid.name"):
+            options = repr({"required_params": [key]})
+            element = _parse_test_xml(f'<button type="object" name="action_settings" string="Settings" options="{options}"/>')
+            action = self.tree_form_parser._button_to_action(element, level="header")
+            self.assertEqual(action.get("required_params", []), [key] if key == "document_layout" else [])
 
     def test_smart_button_projects_to_authoritative_stat_region(self):
         element = _parse_test_xml(

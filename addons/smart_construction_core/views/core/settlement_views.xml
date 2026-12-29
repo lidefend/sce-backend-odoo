@@ -26,6 +26,7 @@
                     <field name="attachment_count"/>
                     <field name="state"/>
                     <field name="document_date"/>
+                    <field name="source_contract_no"/>
                 </tree>
             </field>
         </record>
@@ -42,6 +43,7 @@
                     <field name="contract_id"/>
                     <field name="general_contract_id"/>
                     <field name="source_contract_name"/>
+                    <field name="source_contract_no" operator="ilike"/>
                     <field name="partner_id"/>
                     <field name="settlement_category_id" string="结算分类"/>
                     <field name="settlement_category_display" string="结算分类"/>
@@ -118,8 +120,10 @@
                                     <field name="project_id" options="{'no_create': True}" required="1"
                                            readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="contract_source_kind" readonly="1"/>
+                                    <field name="contract_candidate_type" invisible="1"/>
                                     <field name="contract_id"
-                                           domain="[('project_id','=',project_id),('company_id','=',company_id)]"
+                                           domain="[('project_id','=',project_id),('company_id','=',company_id),('type','=',contract_candidate_type)]"
+                                           options="{'relation_entry': {'display_field': 'display_name'}}"
                                            invisible="contract_source_kind == 'general_contract'"
                                            readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="general_contract_id"
@@ -174,7 +178,7 @@
                                     <field name="remaining_amount" readonly="1" string="剩余可申请"/>
                                     <field name="contract_id"
                                            domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
-                                           options="{'no_create': True}"
+                                           options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}"
                                            invisible="parent.contract_source_kind == 'general_contract'"/>
                                     <field name="general_contract_id"
                                            options="{'no_create': True}"
@@ -189,7 +193,7 @@
                                         <field name="amount" readonly="1"/>
                                         <field name="contract_id"
                                                domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
-                                               options="{'no_create': True}"
+                                               options="{'no_create': True, 'relation_entry': {'display_field': 'display_name'}}"
                                                invisible="parent.contract_source_kind == 'general_contract'"/>
                                         <field name="general_contract_id"
                                                options="{'no_create': True}"

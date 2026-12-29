@@ -83,10 +83,10 @@ class ComponentDriverTakeoverInventoryTest(unittest.TestCase):
             report["bridgeBehaviorBypasses"],
         )
 
-    def test_current_bridge_consumers_are_reported_instead_of_hidden(self) -> None:
+    def test_native_feedback_uses_adapter_and_professional_select_remains_visible(self) -> None:
         report = MODULE.build_inventory()
         pairs = {(row["officialComponent"], row["source"]) for row in report["bridgeBehaviorBypasses"]}
-        self.assertIn((
+        self.assertNotIn((
             "alert",
             "frontend/apps/web/src/components/template/NativeNodeComponent.vue",
         ), pairs)

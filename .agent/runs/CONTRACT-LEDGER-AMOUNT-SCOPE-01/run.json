@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6ea9568f0a2022b07b5700c6c600fa1ea0659c9a",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+    ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
+    "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+    "addons/smart_construction_core/models/core/income_contract_ledger.py",
+    "addons/smart_construction_core/models/support/contract_business.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/models/core/general_contract.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/role_scope.py",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "config/ci/contract_mechanism_impact_v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 17 安装态与定向发布校验"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core",
+      "reason": "在受管隔离库验证收支台账的来源权限和同一角色授权范围。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+        "addons/smart_construction_core/models/core/income_contract_ledger.py",
+        "addons/smart_construction_core/models/support/contract_business.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/models/core/general_contract.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/role_scope.py",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "用有票有实收实付的样本复核三类合同与台账，完成精确 HEAD 四项远端检查。",
+  "id": "CONTRACT-LEDGER-AMOUNT-SCOPE-01",
+  "branch": "feature/contract-ledger-source-amount-scope",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+  "record": ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
+  "execution_evidence": {
+    "before": "台账直接汇总合同和收支字段，未按同一角色的来源记录及金额权限投影。",
+    "change": "台账记录范围衔接来源记录，复用现有角色金额读值策略。",
+    "targeted_orm": "全新安装 1/1，复合金额与多人角色范围扩展验证 1/1，五项源码及测试逐字节一致。执行日志 SHA-256 f1a9a92e151a2c743f2390688701f2914722cc2a16dc6ef4b684407b36733e7a。",
+    "four_authorization_cases": {
+      "result": "受管全新安装 1/1。直营仅经营、联营仅资金、跨角色不拼接、同角色完整授权全部通过，覆盖收支项目合同与日常合同台账。",
+      "execution_log_sha256": "0cb60356857869691c6ddbbf03066f37840f9342b5fe4213b6652db85fb31447",
+      "receipt_sha256": "f74a3dd43b4681e2fe2da543aae8eadb7ae4211a740829118d605334c7a3cf57"
+    },
+    "invoice_policy": "合同和台账的累计开票、已开票不叠加金额组。未开票沿用其合同金额输入的读取边界。实际收付款及复合余额保留既有保护。",
+    "r1": "支出履约直接显示原生未开票金额；现金执行余额和比例沿用源合同同角色经营及资金要求；日常合同开票沿用原生合同读写及记录权限，与资金金额独立。"
+  },
+  "native_reuse": {
+    "decision": "支出履约直接引用原生未开票字段，委托合同沿用底层字段的复合权限。",
+    "upstream": "Odoo 原生计算金额字段、字段组、视图标签、列表汇总及行业已有角色字段范围。",
+    "gap": "台账没有承接来源记录和金额权限的联合约束。",
+    "extension": "复用已有同角色金额范围验证。日常合同开票沿用原生合同权限，资金权限限于实际收付款及依赖收付款的金额。",
+    "verification": "隔离项目合同、收支委托记录和统一台账对照非零合同、开票、实际收付款，覆盖跨场景角色、同角色和写入默认值。",
+    "candidate_digest": "61bd8a066297cb3e13e6a2d45acf41c7134ed0ea08246c10878f1e993107f3eb"
+  }
+}

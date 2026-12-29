@@ -1,0 +1,97 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c868dfb3b4cb4d6180ecee9c74ca831b57bf9d52",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-CONTRACT-AMOUNT-SOURCE-01.yaml",
+    ".agent/runs/BE-CONTRACT-AMOUNT-SOURCE-01/run.json",
+    "addons/smart_construction_core/models/support/contract_business.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/views/core/contract_views.xml",
+    "addons/smart_construction_core/models/core/income_contract_ledger.py",
+    "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+    "scripts/verify/business_fact_backfill_audit.py",
+    "scripts/verify/business_fact_residual_gap_classifier.py",
+    "scripts/verify/formal_action_runtime_drift_audit.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 17 安装态与定向发布校验"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core",
+      "reason": "对照收支方向及有无经营金额权限的普通结算账号，核对原生字段、台账和已有结算提交。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/contract_business.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/views/core/contract_views.xml",
+        "addons/smart_construction_core/models/core/income_contract_ledger.py",
+        "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+        "scripts/verify/business_fact_backfill_audit.py",
+        "scripts/verify/business_fact_residual_gap_classifier.py",
+        "scripts/verify/formal_action_runtime_drift_audit.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "执行真实安装态字段退役及窗口动作 context 对账，提交新候选四项 CI。",
+  "id": "BE-CONTRACT-AMOUNT-SOURCE-01",
+  "branch": "fix/contract-amount-single-source",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BE-CONTRACT-AMOUNT-SOURCE-01.yaml",
+  "record": ".agent/goals/BE-CONTRACT-AMOUNT-SOURCE-01.yaml",
+  "execution_evidence": {
+    "before": "四组普通结算账号隔离回放证实，有限账号读取 amount_untaxed 被拒绝，直接读取及 API 列表读取 visible_contract_amount 能取得相同金额。",
+    "change": "退役同义金额副本及其反写，使用受保护原生字段作为产品视图、关系候选和台账 SQL 的唯一来源。直接依赖原始金额的展示余额同步使用经营金额读权限。",
+    "targeted_orm": "初版产品候选受管安装态专项 6/6。R1 重复列清理后正式 Action 静态校验 11/11。",
+    "r1_scope": "金额字段退役类型由独立治理 #1448 交付。台账来源及经营方式额度读值由独立功能分支交付。",
+    "r1_action_context": "安装态暴露原生窗口动作 context 的结构化对账缺口。按 Odoo 实际持久化值求值并完整对比字典。"
+  },
+  "native_reuse": {
+    "candidate_digest": "303992ec5b1beb2b2c4feb95d45b8d5921178d429b7ab538aa6651cd53e14b66",
+    "decision": "退役原合同金额同义副本，并让所有直接消费者读取已有原生字段 amount_untaxed。",
+    "upstream": "Odoo 原生计算金额字段、字段组、视图标签、列表汇总及行业已有角色字段范围。",
+    "gap": "两个持久化展示字段复制相同金额，但未继承金额组。台账和金额余额也能转交这份事实。",
+    "extension": "清理旧计算及反向写入，直接复用原生字段及经营金额组。台账沿用现有记录范围，公式使用同一金额作为输入。",
+    "verification": "同一隔离企业的两种普通结算账号覆盖收支合同、台账、正向办理。正式 Action 静态校验及产品事实 ORM 按精准选测执行。"
+  }
+}

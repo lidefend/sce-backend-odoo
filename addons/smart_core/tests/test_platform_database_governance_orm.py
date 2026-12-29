@@ -7,6 +7,8 @@ directly -- database isolation never replaces record permission, and platform
 database management never grants customer business data read.
 """
 import os
+import json
+
 from unittest.mock import patch
 
 from odoo import SUPERUSER_ID, fields
@@ -93,6 +95,13 @@ class TestPlatformDatabaseGovernance(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        # A cloned installation template can already reserve the control duty.
+        control_namespace = self.env["sc.platform.namespace"].sudo().search([
+            ("duty_key", "=", "platform_control"),
+            ("audience", "=", "platform-admin"),
+        ], limit=1)
+        if control_namespace:
+            control_namespace.database_name = self.env.cr.dbname
         configure_test_entry_namespace(
             self.env,
             alias="platform",
@@ -343,6 +352,52 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         )
 
     def test_customer_opening_receipt_gates_activation(self):
+        historical_db = "sc_db_gov_historical_opening"
+        legacy = self._declared_namespace(
+            historical_db, "ns_941f22fab234",
+            data_purpose="customer", environment_role="customer_production",
+        )
+        self.Registry._apply_operation(historical_db, "provision")
+        legacy_target = {"database": historical_db, "tenant_key": legacy.tenant_key, "duty_key": legacy.duty_key}
+        legacy_proof = {"company_id": 2, "registration_id": 1, "admin_id": 2}
+        self.env.cr.execute(
+            "UPDATE sc_platform_namespace SET business_opened_at = NOW(), business_opening_proof = %s WHERE id = %s",
+            (json.dumps(legacy_proof), legacy.id),
+        )
+        legacy.invalidate_recordset()
+        snapshot = legacy._read_legacy_reconciliation(**legacy_target)
+        self.assertEqual(snapshot["binding"], {})
+        witness = {
+            "namespace_id": snapshot["namespace_id"], "historical_receipt_sha256": snapshot["historical_receipt_sha256"],
+            "database_uuid": "00000000-0000-4000-8000-000000000009", "database_oid": "12345",
+            "company_id": 1, "registration_id": 1, "admin_id": 2, "declaration_sha256": "9" * 64,
+        }
+        reconcile = {**legacy_target, "operation": "reconcile", "previous_generation": None, "evidence_ref": "historical-orm"}
+        for invalid in (None, dict(witness, historical_receipt_sha256="0" * 64),
+                        dict(witness, namespace_id="ns_000000000999")):
+            with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+                legacy._begin_database_instance(**reconcile, reconciliation=invalid)
+        self.assertEqual(legacy._read_legacy_reconciliation(**legacy_target)["binding"], {})
+        enrolled = legacy._begin_database_instance(**reconcile, reconciliation=witness)
+        self.assertEqual(legacy._begin_database_instance(**reconcile, reconciliation=witness), enrolled)
+        with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+            legacy._begin_database_instance(**reconcile, reconciliation=dict(witness, company_id=3))
+        with self.assertRaisesRegex(ValidationError, "RECONCILIATION_WITNESS_MISMATCH"):
+            legacy._bind_database_instance(
+                **legacy_target, instance_generation=enrolled["generation"],
+                database_uuid="00000000-0000-4000-8000-000000000010",
+            )
+        enrolled = legacy._bind_database_instance(
+            **legacy_target, instance_generation=enrolled["generation"], database_uuid=witness["database_uuid"],
+        )
+        self.assertEqual(legacy._begin_database_instance(**reconcile, reconciliation=witness), enrolled)
+        self.assertEqual(legacy.business_opening_proof, legacy_proof)
+        legacy_audits = legacy._registration().operation_ids.filtered(lambda row: row.operation == "instance_begin")
+        self.assertEqual(len(legacy_audits), 1)
+        self.assertEqual(legacy_audits.result["instance_evidence"]["previous_opening"], legacy_proof)
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            legacy._assert_business_opening_before_activation(legacy._registration())
+
         db_name = "sc_db_gov_opening"
         namespace = self._declared_namespace(
             db_name,
@@ -351,11 +406,27 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             environment_role="customer_production",
         )
         self.Registry._apply_operation(db_name, "provision")
+        target = {"database": db_name, "tenant_key": namespace.tenant_key, "duty_key": namespace.duty_key}
+        instance = namespace._begin_database_instance(
+            **target, operation="provision", evidence_ref="platform-orm-test", previous_generation=None,
+        )
+        database_uuid = "00000000-0000-4000-8000-000000000001"
+        namespace._bind_database_instance(
+            **target, instance_generation=instance["generation"], database_uuid=database_uuid,
+        )
         manager = namespace.with_user(self.platform_admin)
         proof = {
+            "instance_generation": instance["generation"],
+            "database_uuid": database_uuid,
             "company_id": self.customer_company.id,
             "registration_id": self.customer_registration.id,
             "admin_id": self.bystander.id,
+            "first_authorization_change_id": 501,
+            "first_authorization_assignment_id": 502,
+            "first_authorization_role_id": 503,
+            "first_authorization_role_version_id": 504,
+            "first_authorization_instance_generation": instance["generation"],
+            "first_authorization_state": "completed",
             "enterprise_initialization_allowed": True,
         }
         args = {"database": db_name, "tenant_key": namespace.tenant_key, "proof": proof}
@@ -365,6 +436,35 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             manager._record_business_opening(**args)
         with self.assertRaises(AccessError):
             namespace.write({"business_opening_proof": proof})
+
+        registration = namespace._registration()
+        original_binding = registration.instance_binding
+        original_history = registration.operation_ids.ids
+        restore = {**target, "operation": "restore", "evidence_ref": "platform-orm-restore",
+                   "previous_generation": instance["generation"]}
+        with self.assertRaisesRegex(ValidationError, "RESTORE_PREDECESSOR_REQUIRED"):
+            namespace._begin_database_instance(**restore)
+        self.assertEqual(registration.instance_binding, original_binding)
+        self.assertFalse(namespace.business_opened_at)
+        self.assertFalse(namespace.business_opening_proof)
+        self.assertEqual(registration.operation_ids.ids, original_history)
+
+        historical = {key: value for key, value in proof.items() if not key.startswith("first_authorization_")}
+        self.env.cr.execute(
+            "UPDATE sc_platform_namespace SET business_opened_at = NOW(), business_opening_proof = %s WHERE id = %s",
+            (json.dumps(historical), namespace.id),
+        )
+        namespace.invalidate_recordset()
+        historical_opened_at = namespace.business_opened_at
+        with self.assertRaisesRegex(ValidationError, "RESTORE_PREDECESSOR_REQUIRED"):
+            namespace._begin_database_instance(**restore)
+        self.assertEqual(registration.instance_binding, original_binding)
+        self.assertEqual(registration.operation_ids.ids, original_history)
+        self.assertEqual(namespace.business_opening_proof, historical)
+        self.assertEqual(namespace.business_opened_at, historical_opened_at)
+        self.assertEqual(namespace.lifecycle_state, "provisioned")
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            manager.action_activate()
 
         idle_target = {"database": db_name, "tenant_key": namespace.tenant_key, "duty_key": namespace.duty_key}
         self.assertEqual(namespace._claim_business_opening(**idle_target), {"state": "idle"})
@@ -380,7 +480,27 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         target["duty_key"] = namespace.duty_key
         claim = namespace._claim_business_opening(**target)
         self.assertEqual(claim["job_id"], request["res_id"])
+        proof["first_authorization_task_id"] = claim["job_id"]
         self.assertEqual(namespace._claim_business_opening(**target), {"state": "busy"})
+        namespace._business_opening_job().heartbeat_at = fields.Datetime.subtract(fields.Datetime.now(), minutes=16)
+        claim = namespace._claim_business_opening(**target)
+        self.assertEqual(claim["job_id"], request["res_id"])
+        self.assertEqual(namespace._business_opening_job().result_json["failure_stage"], "tenant_unknown")
+        for stage in ("tenant", "tenant_unknown", "carrier"):
+            self.assertEqual(namespace._fail_business_opening(
+                **target, claim=claim, stage=stage,
+            ), {"state": "failed"})
+            failed = namespace._business_opening_job()
+            self.assertEqual(failed.result_json["failure_stage"], "tenant_unknown")
+            self.assertEqual(manager.action_open_business_opening()["res_id"], request["res_id"])
+            next_claim = namespace._claim_business_opening(**target)
+            self.assertEqual(next_claim["job_id"], request["res_id"])
+            self.assertEqual(next_claim["receipt_source_task_id"], request["res_id"])
+            self.assertFalse(next_claim["resume_receipt"])
+            self.assertNotEqual(next_claim["attempt"], claim["attempt"])
+            with self.assertRaisesRegex(ValidationError, "CLAIM_MISMATCH"):
+                namespace._record_business_opening(**target, claim=claim, proof=proof)
+            claim = next_claim
         self.assertEqual(namespace._fail_business_opening(
             **target, claim=claim, stage="receipt",
         ), {"state": "failed"})
@@ -389,6 +509,13 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertNotEqual(retry["res_id"], request["res_id"])
         self.assertEqual(retry_claim["job_id"], retry["res_id"])
         self.assertTrue(retry_claim["resume_receipt"])
+        self.assertEqual(retry_claim["receipt_source_task_id"], claim["job_id"])
+        scope = namespace._inspect_business_opening_claim(**target, claim=retry_claim)
+        self.assertEqual(scope["receipt_source_task_id"], claim["job_id"])
+        with self.assertRaisesRegex(ValidationError, "TASK_MISMATCH"):
+            namespace._record_business_opening(**target, claim=retry_claim, proof={
+                **proof, "first_authorization_task_id": retry_claim["job_id"],
+            })
         with self.assertRaisesRegex(ValidationError, "CLAIM_MISMATCH"):
             namespace._record_business_opening(**args, claim=claim, duty_key=target["duty_key"])
         self.assertEqual(namespace._record_business_opening(
@@ -403,6 +530,67 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         self.assertNotIn("business_opening_proof", copied)
         self.assertTrue(manager.action_activate())
         self.assertEqual(namespace.lifecycle_state, "active")
+
+        replacement = namespace._begin_database_instance(**restore)
+        self.assertEqual(namespace._begin_database_instance(**restore), replacement)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
+        self.assertNotEqual(replacement["generation"], instance["generation"])
+        self.assertEqual(namespace.lifecycle_state, "active")
+        self.assertEqual(namespace.business_opening_state, "unverified")
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "idle"})
+        history = namespace._registration().operation_ids.filtered(
+            lambda row: row.operation == "instance_begin"
+        )
+        self.assertIn(proof, [row.result["instance_evidence"]["previous_opening"] for row in history])
+        namespace._bind_database_instance(
+            **target, instance_generation=replacement["generation"], database_uuid=database_uuid,
+        )
+        self.assertEqual(namespace.business_opening_state, "pending")
+        with self.assertRaisesRegex(ValidationError, "INSTANCE_GENERATION_MISMATCH"):
+            namespace._record_business_opening(**args, claim=retry_claim)
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            namespace._assert_business_opening_before_activation(namespace._registration())
+        with self.assertRaisesRegex(UserError, "对账"):
+            manager.action_open_business_opening()
+        new_proof = {
+            **proof, "instance_generation": replacement["generation"],
+            "restore_evidence_ref": restore["evidence_ref"],
+            "effective_role_version_id": proof["first_authorization_role_version_id"],
+        }
+        with self.assertRaisesRegex(ValidationError, "LINEAGE_MISMATCH"):
+            namespace._record_business_opening(**target, proof={
+                **new_proof, "first_authorization_task_id": retry_claim["job_id"],
+            })
+        for _ in range(2):
+            self.assertEqual(namespace._record_business_opening(**target, proof=new_proof), namespace.namespace_id)
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "done"})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**restore)
+        with self.assertRaisesRegex(ValidationError, "GENERATION_MISMATCH"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": replacement["generation"]})
+        later = namespace._begin_database_instance(
+            **{**restore, "evidence_ref": "platform-orm-second-restore", "previous_generation": replacement["generation"]}
+        )
+        namespace._bind_database_instance(
+            **target, instance_generation=later["generation"], database_uuid=database_uuid,
+        )
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._begin_database_instance(**{**restore, "previous_generation": later["generation"]})
+        with self.assertRaisesRegex(ValidationError, "OPERATION_COMPLETED"):
+            namespace._read_database_instance(**target, reset_reference=restore["evidence_ref"])
+        reset = namespace._begin_database_instance(
+            **target, operation="reset", evidence_ref="platform-orm-reset",
+            previous_generation=later["generation"], reset_source={"database_oid": "71"},
+        )
+        reset_binding = {
+            **target, "instance_generation": reset["generation"], "database_uuid": database_uuid,
+        }
+        for same_database in ({}, {"reset_database_oid": "71"}):
+            with self.assertRaisesRegex(ValidationError, "RESET_REPLACEMENT_REQUIRED"):
+                namespace._bind_database_instance(**reset_binding, **same_database)
+        replacement = namespace._bind_database_instance(**reset_binding, reset_database_oid="72")
+        self.assertEqual(replacement["reset_database_oid"], "72")
 
     def test_database_provision_job_tracks_progress_and_recovers(self):
         db_name = "sc_db_gov_progress"
@@ -458,10 +646,11 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         ) as prepare_company, patch.object(
             platform_tenant_management,
             "_bind_tenant_environment_identity",
+            return_value="00000000-0000-4000-8000-000000000001",
         ) as bind_identity, patch.object(
             platform_tenant_management,
-            "_assign_tenant_admin_groups",
-        ) as assign_groups, patch.object(
+            "_prepare_customer_admin_account",
+        ) as prepare_admin, patch.object(
             platform_tenant_management.PlatformDatabaseCreateWizard,
             "_transfer_database_ownership",
         ):
@@ -490,11 +679,11 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             db_name,
             tenant_key="dbgov-provision-job",
             environment_role="customer_production",
+            instance_generation=registration.instance_binding["generation"],
         )
-        assign_groups.assert_called_once_with(
+        prepare_admin.assert_called_once_with(
             db_name,
             "admin",
-            ["smart_core.group_smart_core_admin"],
         )
         job.invalidate_recordset()
         self.assertEqual(job.status, "done")
@@ -891,6 +1080,36 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             self.Access.with_user(self.security_admin).approve_access(opened["access_id"])
         with self.assertRaises(UserError):
             self.Access.with_user(self.security_admin).revoke_access(opened["access_id"])
+
+    def test_role_supplement_approval_preserves_original_decisions_and_cannot_mix_operations(self):
+        from odoo.addons.smart_core.security import data_space_provisioning
+        self._activated_database(self.db_name)
+        self.env["ir.config_parameter"].sudo().set_param("sc.platform.control_db", self.env.cr.dbname)
+        self.assertIn("role_supplement", data_space_provisioning.load_declaration()["maintenance_access"]["operations"])
+        scope = dict(
+            requester_id=self.platform_admin.id, evidence_reference=self.EVIDENCE,
+            operator_identity_key="smart_core.dbgov_test_operator", subject_checksum="b" * 64,
+        )
+        with self.assertRaisesRegex(ValidationError, "MUST_STAND_ALONE"):
+            self.Access._request_access(
+                self.db_name, "migrate", "invalid mixed approval",
+                operations=["grant", "role_supplement"], **scope,
+            )
+        reviewer = self.Access.with_user(self.security_admin)
+        first = self.Access._request_access(
+            self.db_name, "migrate", "original review", operations=["role_supplement"], **scope,
+        )["access_id"]
+        reviewer.approve_access(first)
+        reviewer.revoke_access(first, "withdraw the original decision")
+        second = self.Access._request_access(
+            self.db_name, "migrate", "replacement review", operations=["role_supplement"], **scope,
+        )["access_id"]
+        reviewer.approve_access(second)
+        decisions = self.Access.with_user(SUPERUSER_ID)._role_supplement_approval(
+            db_name=self.db_name, subject_checksum=scope["subject_checksum"],
+        )
+        self.assertEqual([(row["access_id"], row["state"]) for row in decisions], [(second, "approved"), (first, "revoked")])
+        self.assertIsNone(self.Access._approved_access_projection(db_name=self.db_name, capability="migrate"))
 
     def test_a_revoked_approval_stops_authorizing(self):
         self._activated_database(self.db_name)

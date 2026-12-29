@@ -49,6 +49,7 @@ from scripts.ops.owned_logic_validation import (
 )
 from scripts.dev import changed_odoo_tests
 from scripts.ci import ci_path_ownership, contract_mechanism_impact
+from scripts.test.product_fact_scope_transport import encode_scope
 from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
 
 WATCH_ROOTS = (
@@ -7558,17 +7559,21 @@ def execute_targets(
         target_environment = {}
         if product_scope and target == product_scope["target"]:
             target_environment = {
-                "SC_CONFIGURATION_FACT_SCOPE": json.dumps(
-                    product_scope.get("configuration_fact_scope"),
-                    ensure_ascii=True,
-                    sort_keys=True,
-                    separators=(",", ":"),
+                "SC_CONFIGURATION_FACT_SCOPE": encode_scope(
+                    json.dumps(
+                        product_scope.get("configuration_fact_scope"),
+                        ensure_ascii=True,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    )
                 ),
-                "SC_NATIVE_FIELD_SCOPE": json.dumps(
-                    product_scope.get("native_field_scope"),
-                    ensure_ascii=True,
-                    sort_keys=True,
-                    separators=(",", ":"),
+                "SC_NATIVE_FIELD_SCOPE": encode_scope(
+                    json.dumps(
+                        product_scope.get("native_field_scope"),
+                        ensure_ascii=True,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    )
                 ),
             }
         if variables:

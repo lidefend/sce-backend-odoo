@@ -217,6 +217,7 @@ export function canonicalFieldToFormSection(
     helpText: typeof field.fieldDescriptor.help === 'string' ? field.fieldDescriptor.help : undefined,
     maxLength: field.maxLength,
     inputPlaceholder: field.placeholder || undefined,
+    password: field.password,
     span: field.span,
     value: relation ? relation.displayName : field.value,
     readonlyDisplayText: isReferenceType(type) ? field.referenceText ?? referenceDisplay(

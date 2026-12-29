@@ -570,13 +570,21 @@ export interface UserViewPreferenceContract {
 
 export type ApiDataListContextLayer = Record<string, unknown> | string;
 
+export type ApiDataListFilterDomain = string | {
+  action_id: number;
+  view_id: number;
+  field: string;
+  occurrence_key: string;
+  value: string | number | boolean;
+};
+
 export interface ApiDataListRequest {
   op: 'list';
   model: string;
   fields?: string[] | '*';
   domain?: unknown[] | string;
   domain_raw?: string;
-  filter_domain_raw?: string[];
+  filter_domain_raw?: ApiDataListFilterDomain[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;
@@ -739,8 +747,14 @@ export interface FileDownloadRequest {
   model?: string;
   res_model?: string;
   res_id?: number;
+  res_ids?: number[];
   record_id?: number;
   name?: string;
+  report_action_id?: number;
+  scene_key?: string;
+  action_id?: number;
+  menu_id?: number;
+  view_type?: string;
 }
 
 export interface FileDownloadResponse {
@@ -753,6 +767,9 @@ export interface FileDownloadResponse {
   legacy_url?: string;
   res_model: string;
   res_id: number;
+  res_ids?: number[];
+  report_action_id?: number;
+  report_type?: string;
 }
 
 export interface LoadViewRequest {

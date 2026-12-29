@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PUB-01",
+    "title": "场景生成与安装 XML 对账",
+    "status": "active",
+    "formal_product_layer": "P4 delivery validation of P1 product facts",
+    "layer_target": "场景生成与安装 XML 对账",
+    "module": [
+      "smart_construction_core",
+      "scripts"
+    ],
+    "standard_vs_user_specific": "标准产品验证",
+    "objective": "场景生成与安装 XML 对账",
+    "why_here": "验证已有 P1 声明及生效投影。",
+    "why_not_elsewhere": [
+      "复用现有验证入口和事实。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/PUB-01.yaml",
+        ".agent/runs/PUB-01/run.json",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "addons/smart_construction_core/data/product_scenario_seed.xml"
+      ],
+      "product_behavior": "静态交付对账"
+    },
+    "acceptance": [
+      "verify.product.scenario.organization.unit"
+    ],
+    "exclusions": [
+      "部署、业务授权策略变更、并行门禁"
+    ],
+    "rollback": "回退本专题静态验证及生成差异。",
+    "run": ".agent/runs/PUB-01/run.json"
+  }
+}

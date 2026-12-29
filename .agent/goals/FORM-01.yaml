@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: FORM-01
+  status: active
+  title: Mask native password fields in standard web forms
+  formal_product_layer: P0 native form consumption
+  objective: Render Odoo password field occurrences through the existing masked ScInput in both create and edit forms.
+  exclusions:
+    - Authentication and role changes
+    - Industry-specific form logic or new contract properties
+    - Practice tenant deployment before joint acceptance

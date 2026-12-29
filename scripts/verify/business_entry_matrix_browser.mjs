@@ -24,6 +24,7 @@ import { matrixLoginUrl } from './business_entry_matrix_model.mjs';
 import fs from 'node:fs';
 import { surface } from './business_entry_matrix_scope.mjs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { launchChromium } from './playwright_runtime.mjs';
 import {
   findReleasedNavigationTargetByMenuXmlid,
@@ -90,7 +91,8 @@ const OUT_DIR = process.env.SC_ACCEPTANCE_OUTPUT_DIR
 // with zero conclusions, so an interrupted pass proved nothing about the part it
 // did reach. Writing each conclusion as it is produced makes an interrupted run
 // a usable partial observation that the next pass resumes from.
-const EXECUTION_BINDING = observationBinding(surface());
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const EXECUTION_BINDING = isMain ? observationBinding(surface()) : null;
 const SUMMARY_PATH = path.join(OUT_DIR, 'summary.json');
 const ENTRIES_PATH = path.join(OUT_DIR, 'entries.jsonl');
 // Bounded session recovery. A rejected intent drops the app to /login; the
@@ -172,7 +174,13 @@ function envelopeData(body) {
   return (body && (body.data || (body.result && (body.result.data || body.result)))) || {};
 }
 
-function attachCapture(page, state) {
+export function attachCapture(page, state) {
+  page.on('request', (request) => {
+    if (!request.url().includes('/api/v1/intent')) return;
+    let payload;
+    try { payload = request.postDataJSON(); } catch { return; }
+    if (payload?.intent === 'scenario.activation.catalog.get') state.scenarioCatalogRequest = request;
+  });
   page.on('pageerror', (error) => consoleErrors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(`console.error: ${message.text()}`.slice(0, 300));
@@ -390,9 +398,14 @@ const PRESENTATIONS = {
     recordSelector: null,
     expectsRecords: false,
   },
-  // A page can override its action's tree/form surface through the action
-  // context (`sc_web_route`); the runtime then publishes the page-mode
-  // declaration on the page root. The adapter only reads that declaration.
+  // The enterprise catalog declares readiness on its own panel, independently
+  // of the generic admin page's section lifecycle.
+  enterprise_business_scope: {
+    csvTokens: ['admin:enterprise_business_scope'],
+    surfaceSelector: '#enterprise-scenario-activation[data-semantic-component="ScenarioActivationPanel"][data-state]:visible',
+    stateAttribute: 'data-state',
+    expectsRecords: false,
+  },
   admin: {
     csvTokens: ['admin:business_config_surface'],
     surfaceSelector: '[data-product-page-mode="admin"]',
@@ -438,6 +451,46 @@ const SEMANTIC_PRESENTATIONS = {
   activity: 'aggregate',
   dashboard: 'aggregate',
 };
+
+export function declaredPresentations(renderingPath) {
+  return Object.keys(PRESENTATIONS).filter(key =>
+    PRESENTATIONS[key].csvTokens.some(token => renderingPath.includes(token)));
+}
+
+export async function readScenarioCatalog(page, navTarget, request, companyId) {
+  const target = navTarget.entry_target;
+  if (target?.type !== 'admin_surface' || target.surface !== 'enterprise_business_scope'
+      || !target.route || target.route !== navTarget.route) {
+    throw new Error('expected the released enterprise business scope target');
+  }
+  const panel = page.locator(PRESENTATIONS.enterprise_business_scope.surfaceSelector);
+  if (await panel.count() !== 1 || await panel.getAttribute('data-state') !== 'ready') {
+    throw new Error('enterprise scenario panel is not ready');
+  }
+  const response = await request?.response();
+  const body = response?.status() === 200 ? await response.json() : null;
+  const catalog = body?.data?.data ?? body?.data;
+  if (body?.ok !== true || catalog?.catalog_status !== 'ready'
+      || !Number.isInteger(companyId) || companyId <= 0 || catalog.company_id !== companyId
+      || catalog.target_scope?.company_id !== companyId
+      || catalog.target_scope.is_global_product_release !== false
+      || !Array.isArray(catalog.business_centers) || !Array.isArray(catalog.business_scenarios)) {
+    throw new Error('missing, blocked or out-of-scope scenario catalog');
+  }
+  // The panel only renders centers referenced by a scenario placement.
+  const keys = new Set(catalog.business_scenarios.flatMap(row => row.placements.map(p => p.center_key)));
+  const expected = catalog.business_centers.filter(center => keys.has(center.key));
+  const rendered = await panel.locator('[data-center-key]').evaluateAll(nodes =>
+    nodes.map(node => [node.dataset.centerKey, node.dataset.centerStatus]));
+  const statuses = new Map(rendered);
+  if (!keys.size || new Set(expected.map(center => center.key)).size !== keys.size
+      || keys.size !== expected.length || statuses.size !== keys.size
+      || rendered.length !== keys.size || expected.some(center => !center.key || !center.status
+        || statuses.get(center.key) !== center.status)) {
+    throw new Error('rendered centers disagree with scenario catalog');
+  }
+  return { company_id: companyId, centers: rendered.length, scenarios: catalog.business_scenarios.length };
+}
 
 function presentationSpec(presentation) {
   return PRESENTATIONS[presentation] || PRESENTATIONS.table;
@@ -536,7 +589,11 @@ const PRODUCT_PAGE_MODES = {
 // Read the presentation the runtime declares, in the order the product
 // publishes it: an explicit page-mode declaration, then the action surface
 // renderer host, then whichever declared record surface is attached.
-async function detectPresentation(page) {
+export async function detectPresentation(page) {
+  const panel = PRESENTATIONS.enterprise_business_scope.surfaceSelector;
+  if (await page.locator(panel).count()) {
+    return { presentation: 'enterprise_business_scope', declaredBy: panel, semantic: null };
+  }
   for (const [mode, presentation] of Object.entries(PRODUCT_PAGE_MODES)) {
     const node = page.locator(`[data-product-page-mode="${mode}"]`).first();
     if (await node.count()) {
@@ -560,7 +617,7 @@ async function detectPresentation(page) {
   return { presentation: null, declaredBy: null, semantic: null };
 }
 
-async function navigateEntry(page, navTarget) {
+export async function navigateEntry(page, navTarget) {
   const route = String(navTarget.route || '').trim();
   if (!route) {
     throw new Error(`released entry ${navTarget.menu_xmlid || navTarget.menu_id} published no route`);
@@ -863,7 +920,7 @@ function applyRecordContract(record, contract, behaviour, sessionCompany, entryK
 // One entry's full read-only journey. Kept as a single unit so that a locator
 // timeout or an unexpected DOM shape fails only this entry and the batch keeps
 // covering its siblings.
-async function runEntry(page, state, row, behaviour, sessionCompany) {
+export async function runEntry(page, state, row, behaviour, sessionCompany) {
   const entryKey = row.menu_xmlid;
   const navTarget = findReleasedNavigationTargetByMenuXmlid(state.nav, row.menu_xmlid, row.action_xmlid)
     || (!row.action_xmlid ? findReleasedNavigationTargetBySceneKey(state.nav, row.scene_key) : null)
@@ -917,6 +974,8 @@ async function runEntry(page, state, row, behaviour, sessionCompany) {
   };
   const contractBaseline = state.contracts.length;
   const responseBaseline = state.responseFailures.length;
+  // Never use an earlier page's catalog, even on a same-session retry.
+  state.scenarioCatalogRequest = null;
   trace('entry-navigate', { entry: entryKey, route: navTarget.route });
   const matchesTarget = await navigateEntry(page, navTarget);
   trace('entry-navigation-loaded', { entry: entryKey, url: page.url() });
@@ -971,7 +1030,11 @@ async function runEntry(page, state, row, behaviour, sessionCompany) {
   // one the entry declares in its rendering_path, and an overlay that names a
   // presentation must agree with what the runtime declared.
   const declaredPath = String(row.rendering_path || '');
-  if (declaredPath && !presentationSpec(presentation).csvTokens.some((token) => declaredPath.includes(token))) {
+  const declared = declaredPresentations(declaredPath);
+  if (declared.includes('enterprise_business_scope') !== (presentation === 'enterprise_business_scope')) {
+    throw new Error(`${entryKey}: enterprise business scope and record presentations cannot substitute for each other`);
+  }
+  if (declaredPath && !declared.includes(presentation)) {
     fail(`${entryKey}: runtime activated presentation "${presentation}" (${detected.declaredBy}) not declared in rendering_path: ${declaredPath}`);
   }
   if (behaviour.presentation && behaviour.presentation !== presentation) {
@@ -986,6 +1049,13 @@ async function runEntry(page, state, row, behaviour, sessionCompany) {
     entry_target_type: navTarget.entry_target_type, presentation, list_status: status,
     assertions,
   };
+  if (presentation === 'enterprise_business_scope') {
+    if (status !== 'ready') throw new Error(`${entryKey}: scenario panel status ${status}`);
+    record.catalog = await readScenarioCatalog(page, navTarget, state.scenarioCatalogRequest, sessionCompany);
+    assertions.collection = 'passed';
+    assertions.detail = 'passed';
+    return record;
+  }
   if (presentation === 'form') {
     const formError = page.locator(
       '[data-semantic-component="ProductFormErrorSummary"][data-state="error"]:visible',
@@ -1196,7 +1266,7 @@ function assertionSummary(entries, observed) {
   return summary;
 }
 
-function releasedNavigationLeaves(nav) {
+export function releasedNavigationLeaves(nav) {
   const rows = [];
   const pending = Array.isArray(nav) ? [...nav] : [];
   while (pending.length) {
@@ -1708,7 +1778,7 @@ async function main() {
   process.exit(ok ? 0 : 1);
 }
 
-main().catch(async (error) => {
+if (isMain) main().catch(async (error) => {
   fail(`fatal: ${String((error && error.message) || error)}`);
   if (!writePartial('fatal')) {
     try {

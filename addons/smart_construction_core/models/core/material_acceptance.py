@@ -2826,9 +2826,11 @@ class ScMaterialSettlement(models.Model):
             raise UserError(_("已有正式采购范围的材料结算不能删除，请先保留或解除审计关系。"))
         return super().unlink()
 
-    def _sc_validate_purchase_authority(self, explicit_fields=None):
+    def _sc_validate_purchase_authority(self, explicit_fields=None, *, write_as_caller=False):
         explicit_fields = set(explicit_fields or ())
         for settlement in self:
+            # Purchase callers may inspect the complete set for validation only.
+            writer = settlement.sudo(False) if write_as_caller else settlement
             scopes = settlement.purchase_scope_ids
             if not scopes:
                 if (
@@ -2839,7 +2841,7 @@ class ScMaterialSettlement(models.Model):
                         _("材料结算头部采购订单只能投影自正式采购范围。")
                     )
                 if settlement.purchase_order_id and "purchase_order_id" not in explicit_fields:
-                    settlement.with_context(
+                    writer.with_context(
                         sc_skip_material_purchase_authority=True
                     ).write({"purchase_order_id": False})
                 continue
@@ -2863,7 +2865,7 @@ class ScMaterialSettlement(models.Model):
             company = companies[0]
             if project.company_id != company:
                 raise ValidationError(_("采购范围的项目与采购订单必须属于同一公司。"))
-            target_purchase_order = purchase_orders if len(purchase_orders) == 1 else False
+            target_purchase_order = purchase_orders if len(purchase_orders) == 1 else purchase_orders.browse()
             if "project_id" in explicit_fields and settlement.project_id != project:
                 raise ValidationError(_("材料结算显式项目与完整采购范围冲突。"))
             if "supplier_id" in explicit_fields and settlement.supplier_id != supplier:
@@ -2883,9 +2885,7 @@ class ScMaterialSettlement(models.Model):
                     target_purchase_order.id if target_purchase_order else False
                 )
             if updates:
-                settlement.with_context(
-                    sc_skip_material_purchase_authority=True
-                ).write(updates)
+                writer.with_context(sc_skip_material_purchase_authority=True).write(updates)
 
     def _get_tier_reject_reason(self):
         self.ensure_one()

@@ -35,6 +35,38 @@ def _rows_by_menu(rows):
     return out, sorted(set(duplicates))
 
 
+def _check_release_identity(policy, action_by_menu, scene_rows, errors):
+    products = [
+        product for product in policy.get("products") or []
+        if product.get("product_key") == "construction.standard"
+    ]
+    if len(products) != 1:
+        errors.append("expected one construction.standard release")
+        return
+    entries = [
+        entry for group in products[0].get("menu_groups") or []
+        for entry in group.get("menus") or []
+    ]
+    released, duplicates = _rows_by_menu(entries)
+    if duplicates or len(released) != len(entries):
+        errors.append("release has duplicate or missing menu identities")
+    if set(released) != set(action_by_menu) | set(scene_rows):
+        errors.append("acceptance menu identities differ from release")
+    for menu, entry in released.items():
+        if menu in scene_rows:
+            if (entry.get("action_xmlid") or entry.get("entry_target_policy") != "scene_entry"
+                    or entry.get("target_scene_key") != (scene_rows[menu] or {}).get("scene_key")):
+                errors.append(f"{menu}: release scene target mismatch")
+            continue
+        row = action_by_menu.get(menu)
+        if not row:
+            continue
+        for field, source in (("action_xmlid", "action_xmlid"), ("model", "res_model"),
+                              ("label", "label"), ("domain", "group_label")):
+            if row.get(field) != entry.get(source):
+                errors.append(f"{menu}: {field} differs from release {source}")
+
+
 def fixture_scenario_keys(path=FIXTURE_PATH):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"), filename=str(path))
     for node in tree.body:
@@ -120,6 +152,7 @@ def validate_documents(scenario, matrix_rows, exposure, policy, fixture_scenario
         if str(declaration.get("entry_target_type") or "") != "scene":
             errors.append(f"{menu}: entry_target_type must be scene")
 
+    _check_release_identity(policy, action_by_menu, scene_rows, errors)
     strategy = policy.get("policy_strategy") or {}
     if int(strategy.get("effective_menu_count_per_product") or 0) != len(scenario_rows):
         errors.append(f"formal product policy effective menu count is not {len(scenario_rows)}")

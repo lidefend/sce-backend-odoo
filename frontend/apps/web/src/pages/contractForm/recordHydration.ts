@@ -1,6 +1,6 @@
 import { isReferenceType, referenceDisplay } from '../../../../../packages/schema/src/referenceWire';
 import type { FieldDescriptor } from '@sc/schema';
-import { readAttachmentMemberLabels } from '../../../../../packages/schema/src/attachmentMemberLabels';
+import { readAttachmentMemberLabels as readRelationMemberLabels } from '../../../../../packages/schema/src/attachmentMemberLabels';
 import {
   fieldType,
   normalizeRelationIds,
@@ -31,8 +31,8 @@ export function applyIncomingFormFieldValue(params: {
   const { formData, relationOptions, relationKeywords, upsertRelationOption, initOne2manyRows } = params.target;
   if (ttype === 'many2many' || ttype === 'one2many') {
     formData[name] = Array.isArray(params.incoming) ? params.incoming : [];
-    if (params.descriptor?.relation === 'ir.attachment') {
-      for (const option of readAttachmentMemberLabels(name, formData[name], params.displayValues)) {
+    if (ttype === 'many2many' || params.descriptor?.relation === 'ir.attachment') {
+      for (const option of readRelationMemberLabels(name, formData[name], params.displayValues)) {
         upsertRelationOption(name, option);
       }
     }

@@ -17,6 +17,7 @@
     :model-value="modelValue"
     :input-class="['sc-input__control', `sc-input__control--${appearance}`]"
     :type="tdesignType"
+    :data-sensitive="type === 'password' || undefined"
     :align="align"
     :size="normalizePrimitiveSize(size)"
     :status="status"
@@ -38,8 +39,9 @@
     @change="onTDesignChange"
     @focus="onTDesignFocus"
     @blur="onTDesignBlur"
-    @keydown="onTDesignKeydown"
-    @keyup="onTDesignKeyup"
+    @keydown="onKeyboard"
+    @enter="onKeyboard"
+    @keyup="onKeyboard"
     @compositionstart="onTDesignCompositionStart"
     @compositionend="onTDesignCompositionEnd"
   >
@@ -83,6 +85,8 @@
     @change="onChange"
     @focus="onFocus"
     @blur="onBlur"
+    @keydown="onKeyboard"
+    @keyup="onKeyboard"
     @compositionstart="onNativeCompositionStart"
     @compositionend="onNativeCompositionEnd"
   />
@@ -92,7 +96,7 @@
 import { computed, ref } from 'vue';
 import { TDesignInput } from './tdesignPrimitiveBridge';
 import { nativeControlProjection } from './nativeControlProjection';
-import { normalizePrimitiveSize, resolvePrimitiveControlUpdate, resolvePrimitiveNativeEvent, type ScPrimitiveSize, type ScPrimitiveStatus } from './primitiveAdapter';
+import { createPrimitiveKeyboardHandler, normalizePrimitiveSize, resolvePrimitiveControlUpdate, resolvePrimitiveNativeEvent, type ScPrimitiveSize, type ScPrimitiveStatus } from './primitiveAdapter';
 
 const inputRef = ref<HTMLInputElement | null>(null);
 const tdesignInputRef = ref<{ $el?: HTMLElement } | null>(null);
@@ -107,7 +111,7 @@ const props = withDefaults(defineProps<{
   readonly?: boolean;
   required?: boolean;
   loading?: boolean;
-  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time';
+  type?: 'text' | 'search' | 'number' | 'url' | 'tel' | 'password' | 'email' | 'date' | 'datetime-local' | 'time' | 'color';
   placeholder?: string;
   name?: string;
   inputMode?: 'text' | 'decimal' | 'numeric';
@@ -226,14 +230,7 @@ function onTDesignBlur(value: string | number, context?: unknown) {
   const event = resolvePrimitiveNativeEvent(context);
   if (event instanceof FocusEvent) emit('blur', value, event);
 }
-function onTDesignKeydown(_value: string | number, context?: unknown) {
-  const event = resolvePrimitiveNativeEvent(context);
-  if (event instanceof KeyboardEvent) emit('keydown', event);
-}
-function onTDesignKeyup(_value: string | number, context?: unknown) {
-  const event = resolvePrimitiveNativeEvent(context);
-  if (event instanceof KeyboardEvent) emit('keyup', event);
-}
+const onKeyboard = createPrimitiveKeyboardHandler(emit);
 
 // IME callers commit text by reading the DOM event (`event.target.value`), so a
 // `compositionend` here must carry the real `CompositionEvent`. TDesign reports

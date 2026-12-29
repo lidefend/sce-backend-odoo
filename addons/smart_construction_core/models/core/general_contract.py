@@ -1,19 +1,28 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+from odoo.osv import expression
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
+
+
+_DAILY_TRANSITION = object()
 
 
 class ScGeneralContract(models.Model):
     _name = "sc.general.contract"
     _description = "综合合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
     _order = "contract_date desc, id desc"
+    _sc_amount_additional_groups = dict.fromkeys(
+        ("unreceived_amount", "unpaid_amount"),
+        ("smart_construction_core.group_sc_cap_project_operation_read",),
+    )
     # Assigned reviewers decide tier.review; they need not edit the contract.
     # Consumed only after fresh work-item assignment/state/company validation.
     _sc_tier_review_record_access_mode = "read"
@@ -93,23 +102,24 @@ class ScGeneralContract(models.Model):
     contract_date = fields.Date(string="合同日期", default=fields.Date.context_today, index=True)
     expected_sign_date = fields.Date(string="合同预计签订日期", index=True)
     completion_date = fields.Date(string="计划交货或完工日期", index=True)
-    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", required=True)
-    amount_untaxed = fields.Monetary(string="不含税金额", currency_field="currency_id")
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id")
+    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", required=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
+    amount_untaxed = fields.Monetary(string="不含税金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
     invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id")
-    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    received_amount = fields.Monetary(string="收款金额", currency_field="currency_id")
-    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id")
-    unpaid_amount = fields.Monetary(string="未付款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True)
-    prepayment_amount = fields.Monetary(string="预付款", currency_field="currency_id")
-    install_debug_payment = fields.Monetary(string="安装调试款", currency_field="currency_id")
+    uninvoiced_amount = fields.Monetary(string="未开票金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
+    received_amount = fields.Monetary(string="收款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    paid_amount = fields.Monetary(string="付款金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    unpaid_amount = fields.Monetary(string="未付款金额", currency_field="currency_id", compute="_compute_business_amounts", store=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    prepayment_amount = fields.Monetary(string="预付款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    install_debug_payment = fields.Monetary(string="安装调试款", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     install_commissioning_payment = fields.Monetary(
         string="安装调试款金额",
         currency_field="currency_id",
         compute="_compute_business_aliases",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
-    warranty_deposit = fields.Monetary(string="质保金", currency_field="currency_id")
+    warranty_deposit = fields.Monetary(string="质保金", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
     tax_id = fields.Many2one(
         "account.tax",
         string="税率",
@@ -117,8 +127,8 @@ class ScGeneralContract(models.Model):
         help="合同办理使用的税率百分比。历史税率数值会同步保留。",
     )
     tax_rate = fields.Float(string="税率（数值）", digits=(16, 4))
-    change_amount_total = fields.Monetary(string="累计变更金额", currency_field="currency_id")
-    change_rate = fields.Float(string="变更率(%)", compute="_compute_change_rate", store=True)
+    change_amount_total = fields.Monetary(string="累计变更金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
+    change_rate = fields.Float(string="变更率(%)", compute="_compute_change_rate", store=True, groups="smart_construction_core.group_sc_cap_project_operation_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -159,6 +169,8 @@ class ScGeneralContract(models.Model):
     def create(self, vals_list):
         seq = self.env["ir.sequence"]
         for vals in vals_list:
+            if not self.env.su and vals.get("state", self.env.context.get("default_state", "draft")) != "draft":
+                raise AccessError(_("日常合同必须从草稿创建。"))
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.general.contract") or _("一般合同（公司）")
             if not vals.get("contract_no"):
@@ -168,6 +180,7 @@ class ScGeneralContract(models.Model):
             self._sync_tax_vals(vals)
         return super().create(vals_list)
 
+    @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
         if self._needs_contract_direction_refresh(vals):
             vals = dict(vals)
@@ -194,7 +207,7 @@ class ScGeneralContract(models.Model):
             }
             if set(vals) - allowed:
                 raise UserError(_("历史迁移综合合同已确认，只允许补充往来单位和备注。"))
-        if "state" in vals and not self.env.context.get("allow_transition"):
+        if "state" in vals and self.env.context.get("_daily_transition") is not _DAILY_TRANSITION:
             sample = self[:1]
             raise_guard(
                 "GENERAL_CONTRACT_GUARD_DIRECT_STATE_WRITE",
@@ -368,7 +381,27 @@ class ScGeneralContract(models.Model):
             rec.unreceived_amount = max((rec.amount_total or 0.0) - (rec.received_amount or 0.0), 0.0)
             rec.unpaid_amount = max((rec.amount_total or 0.0) - (rec.paid_amount or 0.0), 0.0)
 
+    def _check_daily_management(self):
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        if self.env.su:
+            return
+        manager = "smart_construction_core.group_sc_cap_general_contract_manager"
+        if not self.env.user.has_group(manager):
+            raise AccessError(_("签署或取消日常合同需要日常合同管理权限。"))
+        native, grants = self.env["ir.rule"]._sc_role_record_domains(self._name, "write")
+        if grants is None:
+            return
+        # A different assignment may give write access outside management scope.
+        group_id = self.env.ref(manager).id
+        managed = [domain for _, groups, domain in grants if group_id in groups]
+        domain = expression.AND([native, expression.OR(managed), [("id", "in", self.ids)]])
+        if not managed or self.with_context(active_test=False).search_count(domain) != len(set(self.ids)):
+            raise AccessError(_("日常合同超出当前管理职责的授权范围。"))
+
     def action_confirm(self):
+        self.check_access_rights("write")
+        self.check_access_rule("write")
         policy_model = self.env["sc.approval.policy"]
         for rec in self:
             if rec.state != "draft":
@@ -381,10 +414,11 @@ class ScGeneralContract(models.Model):
                 rec.with_context(skip_validation_check=True).write({"reject_reason": False})
                 continue
             rec.with_context(
-                skip_validation_check=True, allow_transition=True
+                skip_validation_check=True, _daily_transition=_DAILY_TRANSITION
             ).write({"state": "confirmed", "reject_reason": False})
 
     def action_signed(self):
+        self._check_daily_management()
         for rec in self:
             if rec.state not in ("draft", "confirmed"):
                 raise UserError(_("只有草稿或已确认状态的一般合同（公司）可以签署。"))
@@ -393,7 +427,7 @@ class ScGeneralContract(models.Model):
                 rec.action_confirm()
                 if rec.state != "confirmed":
                     continue
-            rec.with_context(allow_transition=True).write({"state": "signed"})
+            rec.with_context(_daily_transition=_DAILY_TRANSITION).write({"state": "signed"})
 
     def _check_business_anchor(self):
         for rec in self:
@@ -401,7 +435,7 @@ class ScGeneralContract(models.Model):
                 raise UserError(_("一般合同（公司）必须填写合同名称。"))
             if not rec.partner_id and not rec.partner_name_text:
                 raise UserError(_("一般合同（公司）必须填写往来单位或合同方文本。"))
-            if rec.amount_total <= 0:
+            if rec.sudo().amount_total <= 0:
                 raise UserError(_("一般合同（公司）合同金额必须大于0。"))
             if rec.contract_direction == "unknown":
                 raise UserError(_("一般合同（公司）必须明确合同方向。"))
@@ -425,7 +459,7 @@ class ScGeneralContract(models.Model):
                 continue
             rec._check_business_anchor()
             rec.with_context(
-                skip_validation_check=True, allow_transition=True
+                skip_validation_check=True, _daily_transition=_DAILY_TRANSITION
             ).write({"state": "confirmed", "reject_reason": False})
         return True
 
@@ -438,9 +472,10 @@ class ScGeneralContract(models.Model):
             )
 
     def action_cancel(self):
+        self._check_daily_management()
         for rec in self:
             if rec.source_origin == "legacy":
                 raise UserError(_("历史迁移综合合同不能在新系统取消。"))
             if rec.state not in ("draft", "confirmed"):
                 raise UserError(_("只有草稿或已确认状态的一般合同（公司）可以取消。"))
-            rec.with_context(allow_transition=True).write({"state": "cancel"})
+            rec.with_context(_daily_transition=_DAILY_TRANSITION).write({"state": "cancel"})

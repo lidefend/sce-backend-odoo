@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-NAV-01",
+    "title": "自定义业务角色正式导航候选独立治理",
+    "status": "active",
+    "formal_product_layer": "P1 施工行业标准产品入口与 P0 既有导航投影",
+    "layer_target": "角色直接授权到正式导航的证据对账",
+    "module": [
+      "smart_construction_core",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "标准产品",
+    "objective": "先核对默认角色、自定义版本、真实用户、ACL 及办理动作。仅恢复合同收支入口，保留结算。原生组继承和 ACL 经差分评审后独立处理。",
+    "why_here": "P1 负责场景和业务意图，P0 复用原生菜单和正式路由资格。",
+    "why_not_elsewhere": [
+      "不把 ACL、组继承、工作台入口或前端显示当作角色的业务授权声明。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-NAV-01.yaml",
+        ".agent/runs/AUTH-NAV-01/run.json",
+        "docs/ops/iterations/auth-nav-01-role-entry-coverage.md",
+        "docs/ops/iterations/auth-nav-01-permission-diff.md"
+      ],
+      "product_behavior": "仅只读审计，不改变权限。"
+    },
+    "acceptance": [
+      "verify.capability.identity_boundary.unit",
+      "verify.navigation.publication_consumers.unit",
+      "verify.product.fact_closure.orm",
+      "ci.local.iteration"
+    ],
+    "exclusions": [
+      "不改金额、ACL、角色、前端、运行环境或部署，不向 #1410 写入。",
+      "禁用菜单黑名单、前端隐藏或放宽差分。暂不修改原生组与 ACL。"
+    ],
+    "rollback": "回退 P1 投影和测试，无数据迁移。",
+    "run": ".agent/runs/AUTH-NAV-01/run.json"
+  }
+}

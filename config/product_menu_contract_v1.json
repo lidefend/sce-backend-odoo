@@ -35,6 +35,8 @@
         {
           "name": "我的工作",
           "delivery": "RELEASED_FOUNDATION",
+          "entry_target_policy": "scene_entry",
+          "target_scene_key": "my_work.workspace",
           "release_state": "released"
         },
         {
@@ -457,6 +459,11 @@
             },
             {
               "name": "采购申请",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
+              "name": "采购订单",
               "delivery": "RELEASED_FOUNDATION",
               "release_state": "released"
             },
@@ -945,7 +952,7 @@
           "release_state": "released"
         },
         {
-          "name": "预算类型",
+          "name": "成本科目",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },

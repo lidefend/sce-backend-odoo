@@ -919,6 +919,37 @@ const select = eval('(' + helper.trim() + ')');
         self.assertIn('scope_status:"VERIFIED"', target)
         self.assertNotIn('scope_status:"NOT_VERIFIED"', target)
 
+    def test_cost_code_browser_uses_only_its_precise_runtime_identity(self) -> None:
+        general = (
+            ROOT / "scripts/verify/frontend_page_identity_runtime_metadata.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("SC_ACCEPTANCE_RUNTIME_METADATA_SCOPE", general)
+        self.assertIn('runtime_scope == "cost_code"', general)
+        self.assertIn("FRONTEND_COST_CODE_TARGET", general)
+        self.assertIn("business_fingerprint", general)
+
+        makefile = (ROOT / "make/ci.mk").read_text(encoding="utf-8")
+        target = makefile.split(
+            "verify.frontend.cost_code.hierarchy.browser:", 1
+        )[1].split("\n\n", 1)[0]
+        self.assertIn(
+            "SC_ACCEPTANCE_RUNTIME_METADATA_SCOPE=cost_code",
+            target,
+        )
+        self.assertIn("page-identity-runtime-ids", target)
+        self.assertIn("FRONTEND_COST_CODE_BEFORE", target)
+        self.assertIn("FRONTEND_COST_CODE_AFTER", target)
+        self.assertIn("business_fingerprint", target)
+        page_identity = (
+            ROOT / "make/runtime_ops.mk"
+        ).read_text(encoding="utf-8").split(
+            "verify.frontend.page_identity.browser:", 1
+        )[1].split("\n\n", 1)[0]
+        self.assertNotIn(
+            "SC_ACCEPTANCE_RUNTIME_METADATA_SCOPE=cost_code",
+            page_identity,
+        )
+
     def test_release_delivery_browser_uses_governed_acceptance_identity_only(self) -> None:
         runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
         target = runtime_make.split(

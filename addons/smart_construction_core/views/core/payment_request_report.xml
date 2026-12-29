@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_payment_request">
+        <t t-call="web.html_container">
+            <t t-foreach="docs._payment_print_documents()" t-as="o">
+                <t t-call="web.external_layout">
+                    <style>
+                        .payment-sheet { font-size: 14px; line-height: 1.5; }
+                        .payment-sheet h2 { text-align: center; letter-spacing: 6px; }
+                        .payment-sheet table { width: 100%; table-layout: fixed; margin: 12px 0; border-collapse: collapse; }
+                        .payment-sheet th, .payment-sheet td { border: 1px solid #8294a3; padding: 6px; word-wrap: break-word; }
+                        .payment-sheet th { background: #edf2f5; }
+                        .payment-sheet thead { display: table-header-group; }
+                        .payment-sheet tr { page-break-inside: avoid; }
+                        .payment-sheet .money { text-align: right; }
+                    </style>
+                    <div class="page payment-sheet">
+                        <h2>付款申请单</h2>
+                        <span t-field="o.company_id"/>
+                        <span class="float-end" t-field="o.name"/>
+                        <table>
+                            <colgroup><col width="17%"/><col width="33%"/><col width="17%"/><col width="33%"/></colgroup>
+                            <tr><th>申请日期</th><td><span t-field="o.date_request"/></td><th>状态</th><td><span t-field="o.state"/></td></tr>
+                            <tr><th>项目</th><td colspan="3"><span t-field="o.project_id"/></td></tr>
+                            <tr><th>合同</th><td colspan="3"><span t-field="o.contract_id"/></td></tr>
+                            <tr><th>付款单位</th><td><span t-field="o.payer_unit"/></td><th>实际收款单位</th><td><span t-field="o.actual_payee_unit"/></td></tr>
+                            <tr><th>往来单位</th><td><span t-field="o.partner_id"/></td><th>收款户名</th><td><span t-field="o.payment_account_name"/></td></tr>
+                            <tr><th>收款开户行</th><td><span t-field="o.payment_bank_name"/></td><th>收款账号</th><td><span t-field="o.payment_account_no"/></td></tr>
+                            <tr><th>申请金额</th><td class="money"><span t-field="o.amount"/></td><th>金额大写</th><td><span t-field="o.amount_uppercase"/></td></tr>
+                        </table>
+                        <t t-set="lines" t-value="o._active_payment_detail_lines()"/>
+                        <table t-if="lines">
+                            <thead><tr>
+                                <th width="9%">序号</th><th>来源单号</th>
+                                <th class="money">明细金额</th><th class="money">本次申请</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr t-foreach="lines" t-as="line">
+                                    <td t-out="line_index + 1"/><td><span t-field="line.source_document_no"/></td>
+                                    <td class="money"><span t-field="line.amount"/></td><td class="money"><span t-field="line.current_pay_amount"/></td>
+                                </tr>
+                                <tr><th colspan="3">明细申请合计</th><th class="money"><span t-field="o.detail_amount_total"/></th></tr>
+                            </tbody>
+                        </table>
+                        <p t-if="o.detail_amount_consistency_message" t-field="o.detail_amount_consistency_message"/>
+                        <p t-if="o.note">备注　<span t-field="o.note"/></p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+    <record id="action_report_payment_request" model="ir.actions.report">
+        <field name="name">付款申请单</field>
+        <field name="model">payment.request</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">smart_construction_core.report_payment_request</field>
+        <field name="paperformat_id" eval="False"/>
+        <field name="binding_model_id" ref="model_payment_request"/>
+        <field name="binding_type">report</field>
+        <field name="binding_view_types">list,form</field>
+        <field name="groups_id" eval="[(6, 0, [ref('group_sc_cap_project_funding_read')])]"/>
+    </record>
+</odoo>

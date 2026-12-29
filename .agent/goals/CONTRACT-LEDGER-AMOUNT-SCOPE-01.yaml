@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: CONTRACT-LEDGER-AMOUNT-SCOPE-01
+  status: active
+  title: 收支合同台账跟随来源记录与金额授权
+  formal_product_layer: P1 施工行业合同
+  objective: 复用角色记录范围及金额字段授权，隔离项目合同和日常合同台账的金额读取。
+  exclusions:
+    - 扩大原生权限、修改前端及重建权限引擎
+    - 练习租户操作、部署及自行合并

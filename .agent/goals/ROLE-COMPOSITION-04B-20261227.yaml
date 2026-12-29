@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: ROLE-COMPOSITION-04B-20261227
+  status: active
+  title: Close installed contract and cost role scope gaps
+  formal_product_layer: P1 standard construction product
+  objective: Reuse published role scope and the native ACL and field declarations for the four confirmed models.
+  exclusions:
+    - ROLE-COMPOSITION-04C and historical mail cleanup
+    - Platform, deployment, and practice data changes
+    - Enterprise self-assignment policy changes

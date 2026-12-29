@@ -106,14 +106,15 @@
         <field name="name">project.cost.code.tree</field>
         <field name="model">project.cost.code</field>
         <field name="arch" type="xml">
-            <tree editable="bottom">
+            <tree string="成本科目" js_class="smart_hierarchy_planner"
+                  default_order="parent_path, code, id">
+                <field name="parent_id" optional="hide"/>
                 <field name="code"/>
                 <field name="name"/>
-                <field name="parent_id"/>
                 <field name="type"/>
-                <field name="level"/>
+                <field name="level" optional="hide"/>
                 <field name="active"/>
-                <field name="note"/>
+                <field name="note" optional="hide"/>
             </tree>
         </field>
     </record>
@@ -140,6 +141,8 @@
         <field name="name">成本科目</field>
         <field name="res_model">project.cost.code</field>
         <field name="view_mode">tree,form</field>
+        <field name="view_id" ref="view_project_cost_code_tree"/>
+        <field name="context">{'hierarchy_levels': [{'field': 'parent_id', 'code_field': 'code', 'label_field': 'name', 'self_parent_field': 'parent_id', 'domain_operator': 'child_of', 'order': 'parent_path, code, id'}], 'hierarchy_create': {'label': '新增成本科目'}, 'hierarchy_default_expand_depth': 1, 'hierarchy_page_size': 5000}</field>
         <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
     </record>
     <!-- ===== 预算与实际报表 ===== -->

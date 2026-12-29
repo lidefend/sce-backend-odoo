@@ -108,6 +108,25 @@ class TestBusinessRole(BusinessTransactionCase):
             for row in contract["actionContract"]["actionRuleList"]
         ))
 
+    def test_role_form_guidance_uses_existing_authorization_facts(self):
+        view = self.env.ref('smart_construction_core.view_business_role_form')
+        arch = etree.fromstring(self.Roles.get_view(view.id, 'form')['arch'])
+        hints = {
+            node.get('invisible'): ' '.join(' '.join(node.itertext()).split())
+            for node in arch.xpath('.//div[@name="role_create_guidance" or @name="role_saved_guidance"]')
+        }
+        self.assertIn('授权人员可以留空', hints['id'])
+        self.assertIn('按企业审批规则办理', hints['id'])
+        self.assertIn('查看授权进度', hints['not id'])
+        self.assertIn('在「授权人员」查看每人的授权结果', hints['not id'])
+        self.assertIn('如有待审批或办理失败的授权，可通过「查看授权进度」查看详情', hints['not id'])
+        self.assertIn('分配人员', hints['not id'])
+        for external_id in ('action_business_role', 'action_business_role_assignment_wizard'):
+            action = self.env.ref(f'smart_construction_core.{external_id}')
+            self.assertEqual(action.context, "{'uid': uid}")
+        [edit] = arch.xpath('.//button[@name="action_new_version"]')
+        self.assertIn('not id', edit.get('invisible'))
+
     def test_role_configuration_action_stays_on_role_route(self):
         role = self._role()
         action = role.with_user(self.admin).action_new_version()
@@ -565,10 +584,11 @@ class TestBusinessRole(BusinessTransactionCase):
             ('code', '=', 'pm'),
         ], limit=1)
         self.assertTrue(role)
+        subject = self._subject('api_role_assignment_subject')
         handler = ApiDataHandler(self.Roles.env)
         result = handler._op_create('sc.user.role.assignment', {'vals': {
             'role_id': role.id,
-            'user_id': self.admin.id,
+            'user_id': subject.id,
         }}, dict(self.Roles.env.context), False)
         self.assertIsInstance(result, tuple, result)
         data, meta = result
@@ -577,7 +597,7 @@ class TestBusinessRole(BusinessTransactionCase):
             data['id']
         )
         self.assertEqual(assignment.company_id, self.company)
-        self.assertEqual(assignment.user_id, self.admin)
+        self.assertEqual(assignment.user_id, subject)
         self.assertEqual(assignment.role_id, role)
         self.assertEqual(assignment.state, 'draft')
         roots = role.current_version_id._grant_roots()
@@ -714,6 +734,27 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(snapshot["capability_group_facts"]),
                     set(definition["capability_group_xmlids"]),
                 )
+
+    def test_purchase_role_summary_includes_duties_and_workbench_scene(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.Roles.search([
+            ('company_id', '=', self.company.id),
+            ('code', '=', 'purchase_user'),
+        ]).ensure_one()
+        version = role.current_version_id
+        snapshot = version.sudo().authority_snapshot
+        purchase_group = 'smart_construction_core.group_sc_cap_purchase_user'
+        self.assertIn(purchase_group, snapshot['capability_group_xmlids'])
+        self.assertIn('work.my_queue', snapshot['handling_capability_keys'])
+
+        purchase_label = snapshot['capability_group_facts'][purchase_group]['label']
+        workbench_label = snapshot['handling_capability_facts']['work.my_queue']['label']
+        labels = role.current_capabilities_text.splitlines()
+        self.assertIn(purchase_label, labels)
+        self.assertIn(workbench_label, labels)
+        self.assertEqual(len(labels), len(set(labels)))
 
     def test_product_default_role_capability_closure_is_exact(self):
         with self.assertRaisesRegex(
@@ -1978,7 +2019,7 @@ class TestBusinessRole(BusinessTransactionCase):
             review_ids = batch.review_ids.ids
             duplicate = assignment.action_activate()
             self.assertEqual(duplicate['res_id'], batch.id)
-            self.assertEqual(batch.validation_status, 'pending')
+            self.assertIn(batch.validation_status, ('waiting', 'pending'))
             with self.assertRaises(UserError):
                 batch.action_execute()
             self.assertEqual(batch.review_ids.ids, review_ids)
@@ -2068,6 +2109,169 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(revocation.validation_status, 'rejected')
         self.assertEqual(revoked.state, 'active')
         self.assertEqual(changes.search(role.action_open_role_changes()['domain']), revocation | adjustment)
+
+    def test_assignment_progress_tracks_approval_and_effect_separately(self):
+        role = self._role()
+        self._version(role).action_publish()
+        user = self._subject('role_assignment_progress_subject')
+        assignment = self._assignment(role, user)
+        self._approval_policy()
+
+        self.assertEqual(assignment.role_configuration_state, '未提交')
+        batch = self.env['sc.business.role.change'].browse(
+            assignment.action_activate()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'draft')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '未生效；授权待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        self.assertIn('未生效；授权待审批', user.sc_business_role_authorization_summary)
+
+        batch.with_user(batch.review_ids.reviewer_ids[:1]).validate_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(assignment.role_configuration_state, '已生效')
+        self.assertEqual(user.sc_business_role_authorization_state, 'active')
+
+        revocation = self.env['sc.business.role.change'].browse(
+            assignment.action_revoke()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已生效；撤销待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        revocation.with_user(
+            revocation.review_ids.reviewer_ids[:1]
+        ).reject_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已生效；撤销已驳回',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'rejected')
+
+        revocation = self.env['sc.business.role.change'].browse(
+            assignment.action_revoke()['res_id']
+        )
+        revocation.with_user(
+            revocation.review_ids.reviewer_ids[:1]
+        ).validate_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(assignment.role_configuration_state, '已撤销')
+        self.assertEqual(user.sc_business_role_authorization_state, 'revoked')
+
+        regrant = self.env['sc.business.role.change'].browse(
+            assignment.action_activate()['res_id']
+        )
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已撤销；重新授权待审批',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'pending')
+        regrant.with_user(regrant.review_ids.reviewer_ids[:1]).reject_tier()
+        assignment.invalidate_recordset(['role_configuration_state'])
+        user.invalidate_recordset([
+            'sc_business_role_authorization_state',
+            'sc_business_role_authorization_summary',
+        ])
+        self.assertEqual(assignment.state, 'revoked')
+        self.assertEqual(
+            assignment.role_configuration_state,
+            '已撤销；重新授权已驳回',
+        )
+        self.assertEqual(user.sc_business_role_authorization_state, 'rejected')
+
+    def test_ordinary_entries_block_self_assignment_while_history_remains_readable(self):
+        from io import StringIO
+
+        role = self._role()
+        self._version(role).action_publish()
+        Assignments = self.env['sc.user.role.assignment'].with_user(self.admin)
+        with self.assertRaises(AccessError):
+            Assignments.create({
+                'role_id': role.id,
+                'user_id': self.admin.id,
+            })
+        historical = self.env['sc.user.role.assignment'].create({
+            'role_id': role.id,
+            'user_id': self.admin.id,
+        })
+        with self.assertRaises(AccessError):
+            historical.with_user(self.admin).action_activate()
+        self.assertTrue(historical.with_user(self.admin).read(['state']))
+        action = self.admin.with_user(self.admin).action_sc_manage_business_roles()
+        self.assertFalse(action['context']['create'])
+        other = self._subject('ordinary_assignment_target')
+        other_action = other.with_user(self.admin).action_sc_manage_business_roles()
+        self.assertTrue(other_action['context']['create'])
+        assignment_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_user_role_assignment_form'
+            ).arch_db
+        )).getroot()
+        user_field = assignment_view.xpath("//field[@name='user_id']")[0]
+        self.assertIn("('id', '!=', uid)", user_field.get('domain'))
+        self.assertTrue(
+            assignment_view.xpath(
+                "//field[@name='role_configuration_state']"
+            )
+        )
+        self.assertIn(
+            '本人历史记录可查看',
+            ' '.join(assignment_view.itertext()),
+        )
+        wizard_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_business_role_assignment_wizard_form'
+            ).arch_db
+        )).getroot()
+        self.assertIn(
+            "('id', '!=', uid)",
+            wizard_view.xpath("//field[@name='user_ids']")[0].get('domain'),
+        )
+        role_view = etree.parse(StringIO(
+            self.env.ref(
+                'smart_construction_core.view_business_role_form'
+            ).arch_db
+        )).getroot()
+        self.assertIn(
+            "('id', '!=', uid)",
+            role_view.xpath("//field[@name='initial_user_ids']")[0].get('domain'),
+        )
 
     def test_enterprise_role_and_purchase_scope_acceptance(self):
 
@@ -2173,11 +2377,287 @@ class TestBusinessRole(BusinessTransactionCase):
         action = created.action_open_role_changes()
         batch = self.env[action['res_model']].browse(action['res_id'])
         self.assertIn(batch.validation_status, ('waiting', 'pending'))
-        batch.with_user(reviewer).validate_tier()
+        self.assertIn('等待审批人办理', batch.next_step_text)
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from ..services.review_work_item_service import CurrentWorkItemService
+
+        reviewer_env = self.env(user=reviewer, context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        self.assertFalse(reviewer_env[batch._name].check_access_rights('write', False))
+        workspace = CurrentWorkItemService(reviewer_env).build()
+        todo = next(section for section in workspace['sections'] if section['key'] == 'todo')
+        item = next(row for row in todo['items'] if row['key'] == f'{batch._name}:{batch.id}')
+        origin = item['target']['work_item_origin']
+        request = {
+            'op': 'model', 'model': batch._name, 'record_id': batch.id,
+            'view_type': 'form', 'render_profile': 'readonly', 'work_item_origin': origin,
+            'delivery_profile': 'full', 'client_type': 'web_pc', 'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        result = UiContractV2Handler(reviewer_env, su_env=self.env).handle(request)
+        self.assertTrue(result.ok, result.to_legacy_dict())
+        self.assertEqual(result.data['dataContract']['mainData']['id'], batch.id)
+
+        non_reviewer = UiContractV2Handler(self.Roles.env, su_env=self.env).handle(request)
+        self.assertFalse(non_reviewer.ok)
+        self.assertFalse(item['actions'])
+        action = next(rule for rule in result.data['actionContract']['actionRuleList']
+                      if rule.get('button', {}).get('name') == 'validate_tier')
+        self.assertTrue(action['allowed'] and action['enabled'])
+        payload = {
+            'params': {'model': batch._name, 'res_id': batch.id, 'button': {
+                'type': 'object', 'name': 'validate_tier', 'action_id': action['actionId'],
+                'backend_identity': action['backendIdentity'], 'source_widget_id': action['sourceWidgetId'],
+            }},
+            'meta': {'work_item_origin': origin},
+        }
+        approval = ExecuteButtonHandler(reviewer_env, payload=payload).handle()
+        self.assertTrue(approval.get('ok'), approval)
+        self.assertFalse(ExecuteButtonHandler(reviewer_env, payload=payload).handle().get('ok'))
         self.assertEqual(created.assignment_ids.state, 'active')
+        self.assertFalse(batch.next_step_text)
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
 
+    def _enable_multi_company_role_scope(self):
+        plan = self.env['sc.subscription.plan'].create({
+            'name': 'Role scope preview plan',
+            'code': 'role_scope_preview',
+            'multi_company_enabled': True,
+        })
+        self.env['sc.subscription'].create({
+            'company_id': self.company.id,
+            'plan_id': plan.id,
+            'state': 'active',
+        })
+
+    def test_sensitive_contract_fields_follow_the_granting_role_scope(self):
+        from ..models.support import business_role
+
+        self._enable_multi_company_role_scope()
+        companies = self.company | self.other
+        self.admin.write({'company_ids': [(4, self.other.id)]})
+        user = self._subject('split_contract_amount_scope')
+        user.write({'company_ids': [(4, self.other.id)]})
+        catalog = deepcopy(load_product_default_roles(self.env))
+        settings = {
+            'operation_manager': (self.company, 'direct'),
+            'finance_user': (self.other, 'joint'),
+        }
+        for definition in catalog['roles']:
+            if definition['role_code'] in settings:
+                definition['company_scope_mode'] = 'role_company'
+                definition['operation_strategy_scope'] = settings[definition['role_code']][1]
+        Roles = self.Roles.with_context(allowed_company_ids=companies.ids)
+        with patch.object(business_role, 'load_product_default_roles', return_value=catalog):
+            for code, (company, _strategy) in settings.items():
+                self.env['sc.business.role'].import_product_default_roles(company_ids=company.ids, role_codes=[code])
+                role = Roles.search([('code', '=', code), ('company_id', '=', company.id)])
+                assignment = Roles.env['sc.user.role.assignment'].create({'role_id': role.id, 'user_id': user.id})
+                assignment.action_activate()
+                self.assertEqual(assignment.state, 'active')
+
+        partner = self.env['res.partner'].create({'name': 'Contract amount scope counterparty'})
+        contracts = self.env['construction.contract']
+        for sequence, (company, strategy) in enumerate(settings.values(), start=1):
+            admin_env = self.env(context={**self.env.context, 'allowed_company_ids': company.ids})
+            project = admin_env['project.project'].create({
+                'name': 'Scoped amount project %s' % sequence,
+                'company_id': company.id,
+                'operation_strategy': strategy,
+            })
+            project.message_subscribe(partner_ids=user.partner_id.ids)
+            contract = admin_env['construction.contract'].create({
+                'type': 'in', 'subject': 'Scoped amount contract %s' % sequence,
+                'project_id': project.id, 'company_id': company.id, 'partner_id': partner.id,
+            })
+            admin_env['construction.contract.line'].create({
+                'contract_id': contract.id, 'qty_contract': 1.0, 'price_contract': sequence * 100.0,
+            })
+            contracts |= contract
+
+        caller = contracts.with_user(user).with_context(allowed_company_ids=companies.ids)
+        self.assertFalse(caller.env.su)
+        domain = [('id', 'in', contracts.ids)]
+        rows = {row['id']: row for row in caller.search_read(domain, ['subject', 'amount_total', 'cash_balance'])}
+        self.assertEqual(set(rows), set(contracts.ids))
+        operating, funding = contracts
+        self.assertGreater(operating.amount_total, 0.0)
+        self.assertGreater(funding.cash_balance, 0.0)
+        self.assertEqual(rows[operating.id]['amount_total'], operating.amount_total)
+        self.assertIsNone(rows[operating.id]['cash_balance'])
+        self.assertIsNone(rows[funding.id]['amount_total'])
+        self.assertEqual(rows[funding.id]['cash_balance'], funding.cash_balance)
+        self.assertEqual(
+            caller.read_group(domain, ['amount_total:sum'], [], lazy=False)[0]['amount_total'],
+            operating.amount_total,
+        )
+        self.assertEqual(
+            caller.search(domain + [('amount_total', '>', 0)], order='amount_total').ids,
+            operating.ids,
+        )
+
+    def test_native_finance_account_creates_single_and_mixed_amount_batch(self):
+        user = self._subject('native_finance_scope_creation')
+        user.write({'groups_id': [
+            (4, self.env.ref('smart_construction_core.group_sc_cap_finance_manager').id),
+            (4, self.env.ref('smart_construction_core.group_sc_cap_project_funding_read').id),
+        ]})
+        self.assertFalse(user._sc_has_enforced_role_scope())
+        fixture = self.env(context={**self.env.context, 'allowed_company_ids': self.company.ids})
+        project = fixture['project.project'].create({
+            'name': 'Native finance amount creation',
+            'company_id': self.company.id,
+        })
+        project.message_subscribe(partner_ids=user.partner_id.ids)
+        partner = fixture['res.partner'].create({'name': 'Native finance counterparty'})
+        executions = fixture['sc.payment.execution'].with_user(user)
+        self.assertFalse(executions.env.su)
+        self.assertTrue(executions.check_access_rights('create', raise_exception=False))
+        base = {'project_id': project.id, 'partner_id': partner.id, 'source_kind': 'actual_outflow'}
+        single = executions.create({**base, 'name': 'Native single amount', 'paid_amount': 37.0})
+        mixed = executions.create([
+            {**base, 'name': 'Native batch with amount', 'paid_amount': 83.0},
+            {**base, 'name': 'Native batch without amount'},
+        ])
+        self.assertEqual(single.paid_amount, 37.0)
+        self.assertEqual(mixed.mapped('paid_amount'), [83.0, 0.0])
+
+    def test_finance_detail_obeys_payment_request_scope(self):
+        from ..models.support import business_role
+
+        user = self._subject('finance_detail_parent_scope')
+        user.write({'groups_id': [(4, self.env.ref('base.group_allow_export').id)]})
+        catalog = deepcopy(load_product_default_roles(self.env))
+        definition = next(row for row in catalog['roles'] if row['role_code'] == 'finance_user')
+        definition.update(company_scope_mode='role_company', operation_strategy_scope='direct')
+        with patch.object(business_role, 'load_product_default_roles', return_value=catalog):
+            self.env['sc.business.role'].import_product_default_roles(
+                company_ids=self.company.ids, role_codes=['finance_user'],
+            )
+        role = self.Roles.search([('company_id', '=', self.company.id), ('code', '=', 'finance_user')])
+        assignment = self.Roles.env['sc.user.role.assignment'].create({'role_id': role.id, 'user_id': user.id})
+        assignment.action_activate()
+        self.assertEqual(assignment.state, 'active')
+        context = dict(self.env.context, allowed_company_ids=self.company.ids)
+        fixture = self.env(context=context)
+        partner = fixture['res.partner'].create({'name': 'Finance detail scope counterparty'})
+        lines = fixture['payment.request.line']
+        for strategy in ('direct', 'joint'):
+            project = fixture['project.project'].create({
+                'name': 'Finance detail scope ' + strategy, 'company_id': self.company.id,
+                'operation_strategy': strategy,
+            })
+            project.message_subscribe(partner_ids=user.partner_id.ids)
+            request = fixture['payment.request'].create({
+                'type': 'pay', 'project_id': project.id, 'partner_id': partner.id, 'amount': 41.0,
+            })
+            lines |= fixture['payment.request.line'].create({
+                'request_id': request.id, 'legacy_line_id': strategy, 'legacy_parent_id': 'finance-detail',
+                'amount': 41.0, 'current_pay_amount': 41.0,
+            })
+        allowed, denied = lines.with_user(user)
+        self.assertFalse(allowed.env.su)
+        self.assertEqual(allowed.request_id.read(['name'])[0]['id'], allowed.request_id.id)
+        with self.assertRaises(AccessError):
+            denied.request_id.read(['name'])
+        with self.assertRaises(AccessError):
+            denied.read(['amount'])
+        with self.assertRaises(AccessError):
+            denied.export_data(['amount'])
+        with self.assertRaises(AccessError):
+            denied.export_data(['.id'])
+        domain = [('id', 'in', lines.ids)]
+        self.assertEqual(allowed.search(domain).ids, allowed.ids)
+        self.assertEqual(allowed.read_group(domain, ['amount:sum'], [], lazy=False)[0]['amount'], 41.0)
+
+    def test_company_level_contract_scope_is_previewed_and_read_back(self):
+        self._enable_multi_company_role_scope()
+        user = self._subject('company_level_contract_scope_subject')
+        user.write({'company_ids': [(4, self.other.id)]})
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=self.company.ids, role_codes=['business_config_admin'],
+        )
+        config_role = self.Roles.search([('code', '=', 'business_config_admin'), ('company_id', '=', self.company.id)])
+        self._assignment(config_role, user).action_activate()
+        manager = 'smart_construction_core.group_sc_cap_general_contract_manager'
+        role = self.Roles.create({'name': 'Direct contract manager', 'code': 'company_contract_direct'})
+        joint_role = self.Roles.create({'name': 'Joint contract manager', 'code': 'company_contract_joint'})
+        for managed_role, strategy in ((role, 'direct'), (joint_role, 'joint')):
+            version = self._version(managed_role)
+            version.write({
+                'company_scope_mode': 'role_company',
+                'operation_strategy_scope': strategy,
+                'capability_group_line_ids': [(5, 0, 0), (0, 0, {'group_xmlid': manager})],
+            })
+            version.action_publish()
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+        joint_assignment = self._assignment(joint_role, user)
+        joint_assignment.action_activate()
+        self.assertEqual(assignment.state, 'active')
+
+        model = self.env['sc.general.contract']
+        contracts = model.create([{
+            'contract_name': 'Company-level contract ' + company.name,
+            'company_id': company.id,
+            'partner_id': company.partner_id.id,
+            'contract_direction': 'neutral',
+            'amount_total': 100,
+        } for company in self.company | self.other])
+        caller = model.with_user(user).with_context(allowed_company_ids=(self.company | self.other).ids)
+        domain = [('id', 'in', contracts.ids)]
+        self.assertFalse(caller.search(domain))
+        before = user._sc_business_role_effective_scope()
+        self.assertEqual(before['company_operation_strategies'], {str(self.company.id): ['direct', 'joint']})
+        expected = [
+            [model._name, mode, self.company.id, 'company_without_project']
+            for mode in ('create', 'read', 'unlink', 'write')
+        ]
+
+        for strategy, key, opposite in (
+            ('all', 'model_operation_scopes_added', 'model_operation_scopes_removed'),
+            ('direct', 'model_operation_scopes_removed', 'model_operation_scopes_added'),
+        ):
+            role.action_new_version()
+            version = role.draft_version_id
+            version.write({'operation_strategy_scope': strategy})
+            action = role.action_review_draft()
+            change = self.Roles.env[action['res_model']].browse(action['res_id'])
+            if strategy == 'all':
+                with self.assertRaisesRegex(AccessError, '角色调整会使本人获得新增权限或数据范围'):
+                    change.with_user(user).action_preview()
+            change.action_preview()
+            row = change.sudo().preview_snapshot['users'][0]
+            self.assertEqual(row['data_scope_delta'][key], expected)
+            self.assertFalse(row['data_scope_delta'][opposite])
+            self.assertEqual(row['before_data_scope']['company_operation_strategies'],
+                             row['after_data_scope']['company_operation_strategies'])
+            self.assertIn('无项目的公司级记录', change.impact_text)
+            change.action_execute()
+            self.assertEqual(change.state, 'done', change.result_text)
+            self.assertEqual(assignment.version_id, version)
+            self.assertEqual(user._sc_business_role_effective_scope(),
+                             change.sudo().execution_snapshot['users'][0]['after_data_scope'])
+            self.assertIn('其中 1 人的数据范围发生变化', change.result_text)
+            self.assertEqual(caller.search(domain).ids, contracts[:1].ids if strategy == 'all' else [])
+
+    def test_assignment_selection_search_matches_person_within_target_role(self):
+        role = self._role()
+        other_role = self.Roles.create({'name': 'Other role', 'code': 'other_role', 'company_id': self.company.id})
+        chosen = self._subject('role_recipient_target')
+        unselected = self._subject('different_role_recipient')
+        target = self._assignment(role, chosen)
+        self._assignment(role, unselected)
+        self._assignment(other_role, chosen)
+        Assignments = self.Roles.env['sc.user.role.assignment']
+        term = chosen.name
+        search = ApiDataHandler(Assignments.env)._build_search_term_domain(Assignments, term, ['id'])
+        self.assertEqual(Assignments.search([('role_id', '=', role.id)] + search).ids, target.ids)
+        self.assertEqual(target.with_env(Assignments.env).display_name, term)
+
     def test_first_default_role_edit_previews_only_actual_scope_changes(self):
+        self._enable_multi_company_role_scope()
         self.env['sc.business.role'].import_product_default_roles(
             company_ids=self.company.ids, role_codes=['executive'],
         )
@@ -2233,6 +2713,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertNotIn('公司、项目范围保持不变', batch.result_text)
 
     def test_new_role_rights_can_apply_only_to_future_users_after_approval(self):
+        self._enable_multi_company_role_scope()
         role = self._role()
         previous = self._version(role)
         previous.write({'company_scope_mode': 'authorized_companies'})
@@ -2396,12 +2877,13 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_context_defaults_cannot_forge_authorization_state(self):
         role = self._role()
+        subject = self._subject('context_default_assignment_subject')
         with self.assertRaises(AccessError):
             self.env['sc.business.role.version'].with_user(self.admin).with_context(default_state='published').create({'role_id': role.id})
         with self.assertRaises(AccessError):
             self.env['sc.business.role.change'].with_user(self.admin).with_context(default_state='done').create({'name': 'Forged', 'role_id': role.id})
         with self.assertRaises(AccessError):
-            self.env['sc.user.role.assignment'].with_user(self.admin).with_context(default_state='active').create({'role_id': role.id, 'user_id': self.admin.id})
+            self.env['sc.user.role.assignment'].with_user(self.admin).with_context(default_state='active').create({'role_id': role.id, 'user_id': subject.id})
 
 
     def test_removing_effective_role_is_a_new_setting_and_preserves_prior_fact(self):

@@ -51,12 +51,42 @@ class BusinessEntryAcceptanceUniverseGuardTest(unittest.TestCase):
             },
         }
         policy = {
+            "products": [{
+                "product_key": "construction.standard",
+                "menu_groups": [{"menus": [
+                    *[{
+                        "menu_xmlid": row["menu_xmlid"], "action_xmlid": row["action_xmlid"],
+                        "label": row["label"], "group_label": row["domain"], "res_model": row["model"],
+                    } for row in matrix],
+                    {"menu_xmlid": "demo.scene_home", "entry_target_policy": "scene_entry",
+                     "target_scene_key": "workspace.home"},
+                ]}],
+            }],
             "policy_strategy": {
                 "effective_menu_count_per_product": count,
                 "menu_count_by_product": {"construction.standard": count},
             },
         }
         return scenario, matrix, exposure, policy
+
+    def test_identity_drift_with_unchanged_counts(self):
+        for field in ("action_xmlid", "label", "domain", "model"):
+            with self.subTest(field=field):
+                scenario, matrix, exposure, policy = self._documents()
+                matrix[0][field] = "different"
+                report = guard.validate_documents(scenario, matrix, exposure, policy)
+                self.assertFalse(report["ok"])
+                self.assertIn(f"demo.menu_000: {field} differs", str(report["errors"]))
+
+    def test_scene_and_menu_identity_are_independent_of_action(self):
+        scenario, matrix, exposure, policy = self._documents()
+        entries = policy["products"][0]["menu_groups"][0]["menus"]
+        entries[-1]["target_scene_key"] = "other"
+        entries[0]["menu_xmlid"] = entries[1]["menu_xmlid"]
+        report = guard.validate_documents(scenario, matrix, exposure, policy)
+        self.assertIn("demo.scene_home: release scene target mismatch", report["errors"])
+        self.assertIn("release has duplicate or missing menu identities", report["errors"])
+        self.assertIn("acceptance menu identities differ from release", report["errors"])
 
     def test_current_documents_are_complete(self):
         report = guard.build_report()

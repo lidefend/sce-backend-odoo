@@ -42,8 +42,10 @@
       :descriptor="surfaceRendererDescriptor"
       :action-meta="{ action_id: actionId, menu_id: menuId, scene_key: actionContract?.snapshot.sceneEnvelope?.identity?.key || sceneKey }"
       :preference-scope="String(actionId || 'default')"
+      :collection-actions="collectionActions"
       @open-record="handleRowClick"
       @open-action="openHierarchyAction"
+      @collection-action="handleCollectionAction"
       @driver-change="handleSceneDriverChange"
     >
     <template #standard>
@@ -695,6 +697,7 @@ import { logger } from '../utils/logger';
 import {
   buildActionViewFieldFilter,
   parseActionViewFieldFilter,
+  resolveBoundActionViewFieldFilter,
   sameActionViewFieldFilter,
   serializeActionViewFieldFilter,
   type ActionViewFieldFilter,
@@ -702,6 +705,7 @@ import {
 } from '../app/runtime/actionViewFieldFilterRuntime';
 import { useRoute, useRouter } from 'vue-router';
 import type { ContractV2NormalizedStore } from '../app/contracts/v2';
+import { resolveContractV2SearchContract } from '../app/contracts/v2/store';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScLinkButton from '../components/design-system/ScLinkButton.vue';
 import ScCard from '../components/design-system/ScCard.vue';
@@ -744,6 +748,7 @@ import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendar
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
+import { previewContractReport } from '../utils/filePreview';
 import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
 import {
   analysisSearchIdentity,
@@ -847,6 +852,7 @@ import { useActionViewActionPresentationRuntime } from '../app/action_runtime/us
 import { settleSavedSearchSubmission, settleSavedSearchDeletion } from '../app/runtime/savedSearchSubmission';
 import {
   listActionViewRecordsRaw,
+  readAnalysisRecordLabels,
   saveActionViewSearchFavorite,
 } from '../app/runtime/actionViewDataRuntime';
 import {
@@ -1143,7 +1149,7 @@ const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
 const analysisError = ref('');
 const analysisRequest = ref<AnalysisRequest | null>(null);
 const analysisPageHistory = ref<number[]>([]);
-const analysisDrilldown = ref<AnalysisDrilldownPage | null>(null);
+const analysisDrilldown = ref<(AnalysisDrilldownPage & { recordLabels: Record<number, string> }) | null>(null);
 let analysisDrilldownSelection: { key: string; branchId?: string } | null = null;
 const analysisDrilling = ref(false);
 const analysisDrilldownError = ref('');
@@ -2292,9 +2298,11 @@ async function loadAnalysisDrilldown(key: string, offset: number, branchId?: str
       || reply.nextOffset !== (offset + limit < reply.recordCount ? offset + limit : null)) {
       throw new Error('ANALYSIS_DRILLDOWN_RESULT_INVALID');
     }
-    analysisDrilldown.value = reply;
-  } catch (err) {
-    if (active()) analysisDrilldownError.value = err instanceof Error ? err.message : String(err);
+    const recordLabels = analysisRecordEntryAvailable.value
+      ? await readAnalysisRecordLabels(resolvedModelRef.value || model.value, reply.recordIds, query.context) : {};
+    if (active()) analysisDrilldown.value = { ...reply, recordLabels };
+  } catch {
+    if (active()) analysisDrilldownError.value = t('analysis_detail_unavailable', '无法加载明细，请关闭后重试。');
   } finally {
     if (active()) analysisDrilling.value = false;
   }
@@ -2485,7 +2493,8 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       searchGroup: typeof routeQueryMap.value.analysis_group === 'string'
         ? routeQueryMap.value.analysis_group : routeQueryMap.value.analysis_group_cleared === '1' ? '' : undefined,
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
-      hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
+      hasUnsupportedDomain: Boolean(activeCustomFilter.value?.queryMode === 'filter_domain'
+        || routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
     });
     if (type === 'pivot' && (analysisPivot?.scene !== query.scene_key || analysisPivot.revision !== query.query_revision)) {
@@ -2804,6 +2813,7 @@ function runCollectionRowAction(
 }
 
 const { runContractAction } = useActionViewActionRuntime({
+  downloadReport: (id, ids, owns) => previewContractReport(actionContract.value?.snapshot, id, ids, owns),
   isActionCurrent: (action) => contractActionButtons.value.some(current => current === action),
   requestConfirmation: (prompt) => batchConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
   requestReason: (prompt) => contractReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),
@@ -3053,6 +3063,7 @@ const {
     sessionMenuTree: session.menuTree,
     routeViewModeRaw: routeQueryMap.value.view_mode,
     routeFilterRaw: routeQueryMap.value.preset_filter,
+    routeFilterClearedRaw: routeQueryMap.value.analysis_filters_cleared,
     routeSavedFilterRaw: routeQueryMap.value.saved_filter,
     routeSavedFilterClearedRaw: routeQueryMap.value.saved_filter_cleared,
     routeGroupByRaw: routeQueryMap.value.group_by,
@@ -3243,7 +3254,13 @@ const {
   staticInput: () => ({
     listProfile: listProfile.value,
     actionId: actionId.value,
-    resolveFilterDomainExpressions,
+    resolveFilterDomainExpressions: (contract: ContractV2NormalizedStore) => {
+      const expressions = resolveFilterDomainExpressions();
+      const bound = resolveBoundActionViewFieldFilter(
+        activeCustomFilter.value, resolveContractV2SearchContract(contract),
+      );
+      return bound === null ? expressions : [...expressions, bound];
+    },
     resolveEffectiveFilterDomain,
     resolveRouteRequestContext,
     resolveFilterContextLayers,
@@ -3393,7 +3410,9 @@ const collectionToolbarProps = computed(() => ({
   canCreateRecord: false,
   createLabel: toolbarUiLabel('create', '新建'),
   uiLabels: toolbarUiLabels.value,
-  submitFavorite: handleSaveFavorite,
+  submitFavorite: async (payload) => activeCustomFilter.value?.queryMode === 'filter_domain'
+    ? { saved: false, message: '请先清除原生字段筛选，再保存收藏。' }
+    : handleSaveFavorite(payload),
   deleteFavorite: handleDeleteFavorite,
   favoriteContextKey: String(favoriteContextKey.value),
 }));
@@ -3789,7 +3808,7 @@ watch(
     }
     const activating = !wasActive;
     if (!activating && retainedRouteFullPath.value === requestedPath && status.value !== 'idle' && status.value !== 'loading') {
-      applyRoutePreset();
+      applyRoutePreset(true);
       return;
     }
     latestLoadGeneration += 1;

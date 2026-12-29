@@ -108,5 +108,6 @@ def native_delegate_reference_from_scene_key(scene_key):
     return {
         "menu_id": 0,
         "action_id": 0,
-        "action_xmlid": f"{module}.{name}",
+        # The stable form does not encode the referenced model.
+        "xmlid": f"{module}.{name}",
     }

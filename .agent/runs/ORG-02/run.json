@@ -1,0 +1,81 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "77a04f6bb9230f9c2b0980efbd9eec343718c99c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ORG-02.yaml",
+    ".agent/runs/ORG-02/run.json",
+    "addons/smart_construction_core/wizard/organization_template_views.xml",
+    "addons/smart_construction_core/tests/test_organization_template.py",
+    "docs/engineering_convergence/complexity_budget_report.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped local.test ORM and a dedicated local.clean browser rehearsal; no Practice or shared data writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate optional organization adoption, current-company isolation and native contract projection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run four required checks on the exact integration candidate against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "create_action_runtime": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts",
+        "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "static",
+      "readback": {
+        "artifact": ".runtime/org-02/primary-action-tests.log"
+      }
+    },
+    "native_create_projection": {
+      "target": "local.test.test",
+      "inputs": [
+        "addons/smart_construction_core/wizard/organization_template_views.xml",
+        "addons/smart_construction_core/tests/test_organization_template.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "make/dev.mk",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/org-02/organization-orm.log"
+      }
+    }
+  },
+  "blockers": [
+    "待回读组织模板向导在隔离 Chromium 的保存、授权重读、执行及取消，以及新候选四项远端 CI。"
+  ],
+  "next_exact_step": "完成同一隔离载体的 ORG-02 正反例和安装态契约，提交独立 Draft。",
+  "id": "ORG-02",
+  "branch": "fix/org-02-wizard-create-action",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ORG-02.yaml",
+  "record": ".agent/goals/ORG-02.yaml"
+}

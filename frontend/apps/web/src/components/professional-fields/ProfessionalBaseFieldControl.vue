@@ -116,7 +116,8 @@
       v-else
       :id="controlId"
       :model-value="String(field.inputValue ?? '')"
-      :type="field.type === 'integer' || field.type === 'float' ? 'number' : 'text'"
+      :type="field.password ? 'password' : 'text'"
+      :autocomplete="field.password ? 'new-password' : undefined"
       :status="field.invalid ? 'error' : 'default'"
       :described-by="describedBy"
       :placeholder="placeholder"

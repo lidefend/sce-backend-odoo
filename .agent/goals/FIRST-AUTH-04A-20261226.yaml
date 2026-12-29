@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: FIRST-AUTH-04A-20261226
+  status: active
+  title: 平台数据库实例世代与租户开通证明
+  formal_product_layer: P0
+  layer_target: 平台数据库登记、受管实例交付与开通证明
+  module: [smart_core]
+  standard_vs_user_specific: 平台通用客户租户生命周期
+  objective: 识别当前交付的数据库实例，拒绝旧世代的开通回执并保留历史。
+  why_here: 平台数据库登记拥有实例身份，现有开通任务及原生操作审计拥有提交和回执事实。
+  why_not_elsewhere: 租户业务角色及前端消费不是实例世代的权威事实。
+  blast_radius: [平台数据库登记, 租户开通任务, 建库与重建载体, 开通回执]
+  exclusions: [首次角色授权机制, 练习租户变更, 部署]

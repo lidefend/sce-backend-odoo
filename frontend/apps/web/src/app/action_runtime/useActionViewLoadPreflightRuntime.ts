@@ -2,6 +2,7 @@ import {
   resolveContractV2FieldWidgets,
   resolveContractV2PrimaryDataSource,
   resolveContractV2SearchContract,
+  resolveContractV2SelectorStatus,
 } from '../contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 import { resolveDeclaredSavedFilterIdentity } from './useActionViewFilterComputedRuntime';
@@ -77,6 +78,7 @@ type ExecuteLoadPreflightOptions = {
   routeQueryMap: Dict;
   routeViewModeRaw: unknown;
   routeFilterRaw: unknown;
+  routeFilterClearedRaw?: unknown;
   routeSavedFilterRaw: unknown;
   routeSavedFilterClearedRaw?: unknown;
   routeGroupByRaw: unknown;
@@ -209,6 +211,8 @@ export function deriveGroupByChipsFromContract(contract: ContractV2NormalizedSto
       const field = String(raw.field || raw.group_by || raw.groupBy || raw.group || '').trim();
       const label = String(raw.label || raw.string || raw.name || '').trim();
       if (!field || !label) return null;
+      const status = resolveContractV2SelectorStatus(contract, [`group.${field}`, field]);
+      if (status?.visible === false || status?.disabled === true) return null;
       return {
         field,
         isDefault: raw.default === true || raw.is_default === true,
@@ -253,8 +257,11 @@ export function useActionViewLoadPreflightRuntime() {
 
     const contractSavedFilterChips = deriveSavedFilterChipsFromContract(contract);
     const contractGroupByChips = deriveGroupByChipsFromContract(contract);
+    const filterRows = searchContract(contract).filters;
     const routeSelection = options.resolveRouteSelectionState({
       routeFilterRaw: options.routeFilterRaw,
+      routeFilterClearedRaw: options.routeFilterClearedRaw,
+      useNativeDefaults: contractViewType === 'tree' && (!preferredViewMode || preferredViewMode === 'tree' || preferredViewMode === 'list'),
       routeSavedFilterRaw: options.routeSavedFilterRaw,
       routeSavedFilterClearedRaw: options.routeSavedFilterClearedRaw,
       routeGroupByRaw: options.routeGroupByRaw,
@@ -263,7 +270,11 @@ export function useActionViewLoadPreflightRuntime() {
       activeContractFilterKey: options.activeContractFilterKey,
       activeSavedFilterKey: options.activeSavedFilterKey,
       activeGroupByField: options.activeGroupByField,
-      contractFiltersRaw: searchContract(contract).filters,
+      contractFiltersRaw: Array.isArray(filterRows) ? filterRows.filter((row) => {
+        const key = String(row?.key || '').trim();
+        const status = resolveContractV2SelectorStatus(contract, [`filter.${key}`, key]);
+        return status?.visible !== false && status?.disabled !== true;
+      }) : [],
       savedFilterChips: contractSavedFilterChips,
       groupByChips: contractGroupByChips,
     });

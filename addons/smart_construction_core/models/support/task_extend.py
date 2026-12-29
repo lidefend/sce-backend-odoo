@@ -4,12 +4,14 @@ import json
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .role_scope import check_role_scope_after_write
+
 from .state_guard import raise_guard
 
 
 class ProjectTask(models.Model):
     _name = "project.task"
-    _inherit = ["project.task", "sc.delete.guard.mixin", "tier.validation"]
+    _inherit = ["sc.role.scoped.fields.mixin", "project.task", "sc.delete.guard.mixin", "tier.validation"]
 
     # Use the native ORM consistency mechanism for industry task ownership.
     _check_company_auto = True
@@ -224,6 +226,7 @@ class ProjectTask(models.Model):
         self.ensure_one()
         return self.sc_state == "draft" and self.validation_status not in ("waiting", "pending", "validated")
 
+    @check_role_scope_after_write("project_id")
     def write(self, vals):
         self._ensure_no_direct_state_write(vals)
         if (

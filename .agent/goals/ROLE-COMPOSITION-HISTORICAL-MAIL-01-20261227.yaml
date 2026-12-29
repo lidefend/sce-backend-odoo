@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: ROLE-COMPOSITION-HISTORICAL-MAIL-01-20261227
+  status: active
+  title: Protect historical payment message titles
+  formal_product_layer: P1 standard construction product
+  objective: Apply the existing payment amount entitlement to persisted payment message titles and keep shared projections safe.
+  exclusions:
+    - Historical message rewrite, business body cleanup and deployment
+    - Enterprise self-assignment and practice tenant data changes

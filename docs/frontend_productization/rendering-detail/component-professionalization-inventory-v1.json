@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "07e9436bcc61f35196c471511c834715b0a674f81863f9b5821c0182b10c014d",
-  "generatorDigest": "ebc1a78e337426e16e0b85561dcfdaaf35a114d4ab3cc51cdeedce3c610165fa",
-  "ownershipDigest": "de86168b6b8a8c5a247913449b1f6766f9a45512bef8d3f1d6075fa77cf86ea9",
-  "inputDigest": "1fdb6f480c9e053ad732e1764b443b4a964107f39afa7ded3eead859ad629752",
+  "sourceIdentity": "d5ff0b533605802bd1f85f2721394ec63c85e8ba86f96394ce8572bcd976bc52",
+  "generatorDigest": "093085fbac4a7095ea93ecf8c7dcec8adfae0fdadf85650e63d1a51570c2eda4",
+  "ownershipDigest": "4d3952a017b79c56d850e405ed73c71b433aad729a9d35a0e5a75af26c363ade",
+  "inputDigest": "590462d547f0ac1fcb16bc6ce55e1c745c596ead20a4c9b7b51303dfdab2162d",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,12 +20,12 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 199,
+    "surfaceCount": 200,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
     "gap": 0,
-    "governed_composite": 131,
+    "governed_composite": 132,
     "governed_primitive": 49,
     "p3_out_of_scope": 19,
     "unassignedGapSourceCount": 0
@@ -1807,6 +1807,7 @@
       ],
       "rawControls": {},
       "governedStatePrimitives": [
+        "ScInlineState",
         "ScEmptyState"
       ],
       "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
@@ -2192,6 +2193,20 @@
         "ScEmptyState"
       ],
       "targetBatch": null
+    },
+    {
+      "source": "frontend/apps/web/src/pages/contractForm/DocumentLayoutDialog.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "empty",
+        "error",
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [],
+      "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",

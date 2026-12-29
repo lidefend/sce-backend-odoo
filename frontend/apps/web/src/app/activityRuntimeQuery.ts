@@ -6,6 +6,7 @@ const RUNTIME_QUERY_KEYS = [
   'active_filter',
   'field_filter',
   'preset_filter',
+  'analysis_filters_cleared',
   'saved_filter',
   'saved_filter_cleared',
   'list_offset',

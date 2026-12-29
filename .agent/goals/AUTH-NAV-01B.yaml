@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-NAV-01B",
+    "title": "合同与结算经办、审批职责解耦",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 原生授权事实与企业版本",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "施工标准产品",
+    "objective": "仅调整合同与结算跨域写入及审批继承，保留现有默认角色组合与读取、金额、审批链。",
+    "why_here": "原生组组合拥有权限事实。#1412 证明旧跨域继承使管理员单选合同同时得到结算经办。",
+    "why_not_elsewhere": [
+      "不改变 P0、前端、导航、原生模型 ACL。"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-NAV-01B.yaml",
+        ".agent/runs/AUTH-NAV-01B/run.json",
+        "docs/ops/iterations/auth-nav-01b-contract-settlement.md",
+        "addons/smart_construction_core/security/contract_settlement_capability_bridge.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/contract_settlement_authority.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/migrations/17.0.0.202/pre-migrate.py",
+        "addons/smart_construction_core/models/support/business_role_change.py"
+      ],
+      "product_behavior": "业务能力原生继承，企业角色编辑与历史版本升级保护"
+    },
+    "acceptance": [
+      "verify.role_capability_group_authority.unit",
+      "verify.product.fact_closure.orm",
+      "ci.local.iteration"
+    ],
+    "exclusions": [
+      "日常合同、合同变更、签证、导航分批处理。暂不合并部署。"
+    ],
+    "rollback": "撤回候选，不对持久库执行升级。",
+    "run": ".agent/runs/AUTH-NAV-01B/run.json"
+  }
+}

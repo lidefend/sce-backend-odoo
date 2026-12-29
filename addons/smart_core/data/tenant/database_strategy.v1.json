@@ -186,7 +186,8 @@
     ],
     "operations": [
       "provision",
-      "grant"
+      "grant",
+      "role_supplement"
     ]
   }
 }

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from '../node_modules/vite/dist/node/index.js';
 import { launchChromium } from '../../../../scripts/verify/playwright_runtime.mjs';
 
 // Real browser component fixture. No backend, router authority, or business writes.
 const entryId = '\0list-composition-browser-entry';
+const basisFixturePath = process.env.SC_PAYMENT_BASIS_BROWSER_FIXTURES;
+const basisFixtures = basisFixturePath ? JSON.parse(readFileSync(basisFixturePath, 'utf8')) : [];
+if (basisFixturePath) assert.equal(basisFixtures.length, 2, 'both ordinary-role basis fixtures are required');
 const server = await createServer({
   root: new URL('..', import.meta.url).pathname,
   logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false },
@@ -24,8 +28,9 @@ const server = await createServer({
         import KanbanPage from '/src/pages/KanbanPage.vue';
         import Toolbar from '/src/components/action/ActionSurfaceToolbar.vue';
         import '/src/styles/design-system.css';
-        const probe = reactive({ state: 'normal', queryMode: 'fallback', surface: 'list' });
+        const probe = reactive({ state: 'normal', queryMode: 'fallback', surface: 'list', basis: null, basisRecords: [], term: '', submitted: '' });
         window.setListProbe = async (value) => { Object.assign(probe, value); await nextTick(); };
+        window.readBasisSearch = () => probe.submitted;
         const semanticColumns = ['name', 'state', 'project_id', 'ratio', 'amount', 'hours', 'active'];
         const semanticColumnOptions = [
           { name: 'name', label: '名称', type: 'char' },
@@ -64,10 +69,12 @@ const server = await createServer({
         }];
         createApp({ render() {
           const { state, queryMode, surface } = probe;
+          const basis = state === 'basis' ? probe.basis : null;
           const semantic = state === 'semantic';
-          const records = state === 'empty' ? [] : semantic ? semanticRecords : [{ id: 1, name: 'Record' }];
-          const columns = semantic ? semanticColumns : ['name'];
-          const columnOptions = semantic ? semanticColumnOptions : [];
+          const records = basis ? probe.basisRecords : state === 'empty' ? [] : semantic ? semanticRecords : [{ id: 1, name: 'Record' }];
+          const columns = basis ? Object.keys(basis.labels) : semantic ? semanticColumns : ['name'];
+          const columnOptions = basis ? columns.map((name) => ({ name, label: basis.labels[name], ...basis.fields[name] }))
+            : semantic ? semanticColumnOptions : [];
           if (surface === 'kanban') {
             return h(KanbanPage, {
               key: 'kanban:' + state,
@@ -93,14 +100,14 @@ const server = await createServer({
             });
           }
           return h(ListPage, {
-      key: queryMode + ':' + state, title: 'Authorized collection', model: 'x.fixture', status: state === 'empty' ? 'empty' : 'ok', loading: false,
-      columns, records, columnOptions: semantic ? columnOptions : undefined,
+      key: queryMode + ':' + state, title: 'Authorized collection', model: basis?.model || 'x.fixture', status: state === 'empty' ? 'empty' : 'ok', loading: false,
+      columns, records, columnOptions: semantic || basis ? columnOptions : undefined,
       fieldLabels: semantic ? Object.fromEntries(columnOptions.map((option) => [option.name, option.label])) : {},
-      subtitle: '', statusLabel: '', columnLabels: { name: 'Name' },
+      subtitle: '', statusLabel: '', columnLabels: basis?.labels || { name: 'Name' },
       selectedIds: state === 'selected' ? [1] : [],
       selectionActions: [{ key: 'batch:read', label: 'Batch probe', enabled: false }],
       selectionEnabled: true, showPlainSearch: true, showFallbackCreate: true,
-      onReload() {}, onRowClick() {}, onSearch() {}, onSort() {}, onFilter() {}, onToggleSelection() {}, onToggleSelectionAll() {},
+      onReload() {}, onRowClick(row) { if (basis) window.openedBasisRecord = row.id; }, onSearch() {}, onSort() {}, onFilter() {}, onToggleSelection() {}, onToggleSelectionAll() {},
       // Declared pagination, mirrored from the served search contract
       // (P0:smart_core:app_search_config.get_search_contract -> defaults.limit /
       // page_size_options / page_size_range). The list surface refuses to invent
@@ -110,7 +117,9 @@ const server = await createServer({
     }, {
       ...(queryMode === 'declared' ? { toolbar: () => h(Toolbar, {
         loading: false, showViewSwitch: false, viewLabel: 'View', viewModes: ['list'], currentViewMode: 'list', viewModeLabels: { list: 'List' },
-        searchValue: '', searchPlaceholder: 'Query probe', clearLabel: 'Clear', showFilter: false, filterLabel: 'Filter', filterPrimary: [], filterOverflow: [], activeFilterKey: '',
+        searchValue: basis ? probe.term : '', searchPlaceholder: 'Query probe', clearLabel: 'Clear', showFilter: false, filterLabel: 'Filter', filterPrimary: [], filterOverflow: [], activeFilterKey: '',
+        onSearchInput(value) { if (basis) probe.term = value; },
+        onSearchSubmit() { if (basis) probe.submitted = probe.term.trim(); },
         showSavedFilter: false, savedFilterLabel: 'Saved', savedFilterPrimary: [], savedFilterOverflow: [], activeSavedFilterKey: '',
         sortLabel: 'Sort', sortOptions: [], sortValue: '', showGroup: false, groupLabel: 'Group', groupPrimary: [], groupOverflow: [],
         customFilterEnabled: false, customFilterLabel: '', customFilterFields: [], customGroupEnabled: false, customGroupLabel: '', customGroupFields: [],
@@ -194,6 +203,29 @@ try {
         true,
         `${surface}@${width}: no document horizontal overflow`,
       );
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const fixture of basisFixtures) {
+    await page.evaluate((basis) => window.setListProbe({
+      state: 'basis', queryMode: 'declared', surface: 'list', basis, basisRecords: [], term: '', submitted: '',
+    }), fixture);
+    for (const lookup of fixture.lookups) {
+      await page.evaluate(() => { window.openedBasisRecord = null; });
+      const search = page.getByPlaceholder('Query probe');
+      await search.fill(lookup.term);
+      await page.locator('.toolbar-search-submit').click();
+      check(await page.evaluate(() => window.readBasisSearch()), lookup.term, fixture.model + ': toolbar submitted the number');
+      await page.evaluate((basisRecords) => window.setListProbe({ basisRecords }), lookup.records);
+      const row = page.locator('.desktop-record-table tbody tr').filter({ hasText: lookup.records[0].name });
+      await row.waitFor({ timeout: 5000 }).catch(async (error) => {
+        throw new Error(`${fixture.model}: search row not rendered. ${await page.locator('#app').innerText()}`, { cause: error });
+      });
+      for (const label of Object.values(fixture.labels)) await page.getByRole('columnheader', { name: label }).waitFor();
+      await row.first().click();
+      await page.waitForFunction((id) => window.openedBasisRecord === id, fixture.recordId);
+      check(await row.count(), 1, fixture.model + ': one record opens for the searched number');
+      console.log(`[payment_basis_browser] PASS ${fixture.model} ${lookup.term}`);
     }
   }
   check(forbiddenRequests, [], 'fixture performs no backend or external requests');

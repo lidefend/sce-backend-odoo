@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: AUTH-NAV-01E
+  status: active
+  title: 独立业务职责导航交付治理
+  formal_product_layer: P1 行业入口配置与 P0 通用导航交付
+  objective: 让普通业务账号凭已生效的独立职责使用其授权的正式入口。
+  exclusions:
+    - 权限引擎或身份优先级重构
+    - 新增签证专用投放逻辑
+    - 批量放开历史导航候选
+    - 扩张 ACL、记录规则、金额或审批权限
+    - 部署及练习租户变更

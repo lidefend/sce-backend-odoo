@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
+from lxml import etree
+
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
 from .business_case import BusinessTransactionCase
 
 
@@ -88,6 +93,44 @@ class TestTaxCertificateRegistration(BusinessTransactionCase):
         self.assertEqual(menu.action, action)
         self.assertEqual(menu.parent_id, self.env.ref("smart_construction_core.menu_sc_tax_center"))
         self.assertNotIn("sc.legacy.payment.residual.fact", self.env.registry.models)
+
+    def test_formal_views_show_saved_source_entry_metadata_to_finance(self):
+        source = {
+            "source_created_by": "Synthetic source recorder",
+            "source_created_at": "2026-12-01 08:30:00",
+        }
+        self.record_member_a.write(source)
+        model = self.env["sc.tax.certificate.registration"].with_user(self.finance_read)
+        self.assertFalse(model.env.su)
+        action = self.env.ref("smart_construction_core.menu_sc_tax_certificate_registration_user").action.read()[0]
+        self.assertEqual(action["res_model"], model._name)
+        native_views = {view_type: view_id for view_id, view_type in action["views"]}
+        for view_type in ("tree", "form"):
+            with self.subTest(view_type=view_type):
+                view = model.get_view(view_id=native_views[view_type] or None, view_type=view_type)
+                expected = self.env.ref(f"smart_construction_core.view_sc_tax_certificate_registration_{view_type}")
+                self.assertEqual(view["id"], expected.id)
+                arch = etree.fromstring(view["arch"].encode())
+                for name in source:
+                    nodes = arch.findall(f".//field[@name='{name}']")
+                    self.assertEqual(len(nodes), 1)
+                    self.assertEqual(nodes[0].get("readonly"), "1")
+                    self.assertFalse(nodes[0].get("invisible"))
+
+        page, _versions = PageAssembler(model.env, self.env).assemble_page_contract(
+            {"model": model._name, "view_types": ["tree"], "action_id": action["id"],
+             "context": safe_eval(action["context"])},
+            action=action,
+        )
+        columns = {column["name"]: column["label"] for column in page["views"]["tree"]["columns_schema"]}
+        self.assertEqual(columns["source_created_by"], "来源录入人")
+        self.assertEqual(columns["source_created_at"], "来源录入时间")
+        values = model.browse(self.record_member_a.id).read(list(source))[0]
+        self.assertEqual(values["source_created_by"], source["source_created_by"])
+        self.assertEqual(str(values["source_created_at"]), source["source_created_at"])
+        self.assertEqual(model.browse(self.record_other_a.id).read(list(source))[0], {
+            "id": self.record_other_a.id, "source_created_by": False, "source_created_at": False,
+        })
 
     def test_acl_is_role_explicit_and_not_public(self):
         model = self.env["sc.tax.certificate.registration"]

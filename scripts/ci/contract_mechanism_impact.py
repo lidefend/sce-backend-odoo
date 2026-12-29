@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from collections import Counter
 import csv
 import io
 import fnmatch
@@ -19,9 +20,13 @@ import sys
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.test.product_fact_scope_transport import encode_scope
+
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
-NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
+NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view', 'ir.actions.server',
                  'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups', 'sc.dictionary'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = (
@@ -34,13 +39,23 @@ CONFIG_TEST_SELECTOR = f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{CONFIG_TEST_METH
 CONFIG_TARGET = 'verify.product.fact_closure.orm'
 PRODUCT_FACT_CLOSURE_REASON = 'product_fact_installation_and_contract_reconciliation'
 CONFIGURATION_PATH = re.compile(
-    rf'addons/{CONFIG_MODULE}/(?:views|data|security)/.+\.(?:xml|json|csv)'
+    rf'addons/{CONFIG_MODULE}/(?:views|data|security|wizard)/.+\.(?:xml|json|csv)'
 )
 INITIALIZATION_PATHS = frozenset({
+    f'addons/{CONFIG_MODULE}/data/menu_config_runtime_params.xml',
     f'addons/{CONFIG_MODULE}/data/product_scenario_seed.xml',
     f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
 })
 INITIALIZATION_FUNCTIONS = {
+    'sc.approval.policy': {
+        'sync_all_tier_definitions': 0,
+    },
+    'ir.config_parameter': {
+        'set_param': 2,
+    },
+    'ir.ui.menu': {
+        'write': ('search', 'literal'),
+    },
     'sc.product.scenario': {
         'initialize_navigation_entry_exemptions': 1,
         'import_scenario_product_surface': 1,
@@ -248,6 +263,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             **configuration_scope,
             'native_analysis_required': True,
         }
+    configuration_scope = native_widget_impact(configuration_scope, selected, root=root, base=base, head=head)
     scope_payload = {
         'configuration_fact_scope': configuration_scope,
         'native_field_scope': native_field_scope,
@@ -904,12 +920,16 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                     )
                 removal = removals.get(path, {}).get(model, {}).get(identity[1])
                 if isinstance(removal, dict):
-                    if set(removal) == {"replacement"}:
+                    keys = set(removal)
+                    if keys in ({"replacement"}, {"replacement", "replacement_type"}):
                         replacement = removal["replacement"]
-                        valid = replacement is None or (
+                        valid = replacement is None and keys == {"replacement"} or (
                             isinstance(replacement, str)
                             and replacement != identity[1]
                             and re.fullmatch(r"[a-z][a-z0-9_]*", replacement)
+                            and ("replacement_type" not in removal or (
+                                field_type == "Char" and removal["replacement_type"] == "monetary"
+                            ))
                         )
                     else:
                         valid = _valid_native_fallback(removal)
@@ -1068,35 +1088,281 @@ def initialization_function_declarations(path, text):
         model = node.get('model')
         name = node.get('name')
         allowed = INITIALIZATION_FUNCTIONS.get(model, {})
-        if name not in allowed or set(node.attrib) != {'model', 'name'}:
+        required_attributes = {'model', 'name'}
+        if (
+            name not in allowed
+            or not required_attributes.issubset(node.attrib)
+            or set(node.attrib) - required_attributes
+            not in (set(), {'context'})
+        ):
             raise ValueError(
                 'unregistered installation fact function: '
                 f'{model}.{name}'
             )
-        values = list(node)
         if (
-            len(values) != allowed[name]
-            or any(
-                value.tag != 'value'
-                or set(value.attrib) != {'eval'}
-                for value in values
+            model == 'ir.ui.menu'
+            and name == 'write'
+            and ast.literal_eval(node.get('context', '{}'))
+            != {'lang': 'en_US'}
+        ):
+            raise ValueError(
+                'installation menu correction context is not registered'
             )
+        if (
+            (model, name) != ('ir.ui.menu', 'write')
+            and node.get('context') is not None
+        ):
+            raise ValueError(
+                'installation function context is not registered'
+            )
+        values = list(node)
+        spec = allowed[name]
+        expected_count = len(spec) if isinstance(spec, tuple) else spec
+        if (
+            len(values) != expected_count
         ):
             raise ValueError(
                 'installation function requires literal fact arguments'
             )
-        for value in values:
-            ast.literal_eval(value.get('eval'))
+        argument_kinds = spec if isinstance(spec, tuple) else ('literal',) * expected_count
+        arguments = []
+        for argument, expected_kind in zip(values, argument_kinds):
+            if expected_kind == 'search':
+                operands = list(argument)
+                if (
+                    argument.tag != 'function'
+                    or argument.get('model') != model
+                    or argument.get('name') != 'search'
+                    or set(argument.attrib) != {'model', 'name'}
+                    or not 1 <= len(operands) <= 2
+                ):
+                    raise ValueError(
+                        'installation function requires a same-model search argument'
+                    )
+                operand = operands[0]
+                if (
+                    operand.tag != 'value'
+                    or set(operand.attrib) != {'eval'}
+                ):
+                    raise ValueError(
+                        'installation search requires one literal-evaluable domain'
+                    )
+                raw_domain = operand.get('eval')
+                if not isinstance(raw_domain, str) or not raw_domain.strip():
+                    raise ValueError(
+                        'native reference expression must be nonempty'
+                    )
+                domain_tree = ast.parse(raw_domain, mode='eval')
+                allowed_nodes = (
+                    ast.Expression,
+                    ast.List,
+                    ast.Tuple,
+                    ast.Constant,
+                    ast.Call,
+                    ast.Name,
+                    ast.Load,
+                )
+                if any(
+                    not isinstance(item, allowed_nodes)
+                    for item in ast.walk(domain_tree)
+                ):
+                    raise ValueError(
+                        'unsupported native reference expression'
+                    )
+                for item in ast.walk(domain_tree):
+                    if (
+                        isinstance(item, ast.Name)
+                        and item.id != 'ref'
+                    ):
+                        raise ValueError(
+                            'unsupported native reference name'
+                        )
+                    if not isinstance(item, ast.Call):
+                        continue
+                    if (
+                        not isinstance(item.func, ast.Name)
+                        or item.func.id != 'ref'
+                        or len(item.args) != 1
+                        or item.keywords
+                        or not isinstance(item.args[0], ast.Constant)
+                        or not isinstance(item.args[0].value, str)
+                    ):
+                        raise ValueError(
+                            'native reference call requires one XML-ID string'
+                        )
+                if len(operands) == 2:
+                    context = operands[1]
+                    if (
+                        context.tag != 'value'
+                        or set(context.attrib) != {'name', 'eval'}
+                        or context.get('name') != 'context'
+                        or ast.literal_eval(context.get('eval'))
+                        != {
+                            'active_test': False,
+                            'ir.ui.menu.full_list': True,
+                        }
+                    ):
+                        raise ValueError(
+                            'installation search context is not registered'
+                        )
+                    arguments.append(
+                        'search:'
+                        + raw_domain
+                        + ';context:'
+                        + context.get('eval')
+                    )
+                else:
+                    arguments.append('search:' + raw_domain)
+            else:
+                if (
+                    argument.tag != 'value'
+                    or not (
+                        set(argument.attrib) == {'eval'}
+                        or (
+                            not argument.attrib
+                            and argument.text is not None
+                        )
+                    )
+                ):
+                    raise ValueError(
+                        'installation function requires literal fact arguments'
+                    )
+                if argument.get('eval') is not None:
+                    ast.literal_eval(argument.get('eval'))
+                    arguments.append('eval:' + argument.get('eval'))
+                else:
+                    arguments.append('text:' + argument.text)
         declarations.append({
             'model': model,
             'name': name,
             'argument_count': len(values),
+            'arguments': arguments,
+            'identity': (
+                [model, name, arguments[0]]
+                if (model, name) == ('ir.config_parameter', 'set_param')
+                else [model, name]
+            ),
         })
     if not declarations:
         raise ValueError(
             'zero registered installation fact functions: ' + path
         )
     return declarations
+
+
+WIDGET_CONFIGURATION_MODELS = {
+    "ir.ui.menu", "ir.ui.view", "ir.actions.act_window",
+    "ir.actions.act_window.view", "ui.business.config.contract",
+}
+
+
+def native_widget_impact(configuration_scope, selected, *, root=ROOT, base="", head="WORKTREE"):
+    """Resolve affected native widget declarations through each Odoo manifest."""
+    paths = set(path for path in selected if path.endswith((".xml", "/__manifest__.py")))
+    impact = dict((configuration_scope or {}).get("native_widget_impact") or {})
+    mapped_paths = set((configuration_scope or {}).get("paths") or ())
+    if (configuration_scope or {}).get("unresolved_fact_scope"):
+        mapped_paths.clear()
+    records = {tuple(record) for record in impact.get("records", ())}
+    expand = impact.get("expand")
+    if not paths:
+        return configuration_scope
+
+    def read(path, revision):
+        if revision == "WORKTREE":
+            return (root / path).read_text(encoding="utf-8")
+        return _git(root, "show", f"{revision}:{path}")
+
+    def ordered_data(path, revision):
+        if not SHA.fullmatch(revision or "") and revision != "WORKTREE":
+            raise ValueError("installation baseline is unavailable")
+        result = ast.literal_eval(read(path, revision)).get("data", ())
+        if len(set(result)) != len(result):
+            raise ValueError("ambiguous installation load order")
+        return result
+
+    def inspect_xml(path, revision):
+        identities = set()
+        pending = [ElementTree.fromstring(read(path, revision))]
+        while pending:
+            node = pending.pop()
+            if node.tag in {"odoo", "openerp", "data"}:
+                pending.extend(node)
+            elif node.tag in {"record", "menuitem"}:
+                model = "ir.ui.menu" if node.tag == "menuitem" else node.get("model")
+                if model in WIDGET_CONFIGURATION_MODELS:
+                    identity = node.get("id")
+                    if not identity:
+                        raise ValueError("native widget declaration has no XML identity")
+                    identities.add((identity if "." in identity else f"{path.split('/')[1]}.{identity}", model))
+            elif node.tag in {"delete", "function"}:
+                if (node.get("model") in WIDGET_CONFIGURATION_MODELS
+                        or path in INITIALIZATION_PATHS):
+                    raise ValueError("unmapped widget installation operation")
+        return identities
+
+    for module in sorted({path.rsplit("/", 1)[0] if path.endswith("/__manifest__.py")
+                          else "/".join(path.split("/")[:2]) for path in paths}):
+        manifest = f"{module}/__manifest__.py"
+        try:
+            before, after = ordered_data(manifest, base), ordered_data(manifest, head)
+            before_set, after_set = set(before), set(after)
+            shared = before_set & after_set
+            old_order = [item for item in before if item in shared]
+            new_order = [item for item in after if item in shared]
+            moved = {item for index, item in enumerate(new_order) if item != old_order[index]}
+            changed_installation = (before_set ^ after_set) | moved
+            for relative in sorted(before_set | after_set):
+                path = f"{module}/{relative}"
+                if not relative.endswith(".xml"):
+                    continue
+                if relative not in changed_installation and (path not in paths or path in mapped_paths):
+                    continue
+                if relative in after_set:
+                    current = inspect_xml(path, head)
+                    records.update(current)
+                    if relative in before_set and path in paths and path not in mapped_paths:
+                        if inspect_xml(path, base) - current:
+                            expand = expand or "removed_native_widget_declaration"
+                else:
+                    removed = inspect_xml(path, base)
+                    if removed:
+                        records.update(removed)
+                        expand = expand or "removed_native_widget_installation"
+        except (AttributeError, TypeError, SyntaxError, ValueError, OSError,
+                subprocess.CalledProcessError, ElementTree.ParseError):
+            expand = expand or "unmapped_native_configuration"
+
+    if not (records or impact.get("menus") or expand):
+        return configuration_scope
+    if records:
+        impact["records"] = [list(record) for record in sorted(records)]
+    if expand:
+        impact["expand"] = expand
+    scope = configuration_scope or {
+        "widget_only": True,
+        "module": CONFIG_MODULE,
+        "target": CONFIG_TARGET,
+        "selector": CONFIG_TEST_SELECTOR,
+        "selectors": [CONFIG_TEST_SELECTOR],
+        "paths": sorted(paths),
+    }
+    return {**scope, "native_widget_impact": impact}
+
+
+def _widget_entry_changes(before, after):
+    def entries(text):
+        value = ElementTree.fromstring(text).find(
+            ".//function[@name='sync_construction_menu_product_policies']/value"
+        )
+        rows = ast.literal_eval(value.get("eval"))["entries"]
+        keyed = {row["menu_xmlid"]: row for row in rows}
+        if len(rows) != len(keyed):
+            raise ValueError("duplicate formal entry identity")
+        return keyed
+
+    baseline, candidate = entries(before), entries(after)
+    return sorted(key for key, row in candidate.items() if baseline.get(key) != row)
 
 
 def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
@@ -1152,11 +1418,43 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     def source(path, revision):
         return source_bytes(path, revision).decode('utf-8')
 
+    def action_group_owner(identity, declared):
+        """Resolve an exact surviving replacement for a withdrawn group overlay."""
+        owners = []
+        expected_id = identity.removeprefix(f'{CONFIG_MODULE}.')
+        for relative in declared:
+            if not relative.endswith('.xml'):
+                continue
+            owner = f'addons/{CONFIG_MODULE}/{relative}'
+            tree = ElementTree.fromstring(source(owner, head))
+            for container in (tree, *tree.iter('data')):
+                for node in container:
+                    if (
+                        node.tag != 'record'
+                        or (node.get('id') or '').removeprefix(f'{CONFIG_MODULE}.') != expected_id
+                    ):
+                        continue
+                    groups = node.find("field[@name='groups_id']")
+                    if (
+                        node.get('model') != 'ir.actions.act_window'
+                        or node.find("field[@name='res_model']") is None
+                        or groups is None
+                        or not re.fullmatch(
+                            r'\s*\[\s*\(\s*6\s*,\s*0\s*,\s*\[[^\[\]]*\]\s*\)\s*\]\s*',
+                            groups.get('eval', ''),
+                        )
+                        or container.get('noupdate', tree.get('noupdate', '0')).lower()
+                        not in ('0', 'false', 'no', 'n', 'f')
+                    ):
+                        return None
+                    owners.append((owner, node.get('id')))
+        return owners[0] if len(owners) == 1 else None
+
     def configuration(text):
         tree = ElementTree.fromstring(text)
         if tree.tag != 'odoo':
             raise ValueError('not a native configuration document')
-        records, security = [], []
+        records, deletions, functions, security = [], [], [], []
         def walk(node):
             if node.tag in ('odoo', 'data'):
                 for child in node:
@@ -1176,15 +1474,89 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 records.append((node.get('id'), 'ir.ui.menu'))
                 if node.get('groups') is not None:
                     security.append((node.get('id'), node.get('groups')))
+            elif node.tag == 'delete':
+                if (
+                    set(node.attrib) != {'model', 'search'}
+                    or node.get('model') != 'ir.ui.menu'
+                    or list(node)
+                ):
+                    raise ValueError(
+                        'native delete requires one supported model and search'
+                    )
+                raw_domain = node.get('search')
+                if not isinstance(raw_domain, str) or not raw_domain.strip():
+                    raise ValueError(
+                        'native reference expression must be nonempty'
+                    )
+                domain_tree = ast.parse(raw_domain, mode='eval')
+                allowed_nodes = (
+                    ast.Expression,
+                    ast.List,
+                    ast.Tuple,
+                    ast.Constant,
+                    ast.Call,
+                    ast.Name,
+                    ast.Load,
+                )
+                if any(
+                    not isinstance(item, allowed_nodes)
+                    for item in ast.walk(domain_tree)
+                ):
+                    raise ValueError(
+                        'unsupported native reference expression'
+                    )
+                for item in ast.walk(domain_tree):
+                    if (
+                        isinstance(item, ast.Name)
+                        and item.id != 'ref'
+                    ):
+                        raise ValueError(
+                            'unsupported native reference name'
+                        )
+                    if not isinstance(item, ast.Call):
+                        continue
+                    if (
+                        not isinstance(item.func, ast.Name)
+                        or item.func.id != 'ref'
+                        or len(item.args) != 1
+                        or item.keywords
+                        or not isinstance(item.args[0], ast.Constant)
+                        or not isinstance(item.args[0].value, str)
+                    ):
+                        raise ValueError(
+                            'native reference call requires one XML-ID string'
+                        )
+                deletions.append({
+                    'model': node.get('model'),
+                    'search': node.get('search'),
+                })
+            elif node.tag == 'function':
+                fragment = ElementTree.fromstring(
+                    '<odoo><data>'
+                    + ElementTree.tostring(node, encoding='unicode')
+                    + '</data></odoo>'
+                )
+                functions.extend(
+                    initialization_function_declarations(
+                        path,
+                        ElementTree.tostring(
+                            fragment,
+                            encoding='unicode',
+                        ),
+                    )
+                )
             else:
                 raise ValueError('outside native configuration facts')
         walk(tree)
-        if not records:
-            raise ValueError('zero native configuration records')
-        return records, security
+        if not records and not deletions and not functions:
+            raise ValueError('zero native configuration facts')
+        return records, deletions, functions, security
 
     try:
         records = {}
+        deletions = {}
+        retired_acls = {}
+        restored_action_groups = {}
         changed_values = {}
         authorization_paths = []
         def values(text, *, allow_native_update=False):
@@ -1197,10 +1569,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 if not identity:
                     continue
                 if node.tag == 'menuitem':
-                    declaration = ('menuitem', 'ir.ui.menu')
+                    declaration = 'ir.ui.menu'
                     fields = {key: value for key, value in node.attrib.items() if key != 'id'}
                 else:
-                    declaration = ('record', node.get('model'))
+                    declaration = node.get('model')
                     fields = {field.get('name'): ElementTree.tostring(field, encoding='unicode') for field in node}
                 if identity in result and not allow_native_update:
                     raise ValueError('repeated declaration requires separate reconciliation')
@@ -1241,6 +1613,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             path for path in product if path not in INITIALIZATION_PATHS
         ]
         initialization_functions = {}
+        widget_menus = set()
+        widget_expand = ""
         for path in initialization_paths:
             old_declarations = initialization_function_declarations(
                 path,
@@ -1250,35 +1624,93 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 path,
                 source(path, head),
             )
-            if any(
-                row not in declarations for row in old_declarations
-            ):
+            old_identities = Counter(
+                tuple(row['identity']) for row in old_declarations
+            )
+            new_identities = Counter(
+                tuple(row['identity']) for row in declarations
+            )
+            if old_identities - new_identities:
                 return unresolved(
                     'removed initialization fact function requires '
                     'explicit presence/absence mapping: '
                     + path
                 )
             initialization_functions[path] = declarations
+            if path.endswith("/product_policy_menu_sync.xml"):
+                try:
+                    widget_menus.update(_widget_entry_changes(source(path, base), source(path, head)))
+                except (AttributeError, KeyError, OSError, ValueError, SyntaxError,
+                        subprocess.CalledProcessError, ElementTree.ParseError):
+                    widget_expand = "unmapped_product_entry_declarations"
 
         for path in regular_paths:
             new_text = native_configuration_xml(path, source(path, head))
             relative = path.removeprefix(f'addons/{CONFIG_MODULE}/')
             if relative in previously_declared:
                 old_text = native_configuration_xml(path, source(path, base))
-                old_records, old_security = configuration(old_text)
+                (
+                    old_records,
+                    _old_deletions,
+                    old_functions,
+                    old_security,
+                ) = configuration(old_text)
             else:
                 old_text = '<odoo/>'
-                old_records, old_security = [], []
-            new_records, new_security = configuration(new_text)
-            # Existing declarations have an exact persisted-record identity.
-            if not set(old_records).issubset(set(new_records)):
-                return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
+                old_records, _old_deletions, old_functions, old_security = (
+                    [],
+                    [],
+                    [],
+                    [],
+                )
+            (
+                new_records,
+                new_deletions,
+                new_functions,
+                new_security,
+            ) = configuration(new_text)
+            old_function_identities = Counter(
+                tuple(row['identity']) for row in old_functions
+            )
+            new_function_identities = Counter(
+                tuple(row['identity']) for row in new_functions
+            )
+            if old_function_identities - new_function_identities:
+                return unresolved(
+                    'removed configuration fact function requires '
+                    'explicit presence/absence mapping: '
+                    + path
+                )
+            if new_functions:
+                initialization_functions[path] = new_functions
             if old_security != new_security or (path.endswith('.csv') and old_text != new_text):
                 authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
+            deletions[path] = new_deletions
             allow_native_update = path.endswith('.xml')
             before = values(old_text, allow_native_update=allow_native_update)
             after = values(new_text, allow_native_update=allow_native_update)
+            for identity, model in sorted(set(old_records) - set(new_records)):
+                fields = before[identity]
+                if path.endswith('/security/ir.model.access.csv') and model == 'ir.model.access':
+                    retired_acls.setdefault(path, []).append({
+                        'identity': identity,
+                        'model_ref': ElementTree.fromstring(fields['model_id']).get('ref'),
+                        'group_ref': ElementTree.fromstring(fields['group_id']).get('ref'),
+                    })
+                    continue
+                owner = action_group_owner(identity, declared) if (
+                    model == 'ir.actions.act_window' and set(fields) == {'groups_id'}
+                ) else None
+                if not owner:
+                    return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
+                owner_path, owner_identity = owner
+                restored_action_groups.setdefault(path, []).append({
+                    'identity': identity,
+                    'owner_path': owner_path,
+                    'owner_identity': owner_identity,
+                    'owner_sha256': hashlib.sha256(source_bytes(owner_path, head)).hexdigest(),
+                })
             changed_values[path] = {}
             for identity, fields in after.items():
                 if set(before.get(identity, {})) - set(fields):
@@ -1290,26 +1722,41 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
 
     except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError) as exc:
         return unresolved(type(exc).__name__ + ': ' + str(exc))
+    widget_impact = {
+        "menus": sorted(widget_menus),
+        "records": [list(record) for record in sorted({
+            (identity, model)
+            for path, identities in records.items()
+            for identity, model in identities
+            if changed_values[path].get(identity)
+            and model in WIDGET_CONFIGURATION_MODELS
+        })],
+        "expand": widget_expand,
+    }
     return {
-            'module': CONFIG_MODULE,
-            'target': CONFIG_TARGET,
-            'test_path': CONFIG_TEST_PATH,
-            'selector': CONFIG_TEST_SELECTOR,
-            'selectors': [CONFIG_TEST_SELECTOR],
-            'paths': product,
-            'initialization_paths': initialization_paths,
-            'initialization_functions': initialization_functions,
-            'record_identities': records,
-            'base': base,
-            'head': head,
-            'changed_values': changed_values,
-            'source_sha256': {
-                p: hashlib.sha256(source_bytes(p, head)).hexdigest()
-                for p in product
-            },
-            'authorization_paths': authorization_paths,
-            'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
-            'reason': 'native_configuration_facts_with_locked_mechanism',
+        'module': CONFIG_MODULE,
+        'target': CONFIG_TARGET,
+        'test_path': CONFIG_TEST_PATH,
+        'selector': CONFIG_TEST_SELECTOR,
+        'selectors': [CONFIG_TEST_SELECTOR],
+        'paths': product,
+        'initialization_paths': initialization_paths,
+        'initialization_functions': initialization_functions,
+        'record_identities': records,
+        'deletions': deletions,
+        'retired_acls': retired_acls,
+        'restored_action_groups': restored_action_groups,
+        'base': base,
+        'head': head,
+        'changed_values': changed_values,
+        **({"native_widget_impact": widget_impact} if any(widget_impact.values()) else {}),
+        'source_sha256': {
+            p: hashlib.sha256(source_bytes(p, head)).hexdigest()
+            for p in product
+        },
+        'authorization_paths': authorization_paths,
+        'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+        'reason': 'native_configuration_facts_with_locked_mechanism',
     }
 
 
@@ -1523,7 +1970,9 @@ def main():
         closure = product_fact_closure_policy()
         env = dict(
             os.environ,
-            SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope, separators=(',', ':')),
+            SC_CONFIGURATION_FACT_SCOPE=encode_scope(
+                json.dumps(scope, separators=(',', ':'))
+            ),
         )
         try:
             status = _run_local_test_with_evidence(
@@ -1571,9 +2020,11 @@ def main():
         expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
         env = dict(
             os.environ,
-            SC_NATIVE_FIELD_SCOPE=json.dumps(
-                scope,
-                separators=(',', ':'),
+            SC_NATIVE_FIELD_SCOPE=encode_scope(
+                json.dumps(
+                    scope,
+                    separators=(',', ':'),
+                )
             ),
         )
         evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')

@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7705c7d5b3f4a214b9807b2ffae1d92af480e771",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-COMPOSITION-04A-20261227.yaml",
+    ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/acceptance.json",
+    ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/native-create-compatibility.json",
+    ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/r1-settlement.json",
+    ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json",
+    "addons/smart_construction_core/models/core/invoice_registration.py",
+    "addons/smart_construction_core/models/core/payment_execution.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/core/payment_request_line.py",
+    "addons/smart_construction_core/models/core/receipt_income.py",
+    "addons/smart_construction_core/models/core/settlement_adjustment.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/role_scope.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Dedicated disposable local contract lifecycle profile."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "Installed product facts and the affected finance scope matrix."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact candidate checks for five shared finance model boundaries."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/payment_request_line.py",
+        "addons/smart_construction_core/models/core/payment_execution.py",
+        "addons/smart_construction_core/models/core/receipt_income.py",
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/models/core/invoice_registration.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/role_scope.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/core/settlement_adjustment.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Read exact remote required checks and product-fact closure for the independent Draft PR, then hand off for independent review.",
+  "id": "ROLE-COMPOSITION-04A-20261227",
+  "branch": "feature/role-composition-04a-20261227",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-COMPOSITION-04A-20261227.yaml",
+  "record": ".agent/runs/ROLE-COMPOSITION-04A-20261227/run.json",
+  "native_reuse": {
+    "candidate_digest": "d07e7801d824aeb961769113562086d85cd07ca0e3361b63c524690b8cd14843",
+    "decision": "Reuse installed record and field security and the shared P1 published role scope.",
+    "upstream": "Native Odoo ACL, Record Rule and field groups, P1 published role snapshots, and the shared #1380 scope and amount projection.",
+    "gap": "Five installed finance and settlement surfaces allowed records outside their granting role, including payment detail when its parent is inaccessible.",
+    "extension": "Declare the existing project and company anchors, require the payment detail parent within the same role, and attach existing operation and funding field groups. Check native read rules for identifier-only exports. Apply the same parent scope to settlement lines and linked adjustments. Keep standalone adjustments on their own project. Require both categories in one grant for remaining amounts and project compliance/advisory results without raw amounts.",
+    "verification": "Five non-sudo installed positive and negative surfaces, plus no parent ACL, counts and aggregation, identifier-only and standard exports, company switch, and revocation. R1 demonstrates installed settlement forms for operating, funding, combined, basic and split roles, hidden child records, relationship changes, compatibility guidance, real submit and unchanged validation failures. Native-only finance creation is verified for a single record and a mixed amount batch."
+  },
+  "acceptance": {
+    "baseline": "7705c7d5b3f4a214b9807b2ffae1d92af480e771",
+    "artifact": ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/acceptance.json",
+    "sha256": "767d8f14cad54b98837d7d1b2d3739c114ea56695bd65a724c1ec2bdee182152",
+    "targeted_installed_methods": [
+      "TestBusinessRole.test_finance_detail_obeys_payment_request_scope",
+      "TestBusinessRole.test_sensitive_contract_fields_follow_the_granting_role_scope",
+      "TestP0StateClosure.test_settlement_order_display_name_is_business_friendly"
+    ]
+  },
+  "r1_settlement": {
+    "artifact": ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/r1-settlement.json",
+    "sha256": "1c37d874065a6930a6ee68b6205bbe606b9efd41a6570d02eaa6200d5ecb91dd",
+    "baseline_head": "3d43459a736d20acf7b9415b05baaa95e4789d38",
+    "settlement_approval_fixture": "Explicitly assigned an active reviewer to the test policy in the isolated database. Two settlement lifecycle methods passed."
+  },
+  "native_create_compatibility": {
+    "artifact": ".agent/runs/ROLE-COMPOSITION-04A-20261227/evidence/native-create-compatibility.json",
+    "sha256": "31c99db07ef76ea9bc9d36dc29cd2b3430ebd98463f9a35be781d620a0baa662"
+  }
+}

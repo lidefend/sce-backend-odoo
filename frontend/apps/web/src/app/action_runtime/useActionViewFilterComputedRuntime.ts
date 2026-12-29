@@ -128,7 +128,8 @@ export function useActionViewFilterComputedRuntime(options: UseActionViewFilterC
       resolveContractV2SurfacePolicies(options.actionContract.value),
       'filters_max',
     );
-    return rows
+    return [...rows]
+      .sort((left, right) => Number(right?.default === true) - Number(left?.default === true))
       .map((row) => {
         const key = String(row?.key || '').trim();
         const label = String(row?.label || '').trim();
@@ -231,6 +232,8 @@ export function useActionViewFilterComputedRuntime(options: UseActionViewFilterC
         if (!field || !label || !type || !occurrenceKey || !queryMode) return null;
         if (options.isActionViewNumericToken(field) || options.isActionViewNumericToken(label)) return null;
         if (!isSelectorEnabled(selectorTokens(`custom_filter.${occurrenceKey}`, `filter.${field}`, field))) return null;
+        const operator = String(raw.operator || '').trim();
+        const operators = Array.isArray(raw.operators) ? raw.operators : [];
         return {
           identity: occurrenceKey,
           occurrenceKey,
@@ -238,8 +241,10 @@ export function useActionViewFilterComputedRuntime(options: UseActionViewFilterC
           label,
           type,
           relation: String(raw.relation || '').trim(),
-          operator: String(raw.operator || '').trim(),
-          operators: Array.isArray(raw.operators) ? raw.operators : [],
+          operator,
+          operators: queryMode === 'filter_domain'
+            ? operators.filter(item => String((item as Dict)?.value || '') === operator)
+            : operators,
           choices: Array.isArray(raw.choices) ? raw.choices : [],
           queryMode,
           native: true,

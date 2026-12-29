@@ -260,8 +260,7 @@ const loading = ref(false);
 const backgroundLoading = ref(false);
 const errorMessage = ref('');
 const keyword = ref('');
-const selectedNavigationNode = ref<WorksheetNode | null>(null);
-const selectedNode = ref<WorksheetNode | null>(null);
+const selectedNavigationKey = ref('');
 const selectedRecord = ref<WorksheetDict | null>(null);
 const sheetExpandedKeys = ref(new Set<string>());
 const navigationExpandedKeys = ref(new Set<string>());
@@ -309,6 +308,19 @@ const navigationRoots = computed(() => {
     return { ...node, children: node.children.map(clone).filter(Boolean) as WorksheetNode[] };
   };
   return roots.value.map(clone).filter(Boolean) as WorksheetNode[];
+});
+const selectedNavigationNode = computed(() => {
+  const key = selectedNavigationKey.value;
+  if (!key) return null;
+  const find = (items: WorksheetNode[]): WorksheetNode | null => {
+    for (const item of items) {
+      if (item.key === key) return item;
+      const nested = find(item.children);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  return find(roots.value);
 });
 const selectedScopeIds = computed(() => selectedNavigationNode.value ? collectNodeIds(selectedNavigationNode.value) : null);
 const selectedScopeRecordIds = computed(() => (
@@ -381,15 +393,16 @@ const worksheetTableColumns = computed(() => columns.value.map((column) => ({
   cell: (_h: unknown, { row }: { row: VisibleEntry }) => worksheetCell(row, column),
 })));
 
+// Reconcile once the refreshed rows and their navigation tree are both applied.
 watch(visibleRows, (entries) => {
+  if (loading.value) return;
   const records = entries.filter((entry): entry is VisibleEntry & { record: WorksheetDict } => Boolean(entry.record));
   const visibleIds = records.map((entry) => Number(entry.record.id || 0)).filter(Boolean);
   const selectedId = selectedRecord.value ? Number(selectedRecord.value.id || 0) : null;
   const nextId = resolveVisibleWorksheetRecordId(visibleIds, selectedId);
   const nextEntry = nextId ? records.find((entry) => Number(entry.record.id || 0) === nextId) : null;
-  selectedNode.value = nextEntry?.node || null;
   selectedRecord.value = nextEntry?.record || null;
-}, { flush: 'sync' });
+});
 
 function worksheetCell(entry: VisibleEntry, column: Column) {
   if (isEditablePatchCell(entry, column)) return renderPatchCell(entry, column);
@@ -546,7 +559,7 @@ async function commitPatchEdit() {
 
 async function refreshPatchBaseline(lineId: number, owns: () => boolean) {
   try {
-    await reloadWorksheet(owns);
+    if (!await reloadWorksheet(owns)) return;
   } catch {
     if (owns()) patchNotice.value = { kind: 'error', text: '无法读取最新工程量，请刷新工作表。' };
     return;
@@ -574,8 +587,6 @@ function applyWorksheetResult(result: WorksheetLoadResult): void {
   recordsByNode.value = result.recordsByNode;
   sourceRows.value = result.sourceRows;
   recordCount.value = result.recordCount;
-  if (selectedNode.value) selectedNode.value = nodesById.value.get(selectedNode.value.id) || selectedNode.value;
-  if (selectedRecord.value) selectedRecord.value = findRecordById(Number(selectedRecord.value.id || 0));
 }
 
 /**
@@ -584,28 +595,47 @@ function applyWorksheetResult(result: WorksheetLoadResult): void {
  * 因此“可用”不再等价于“已全量加载”。
  */
 async function reloadWorksheet(ownsCaller = () => true): Promise<boolean> {
+  if (!worksheetActive || !ownsCaller()) return false;
   const ticket = patchOwner.begin('worksheet-read');
   const owns = () => worksheetActive && patchOwner.isCurrent(ticket) && ownsCaller();
-  const result = await loadHierarchicalWorksheet(
-    hierarchyConfig.value,
-    applyWorksheetDomainTab(sheetConfig.value, activeDomainTab.value),
-    {
-      ownsOperation: owns,
-      onUsable: (usable) => {
-        if (!owns()) return;
-        applyWorksheetResult(usable);
-        expandAll();
-        loading.value = false;
-        backgroundLoading.value = true;
-      },
-    },
-  );
-  if (!owns()) return false;
-  applyWorksheetResult(result);
-  expandAll();
-  loading.value = false;
+  // A refresh of an already usable table may find the selected record on a later page.
+  const replaceOnFirstBatch = loading.value;
+  errorMessage.value = '';
   backgroundLoading.value = false;
-  return true;
+  try {
+    const result = await loadHierarchicalWorksheet(
+      hierarchyConfig.value,
+      applyWorksheetDomainTab(sheetConfig.value, activeDomainTab.value),
+      {
+        ownsOperation: owns,
+        onUsable: (usable) => {
+          if (!owns()) return;
+          if (replaceOnFirstBatch) {
+            applyWorksheetResult(usable);
+            expandAll();
+            navigationExpandedKeys.value = new Set(navigationRoots.value.map((root) => root.key));
+          }
+          loading.value = false;
+          backgroundLoading.value = true;
+        },
+      },
+    );
+    if (!owns()) return false;
+    applyWorksheetResult(result);
+    if (!selectedNavigationNode.value) selectedNavigationKey.value = '';
+    expandAll();
+    return true;
+  } catch (error) {
+    if (!owns()) return false;
+    if (!replaceOnFirstBatch) throw error;
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+    return false;
+  } finally {
+    if (owns()) {
+      loading.value = false;
+      backgroundLoading.value = false;
+    }
+  }
 }
 
 /** 数据域 tab 切换（G7.3）：换 domain 权威重载，编辑会话/选中态复位避免悬空行 */
@@ -613,20 +643,11 @@ async function selectDomainTab(tabKey: string): Promise<void> {
   if (tabKey === activeDomainTab.value || loading.value) return;
   if (patchSession.value) cancelPatchEdit();
   activeDomainTab.value = tabKey;
-  selectedNode.value = null;
+  selectedNavigationKey.value = '';
   selectedRecord.value = null;
   loading.value = true;
-  const ticket = patchOwner.begin('tab');
-  const owns = () => worksheetActive && patchOwner.isCurrent(ticket);
-  try {
-    if (!await reloadWorksheet(owns)) return;
-    const firstRecord = visibleRows.value.find((entry) => entry.record);
-    if (firstRecord) selectEntry(firstRecord);
-  } catch (error) {
-    if (owns()) errorMessage.value = error instanceof Error ? error.message : String(error);
-  } finally {
-    if (owns()) loading.value = false;
-  }
+  applyWorksheetResult({ roots: [], nodesById: new Map(), recordsByNode: new Map(), sourceRows: [], recordCount: 0 });
+  await reloadWorksheet();
 }
 
 function worksheetRowAttributes({ row }: { row: VisibleEntry }) {
@@ -699,21 +720,10 @@ function isVarianceCell(entry: VisibleEntry, column: Column): boolean {
   return Number.isFinite(value) && Math.abs(value) > requireDeclaredNumber(sheetConfig.value.variance_tolerance, { missing: 'config.sheet.variance_tolerance', requiredDeclarationLayer: 'P0:smart_core:page_assembler._inject_native_hierarchical_worksheet', min: 0, integer: false });
 }
 function selectEntry(entry: VisibleEntry) {
-  selectedNode.value = entry.node;
   selectedRecord.value = entry.record;
 }
 function selectNavigation(rawNode: NavigationTreeNode | null) {
-  const node = rawNode as WorksheetNode | null;
-  if (!node) { selectedNavigationNode.value = null; return; }
-  const find = (items: WorksheetNode[]): WorksheetNode | null => {
-    for (const item of items) {
-      if (item.id === node.id) return item;
-      const nested = find(item.children);
-      if (nested) return nested;
-    }
-    return null;
-  };
-  selectedNavigationNode.value = find(roots.value) || node;
+  selectedNavigationKey.value = rawNode?.key || '';
 }
 function selectMobileNavigation(rawNode: NavigationTreeNode | null) {
   selectNavigation(rawNode);
@@ -801,17 +811,9 @@ onMounted(async () => {
     viewportMedia.addEventListener('change', onViewportChange);
   }
   loading.value = true;
-  try {
-    activeDomainTab.value = domainTabs.value[0]?.key || '';
-    if (!await reloadWorksheet()) return;
-    const navigationKeys = new Set<string>();
-    navigationRoots.value.forEach((root) => navigationKeys.add(root.key));
-    navigationExpandedKeys.value = navigationKeys;
-    activeTab.value = detailTabs.value[0]?.key || '';
-    const firstRecord = visibleRows.value.find((entry) => entry.record);
-    if (firstRecord) selectEntry(firstRecord);
-  } catch (error) { errorMessage.value = error instanceof Error ? error.message : String(error); }
-  finally { loading.value = false; }
+  activeDomainTab.value = domainTabs.value[0]?.key || '';
+  activeTab.value = detailTabs.value[0]?.key || '';
+  await reloadWorksheet();
 });
 onActivated(() => { worksheetActive = true; void restoreTableScroll(); });
 onDeactivated(() => { worksheetActive = false; patchOwner.invalidate(); cancelPatchEdit(); });

@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: MANAGED-OPERATOR-VISIBILITY-20261227
+  status: active
+  title: Keep managed service identities off standard enterprise personnel surfaces
+  formal_product_layer: P1 standard construction product
+  upstream: Native Odoo action domains and existing managed service identity facts
+  objective: Exclude managed role executors from company user management even after temporary privileges are withdrawn.
+  exclusions:
+    - Changes to existing assignments, audits or service accounts
+    - Global user access rules or new account classification fields

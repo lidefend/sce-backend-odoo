@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 import tempfile
@@ -10,6 +11,161 @@ from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_formal_candidate_requires_clean_exact_head(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(runner, "ROOT", Path(directory)):
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=directory, text=True).strip()
+            git("init", "-q")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "--allow-empty", "-qm", "base")
+            head = git("rev-parse", "HEAD")
+            with patch.dict(os.environ, LOCAL_TEST_EXPECTED_HEAD=head):
+                self.assertEqual(runner.candidate_head({}), head)
+                with patch.dict(os.environ, LOCAL_TEST_EXPECTED_HEAD="0" * 40):
+                    with self.assertRaisesRegex(ValueError, "HEAD mismatch"):
+                        runner.candidate_head({})
+                (Path(directory) / "pending").write_text("draft")
+                with patch.object(runner, "managed_runtime", return_value=({}, {}, "", {}, [], {})), \
+                        patch.object(runner, "require_template_coverage"), patch.object(runner, "test_network") as runtime:
+                    self.assertEqual(runner.main(["test", "--module", "example", "--tags", "/example"]), 2)
+                    runtime.assert_not_called()
+                git("add", "pending")
+                with self.assertRaisesRegex(ValueError, "clean worktree"):
+                    runner.candidate_head({})
+
+    def test_candidate_snapshot_and_drift_before_execution(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as dest:
+            root, snapshot = Path(directory), Path(dest)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            test = root / "addons/example/tests/test_one.py"
+            test.parent.mkdir(parents=True)
+            test.write_text("original")
+            (root / ".env").write_text("private")
+            with patch.object(runner, "ROOT", root):
+                (root / "docker-compose.yml").write_text("services: {}")
+                initial = runner.source_fingerprint({})
+                override = runner.freeze_inputs(root, snapshot, [
+                    "addons/example/tests/test_one.py", ".env", "docker-compose.yml",
+                ], "sha256:" + "a" * 64)
+                self.assertEqual(runner.product_template_installation_sources({}),
+                                 runner.product_template_installation_sources({}, snapshot=snapshot))
+                mounts = json.loads(override.read_text())["services"]["odoo"]["volumes"]
+                self.assertTrue(all(v["read_only"] and Path(v["source"]).is_relative_to(snapshot) for v in mounts))
+                self.assertIn("/mnt/source-addons", [v["target"] for v in mounts])
+                self.assertFalse((snapshot / ".env").exists())
+                self.assertEqual(initial, runner.source_fingerprint({}, snapshot))
+                test.write_text("edited")
+                self.assertEqual((snapshot / test.relative_to(root)).read_text(), "original")
+                self.assertNotEqual(initial, runner.source_fingerprint({}))
+                with patch.object(runner, "candidate_head", return_value="old"):
+                    with self.assertRaisesRegex(ValueError, "candidate changed"):
+                        runner.check_frozen({}, "old", initial)
+
+    def test_install_reads_bind_helpers_and_defer_only_unopened_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            module = root / "addons/example"
+            helper = module / "core/on_demand.py"
+            loaded = module / "services/from_hook.py"
+            model = module / "models/record.py"
+            manifest = module / "__manifest__.py"
+            for path in (helper, loaded, model, manifest):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("{}")
+            with runner.observe_install(root, "example") as unverified:
+                loaded.read_bytes()
+            self.assertFalse(unverified)
+            with runner.observe_install(root, "example") as unread:
+                manifest.read_bytes()
+                loaded.read_bytes()
+            if not unread:
+                self.skipTest("no reliable Linux open observation")
+            self.assertEqual(unread, {"addons/example/core/on_demand.py"})
+            with patch.object(runner, "ROOT", root):
+                def identity():
+                    return runner.product_template_installation_sources({}, snapshot=root, unread=unread)
+                before = identity()
+                exact = runner.product_template_installation_sources({})
+                surface = runner.test_surface_fingerprint(root, "example")
+                helper.write_text("changed")
+                self.assertEqual(before, identity())
+                self.assertNotEqual(exact, runner.product_template_installation_sources({}))
+                self.assertNotEqual(surface, runner.test_surface_fingerprint(root, "example"))
+                self.assertNotEqual(before, runner.product_template_installation_sources({}, unread=unverified))
+                for path in (loaded, model, manifest):
+                    path.write_text("{'changed': True}")
+                    self.assertNotEqual(before, identity())
+                    path.write_text("{}")
+                helper.unlink()
+                with self.assertRaises(ValueError):
+                    identity()
+                marker = root / "marker"
+                marker.write_text(json.dumps({"unread_helpers": ["addons/example/models/record.py"]}))
+                self.assertEqual(runner.prior_unread_inputs(marker, root), ())
+
+    def test_only_masked_test_packages_are_excluded_from_installation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module = root / 'addons/example'
+            test = module / 'tests/test_payment.py'
+            test.parent.mkdir(parents=True)
+            test.write_text('version = 1')
+            inputs = [module / name for name in (
+                '__manifest__.py', 'handler.py', 'view.xml', 'models/tests/example.py',
+                'tests_extra/test.py', 'static/tests/report.js',
+            )]
+            for path in inputs:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('{}')
+            names = '\0'.join(str(p.relative_to(root)) for p in [test, *inputs]) + '\0'
+            with patch.object(runner, 'ROOT', root), patch.object(
+                runner, 'command', return_value=SimpleNamespace(stdout=names)
+            ), patch('scripts.dev.local_test_inputs.subprocess.run', return_value=SimpleNamespace(stdout=names.encode())):
+                hidden = runner.installation_test_directories()
+                self.assertEqual(hidden, ('addons/example/tests',))
+                self.assertEqual(runner.installation_test_mounts(root, hidden), [
+                    '-v', f'{root}/empty-tests:/mnt/source-addons/example/tests:ro',
+                ])
+                before = runner.product_template_installation_sources({}, hidden)
+                surface = runner.test_surface_fingerprint(root, 'example')
+                source = runner.source_fingerprint({})
+                test.write_text('version = 2')
+                self.assertEqual(before, runner.product_template_installation_sources({}, hidden))
+                self.assertNotEqual(surface, runner.test_surface_fingerprint(root, 'example'))
+                self.assertNotEqual(source, runner.source_fingerprint({}))
+                self.assertNotEqual(before, runner.product_template_installation_sources({}))
+                for path in inputs:
+                    with self.subTest(path=path):
+                        path.write_text('changed')
+                        self.assertNotEqual(before, runner.product_template_installation_sources({}, hidden))
+                        path.write_text('{}')
+
+    def test_ci_installation_witness_matches_local_masked_sources(self):
+        from scripts.ci import prepare_product_template_identity as prepare
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test = root / 'addons/example/tests/test_record.py'
+            test.parent.mkdir(parents=True)
+            test.write_text('test_only = True')
+            args = SimpleNamespace(profile=root / 'profile', odoo_image='app', postgres_image='db',
+                                   odoo_base_image='odoo@sha256:' + '1' * 64)
+            with patch.object(runner, 'ROOT', root), patch.object(
+                runner, 'command', return_value=SimpleNamespace(stdout='addons/example/tests/test_record.py')
+            ), patch.object(prepare.argparse.ArgumentParser, 'parse_args', return_value=args), patch.object(
+                runner, 'profile', return_value={}
+            ), patch.object(prepare.archive, 'archive_directory', return_value=root / 'cache'), patch.object(
+                prepare.archive, 'odoo_runtime_fingerprint', return_value='2' * 64
+            ), patch.object(prepare.subprocess, 'check_output', side_effect=['app', 'db']), patch('builtins.print'):
+                prepare.main()
+                test.write_text('test_only = False')
+                source = runner.product_template_installation_sources({}, runner.installation_test_directories())
+                self.assertEqual(prepare.archive.installation_witness(
+                    root / 'cache', odoo_image_id='app', postgres_image_id='db',
+                    base_image=args.odoo_base_image, source_sha256=source,
+                ), '2' * 64)
+
     def test_explicit_network_skips_host_routes_docker_subnets_and_concurrent_leases(self):
         project = "sc-local-test-0123456789ab"
         commands = []
@@ -72,6 +228,8 @@ class LocalTestRunnerTest(unittest.TestCase):
                 lifecycle = []
 
                 def command(argv, env):
+                    if argv == ["git", "rev-parse", "HEAD"]:
+                        return SimpleNamespace(stdout=os.environ.get("LOCAL_TEST_EXPECTED_HEAD", "a" * 40))
                     if argv[:3] == ["git", "rev-parse", "--git-common-dir"]:
                         return SimpleNamespace(stdout=root)
                     if argv[:3] == ["docker", "ps", "--filter"]:
@@ -405,8 +563,10 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             with patch.object(runner, 'ROOT', root), \
                     patch.object(runner, 'command', return_value=SimpleNamespace(stdout=names)):
                 before = runner.schema_fingerprint({})
+                installed_before = runner.product_template_installation_sources({})
                 handler.write_text('value = 2')
                 self.assertEqual(before, runner.schema_fingerprint({}))
+                self.assertNotEqual(installed_before, runner.product_template_installation_sources({}))
                 model.write_text('value = 2')
                 self.assertNotEqual(before, runner.schema_fingerprint({}))
 

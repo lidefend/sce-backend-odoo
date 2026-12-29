@@ -6,6 +6,7 @@ from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 
+from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import readiness_blocker, raise_guard
 
 _logger = logging.getLogger(__name__)
@@ -15,7 +16,7 @@ _RECEIPT_FACT_AUTHORITY_TOKEN = object()
 class ScReceiptIncome(models.Model):
     _name = "sc.receipt.income"
     _description = "收款与收入登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["sc.role.scoped.fields.mixin", "mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
     _order = "date_receipt desc, id desc"
     submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
     review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
@@ -124,10 +125,10 @@ class ScReceiptIncome(models.Model):
     receiving_bank_name = fields.Char(string="收款开户行", index=True)
     bill_no = fields.Char(string="票据号", index=True)
     invoice_ref = fields.Char(string="发票引用", index=True)
-    amount = fields.Monetary(string="收款金额", currency_field="currency_id", required=True)
-    deducted_invoice_amount = fields.Monetary(string="已抵发票金额", currency_field="currency_id")
-    deducted_tax_amount = fields.Monetary(string="已抵税额", currency_field="currency_id")
-    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id")
+    amount = fields.Monetary(string="收款金额", currency_field="currency_id", required=True, groups="smart_construction_core.group_sc_cap_project_funding_read")
+    deducted_invoice_amount = fields.Monetary(string="已抵发票金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    deducted_tax_amount = fields.Monetary(string="已抵税额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_funding_read")
+    settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", groups="smart_construction_core.group_sc_cap_project_operation_read")
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",
@@ -404,6 +405,7 @@ class ScReceiptIncome(models.Model):
     def _received_surface_allowed_write_fields(self):
         return {"note", "attachment_ids"}
 
+    @check_role_scope_after_write("project_id", "company_id")
     def write(self, vals):
         authoritative = self.env.context.get("sc_receipt_fact_authority_token") is _RECEIPT_FACT_AUTHORITY_TOKEN
         if "treasury_ledger_id" in vals and not authoritative:
