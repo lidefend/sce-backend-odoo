@@ -508,6 +508,11 @@
     "fix/contract-worksheet-final-price": ".agent/runs/BE-CONTRACT-WORKSHEET-AMOUNT/run.json",
     "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
     "fix/employee-role-1455-1456": ".agent/runs/EMPLOYEE-ROLE-1455-1456/run.json",
-    "fix/safety-disclosure-project-1470": ".agent/runs/SAFETY-DISCLOSURE-1470/run.json"
+    "fix/safety-disclosure-project-1470": ".agent/runs/SAFETY-DISCLOSURE-1470/run.json",
+    "feature/project-material-delivery": ".agent/runs/PROJECT-MATERIAL-DELIVERY/run.json",
+    "feature/purchase-item-1460": ".agent/runs/PURCHASE-ITEM-1460/run.json",
+    "feature/material-receipt-1462": ".agent/runs/MATERIAL-RECEIPT-1462/run.json",
+    "feature/internal-note-author-1465": ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
+    "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json"
   }
 }

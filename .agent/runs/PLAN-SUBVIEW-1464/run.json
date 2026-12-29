@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "scope": [
+    ".agent/runs/PLAN-SUBVIEW-1464/run.json",
+    ".agent/active-runs.json",
+    ".agent/goals/PLAN-SUBVIEW-1464.yaml",
+    "docs/ops/iterations/plan_subview_1464.md",
+    "addons/smart_core/core/contract_source_extensions.py",
+    "scripts/verify/test_formal_list_configuration_baseline.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_config.formal_list.unit verify.payment.approval_state_machine.unit",
+      "reason": "Projection ownership, malformed/conflicting policies, plan state and baseline lock."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact P0 cache, contract and affected installed projections after the shared fixture lands."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "source": {
+      "target": "verify.business_config.formal_list.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_formal_list_configuration_baseline.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/core/form_configuration_compiler.py",
+        "addons/smart_construction_core/core_extension.py",
+        "make/runtime_ops.mk",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+      ]
+    },
+    "plan": {
+      "target": "verify.payment.approval_state_machine.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/core/form_configuration_compiler.py",
+        "addons/smart_construction_core/core_extension.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/models/core/plan_management.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/state_machine.py"
+      ]
+    }
+  },
+  "blockers": [
+    "The combined delivery owns the single cache version and digest update, assembler verification and managed installation. No separate database or publication."
+  ],
+  "next_exact_step": "Integrate the scoped source and shared default-role test in the procurement batch. Confirm roles in the combined plan and inspect each PM marker from the managed ORM run.",
+  "id": "PLAN-SUBVIEW-1464",
+  "branch": "fix/plan-subview-1464",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PLAN-SUBVIEW-1464.yaml",
+  "record": "docs/ops/iterations/plan_subview_1464.md",
+  "evidence": {
+    "original": "material-1457-1458 .runtime/test-baseline/1798556111186584900/odoo.log SHA256 e62cc3c3d765ff29788a0a01569ccd93ad79c8117ac955436d372d2b922dab53",
+    "fixture": "Shared PM fixture on 2182127053f27dad9746dc13d837756d15421998, based on the failing PM sequence in b1729976c51a2417a7271b6317b9a4b103f9018a.",
+    "reproduction": ".runtime/plan-1464/before-plan.log reproduced CONTRACT_RELATION_POLICY_GAP on line_ids before product changes.",
+    "plan": ".runtime/plan-1464/plan-2.log passed 192 tests. The no-record case follows the handler and skips a missing hook payload.",
+    "source": ".runtime/plan-1464/source-3.log passed 327 tests including actual V2 layout normalization for draft and confirmed.",
+    "pending": "Batch verification pending for cache, native confirmation, node protection and progress submission. No installed results claimed."
+  }
+}

@@ -72,7 +72,19 @@ class NativeModelFieldReconciliationMixin:
             self.assertEqual(field.type, expected_type)
             metadata = model.fields_get([field_name])[field_name]
             for key, expected in properties.items():
-                if key == "relation":
+                if key == "default":
+                    # Native setup wraps a literal in a callable. A removed default
+                    # must have no provider, even if a provider would return False.
+                    if expected is None:
+                        self.assertEqual(field.type, "many2one")
+                        self.assertIsNone(field.default, (model_name, field_name))
+                        continue
+                    self.assertEqual(field.type, "selection")
+                    self.assertIsInstance(expected, str)
+                    self.assertIn(expected, dict(metadata["selection"]))
+                    self.assertTrue(callable(field.default), (model_name, field_name))
+                    actual = field.default(model)
+                elif key == "relation":
                     actual = field.comodel_name
                 elif key == "selection":
                     actual = metadata.get("selection")

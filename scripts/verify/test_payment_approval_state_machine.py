@@ -92,7 +92,35 @@ class Reviews(list):
         self.clear()
 
 
+def material_method(owner, name):
+    path = MODEL.with_name('material_acceptance.py')
+    cls = next(node for node in ast.parse(path.read_text()).body
+               if isinstance(node, ast.ClassDef) and node.name == owner)
+    method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)
+    namespace = {'ValidationError': ValueError, '_': lambda text: text, '_DEMAND_ORIGIN_TOKEN': object()}
+    exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), namespace)
+    return namespace[name]
+
+
+class EmptyAcceptance:
+    purchase_order_id = False
+
+    def __bool__(self):
+        return False
+
+    @classmethod
+    def browse(cls, record_id):
+        if record_id:
+            raise AssertionError('this non-purchase fixture has no acceptance')
+        return cls()
+
+
 class Record:
+    _sc_check_origin_write = material_method('ScMaterialSystemDefaultMixin', '_sc_check_origin_write')
+
+    def __getitem__(self, field):
+        return getattr(self, field)
+
     _name = 'payment.request'
     display_name = 'approval probe'
 
@@ -777,6 +805,27 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             row._expected_payment_request_type = lambda: ns['_expected_payment_request_type'](row)
             ns['_compute_payment_request_types']([row])
             self.assertEqual(row.payment_request_types, expected, flow)
+
+    def test_warehouse_domains_use_dependencies_in_their_own_subview(self):
+        xml = ET.parse(ROOT / 'addons/smart_construction_core/views/core/material_acceptance_views.xml')
+        form = xml.find(".//record[@id='view_sc_material_warehouse_receipt_form']/field[@name='arch']/form")
+        for name in ('company_id', 'location_id', 'location_dest_id'):
+            self.assertIsNotNone(form.find(f"./sheet/group/group/field[@name='{name}']"))
+        for relation, unit in (('move_ids', 'product_uom'), ('move_line_ids', 'product_uom_id')):
+            tree = form.find(f".//field[@name='{relation}']/tree")
+            for dependency in ('company_id', 'product_uom_category_id'):
+                node, = tree.findall(f"./field[@name='{dependency}']")
+                self.assertEqual(node.get('column_invisible'), '1')
+            self.assertIsNotNone(tree.find(f"./field[@name='{unit}']"))
+            self.assertIsNotNone(tree.find("./field[@name='product_id']"))
+        lines = form.find(".//field[@name='move_line_ids']/tree")
+        move = lines.find("./field[@name='move_id']")
+        self.assertEqual(move.get('domain'), "[('picking_id', '=', parent.id)]")
+        for name in ('tracking', 'picking_type_use_existing_lots', 'picking_type_use_create_lots'):
+            self.assertEqual(lines.find(f"./field[@name='{name}']").get('column_invisible'), '1')
+        lot = lines.find("./field[@name='lot_id']")
+        self.assertIsNone(lot.get('domain'), 'retain the native company and product domain')
+        self.assertEqual(lot.get('groups'), lines.find("./field[@name='lot_name']").get('groups'))
 
     def test_expense_relation_domain_exposes_native_dependency(self):
         path = MODEL.with_name('expense_claim.py')
@@ -2863,6 +2912,19 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertIs(self._purchase_request_methods()['action_approve'](rec), wizard)
         self.assertEqual(rec.state, 'submitted')
 
+    def test_purchase_origin_cannot_be_rebound_by_external_context(self):
+        for name in ('sc.material.purchase.request', 'sc.material.rfq'):
+            rec = self._purchase_request_record(state='draft').with_context(sc_demand_origin=True)
+            rec._name = name
+            rec.source_material_plan_id = types.SimpleNamespace(id=17)
+            rec.project_id = types.SimpleNamespace(id=23)
+            write = self._purchase_request_methods()['write']
+            if name == 'sc.material.rfq':
+                write = material_method('ScMaterialRfq', 'write')
+            for vals in ({'source_material_plan_id': False}, {'source_material_plan_id': 18}, {'project_id': 24}):
+                with self.subTest(name=name, vals=vals), self.assertRaisesRegex(ValueError, '不可'):
+                    write(rec, vals)
+
     def test_purchase_request_state_write_rejects_external_tokens(self):
         for token in (None, True, 'trusted'):
             rec = self._purchase_request_record(state='draft').with_context(sc_purchase_request_state_token=token)
@@ -2898,7 +2960,16 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             rec = self.record(required=required, state='draft')
             rec._name, rec.id = 'sc.material.inbound', 23
             rec.line_ids = types.SimpleNamespace(_check_qty=lambda: None)
-            rec.acceptance_id = False
+            rec.acceptance_id = EmptyAcceptance()
+            rec.receipt_route = 'warehouse'
+            quantities = material_method('ScMaterialInbound', '_purchase_receipt_quantities')
+            rec._purchase_receipt_quantities = types.MethodType(quantities, rec)
+            allowed = set()
+            def check(layer, operation):
+                if (layer, operation) not in allowed:
+                    raise PermissionError(layer)
+            rec.check_access_rights = lambda operation: check('acl', operation)
+            rec.check_access_rule = lambda operation: check('rule', operation)
             rec._sc_require_material_user = rec._sc_require_material_manager = lambda label: None
             def require_state(states, label):
                 if rec.state not in states:
@@ -2910,7 +2981,13 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             rec._sc_audit_material_transition = lambda *args, **kw: rec.audits.append((args, kw))
             rec.policy._assert_submission_approved = lambda record, states: PRODUCTION['_assert_submission_approved'](rec.policy, record, states)
             methods['action_submit'](rec)
-            self.assertEqual(rec.state, 'submitted' if required else 'approved')
+            submitted = 'submitted' if required else 'approved'
+            self.assertEqual(rec.state, submitted)
+            for layer in ('acl', 'rule'):
+                with self.assertRaisesRegex(PermissionError, layer):
+                    methods['action_receive'](rec)
+                self.assertEqual(rec.state, submitted)
+                allowed.add((layer, 'write'))
             if required:
                 with self.assertRaises(ValueError):
                     methods['action_receive'](rec)
@@ -2919,6 +2996,11 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 rec.data['validation_status'] = 'validated'
                 methods['action_on_tier_approved'](rec)
                 self.assertEqual(rec.state, 'approved')
+            rec.receipt_route = 'project'
+            with self.assertRaisesRegex(ValueError, '必须关联采购验收'):
+                methods['action_receive'](rec)
+            self.assertEqual(rec.state, 'approved')
+            rec.receipt_route = 'warehouse'
             methods['action_receive'](rec)
             self.assertEqual(rec.state, 'received')
 
@@ -3414,18 +3496,14 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         ns = {'_sc_text': lambda value: str(value or '').strip(),
               '_sc_positive_int': lambda value, default: int(value or default)}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        compiler = ROOT / 'addons/smart_core/core/contract_source_extensions.py'
-        restriction = next(n for n in ast.parse(compiler.read_text()).body
-                           if isinstance(n, ast.FunctionDef) and n.name == '_restrict_relation')
-        ns['FormConfigurationError'] = ValueError
-        exec(compile(ast.Module(body=[restriction], type_ignores=[]), str(compiler), 'exec'), ns)
+        with patch.object(sys, 'path', [str(ROOT / 'addons/smart_core'), *sys.path]):
+            from core.contract_source_extensions import apply_source_content
         env = {'sc.plan': types.SimpleNamespace(_fields={'line_ids': types.SimpleNamespace(type='one2many')})}
+
         def project(data):
             content = ns[method.name](env, data, {})
-            out = copy.deepcopy(data)
-            for declaration in (content or {}).get('relation_restrictions', []):
-                ns['_restrict_relation'](env, out, declaration)
-            return out
+            return apply_source_content(env, data, content) if content is not None else data
+
         source = {'model': 'sc.plan', 'view_type': 'form', 'record': {'id': 1, 'state': 'draft', 'validation_status': 'no'},
                   'views': {'form': {'subviews': {'line_ids': {'policies': {'can_create': True, 'can_unlink': True, 'inline_edit': True}},
                                                  'report_ids': {'policies': {'can_create': True}}}}},
@@ -3435,6 +3513,16 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                                         ('in_progress', 'validated', False), ('done', 'no', False), (None, 'no', False)]:
             source['record'].update(state=state, validation_status=approval)
             out = project(source)
+            # A native layout occurrence can refer to the form's sole subview.
+            native = copy.deepcopy(source)
+            native['fields']['line_ids'].pop('subview')
+            native['views']['form']['layout'] = [{'type': 'field', 'name': 'line_ids'}]
+            projected = project(native)['views']['form']
+            self.assertEqual(projected['subviews'], out['views']['form']['subviews'])
+            self.assertEqual(projected['layout'], native['views']['form']['layout'])
+            if not allowed:
+                self.assertEqual(projected['subviews']['line_ids']['policies']['reason_code'],
+                                 'PLAN_NODE_BASELINE_LOCKED')
             policies = out['views']['form']['subviews']['line_ids']['policies']
             self.assertEqual(policies['can_create'], allowed)
             self.assertEqual(policies['can_unlink'], allowed)
@@ -4373,6 +4461,7 @@ class PaymentNameSearchDeclarationTests(unittest.TestCase):
 
 class NativeCreateDefaultStateGuardTests(unittest.TestCase):
     def test_all_sixteen_create_methods_validate_effective_state_before_side_effects(self):
+        check_origin = material_method('ScMaterialSystemDefaultMixin', '_sc_check_origin_create')
         count = 0
         for filename in ('labor_management', 'safety_management', 'equipment_management', 'material_acceptance', 'material_rental'):
             path = MODEL.with_name(filename + '.py')
@@ -4391,15 +4480,35 @@ class NativeCreateDefaultStateGuardTests(unittest.TestCase):
                         context = {}
                         def __getitem__(self, key):
                             effects.append(('lookup', key))
+                            if key == 'sc.material.acceptance':
+                                return EmptyAcceptance
                             return types.SimpleNamespace(next_by_code=lambda code: 'TEST')
                     row = types.SimpleNamespace(env=Env(),
                         _sc_apply_system_defaults=lambda *args: None,
                         _apply_purchase_request_defaults=lambda *args: None,
                         _apply_purchase_order_defaults=lambda *args: None)
-                    ns = {'UserError': ValueError, '_': lambda text: text,
+                    if cls.name in ('ScMaterialPurchaseRequest', 'ScMaterialRfq'):
+                        row._sc_check_origin_create = types.MethodType(check_origin, row)
+                    ns = {'UserError': ValueError, 'ValidationError': ValueError, '_': lambda text: text,
                           'super': lambda: types.SimpleNamespace(create=lambda vals: effects.append(('create', copy.deepcopy(vals))) or vals)}
                     exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
                     with self.subTest(model=cls.name):
+                        if cls.name in ('ScMaterialPurchaseRequest', 'ScMaterialRfq'):
+                            for field in ('source_material_plan_id', 'default_source_material_plan_id'):
+                                row.env.context = {'sc_demand_origin': True}
+                                vals = {}
+                                (row.env.context if field.startswith('default_') else vals)[field] = 17
+                                effects.clear()
+                                with self.assertRaisesRegex(ValueError, '只能由上游单据生成'):
+                                    ns['create'](row, [vals])
+                                self.assertFalse(any(kind == 'create' for kind, _ in effects))
+                        if cls.name == 'ScMaterialInbound':
+                            for context, vals in (({'default_stock_picking_id': 17}, {}), ({}, {'stock_picking_id': 17})):
+                                row.env.context = context
+                                effects.clear()
+                                with self.assertRaisesRegex(ValueError, '原生仓库收货单'):
+                                    ns['create'](row, [vals])
+                                self.assertEqual(effects, [])
                         for state in ('approved', 'submitted', 'confirmed', 'cancel', False):
                             for forged in ({}, {'sc_document_state_token': True, 'sc_labor_approval_state_token': True, 'skip_validation_check': True}):
                                 row.env.context = {'default_state': state, **forged}

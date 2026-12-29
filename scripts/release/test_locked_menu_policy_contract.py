@@ -392,47 +392,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         material_xmlid = "smart_construction_core.group_sc_cap_material_user"
         read_xmlid = "smart_construction_core.group_sc_cap_material_read"
         prefix = "smart_construction_core."
-        entry_models = {
-            "menu_project_material_plan": "project.material.plan",
-            "menu_sc_material_purchase_request": "sc.material.purchase.request",
-            "menu_sc_material_rfq": "sc.material.rfq",
-            "menu_sc_material_acceptance": "sc.material.acceptance",
-            "menu_sc_material_inbound": "sc.material.inbound",
-            "menu_sc_material_outbound": "sc.material.outbound",
-            "menu_sc_material_transfer": "sc.material.outbound",
-            "menu_sc_product_material_return_v1": "sc.material.supplier.return",
-            "menu_sc_material_loss": "sc.material.outbound",
-            "menu_sc_material_catalog": "sc.material.catalog",
-            "menu_sc_purchase_order": "purchase.order",
-        }
-        menus = {}
-        for key, model in entry_models.items():
-            action = types.SimpleNamespace(
-                _name="ir.actions.act_window",
-                res_model=model,
-                groups_id=types.SimpleNamespace(ids=[2] if model != "purchase.order" else [3]),
-            )
-            menus[prefix + key] = types.SimpleNamespace(
-                _name="ir.ui.menu",
-                sudo=lambda action=action: types.SimpleNamespace(action=action),
-            )
-        acl = {
-            (index, model, 1): (True, True, True, False)
-            for index, model in enumerate(sorted(set(entry_models.values()) - {"purchase.order"}), 1)
-        }
-        groups = {material_xmlid: 1, read_xmlid: 2}
-        grants = []
-        user = types.SimpleNamespace(
-            _sc_business_role_grants=lambda: grants,
-            _sc_role_scope_native_acls=lambda model: acl,
-            _sc_resolved_group_ids=lambda names: {groups[name] for name in names},
-            groups_id=types.SimpleNamespace(ids=[1, 2, 3]),
-            has_group=lambda name: name in groups,
-        )
-        env = types.SimpleNamespace(
-            user=user, company=types.SimpleNamespace(id=7),
-            ref=lambda xmlid, raise_if_not_found=True: menus.get(xmlid),
-        )
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from scripts.audit.build_role_authority_matrix import load_acl, load_menu_and_action_facts
+
         source = Path(__file__).resolve().parents[2] / (
             "addons/smart_construction_core/data/scenario_product_surface.json"
         )
@@ -442,6 +405,56 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             for scene in surface["scenarios"]
             if scene["key"] in ("supply.procurement", "supply.inventory")
         ]
+        handles = [xmlid for scene in scenarios for xmlid in scene["intents"]["handle"]]
+        self.assertEqual(len(handles), len(set(handles)))
+        files = [self.module_manifest.parent / path
+                 for path in ast.literal_eval(self.module_manifest.read_text())["data"] if path.endswith(".xml")]
+        native_menus, actions = load_menu_and_action_facts(files)
+        # Group patches can reference an action without repeating its model.
+        models = {}
+        for path in files:
+            for record in ElementTree.parse(path).findall(".//record[@model='ir.actions.act_window']"):
+                target = record.findtext("field[@name='res_model']")
+                if target:
+                    identity = record.attrib["id"]
+                    xmlid = identity if "." in identity else prefix + identity
+                    models.setdefault(xmlid, set()).add(target.strip())
+
+        groups = {material_xmlid: 1, read_xmlid: 2}
+        menus = {}
+        for xmlid in handles:
+            action_id = native_menus[xmlid]["action"]
+            model, = models[action_id]
+            self.assertTrue(model, action_id)
+            group_ids = [groups.setdefault(group, len(groups) + 1) for group in sorted(actions[action_id]["groups"])]
+            action = types.SimpleNamespace(
+                _name="ir.actions.act_window", res_model=model, groups_id=types.SimpleNamespace(ids=group_ids),
+            )
+            menus[xmlid] = types.SimpleNamespace(
+                _name="ir.ui.menu", sudo=lambda action=action: types.SimpleNamespace(action=action),
+            )
+        acl = {
+            (index, row["model"], groups[material_xmlid]): tuple(row[key] for key in ("read", "write", "create", "unlink"))
+            for index, row in enumerate(load_acl(), 1) if row["group_xmlid"] == material_xmlid
+        }
+        writable = {model for (_, model, _), rights in acl.items() if all(rights[:3])}
+        manager_only = {prefix + "menu_sc_purchase_item", prefix + "menu_sc_purchase_supplier_price"}
+        for xmlid in manager_only:
+            self.assertIn(xmlid, handles)
+            self.assertEqual(actions[native_menus[xmlid]["action"]]["groups"], {prefix + "group_sc_cap_purchase_manager"})
+            self.assertNotIn(menus[xmlid].sudo().action.res_model, writable)
+        grants = []
+        user = types.SimpleNamespace(
+            _sc_business_role_grants=lambda: grants,
+            _sc_role_scope_native_acls=lambda model: acl,
+            _sc_resolved_group_ids=lambda names: {groups[name] for name in names},
+            groups_id=types.SimpleNamespace(ids=[1, 2]),
+            has_group=lambda name: name in groups and groups[name] in user.groups_id.ids,
+        )
+        env = types.SimpleNamespace(
+            user=user, company=types.SimpleNamespace(id=7),
+            ref=lambda xmlid, raise_if_not_found=True: menus[xmlid],
+        )
         projection = types.SimpleNamespace(load_published_runtime_surface=lambda env: {"scenarios": scenarios})
         roles = "odoo.addons.smart_construction_core.services.scenario_surface_projection"
         material = {
@@ -449,11 +462,14 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             "acl": [(*identity, *right) for identity, right in acl.items()],
         }
         assigned = ([7], ("direct",), material)
-        eligible = [
-            xmlid for scene in scenarios for xmlid in scene["intents"]["handle"]
-            if entry_models[xmlid.removeprefix(prefix)] not in {"sc.material.catalog", "purchase.order"}
-        ]
+        eligible = [xmlid for xmlid in handles if menus[xmlid].sudo().action.res_model in writable
+                    and menus[xmlid].sudo().action.res_model != "sc.material.catalog"]
         plan = prefix + "menu_project_material_plan"
+        self.assertTrue({
+            plan, prefix + "menu_sc_material_purchase_request", prefix + "menu_sc_material_rfq",
+            prefix + "menu_sc_material_acceptance", prefix + "menu_sc_material_inbound",
+        } <= set(eligible))
+        self.assertNotIn(prefix + "menu_sc_purchase_order", eligible)
         plan_key = module.native_delegate_scene_key(menu_xmlid=plan)
         explicit_plan = {
             **material,
@@ -476,9 +492,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
                     grants[:] = source_grants
                     self.assertEqual(module.principal_duty_menu_xmlids(env), (expected, []))
             grants[:] = [assigned]
-            user.groups_id.ids = [2, 3]
+            self.assertTrue(manager_only.isdisjoint(module.principal_duty_menu_xmlids(env)[0]))
+            user.groups_id.ids = [2]
             self.assertEqual(module.principal_duty_menu_xmlids(env), ([], []))
-            user.groups_id.ids = [1, 2, 3]
+            user.groups_id.ids = [1, 2]
 
             plan_acl = next(identity for identity in acl if identity[1] == "project.material.plan")
             acl[plan_acl] = (True, False, False, False)

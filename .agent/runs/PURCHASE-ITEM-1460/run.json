@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "核对 #1460 标准采购品项、供应商价格、计划交接及部分入库的岗位与数量。只在隔离库验证，不修改岗位权限、正式导航或练习库。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "PURCHASE-ITEM-1460",
+  "branch": "feature/purchase-item-1460",
+  "status": "active",
+  "goal": ".agent/goals/PURCHASE-ITEM-1460.yaml",
+  "record": ".agent/goals/PURCHASE-ITEM-1460.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PURCHASE-ITEM-1460.yaml",
+    ".agent/runs/PURCHASE-ITEM-1460/run.json",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "docs/ops/iterations/purchase-item-1460.md",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/views/core/material_plan_views.xml",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_construction_core/wizard/material_plan_to_rfq.py",
+    "addons/smart_construction_core/models/core/purchase_extend.py",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/support/product_extend_views.xml",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "config/product_menu_contract_v1.json",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "backend"
+  },
+  "baseline_sha": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+  "checks": {
+    "handoff": {
+      "kind": "runtime",
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "分别验收首次需求和采购品项交接，单列库存凭证与余额证据。",
+  "validation_trace": "L0 身份，L1 语法，L2 隔离 verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_native_sources、test_plan_product_boundary、test_partial_receipt。L4 待共享导航集成。 #1461 新需求建单、提交、生成申请和询比价 → test_plan_product_boundary；#1460 部分合格和全拒收→test_partial_receipt，含原生凭证、余额及重复带入。 #1460 采购资料入口及报价交期 → test_native_sources、test_first_purchase；真实品项确认和部分入库 → test_partial_receipt。 verify.changed_tests.orm 的 TestPurchaseItemHandoff 在隔离库分段复验，见 docs/ops/iterations/purchase-item-1460.md。两条交接、伪造来源与跨公司拒绝、首单及有档案对照。"
+}

@@ -470,6 +470,16 @@
               "release_state": "released"
             },
             {
+              "name": "采购品项",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
+              "name": "供应商报价",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
               "name": "采购订单",
               "delivery": "RELEASED_FOUNDATION",
               "release_state": "released"

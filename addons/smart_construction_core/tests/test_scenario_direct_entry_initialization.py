@@ -557,6 +557,74 @@ class TestScenarioDirectInitialization(
         self.assertNotIn("公司资料存档", office["description"])
         return definitions, {role.code: role for role in materialized}
 
+    def _assert_product_default_role_plan_delivery(self, manager_env, plan_entry, progress_entry, execute_native):
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        self.assertFalse(manager_env.su)
+        project = self.env["project.project"].with_context(manager_env.context).create({
+            "name": "Project planning responsibility", "company_id": manager_env.company.id,
+            "user_id": manager_env.uid,
+        })
+        wbs = self.env["construction.work.breakdown"].with_context(manager_env.context).create({
+            "name": "Planning work package", "code": "role-planning", "project_id": project.id,
+            "level_type": "work_package",
+        })
+        start = fields.Date.today()
+        finish = fields.Date.add(start, days=14)
+        node_values = {
+            "name": "Initial work package", "owner_id": manager_env.uid, "wbs_id": wbs.id,
+            "planned_start": start, "planned_finish": finish,
+        }
+        plan = manager_env["sc.plan"].create({
+            "name": "Site construction plan", "project_id": project.id, "owner_id": manager_env.uid,
+            "planned_start": start, "planned_finish": finish,
+            "line_ids": [fields.Command.create(node_values)],
+        })
+        line = plan.line_ids.ensure_one()
+        line.write({"name": "Complete work package"})
+        draft, confirmed = execute_native(plan, plan_entry, "action_confirm", "confirmed")
+        for form, state in ((draft, "draft"), (confirmed, "confirmed")):
+            data = form["dataContract"]["mainData"]
+            self.assertEqual((data["id"], data["state"]), (plan.id, state))
+            policies, = (
+                node["fieldInfo"]["subview"]["policies"]
+                for node in ProductCapabilityContractFacts._contract_layout_nodes(form)
+                if node.get("type") == "field" and node.get("name") == "line_ids"
+            )
+            self.assertIs(policies["can_create"], state == "draft")
+            self.assertIs(policies["can_unlink"], state == "draft")
+            if state == "confirmed":
+                self.assertEqual(policies["reason_code"], "PLAN_NODE_BASELINE_LOCKED")
+        line.invalidate_recordset()
+        self.assertEqual(plan.project_id.id, project.id)
+        self.assertEqual(plan.line_ids.ids, line.ids)
+        self.assertEqual(line.wbs_id.id, wbs.id)
+        self.assertEqual(line.name, "Complete work package")
+        for record in (plan, line):
+            self.assertEqual(record.owner_id.id, manager_env.uid)
+            self.assertEqual((record.planned_start, record.planned_finish), (start, finish))
+        print("PROJECT_MANAGER_ACCEPTANCE=plan_saved_confirmed_reopened", flush=True)
+
+        with self.assertRaisesRegex(UserError, "只能在未提交审批的草稿计划中新增节点"), self.env.cr.savepoint():
+            manager_env["sc.plan.line"].create({**node_values, "plan_id": plan.id})
+        with self.assertRaisesRegex(UserError, "计划节点基准不可直接修改"), self.env.cr.savepoint():
+            line.write({"name": "Changed baseline"})
+        with self.assertRaisesRegex(UserError, "计划节点基准不可直接修改"), self.env.cr.savepoint():
+            line.unlink()
+        self.assertEqual(plan.line_ids.ids, line.ids)
+        self.assertEqual(line.name, "Complete work package")
+        print("PROJECT_MANAGER_ACCEPTANCE=confirmed_node_create_write_unlink_denied", flush=True)
+
+        progress = manager_env["project.progress.entry"].create({
+            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 30,
+        })
+        _, submitted = execute_native(progress, progress_entry, "action_submit_progress", "submitted")
+        self.assertEqual(submitted["dataContract"]["mainData"]["state"], "submitted")
+        self.assertEqual(progress.project_id, plan.project_id)
+        self.assertEqual(progress.wbs_id, line.wbs_id)
+        self.assertEqual((progress.qty_done, progress.progress_rate), (2.0, 30.0))
+        print("PROJECT_MANAGER_ACCEPTANCE=construction_plan_confirmed_progress_submitted_reopened", flush=True)
+
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -648,6 +716,8 @@ class TestScenarioDirectInitialization(
             self.assertEqual(record.state, expected_state)
             reopened = matrix._contract_for(self, record.env, menu.action, menu, "form", record_id=record.id)
             self.assertEqual(reopened["dataContract"]["mainData"]["id"], record.id)
+            return form, reopened
+
         default_codes = ("material_user", "pm", "finance_user")
         Roles.import_product_default_roles(company_ids=company.ids, role_codes=default_codes)
         defaults = {
@@ -766,6 +836,9 @@ class TestScenarioDirectInitialization(
         self.assertTrue(manager.has_group("smart_construction_core.group_sc_cap_cost_user"))
         self.assertTrue(manager_env["sc.plan"].check_access_rights("create", raise_exception=False))
         self.assertTrue(manager_env["project.progress.entry"].check_access_rights("create", raise_exception=False))
+        self._assert_product_default_role_plan_delivery(
+            manager_env, primary[plan_menu], primary[progress_menu], execute_native,
+        )
 
         # A group without ACLs represents a changed native graph in this
         # disposable transaction. Existing personnel must keep their version.

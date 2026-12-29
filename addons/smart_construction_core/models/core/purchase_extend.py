@@ -237,6 +237,12 @@ class PurchaseOrderLine(models.Model):
         copy=False,
     )
 
+    @api.constrains("product_id")
+    def _check_real_purchase_product(self):
+        for line in self:
+            if line.product_id.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
+                raise UserError(_("系统默认材料不能作为采购品项，请选择真实外购品项。"))
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:

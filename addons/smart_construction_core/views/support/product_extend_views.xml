@@ -1,4 +1,66 @@
 <odoo>
+    <record id="view_sc_purchase_item_tree" model="ir.ui.view">
+        <field name="name">product.template.purchase.item.tree</field>
+        <field name="model">product.template</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <tree string="采购品项">
+                <field name="default_code" string="品项编号"/>
+                <field name="name" string="品项名称"/>
+                <field name="detailed_type"/>
+                <field name="categ_id"/>
+                <field name="uom_id"/>
+                <field name="uom_po_id"/>
+                <field name="company_id"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_sc_purchase_item_form" model="ir.ui.view">
+        <field name="name">product.template.purchase.item.form</field>
+        <field name="model">product.template</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="采购品项">
+                <sheet>
+                    <group>
+                        <group string="品项信息">
+                            <field name="name" string="品项名称"/>
+                            <field name="default_code" string="品项编号"/>
+                            <field name="detailed_type"/>
+                            <field name="categ_id"/>
+                            <field name="company_id" required="not id"/>
+                        </group>
+                        <group string="采购设置">
+                            <field name="purchase_ok"/>
+                            <field name="uom_id"/>
+                            <field name="uom_po_id"/>
+                            <field name="description_purchase"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_sc_purchase_item" model="ir.actions.act_window">
+        <field name="name">采购品项</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">tree,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_sc_purchase_item_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_sc_purchase_item_form')})]"/>
+        <field name="domain">[('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL')]</field>
+        <field name="context">{'purchase_product_template': 1, 'default_purchase_ok': True, 'default_sale_ok': False, 'default_company_id': (context.get('allowed_company_ids') or [False])[0]}</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_purchase_manager')])]"/>
+    </record>
+    <record id="action_sc_purchase_supplier_price" model="ir.actions.act_window">
+        <field name="name">供应商报价</field>
+        <field name="res_model">product.supplierinfo</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('product_tmpl_id.purchase_ok','=',True),('product_tmpl_id.default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL')]</field>
+        <field name="context">{'visible_product_tmpl_id': False, 'search_default_active_products': True}</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_purchase_manager')])]"/>
+    </record>
+
     <record id="view_sc_material_catalog_search" model="ir.ui.view">
         <field name="name">sc.material.catalog.search</field>
         <field name="model">sc.material.catalog</field>

@@ -861,7 +861,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                 ],
             }
         )
-        rfq = self.env["sc.material.rfq"].create(
+        rfq = self.env["sc.material.rfq"]._sc_create_from_demand(
             {
                 "project_id": self.project.id,
                 "source_material_plan_id": plan.id,

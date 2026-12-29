@@ -103,30 +103,30 @@
                             <field name="line_ids" context="{}"
                                    modifiers='{"readonly": [["state","!=","draft"]]}' readonly="not sc_approval_form_editable">
                                 <tree editable="bottom" create="1" delete="1">
-                                    <field name="material_catalog_id" required="1"/>
+                                    <field name="material_catalog_id" string="引用材料档案"/>
                                     <field name="product_id" invisible="1"/>
-                                    <field name="material_name"/>
-                                    <field name="spec"/>
+                                    <field name="material_name" readonly="material_catalog_id" required="not material_catalog_id"/>
+                                    <field name="spec" required="not material_catalog_id"/>
                                     <field name="spec_model"/>
                                     <field name="quantity"/>
                                     <field name="bill_qty"/>
                                     <field name="unplanned_qty"/>
-                                    <field name="uom_id"/>
+                                    <field name="uom_id" required="1"/>
                                     <field name="vendor_id"/>
                                     <field name="note"/>
                                     <field name="attachment_ids" widget="many2many_binary"/>
                                 </tree>
                                 <form string="明细">
                                     <group>
-                                        <field name="material_catalog_id" required="1"/>
+                                        <field name="material_catalog_id" string="引用材料档案"/>
                                         <field name="product_id" invisible="1"/>
-                                        <field name="material_name" readonly="1"/>
-                                        <field name="spec"/>
+                                        <field name="material_name" readonly="material_catalog_id" required="not material_catalog_id"/>
+                                        <field name="spec" required="not material_catalog_id"/>
                                         <field name="spec_model" readonly="1"/>
                                         <field name="quantity"/>
                                         <field name="bill_qty"/>
                                         <field name="unplanned_qty" readonly="1"/>
-                                        <field name="uom_id"/>
+                                        <field name="uom_id" required="1"/>
                                         <field name="vendor_id"/>
                                         <field name="note"/>
                                         <field name="attachment_ids" widget="many2many_binary"/>

@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "采购验收按实际批次区分仓库收货与项目直送，使用原生库存凭证、保护来源核销与公司项目范围。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "MATERIAL-RECEIPT-1462",
+  "branch": "feature/material-receipt-1462",
+  "status": "active",
+  "goal": ".agent/goals/MATERIAL-RECEIPT-1462.yaml",
+  "record": ".agent/goals/MATERIAL-RECEIPT-1462.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-RECEIPT-1462.yaml",
+    ".agent/runs/MATERIAL-RECEIPT-1462/run.json",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/support/stock_extend.py",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    ".agent/goals/STOCK-NOTE-AUTHOR-1465.yaml",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/scope.md",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/stock_internal_note.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "backend"
+  },
+  "baseline_sha": "06d334749d6ccadc46caab9a873556a1c03d94ff",
+  "checks": {
+    "receipt": {
+      "kind": "runtime",
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/support/stock_extend.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_construction_core/models/support/stock_internal_note.py"
+      ]
+    }
+  },
+  "blockers": [
+    "定向仓库收货及回单 Action/View 已通过静态校验，最终合成候选仍须真实仓管浏览器回执。",
+    "缺少发件邮箱的仓管可能被 Odoo 原生部分收货跟踪阻断，另见 #1465。"
+  ],
+  "next_exact_step": "在施工、采购、入库最终合成候选复验正式仓管办理与原生回单、项目直送，单列浏览器结果。",
+  "validation_trace": "verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority 与 /smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations；覆盖原生入仓、直送、部分拒收、待收占用、重复、权限和回滚。开发阶段 .runtime/test-baseline/1798556636513418818/receipt.json 通过混合仓库与直送，1798556404953559211 原始日志证明来源身份真实事务冲突，1798556848395969912 在必需的原生表单来源品项恢复完成前中止模板准备，未运行测试。待最终候选定向复验。 同一精确候选联验 #1465 原生部分收货，验证有/无邮箱仓管、原作者、系统发件身份及无外发排队。 定向办理面：现有原生 Action 视图集、Action 契约、控件解码及原生表单动作守卫通过 36 条，声明与真实入口投影离线重放 2/2，确认上下文、回单唯一绑定、保留/取消剩余及来源错配等方法回放 4/4。安装态、浏览器移交最终合成候选，未启动新安装。"
+}

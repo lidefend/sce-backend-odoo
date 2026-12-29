@@ -148,11 +148,7 @@ class ProjectMaterialPlan(models.Model):
     def _normalize_lines_uom(self):
         """Bind catalog lines to native product/UoM facts and reject incompatible units."""
         for line in self.line_ids:
-            if not line.material_catalog_id:
-                raise UserError(_("计划行缺少材料档案，请补全后再提交。"))
             line._ensure_material_product()
-            if not line.uom_id:
-                line.uom_id = line.material_catalog_id.uom_id
             line._check_uom_category()
 
     def _check_business_anchor(self):
@@ -162,8 +158,13 @@ class ProjectMaterialPlan(models.Model):
             if not rec.line_ids:
                 raise UserError(_("请先填写物资计划明细再提交。"))
             for line in rec.line_ids:
+                if not (line.material_name or "").strip() or not line.uom_id:
+                    raise UserError(_("请填写材料名称和计量单位。"))
                 if not line.material_catalog_id:
-                    raise UserError(_("计划行缺少材料档案，请补全后再提交。"))
+                    if not (line.spec or "").strip():
+                        raise UserError(_("请填写首次需求的材料规格。"))
+                    if not rec.date_plan:
+                        raise UserError(_("请填写需用日期。"))
                 if line.quantity <= 0:
                     raise UserError(_("物资计划数量必须大于0。"))
 
@@ -369,14 +370,13 @@ class ProjectMaterialPlan(models.Model):
                 rec.purchase_request_count = 0
 
     def _prepare_purchase_request_line_vals(self, line):
-        line._ensure_material_product()
         return {
             "source_material_plan_line_id": line.id,
-            "product_id": line.product_id.id,
+            "product_id": line.product_id.id if line.material_catalog_id else False,
             "material_catalog_id": line.material_catalog_id.id,
             "material_spec": line.spec_model or line.spec or "",
-            "product_uom_id": line.uom_id.id or line.product_id.uom_id.id,
-            "qty": line.quantity or 1.0,
+            "product_uom_id": line.uom_id.id,
+            "qty": line.quantity,
             "note": line.note,
         }
 
@@ -413,7 +413,7 @@ class ProjectMaterialPlan(models.Model):
         )
         if not request:
             before = self._snapshot_audit_payload()
-            request = Request.create(self._prepare_purchase_request_vals())
+            request = Request._sc_create_from_demand(self._prepare_purchase_request_vals())
             self._message_post_non_blocking(_("已由物资计划生成采购申请：%s") % request.display_name)
             self._audit_transition(
                 "material_plan_purchase_request_generated",
@@ -433,7 +433,6 @@ class ProjectMaterialPlan(models.Model):
                 "domain": [("id", "=", request.id)],
                 "context": {
                     "default_project_id": self.project_id.id,
-                    "default_source_material_plan_id": self.id,
                 },
             }
         )
@@ -447,7 +446,6 @@ class ProjectMaterialPlan(models.Model):
                 "domain": [("source_material_plan_id", "=", self.id)],
                 "context": {
                     "default_project_id": self.project_id.id,
-                    "default_source_material_plan_id": self.id,
                 },
             }
         )
@@ -506,8 +504,8 @@ class ProjectMaterialPlanLine(models.Model):
         index=True,
     )
     material_catalog_id = fields.Many2one("sc.material.catalog", string="材料档案", index=True)
-    product_id = fields.Many2one("product.product", string="材料", required=True)
-    material_name = fields.Char(string="材料名称", compute="_compute_material_text", store=True)
+    product_id = fields.Many2one("product.product", string="材料")
+    material_name = fields.Char(string="材料名称")
     spec = fields.Char("规格")
     spec_model = fields.Char(string="规格型号", compute="_compute_material_text", store=True)
     quantity = fields.Float("数量", default=1.0)
@@ -528,24 +526,10 @@ class ProjectMaterialPlanLine(models.Model):
         string="附件",
     )
 
-    @api.model
-    def _default_technical_product_id(self):
-        product = self.env["product.product"].search([("default_code", "=", "SC-SYSTEM-DEFAULT-MATERIAL")], limit=1)
-        if not product:
-            product = self.env["product.product"].sudo().create(
-                {
-                    "name": "系统默认材料",
-                    "default_code": "SC-SYSTEM-DEFAULT-MATERIAL",
-                    "type": "product",
-                }
-            )
-        return product.id
-
-    @api.depends("material_catalog_id", "product_id", "spec")
+    @api.depends("material_catalog_id.spec_model", "spec")
     def _compute_material_text(self):
         for line in self:
             catalog = line.material_catalog_id
-            line.material_name = catalog.name if catalog else (line.product_id.display_name if line.product_id else False)
             line.spec_model = line.spec or catalog.spec_model
 
     @api.depends("quantity", "bill_qty")
@@ -559,13 +543,12 @@ class ProjectMaterialPlanLine(models.Model):
         for vals in vals_list:
             catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id")) if vals.get("material_catalog_id") else False
             if catalog:
+                vals["material_name"] = catalog.name
                 vals.setdefault("spec", catalog.spec_model or False)
                 product = catalog._get_native_product()
                 vals["product_id"] = product.id
                 if not vals.get("uom_id"):
                     vals["uom_id"] = catalog.uom_id.id
-            elif not vals.get("product_id"):
-                vals["product_id"] = self._default_technical_product_id()
             if not vals.get("uom_id") and vals.get("product_id"):
                 product = Product.browse(vals["product_id"])
                 vals["uom_id"] = (product.uom_po_id or product.uom_id).id
@@ -576,7 +559,9 @@ class ProjectMaterialPlanLine(models.Model):
         for line in self:
             catalog = line.material_catalog_id
             if not catalog:
+                line.product_id = False
                 continue
+            line.material_name = catalog.name
             line.spec = catalog.spec_model or False
             line.product_id = catalog._get_native_product()
             line.uom_id = catalog.uom_id
@@ -606,13 +591,12 @@ class ProjectMaterialPlanLine(models.Model):
                     line.product_id = product
                 if not line.uom_id:
                     line.uom_id = line.material_catalog_id.uom_id
-            elif not line.product_id:
-                line.product_id = line._default_technical_product_id()
 
     # 硬约束：非草稿状态禁止修改/删除明细
     def write(self, vals):
         vals = dict(vals or {})
         lock_fields = {
+            "material_name",
             "material_catalog_id",
             "product_id",
             "spec",
@@ -637,6 +621,8 @@ class ProjectMaterialPlanLine(models.Model):
                     else self.env["sc.material.catalog"]
                 )
                 if new_catalog != old_catalog:
+                    if new_catalog:
+                        line_vals["material_name"] = new_catalog.name
                     old_specs = {
                         value
                         for value in (

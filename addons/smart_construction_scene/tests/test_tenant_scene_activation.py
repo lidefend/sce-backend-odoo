@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
+import ast
 import copy
+import xml.etree.ElementTree as ET
 import contextlib
 import importlib.util
 import json
@@ -581,19 +583,85 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(rows[0]["name"], "未命名业务中心")
         self.assertNotIn(center_key, rows[0]["name"])
 
+    def test_procurement_item_binds_purchase_views_without_changing_default_product_views(self):
+        views = SCENE_DIR.parent / "smart_construction_core/views"
+        root = ET.parse(views / "support/product_extend_views.xml")
+        action, = root.findall(".//record[@id='action_sc_purchase_item']")
+        context = ast.parse(action.findtext("field[@name='context']"), mode="eval")
+        self.assertEqual({node.id for node in ast.walk(context) if isinstance(node, ast.Name)}, {"context"})
+        bindings = ast.parse(action.find("field[@name='view_ids']").attrib["eval"], mode="eval").body
+        modes = []
+        for command in bindings.elts:
+            op, _, values = command.elts
+            if ast.literal_eval(op) == 5:
+                modes.clear()
+                continue
+            self.assertEqual(ast.literal_eval(op), 0)
+            attrs = {ast.literal_eval(k): v for k, v in zip(values.keys, values.values)}
+            mode = ast.literal_eval(attrs["view_mode"])
+            modes.append(mode)
+            ref = attrs["view_id"]
+            self.assertEqual(ref.func.id, "ref")
+            xmlid = ast.literal_eval(ref.args[0])
+            record, = root.findall(f".//record[@id='{xmlid}']")
+            self.assertEqual(record.findtext("field[@name='model']"), "product.template")
+            self.assertGreater(int(record.findtext("field[@name='priority']")), 16)
+            arch, = record.findall(f"field[@name='arch']/{mode}")
+            fields = {field.get("name") for field in arch.iter("field")}
+            self.assertTrue({"name", "default_code", "detailed_type", "uom_id", "uom_po_id",
+                             "company_id", "categ_id"} <= fields)
+            self.assertFalse(fields & {"list_price", "standard_price", "route_ids", "attribute_line_ids"})
+            if mode == "form":
+                self.assertTrue({"description_purchase", "purchase_ok"} <= fields)
+                company, = arch.findall(".//field[@name='company_id']")
+                self.assertEqual(company.get("required"), "not id")
+        self.assertEqual(modes, ["tree", "form"])
+
+    def test_procurement_sources_retain_native_manager_boundary(self):
+        views = SCENE_DIR.parent / "smart_construction_core/views"
+        menus = ET.parse(views / "menu_business_taxonomy.xml")
+        actions = ET.parse(views / "support/product_extend_views.xml")
+        prefix = "smart_construction_core."
+        declared = product_menu_source.load_raw_source()["scenario_page_extensions"]
+        for suffix, model in (("purchase_item", "product.template"), ("purchase_supplier_price", "product.supplierinfo")):
+            menu_id = "menu_sc_" + suffix
+            action_id = "action_sc_" + suffix
+            with self.subTest(menu=menu_id):
+                rows = [row for row in declared if row["menu_xmlid"] == prefix + menu_id]
+                self.assertEqual([(r["scenario_key"], r["intent"]) for r in rows], [("supply.procurement", "handle")])
+                self.assertEqual(self.expected[prefix + menu_id], "released")
+                menu, = menus.findall(f".//menuitem[@id='{menu_id}']")
+                self.assertEqual(menu.get("action"), prefix + action_id)
+                action, = actions.findall(f".//record[@id='{action_id}']")
+                self.assertEqual(action.get("model"), "ir.actions.act_window")
+                self.assertEqual(action.findtext("field[@name='res_model']"), model)
+                groups = action.find("field[@name='groups_id']")
+                command, = ast.parse(groups.attrib["eval"], mode="eval").body.elts
+                operation, origin, refs = command.elts
+                self.assertEqual((ast.literal_eval(operation), ast.literal_eval(origin)), (6, 0))
+                for ref in refs.elts:
+                    self.assertEqual(ref.func.id, "ref")
+                for allowed in (set(menu.attrib["groups"].split(",")),
+                                {ast.literal_eval(ref.args[0]) for ref in refs.elts}):
+                    self.assertIn(prefix + "group_sc_cap_purchase_manager", allowed)
+                    for role in ("purchase_user", "purchase_read", "material_user", "material_read"):
+                        self.assertNotIn(prefix + "group_sc_cap_" + role, allowed)
+
     def test_formal_workbench_direct_entries_keep_catalog_and_company_state(self):
         params = {}
         handlers, env = self._handlers_and_env(can_manage=True, params=params)
         surface = copy.deepcopy(scenario_surface.load_surface())
         surface["runtime_scope"] = "published_release"
         expected_business_scene_keys = _business_scenario_keys(surface)
-        business_menu_pairs = {
+        business_bindings = [
             (binding["menu_key"], scene["key"])
             for scene in surface["scenarios"]
             if (scene.get("enablement_scope") or business_enablement.BUSINESS_SCOPE)
             == business_enablement.BUSINESS_SCOPE
             for binding in scene.get("bindings") or []
-        }
+        ]
+        business_menu_pairs = set(business_bindings)
+        self.assertEqual(len(business_menu_pairs), len(business_bindings), "duplicate runtime binding")
         direct_kinds = {
             row["menu_xmlid"]: row["kind"]
             for row in surface["direct_platform_pages"]
@@ -602,8 +670,24 @@ class TestActualPublicationConsumers(unittest.TestCase):
             pair for pair in business_menu_pairs
             if pair[0] in direct_kinds
         }
-        self.assertEqual(len(business_menu_pairs), 129)
-        self.assertIn(("smart_construction_core.menu_sc_purchase_order", "supply.procurement"), business_menu_pairs)
+        organization = json.loads(
+            (SCENE_DIR.parents[1] / "config/product_scenario_organization_v1.json").read_text()
+        )
+        declared = [
+            (page["menu_xmlid"], scene["key"])
+            for scene in organization["scenarios"]
+            if (scene.get("enablement_scope") or business_enablement.BUSINESS_SCOPE)
+            == business_enablement.BUSINESS_SCOPE
+            for page in scene["pages"]
+        ]
+        self.assertEqual(len(declared), len(set(declared)), "duplicate declared binding")
+        self.assertEqual(business_menu_pairs, set(declared))
+        self.assertEqual(
+            {page["menu_xmlid"] for scene in organization["scenarios"] for page in scene["pages"]},
+            {key for key, state in self.expected.items() if state == "released"},
+        )
+        for menu in ("purchase_order", "purchase_item", "purchase_supplier_price"):
+            self.assertIn(("smart_construction_core.menu_sc_" + menu, "supply.procurement"), business_menu_pairs)
         self.assertEqual(len(direct_business_menus), 9)
         self.assertIn(("smart_construction_core.menu_sc_my_approval", "my_approval.workspace"), direct_business_menus)
         with patch.object(
@@ -620,15 +704,14 @@ class TestActualPublicationConsumers(unittest.TestCase):
             )
             self.assertTrue(all(row["effective_enabled"] for row in business_rows))
             self.assertEqual(sum(row["cross_center"] for row in business_rows), 6)
-            self.assertEqual(
-                {
-                    (menu["menu_xmlid"], row["scene_key"])
-                    for row in business_rows
-                    for placement in row["placements"]
-                    for menu in placement["menus"]
-                },
-                business_menu_pairs,
-            )
+            catalog_pairs = [
+                (menu["menu_xmlid"], row["scene_key"])
+                for row in business_rows
+                for placement in row["placements"]
+                for menu in placement["menus"]
+            ]
+            self.assertEqual(len(catalog_pairs), len(set(catalog_pairs)), "duplicate catalog binding")
+            self.assertEqual(set(catalog_pairs), business_menu_pairs)
             workbench_rows = [
                 row
                 for row in business_rows

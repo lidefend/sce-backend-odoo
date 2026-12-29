@@ -763,6 +763,8 @@
     </record>
     <menuitem id="menu_sc_material_purchase_request" name="采购申请" parent="smart_construction_core.menu_sc_material_management_group" action="smart_construction_core.action_sc_material_purchase_request" sequence="20" groups="smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager,smart_construction_core.group_sc_cap_purchase_read,smart_construction_core.group_sc_cap_purchase_user,smart_construction_core.group_sc_cap_purchase_manager" />
     <menuitem id="menu_sc_material_acceptance" name="材料进场验收" parent="smart_construction_core.menu_sc_material_management_group" action="smart_construction_core.action_sc_material_acceptance" sequence="30" groups="smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" />
+    <menuitem id="menu_sc_purchase_item" name="采购品项" parent="smart_construction_core.menu_sc_material_management_group" action="smart_construction_core.action_sc_purchase_item" sequence="24" groups="smart_construction_core.group_sc_cap_purchase_manager" />
+    <menuitem id="menu_sc_purchase_supplier_price" name="供应商报价" parent="smart_construction_core.menu_sc_material_management_group" action="smart_construction_core.action_sc_purchase_supplier_price" sequence="26" groups="smart_construction_core.group_sc_cap_purchase_manager" />
     <record id="menu_sc_purchase_order" model="ir.ui.menu">
         <field name="name">采购订单</field>
         <field name="parent_id" ref="smart_construction_core.menu_sc_material_management_group" />

@@ -635,7 +635,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=0"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=145; scene_rows=0"
     },
     "smart_construction_core.menu_sc_my_work": {
       "scene_key": "my_work.workspace",
@@ -643,7 +643,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=1"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=145; scene_rows=1"
     },
     "smart_construction_core.menu_sc_workspace_home": {
       "scene_key": "workspace.home",
@@ -651,7 +651,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=2"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=145; scene_rows=2"
     }
   },
   "non_action_delivery_reason": "非动作交付入口由正式发布策略中的场景目标 与动作验收入口清单的差集生成。"

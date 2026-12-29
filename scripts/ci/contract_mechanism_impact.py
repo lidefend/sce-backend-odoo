@@ -699,6 +699,19 @@ def _declared_fields(text, path):
         if not isinstance(node, ast.ClassDef):
             continue
         model = _model_identity(node)
+        attrs = {
+            stmt.targets[0].id: _literal_ast_value(stmt.value)
+            for stmt in node.body if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+            and isinstance(stmt.targets[0], ast.Name)
+            and stmt.targets[0].id in {"_name", "_inherit", "_inherits"}
+        }
+        parents = attrs.get("_inherit", [])
+        if isinstance(parents, str):
+            parents = [parents]
+        owns_model = (
+            attrs.get("_name") == model and "_inherits" not in attrs
+            and isinstance(parents, (list, tuple)) and model not in parents
+        )
         for statement in node.body:
             if not (
                 isinstance(statement, ast.Assign)
@@ -714,6 +727,7 @@ def _declared_fields(text, path):
                 "call": statement.value,
                 "model": model,
                 "class": node.name,
+                "owns_model": owns_model,
             }
     return result
 
@@ -857,7 +871,29 @@ def _run_local_test_with_evidence(
     return 0
 
 
-def _field_change_properties(old_call, new_call, *, field_name):
+def _declared_default(old_call, new_call, field_type, keywords):
+    """Only direct declaration facts with a corresponding installed assertion."""
+    if any(k.arg is None for k in new_call.keywords) or {"related", "compute", "company_dependent"} & keywords.keys():
+        return _UNRESOLVED
+    if "default" not in keywords:
+        # The field remains present. The ORM must prove that no default survived.
+        if field_type == "Many2one" and old_call and old_call.func.attr == field_type:
+            return None
+        return _UNRESOLVED
+    if field_type != "Selection" or "selection_add" in keywords:
+        return _UNRESOLVED
+    value = _literal_ast_value(keywords["default"])
+    choices = _literal_ast_value(new_call.args[0] if new_call.args else keywords.get("selection"))
+    if not isinstance(value, str) or not value or not isinstance(choices, (list, tuple)):
+        return _UNRESOLVED
+    if not all(isinstance(pair, (list, tuple)) and len(pair) == 2
+               and all(isinstance(item, str) and item for item in pair) for pair in choices):
+        return _UNRESOLVED
+    keys = [pair[0] for pair in choices]
+    return value if value in keys and len(set(keys)) == len(keys) else _UNRESOLVED
+
+
+def _field_change_properties(old_call, new_call, *, field_name, owns_model=False):
     call = new_call or old_call
     field_type = call.func.attr
     reasons = []
@@ -939,6 +975,11 @@ def _field_change_properties(old_call, new_call, *, field_name):
         after = ast.dump(new_keywords[name]) if name in new_keywords else ""
         if before == after:
             continue
+        if name == "default" and owns_model:
+            expected = _declared_default(old_call, new_call, field_type, new_keywords)
+            if expected is not _UNRESOLVED:
+                assign_property(name, expected, "keyword:default")
+                continue
         # Odoo derives the copy default from the field declaration.
         if name in FIELD_UNRESOLVED_KWARGS or (name == "copy" and name not in new_keywords):
             reasons.append(f"field semantic mapping required: {name}")
@@ -1112,6 +1153,9 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 old_row["call"] if old_row else None,
                 new_row["call"] if new_row else None,
                 field_name=identity[1],
+                owns_model=bool(new_row and new_row["owns_model"] and (
+                    not old_row or (old_row["owns_model"] and old_row["model"] == model)
+                )),
             )
             result_mapping = {}
             if change == "removed":

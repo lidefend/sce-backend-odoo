@@ -1,6 +1,7 @@
 from pathlib import Path
 import ast
 import json
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -76,6 +77,67 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 (root / owner).write_text(broken_owner)
                 negative = impact.native_configuration_scope(paths, root=root, base=base)
                 self.assertIn("record lifecycle requires explicit presence/absence mapping", negative["unresolved_fact_scope"])
+
+    def test_material_auxiliary_windows_select_only_their_formal_parent_action(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        source = "views/core/material_acceptance_views.xml"
+        views = ElementTree.parse(module / source)
+        menus = ElementTree.parse(module / "views/menu_business_taxonomy.xml")
+        prefix = "smart_construction_core."
+        records = {}
+        for record in views.findall("record"):
+            records[prefix + record.get("id")] = SimpleNamespace(
+                model=record.findtext("field[@name='model']"),
+                res_model=record.findtext("field[@name='res_model']"), id=record.get("id"),
+            )
+        for menu in menus.findall(".//menuitem[@action]"):
+            if menu.get("action") in records:
+                records[prefix + menu.get("id")] = SimpleNamespace(action=records[menu.get("action")])
+        # Use the installed selector and real entry matrix, with XML records in place of the ORM.
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.addons.smart_core.delivery.edition_release_snapshot_service": SimpleNamespace(
+                EditionReleaseSnapshotService=Mock(),
+            ),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+            "odoo.modules.module": SimpleNamespace(get_module_path=lambda name: str(module)),
+        }):
+            namespace = runpy.run_path(str(module / "tests/configuration_fact_reconciliation.py"))
+            mixin = namespace["ConfigurationFactReconciliationMixin"]
+            probe = type("Probe", (mixin, unittest.TestCase), {})()
+            probe.env = SimpleNamespace(ref=records.__getitem__)
+            mapping = namespace["CONFIGURATION_AUXILIARY_CONSUMERS"]
+
+            def selected(identity, model):
+                _, rows = probe._configuration_consumer_rows({}, [(source, identity, model)])
+                return [(row["menu_xmlid"], row["action_xmlid"]) for row in rows]
+
+            for parent, children in (
+                ("inbound", ("warehouse_receipt_form", "backorder_form")),
+                ("purchase_request", ("purchase_request_line_item",)),
+                ("rfq", ("rfq_line_item",)),
+            ):
+                menu_id = "menu_sc_material_" + parent
+                menu, = menus.findall(f".//menuitem[@id='{menu_id}']")
+                expected = [(prefix + menu_id, menu.get("action"))]
+                for suffix in children:
+                    view_id = "view_sc_material_" + suffix
+                    sources = [(view_id, "ir.ui.view")]
+                    if suffix.endswith("_form"):
+                        window = "action_sc_material_" + suffix.removesuffix("_form")
+                        binding, = views.findall(f"record[@id='{window}']/field[@name='view_id']")
+                        self.assertEqual(binding.get("ref"), view_id)
+                        sources.append((window, "ir.actions.act_window"))
+                    rule = mapping[records[prefix + view_id].model]
+                    for identity, model in sources:
+                        with self.subTest(source=identity):
+                            self.assertEqual(selected(identity, model), expected)
+                            with patch.dict(rule, sources=()), self.assertRaisesRegex(AssertionError, identity):
+                                selected(identity, model)
+                            wrong = "rfq" if parent != "rfq" else "purchase_request"
+                            with patch.dict(rule, parent_action=prefix + "action_sc_material_" + wrong):
+                                with self.assertRaisesRegex(AssertionError, identity):
+                                    selected(identity, model)
 
     def test_large_configuration_scope_survives_real_child_process(self):
         from scripts.test.product_fact_scope_transport import encode_scope
@@ -839,6 +901,47 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                     head='WORKTREE',
                 )
             )
+
+    def test_native_default_scope_requires_a_provable_declaration(self):
+        def properties(expr, previous=None, identity='_name = "demo.record"'):
+            def row(call):
+                return impact._declared_fields(
+                    f"class Demo:\n    {identity}\n    mode = fields.{call}\n", "demo.py",
+                )[("Demo", "mode")]
+
+            new = row(expr)
+            return impact._field_change_properties(
+                row(previous)["call"] if previous else None, new["call"],
+                field_name="mode", owns_model=new["owns_model"],
+            )[1:]
+
+        choices = '[("store", "Store"), ("site", "Site")]'
+        for args in (choices, 'selection=' + choices):
+            values, reasons = properties(f'Selection({args}, default="store")')
+            self.assertEqual(reasons, [])
+            self.assertEqual(values["default"], "store")
+        old = 'Many2one("stock.warehouse", default=lambda self: self._warehouse())'
+        values, reasons = properties('Many2one("stock.warehouse")', old)
+        self.assertEqual(reasons, [])
+        self.assertEqual(values, {"default": None})
+        for expr in (
+            f'Selection({choices}, default="unknown")',
+            f'Selection({choices}, default=lambda self: "store")',
+            f'Selection({choices}, default=False)',
+            'Selection("_get_modes", default="store")',
+            'Selection([("store", "Store"), ("store", "Other")], default="store")',
+            'Selection(selection_add=[("store", "Store")], default="store")',
+            'Many2one("stock.warehouse", default=1)',
+            'Char(default="unknown")',
+        ):
+            with self.subTest(expr=expr):
+                _, reasons = properties(expr)
+                self.assertIn("field semantic mapping required: default", reasons)
+        for identity in ('_inherit = "demo.record"', '_name = "demo.record"; _inherit = "demo.record"',
+                         '_name = "demo.record"; _inherit = dynamic_parents'):
+            with self.subTest(identity=identity):
+                _, reasons = properties('Many2one("stock.warehouse")', old, identity)
+                self.assertIn("field semantic mapping required: default", reasons)
 
     def test_native_field_positional_semantics_and_unknowns_block_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
