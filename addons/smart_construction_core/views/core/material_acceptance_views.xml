@@ -421,6 +421,9 @@
                     <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="reject_tier" string="审批驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
+                    <button name="action_open_purchase_receipt" string="办理仓库收货" type="object"
+                            groups="smart_construction_core.group_sc_cap_material_manager"
+                            invisible="state != 'approved' or receipt_route != 'warehouse' or not acceptance_id"/>
                     <button name="action_receive" string="确认入库" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'cancel'"/>
                     <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
@@ -448,8 +451,9 @@
                             <button name="action_load_acceptance_lines" string="带入验收明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
                         </group>
                         <group>
-                            <field name="warehouse_id" readonly="not sc_approval_form_editable"/>
-                            <field name="dest_location_id" readonly="not sc_approval_form_editable"/>
+                            <field name="receipt_route" readonly="not sc_approval_form_editable"/>
+                            <field name="warehouse_id" readonly="not sc_approval_form_editable" invisible="receipt_route == 'project'"/>
+                            <field name="dest_location_id" readonly="not sc_approval_form_editable" invisible="receipt_route == 'project'"/>
                             <field name="keeper_id" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>

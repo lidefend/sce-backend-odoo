@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools.float_utils import float_compare
 
 
 class StockMove(models.Model):
@@ -76,6 +77,42 @@ class StockMove(models.Model):
             move.cost_code_id = cost_code.id if cost_code else False
 
 
+class PurchaseOrderLine(models.Model):
+    _inherit = "purchase.order.line"
+
+    def _sc_lock_project_receipts(self):
+        if self:
+            self.env.cr.execute(
+                "UPDATE purchase_order_line SET write_date = write_date "
+                "WHERE id IN (SELECT id FROM purchase_order_line WHERE id = ANY(%s) ORDER BY id FOR UPDATE)",
+                [self.ids],
+            )
+
+    def _sc_check_project_receipt_capacity(self, additional_qty=0):
+        self.ensure_one()
+        # The exact purchase line is fixed by the authorized receipt. Count
+        # its direct receipts for integrity even if the operator cannot list them.
+        direct_lines = self.env["sc.material.inbound.line"].sudo().search([
+            ("acceptance_line_id.purchase_order_line_id", "=", self.id),
+            ("inbound_id.receipt_route", "=", "project"),
+            ("inbound_id.state", "=", "received"),
+        ])
+        if not direct_lines and not additional_qty:
+            return
+        direct_qty = sum(
+            (line.product_uom_id or line.product_id.uom_id)._compute_quantity(
+                line.qty, self.product_uom, round=False,
+            )
+            for line in direct_lines
+        )
+        if float_compare(
+            self.qty_received + direct_qty + additional_qty,
+            self.product_qty,
+            precision_rounding=self.product_uom.rounding,
+        ) > 0:
+            raise ValidationError(_("仓库收货与项目直送的累计实收不能超过同一采购行数量。"))
+
+
 class StockPicking(models.Model):
     """Hook incoming receipts to create project cost ledger entries."""
 
@@ -97,7 +134,26 @@ class StockPicking(models.Model):
                     operation_label="确认出入库",
                     blocked_states=("paused", "closed"),
                 )
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        purchase_lines = self.filtered(
+            lambda picking: picking.state != "done"
+            and picking.picking_type_code == "incoming"
+            and picking.location_id.usage == "supplier"
+        ).move_ids.filtered(lambda move: move.project_id).purchase_line_id
+        purchase_lines._sc_lock_project_receipts()
         res = super().button_validate()
+        done = self.filtered(lambda picking: picking.state == "done")
+        if done:
+            purchase_lines.invalidate_recordset(["qty_received"])
+            for line in purchase_lines:
+                line._sc_check_project_receipt_capacity()
+            linked = self.env["sc.material.inbound"].sudo().search([
+                ("stock_picking_id", "in", done.ids),
+            ])
+            for inbound in linked.filtered(lambda receipt: receipt.state != "received"):
+                if not inbound._native_receipt_matches(inbound.stock_picking_id, inbound._purchase_receipt_quantities()):
+                    raise ValidationError(_("原生收货的材料、库位和数量必须与本批采购验收一致。"))
         for company in self.mapped("company_id"):
             company_pickings = self.filtered(lambda picking: picking.company_id == company)
             if company_pickings._is_cost_enabled(

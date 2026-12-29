@@ -1319,22 +1319,22 @@ class ScMaterialInbound(models.Model):
         index=True,
     )
     supplier_id = fields.Many2one("res.partner", string="供应商", index=True)
+    receipt_route = fields.Selection(
+        [("warehouse", "仓库收货"), ("project", "供应商直送项目")],
+        string="收货方式", required=True, default="warehouse",
+    )
     warehouse_id = fields.Many2one(
         "stock.warehouse",
         string="入库仓库",
-        required=True,
         index=True,
-        default=lambda self: self._default_warehouse_id(),
     )
     dest_location_id = fields.Many2one(
         "stock.location",
         string="入库库位",
-        required=True,
         index=True,
-        default=lambda self: self._default_dest_location_id(),
     )
     keeper_id = fields.Many2one("res.users", string="仓管员", default=lambda self: self.env.user, index=True)
-    stock_picking_id = fields.Many2one("stock.picking", string="库存入库单", readonly=True, copy=False, index=True)
+    stock_picking_id = fields.Many2one("stock.picking", string="原生仓库收货单", readonly=True, copy=False, index=True)
     currency_id = fields.Many2one("res.currency", string="币种", related="project_id.company_id.currency_id", store=True)
     operation_strategy = fields.Selection(
         related="project_id.operation_strategy",
@@ -1462,6 +1462,10 @@ class ScMaterialInbound(models.Model):
 
     _sql_constraints = [
         (
+            "material_inbound_receipt_picking_unique", "unique(stock_picking_id)",
+            "原生仓库收货单已关联其他材料入库单。",
+        ),
+        (
             "legacy_material_inbound_unique",
             "unique(legacy_fact_model, legacy_fact_id)",
             "来源通用材料入库记录已迁移为入库单。",
@@ -1569,26 +1573,42 @@ class ScMaterialInbound(models.Model):
     def create(self, vals_list):
         if any(values.get("state", self.env.context.get("default_state", "draft")) != "draft" for values in vals_list):
             raise UserError(_("入库状态必须通过办理动作产生。"))
+        if any(vals.get("stock_picking_id", self.env.context.get("default_stock_picking_id")) for vals in vals_list):
+            raise ValidationError(_("原生仓库收货单必须通过办理动作关联。"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
-            self._sc_apply_system_defaults(
-                vals,
-                {
-                    "project_id": "_sc_default_project_id",
-                    "warehouse_id": "_sc_default_warehouse_id",
-                },
+            self._sc_apply_system_defaults(vals, {"project_id": "_sc_default_project_id"})
+            acceptance = self.env["sc.material.acceptance"].browse(
+                vals.get("acceptance_id", self.env.context.get("default_acceptance_id"))
             )
-            if not vals.get("dest_location_id"):
-                vals["dest_location_id"] = self._sc_default_location_id(vals.get("warehouse_id"))
-                self._sc_mark_system_defaults(vals, ["dest_location_id"])
+            route = vals.get("receipt_route", self.env.context.get("default_receipt_route", "warehouse"))
+            if route == "warehouse" and not acceptance.purchase_order_id:
+                self._sc_apply_system_defaults(vals, {"warehouse_id": "_sc_default_warehouse_id"})
+                if not vals.get("dest_location_id"):
+                    vals["dest_location_id"] = self._sc_default_location_id(vals.get("warehouse_id"))
+                    self._sc_mark_system_defaults(vals, ["dest_location_id"])
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.material.inbound") or _("材料入库单")
         return super().create(vals_list)
 
     def write(self, vals):
-        if "state" in vals and self.env.context.get("sc_inbound_state_token") is not _INBOUND_STATE_TOKEN:
-            raise UserError(_("入库状态必须通过办理动作产生。"))
+        managed = self.env.context.get("sc_inbound_state_token") is _INBOUND_STATE_TOKEN
+        if not managed and {"state", "stock_picking_id"}.intersection(vals):
+            raise UserError(_("入库状态及原生收货单必须通过办理动作产生。"))
+        if not managed and {
+            "receipt_route", "acceptance_id", "project_id", "supplier_id",
+            "warehouse_id", "dest_location_id", "line_ids",
+        }.intersection(vals):
+            self._check_receipt_editable()
         return super().write(vals)
+
+    def unlink(self):
+        self._check_receipt_editable()
+        return super().unlink()
+
+    def _check_receipt_editable(self):
+        if any(rec.stock_picking_id or (rec.acceptance_id.purchase_order_id and rec.state == "received") for rec in self):
+            raise ValidationError(_("已确认或已接续原生收货的采购入库来源及收货明细不得修改。"))
 
     def _write_inbound_state(self, vals):
         return self.with_context(sc_inbound_state_token=_INBOUND_STATE_TOKEN).write(vals)
@@ -1617,10 +1637,16 @@ class ScMaterialInbound(models.Model):
             record._sc_audit_material_transition("material_inbound_rejected", before, record._sc_material_audit_payload(), action_name="action_on_tier_rejected")
 
 
+    @api.onchange("receipt_route")
+    def _onchange_receipt_route(self):
+        if self.receipt_route == "project":
+            self.warehouse_id = False
+            self.dest_location_id = False
+
     @api.onchange("warehouse_id")
     def _onchange_warehouse_id(self):
         for record in self:
-            if record.warehouse_id and not record.dest_location_id:
+            if record.warehouse_id and not record.dest_location_id and not record.acceptance_id.purchase_order_id:
                 record.dest_location_id = record.warehouse_id.lot_stock_id
 
     @api.onchange("acceptance_id")
@@ -1634,7 +1660,8 @@ class ScMaterialInbound(models.Model):
             record.line_ids = [(5, 0, 0)] + [
                 (0, 0, record._prepare_acceptance_inbound_line_vals(line))
                 for line in acceptance.line_ids
-                if line.result in ("accepted", "partial") and (line.accepted_qty or line.received_qty)
+                if line.result in ("accepted", "partial")
+                and (line.accepted_qty if acceptance.purchase_order_id else line.accepted_qty or line.received_qty)
             ]
 
     def _prepare_acceptance_inbound_line_vals(self, line):
@@ -1670,7 +1697,7 @@ class ScMaterialInbound(models.Model):
             "material_catalog_id": line.material_catalog_id.id,
             "material_spec": line.material_spec,
             "product_uom_id": target_uom.id,
-            "qty": line.accepted_qty or line.received_qty,
+            "qty": line.accepted_qty if line.purchase_order_line_id else line.accepted_qty or line.received_qty,
             "unit_price": source_price,
             "note": line.issue_note,
         }
@@ -1705,21 +1732,205 @@ class ScMaterialInbound(models.Model):
             )
         return True
 
+    def _purchase_receipt_quantities(self, *, lock=False):
+        self.ensure_one()
+        acceptance = self.acceptance_id
+        order = acceptance.purchase_order_id
+        if not order:
+            if self.receipt_route == "project":
+                raise ValidationError(_("供应商直送必须关联采购验收。"))
+            return {}
+        if order.state not in ("purchase", "done"):
+            raise ValidationError(_("采购订单须已确认且未取消，才能确认实收。"))
+        if (
+            acceptance.state != "accepted" or acceptance.project_id != self.project_id
+            or order.company_id != self.company_id or acceptance.supplier_id != self.supplier_id
+            or self.supplier_id != order.partner_id
+        ):
+            raise ValidationError(_("采购入库须与已通过的验收同项目、公司及供应商。"))
+        if self.receipt_route == "project" and (self.warehouse_id or self.dest_location_id or self.stock_picking_id):
+            raise ValidationError(_("供应商直送项目不得指定中央仓库、仓库库位或原生仓库收货单。"))
+        if not self.line_ids:
+            raise ValidationError(_("采购入库必须包含已接受的验收明细。"))
+        by_source = {}
+        by_order_line = {}
+        for line in self.line_ids:
+            source = line.acceptance_line_id
+            purchase_line = source.purchase_order_line_id
+            if (
+                not source or source.acceptance_id != acceptance
+                or source.result not in ("accepted", "partial")
+                or not purchase_line or purchase_line.order_id != order
+                or (purchase_line.project_id or order.project_id) != self.project_id
+                or source.product_id != line.product_id or purchase_line.product_id != line.product_id
+            ):
+                raise ValidationError(_("入库明细必须来自本单已接受的采购验收行。"))
+            source_uom = source.product_uom_id or source.product_id.uom_id
+            line_uom = line.product_uom_id or line.product_id.uom_id
+            by_source[source] = by_source.get(source, 0) + line_uom._compute_quantity(
+                line.qty, source_uom, round=False,
+            )
+            by_order_line[purchase_line] = by_order_line.get(purchase_line, 0) + line_uom._compute_quantity(
+                line.qty, purchase_line.product_uom, round=False,
+            )
+        source_lines = self.line_ids.acceptance_line_id
+        order_lines = source_lines.purchase_order_line_id
+        if lock:
+            # Odoo uses repeatable read. Updating the shared source rows forces
+            # a competing confirmation with an older snapshot to retry.
+            self.env.cr.execute(
+                "UPDATE sc_material_acceptance_line SET write_date = write_date "
+                "WHERE id IN (SELECT id FROM sc_material_acceptance_line WHERE id = ANY(%s) ORDER BY id FOR UPDATE)",
+                [source_lines.ids],
+            )
+            order_lines._sc_lock_project_receipts()
+        # Only the exact, authorized sources above may be counted across record rules.
+        consumed = self.env["sc.material.inbound.line"].sudo().search([
+            ("acceptance_line_id", "in", source_lines.ids),
+            ("inbound_id", "!=", self.id),
+            "|", ("inbound_id.state", "=", "received"),
+            "&", ("inbound_id.state", "=", "approved"),
+            "&", ("inbound_id.stock_picking_id", "!=", False),
+            ("inbound_id.stock_picking_id.state", "!=", "cancel"),
+        ])
+        for source, qty in by_source.items():
+            source_uom = source.product_uom_id or source.product_id.uom_id
+            used = sum(
+                (line.product_uom_id or line.product_id.uom_id)._compute_quantity(line.qty, source_uom, round=False)
+                for line in consumed if line.acceptance_line_id == source
+            )
+            if float_compare(used + qty, source.accepted_qty, precision_rounding=source_uom.rounding) > 0:
+                raise ValidationError(_("累计实收数量不能超过来源验收的接受数量。"))
+        return by_order_line
+
+    def _native_receipt_moves(self, picking):
+        self.ensure_one()
+        if (
+            picking.company_id != self.company_id or picking.partner_id != self.supplier_id
+            or picking.picking_type_code != "incoming" or picking.location_id.usage != "supplier"
+            or picking.location_dest_id.usage != "internal"
+            or picking.location_dest_id.company_id != self.company_id
+            or (self.warehouse_id and picking.picking_type_id.warehouse_id != self.warehouse_id)
+            or (self.dest_location_id and picking.location_dest_id != self.dest_location_id)
+        ):
+            return self.env["stock.move"]
+        moves = picking.move_ids.filtered(lambda move: move.state != "cancel")
+        if any(
+            move.purchase_line_id.order_id != self.acceptance_id.purchase_order_id
+            or move.product_id != move.purchase_line_id.product_id
+            or move.project_id != self.project_id
+            or move.location_dest_id != picking.location_dest_id
+            or any(
+                line.quantity and (
+                    line.product_id != move.product_id or line.location_dest_id != picking.location_dest_id
+                )
+                for line in move.move_line_ids
+            )
+            for move in moves
+        ):
+            return self.env["stock.move"]
+        return moves
+
+    def _native_receipt_matches(self, picking, quantities):
+        by_line = dict.fromkeys(quantities, 0)
+        moves = self._native_receipt_moves(picking)
+        if not moves:
+            return False
+        for move in moves:
+            purchase_line = move.purchase_line_id
+            actual = move.product_uom._compute_quantity(move.quantity, purchase_line.product_uom, round=False)
+            if purchase_line not in quantities and actual:
+                return False
+            if purchase_line in quantities:
+                by_line[purchase_line] += actual
+        return all(
+            float_compare(actual, quantities[line], precision_rounding=line.product_uom.rounding) == 0
+            for line, actual in by_line.items()
+        )
+
+    def _get_completed_purchase_receipt(self, quantities):
+        self.ensure_one()
+        picking = self.stock_picking_id
+        candidates = picking or self.acceptance_id.purchase_order_id.picking_ids
+        done = candidates.filtered(lambda item: item.state == "done" and self._native_receipt_matches(item, quantities))
+        if len(done) > 1:
+            raise ValidationError(_("多份已完成的仓库收货单与本批接收数量相同，无法确定唯一来源。"))
+        return done
+
+    def action_open_purchase_receipt(self):
+        self.ensure_one()
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        self._sc_require_material_manager(_("办理仓库收货"))
+        self.env["sc.approval.policy"].ensure_handling_ready(self, ("approved",))
+        self._sc_require_state({"approved"}, _("办理仓库收货"))
+        if self.receipt_route != "warehouse" or not self.acceptance_id.purchase_order_id:
+            raise ValidationError(_("仅关联采购验收的仓库收货可接续原生收货。"))
+        self.line_ids._check_qty()
+        quantities = self._purchase_receipt_quantities(lock=True)
+        order = self.acceptance_id.purchase_order_id
+        picking = self._get_completed_purchase_receipt(quantities)
+        if not picking:
+            candidates = self.stock_picking_id or order.picking_ids
+            pending = {}
+            for candidate in candidates.filtered(lambda item: item.state in ("confirmed", "assigned", "partially_available")):
+                moves = self._native_receipt_moves(candidate)
+                if len(moves) != len(moves.purchase_line_id) or not set(quantities).issubset(set(moves.purchase_line_id)):
+                    continue
+                if any(
+                    float_compare(
+                        quantities.get(move.purchase_line_id, 0),
+                        move.product_uom._compute_quantity(move.product_uom_qty, move.purchase_line_id.product_uom, round=False),
+                        precision_rounding=move.purchase_line_id.product_uom.rounding,
+                    ) > 0
+                    for move in moves
+                ):
+                    continue
+                pending[candidate] = moves
+            if len(pending) != 1:
+                raise ValidationError(_("未找到唯一符合项目、库位及接受数量的待收货单。"))
+            picking, moves = next(iter(pending.items()))
+            if not self.stock_picking_id:
+                if any(move.picked or any(line.lot_id or line.lot_name for line in move.move_line_ids) for move in moves):
+                    raise ValidationError(_("原生收货已有实际数量或批次，请完成原生办理后再关联。"))
+                for move in moves:
+                    purchase_line = move.purchase_line_id
+                    move.quantity = purchase_line.product_uom._compute_quantity(
+                        quantities.get(purchase_line, 0), move.product_uom, round=False,
+                    )
+        if not self.stock_picking_id:
+            self._write_inbound_state({"stock_picking_id": picking.id})
+        return order._get_action_view_picking(picking)
+
     def action_receive(self):
         self._sc_require_material_manager(_("确认材料入库"))
+        self.check_access_rights("write")
+        self.check_access_rule("write")
         for record in self:
             self.env["sc.approval.policy"].ensure_handling_ready(record, ("approved",))
             record._sc_require_state({"draft", "approved"}, _("确认材料入库"))
             record.line_ids._check_qty()
             if record.acceptance_id and record.acceptance_id.state != "accepted":
                 raise ValidationError(_("只有验收通过的材料才能办理入库。"))
-        snapshots = {record.id: record._sc_material_audit_payload() for record in self}
-        self._sc_warn_system_defaults_on_action(_("确认材料入库"))
-        self._write_inbound_state({"state": "received"})
-        for record in self:
+            quantities = record._purchase_receipt_quantities(lock=True)
+            before = record._sc_material_audit_payload()
+            if quantities and record.receipt_route == "warehouse":
+                picking = record._get_completed_purchase_receipt(quantities)
+                if not picking:
+                    raise ValidationError(_("请先办理本批次仓库收货，完成原生收货后再确认入库。"))
+                record._write_inbound_state({
+                    "stock_picking_id": picking.id,
+                    "warehouse_id": picking.picking_type_id.warehouse_id.id,
+                    "dest_location_id": picking.location_dest_id.id,
+                })
+            if record.receipt_route == "project":
+                for line, qty in quantities.items():
+                    line._sc_check_project_receipt_capacity(qty)
+            record._sc_warn_system_defaults_on_action(_("确认材料入库"))
+            record._write_inbound_state({"state": "received"})
             record._sc_audit_material_transition(
                 "material_inbound_received",
-                snapshots[record.id],
+                before,
                 record._sc_material_audit_payload(),
                 action_name="action_receive",
             )
@@ -1728,8 +1939,10 @@ class ScMaterialInbound(models.Model):
     def action_cancel(self):
         self._sc_require_material_manager(_("取消材料入库"))
         self._sc_require_state({"draft", "submitted", "approved"}, _("取消材料入库"))
+        if any(rec.stock_picking_id and rec.stock_picking_id.state != "cancel" for rec in self):
+            raise ValidationError(_("已接续原生收货。请继续办理，或在完成收货前先取消原生收货单。"))
         snapshots = {record.id: record._sc_material_audit_payload() for record in self}
-        self._write_inbound_state({"state": "cancel"})
+        self._write_inbound_state({"state": "cancel", "stock_picking_id": False})
         for record in self:
             record._sc_audit_material_transition(
                 "material_inbound_cancelled",
@@ -1801,9 +2014,21 @@ class ScMaterialInboundLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.env["sc.material.inbound"].browse([
+            vals["inbound_id"] for vals in vals_list if vals.get("inbound_id")
+        ])._check_receipt_editable()
         for vals in vals_list:
             self._sc_apply_line_defaults(vals)
         return super().create(vals_list)
+
+    def write(self, vals):
+        if {"inbound_id", "acceptance_line_id", "product_id", "material_catalog_id", "product_uom_id", "qty"}.intersection(vals):
+            (self.inbound_id | self.env["sc.material.inbound"].browse(vals.get("inbound_id")))._check_receipt_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self.inbound_id._check_receipt_editable()
+        return super().unlink()
 
     @api.depends("qty", "unit_price")
     def _compute_amount(self):

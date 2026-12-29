@@ -2,10 +2,14 @@
 import logging
 from datetime import timedelta
 
+from psycopg2.errors import SerializationFailure
+
+from odoo import SUPERUSER_ID, api
 from odoo.fields import Date
+from odoo.modules.registry import Registry
 
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests.common import Form, tagged
+from odoo.tests.common import Form, TransactionCase, tagged
 
 from .business_case import BusinessTransactionCase
 
@@ -25,6 +29,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                 groups |= cls.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
             cls.actors[cap] = cls.env["res.users"].with_context(no_reset_password=True).create({
                 "name": cap, "login": "handoff_1460_" + cap, "company_id": company.id,
+                "email": "receipt-warehouse@example.invalid" if cap == "material_manager" else False,
                 "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, groups.ids)],
             })
         config = cls.actors.pop("business_config_admin")
@@ -252,12 +257,12 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(order.order_line.date_planned.date(), order.date_order.date() + timedelta(days=7))
 
     def test_partial_receipt(self):
-        self.check_receipt(True)
+        self.complete_warehouse_receipt(self.prepare_receipt(catalog=True))
 
     def test_first_demand_receipt(self):
-        self.check_receipt(False)
+        self.complete_warehouse_receipt(self.prepare_receipt(catalog=False))
 
-    def check_receipt(self, catalog):
+    def prepare_receipt(self, catalog):
         specs = ("DN20", "DN25")
         if catalog:
             materials = self.as_role("sc.material.catalog").create([
@@ -337,38 +342,225 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(acceptance.line_ids.purchase_order_line_id, order.order_line)
         self.assertEqual(sum(acceptance.line_ids.mapped("accepted_qty")), 60)
         self.assertEqual(sum(acceptance.line_ids.mapped("rejected_qty")), 50)
-        warehouse = self.as_role("stock.warehouse").search([("company_id", "=", self.env.company.id)], limit=1)
-        self.assertTrue(warehouse)
+        return acceptance
+
+    def prepare_inbound(self, acceptance, route, **values):
         inbound = self.as_role("sc.material.inbound").create({
-            "acceptance_id": acceptance.id, "warehouse_id": warehouse.id, "dest_location_id": warehouse.lot_stock_id.id,
+            "acceptance_id": acceptance.id, "receipt_route": route, **values,
         })
         inbound.action_load_acceptance_lines()
+        inbound.action_submit()
+        return inbound.with_user(self.actors["material_manager"])
+
+    def validate_native_receipt(self, picking):
+        action = picking.button_validate()
+        if isinstance(action, dict) and action.get("res_model") == "stock.backorder.confirmation":
+            wizard = picking.env[action["res_model"]].with_context(action["context"]).create({})
+            wizard.process()
+        self.assertEqual(picking.state, "done")
+
+    def complete_warehouse_receipt(self, acceptance):
+        inbound = self.prepare_inbound(acceptance, "warehouse")
         self.assertEqual(len(inbound.line_ids), 1)
-        accepted = acceptance.line_ids.filtered(lambda l: l.result == "partial")
+        accepted = acceptance.line_ids.filtered(lambda line: line.result == "partial")
         self.assertEqual(inbound.line_ids.acceptance_line_id, accepted)
         self.assertEqual(inbound.line_ids.product_id, accepted.product_id)
         self.assertEqual(inbound.line_ids.qty, 60)
-        def inventory():
-            products = order.order_line.product_id
-            summary = self.as_role("sc.material.stock.summary")
-            visible = summary.search_read([("project_id", "=", self.project.id)], ["material_name", "in_qty", "stock_qty"])
-            quants = self.as_role("stock.quant").search_read([
-                ("product_id", "in", products.ids), ("location_id", "=", warehouse.lot_stock_id.id)
-            ], ["product_id", "quantity"])
-            return visible, quants
-
-        _logger.info("ITEM1460 stock before summary/quant=%s", inventory())
-        inbound.action_submit()
-        inbound.with_user(manager).action_receive()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            inbound.action_receive()
+        action = inbound.action_open_purchase_receipt()
+        picking = inbound.stock_picking_id
+        self.assertEqual(action["res_model"], "stock.picking")
+        self.assertEqual(action["res_id"], picking.id)
+        # Closing the warehouse action leaves the inbound approved and reopens
+        # the same picking without rewriting or receiving the accepted units.
+        self.assertEqual(inbound.state, "approved")
+        self.assertEqual(inbound.action_open_purchase_receipt()["res_id"], picking.id)
+        rejected = acceptance.line_ids - accepted
+        rejected_move = picking.move_ids.filtered(lambda move: move.purchase_line_id == rejected.purchase_order_line_id)
+        self.assertEqual(rejected_move.quantity, 0)
+        accepted_move = picking.move_ids - rejected_move
+        # Even an otherwise matching native receipt cannot substitute another
+        # product on its linked purchase line.
+        mismatched = picking.new({
+            "partner_id": picking.partner_id.id, "company_id": picking.company_id.id,
+            "picking_type_id": picking.picking_type_id.id, "location_id": picking.location_id.id,
+            "location_dest_id": picking.location_dest_id.id,
+            "move_ids": [(0, 0, {
+                "product_id": rejected.product_id.id, "product_uom": accepted_move.product_uom.id,
+                "purchase_line_id": accepted.purchase_order_line_id.id,
+                "project_id": inbound.project_id.id, "location_dest_id": picking.location_dest_id.id,
+            })],
+        })
+        self.assertFalse(inbound._native_receipt_moves(mismatched))
+        mismatched.move_ids.product_id = accepted.product_id
+        self.assertEqual(inbound._native_receipt_moves(mismatched), mismatched.move_ids)
+        with self.assertRaisesRegex(ValidationError, "累计实收"), self.env.cr.savepoint():
+            self.prepare_inbound(acceptance, "project").action_receive()
+        self.validate_native_receipt(picking)
+        # The native receipt is done while the industry inbound is still approved.
+        with self.assertRaisesRegex(ValidationError, "累计实收"), self.env.cr.savepoint():
+            self.prepare_inbound(acceptance, "project").action_receive()
+        inbound.action_receive()
         inbound = self.reopen("sc.material.inbound", inbound.id, "material_user")
-        self.assertEqual(inbound.line_ids.acceptance_line_id, accepted)
         self.assertEqual(inbound.state, "received")
         self.assertEqual(inbound.line_ids.qty, 60)
-        _logger.info("ITEM1460 acceptance_line=%s inbound_line=%s qty=%s state=%s",
-                     accepted.id, inbound.line_ids.id, inbound.line_ids.qty, inbound.state)
+        self.assertEqual(inbound.stock_picking_id, picking)
+        self.assertEqual(inbound.dest_location_id, picking.location_dest_id)
+        return inbound
 
-        _logger.info("ITEM1460 stock after picking=%s summary/quant=%s", inbound.stock_picking_id.id, inventory())
-        repeat = self.as_role("sc.material.inbound").new({"acceptance_id": acceptance.id})
-        repeat.action_load_acceptance_lines()
-        _logger.info("ITEM1460 repeated preview acceptance_lines=%s qty=%s", repeat.line_ids.acceptance_line_id.ids,
-                     repeat.line_ids.mapped("qty"))
+    def test_mixed_receipt_authority(self):
+        acceptance = self.prepare_receipt(catalog=False)
+        order = acceptance.purchase_order_id
+        accepted = acceptance.line_ids.filtered(lambda line: line.result == "partial")
+        inbound = self.complete_warehouse_receipt(acceptance)
+        picking = inbound.stock_picking_id
+
+        def physical_stock():
+            quants = self.as_role("stock.quant").search([
+                ("product_id", "in", order.order_line.product_id.ids),
+                ("location_id", "=", picking.location_dest_id.id),
+            ])
+            return {
+                item.id: sum(quants.filtered(lambda quant: quant.product_id == item).mapped("quantity"))
+                for item in order.order_line.product_id
+            }
+
+        expected_stock = dict.fromkeys(order.order_line.product_id.ids, 0)
+        expected_stock[accepted.product_id.id] = 60
+        self.assertEqual(physical_stock(), expected_stock)
+        self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.prepare_inbound(acceptance, "warehouse").action_receive()
+        self.assertEqual(physical_stock(), expected_stock)
+
+        form = Form(
+            self.as_role("sc.material.acceptance"),
+            view="smart_construction_core.view_sc_material_acceptance_form",
+        )
+        form.purchase_order_id = order
+        self.assertEqual(len(form.line_ids), 2)
+        for index in reversed(range(len(form.line_ids))):
+            if form.line_ids[index].purchase_order_line_id != accepted.purchase_order_line_id:
+                form.line_ids.remove(index)
+        with form.line_ids.edit(0) as arrival:
+            arrival.received_qty = 20
+            arrival.accepted_qty = 20
+        delivery = form.save()
+        self.assertEqual(delivery.line_ids.purchase_order_line_id, accepted.purchase_order_line_id)
+        delivery.action_submit()
+        delivery.with_user(self.actors["material_manager"]).action_accept()
+        project_receipt = self.prepare_inbound(delivery, "project")
+        with self.assertRaisesRegex(ValidationError, "没有"), self.env.cr.savepoint():
+            project_receipt.with_user(self.actors["material_user"]).action_receive()
+        project_receipt.action_receive()
+        self.assertEqual(project_receipt.state, "received")
+        self.assertEqual(project_receipt.line_ids.qty, 20)
+        self.assertFalse(project_receipt.warehouse_id)
+        self.assertFalse(project_receipt.dest_location_id)
+        self.assertFalse(project_receipt.stock_picking_id)
+        self.assertEqual(physical_stock(), expected_stock)
+        self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.prepare_inbound(delivery, "project").action_receive()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            project_receipt.line_ids.qty = 21
+        self.assertEqual(project_receipt.line_ids.qty, 20)
+
+        # The outstanding native purchase quantity cannot be received again
+        # when part of it is already confirmed as a direct project delivery.
+        remaining = self.as_role("stock.picking", "material_manager").browse(
+            (order.picking_ids - picking).filtered(lambda item: item.state in ("assigned", "confirmed")).id
+        )
+        self.assertTrue(remaining)
+        remaining.move_ids.filtered(lambda move: move.purchase_line_id == accepted.purchase_order_line_id).write({"quantity": 40})
+        rejected_move = remaining.move_ids.filtered(lambda move: move.purchase_line_id != accepted.purchase_order_line_id)
+        rejected_move.quantity = 0
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.validate_native_receipt(remaining)
+        self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
+        self.assertEqual(physical_stock(), expected_stock)
+
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseReceiptConcurrency(TransactionCase):
+    def test_material_receipt_competing_confirmations(self):
+        registry = Registry(self.env.cr.dbname)
+        with registry.cursor() as cursor:
+            cursor.execute("SET LOCAL lock_timeout = '5s'")
+            env = api.Environment(cursor, SUPERUSER_ID, {})
+            company = env["res.company"].create({"name": "Material receipt #1462 transaction fixture"})
+            BusinessTransactionCase.register_business_company(company)
+            env = env(context=dict(env.context, allowed_company_ids=company.ids))
+            manager = env["res.users"].with_context(no_reset_password=True).create({
+                "name": "Receipt transaction fixture",
+                "login": "receipt_1462_transaction_fixture_" + str(company.id),
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (env.ref("base.group_user") | env.ref(
+                    "smart_construction_core.group_sc_cap_material_manager"
+                )).ids)],
+            })
+            project = env["project.project"].create({
+                "name": "Receipt transaction project", "company_id": company.id, "user_id": manager.id,
+            })
+            vendor = env["res.partner"].create({"name": "Receipt transaction supplier", "supplier_rank": 1})
+            product = env["product.product"].create({
+                "name": "DN20 receipt transaction fixture", "type": "product", "company_id": company.id,
+            })
+            order = env["purchase.order"].create({
+                "partner_id": vendor.id, "project_id": project.id, "company_id": company.id,
+                "order_line": [(0, 0, {
+                    "product_id": product.id, "product_qty": 100, "product_uom": product.uom_po_id.id,
+                    "price_unit": 17, "date_planned": Date.today(),
+                })],
+            })
+            acceptance = env["sc.material.acceptance"].with_user(manager).create({"purchase_order_id": order.id})
+            acceptance.line_ids.write({"received_qty": 60, "accepted_qty": 60})
+            acceptance.action_submit()
+            acceptance.action_accept()
+            inbound_model = env["sc.material.inbound"].with_user(manager)
+            inbound_ids = []
+            for route in ("warehouse", "project"):
+                inbound = inbound_model.create({"acceptance_id": acceptance.id, "receipt_route": route})
+                inbound.action_load_acceptance_lines()
+                inbound.action_submit()
+                inbound_ids.append(inbound.id)
+            with self.assertRaisesRegex(ValidationError, "采购订单须已确认"), cursor.savepoint():
+                inbound.action_receive()
+            order.button_confirm()
+            company_id, manager_id = company.id, manager.id
+            cursor.commit()
+
+        context = {"allowed_company_ids": [company_id]}
+        with registry.cursor() as stale_cursor:
+            stale_env = api.Environment(stale_cursor, manager_id, context)
+            stale = stale_env["sc.material.inbound"].browse(inbound_ids[1])
+            self.assertEqual(stale.state, "approved")  # Start transaction snapshot before the winner.
+            with registry.cursor() as winner_cursor:
+                winner_env = api.Environment(winner_cursor, manager_id, context)
+                winner = winner_env["sc.material.inbound"].browse(inbound_ids[0])
+                action = winner.action_open_purchase_receipt()
+                self.assertEqual(action["res_id"], winner.stock_picking_id.id)
+                winner_cursor.commit()
+            with self.assertRaises(SerializationFailure):
+                stale.action_receive()
+            stale_cursor.rollback()
+
+        with registry.cursor() as retry_cursor:
+            retry_env = api.Environment(retry_cursor, manager_id, context)
+            winner, retry = retry_env["sc.material.inbound"].browse(inbound_ids)
+            with self.assertRaisesRegex(ValidationError, "累计实收"), retry_cursor.savepoint():
+                retry.action_receive()
+            self.assertEqual((winner.state, retry.state), ("approved", "approved"))
+            self.assertEqual(winner.line_ids.qty, 60)
+            self.assertIn(winner.stock_picking_id.state, ("assigned", "confirmed", "partially_available"))
+            self.assertFalse(retry.stock_picking_id)
+            winner.stock_picking_id.action_cancel()
+            winner.action_cancel()
+            retry.action_receive()
+            self.assertEqual((winner.state, retry.state), ("cancel", "received"))
+            self.assertFalse(winner.stock_picking_id)
+            self.assertFalse(retry.stock_picking_id)
+            self.assertEqual(retry.line_ids.qty, 60)

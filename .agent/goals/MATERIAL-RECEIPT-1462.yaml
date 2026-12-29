@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MATERIAL-RECEIPT-1462",
+    "title": "采购仓库收货与项目直送",
+    "status": "active",
+    "formal_product_layer": "P1 smart_construction_core / P4 verification",
+    "objective": "采购验收按实际批次区分仓库收货与项目直送，使用原生库存凭证、保护来源核销与公司项目范围。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/MATERIAL-RECEIPT-1462.yaml",
+        ".agent/runs/MATERIAL-RECEIPT-1462/run.json",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/support/stock_extend.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "采购验收按实际批次区分仓库收货与项目直送，使用原生库存凭证、保护来源核销与公司项目范围。"
+    }
+  }
+}
