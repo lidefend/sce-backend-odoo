@@ -481,8 +481,11 @@ class TestScenarioDirectInitialization(
 
     def _assert_product_default_role_materialization(self):
         from ..services.product_default_roles import (
+            _native_authority_digest,
+            _native_authority_facts,
+            is_install_reconcilable_authority,
             load_product_default_roles,
-            product_default_authority_snapshot,
+            resolve_product_default_groups,
         )
 
         catalog = load_product_default_roles(self.env)
@@ -529,19 +532,22 @@ class TestScenarioDirectInitialization(
                     definition[field_name],
                     f"{role.code}:{field_name}",
                 )
-        material_role = materialized.filtered(lambda role: role.code == "material_user")
-        installed = product_default_authority_snapshot(self.env, definitions["material_user"])
-        with self.env.cr.savepoint() as material_install:
-            # The scene module may complete ACL installation after the core
-            # seed. First assignment resolves that authority before freezing it.
-            material_role._reconcile_product_default_authority_for_assignment()
-            material_version = material_role.current_version_id
-            frozen = material_version.authority_snapshot
-            for field_name in ("roots", "graph", "acl", "native_authority_digest"):
-                self.assertEqual(frozen[field_name], installed[field_name], f"material_user:{field_name}")
-            self.assertEqual(definitions["material_user"]["native_authority_digest"], frozen["native_authority_digest"])
-            self.assertEqual(material_version._grant_roots(), installed["roots"])
-            material_install.rollback()
+            roots = resolve_product_default_groups(self.env, {
+                "role_code": role.code,
+                "group_xmlids": definition["identity_group_xmlids"] + definition["capability_group_xmlids"],
+            })
+            closure, graph, acl = _native_authority_facts(self.env, roots)
+            self.assertEqual(snapshot["roots"], sorted(roots.ids), role.code)
+            self.assertEqual(snapshot["graph"], graph, role.code)
+            digest = _native_authority_digest(self.env, roots, closure, graph, acl)
+            self.assertEqual(definition["native_authority_digest"], digest, role.code)
+            if snapshot["acl"] == acl:
+                self.assertEqual(snapshot["native_authority_digest"], digest, role.code)
+            else:
+                self.assertFalse(role.assignment_ids, role.code)
+                self.assertTrue(is_install_reconcilable_authority(self.env, snapshot, {
+                    "roots": sorted(roots.ids), "graph": graph, "acl": acl,
+                }), role.code)
 
         office = definitions["office_admin"]
         self.assertEqual(
@@ -609,18 +615,21 @@ class TestScenarioDirectInitialization(
             sc_runtime_user_management=True,
             sc_default_initial_password="material-duty-fixture-password",
         )
-        default_roles = Roles.search([("company_id", "=", company.id), ("code", "=", "material_user")])
-        if not default_roles:
-            Roles.import_product_default_roles(company_ids=company.ids, role_codes=["material_user"])
-            default_roles = Roles.search([("company_id", "=", company.id), ("code", "=", "material_user")])
-        default_roles.ensure_one()
+        default_codes = ("material_user", "pm")
+        Roles.import_product_default_roles(company_ids=company.ids, role_codes=default_codes)
+        defaults = {
+            role.code: role for role in Roles.search([
+                ("company_id", "=", company.id), ("code", "in", default_codes),
+            ])
+        }
+        self.assertEqual(set(defaults), set(default_codes))
         menus = {
             "smart_construction_core.menu_project_material_plan": "project.material.plan",
             "smart_construction_core.menu_sc_material_acceptance": "sc.material.acceptance",
             "smart_construction_core.menu_sc_material_inbound": "sc.material.inbound",
             "smart_construction_core.menu_sc_material_outbound": "sc.material.outbound",
         }
-        for case_name, role in (("default", default_roles), ("custom", custom_role)):
+        for case_name, role in (("default", defaults["material_user"]), ("custom", custom_role)):
             principal = Users.create({
                 "name": "Material duty " + case_name,
                 "login": "material-duty-" + case_name,
@@ -666,6 +675,50 @@ class TestScenarioDirectInitialization(
             if case_name == "custom":
                 revoked_ids = {self.env.ref(xmlid).id for xmlid in menus}
                 self.assertFalse(revoked_ids & published_menu_ids(published_route_authority(actor_env)))
+
+        manager_role = defaults["pm"]
+        manager = Users.create({
+            "name": "Project manager default role fixture",
+            "login": "material-duty-default-project-manager",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(manager_role.ids)],
+        })
+        assignment = manager_role.assignment_ids.filtered(lambda row: row.user_id == manager).ensure_one()
+        self.assertEqual(assignment.state, "active")
+        previous = manager_role.current_version_id
+        self.assertEqual(assignment.version_id, previous)
+        original_groups = manager.groups_id
+        self.assertTrue(manager.has_group("smart_construction_core.group_sc_role_project_manager"))
+        self.assertTrue(previous._grant_roots())
+
+        # A group without ACLs represents a changed native graph in this
+        # disposable transaction. Existing personnel must keep their version.
+        role_group = self.env.ref("smart_construction_core.group_sc_role_project_manager")
+        witness = self.env["res.groups"].create({"name": "Product fact project manager graph witness"})
+        role_group.write({"implied_ids": [fields.Command.link(witness.id)]})
+        with self.assertRaisesRegex(ValidationError, "继承图.*恢复产品默认权限"), self.env.cr.savepoint():
+            Users.create({
+                "name": "Project manager blocked fixture",
+                "login": "material-duty-project-manager-blocked",
+                "company_id": company.id,
+                "company_ids": [fields.Command.set(company.ids)],
+                "sc_business_role_selection_ids": [fields.Command.set(manager_role.ids)],
+            })
+        self.assertFalse(self.env["res.users"].sudo().search_count([
+            ("login", "=", "material-duty-project-manager-blocked"),
+        ]))
+        self.assertEqual(manager_role.current_version_id, previous)
+        form, _view = Roles._get_view(
+            self.env.ref("smart_construction_core.view_business_role_form").id, "form",
+        )
+        self.assertEqual(len(form.xpath("//button[@name='action_reset_product_default']")), 1)
+        manager_role.action_reset_product_default()
+        self.assertNotEqual(manager_role.current_version_id, previous)
+        self.assertEqual(assignment.version_id, previous)
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(manager.groups_id - witness, original_groups)
+        self.assertIn(role_group.id, manager_role.current_version_id._grant_roots())
 
     def _assert_configurable_role_amount_access(self):
         from ..services.product_default_roles import PROJECT_AMOUNT_CAPABILITY_GROUPS
