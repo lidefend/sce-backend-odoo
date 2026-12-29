@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: EQUIPMENT-ENTRY-1474
+  status: active
+  title: 自定义设备经办正式入口
+  formal_product_layer: P1 施工行业标准产品
+  objective: 仅获明确设备经办职责的人员在合法公司内可从正式场景办理设备申请。
+  exclusions:
+    - 未经验证的劳务和分包入口
+    - 原生 ACL、记录规则、运行身份及前端
+    - 练习租户、部署和关单

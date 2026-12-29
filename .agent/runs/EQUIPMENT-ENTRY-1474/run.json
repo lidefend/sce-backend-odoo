@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped disposable local.test with existing product fact closure entry; no tenant writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run existing role surface unit and exact product fact closure against frozen candidate."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four required checks on exact Draft PR HEAD against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "goal": ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
+  "status": "verification_pending",
+  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/EQUIPMENT-ENTRY-1474.yaml",
+    ".agent/runs/EQUIPMENT-ENTRY-1474/run.json",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
+    "scripts/release/test_locked_menu_policy_contract.py"
+  ],
+  "next_exact_step": "Run the existing roles configuration fact scope against the frozen local candidate.",
+  "id": "EQUIPMENT-ENTRY-1474",
+  "branch": "fix/equipment-formal-entry-1474",
+  "record": ".agent/runs/EQUIPMENT-ENTRY-1474/scope.md",
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "role_surface": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+      ],
+      "kind": "runtime"
+    }
+  }
+}

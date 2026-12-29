@@ -154,7 +154,15 @@ def principal_duty_menu_xmlids(env):
     settlement_model = "sc.settlement.order"
     settlement_xmlid = "smart_construction_core.group_sc_cap_settlement_user"
     material_xmlid = "smart_construction_core.group_sc_cap_material_user"
+    equipment_xmlid = "smart_construction_core.group_sc_cap_equipment_user"
+    native_duty_by_scene = {
+        "supply.procurement": material_xmlid,
+        "supply.inventory": material_xmlid,
+        "resource.equipment": equipment_xmlid,
+    }
     native_variation_acls = user._sc_role_scope_native_acls(variation_model)
+    native_duty_xmlids = set(native_duty_by_scene.values())
+    native_duty_groups = {}
     effective_groups = set(user.groups_id.ids)
     qualified_grants = []
     for companies, strategies, facts in grants:
@@ -175,21 +183,22 @@ def principal_duty_menu_xmlids(env):
                 variation_groups.add(group_id)
                 pending.extend(graph[group_id])
         settlement_allowed = settlement_xmlid in selected_xmlids and user.has_group(settlement_xmlid)
-        material_groups = (
-            user._sc_resolved_group_ids([material_xmlid]) & selected
-            if material_xmlid in selected_xmlids else set()
-        )
-        material_acl = {}
-        if material_groups:
+        explicit_duty_groups = set()
+        for xmlid in native_duty_xmlids.intersection(selected_xmlids):
+            if xmlid not in native_duty_groups:
+                native_duty_groups[xmlid] = user._sc_resolved_group_ids([xmlid])
+            explicit_duty_groups.update(native_duty_groups[xmlid] & selected)
+        native_duty_acl = {}
+        if explicit_duty_groups:
             for acl_id, model, group_id, readable, writable, creatable, *_ in facts.get("acl", ()):
-                if group_id in material_groups and readable and writable and creatable:
-                    material_acl.setdefault(model, set()).add((acl_id, model, group_id))
-        if variation_groups or settlement_allowed or material_acl:
+                if group_id in explicit_duty_groups and readable and writable and creatable:
+                    native_duty_acl.setdefault((group_id, model), set()).add((acl_id, model, group_id))
+        if variation_groups or settlement_allowed or native_duty_acl:
             qualified_grants.append((
                 _handling_entry_scene_keys(facts),
                 variation_groups & effective_groups,
                 settlement_allowed,
-                material_acl,
+                native_duty_acl,
             ))
     if not qualified_grants and not has_scene_grant:
         return [], []
@@ -202,13 +211,12 @@ def principal_duty_menu_xmlids(env):
     surface = load_published_runtime_surface(env) or {}
     entries = []
     denied = []
-    native_material_acls = {}
-    has_material_duty = any(material_acl for _, _, _, material_acl in qualified_grants)
+    live_duty_acls = {}
     for scene in surface.get("scenarios", ()):
         scene_key = scene.get("key")
         model = models_by_scene.get(scene_key)
-        material_scene = has_material_duty and scene_key in ("supply.procurement", "supply.inventory")
-        if not (model or material_scene) or not scene.get("active"):
+        duty_groups = native_duty_groups.get(native_duty_by_scene.get(scene_key))
+        if not (model or duty_groups) or not scene.get("active"):
             continue
         for xmlid in (scene.get("intents") or {}).get("handle", ()):
             menu = env.ref(xmlid, raise_if_not_found=False)
@@ -224,24 +232,24 @@ def principal_duty_menu_xmlids(env):
                 continue
             entry_key = native_delegate_scene_key(menu_xmlid=xmlid)
             action_groups = set(action.groups_id.ids)
-            if material_scene:
-                # Material catalog administration is a separate entry from
-                # handling project procurement and stock documents.
+            if duty_groups:
                 target_model = action.res_model
-                if target_model == "sc.material.catalog" or not any(
-                    target_model in material_acl for _, _, _, material_acl in qualified_grants
-                ):
+                # Catalog administration is separate from project stock handling.
+                if target_model == "sc.material.catalog" or (action_groups and not action_groups & effective_groups):
                     continue
-                if action_groups and not action_groups & effective_groups:
+                matching_acls = {
+                    identity
+                    for scene_keys, _, _, acl in qualified_grants
+                    if scene_keys is None or entry_key in scene_keys
+                    for group_id in duty_groups
+                    for identity in acl.get((group_id, target_model), ())
+                }
+                if not matching_acls:
                     continue
-                if target_model not in native_material_acls:
-                    native_material_acls[target_model] = user._sc_role_scope_native_acls(target_model)
-                live = native_material_acls[target_model]
-                if any(
-                    (scene_keys is None or entry_key in scene_keys)
-                    and any(all(live.get(identity, (False,))[:3]) for identity in material_acl.get(target_model, ()))
-                    for scene_keys, _, _, material_acl in qualified_grants
-                ):
+                if target_model not in live_duty_acls:
+                    live_duty_acls[target_model] = user._sc_role_scope_native_acls(target_model)
+                live = live_duty_acls[target_model]
+                if any(all(live.get(identity, (False,))[:3]) for identity in matching_acls):
                     entries.append(xmlid)
                 continue
             if any(
