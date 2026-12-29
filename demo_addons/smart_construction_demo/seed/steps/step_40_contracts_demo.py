@@ -3,6 +3,7 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
 
+from ..business_roles import business_model
 from ..registry import SeedStep, register
 from .step_20_projects_demo import STAGE_PROJECTS, declared_stage
 from ..tier_flow import advance_settlement, approve_tier_chain
@@ -129,8 +130,10 @@ def _ensure_funding_baseline(env, project):
 
 
 def _ensure_settlement(env, project, contract):
-    Settlement = _demo_action_record(env, env["sc.settlement.order"], "action_submit", _DEMO_DOCUMENT_SUBMITTER)
-    Line = env["sc.settlement.order.line"].with_user(Settlement.env.user).sudo(False)
+    # The settlement desk prices the draft. The project member submits it
+    # separately in _approve_settlement and never needs operating amounts.
+    Settlement = business_model(env, "sc.settlement.order")
+    Line = business_model(env, "sc.settlement.order.line")
     settlement = Settlement.search(
         [
             ("project_id", "=", project.id),

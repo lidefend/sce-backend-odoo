@@ -27,6 +27,8 @@ import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 MODULE_SETS = ROOT / "config/tenant/module_sets.v1.json"
 ENV_FILE = Path("/home/lidefend/workspace/sce-backend-odoo/.env.local.clean")
 OUTPUT_DIR = ROOT / "docs/audit/init_data_01"
@@ -1345,6 +1347,14 @@ def _ensure_database_services(profile: dict[str, str], env: dict[str, str], outp
         raise RuntimeError("failed to start registered local.clean database services")
 
 
+def _demo_data_dir(database: str) -> str:
+    # Compose mounts odoo_data at /var/lib/odoo in each disposable container.
+    # Never select a shared database directory or accept a caller-supplied path.
+    if not SAFE_DB_RE.fullmatch(database) or not database.startswith("sc_demo_init_audit_"):
+        raise ValueError("unsafe demo audit identity")
+    return "/var/lib/odoo/" + database
+
+
 def _drop_database(profile: dict[str, str], env: dict[str, str], database: str, output: Path) -> str:
     if not SAFE_DB_RE.fullmatch(database):
         raise ValueError("unsafe audit database identity")
@@ -1364,6 +1374,15 @@ def _drop_database(profile: dict[str, str], env: dict[str, str], database: str, 
         output / "drop-database.log",
         timeout=120,
     )
+    if code == 0 and database.startswith("sc_demo_init_audit_"):
+        code = _run(
+            _compose(profile) + [
+                "run", "--rm", "--no-deps", "-T", "--entrypoint", "python3", "odoo",
+                "-c", "import os, shutil, sys; p = sys.argv[1]; os.path.lexists(p) and shutil.rmtree(p)",
+                _demo_data_dir(database),
+            ],
+            env, output / "drop-filestore.log", timeout=120,
+        )
     return "removed" if code == 0 else "failed"
 
 
@@ -1476,6 +1495,8 @@ for row in xmlid_rows:
     if model in env.registry:
         record = env[model].sudo().with_context(active_test=False).browse(row["res_id"]).exists()
         if record:
+            if model == "product.product" and row["module"] == "smart_construction_demo":
+                row["product_tmpl_id"] = record.product_tmpl_id.id
             try:
                 record_name = str(record.display_name or "")
             except Exception:
@@ -1529,6 +1550,141 @@ payload = {{
         "models": len(model_facts),
     }},
 }}
+if plan["mode"] == "demo":
+    from odoo.addons.smart_construction_demo.tools import scenario_loader as loader
+
+    policy = env["sc.approval.policy"]
+    model = "sc.general.contract"
+    actor_facts = {{}}
+    for action in ("action_confirm", "action_signed"):
+        seat = loader._DEMO_LIFECYCLE_ACTION_ACTORS[model, action]
+        actor = env.ref("smart_construction_demo." + seat)
+        acting = env[model].with_user(actor).sudo(False)
+        actor_facts[action] = {{
+            "seat": seat, "can_write": acting.check_access_rights("write", raise_exception=False),
+            "can_manage": acting.env.user.has_group("smart_construction_core.group_sc_cap_general_contract_manager"),
+        }}
+    signer = env.ref("smart_construction_demo." + actor_facts["action_signed"]["seat"])
+    payload["demo_prices"] = {{
+        row["name"]: price.state
+        for row in xmlid_rows
+        if row["module"] == "smart_construction_demo"
+        and row["model"] in ("sc.subcontract.price", "sc.labor.price", "sc.equipment.price")
+        for price in env[row["model"]].browse(row["res_id"]).exists()
+    }}
+    from odoo.addons.smart_construction_demo.seed.business_roles import MODEL_SEATS
+
+    payment = env.ref("smart_construction_demo.payment_request_floorplan_demo_record", raise_if_not_found=False)
+    if payment:
+        from odoo.addons.smart_construction_demo.seed.steps.step_90_verify_demo import _verify_full_product_principal
+        payload["demo_payment_visibility"] = _verify_full_product_principal(payment)
+        payload["demo_payment_roles"] = {{}}
+        for login in ("wutao", "demo_full"):
+            user = env["res.users"].search([("login", "=", login)])
+            assignments = env["sc.user.role.assignment"].search([
+                ("user_id", "=", user.id), ("company_id", "=", payment.company_id.id), ("state", "=", "active"),
+            ])
+            payload["demo_payment_roles"][login] = assignments.mapped("role_id.code")
+        # Only the explicit Demo audit reads sample files. Never archive their contents.
+        import base64
+        import hashlib
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+        from odoo.addons.smart_core.handlers.file_download import FileDownloadHandler
+
+        downloads = []
+        for model_name, seats in (
+            ("sc.project.document", ("user_sc_project_user", "user_demo_full", "user_wutao_full_product")),
+            ("sc.expense.claim", ("user_sc_fin_01",)),
+            ("payment.request", ("user_demo_full", "user_wutao_full_product")),
+        ):
+            parents = env[model_name].search([("attachment_ids", "!=", False)])
+            for seat in seats:
+                user = env.ref("smart_construction_demo." + seat)
+                acting = parents.with_user(user).sudo(False).with_context(allowed_company_ids=payment.company_id.ids).env
+                for parent in parents:
+                    params = dict(model=model_name, res_id=parent.id, scope="attachments", include_audit=False)
+                    page, _meta = ChatterTimelineHandler(env=acting, payload=dict(params=params)).handle()
+                    downloadable = {{item["id"] for item in page.get("items", []) if item["attachment"]["can_download"]}}
+                    for attachment in parent.attachment_ids:
+                        result = FileDownloadHandler(env=acting, payload=dict(params=dict(id=attachment.id))).handle()
+                        raw = base64.b64decode((result.get("data") or {{}}).get("datas") or b"")
+                        digest = hashlib.sha1(raw).hexdigest() if raw else None
+                        downloads.append(dict(
+                            model=model_name, parent=parent.id, id=attachment.id, seat=seat,
+                            owner_matches=(attachment.res_model, attachment.res_id) == (model_name, parent.id),
+                            offered=attachment.id in downloadable, sha1=digest,
+                            opened=bool(result.get("ok") and digest and digest == attachment.checksum
+                                        and len(raw) == attachment.file_size),
+                        ))
+        payload["demo_downloads"] = downloads
+        images = []
+        for row in xmlid_rows:
+            if row["module"] != "smart_construction_demo" or row["model"] != "hr.employee":
+                continue
+            user = env["hr.employee"].browse(row["res_id"]).user_id
+            partner = user.partner_id.with_user(user).sudo(False)
+            for field in ("image_1920", "image_1024", "image_512", "image_256", "image_128"):
+                attachment = env["ir.attachment"].search([
+                    ("res_model", "=", "res.partner"), ("res_id", "=", partner.id), ("res_field", "=", field),
+                ])
+                raw = base64.b64decode(partner[field] or b"")
+                digest = hashlib.sha1(raw).hexdigest() if raw else None
+                images.append(dict(employee=row["name"], field=field, sha1=digest,
+                                   opened=bool(digest and digest == attachment.checksum)))
+        payload["demo_images"] = images
+    project = env.ref("smart_construction_demo.sc_demo_project_001", raise_if_not_found=False)
+    if project:
+        variations = env["sc.site.variation"].search([
+            ("project_id", "=", project.id), ("variation_scope", "=", "general"),
+            ("subject", "=", "基础局部设计调整"),
+        ])
+        changes = env["sc.contract.change"].search([("source_site_variation_id", "in", variations.ids)])
+        payload["demo_variations"] = [
+            {{"model": doc._name, "state": doc.state, "main_company": doc.company_id == env.company,
+              "author_matches": doc.create_uid == env.ref("smart_construction_demo." + MODEL_SEATS[doc._name]),
+              "scope": doc.variation_scope if doc._name == "sc.site.variation" else doc.source_site_variation_id.variation_scope,
+              "amount": doc.estimated_amount_delta if doc._name == "sc.site.variation" else doc.amount_delta}}
+            for rows in (variations, changes) for doc in rows
+        ]
+    payload["demo_documents"] = {{}}
+    for row in xmlid_rows:
+        if row["module"] != "smart_construction_demo" or not row["name"].startswith("sc_demo_exec_"):
+            continue
+        document = env[row["model"]].browse(row["res_id"]).exists()
+        if not document:
+            continue
+        facts = {{"model": document._name}}
+        if "state" in document._fields:
+            facts["state"] = document.state
+        if "project_id" in document._fields:
+            facts["project"] = document.project_id.project_code
+        if "company_id" in document._fields:
+            facts["main_company"] = document.company_id == env.ref("base.main_company")
+        if "review_ids" in document._fields:
+            facts["reviews"] = document.review_ids.mapped("status")
+        if document._name == "sc.settlement.order":
+            author = env.ref("smart_construction_demo.user_sc_settlement_user_cap")
+            facts.update(
+                created_by_settlement_operator=document.create_uid == author,
+                line_authors_match=all(line.create_uid == author for line in document.line_ids),
+                amount=document.settlement_amount,
+                line_total=sum(document.line_ids.mapped("amount")),
+                purchase_states=document.purchase_order_ids.mapped("state"),
+                approval_required=policy.is_approval_required(document._name, company=document.company_id),
+            )
+        payload["demo_documents"][row["name"]] = facts
+    payload["daily_contracts"] = {{
+        "actors": actor_facts,
+        "approval_required": policy.is_approval_required(model, company=env.company),
+        "records": [
+            {{"xmlid": row["name"], "state": contract.state,
+              "reviews": contract.review_ids.mapped("status"),
+              "last_writer_is_signer": contract.write_uid == signer}}
+            for row in xmlid_rows
+            if row["module"] == "smart_construction_demo" and row["model"] == model
+            for contract in env[model].browse(row["res_id"]).exists()
+        ],
+    }}
 if source_xmlids:
     payload["missing_source_xmlids"] = sorted(
         source_xmlids - {{row["module"] + "." + row["name"] for row in records}}
@@ -1558,7 +1714,7 @@ python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/
 exec python3 /usr/bin/odoo \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --data-dir=/tmp/init-data-audit --addons-path={addons} \
+  --data-dir={_demo_data_dir(database) if mode == "demo" else "/tmp/init-data-audit"} --addons-path={addons} \
   -i {",".join(modules)} --without-demo=all \
   --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=warn
 """
@@ -1592,19 +1748,36 @@ exec python3 /usr/bin/odoo \
         raise RuntimeError(f"{mode} module installation failed")
 
 
+def _demo_seed_plan() -> tuple[dict[str, Any], str]:
+    """Use the same seed program as the demo duty, never its remote database."""
+    from scripts.ops import daily_runtime_database_duty as duty
+
+    declaration = duty.load_declaration(ROOT / duty.DEFAULT_DECLARATION)
+    demo, = [row for row in declaration["duties"] if row.get("data_purpose") == duty.DEMO_PURPOSE]
+    failures = duty.validate_demo_seed(demo["duty"], demo)
+    if failures:
+        raise ValueError("; ".join(failures))
+    seed = demo["demo_seed"]
+    if tuple(seed["stages"]) != duty.DEMO_SEED_STAGES:
+        raise ValueError("demo audit requires the complete ordered seed chain")
+    program = duty.demo_seed_program(seed["carrier"], seed["stages"])
+    return {key: seed[key] for key in ("carrier", "profile", "stages")}, program
+
+
 def _run_demo_seed(
     profile: dict[str, str],
     env: dict[str, str],
     database: str,
     output: Path,
 ) -> str:
+    seed, program = _demo_seed_plan()
     addons = "/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux"
     script = f"""set -euo pipefail
 python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/config/requirements-test.txt
 exec python3 /usr/bin/odoo shell \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
+  --data-dir={_demo_data_dir(database)} --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
 """
     command = _compose(profile) + [
         "run",
@@ -1621,18 +1794,16 @@ exec python3 /usr/bin/odoo shell \
         "SC_ALLOW_DEMO_DATA=1",
         "-e",
         "SC_DEMO_USER_PASSWORD=" + env.get("SC_DEMO_USER_PASSWORD", ""),
+        "-e",
+        "SC_DEMO_SEED_PROFILE=" + seed["profile"],
+        "-e",
+        "SC_DEMO_SEED_STAGES=" + ",".join(seed["stages"]),
         "--entrypoint",
         "bash",
         "odoo",
         "-ec",
         script,
     ]
-    program = """
-from odoo.addons.smart_construction_demo.seed import run_steps
-executed = run_steps(env, "profile:demo_full")
-env.cr.commit()
-print("[init-data-audit] demo_seed_executed=" + ",".join(executed))
-"""
     code = _run(command, env, output / "demo-seed.log", timeout=3600, stdin_text=program)
     return "passed" if code == 0 else "failed"
 
@@ -1654,7 +1825,7 @@ python3 -c 'import jsonschema' 2>/dev/null || python3 -m pip install -q -r /mnt/
 exec python3 /usr/bin/odoo shell \
   --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
   -d {database} --db-filter='^{database}$' \
-  --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
+  {"--data-dir=" + _demo_data_dir(database) if plan["mode"] == "demo" else ""} --addons-path={addons} --no-http --workers=0 --max-cron-threads=0
 """
     command = _compose(profile) + [
         "run",
@@ -1750,11 +1921,25 @@ def _reconcile(
         if runtime_xmlids[xmlid]["model"] in dynamic_models
         or xmlid in set(static.get("expected_generated_xmlids", []))
     ]
+    # Odoo creates a template XMLID for XML-defined variants. Require the
+    # declared product and the installed many2one, not just the name suffix.
+    generated_templates = {
+        xmlid + "_product_template": row["product_tmpl_id"]
+        for xmlid, row in runtime_xmlids.items()
+        if row["module"] == "smart_construction_demo"
+        and source_xmlids.get(xmlid, {}).get("model") == row["model"] == "product.product"
+        and row.get("product_tmpl_id")
+    }
     mechanism_generated_orphans = [
         xmlid
         for xmlid in runtime_orphans
         if runtime_xmlids[xmlid]["model"] in AUTO_METADATA_MODELS
         or runtime_xmlids[xmlid]["model"] in MECHANISM_GENERATED_MODELS
+        or (
+            xmlid in generated_templates
+            and runtime_xmlids[xmlid]["model"] == "product.template"
+            and runtime_xmlids[xmlid].get("res_id") == generated_templates[xmlid]
+        )
         or (
             runtime_xmlids[xmlid]["model"] == "ir.actions.server"
             and runtime_xmlids[xmlid]["name"].startswith("ir_cron_")
@@ -1952,6 +2137,11 @@ def reusable_runtime_readback(
     """Reuse installed facts when the exact source-data bytes are unchanged."""
     return (
         existing.get("mode") == mode
+        and (mode != "demo" or (
+            existing.get("seed_complete") is True
+            and existing.get("seed_status") == "passed"
+            and existing.get("demo_seed") == _demo_seed_plan()[0]
+        ))
         and existing.get("expected_modules") == modules
         and existing.get("cleanup") == "removed"
         and existing.get("source_digest") == source_digest
@@ -2002,6 +2192,8 @@ def runtime_audit(mode: str) -> int:
         "target_models": target_models,
         "source_xmlids": source_xmlids,
     }
+    if mode == "demo":
+        plan["demo_seed"] = _demo_seed_plan()[0]
     (output / "plan.json").write_text(
         json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -2032,6 +2224,7 @@ def runtime_audit(mode: str) -> int:
             marker.get("source_head") == source_head
             and marker.get("source_digest") == static["identity"]["source_digest"]
             and marker.get("modules") == modules
+            and marker.get("demo_seed") == plan.get("demo_seed")
             and SAFE_DB_RE.fullmatch(marker_database)
         )
         if marker_matches and _database_exists(profile, env, marker_database):
@@ -2060,6 +2253,7 @@ def runtime_audit(mode: str) -> int:
                     "source_head": source_head,
                     "source_digest": static["identity"]["source_digest"],
                     "modules": modules,
+                    "demo_seed": plan.get("demo_seed"),
                     "seed_complete": seed_complete,
                     "seed_attempted": seed_attempted,
                     "seed_status": seed_status,
@@ -2077,6 +2271,7 @@ def runtime_audit(mode: str) -> int:
                     "source_head": source_head,
                     "source_digest": static["identity"]["source_digest"],
                     "modules": modules,
+                    "demo_seed": plan.get("demo_seed"),
                     "seed_complete": seed_complete,
                     "seed_attempted": seed_attempted,
                     "seed_status": seed_status,
@@ -2085,6 +2280,8 @@ def runtime_audit(mode: str) -> int:
         runtime = _capture_runtime(profile, env, database, plan, output)
         runtime["seed_status"] = seed_status
         runtime["seed_complete"] = seed_complete
+        if mode == "demo":
+            runtime["demo_seed"] = plan["demo_seed"]
     finally:
         if runtime is not None or not installation_complete:
             if cleanup == "delete_pending":
@@ -2103,7 +2300,7 @@ def runtime_audit(mode: str) -> int:
         encoding="utf-8",
     )
     reconciliation = _publish_reconciliation(mode, static, runtime, output)
-    return 0 if reconciliation["summary"]["audit_complete"] and cleanup == "removed" else 1
+    return 0 if reconciliation["summary"]["audit_complete"] and seed_complete and cleanup == "removed" else 1
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -515,6 +515,7 @@
     "feature/internal-note-author-1465": ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
     "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     "feature/business-capability-lookup-1469": ".agent/runs/BUSINESS-CAPABILITY-LOOKUP-1469/run.json",
-    "refactor/g1-acceptance-evidence-drift": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/run.json"
+    "refactor/g1-acceptance-evidence-drift": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/run.json",
+    "fix/demo-seed-1459-r1": ".agent/runs/DEMO-SEED-1459/run.json"
   }
 }

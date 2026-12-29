@@ -53,6 +53,7 @@ Generated from repository source files. This report is informational during the 
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2340 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2330 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2272 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -62,7 +63,6 @@ Generated from repository source files. This report is informational during the 
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
@@ -368,6 +368,7 @@ Generated from repository source files. This report is informational during the 
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2340 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2330 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2272 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
@@ -377,7 +378,6 @@ Generated from repository source files. This report is informational during the 
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |

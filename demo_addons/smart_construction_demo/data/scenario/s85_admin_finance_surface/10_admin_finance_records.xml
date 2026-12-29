@@ -267,7 +267,6 @@
       <field name="unit_price">280000.0</field>
       <field name="tax_rate">9.0</field>
       <field name="effective_date">2025-05-01</field>
-      <field name="state">active</field>
       <field name="note">分包价格库</field>
     </record>
 
