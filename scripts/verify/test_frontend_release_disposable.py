@@ -149,6 +149,22 @@ for (const existing of [false, true]) {
             self.assertEqual(sum(c.args[1].get('SC_DISPOSABLE_PURCHASE') == '1'
                                  for c in invoke.call_args_list), 1)
 
+    def test_business_failures_preserve_independent_draft_check_and_fail_closed(self):
+        profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                       SC_FE_STD_02='1')
+        for failed in ('primary', 'approval', 'seeded', None):
+            with self.subTest(failed=failed), patch.object(runner, 'command') as invoke, \
+                    patch.object(runner, 'business_decisions', return_value=int(failed == 'approval')):
+                def execute(args, env, **_):
+                    if args[0] == 'node':
+                        stage = 'primary' if 'business_closure' in args[1] else 'seeded'
+                        return subprocess.CompletedProcess(args, int(stage == failed))
+                    return subprocess.CompletedProcess(args, 0, 'FE_PURCHASE_DRAFT={"id":1}\nFE_BUSINESS={"unit":1}')
+                invoke.side_effect = execute
+                self.assertEqual(runner.purchase_draft(profile), int(failed is not None))
+                self.assertEqual([call.args[0][1] for call in invoke.call_args_list if call.args[0][0] == 'node'],
+                                 ['scripts/verify/business_closure_browser.mjs', 'scripts/verify/purchase_draft_browser.mjs'])
+
     def test_approval_requires_two_independent_owned_samples(self):
         rows = [dict(id=i, login=f'fixture_role_pending_{i}') for i in (1, 2)]
         with patch.object(runner, 'command') as invoke:

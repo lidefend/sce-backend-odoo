@@ -235,8 +235,8 @@ def purchase_draft(env, *, snapshot=False):
     if env.get('SC_FE_STD_02') == '1':
         status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
         review = business_decisions(env)
-        if status or review:
-            return status or review
+        seeded = command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
+        return status or review or seeded
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 

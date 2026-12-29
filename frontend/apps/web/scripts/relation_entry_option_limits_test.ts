@@ -310,14 +310,16 @@ expectStop('illegal options_search_limit', illegalEntry, relationOptionsSearchLi
 expectStop('absent relation_entry', relationEntry(descriptorWith(undefined)), relationOptionsLimit, 'relation_entry.options_limit');
 
 const displayEntry = (field: string) => descriptorWith({ model: 'x.item', can_read: true, display_field: field });
-assert.deepEqual(relationOptionFromRow({ id: 71, name: 'C-01', display_name: '材料采购（C-01）' }, displayEntry('name')),
+assert.deepEqual(relationOptionFromRow({ id: 71, name: 'C-01', display_name: '材料采购（C-01）' }, displayEntry('display_name')),
   { id: 71, label: '材料采购（C-01）' });
 assert.deepEqual(relationOptionFromRow({ id: 72, owner_id: [17, '王明'] }, displayEntry('owner_id')),
   { id: 72, label: '王明' });
-assert.deepEqual(relationOptionFromRow({ id: 73, owner_id: [17, '王明'], display_name: '王明（研发）' }, displayEntry('owner_id')),
+assert.deepEqual(relationOptionFromRow({ id: 73, owner_id: [17, '王明'], display_name: '王明（研发）' }, displayEntry('display_name')),
   { id: 73, label: '王明（研发）' });
 assert.throws(() => relationOptionFromRow({ id: 74, owner_id: [17, false] }, displayEntry('owner_id')), isContractGapError);
-checked += 4;
+assert.deepEqual(relationOptionFromRow({ id: 75, name: '原始名称', display_name: '附加信息' }, displayEntry('name')),
+  { id: 75, label: '原始名称' });
+checked += 5;
 
 for (const switchContext of [undefined, {}, { enabled: false }]) {
   const descriptor = descriptorWith({ model: 'project.project', can_read: true, switch_context: switchContext });

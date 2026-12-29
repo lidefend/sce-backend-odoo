@@ -61,6 +61,9 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     const params = req?.params || {};
     const row = { intent: req?.intent, op: params.op, model: params.model, scene: params.scene_key,
       method: params.method, status: res.status(), fields: params.changed_fields };
+    if (req.intent === 'api.data' && params.op === 'list' && ['sc.tax.certificate.registration','project.project'].includes(params.model)) {
+      report('list-source',{model:params.model, fields:params.fields,trace:res.headers()['x-trace-id'],status:res.status()});
+    }
     if (req.intent === 'ui.contract.v2') {
       row.trace = res.headers()['x-trace-id'];
       report('contract', {scene:row.scene, trace:row.trace, status:row.status});
@@ -339,7 +342,19 @@ async function taxCheck() {
   await row.waitFor();
   const local = new Date(fixture.tax.date.replace(' ', 'T') + 'Z');
   const expected = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' }).format(local);
-  const list = await page.locator('[data-semantic-component="ListPage"]:visible').first().innerText();
+  const surface = page.locator('[data-semantic-component="ListPage"]:visible').first();
+  if (!(await surface.innerText()).includes(fixture.tax.actor)) {
+    const picker = button(/列设置/);
+    await picker.click();
+    const column = page.locator('.list-surface-column-choice').filter({hasText:'来源录入人'});
+    report('column-options',await page.locator('.list-surface-column-choice').allInnerTexts());
+    if (await column.isVisible() && !await column.locator('input').isChecked()) {
+      await column.click();
+      await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
+    }
+    if (await picker.getAttribute('aria-expanded') === 'true') await picker.click();
+  }
+  const list = await surface.innerText();
   await row.click();
   await form().waitFor();
   const detail = await formText();
@@ -359,7 +374,7 @@ async function project() {
   if (!(await input(tags).isVisible()) && await button(/编辑项目信息|项目信息维护/).isVisible()) {
     await button(/编辑项目信息|项目信息维护/).click();
   }
-  const present = (await labelFor(tags));
+  const present = await labelFor(tags);
   const options = ['Alpha','Beta','Gamma'].map(v => 'FE02 ' + v);
   const selected = options.filter(v => present.includes(v));
   if (selected.length) {
@@ -367,12 +382,13 @@ async function project() {
     for (const _ of selected) await page.keyboard.press('Backspace');
   }
   await multi('tag_ids', 'Alpha', options[0]);
-  await multi('tag_ids', 'Beta', options[1], true);
-  for (const label of options.slice(0,2)) assert.ok((await labelFor(tags)).includes(label));
+  const second = selected.includes(options[1]) ? options[2] : options[1];
+  await multi('tag_ids', second.slice(5), second, true);
+  for (const label of [options[0],second]) assert.ok((await labelFor(tags)).includes(label));
   await write('project.project', 'write');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await form().waitFor();
-  for (const label of options.slice(0,2)) assert.ok((await labelFor(tags)).includes(label));
+  for (const label of [options[0],second]) assert.ok((await labelFor(tags)).includes(label));
 }
 async function view(who, id) {
   await open(await login(who), id);
@@ -415,7 +431,7 @@ async function execute(label) {
     await button(/^更多操作$/).click();
   }
   const result = page.waitForResponse(res=>api(res) && payload(res).intent === 'execute_button').catch(()=>null);
-  await button(label).or(page.getByRole('menuitem', {name:label})).first().click();
+  await page.getByText(label).filter({visible:true}).first().click();
   const confirm = page.getByRole('dialog').getByRole('button',{name:/^确认|^确定/}).last();
   await Promise.race([result, confirm.waitFor({ timeout: 3500 }).catch(()=>null)]);
   if (await confirm.isVisible()) await confirm.click();
@@ -434,7 +450,8 @@ async function adjustRole(cancel) {
   const before = await labelFor(field('current_capabilities_text'));
   report('current-role', {before, record:captures.get(page).contracts.at(-1)?.mainData?.current_capabilities_text});
   if (!before.includes('采购')) errors.push('purchase-capability-summary');
-  await execute(/^编辑业务权限$/);
+  if (await button(/^编辑业务权限$/).isVisible()) await execute(/^编辑业务权限$/);
+  else await button(/^保存业务权限$/).waitFor();
   await edit();
   mark('retain existing role');
   const table = field('draft_capability_group_line_ids');
@@ -442,7 +459,8 @@ async function adjustRole(cancel) {
   assert.match(await labelFor(table),/采购/);
   await table.getByRole('button',{name:/新增|添加/}).first().click();
   const added = table.locator('[data-validation-target$="group_xmlid"]').last();
-  await added.click();
+  mark('select extra duty');
+  await added.locator('[data-semantic-component="ScSelect"] input').first().click();
   await page.getByText(/合同中心只读/).filter({visible:true}).last().click();
   if (cancel) {
     await execute(/^取消调整$/);
@@ -453,8 +471,12 @@ async function adjustRole(cancel) {
   }
   await execute(/^保存业务权限$/);
   await edit();
-  await field('publication_scope').click();
+  await input(field('publication_scope')).click();
   await page.getByText('仅指定人员及以后新增人员',{exact:true}).filter({visible:true}).last().click();
+  if (!await field('assignment_ids').isVisible()) {
+    await write('sc.business.role.change','write');
+    await edit();
+  }
   await multi('assignment_ids','同岗经办','同岗经办');
   await execute(/^预览用户权限变化$/);
   mark('check rights before confirmation');
@@ -498,6 +520,9 @@ async function settlement(direction, priced) {
   await dialog.waitFor({state:'hidden'});
   assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
   const name = 'FE02-' + direction + '-' + seq;
+  if (!(await labelFor(field('partner_id'))).includes('FE Vendor B')) {
+    await choose(field('partner_id'), 'FE Vendor B');
+  }
   await input(field('title')).fill(name);
   const cell = key => page.locator('[data-validation-target^="line_ids"][data-validation-target$="' + key + '"]:visible').first();
   await button(/新增行|添加一行|新增明细|添加结算行/).click();

@@ -142,14 +142,13 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
   const entry = relationEntry(descriptor);
   const displayField = String(entry?.displayField || '').trim();
   const displayValue = displayField ? row[displayField] : '';
-  // Odoo computes display_name from the record, including any context-aware
-  // formatting. Its _rec_name field may itself contain a many2one tuple.
-  const fallback = typeof displayValue === 'object'
+  // A declared display field can itself be a many2one. Its identity
+  // belongs to the related object, not to the option being selected.
+  const displayLabel = typeof displayValue === 'object'
     ? parseMany2oneDisplay(displayValue)?.label
     : displayValue;
-  const label = cleanRelationDisplayLabel(row.display_name)
-    || cleanRelationDisplayLabel(fallback)
-    || cleanRelationDisplayLabel(row.name);
+  const label = cleanRelationDisplayLabel((nativeRelationColorTree(descriptor) && row.display_name)
+    || displayLabel || row.display_name || row.name);
   if (!label) {
     throw contractGapError({
       kind: 'contract_defect',

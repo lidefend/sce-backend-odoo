@@ -90,11 +90,35 @@
         "scripts/verify/business_closure_browser.mjs",
         "scripts/verify/purchase_draft_browser.mjs",
         "scripts/verify/test_frontend_release_disposable.py",
-        "docs/ops/iterations/fe-std-02.md"
+        "docs/ops/iterations/fe-std-02.md",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
+        "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts"
+      ]
+    },
+    "required": {
+      "target": "verify.frontend.j13_required_value_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+        "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts"
+      ]
+    },
+    "relations": {
+      "target": "verify.frontend.professional_relation_field.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "正式业务页面普通身份办理验收与前端收敛",
+  "next_exact_step": "在配对候选复验 #1441 的合同名称、授权人员域及审批入口。验收记录见 docs/ops/iterations/fe-std-02.md。",
   "validation_trace": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。 普通经办从零新建时场景必填反馈被整页错误提示替代，改由现有表单错误摘要显示并保留契约恢复操作。 #1442 与 #1441 共同涉及原生关系显示名及人员关系值回显，只改通用关系候选和对应测试。 表单未实例化的必填字段使用现有 V2 主数据参与校验，保留用户主动清空的校验。"
 }
