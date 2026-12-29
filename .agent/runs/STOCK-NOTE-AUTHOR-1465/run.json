@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "STOCK-NOTE-AUTHOR-1465",
+  "branch": "feature/internal-note-author-1465",
+  "status": "verification_pending",
+  "baseline_sha": "7557ba4d67e4d8c62f60d6cdc2955e5eda63adae",
+  "goal": ".agent/goals/STOCK-NOTE-AUTHOR-1465.yaml",
+  "record": ".agent/runs/STOCK-NOTE-AUTHOR-1465/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/STOCK-NOTE-AUTHOR-1465.yaml",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/scope.md",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/stock_internal_note.py",
+    "docs/engineering_convergence/complexity_budget_report.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Read-only extract of installed Odoo source. No tenant access or outgoing mail."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "Offline native stock and author replay",
+      "reason": "Check the exact calling boundary without provisioning a database."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Existing protected integration checks",
+      "reason": "Validate exact combined candidate after the receipt source freezes."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Scheduled mainline CI",
+      "reason": "No independent release requested."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "After both product patches are frozen, replay the isolated receipt once using the combined candidate and audit the actual author, received stock, backorder and mail isolation."
+}

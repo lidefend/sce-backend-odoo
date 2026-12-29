@@ -6,6 +6,7 @@ from . import project_dictionary
 from . import account_extend
 from . import account_tax_contract_rate
 from . import stock_extend
+from . import stock_internal_note
 from . import product_extend
 from . import res_company
 from . import ir_module

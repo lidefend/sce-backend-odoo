@@ -43,7 +43,12 @@
     "addons/smart_construction_core/views/core/material_acceptance_views.xml",
     "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    ".agent/goals/STOCK-NOTE-AUTHOR-1465.yaml",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/run.json",
+    ".agent/runs/STOCK-NOTE-AUTHOR-1465/scope.md",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/stock_internal_note.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -58,7 +63,9 @@
         "addons/smart_construction_core/models/core/material_acceptance.py",
         "addons/smart_construction_core/models/support/stock_extend.py",
         "addons/smart_construction_core/views/core/material_acceptance_views.xml",
-        "addons/smart_construction_core/tests/test_purchase_item_handoff.py"
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_construction_core/models/support/stock_internal_note.py"
       ]
     }
   },
@@ -67,5 +74,5 @@
     "缺少发件邮箱的仓管可能被 Odoo 原生部分收货跟踪阻断，另见 #1465。"
   ],
   "next_exact_step": "完成采购行仓库收货和项目直送的原生办理及两项精准 ORM 回归。",
-  "validation_trace": "verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority 与 /smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations；覆盖原生入仓、直送、部分拒收、待收占用、重复、权限和回滚。开发阶段 .runtime/test-baseline/1798556636513418818/receipt.json 通过混合仓库与直送，1798556404953559211 原始日志证明来源身份真实事务冲突，1798556848395969912 在必需的原生表单来源品项恢复完成前中止模板准备，未运行测试。待最终候选定向复验。"
+  "validation_trace": "verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority 与 /smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations；覆盖原生入仓、直送、部分拒收、待收占用、重复、权限和回滚。开发阶段 .runtime/test-baseline/1798556636513418818/receipt.json 通过混合仓库与直送，1798556404953559211 原始日志证明来源身份真实事务冲突，1798556848395969912 在必需的原生表单来源品项恢复完成前中止模板准备，未运行测试。待最终候选定向复验。 同一精确候选联验 #1465 原生部分收货，验证有/无邮箱仓管、原作者、系统发件身份及无外发排队。"
 }

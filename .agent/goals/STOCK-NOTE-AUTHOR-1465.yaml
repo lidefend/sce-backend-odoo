@@ -1,0 +1,23 @@
+schema_version: 1
+goal:
+  id: STOCK-NOTE-AUTHOR-1465
+  title: Preserve the acting author of native stock operation notes without requiring personal email
+  status: active
+  formal_product_layer: P1
+  layer_target: Native stock operation notes
+  module: smart_construction_core
+  standard_vs_user_specific: industry_standard
+  objective: Allow native partial receipt to record the actual internal actor when the account has no email.
+  why_here: This module already depends on native stock and owns its integration with construction operations.
+  why_not_elsewhere:
+    - The shared mail thread and the user onboarding policy remain Odoo-native.
+    - The warehouse receipt, backorder and inventory posting calculations remain Odoo-native.
+  blast_radius:
+    behavior:
+      - Server-generated internal stock move tracking notes with no personal sender address
+    exclusions:
+      - Practice tenant data, external recipients, user contact details, general chatter and stock receipt rules
+  acceptance:
+    - Run a focused offline before-and-after replay against the installed native author and stock log methods.
+    - Reuse the existing isolated receipt lane after its combined source is frozen.
+  rollback: Revert the two model overrides and their registration.
