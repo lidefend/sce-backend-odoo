@@ -411,11 +411,12 @@ async function taxCheck() {
     mark('restore original column defaults');
     await picker.click();
     await setPreference(panel.getByRole('button',{name:'恢复默认'}));
-    await panel.getByRole('button',{name:'关闭列设置'}).click();
+    if (await panel.isVisible()) await panel.getByRole('button',{name:'关闭列设置'}).click();
   }
   mark('source pair visible by default');
   const defaults = await decision();
-  report('column-decision', defaults.desktop.trace.filter(c => ['source_created_by','source_created_at'].includes(c.field)));
+  report('column-decision', { columns:defaults.columnOptions.map(c=>[c.name,c.optional,c.nativeFixed]),
+    critical:defaults.criticalColumns, actual:defaults.desktop.visibleColumns });
   const assertSource = async () => {
     const text = await surface.innerText();
     assert.ok(text.includes(fixture.tax.actor) && text.includes(expected), '列表未同时呈现来源姓名和时间');
@@ -428,7 +429,7 @@ async function taxCheck() {
     mark('restore optional column');
     const label = (await collapsed.getAttribute('aria-label')).replace(/^显示已收起的/, '');
     await setPreference(collapsed);
-    await panel.getByRole('button',{name:'关闭列设置'}).click();
+    if (await panel.isVisible()) await panel.getByRole('button',{name:'关闭列设置'}).click();
     assert.ok((await surface.innerText()).includes(label));
     await assertSource();
     mark('reload column choice');
@@ -440,7 +441,7 @@ async function taxCheck() {
     await assertSource();
     report('restored-column',{label});
   } else {
-    await panel.getByRole('button',{name:'关闭列设置'}).click();
+    if (await panel.isVisible()) await panel.getByRole('button',{name:'关闭列设置'}).click();
   }
   mark('open matching source');
   const list = await surface.innerText();

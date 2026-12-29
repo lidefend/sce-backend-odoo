@@ -375,6 +375,7 @@ type ColumnOption = {
   name: string;
   label: string;
   optional?: string;
+  nativeFixed?: boolean;
   defaultVisible?: boolean;
   sortable?: boolean;
   type?: string;
@@ -1423,7 +1424,7 @@ const desktopResponsiveCandidates = computed(() => {
   return resolveDesktopListCandidates({
     fields: prioritizedEnabledColumns.value.map((field) => ({
       field,
-      nativeFixed: columnOption(field)?.optional === '' || crossDeviceCriticalColumns.value.includes(field)
+      nativeFixed: columnOption(field)?.nativeFixed === true || crossDeviceCriticalColumns.value.includes(field)
         || field === rowPrimary.value,
       width: resolveListColumnBudgetWidth({
         customWidth: effectiveColumnWidth(field),
@@ -1468,6 +1469,7 @@ const columnDecisionTraceJson = computed(() => JSON.stringify({
   columnOptions: columnChoices.value.map((column) => ({
     name: column.name,
     optional: column.optional,
+    nativeFixed: column.nativeFixed,
     defaultVisible: column.defaultVisible,
     type: column.type,
     cellRole: column.cellRole,
