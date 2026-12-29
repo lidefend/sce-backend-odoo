@@ -7,6 +7,7 @@ from psycopg2.errors import SerializationFailure
 
 from odoo import SUPERUSER_ID, api
 from odoo.fields import Date
+from odoo.tools.safe_eval import safe_eval
 from odoo.modules.registry import Registry
 
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -148,14 +149,34 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             self.assertEqual(menu.action.res_model, model)
             self.assertTrue(menu.groups_id & manager.groups_id)
             self.assertFalse(menu.groups_id & self.actors["purchase_user"].groups_id)
-        item = self.as_role("product.template", "purchase_manager").create({
-            "name": "管材 " + spec, "uom_id": self.unit.id, "uom_po_id": self.unit.id,
-            "type": "product", "company_id": self.env.company.id, "purchase_ok": True, "sale_ok": False,
-        })
-        quote = self.as_role("product.supplierinfo", "purchase_manager").create({
-            "partner_id": self.vendor.id, "product_tmpl_id": item.id, "min_qty": 1,
-            "price": 19, "delay": 7, "company_id": self.env.company.id,
-        })
+
+        def entry_form(suffix):
+            action = self.env.ref("smart_construction_core.menu_sc_" + suffix).action
+            records = self.as_role(action.res_model, "purchase_manager")
+            context = safe_eval(action.context, {"allowed_company_ids": records.env.companies.ids})
+            form_id, = [view_id for view_id, mode in action.views if mode == "form"]
+            view = records.env["ir.ui.view"].browse(form_id) if form_id else None
+            return Form(records.with_context(**context), view=view)
+
+        item_form = entry_form("purchase_item")
+        item_form.name = "管材 " + spec
+        item_form.detailed_type = "product"
+        item_form.uom_id = self.unit
+        item_form.uom_po_id = self.unit
+        item = item_form.save()
+        self.assertTrue(item.purchase_ok)
+        self.assertEqual(item.company_id, self.env.company)
+        self.assertEqual(item.type, "product")
+        quote_form = entry_form("purchase_supplier_price")
+        quote_form.partner_id = self.vendor
+        quote_form.product_tmpl_id = item
+        quote_form.min_qty = 1
+        quote_form.price = 19
+        quote_form.delay = 7
+        quote = quote_form.save()
+        self.assertEqual(quote.product_tmpl_id, item)
+        self.assertEqual(quote.company_id, item.company_id)
+        self.assertEqual((quote.price, quote.delay), (19, 7))
         self.assertFalse(item.sale_ok)
         _logger.info("ITEM1460 template=%s variant=%s supplierinfo=%s price=%s delay=%s",
                      item.id, item.product_variant_id.id, quote.id, quote.price, quote.delay)

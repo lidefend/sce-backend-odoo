@@ -583,6 +583,36 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(rows[0]["name"], "未命名业务中心")
         self.assertNotIn(center_key, rows[0]["name"])
 
+    def test_procurement_item_binds_purchase_views_without_changing_default_product_views(self):
+        views = SCENE_DIR.parent / "smart_construction_core/views"
+        root = ET.parse(views / "support/product_extend_views.xml")
+        action, = root.findall(".//record[@id='action_sc_purchase_item']")
+        bindings = ast.parse(action.find("field[@name='view_ids']").attrib["eval"], mode="eval").body
+        modes = []
+        for command in bindings.elts:
+            op, _, values = command.elts
+            if ast.literal_eval(op) == 5:
+                modes.clear()
+                continue
+            self.assertEqual(ast.literal_eval(op), 0)
+            attrs = {ast.literal_eval(k): v for k, v in zip(values.keys, values.values)}
+            mode = ast.literal_eval(attrs["view_mode"])
+            modes.append(mode)
+            ref = attrs["view_id"]
+            self.assertEqual(ref.func.id, "ref")
+            xmlid = ast.literal_eval(ref.args[0])
+            record, = root.findall(f".//record[@id='{xmlid}']")
+            self.assertEqual(record.findtext("field[@name='model']"), "product.template")
+            self.assertGreater(int(record.findtext("field[@name='priority']")), 16)
+            arch, = record.findall(f"field[@name='arch']/{mode}")
+            fields = {field.get("name") for field in arch.iter("field")}
+            self.assertTrue({"name", "default_code", "detailed_type", "uom_id", "uom_po_id",
+                             "company_id", "categ_id"} <= fields)
+            self.assertFalse(fields & {"list_price", "standard_price", "route_ids", "attribute_line_ids"})
+            if mode == "form":
+                self.assertTrue({"description_purchase", "purchase_ok"} <= fields)
+        self.assertEqual(modes, ["tree", "form"])
+
     def test_procurement_sources_retain_native_manager_boundary(self):
         views = SCENE_DIR.parent / "smart_construction_core/views"
         menus = ET.parse(views / "menu_business_taxonomy.xml")
