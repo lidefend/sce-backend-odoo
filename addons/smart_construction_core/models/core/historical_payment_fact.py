@@ -226,24 +226,28 @@ class ConstructionContractHistoricalPayment(models.Model):
         currency_field="currency_id",
         compute="_compute_historical_payment_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     historical_amount_pending_confirmation = fields.Monetary(
         string="历史金额待确认",
         currency_field="currency_id",
         compute="_compute_historical_payment_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     new_system_flow_paid_amount = fields.Monetary(
         string="新系统流程已付",
         currency_field="currency_id",
         compute="_compute_historical_payment_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     cumulative_paid_amount = fields.Monetary(
         string="合同累计已付",
         currency_field="currency_id",
         compute="_compute_historical_payment_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
 
     def _compute_historical_payment_amounts(self):

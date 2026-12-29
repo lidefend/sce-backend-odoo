@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: BE-CONTRACT-WORKSHEET-AMOUNT
+  status: active
+  title: 收支合同正式履约工作表使用最终合同价
+  formal_product_layer: P1 施工行业合同
+  objective: 修正 1450 联验发现的工作表价格口径和支出合同开票展示，沿用原生字段及授权。
+  exclusions: [金额计算调整, 前端业务补偿, 历史数据写入, 部署]
