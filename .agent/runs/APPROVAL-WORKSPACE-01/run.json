@@ -205,7 +205,8 @@
     "joint7.log": "Verified hidden=0 and enabled visible count=6. Probe matched both quick link and count. Scope it to the toolbar, compare its number with the actual queue. Avoid adding a second authenticated home entry (platform-owned).",
     "joint8.log": "FE detail race after selecting new step from inbound link. The contract request owner captures fullPath before router.replace settles. Delay mounting until navigation completes, keep strict owner invalidation. Remove temporary navigation diagnostics.",
     "joint9.log": "P4 readback fixture reused grantee XML IDs for the batch. Preserve the separate user identities and verify persisted groups. Browser count=6 initial=1 extra=0 first step 70, steps 71/72 approved/rejected with distinct flow and business results.",
-    "joint10.log": "P4 readback wait began before the payment approve dialog and masked the UI failure. Couple it to confirmation. Provide complete synthetic payee details in positive case and assert no payment. Contract mobile attachment and return, two-level decision, role grant/deny/revoke and both rejection decisions reached."
+    "joint10.log": "P4 readback wait began before the payment approve dialog and masked the UI failure. Couple it to confirmation. Provide complete synthetic payee details in positive case and assert no payment. Contract mobile attachment and return, two-level decision, role grant/deny/revoke and both rejection decisions reached.",
+    "joint11.log": "P4 after revocation wait used the previous actor's diagnostics and required empty list geometry. Re-enter from a fresh session for the revoked user and verify completed history after loading. The 11 decisions completed, but contract business state was still draft during review. Separate native lifecycle correction required before acceptance."
   },
   "native_reuse": {
     "candidate_digest": "77d6ba8596d8f26ef3e977b24ee26bfe1b6083c2cf11829983591979a2662ee3",

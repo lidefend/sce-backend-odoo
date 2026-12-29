@@ -116,6 +116,7 @@ async function history(actor, task, expected) {
   const page = active = actor.page;
   await page.getByRole('button', { name: /^我已审批/ }).click();
   await page.locator(root + ' [aria-pressed="true"]').filter({ hasText: '我已审批' }).waitFor();
+  await page.locator(root + ' .queue').waitFor({ state: 'attached' });
   const matches = page.locator(root + ' .queue [data-model="' + task.model + '"][data-record-id="' + task.id + '"]');
   assert.equal(await matches.count(), expected);
   for (let i = 0; i < expected; i++) {
@@ -220,7 +221,6 @@ try {
     await decide(finance, task, decision, opinion);
   }
   await history(finance, contract, 2);
-  let site;
   for (const [who, task, hidden, action] of [['site', tasks.general, tasks.subcontract, 'approve'],
     ['sub', tasks.subcontract, tasks.general, 'reject']]) {
     const actor = await login(who);
@@ -229,11 +229,11 @@ try {
     assert.equal(await actor.page.locator(row(hidden.steps[0])).count(), 0);
     await decide(actor, task, action);
     await history(actor, task, 1);
-    if (who === 'site') site = actor;
   }
   assert.ok(fixture('readback').verified);
-  await site.page.reload();
-  await site.page.locator(root + ' .queue').waitFor();
+  const site = await login('site');
+  await site.open(approvals);
+  await site.page.locator(root + ' .queue').waitFor({ state: 'attached' });
   await history(site, tasks.general, 0);
   log('PASS', { decisions: 11, rounds: 2, historyAfterRevocation: 0 });
 } catch (err) {
