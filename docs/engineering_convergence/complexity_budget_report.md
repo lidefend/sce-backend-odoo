@@ -225,6 +225,7 @@ Generated from repository source files. This report is informational during the 
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
 | 1001 | Python source | `scripts/verify/local_dev_project_create_contract_action_scope.py` |
 | 1000 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
+| 998 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 996 | Python source | `scripts/contract/snapshot_export.py` |
 | 996 | Python source | `scripts/ops/daily_runtime_legacy_stack_retire.py` |
 | 996 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
@@ -238,7 +239,6 @@ Generated from repository source files. This report is informational during the 
 | 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 977 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
-| 971 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
@@ -308,7 +308,7 @@ Generated from repository source files. This report is informational during the 
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
-| 457 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
+| 466 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
 | 385 | Shell script | `scripts/release/production_contract_image_acceptance.sh` |
 | 381 | Shell script | `scripts/demo/verify.sh` |

@@ -95,6 +95,13 @@ company = fx._company(env, 'A')
 env = env(context=dict(env.context, allowed_company_ids=company.ids))
 config = env.ref(fx.MODULE + '.fe_user_po_config')
 Role = env['sc.business.role'].with_user(config)
+# This disposable journey exercises the enabled scene. The approval probe
+# independently checks an enterprise that has turned off the same entry.
+scene = 'business.v1:my_approval.workspace'
+setting = fx._upsert(env, 'sc.scene.company.enablement', 'fe_business_scene_%s_my_approval_workspace' % company.id,
+                     [('company_id', '=', company.id), ('scene_key', '=', scene)],
+                     dict(company_id=company.id, scene_key=scene, provenance=fx.MODULE))
+setting.set_enabled(True)
 subjects = []
 for label in ['批准', '驳回']:
     seq = str(env['sc.user.role.assignment'].search_count([])) + str(Role.search_count([]))
@@ -117,8 +124,10 @@ for person,role in subjects:
     change=env['sc.business.role.change'].browse(result['res_id'])
     if not change.review_ids or item.state=='active':
         raise RuntimeError('expected a pending independent decision')
-    batches.append(dict(name=role.name,id=change.id,login=person.login))
+    batches.append(dict(name=role.name,id=change.id,login=person.login,step=change.review_ids.ensure_one().id))
 env.cr.commit()
+env.registry.clear_cache()
+env.registry.signal_changes()
 print("FE_DECISIONS=" + json.dumps(batches))
 REVIEW
   exit 0

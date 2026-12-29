@@ -3822,14 +3822,14 @@ class TestScenarioDirectInitialization(
             pending_user.invalidate_recordset()
             self.assertEqual(
                 pending_assignment.role_configuration_state,
-                "未生效；授权待审批",
+                "未生效；授权审批中",
             )
             self.assertEqual(
                 pending_user.sc_business_role_authorization_state,
                 "pending",
             )
             self.assertIn(
-                "%s：未生效；授权待审批" % project_manager_role.name,
+                "%s：未生效；授权审批中" % project_manager_role.name,
                 pending_user.sc_business_role_authorization_summary,
             )
             preview = Change.with_env(actor_env).create({
@@ -3842,8 +3842,8 @@ class TestScenarioDirectInitialization(
             self.assertFalse(preview.approval_progress_text)
             pending_user.invalidate_recordset()
             pending_assignment.invalidate_recordset(["role_configuration_state"])
-            self.assertEqual(pending_assignment.role_configuration_state, "未生效；授权待审批")
-            self.assertIn("授权待审批", pending_user.sc_business_role_authorization_summary)
+            self.assertEqual(pending_assignment.role_configuration_state, "未生效；授权审批中")
+            self.assertIn("授权审批中", pending_user.sc_business_role_authorization_summary)
 
             Assignments = actor_env["sc.user.role.assignment"]
             mixed_role = project_member_role.with_env(actor_env)
@@ -3855,8 +3855,8 @@ class TestScenarioDirectInitialization(
             batch = Change.browse(mixed["res_id"])
             self.assertTrue(batch.review_ids)
             self.assertEqual(batch.approval_progress_text, "审批中")
-            self.assertEqual(first_grant.role_configuration_state, "未生效；授权待审批")
-            self.assertEqual(role_assignment.role_configuration_state, "已撤销；重新授权待审批")
+            self.assertEqual(first_grant.role_configuration_state, "未生效；授权审批中")
+            self.assertEqual(role_assignment.role_configuration_state, "已撤销；重新授权审批中")
 
             from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
             self_assignment = Assignments.sudo().create({
@@ -3885,7 +3885,7 @@ class TestScenarioDirectInitialization(
                 pending_assignment.invalidate_recordset(["role_configuration_state"])
                 self.assertEqual(
                     pending_assignment.role_configuration_state,
-                    "未生效；授权待审批",
+                    "未生效；授权审批中",
                 )
                 cross_company.rollback()
             pending_change.with_user(reviewer).with_context(
