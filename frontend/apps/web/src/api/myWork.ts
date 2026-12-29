@@ -388,4 +388,4 @@ export async function fetchApprovals(query: ApprovalQuery) {
   return result;
 }
 
-export type ApprovalEntry = { title: string; route: string; count: number };
+export type ApprovalEntry = { title: string; route: string; count?: number };

@@ -65,6 +65,11 @@
         <ScActionBar class="work-card__actions" :label="`${item.record.label}操作`">
           <ScButton variant="ghost" @click="openItem(item)">打开详情</ScButton>
           <ScButton
+            v-if="approvalEntry && resolveProductMyWorkDetail(item) && approvalStepRoute(approvalEntry, item.target.work_item_origin)"
+            variant="secondary" :disabled="busy" @click="router.push(approvalStepRoute(approvalEntry, item.target.work_item_origin))">
+            {{ approvalEntry.title }}
+          </ScButton>
+          <ScButton
             v-if="primaryAction(item)"
             variant="primary"
             :disabled="busy"
@@ -162,7 +167,7 @@
 import AttachmentViewer from '../attachment/AttachmentViewer.vue';
 import { fetchChatterTimeline, type ChatterAttachment } from '../../api/chatter';
 import { canDownloadAttachment } from '../../pages/contractForm/professionalCollaborationModel';
-import { computed, inject, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
+import { computed, inject, type Ref, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { resolveNativeRecordAction } from '../../app/contract/nativeRecordAction';
 import { loadModelContractV2 } from '../../app/contracts/v2/client';
@@ -170,11 +175,12 @@ import { createContractV2Store } from '../../app/contracts/v2/store';
 import { presentContractV2Form } from '../../app/presentation/contractFormPresenter';
 import { buildCanonicalNativeFormBridge } from '../../pages/contractForm/canonicalNativeFormBridge';
 import CanonicalNativeFormSurface from '../../pages/contractForm/CanonicalNativeFormSurface.vue';
-import { prepareProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { prepareProductMyWorkAction, type ApprovalEntry, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
 import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
 import { useSessionStore } from '../../stores/session';
 import {
+  approvalStepRoute,
   matchesReviewDecision,
   formatProductMyWorkFact,
   partitionProductMyWorkFacts,
@@ -204,8 +210,9 @@ const props = defineProps<{ workspace: ProductMyWorkWorkspace; inlineItem?: Prod
 const viewer = ref<InstanceType<typeof AttachmentViewer>>();
 const attachments = ref<ChatterAttachment[]>([]);
 const fileError = ref('');
+const approvalEntry = inject<Ref<ApprovalEntry | undefined>>('approvalEntry');
 const refreshCount = inject<() => Promise<void>>('refreshApprovalCount');
-const emit = defineEmits<{ refresh: [] }>();
+const emit = defineEmits<{ refresh: [failure?: string] }>();
 const router = useRouter();
 const timeZone = useRuntimeTimeZone();
 const activeSection = ref('todo');
@@ -321,9 +328,10 @@ function overflowActions(item: ProductMyWorkItem) {
 }
 
 async function openItem(item: ProductMyWorkItem) {
-  const detail = resolveProductMyWorkDetail(item);
-  if (detail) {
-    void router.push(detail.route);
+  const route = !props.inlineItem && (resolveProductMyWorkDetail(item)?.route
+    || approvalStepRoute(approvalEntry?.value, item.target.work_item_origin));
+  if (route) {
+    void router.push(route);
     return;
   }
   if (busy.value || dialogOpen.value) return;
@@ -501,7 +509,7 @@ async function confirmAction() {
     if (props.inlineItem) {
       closeDialog();
       void refreshCount?.();
-      emit('refresh');
+      emit('refresh', dialogError.value);
     }
     // A retry must confirm the currently delivered rule again.
     preparedAction.value = undefined;

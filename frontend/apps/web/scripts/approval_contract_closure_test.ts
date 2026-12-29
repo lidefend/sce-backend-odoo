@@ -1,4 +1,4 @@
-import { matchesReviewDecision, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
+import { approvalStepRoute, matchesReviewDecision, readApprovalFocus, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
 import { readActionPromptDeclaration } from '../src/app/contract/actionPrompt';
 
@@ -314,13 +314,34 @@ assert.deepEqual(await collectActionParams(reject!, () => assert.fail(), async p
 assert.equal(await collectActionParams(reject!, () => assert.fail(), async () => null), null);
 assert.equal(readActionPromptDeclaration({ presentation: { requires_reason: false } }).optionalReason, false);
 assert.equal(readActionPromptDeclaration({ presentation: { reason_input: { label: '说明' } } }).optionalReason, false);
-const queue = [21, 22, 23].map(id => ({ key: String(id), target: { work_item_origin: { id } } }));
+const queue = [21, 22, 23].map(id => ({ key: String(id), target: { work_item_origin: { source: 'tier.review', id } } }));
+const published = { title: '我的审批', route: '/s/my_approval.workspace' };
+const origin = queue[1].target.work_item_origin;
+const href = approvalStepRoute(published, origin);
+assert.equal(href, published.route + '?work_item_id=22');
+const focus = readApprovalFocus(new URL(href, 'https://fixture.invalid').searchParams.get('work_item_id'));
+assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: focus }), queue[1]);
+assert.equal(approvalStepRoute(undefined, origin), '');
+assert.equal(approvalStepRoute(published, undefined), '');
+assert.equal(approvalStepRoute(published, { ...origin, source: 'mail.activity' }), '');
+assert.equal(approvalStepRoute(published, { ...origin, id: 0 }), '');
+assert.equal(readApprovalFocus(undefined), undefined);
+assert.equal(readApprovalFocus('22', 'tier.review'), 22);
+assert.throws(() => readApprovalFocus('22', 'mail.activity'), /链接无效/);
+assert.throws(() => readApprovalFocus(undefined, 'tier.review'), /链接无效/);
+for (const raw of [null, '', '0', '-1', '22.0', '0x16', '2e1', '9007199254740992', ['22', '23']]) {
+  assert.throws(() => readApprovalFocus(raw), /链接无效/);
+}
+assert.equal(resolveApprovalSelection([{ key: '22', target: { work_item_origin: { source: 'mail.activity', id: 22 } } }],
+  '', -1, { focus_step: 22 }), undefined);
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }), undefined);
+assert.equal(resolveApprovalSelection(queue, '22', 1, { result_step: 22 }), queue[1]);
 assert.equal(resolveApprovalSelection(queue, '', -1, {}), queue[0]);
 assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 23 }), queue[2]);
 assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 20 }), undefined);
 assert.equal(resolveApprovalSelection(queue, '20', 1, {}), undefined);
 assert.equal(resolveApprovalSelection(queue, '22', 0, {}), queue[1]);
-assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }), queue[1]);
-assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }), queue[2]);
-assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }), undefined);
-console.log('[approval_contract_closure_test] PASS cases=32');
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }, true), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }, true), queue[2]);
+assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }, true), undefined);
+console.log('[approval_contract_closure_test] PASS cases=46');

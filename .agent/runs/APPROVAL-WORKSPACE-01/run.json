@@ -60,10 +60,12 @@
     "scripts/audit/build_scenario_product_organization.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_my_work_approval_browser.mjs",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/payment_request_approval_smoke.py",
     "scripts/verify/scenario_surface_projection_guard.py",
     "scripts/verify/test_contract_content_extensions.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/verify/test_general_contract_review_authority.py",
     "scripts/verify/test_payment_approval_state_machine.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
@@ -122,7 +124,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Refresh main and both draft heads before integration. Independent review of native reuse, then reconcile derived artifacts, run protected PR checks and authorized paired actor acceptance. No persistent tenant writes.",
+  "next_exact_step": "Locally integrate the exact BE-STD-02 main and verify both published scenes on the combined product.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
@@ -166,7 +168,10 @@
     "auth13.log": "make verify.general_contract.review_authority.unit passed 22 tests, repeated inside iteration13 along with 52 execute_button tests.",
     "navigation14.log": "Passed 247 tests. A read-only file merge simulation found that the extra menu identity test and BE worker test occupied the same insertion point. Move the identity test above the shared projection check and recheck.",
     "navigation15.log": "make verify.navigation.publication_consumers.unit passed 247 tests including explicit scene binding and source parity. Read-only git merge-file -p against fe47c8202 and base 87bb1b03b for test_action_only_scene_semantic_supply.py returned zero conflicts.",
-    "a07_code": "a7b54421351f4f0f0eb511de7d836b31a7ace841"
+    "a07_code": "a7b54421351f4f0f0eb511de7d836b31a7ace841",
+    "work17.log": "Work and financial context, dashboard and approval guard passed. 9 product work cases.",
+    "entry18.log": "46 frontend closure cases plus standard preview tests (41 Node, 149 Python). Browser probe syntax and static wiring only.",
+    "iteration18.log": "Pre-merge passes 50 executed and 29 reused. .runtime/frontend-dev-validation/executions/20261229T054147Z-3544524-560991244/receipt.json. Selected 1 ORM test .runtime/test-baseline/1798523225059468662/receipt.json. Corrected the single line-break warning after this check."
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -200,7 +205,19 @@
     "base": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
     "be_pr_1441": "fe47c82023e47d6b29cbe576fafb50430f32c271",
     "fe_pr_1443": "1b6de7cdd28de79ad187eebcf6395f1430e43a14",
-    "fe_local": "c5cdf64431071e8422bfe485e82f8253962c4430",
+    "fe_local": "31f2814c5a0c2db8decd6fb9da9701f58dc36388",
     "status": "Read-only comparison only. Reconcile V2 cache version/digest, run registry, regenerated menu and reports on actual integration base. Check role dialog versus routed form in paired browser acceptance."
+  },
+  "entry_plan": {
+    "identity": "6d9b185b379f7509dc3fec4c1c41ac1bea766e52 clean, feature/approval-workspace-01. Main and both draft bases still 87bb1b03b.",
+    "layer": "P0 standard web consumer. Use the published scenario and server-provided tier.review as the sole approval link, preserving native form links and role checks. P4 update stale payment acceptance for optional reasons. Exclude P1, persistent acceptance fixtures, deployment and other branches.",
+    "verify.frontend.approval_contract.closure.unit": "Origin identity, individual entry, invalid or stale links and decision readback before selecting another record.",
+    "verify.frontend.state_dashboard.unit": "Native work links and history remain available without granting review authority.",
+    "verify.frontend.my_work_approval.guard": "Existing work form and approval boundaries.",
+    "verify.frontend.standard_preview.unit": "Payment probe syntax and acceptance invariants including cancellation and optional text.",
+    "verify.frontend.typecheck.strict": "P0 approval page, form and workbench consumers.",
+    "verify.frontend.build": "Production bundle after web changes.",
+    "ci.local.iteration": "Incremental targets only, retain unchanged ORM evidence. Exact-head and scheduled checks remain separate.",
+    "integration": "Owner explicitly authorized local conflict resolution on feature/approval-workspace-01 with exact main ea2425a050da1402c61d1c9918e6b406ab0fa421. No push or PR. P1 preserve My Work and My Approval declarations, regenerate menu from the canonical source. P0 bump V2 cache and pin combined inputs. Validate navigation, assembler, local iteration and build."
   }
 }

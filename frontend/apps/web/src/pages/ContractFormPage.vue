@@ -64,8 +64,8 @@
       @run-primary="runPrimaryFormAction" @run-action="runAction" @canonical-action="runCanonicalFormAction($event.actionRef)" @canonical-save="saveRecord()" @discard="discardChanges" @copy="copyContractJson" @export="exportContractJson" @reload="reload"
     >
       <template #notice>
-        <ScButton v-if="approvalEntry && workItemActionOrigin(route.query)" variant="ghost"
-          @click="router.push({ path: approvalEntry.route, query: { work_item_id: route.query.work_item_id } })">
+        <ScButton v-if="approvalEntry && approvalLink" variant="ghost"
+          @click="router.push(approvalLink)">
           {{ approvalEntry.title }}
         </ScButton>
         <ScInlineState v-if="renderProfile === 'readonly' && !isConfigurationPreview && recordActionDenialMessages.length" data-record-action-denials>
@@ -339,6 +339,7 @@ import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
 import type { ApprovalEntry } from '../api/myWork';
+import { approvalStepRoute } from '../app/presentation/productMyWorkPresentation';
 import { computed, defineAsyncComponent, inject, type Ref as ApprovalRef, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
@@ -823,6 +824,7 @@ onMounted(() => markCreateTiming('form_mounted'));
 
 const route = useRoute();
 const approvalEntry = inject<ApprovalRef<ApprovalEntry | undefined>>('approvalEntry');
+const approvalLink = computed(() => approvalStepRoute(approvalEntry?.value, workItemActionOrigin(route.query)));
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();

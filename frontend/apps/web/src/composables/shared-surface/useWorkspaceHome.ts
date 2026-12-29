@@ -7,7 +7,7 @@ import { usePageContract } from '../../app/pageContract';
 import { activityPageBelongsToCompany } from '../../app/activityPageRetention';
 import { mergeWorkspaceNavigationLinks, resolveWorkspaceNavigationLink } from '../../app/workspaceHomeNavigation';
 import { buildPagePath } from '../../app/contracts/v2/pageEntry';
-import { resolveProductMyWorkDetail } from '../../app/presentation/productMyWorkPresentation';
+import { approvalStepRoute, resolveProductMyWorkDetail } from '../../app/presentation/productMyWorkPresentation';
 import {
   isProductCapabilityCatalogGap,
   projectLoginHomeBlocks,
@@ -51,7 +51,7 @@ function topNodes(nodes: NavNode[]): NavNode[] {
 function taskLink(item: ProductMyWorkItem, approval?: ApprovalEntry): SurfaceTask | null {
   const detail = resolveProductMyWorkDetail(item);
   const origin = item.target?.work_item_origin;
-  const route = origin && approval ? approval.route + '?work_item_id=' + origin.id : detail?.route || '/my-work';
+  const route = approvalStepRoute(approval, origin) || detail?.route || '/my-work';
   const label = text(item.record?.label);
   if (!label) return null;
   return {

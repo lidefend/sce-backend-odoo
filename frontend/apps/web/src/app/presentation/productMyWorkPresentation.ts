@@ -1,4 +1,4 @@
-import type { ProductMyWorkFact, ProductMyWorkItem } from '../../api/myWork';
+import type { ApprovalEntry, ProductMyWorkFact, ProductMyWorkItem } from '../../api/myWork';
 import {
   formatMonetaryDisplayValue,
   normalizeDeclaredDigits,
@@ -14,15 +14,29 @@ export type ProductMyWorkFactPresentation = {
   display: string;
 };
 
+export function approvalStepRoute(entry: ApprovalEntry | undefined, origin: ProductMyWorkItem['target']['work_item_origin']) {
+  if (!entry?.route || origin?.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0) return '';
+  return entry.route + '?work_item_id=' + origin.id;
+}
+
+export function readApprovalFocus(raw: unknown, source?: unknown): number | undefined {
+  if (raw === undefined && source === undefined) return undefined;
+  if ((source !== undefined && source !== 'tier.review') || typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+    throw new Error('审批步骤链接无效，请从审批清单重新选择。');
+  }
+  return Number(raw);
+}
+
 export function resolveApprovalSelection<T extends {
   key: string;
-  target: { work_item_origin?: { id: number } | null };
-}>(items: readonly T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number }) {
+  target: Pick<ProductMyWorkItem['target'], 'work_item_origin'>;
+}>(items: readonly T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number }, confirmed = false) {
   if (query.focus_step !== undefined) {
-    return items.find(item => item.target.work_item_origin?.id === query.focus_step);
+    return items.find(item => item.target.work_item_origin?.source === 'tier.review'
+      && item.target.work_item_origin.id === query.focus_step);
   }
   const current = items.find(item => item.key === chosen);
-  if (current || (chosen && !query.result_step)) return current;
+  if (current || (chosen && !(query.result_step && confirmed))) return current;
   return items[Math.max(0, Math.min(index, items.length - 1))];
 }
 

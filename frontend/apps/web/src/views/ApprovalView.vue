@@ -3,9 +3,12 @@
     <ProductPageHeader
       v-if="workspace && page.sectionEnabled('hero', true)" :title="workspace.presentation.title"
       :subtitle="workspace.presentation.description" presentation-mode="dashboard" render-profile="readonly">
-      <template #actions><ScButton variant="secondary" :disabled="busy" @click="load()">刷新</ScButton></template>
+      <template #actions><ScButton variant="secondary" :disabled="busy" @click="refresh()">刷新</ScButton></template>
     </ProductPageHeader>
-    <StatusPanel v-if="error" variant="error" title="审批加载失败" :message="error" :on-retry="load" />
+    <StatusPanel
+      v-if="linkError" variant="error" title="无法定位审批事项" :message="linkError"
+      retry-label="返回审批清单" :on-retry="() => router.replace({ path: route.path })" />
+    <StatusPanel v-else-if="error" variant="error" title="审批加载失败" :message="error" :on-retry="refresh" />
     <StatusPanel v-else-if="!workspace" variant="info" title="正在读取审批事项" busy />
     <div v-else class="split" :class="{ focused }">
       <aside>
@@ -83,12 +86,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, inject, nextTick, ref, watch } from 'vue';
 import { usePageContract } from '../app/pageContract';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { fetchApprovals, type ApprovalItem, type ApprovalQuery, type ApprovalWorkspace, type ProductMyWorkFact } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
-import { formatProductMyWorkFact, resolveApprovalSelection } from '../app/presentation/productMyWorkPresentation';
+import { formatProductMyWorkFact, readApprovalFocus, resolveApprovalSelection } from '../app/presentation/productMyWorkPresentation';
 import { useRuntimeTimeZone } from '../app/runtimeTimeZone';
 import { useSessionStore } from '../stores/session';
 import MyWorkApprovalWorkspace from '../components/business/MyWorkApprovalWorkspace.vue';
@@ -103,6 +106,9 @@ import ScInput from '../components/design-system/ScInput.vue';
 const page = usePageContract('my_work');
 const session = useSessionStore();
 const route = useRoute();
+const router = useRouter();
+const refreshCount = inject<() => Promise<void>>('refreshApprovalCount');
+const linkError = ref('');
 const zone = useRuntimeTimeZone();
 const workspace = ref<ApprovalWorkspace>();
 const emptyFilters = () => ({ search: '', project: '', business_type: '', since: '', until: '' });
@@ -131,6 +137,11 @@ function select(item: ApprovalItem) {
   void nextTick(() => detail.value?.scrollIntoView({ block: 'nearest' }));
 }
 
+function refresh() {
+  void refreshCount?.();
+  return load();
+}
+
 async function load() {
   const ticket = ++request;
   const epoch = currentContextEpoch();
@@ -142,7 +153,7 @@ async function load() {
     const result = await fetchApprovals(applied);
     if (request !== ticket || !isCurrentContextEpoch(epoch)) return;
     workspace.value = result;
-    const selected = resolveApprovalSelection(items.value, chosen.value, index, applied);
+    const selected = resolveApprovalSelection(items.value, chosen.value, index, applied, Boolean(result.outcome));
     if (selected && applied.focus_step) select(selected);
     else if (!selected && (applied.focus_step || (chosen.value && !applied.result_step))) {
       notice.value = '该步骤已处理或当前不可办理，请从清单选择其他事项。';
@@ -178,7 +189,7 @@ function turn(delta: number) {
   if (list.value) list.value.scrollTop = 0;
   void load();
 }
-async function afterDecision() {
+async function afterDecision(failure?: string) {
   const previous = current.value;
   applied.result_step = previous?.target.work_item_origin?.id;
   const sequence = request + 1;
@@ -188,17 +199,23 @@ async function afterDecision() {
     const result = workspace.value?.outcome;
     notice.value = previous.record.label + ' · ' + (result
       ? [result.decision, result.flow, result.business].filter(Boolean).join(' · ')
-      : '未能回读本人决策，请核对审批记录。');
+      : failure || '未能回读本人决策，请核对审批记录。');
   }
 }
 watch([() => session.token, () => session.recordContext?.company_id, () => session.recordContext?.selected?.id,
-  () => session.roleSurface?.role_code, () => route.query.work_item_id], () => {
+  () => session.roleSurface?.role_code, () => route.query.work_item_id, () => route.query.work_item_source], () => {
   ++request;
   workspace.value = undefined;
   applied = {};
   focused.value = false;
-  const focus = Number(route.query.work_item_id);
-  if (Number.isSafeInteger(focus) && focus > 0) applied.focus_step = focus;
+  linkError.value = '';
+  error.value = '';
+  try {
+    applied.focus_step = readApprovalFocus(route.query.work_item_id, route.query.work_item_source);
+  } catch (e) {
+    linkError.value = e instanceof Error ? e.message : '审批步骤链接无效。';
+    return;
+  }
   query.value = emptyFilters();
   if (session.token) turn(0);
 }, { immediate: true });
