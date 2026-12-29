@@ -317,6 +317,17 @@ for label in ('Alpha', 'Beta', 'Gamma'):
 if not env['project.project'].search_count([('company_id','=',company.id),('name','=','FE02 台账项目')]):
     env['project.project'].create(dict(company_id=company.id,code='FESTD02',name='FE02 台账项目',user_id=pm.id))
 finance = identity('finance', 'FE 财务主管', 'group_sc_role_finance_manager')
+# The native field and relation need separate read permissions.
+from odoo.exceptions import AccessError
+reader_project = env['project.project'].with_user(finance).search([('code','=','FESTD02'),('company_id','=',company.id)]).ensure_one()
+tag_access = dict(write=reader_project.check_access_rights('write',raise_exception=False),
+    relation=reader_project.env['project.tags'].check_access_rights('read',raise_exception=False))
+try:
+    with env.cr.savepoint():
+        reader_project.read(['tag_ids'])
+    tag_access['field'] = True
+except AccessError:
+    tag_access['field'] = False
 peer = identity('peer', 'FE 同岗经办')
 roles = env['sc.business.role']
 roles.import_product_default_roles(company_ids=company.ids, role_codes=['purchase_manager'])
@@ -395,7 +406,7 @@ if not filing:
                                  other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(picking=picking,filing=filing.id,filingLabel=filing.with_context(lang='zh_CN').display_name, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
+print("FE_BUSINESS=" + json.dumps(dict(tagAccess=tag_access,picking=picking,filing=filing.id,filingLabel=filing.with_context(lang='zh_CN').display_name, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
     date=str(record.source_created_at)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH

@@ -125,12 +125,12 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     }
     if (req.intent === 'api.data' && ['project.project','project.tags'].includes(params.model) && params.op === 'read') {
       report('tag-read',{model:params.model,fields:params.fields?.includes('tag_ids'),trace:res.headers()['x-trace-id'],
-        records:body?.data?.records?.map(r=>({tags:r.tag_ids,name:params.model==='project.tags'?r.name:undefined}))});
+        records:body?.data?.records?.map(r=>({fieldCount:Object.keys(r).length,tags:r.tag_ids,name:params.model==='project.tags'?r.name:undefined}))});
     }
     if (req.intent === 'api.onchange' && params.model === 'sc.settlement.order') {
       const patch = body?.data?.patch || {};
       report('settlement-onchange', {changed:params.changed_fields, trace:res.headers()['x-trace-id'],
-        domain:body?.data?.domain?.contract_id,status:res.status(), contract:params.values?.contract_id,contractPatch:patch.contract_id,partnerSelected:Boolean(params.values?.partner_id),
+        domain:body?.data?.modifiers_patch?.contract_id?.domain,status:res.status(), contract:params.values?.contract_id,contractPatch:patch.contract_id,partnerSelected:Boolean(params.values?.partner_id),
         partnerPatch:!Object.hasOwn(patch,'partner_id') ? 'unchanged' : patch.partner_id ? 'selected' : 'cleared'});
     }
     if (req.intent === 'api.data' && params.model === 'sc.settlement.order' && params.op === 'create') {
@@ -545,11 +545,19 @@ async function project() {
   mark('read-only project tags');
   verifyDelivery({tag_ids:'many2many'});
   const delivery = captures.get(page).contracts.at(-1);
-  report('tag-projection',{tags:delivery?.mainData?.tag_ids,displayed:await visibleLabels(),record:delivery?.record_id});
-  for (const label of expected) await field('tag_ids').getByText(label,{exact:true}).first().waitFor({timeout:10000});
-  assert.deepEqual(await visibleLabels(),expected);
+  report('tag-projection',{access:fixture.tagAccess,tags:delivery?.mainData?.tag_ids,displayed:await visibleLabels(),
+    capabilities:delivery?.effectiveRecordCapabilities,record:delivery?.record_id});
+  assert.equal(fixture.tagAccess.write,false);
   assert.equal(await input(field('tag_ids')).count(),0);
   assert.equal(await button(/^(编辑|编辑项目信息|项目信息维护)$/).count(),0);
+  if (!fixture.tagAccess.field || !fixture.tagAccess.relation) {
+    assert.deepEqual(await visibleLabels(),[]);
+    assert.doesNotMatch(await labelFor(field('tag_ids')), /[0-9]/);
+    report('project-readonly',{labels:'not authorized',editor:false});
+    return;
+  }
+  for (const label of expected) await field('tag_ids').getByText(label,{exact:true}).first().waitFor({timeout:10000});
+  assert.deepEqual(await visibleLabels(),expected);
   report('project-readonly',{labels:expected,editor:false});
 }
 async function view(who, id) {
@@ -793,7 +801,14 @@ async function settlement(direction, priced) {
   await execute(/^提交(结算单|审批)?$/);
   await page.reload({waitUntil:'domcontentloaded'});
   await form().waitFor();
-  assert.match(await formText(), /已审批|已批准|已通过|审批通过/);
+  const delivered = captures.get(page).contracts.at(-1);
+  const badge = form().locator('[data-professional-workflow-component="statusbar"] [data-status]:visible').first();
+  report('settlement-reopened',{direction,state:delivered?.mainData?.state,displayed:await badge.allInnerTexts()});
+  assert.equal(delivered?.mainData?.state,'approve');
+  assert.equal(await badge.getAttribute('data-status'),'approve');
+  const statusLabel = (await badge.innerText()).trim();
+  assert.match(statusLabel,/[一-鿿]/);
+  assert.doesNotMatch(statusLabel,/草稿|驳回|提交|作废/);
   assert.ok(!await button(/审批通过|审批驳回/).isVisible());
 }
 
