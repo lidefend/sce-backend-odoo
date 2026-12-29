@@ -1060,7 +1060,7 @@ class ApiDataHandler(BaseIntentHandler):
         summary = group_summary if isinstance(group_summary, list) else self._build_group_summary(env_model, domain, group_by, limit=limit)
         if not summary:
             return []
-        row_fields = list(self._read_fields_with_reference_models(env_model, fields_safe or ["id", "name"]))
+        row_fields = list(fields_safe or ["id", "name"])
         if "id" not in row_fields:
             row_fields.insert(0, "id")
         page_offsets = group_page_offsets if isinstance(group_page_offsets, dict) else {}
@@ -1092,6 +1092,8 @@ class ApiDataHandler(BaseIntentHandler):
                 )
                 if order_error:
                     sample_rows = []
+            except AccessError:
+                raise
             except Exception:
                 _logger.exception("group sample query failed model=%s group=%s", env_model._name, item.get("label"))
                 sample_rows = []
@@ -1408,7 +1410,7 @@ class ApiDataHandler(BaseIntentHandler):
             rows = self._sort_rows_by_python_clause(rows, field_name, direction)
         start = max(0, int(offset or 0))
         end = start + int(limit or 0) if int(limit or 0) > 0 else None
-        return rows[start:end], None, True
+        return [{name: row[name] for name in fields_safe if name in row} for row in rows[start:end]], None, True
 
     def _current_project_id(self, p: Dict[str, Any], ctx: Dict[str, Any]) -> int:
         return selected_record_context_id_from_context(p, ctx)
@@ -2311,8 +2313,7 @@ class ApiDataHandler(BaseIntentHandler):
         if fields == ["*"] or fields == "*":
             fields = list(env_model._fields.keys())
 
-        # 先按 groups 过滤一遍，避免 AccessError
-        fields_safe = self._filter_readable_fields(env_model, fields or ["id", "name"])
+        fields_safe = self._read_fields_with_reference_models(env_model, fields or ["id", "name"])
         field_semantics = self._normalize_list_field_semantics(
             env_model,
             self._dig(p, "field_semantics", []),
@@ -2341,35 +2342,22 @@ class ApiDataHandler(BaseIntentHandler):
         else:
             domain, search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
             domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
-        read_fields = self._read_fields_with_reference_models(env_model, fields_safe)
 
         try:
             rows, order_error, python_order_applied = self._search_read_with_order(
                 env_model,
                 domain,
-                read_fields,
+                fields_safe,
                 order,
                 limit,
                 offset,
             )
             if order_error:
                 return order_error
-        except AccessError as ae:
-            # 兜底：仍然被 field-level 权限阻断时，退回最小安全字段集
-            _logger.warning("read() AccessError on %s, fallback to minimal fields. err=%s", model, ae)
-            fallback_fields = ["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"]
-            rows, order_error, python_order_applied = self._search_read_with_order(
-                env_model,
-                domain,
-                fallback_fields,
-                order,
-                limit,
-                offset,
-            )
-            if order_error:
-                return order_error
+        except AccessError:
+            return self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
 
-        self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=read_fields)
+        self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=fields_safe)
 
         need_total = self._get_bool(p, "need_total", False)
         total = env_model.search_count(domain or []) if need_total else None
@@ -2500,7 +2488,7 @@ class ApiDataHandler(BaseIntentHandler):
             "python_order_applied": bool(python_order_applied),
             "count": len(rows),
             "aggregates": bool(aggregates),
-            "fields": read_fields,
+            "fields": fields_safe,
             "domain_raw_applied": bool(domain_raw or filter_domains or native_field_filter),
             "context_raw_applied": raw_context_applied,
             "group_by": group_by,
@@ -2528,18 +2516,29 @@ class ApiDataHandler(BaseIntentHandler):
         return data, meta
 
     def _read_fields_with_reference_models(self, env_model, fields):
-        companions = []
-        for name in fields:
-            field = env_model._fields.get(name)
-            if getattr(field, "type", None) != "many2one_reference":
-                continue
-            companion = getattr(field, "model_field", None)
-            if companion in env_model._fields and companion not in fields:
-                companions.append(companion)
-        if not companions:
-            return fields
+        """Resolve the native read projection once for detail, list and grouped rows."""
         allowed = set(env_model.check_field_access_rights("read", None))
-        return [*fields, *dict.fromkeys(name for name in companions if name in allowed)]
+        selected = dict.fromkeys(name for name in fields if name == "id" or name in allowed)
+        if "id" not in selected:
+            selected = {"id": None, **selected}
+        comodel_read_access = {}
+        for name in tuple(selected):
+            field = env_model._fields.get(name)
+            field_type = getattr(field, "type", None)
+            if field_type == "many2one_reference":
+                companion = field.model_field
+                if companion in allowed:
+                    selected[companion] = None
+            elif (field_type in ("one2many", "many2many") and field.comodel_name
+                    and field.store and not field.compute and not field.related):
+                comodel = field.comodel_name
+                if comodel not in comodel_read_access:
+                    comodel_read_access[comodel] = env_model.env[comodel].check_access_rights(
+                        "read", raise_exception=False,
+                    )
+                if not comodel_read_access[comodel]:
+                    del selected[name]
+        return list(selected)
 
     def _op_read(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         ids, ids_error = self._read_ids_param(p)
@@ -2563,23 +2562,26 @@ class ApiDataHandler(BaseIntentHandler):
             if not supports_field_action(env_model, field_action):
                 return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
 
-        fields_safe = self._read_fields_with_reference_models(env_model, self._filter_readable_fields(env_model, fields))
+        fields_safe = self._read_fields_with_reference_models(env_model, fields)
+        if field_action is not None and field_action not in fields_safe:
+            return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
         if TOKEN_FIELD in fields and supports_record_version(env_model):
             rows, project_scope_meta, error = self._read_versioned_rows(
                 env_model, ids, fields_safe, p, ctx, write_access=field_action is not None,
             )
             if error:
                 return error
+            if rows:
+                fields_safe = [*fields_safe, TOKEN_FIELD]
         else:
             scoped_error = self._ensure_records_in_record_scope(env_model, ids, p, ctx)
             if scoped_error:
                 return scoped_error
-            recs = env_model.browse(ids).exists()
             try:
-                rows = recs.read(fields_safe or ["id", "name"])
-            except AccessError as ae:
-                _logger.warning("read() AccessError on %s(read), fallback. err=%s", model, ae)
-                rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
+                recs = env_model.browse(ids).exists()
+                rows = recs.read(fields_safe)
+            except AccessError:
+                return self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
             _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
         rows = self._normalize_display_rows(env_model, rows)
         self._attach_relation_display_values(env_model, rows, attachment_fields=fields_safe)

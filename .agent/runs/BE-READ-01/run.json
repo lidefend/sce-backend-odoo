@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-READ-01.yaml",
+    ".agent/runs/BE-READ-01/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "仓库定向单测与受管隔离 Odoo/Chromium 验收"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit",
+      "reason": "定向验证通用读取投影、未知 AccessError、版本令牌与既有动作守卫。隔离 Odoo 配对普通财务用户和项目经理。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "使用隔离 Odoo 和 Chromium 核对财务只读与经理写入，发布独立 Draft，按精确 HEAD 核对选择器和四项门禁。",
+  "id": "BE-READ-01",
+  "branch": "fix/be-read-01-field-read-integrity",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BE-READ-01.yaml",
+  "record": ".agent/goals/BE-READ-01.yaml",
+  "execution_evidence": {
+    "before": "正式财务账号可读项目标签。混合读取关联协作者时触发 AccessError，降级结果仅保留三个基础字段。",
+    "change": "详情及列表共享 Odoo 原生字段访问与静态集合关系 ACL 检查，异常拒绝且元数据与交付匹配。",
+    "targeted": "API 边界 96/96。列表、详情、带版本详情的合法字段和拒绝结果一致，关系 ACL 在请求内去重。",
+    "isolated_orm": "隔离 Odoo 财务账号三类读取保留项目标签及名称。原生混合读取会拒绝，修复后省略协作者。覆盖空标签、双权限、跨公司拒绝及 res.partner.purchase_line_ids 非项目反例。"
+  }
+}

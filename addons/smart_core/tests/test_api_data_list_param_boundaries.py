@@ -393,9 +393,72 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "id"]),
                          ["source_id", "id", "source_model"])
         self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "source_model"]),
-                         ["source_id", "source_model"])
+                         ["id", "source_id", "source_model"])
         model.check_field_access_rights.return_value = ["source_id", "other_field"]
-        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id"]), ["source_id"])
+        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id"]), ["id", "source_id"])
+
+    def test_read_projection_preserves_allowed_fields_and_checks_comodel_once(self):
+        def relation(field_type, comodel, **overrides):
+            return types.SimpleNamespace(**{
+                "type": field_type, "comodel_name": comodel,
+                "store": True, "compute": None, "related": None, **overrides,
+            })
+
+        restricted = Mock()
+        restricted.check_access_rights.return_value = False
+        allowed = Mock()
+        allowed.check_access_rights.return_value = True
+        model = Mock(_fields={
+            "name": object(),
+            "private_note": object(),
+            "tags": relation("many2many", "x.tag"),
+            "lines": relation("one2many", "x.restricted"),
+            "other_lines": relation("many2many", "x.restricted"),
+            "computed_lines": relation("one2many", "x.restricted", compute="_compute_lines"),
+            "related_lines": relation("many2many", "x.restricted", related="other_id.line_ids"),
+            "owner": relation("many2one", "x.restricted"),
+        }, env={"x.restricted": restricted, "x.tag": allowed})
+        model.check_field_access_rights.return_value = [name for name in model._fields if name != "private_note"]
+
+        self.assertEqual(
+            self.handler._read_fields_with_reference_models(model, list(model._fields)),
+            ["id", "name", "tags", "computed_lines", "related_lines", "owner"],
+        )
+        model.check_field_access_rights.assert_called_once_with("read", None)
+        restricted.check_access_rights.assert_called_once_with("read", raise_exception=False)
+        allowed.check_access_rights.assert_called_once_with("read", raise_exception=False)
+
+    def test_read_and_list_share_filtered_projection_and_fail_closed(self):
+        for operation in ("read", "versioned_read", "list"):
+            with self.subTest(operation=operation):
+                handler, records = self._versioned_read_fixture()
+                model = handler.env["x.model"]
+                model._fields["lines"] = types.SimpleNamespace(
+                    type="one2many", comodel_name="x.order.line",
+                    store=True, compute=None, related=None,
+                )
+                model.env["x.order.line"].check_access_rights.return_value = False
+                model.search.return_value = records
+                params = {"ids": [1], "fields": ["amount", "lines"]}
+                invoke = handler._op_list if operation == "list" else handler._op_read
+                token = self.module.TOKEN_FIELD
+                if operation == "versioned_read":
+                    params["fields"].append(token)
+
+                records.read.return_value = [{"id": 1, "amount": 100}]
+                with patch.object(self.module, "read_row_version", return_value="row:ok"):
+                    data, meta = invoke("x.model", params, {}, False)
+                row, = data["records"]
+                self.assertEqual(list(row), meta["fields"])
+                self.assertEqual(set(row), {"id", "amount", token} if operation == "versioned_read" else {"id", "amount"})
+                records.read.assert_called_once_with(["id", "amount"])
+
+                records.read.reset_mock()
+                records.read.side_effect = self.module.AccessError("unexpected native denial")
+                with patch.object(self.module, "read_row_version", return_value="row:ok"):
+                    error = invoke("x.model", params, {}, False)
+                self.assertEqual(error["error"]["code"], 403)
+                records.read.assert_called_once_with(["id", "amount"])
 
     def test_x2many_display_projection_requires_relation_tag_semantics(self):
         field = lambda field_type, comodel_name="": types.SimpleNamespace(
@@ -923,7 +986,8 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         handler = self.module.ApiDataHandler(env={"x.model": model})
         handler._ensure_records_in_record_scope = Mock(return_value=None)
         handler._apply_record_scope = Mock(return_value=([], {"project_id": 4}))
-        handler._filter_readable_fields = Mock(return_value=["id", "amount"])
+        model._fields["amount"] = object()
+        model.check_field_access_rights.side_effect = lambda operation, fields: list(model._fields)
         handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
         return handler, records
 
@@ -1025,7 +1089,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         records.ids = [1]
         records.__len__.return_value = 1
         records.read.return_value = [{"id": 1, field: False}]
-        handler._filter_readable_fields.return_value = ["id", field]
+        handler._filter_readable_fields = Mock(return_value=["id", field])
         self.enterContext(patch.dict(_LEGACY_FIELD_PRESENTATION_REGISTRY))
         register_legacy_field_presentation(model_name, field, {
             "mutation": {
@@ -1478,6 +1542,9 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             def with_context(self, ctx):
                 self.context = ctx
                 return self
+
+            def check_field_access_rights(self, operation, fields):
+                return list(self._fields)
 
             def search(self, domain, order=None, limit=None, offset=0):
                 self.search_domains.append(list(domain or []))

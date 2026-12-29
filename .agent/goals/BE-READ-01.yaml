@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: BE-READ-01
+  status: active
+  title: 通用读取权限与字段完整性
+  formal_product_layer: P0 平台原生读取
+  objective: 统一列表、详情和带版本详情的原生字段权限判定，保留可读字段和原生记录隔离。
+  exclusions:
+    - 扩大原生权限及记录规则
+    - 修改写入、导出、默认值和前端
+    - 部署、练习租户操作及自行合并
