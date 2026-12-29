@@ -287,7 +287,7 @@
     },
     {
       "category": "other",
-      "digest": "0c5110af3d89c4ddd5158dfa145b9360fa2598cae452ca5727a6431158b8f0e0",
+      "digest": "448be27cce84d9c9f8f07e67a2a88e6bae0551166810d8723616940598bb480e",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchicalWorksheet.vue",
       "referenceNativeStyleSelectors": [
@@ -597,7 +597,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "3ce5218dbe781a99502ec378a6de7c5dcae9c40030a66cbc99c14d8c487d377c",
+      "digest": "cdd1bb5fa5035d7844e8ab93c5f221510363a4c23f619d01eea86494d9946077",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScDateField.vue",
       "referenceNativeStyleSelectors": [],
@@ -823,7 +823,7 @@
     },
     {
       "category": "other",
-      "digest": "feefc8477868f5c9805d206b5c43cba246d2d07ffdccbdbef0657e0fa1fa2428",
+      "digest": "1dff676abdc69712a2089e339d297e78e6b50484878d5c4bffa74f3c5ba318dc",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScInput.vue",
       "referenceNativeStyleSelectors": [],
@@ -1003,7 +1003,7 @@
     },
     {
       "category": "other",
-      "digest": "115fa0d5e77fb0899e6d6a6b2295ac2a87d48c7492eec7ef130e19ab71b0c28a",
+      "digest": "e25611bba4bc6295ea4a2b873d3237ce1d3403a7bb5c808815cb1d3ca0468d4f",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScSelect.vue",
       "referenceNativeStyleSelectors": [],
@@ -1086,7 +1086,7 @@
     },
     {
       "category": "other",
-      "digest": "4d958a585df16e3b84cc65ed9f4490f561b60ba0018e2bd08aa1bc0e796e807d",
+      "digest": "900ccac95fc4f32b912af292a9f00037faf63740199750b8e4e6f856bd48f30e",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScTextarea.vue",
       "referenceNativeStyleSelectors": [],
@@ -1172,7 +1172,7 @@
     },
     {
       "category": "other",
-      "digest": "df745a39dae8c339f6b3a1fc86c4ab5a8b5b35da6ed99d3950730158b96547d2",
+      "digest": "2d5113571c4a40b1f3d520711cbcf6d3c2c11c31c4f927e57bc54801be489ab5",
       "nativeStyleSelectors": [],
       "path": "components/design-system/scene-adapter/ScSceneInput.vue",
       "referenceNativeStyleSelectors": [],
@@ -1208,7 +1208,7 @@
     },
     {
       "category": "other",
-      "digest": "816fac399cddd3d7b5ce4e56840a0789e75ff67d37bc8667f4ba63137dfbb63f",
+      "digest": "cbf021d8a32cb4afa7305d219d37949548d8edb852824ff59ac8d85d1e4b080c",
       "nativeStyleSelectors": [],
       "path": "components/design-system/scene-adapter/ScSceneTextarea.vue",
       "referenceNativeStyleSelectors": [],
@@ -1636,7 +1636,7 @@
     },
     {
       "category": "collection",
-      "digest": "00546f0f1b48e01922d3c4bb4669a5b70618c2daa510b7352b2a5808f63e31a0",
+      "digest": "56b8c140c36c9b0fda82a6916e74e97acfe75de47c55905e3aeac32e9da0ed76",
       "nativeStyleSelectors": [],
       "path": "components/product-list/ListSurfaceHeader.vue",
       "referenceNativeStyleSelectors": [],
@@ -2362,7 +2362,7 @@
     },
     {
       "category": "other",
-      "digest": "648516a157097d3376b3bead63ce39fde5f4666d58cadb4667eee4a98dd82d89",
+      "digest": "55ae56f291f5ff42c1aa4a90448fe5d5d78e750c077aceb1520aef54b1528552",
       "nativeStyleSelectors": [],
       "path": "pages/AnalysisPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2424,7 +2424,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "bcc55779e3a17ad402543411d3774fcf5639316447672c6204dd5ace6dbc2298",
+      "digest": "2eec75bc188eae7216e849f4926706b30f7c9824c6ece0212a7cc702e0a6113b",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
@@ -2480,7 +2480,7 @@
     },
     {
       "category": "collection",
-      "digest": "d4826a97f9f375d5acad68c81cab8a53eb06641476a24259ebfbcded2c35cb6d",
+      "digest": "76ebbad894e31d1c1dc3a802eedc2c70e83e11a566407cf3b761b8d0d0d4188d",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2888,7 +2888,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "0aa7d0d3ff132c3908f362726cea99d90988579e59931a3146a2f572399f0755",
+      "digest": "621f49ea62a4a738063876ea5a7724186ac5cdf23fc8bfc3a7c55f9a57f2d8a3",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/RelationSearchDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2948,7 +2948,7 @@
     },
     {
       "category": "collection",
-      "digest": "33b757b09893accd52dcd05f3ea9ad15fd90eb12e36e483c6d5d24374858902e",
+      "digest": "59abf8470f0e7139a95dde5adb6841b2f80a2c91090887e37df5285ec77d2bb4",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3539,7 +3539,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "ddc00dce346706edc4565d86d88157eab512ae941650377710d713f3e19ba8d6",
+  "currentInputDigest": "9df0b91238d71762c53b88a658ab36999743921c45433a56f97fdcab1b983491",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3751,7 +3751,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "bcc55779e3a17ad402543411d3774fcf5639316447672c6204dd5ace6dbc2298",
+      "digest": "2eec75bc188eae7216e849f4926706b30f7c9824c6ece0212a7cc702e0a6113b",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",

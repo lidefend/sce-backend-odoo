@@ -865,7 +865,7 @@ async function ledgerJourney(kind, level) {
     const body = await res.json().catch(()=>null);
     const rows = body?.data?.records || [];
     const record = rows.find(r=>JSON.stringify(r).includes(sample.title)) || {};
-    const facts = Object.fromEntries(Object.entries(record).filter(([k]) => /amount|state/.test(k)));
+    const facts = Object.fromEntries(Object.entries(record).filter(([k]) => /amount|state|_rate$/.test(k)));
     if (params.op === 'read' && params.model === 'construction.contract.' + kind && record.id) {
       confirmedRead = record;
     }

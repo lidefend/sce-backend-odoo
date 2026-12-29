@@ -154,7 +154,7 @@
 import { computed, h, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useId, watch } from 'vue';
 import ScIcon from '../design-system/ScIcon.vue';
 import { formatDisplayValue } from '../../utils/display';
-import { formatNumericFieldValue } from '../../utils/fieldSemantics';
+import { FIELD_VALUE_EMPTY_TEXT, formatNumericFieldValue } from '../../utils/fieldSemantics';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
 import {
   formatMonetaryDisplayValue,
@@ -687,16 +687,10 @@ function formatValue(value: unknown, field: DisplayField, record?: WorksheetDict
       : '';
     return formatMonetaryDisplayValue(value, explicitDigits, currencyLabel);
   }
-  if (
-    typeof field.precision === 'number'
-    && ['float', 'monetary'].includes(String(field.type || '').trim().toLowerCase())
-  ) {
-    const numeric = typeof value === 'number' ? value : Number(value);
-    if (Number.isFinite(numeric)) {
-      return formatNumericFieldValue(numeric, 'float', {
-        digits: [Math.max(16, field.precision), field.precision],
-      }) || '';
-    }
+  if (typeof field.precision === 'number' && String(field.type || '').trim().toLowerCase() === 'float') {
+    return formatNumericFieldValue(value, 'float', {
+      digits: [Math.max(16, field.precision), field.precision],
+    }) ?? FIELD_VALUE_EMPTY_TEXT;
   }
   return formatDisplayValue(value, {
     name: field.field,

@@ -44,13 +44,18 @@
     "scripts/verify/test_frontend_release_disposable.py",
     "docs/ops/iterations/fe-03b.md",
     "AGENTS.md",
-    "docs/architecture/stable_baseline_iteration_invariants_v1.md"
+    "docs/architecture/stable_baseline_iteration_invariants_v1.md",
+    "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+    "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
   ],
   "environment": {
     "kind": "runtime",
     "authority": "frontend"
   },
-  "baseline_sha": "06bf16ad36457048e4f6cd13eb1d3e20e2c5e12b",
+  "baseline_sha": "8eac6074ee62e5dbeb406547dc10a14c2029e0a0",
   "checks": {
     "fixture": {
       "target": "verify.acceptance.disposable.unit",
@@ -71,9 +76,17 @@
         "scripts/verify/business_closure_browser.mjs",
         "scripts/verify/test_frontend_release_disposable.py"
       ]
+    },
+    "worksheet": {
+      "kind": "offline",
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "等待审批载体交接，随后一次验证收支两方向和四种授权，单列工作表行、履约概览、表单及分组合计可达性。",
-  "validation_trace": "责任差异来自 1a7d1508d2a2ea699c22dc5fe915a9688c6b3e52..6c940d4cd66550d0e6f3b6262566ad6cf9c8f9da。当前基线已包含 #1450 和 #1453。配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。"
+  "next_exact_step": "提交唯一 Draft 供独立终审，保留独立概览和分组合计的证据边界。",
+  "validation_trace": "责任差异来自 1a7d1508d2a2ea699c22dc5fe915a9688c6b3e52..6c940d4cd66550d0e6f3b6262566ad6cf9c8f9da。当前基线已包含 #1450 和 #1453。配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。 d30a11b657a87ad9e9604230fd8e1033513423d3 配对 06bf16ad3 实测 8/8。#1452 同步后按输入复用业务证据，见 docs/ops/iterations/fe-03b.md。 追加公共工作表浮点显示修正。hierarchical_worksheet_browser.test.mjs 中 action_construction_contract_income 同时核对行和详情，null 反例复现，修复后 5 组通过。日志 .runtime/fe03b-d30a11b65/display-{red,after}.log。仅为模拟响应的真实组件测试。受管刷新三份渲染清单，含主线既有摘要差异。"
 }
