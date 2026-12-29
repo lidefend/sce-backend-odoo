@@ -1962,7 +1962,13 @@ class ApiDataHandler(BaseIntentHandler):
                 parent_value = self._record_field_value_for_child(parent, name)
                 if parent_value:
                     vals[name] = parent_value
-        if "date_planned" in child_model._fields and vals.get("date_planned") in (None, False, ""):
+        planned_date = child_model._fields.get("date_planned")
+        # Leave computed schedules to the child model, such as vendor lead time.
+        if (
+            planned_date is not None
+            and not planned_date.compute
+            and vals.get("date_planned") in (None, False, "")
+        ):
             parent_date = self._record_field_value_for_child(parent, "date_order")
             if parent_date:
                 vals["date_planned"] = parent_date
