@@ -1,8 +1,8 @@
 # DEV-VERIFY-PERF-01 本地验证和共享浏览器
 
-归属 P4-DELIVERY-EFFICIENCY-20261229。开发基线为 #1450 合并后的 `d724c24d5`。
-公共选测、模板身份、远端 CI 和唯一 ORM 的检查集合由 #1451 维护。本专题消费其输出。
-#1446 的运行环境、租约、业务代码和 CI 独立保留。待 #1451 合入后核对统一回执。
+归属 P4-DELIVERY-EFFICIENCY-20261229。开发始于 #1450 合并后的 `d724c24d5`。
+R1 用 #1451 合并后的 `e7930939f` 回放，候选基线已同步到 #1453 合并后的 `06bf16ad3`，公共选测修复限定在测试声明与方法同时变化的情形。
+#1446 的运行环境、租约、业务代码和 CI 独立保留。
 
 ## 早期拦截
 
@@ -39,6 +39,37 @@
 最后一行的业务检查用时 2.378 秒、1497 条 SQL。以上为既有回执回放，
 新分支实际安装、复用和总耗时达标情况须以新候选回执为准。
 
+## R1 同一差异的计划与执行
+
+基线 `e7930939f` 已含 #1451。选测器分别保留已识别的方法变化和声明不确定性。
+唯一测试载体中随方法新增的普通模块导入可以精确选测。替换导入、未知类声明等
+继续选原生分析，并保留已知专项。模型声明仍走原保守判断。
+`make verify.contract.mechanism_impact.unit` 用 Git 提交及工作区两种输入验证这一边界。
+旧实现丢失权限和打印，8 个子用例失败。R1 的 38 个测试全部通过。
+
+下表由同一输入分别交给旧版 `9e0c9b163` 与 R1。执行列取既有唯一入口的
+`CONFIG_FACT_ALIGNMENT`、`FACT_WORK` 和数据库日志。SQL 按固定部分与范围内部分拆开。
+准备列包括克隆，独立于 ORM 主体。历史归档与本地环境不同，耗时仅供定位。
+
+| 差异与回执 | 原计划 | 实际执行 | 固定 SQL | 范围内 SQL | 模板准备 / 秒 | ORM / 秒 | 全部 PDF |
+| --- | --- | --- | ---: | ---: | --- | ---: | ---: |
+| #1451 [旧远端](https://github.com/lidefend/sce-backend-odoo/actions/runs/52499135254/artifacts/18134678354) | 漏付款权限 | 原生分析，186 次契约生成 | 3333 | 26032 | 复用 13.856 | 16.76 | 0 |
+| #1451 权限 / 1798540540714351550 | 漏权限，选原生分析 | 付款权限 | 3334 | 1497 | 复用 8.965 | 4.89 | 0 |
+| 打印断言 / 1798540581831269273 | 漏权限及打印，选原生分析 | 付款权限及打印 | 3557 | 7393 | 复用 7.852 | 39.1 | 7 |
+| 结算受控写入 / 1798540655326174900 | 两项职责 | 合同职责和结算授权 | 3333 | 197944 | 复用 7.584 | 146.25 | 0 |
+| #1445 候选域 / 1798540837241626624 | 控件、配置和字段 | 控件、配置和字段 | 3229 | 6323 | 复用 7.411 | 33.96 | 0 |
+| #1452 [原候选](https://github.com/lidefend/sce-backend-odoo/actions/runs/52500591574/artifacts/18136876218) | 无业务专项 | 固定部分 | 3333 | 0 | 重建 171.513 | 1.67 | 0 |
+
+#1451 使用 `1a7d1508d..0f336468e` 全部 17 个路径，#1445 使用
+`a21a952e0..c868dfb3b` 全部 8 个路径。另两例在临时 Git 仓库以当前源码为终点，
+分别恢复 `perf_counter` 导入和打印入口唯一性断言，以及 `write` 的
+`"state" in vals and not service_call` 条件。本地将选测输出原样交给
+`make verify.product.fact_closure.orm`，只在 #1452 的隔离库串行回放。
+尝试编号对应 `.runtime/test-baseline/<编号>/receipt.json` 和 `odoo.log`。
+候选域执行控件 3700 条 SQL、配置 2623 条、字段 0 条，无业务回归。结算写入执行两项职责，业务用时 137.501 秒。
+打印正例的 7 份 PDF 包括 4 份 `payment.request` 和 3 份 `res.company`，其余案例均为零。
+这些数据用于验证路由，最终候选由精确 HEAD 独立验收。
+
 ## 浏览器调度
 
 用 `make verify.acceptance.disposable.status` 查看持有人、工作区、运行时间和等待顺序。
@@ -71,6 +102,29 @@
 | 未知后端服务路径 | 8 | 1 | 有 |
 | 完整 127 个路径 | 8 | 6 | 有，7 项业务回归，无 payment_print |
 
-需由公共选测维护者核对单改 `approval_reviewer_guard.py` 的审批专项映射，
-以及浏览器脚本变更对应的实际办理路径。完整混合样本同时改动了策略文件，
-会掩盖单文件漏选。未知影响范围继续按所属范围保守执行。
+#1451 合并后的单文件复核确认，`approval_reviewer_guard.py`、
+`review_work_item_service.py` 和 `test_approval_contract_closure.py`
+均选中 `approval` 与 `payment_reject`。完整样本仍为七项，无打印。
+此处只核对计划，实际浏览器办理由审批专题验收。
+
+## 下一轮后端离线选测对照样本
+
+#1453 的 `e7930939f..cfd48067b` 有 9 个路径。两份配置分别是
+`contract_execution_component_profile_data.xml` 与 `contract_views.xml`。
+`construction.contract` 回读范围含 `amount_untaxed`、`cumulative_paid_amount`、
+`historical_amount_pending_confirmation`、`historical_confirmed_paid_amount` 和
+`new_system_flow_paid_amount`。该任务登记的工作表契约及金额权限专项 6/6 对应
+`00d3d33bb`，六个相关产品及测试文件与 `cfd48067b` 相同，不能计作后者重跑。
+
+`_affected_targets` 中六个产品和测试路径分别使 `backend_runtime_changed` 成立。
+无机制变化，`select_targets` 和 `tool_checks` 与后端八项的交集为空。检查 Make
+依赖及直接读取的文件后，应区分以下情况。
+
+- `navigation.publication_consumers` 依赖 `nav01.native_authority`。
+  其 `fact_layer_authority_guard.py` 扫描全模块 XML，包含这两份配置。
+  本次差异没有修改菜单、动作或视图的角色组绑定。
+- `unified_page_contract.v2.schema` 是现有跨通道保底项，输入为协议及示例。
+- 契约生命周期、节点组件、场景提供者注册、场景壳编译、统一页面组装及工作流动作语义
+  六项由整组选中，目前未找到直接输入命中。间接依赖仍需验证。
+
+本轮保留八项。后续用该样本和真实依赖变更的正例核对选测，不据单一样本删项。
