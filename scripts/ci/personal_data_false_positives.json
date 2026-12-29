@@ -987,6 +987,20 @@
       "blob_id": "100779a825d0e26d007291631d27ee61a985ec1f",
       "classification": "MOBILE_PHONE_PATTERN",
       "reason": "verified_github_actions_product_fact_artifact_ids_for_pr_1422_and_1423"
+    },
+    {
+      "rule_id": "PD002",
+      "path": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
+      "blob_id": "0cba9dc567970967ea6500b9273133167104f2b3",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "Verified GitHub Actions product-fact-closure run 52500591574 artifact ID SHA-256 8764edec08c0c51aed018599fd3e428f5487ab7c14ba0e138a3a160a1fa4ad66"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "docs/ops/iterations/dev_verify_perf_01.md",
+      "blob_id": "35cfbfcc49b4b478dddec3601fb60a7bb16da8e1",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "Verified GitHub Actions product-fact-closure run 52499135254 artifact ID SHA-256 beba09ed17327c84c14dd70b2eae2dc3ed3b6abaa790db2ffc33388ac969e051, run 52500591574 artifact ID SHA-256 8764edec08c0c51aed018599fd3e428f5487ab7c14ba0e138a3a160a1fa4ad66"
     }
   ]
 }

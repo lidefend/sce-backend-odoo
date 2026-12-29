@@ -97,7 +97,8 @@
     "docs/ops/iterations/dev_verify_perf_01.md",
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "scripts/ci/contract_mechanism_impact.py",
-    "scripts/ci/test_contract_mechanism_impact.py"
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/personal_data_false_positives.json"
   ],
   "p4_r1": {
     "scope": "P4 only. Preserve affected assertion methods independently of declaration uncertainty in the existing public selector. No product, #1446, lease, template identity or release changes. Central scheduler owns final review.",
@@ -110,7 +111,7 @@
       "head": "9e0c9b1639ab3fe28a1357ef34f3c013cbc0b2b9",
       "local_orm": ".runtime/test-baseline/1798540031743822770/receipt.json",
       "local_log": ".runtime/dev-perf/orm-9e0c9b163.log",
-      "remote_orm": "https://github.com/lidefend/sce-backend-odoo/actions/runs/52500591574/artifacts/18136876218",
+      "remote_orm": "https://github.com/lidefend/sce-backend-odoo/actions/runs/52500591574",
       "queue": ".runtime/dev-perf/queue.log",
       "field": ".runtime/dev-perf/replay-merged.log",
       "publish": ".runtime/dev-perf/workspace-closeout-publish.log"
