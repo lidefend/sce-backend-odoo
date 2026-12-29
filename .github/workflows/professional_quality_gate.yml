@@ -483,7 +483,8 @@ jobs:
           evidence="${RUNNER_TEMP}/product-fact-closure"
           mkdir -p "${evidence}"
           command_log="${evidence}/make.log"
-          python3 - "${RUNNER_TEMP}/owned-logic-backend-plan.json" "${evidence}" <<'PY' | tee "${command_log}"
+          closure_status=0
+          python3 - "${RUNNER_TEMP}/owned-logic-backend-plan.json" "${evidence}" 2>&1 <<'PY' | tee "${command_log}" || closure_status=$?
           import json
           import os
           import subprocess
@@ -514,6 +515,18 @@ jobs:
               check=True,
           )
           PY
+          attempt="$(sed -n 's/^\[local\.test\] attempt=\([0-9][0-9]*\)$/\1/p' "${command_log}" | tail -n 1)"
+          if [ -n "${attempt}" ]; then
+            attempt_dir=".runtime/test-baseline/${attempt}"
+            for file in prepare.log odoo.log receipt.json; do
+              if [ -f "${attempt_dir}/${file}" ]; then
+                cp "${attempt_dir}/${file}" "${evidence}/${file}"
+              fi
+            done
+          fi
+          if [ "${closure_status}" -ne 0 ]; then
+            exit "${closure_status}"
+          fi
           receipt="$(sed -n 's/^\[local.test\] receipt=//p' "${command_log}" | tail -n 1)"
           test -n "${receipt}"
           test -f "${receipt}"
@@ -564,6 +577,21 @@ jobs:
           path: |
             ${{ runner.temp }}/product-fact-closure/receipt.json
             ${{ runner.temp }}/product-fact-closure/execution.log
+            ${{ runner.temp }}/product-fact-closure/configuration-scope.json
+            ${{ runner.temp }}/product-fact-closure/native-field-scope.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload product-fact closure failure diagnostics
+        if: failure() && steps.product_fact_closure.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: product-fact-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.HEAD_SHA }}
+          path: |
+            ${{ runner.temp }}/product-fact-closure/make.log
+            ${{ runner.temp }}/product-fact-closure/prepare.log
+            ${{ runner.temp }}/product-fact-closure/odoo.log
+            ${{ runner.temp }}/product-fact-closure/receipt.json
             ${{ runner.temp }}/product-fact-closure/configuration-scope.json
             ${{ runner.temp }}/product-fact-closure/native-field-scope.json
           if-no-files-found: error
