@@ -1201,7 +1201,7 @@ BUSINESS_LIST_DEFAULT_VISIBILITY_BY_MODEL = {
             "date_contract",
             "project_id",
             "partner_id",
-            "visible_contract_amount",
+            "amount_untaxed",
         ],
         "roles": {
             "name": "description",
@@ -1210,7 +1210,7 @@ BUSINESS_LIST_DEFAULT_VISIBILITY_BY_MODEL = {
             "date_contract": "date",
             "project_id": "relation",
             "partner_id": "relation",
-            "visible_contract_amount": "money",
+            "amount_untaxed": "money",
         },
     },
     "res.partner": {

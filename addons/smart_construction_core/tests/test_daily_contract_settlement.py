@@ -141,6 +141,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         company = self.env.company
         admin = self._user("scope_settlement_config", "smart_construction_core.group_sc_cap_business_config_admin")
         user = self._user("scope_settlement_operator", "base.group_user")
+        limited = self._user("scope_settlement_without_amount", "base.group_user")
         native = self._user("scope_settlement_native", "smart_construction_core.group_sc_cap_settlement_user")
         scope = {"allowed_company_ids": company.ids}
         admin_env = self.env(user=admin, context=scope)
@@ -155,6 +156,15 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         })
         assignment = role.assignment_ids
         self.assertEqual(assignment.state, "active")
+        limited_role = admin_env["sc.business.role"].create({
+            "name": "Scoped settlement operator without amounts",
+            "company_id": company.id,
+            "initial_capability_group_ids": [Command.set(group.ids)],
+            "draft_operation_strategy_scope": "direct",
+            "initial_user_ids": [Command.set(limited.ids)],
+        })
+        self.assertEqual(limited_role.assignment_ids.state, "active")
+        limited_env = self.env(user=limited, context=scope)
         self.assertNotIn(user.partner_id, self.project.message_partner_ids)
         self.assertNotEqual(user, self.project.user_id)
         actor = self.env(user=user, context=scope)
@@ -168,6 +178,26 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 "partner_id": self.partner.id,
             })
             self.assertIn(contract.id, actor["construction.contract"].search([("id", "=", contract.id)]).ids)
+            self.env["construction.contract.line"].create({
+                "contract_id": contract.id, "qty_contract": 2, "price_contract": 25,
+            })
+            requested = ["subject", "amount_untaxed", "visible_unreceived_amount"]
+            limited_contract = limited_env["construction.contract"].search([("id", "=", contract.id)]).ensure_one()
+            self.assertNotIn("visible_contract_amount", contract._fields)
+            self.assertNotIn("expense_execution_amount_display", contract._fields)
+            self.assertEqual(set(limited_contract.fields_get(requested)), {"subject"})
+            with self.assertRaises(AccessError):
+                limited_contract.read(["amount_untaxed"])
+            self.assertEqual(contract.with_env(actor).read(["amount_untaxed"])[0]["amount_untaxed"], 50.0)
+            contract_wrapper = self.env[f"construction.contract.{action_suffix}"].search(
+                [("contract_id", "=", contract.id)],
+            ).ensure_one()
+            ledger_model = f"sc.{action_suffix}.contract.ledger"
+            ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
+            self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
+            with self.assertRaises(AccessError):
+                ledger.read(["amount_total"])
+            self.assertEqual(ledger.with_env(actor).read(["amount_total"])[0]["amount_total"], 50.0)
             values = {
                 "contract_id": contract.id, "settlement_type": direction,
                 "project_id": self.project.id, "company_id": company.id,

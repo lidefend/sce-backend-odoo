@@ -98,7 +98,7 @@ EXPECTED_ACTION_CONTRACTS = {
             "company_id",
             "project_id",
             "subject",
-            "visible_contract_amount",
+            "amount_untaxed",
             "visible_invoice_amount",
             "visible_received_amount",
             "visible_invoice_unreceived_amount",

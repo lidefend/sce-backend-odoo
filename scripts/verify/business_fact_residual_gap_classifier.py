@@ -310,13 +310,13 @@ def classify_contract_residuals() -> tuple[dict[str, object], list[dict[str, obj
                subject,
                legacy_contract_amount,
                amount_untaxed,
-               visible_contract_amount,
+               amount_untaxed,
                entry_user_text,
                entry_time,
                note
           FROM construction_contract
          WHERE legacy_contract_id IS NOT NULL
-           AND COALESCE(visible_contract_amount, 0) = 0
+           AND COALESCE(amount_untaxed, 0) = 0
            AND COALESCE(legacy_contract_amount_source, '') = ''
          ORDER BY type, legacy_document_no, id
         """
@@ -328,13 +328,13 @@ def classify_contract_residuals() -> tuple[dict[str, object], list[dict[str, obj
                legacy_document_no,
                legacy_contract_no,
                subject,
-               visible_contract_amount,
+               amount_untaxed,
                visible_received_amount,
                visible_unreceived_amount
          FROM construction_contract
          WHERE type = 'out'
            AND legacy_contract_id IS NOT NULL
-           AND COALESCE(visible_contract_amount, 0) <> 0
+           AND COALESCE(amount_untaxed, 0) <> 0
            AND (visible_received_amount IS NULL OR visible_unreceived_amount IS NULL)
            AND (COALESCE(visible_received_amount_source, '') = '' OR COALESCE(visible_unreceived_amount_source, '') = '')
          ORDER BY legacy_document_no, id
