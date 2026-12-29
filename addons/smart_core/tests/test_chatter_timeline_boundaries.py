@@ -25,10 +25,19 @@ class _Record:
 
 
 class _Model:
+    def __init__(self, *, active=True, active_test=True):
+        self.active = active
+        self.active_test = active_test
+
+    def with_context(self, *, active_test):
+        return type(self)(active=self.active, active_test=active_test)
+
     def browse(self, record_id):
         return _Record()
 
     def search(self, domain, limit=None):
+        if domain != [("id", "=", 7)] or limit != 1 or (not self.active and self.active_test):
+            return None
         return _Record()
 
     def check_access_rights(self, mode):
@@ -344,6 +353,72 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual(result["code"], 400)
         self.assertEqual(result["error"]["reason_code"], "MISSING_PARAMS")
         self.assertEqual(result["meta"]["trace_id"], "trace")
+
+    def test_archived_form_target_keeps_scope_and_original_message_visibility(self):
+        model = _Model(active=False)
+        self.assertFalse(model.search([("id", "=", 7)], limit=1))
+        self.assertEqual(model.browse(7).exists().id, 7)
+        seen = []
+
+        def scope(target, record_id, params, context):
+            seen.append((record_id, context["company_id"]))
+            return bool(target.search([("id", "=", record_id)], limit=1)), {}
+
+        self.module.record_in_business_scope = scope
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": model}), context={"company_id": 42},
+            params={"model": "x.model", "res_id": 7, "scope": "activity"},
+        )
+        handler._load_messages = lambda *args, **kwargs: []
+        handler._count_scope_items = lambda *args, **kwargs: 0
+        result = handler.handle()
+        self.assertIsInstance(result, tuple, result)
+        self.assertEqual(result[0]["items"], [])
+        self.assertEqual(seen, [(7, 42)])
+        self.assertTrue(model.active_test)
+
+    def test_archived_target_read_does_not_grant_message_access(self):
+        class PrivateMessages:
+            def search(messages, domain, **kwargs):
+                self.assertEqual(domain, [("model", "=", "x.model"), ("res_id", "=", 7)])
+                raise self.module.AccessError("private message")
+
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": _Model(active=False), "mail.message": PrivateMessages()}),
+            params={"model": "x.model", "res_id": 7, "scope": "activity"},
+        )
+        result = handler.handle()
+        self.assertEqual(result["code"], 403)
+        self.assertEqual(result["error"]["reason_code"], "PERMISSION_DENIED")
+        self.assertNotIn("private message", str(result))
+
+    def test_archived_target_denials_never_load_messages(self):
+        class Restricted(_Model):
+            def check_access_rights(model, mode):
+                if denial == "acl":
+                    raise self.module.AccessError("denied")
+
+            def search(model, domain, limit=None):
+                if denial == "missing":
+                    return None
+                record = super().search(domain, limit)
+                if record and denial == "rule":
+                    def deny(mode):
+                        raise self.module.AccessError("denied")
+                    record.check_access_rule = deny
+                return record
+
+        for denial in ("acl", "rule", "missing", "scope"):
+            with self.subTest(denial=denial):
+                self.module.record_in_business_scope = lambda *args: (denial != "scope", {})
+                handler = self.module.ChatterTimelineHandler(
+                    env=_Env({"x.model": Restricted(active=False)}),
+                    params={"model": "x.model", "res_id": 7, "scope": "activity"},
+                )
+                handler._load_messages = lambda *a, **kw: self.fail("unauthorized read")
+                result = handler.handle()
+                self.assertEqual(result["code"], 404)
+                self.assertEqual(result["error"]["reason_code"], "NOT_FOUND")
 
     def test_unknown_model_returns_not_found_without_env_lookup(self):
         handler = self.module.ChatterTimelineHandler(env={}, params={"model": "missing.model", "res_id": 1})

@@ -148,7 +148,9 @@ class ChatterTimelineHandler(BaseIntentHandler):
             return self._failure(REASON_USER_ERROR, "res_id 无效", 400, trace_id)
 
         try:
-            Model = self.env[model]
+            # An explicit form ID can be archived. Keep the same user, rules and
+            # business scope for both target lookups, without changing message reads.
+            Model = self.env[model].with_context(active_test=False)
             Model.check_access_rights("read")
             record = Model.search([("id", "=", res_id)], limit=1)
             if record:
