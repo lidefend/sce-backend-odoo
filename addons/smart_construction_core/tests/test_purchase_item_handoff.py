@@ -1,14 +1,15 @@
 """#1460: observe native purchase sources and follow real material line identities."""
 import logging
 from datetime import timedelta
+from unittest.mock import patch
 
 from lxml import etree
 from psycopg2.errors import SerializationFailure
 
 from odoo import SUPERUSER_ID, api
 from odoo.fields import Date
-from odoo.tools.safe_eval import safe_eval
 from odoo.modules.registry import Registry
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import Form, TransactionCase, tagged
@@ -35,6 +36,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                 "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, groups.ids)],
             })
         config = cls.actors.pop("business_config_admin")
+        cls.config_admin = config
         cls.env["sc.business.role"].import_product_default_roles(company_ids=company.ids, role_codes=list(cls.actors))
         roles = cls.env["sc.business.role"].with_user(config)
         for code, user in cls.actors.items():
@@ -156,7 +158,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         def entry_form(suffix):
             action = self.env.ref("smart_construction_core.menu_sc_" + suffix).action
             records = self.as_role(action.res_model, "purchase_manager")
-            context = safe_eval(action.context, {"allowed_company_ids": records.env.companies.ids})
+            context = safe_eval(action.context, {"context": dict(records.env.context)})
             form_id, = [view_id for view_id, mode in action.views if mode == "form"]
             view = records.env["ir.ui.view"].browse(form_id) if form_id else None
             return Form(records.with_context(**context), view=view)
@@ -184,6 +186,71 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         _logger.info("ITEM1460 template=%s variant=%s supplierinfo=%s price=%s delay=%s",
                      item.id, item.product_variant_id.id, quote.id, quote.price, quote.delay)
         return item.product_variant_id
+
+    def test_purchase_company_context(self):
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.delivery.runtime_route_authority import evaluate_published_action_data_scope
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
+        manager = self.actors["purchase_manager"]
+        home = self.env.company
+        other = self.env["res.company"].create({"name": "采购品项第二公司"})
+        self.register_business_company(other)
+        plan = self.env["sc.subscription.plan"].create({
+            "name": "采购品项多公司", "code": "purchase_item_companies", "multi_company_enabled": True,
+        })
+        self.env["sc.subscription"].create({"company_id": home.id, "plan_id": plan.id, "state": "active"})
+        (manager | self.config_admin).write({"company_ids": [(4, other.id)]})
+        roles = self.env["sc.business.role"].with_company(other)
+        roles.import_product_default_roles(company_ids=other.ids, role_codes=["purchase_manager"])
+        role = roles.with_user(self.config_admin).search([("company_id", "=", other.id), ("code", "=", "purchase_manager")])
+        assignment = self.env["sc.user.role.assignment"].with_company(other).with_user(self.config_admin).create({
+            "role_id": role.id, "user_id": manager.id,
+        })
+        assignment.action_activate()
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(set(manager._sc_authorized_company_ids()), {home.id, other.id})
+        menu = self.env.ref("smart_construction_core.menu_sc_purchase_item")
+        action = menu.action
+        scene = "entry.smart_construction_core.menu_sc_purchase_item"
+        form_view, = [view for view, mode in action.views if mode == "form"]
+        for empty in ({}, {"allowed_company_ids": []}):
+            self.assertIs(safe_eval(action.context, {"context": empty})["default_company_id"], False)
+
+        for current, secondary in ((home, other), (other, home)):
+            items = self.as_role("product.template", "purchase_manager").with_context(
+                allowed_company_ids=[current.id, secondary.id],
+            )
+            self.assertEqual(items.env.company, current)
+            _, _, defaults = evaluate_published_action_data_scope(
+                items.env, {"context": action.context, "domain": action.domain, "model": action.res_model},
+            )
+            self.assertEqual(defaults["default_company_id"], current.id)
+            form = Form(items.with_context(**defaults), view=items.env["ir.ui.view"].browse(form_view))
+            self.assertEqual(form.company_id, current)
+            with patch.dict("os.environ", {"SC_CREATE_INITIALIZATION_SCENE": scene}):
+                result = UiContractV2Handler(items.env, su_env=self.env).handle({
+                    "source_type": "scene_contract", "scene_key": scene,
+                    "view_type": "form", "render_profile": "create", "create_initialization": True,
+                    "client_type": "web_pc", "delivery_profile": "full",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                })
+            self.assertTrue(result.ok, result.error)
+            self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["menuId"], menu.id)
+            initial = result.data["createInitialization"]
+            self.assertEqual(initial["status"], "complete")
+            self.assertEqual(initial["values"]["company_id"][0], current.id)
+            _logger.info("ITEM1460 company=%s native_form_and_create_initialization=matched", current.id)
+
+        foreign = self.env.ref("base.main_company")
+        self.assertNotIn(foreign.id, manager._sc_authorized_company_ids())
+        with self.assertRaises(AccessError):
+            evaluate_published_action_data_scope(
+                items.with_context(allowed_company_ids=foreign.ids).env, {"context": action.context},
+            )
 
     def test_first_purchase(self):
         product = self.prepare_item("DN15")

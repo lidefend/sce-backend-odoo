@@ -587,6 +587,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
         views = SCENE_DIR.parent / "smart_construction_core/views"
         root = ET.parse(views / "support/product_extend_views.xml")
         action, = root.findall(".//record[@id='action_sc_purchase_item']")
+        context = ast.parse(action.findtext("field[@name='context']"), mode="eval")
+        self.assertEqual({node.id for node in ast.walk(context) if isinstance(node, ast.Name)}, {"context"})
         bindings = ast.parse(action.find("field[@name='view_ids']").attrib["eval"], mode="eval").body
         modes = []
         for command in bindings.elts:
@@ -611,6 +613,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertFalse(fields & {"list_price", "standard_price", "route_ids", "attribute_line_ids"})
             if mode == "form":
                 self.assertTrue({"description_purchase", "purchase_ok"} <= fields)
+                company, = arch.findall(".//field[@name='company_id']")
+                self.assertEqual(company.get("required"), "not id")
         self.assertEqual(modes, ["tree", "form"])
 
     def test_procurement_sources_retain_native_manager_boundary(self):

@@ -28,7 +28,7 @@
                             <field name="default_code" string="品项编号"/>
                             <field name="detailed_type"/>
                             <field name="categ_id"/>
-                            <field name="company_id"/>
+                            <field name="company_id" required="not id"/>
                         </group>
                         <group string="采购设置">
                             <field name="purchase_ok"/>
@@ -49,7 +49,7 @@
             (0, 0, {'view_mode': 'tree', 'view_id': ref('view_sc_purchase_item_tree')}),
             (0, 0, {'view_mode': 'form', 'view_id': ref('view_sc_purchase_item_form')})]"/>
         <field name="domain">[('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL')]</field>
-        <field name="context">{'purchase_product_template': 1, 'default_purchase_ok': True, 'default_sale_ok': False, 'default_company_id': allowed_company_ids[0]}</field>
+        <field name="context">{'purchase_product_template': 1, 'default_purchase_ok': True, 'default_sale_ok': False, 'default_company_id': (context.get('allowed_company_ids') or [False])[0]}</field>
         <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_purchase_manager')])]"/>
     </record>
     <record id="action_sc_purchase_supplier_price" model="ir.actions.act_window">
