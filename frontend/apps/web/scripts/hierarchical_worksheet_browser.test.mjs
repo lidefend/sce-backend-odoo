@@ -110,14 +110,19 @@ async function mountWorksheet(page, profile) {
   await page.addScriptTag({ content: output.outputFiles[0].text });
   const column = { field: profile.tree_column, label: '记录', type: 'char', align: 'left', width: 260 };
   const numberColumn = { ...column, field: profile.number_field, label: profile.number_label };
+  const rate = profile.column_precisions?.cash_execution_rate;
+  const extraColumns = typeof rate === 'number'
+    ? [{ field: 'cash_execution_rate', label: '收款比例（%）', type: 'float', precision: rate, width: 108 }]
+    : [];
+  const columns = [column, ...(profile.number_label ? [numberColumn] : []), ...extraColumns];
   await page.evaluate((config) => { window.mountWorksheet(config); }, {
     hierarchy: { ...profile, navigation_depth: profile.navigation_depth ?? 4 },
     sheet: {
-      ...profile, fields: ['id', column.field, ...profile.navigation_groups.map((entry) => entry.field), ...(profile.number_field ? [profile.number_field] : [])],
+      ...profile, fields: ['id', ...columns.map(({ field }) => field), ...profile.navigation_groups.map((entry) => entry.field)],
       domain: profile.sheet_domain ?? [], domain_tabs: profile.sheet_domain_tabs ?? [],
-      page_size: 3, columns: profile.number_label ? [column, numberColumn] : [column],
+      page_size: 3, columns,
     },
-    detail: { tabs: [{ key: 'record', label: '详情', fields: [column] }] },
+    detail: { tabs: [{ key: 'record', label: '详情', fields: [column, ...extraColumns] }] },
     labels: { ...profile.labels, scope: '当前范围', search: '搜索', total_prefix: '共', total_suffix: '条' },
   });
 }
@@ -144,6 +149,12 @@ try {
     });
     const initial = [row(10, 1, 1, '首条记录'), row(11, 1, 1, '用户所选'), row(12, 2, 3, '另一项目')];
     const extra = [row(13, 1, 1, '后台续载'), row(14, 1, 2, '同名单位另一条')];
+    const rateCases = [[null, '--'], [false, '--'], ['', '--'], [0, '0.00'], [8.333, '8.33']];
+    const checkRate = action === 'action_construction_contract_income';
+    if (checkRate) {
+      assert.equal(profile.column_precisions.cash_execution_rate, 2);
+      [...initial, ...extra].forEach((record, index) => { record.cash_execution_rate = rateCases[index][0]; });
+    }
     const editing = [row(20, 3, 4, '新版本记录')];
     let releaseDrain;
     const drain = new Promise((resolve) => { releaseDrain = resolve; });
@@ -163,7 +174,7 @@ try {
     await mountWorksheet(page, profile);
     const surface = page.locator('[data-semantic-component="HierarchicalWorksheet"]');
     const grid = surface.locator('.worksheet-table-scroll');
-    const detail = surface.locator('[data-detail-field]');
+    const detail = surface.locator(`[data-detail-field="${field}"]`);
     await grid.getByText('首条记录', { exact: true }).waitFor();
     assert.equal(await surface.getAttribute('data-load-state'), 'loading', action);
     if (boq) {
@@ -206,6 +217,15 @@ try {
     }
     if (profile.number_label) {
       await surface.locator('.navigation-all').click();
+      if (checkRate) {
+        for (const [index, [value, expected]] of rateCases.entries()) {
+          const entry = grid.locator(`[data-record-id="${10 + index}"]`);
+          await entry.click();
+          assert.equal(await entry.getByText(expected, { exact: true }).count(), 1, 'row ' + JSON.stringify(value));
+          assert.equal(await surface.locator('[data-detail-field="cash_execution_rate"]').innerText(), expected, 'detail ' + JSON.stringify(value));
+        }
+        console.log('[hierarchical_worksheet_browser_test] PASS rate row + detail cases=' + rateCases.length);
+      }
       await surface.getByRole('searchbox', { name: '搜索' }).fill('HT-2026-13');
       await grid.getByText('HT-2026-13', { exact: true }).waitFor();
       assert.equal(await grid.getByText('首条记录', { exact: true }).count(), 0, action);

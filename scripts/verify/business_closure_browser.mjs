@@ -880,6 +880,90 @@ async function settlement(direction, priced) {
   assert.ok(!await button(/审批通过|审批驳回/).isVisible());
 }
 
+async function ledgerJourney(kind, level) {
+  const nav = await login('fixture_role_std_member_' + level);
+  const sample = fixture.ledger[kind];
+  let confirmedRead;
+  page.on('response',async res => {
+    if (!api(res)) return;
+    const {intent, params} = payload(res);
+    if (intent !== 'api.data' || !['list','read','read_group'].includes(params.op)) return;
+    if (!['construction.contract.' + kind,'sc.contract.change','sc.settlement.order'].includes(params.model)) return;
+    const body = await res.json().catch(()=>null);
+    const rows = body?.data?.records || [];
+    const record = rows.find(r=>JSON.stringify(r).includes(sample.title)) || {};
+    const facts = Object.fromEntries(Object.entries(record).filter(([k]) => /amount|state|_rate$/.test(k)));
+    if (params.op === 'read' && params.model === 'construction.contract.' + kind && record.id) {
+      confirmedRead = record;
+    }
+    report('ledger-read',{kind,level,op:params.op,model:params.model,trace:res.headers()['x-trace-id'],facts});
+  });
+  const inspect = async (menu, title) => {
+    await open(nav, menu);
+    const collection = page.locator(
+      '[data-semantic-component="ListPage"][data-collection-presentation="table"]:visible, '
+      + '[data-semantic-component="HierarchicalWorksheet"][data-state="ready"]:visible',
+    ).first();
+    const link = collection.getByText(title, { exact: true }).filter({ visible: true }).first();
+    await link.waitFor({timeout:12000});
+    const presentation = await collection.getAttribute('data-semantic-component');
+    report('ledger-list', {kind,level,menu,presentation,cols:await collection.getAttribute('data-visible-columns'),
+      text:await link.evaluate(el=>el.closest('tr')?.innerText || el.innerText)});
+    await link.click();
+    if (presentation === 'HierarchicalWorksheet') {
+      await collection.locator('[data-semantic-action="record.open"]').click();
+    }
+    await form().waitFor();
+  };
+  const contract = async (phase) => {
+    await inspect('menu_sc_p1_' + kind + '_contract', sample.title);
+    const expand = page.getByText(/履约信息|履约情况/).filter({visible:true}).first();
+    if (await expand.isVisible() && !await field('settlement_amount').isVisible()) await expand.click();
+    const values = {};
+    for (const name of ['amount_final','invoice_amount','uninvoiced_amount','settlement_amount',
+      ...(kind === 'income' ? ['received_amount','unreceived_amount'] : ['paid_amount','unpaid_amount'])]) {
+      if (await field(name).isVisible()) values[name] = await labelFor(field(name));
+    }
+    report('ledger-detail', {kind, level, phase, values});
+    return values;
+  };
+  const before = await contract('before');
+  if (level !== 'both') {
+    assert.equal('amount_final' in before, level === 'operating');
+    assert.equal((kind === 'income' ? 'received_amount' : 'paid_amount') in before, level === 'funding');
+    assert.equal(confirmedRead?.invoice_amount, 300);
+    if (kind === 'expense') {
+      const paidAliases = ['historical_confirmed_paid_amount', 'historical_amount_pending_confirmation',
+        'new_system_flow_paid_amount', 'cumulative_paid_amount'];
+      if (level === 'funding') {
+        assert.equal(confirmedRead.new_system_flow_paid_amount, 100);
+        assert.equal(confirmedRead.cumulative_paid_amount, 100);
+      } else {
+        for (const key of paidAliases) assert.equal(Object.hasOwn(confirmedRead, key), false, key);
+      }
+    }
+    return;
+  }
+  const verifyState = async expected => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await form().waitFor();
+    const state = captures.get(page).contracts.at(-1)?.mainData?.state;
+    assert.equal(state, expected);
+  };
+  await inspect('menu_sc_p1_' + kind + '_settlement', sample.title);
+  await execute(/^提交(结算单|审批)?$/);
+  await verifyState('approve');
+  await inspect('menu_sc_p1_contract_change', sample.title);
+  await execute(/^提交(变更|审批|生效)?$/);
+  await verifyState('effective');
+  const after = await contract('after');
+  for (const [key, expected] of Object.entries({amount_final:1200,invoice_amount:300,uninvoiced_amount:900,
+    settlement_amount:230, [kind === 'income' ? 'received_amount':'paid_amount']:100,
+    [kind === 'income' ? 'unreceived_amount':'unpaid_amount']:1100})) {
+    assert.ok(after[key]?.replace(/,/g,'').includes(String(expected)), key);
+  }
+}
+
 async function taxReport(view) {
   await open(await login('fixture_role_std_finance'),'menu_sc_product_tax_report_v1');
   mark('tax drilldown ' + view);
@@ -941,7 +1025,13 @@ async function run(id, task) {
   }
 }
 try {
-  if (env.FE_DECISIONS) {
+  if (env.FE_LEDGER_ONLY === '1') {
+    for (const kind of ['income','expense']) {
+      for (const level of ['both','operating','funding','none']) {
+        await run(kind + '-' + level, () => ledgerJourney(kind,level));
+      }
+    }
+  } else if (env.FE_DECISIONS) {
     const decisions = JSON.parse(env.FE_DECISIONS);
     assert.equal(decisions.length, 2);
     await run('approval', () => decide(decisions[0], true));

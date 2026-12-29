@@ -438,11 +438,13 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
         scope = os.environ.get('SC_FE_STD_02', '')
-        if scope not in ('', '1', 'display', 'joint', 'controls'):
+        if scope not in ('', '1', 'display', 'joint', 'controls', 'ledger'):
             raise ValueError('unknown FE-STD-02 scope')
         if scope:
             env['SC_FE_STD_02'] = '1'
-            if scope in ('joint', 'controls'):
+            if scope == 'ledger':
+                env['FE_LEDGER_ONLY'] = '1'
+            if scope in ('joint', 'controls', 'ledger'):
                 env['FE_JOINT_ONLY'] = '1'
                 if scope == 'controls':
                     env['FE_CONTROLS_ONLY'] = '1'
@@ -600,7 +602,7 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
                 receipt['approval_status'] = receipt.pop('release_status')
             elif purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
-                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint', 'controls': 'FE-STD-02-controls'}.get(scope, 'seeded')
+                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint', 'controls': 'FE-STD-02-controls', 'ledger': 'FE-03B'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()

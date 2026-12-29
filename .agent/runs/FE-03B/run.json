@@ -1,0 +1,92 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "FE-03B",
+  "branch": "feature/fe-03b-final",
+  "status": "active",
+  "goal": ".agent/goals/FE-03B.yaml",
+  "record": ".agent/goals/FE-03B.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FE-03B/run.json",
+    ".agent/goals/FE-03B.yaml",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/test/frontend_productization_fixture.sh",
+    "scripts/verify/business_closure_browser.mjs",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "docs/ops/iterations/fe-03b.md",
+    "AGENTS.md",
+    "docs/architecture/stable_baseline_iteration_invariants_v1.md",
+    "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+    "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "frontend"
+  },
+  "baseline_sha": "8eac6074ee62e5dbeb406547dc10a14c2029e0a0",
+  "checks": {
+    "fixture": {
+      "target": "verify.acceptance.disposable.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py"
+      ]
+    },
+    "browser": {
+      "target": "verify.frontend.purchase_draft.browser",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py"
+      ]
+    },
+    "worksheet": {
+      "kind": "offline",
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/scripts/hierarchical_worksheet_browser.test.mjs"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交唯一 Draft 供独立终审，保留独立概览和分组合计的证据边界。",
+  "validation_trace": "责任差异来自 1a7d1508d2a2ea699c22dc5fe915a9688c6b3e52..6c940d4cd66550d0e6f3b6262566ad6cf9c8f9da。当前基线已包含 #1450 和 #1453。配对 #1450，在受管隔离库以普通用户复验收支合同履约、列表、详情、分组与金额边界。只使用原生单据，禁止写入展示汇总或前端补算。 按 AGENTS.md「开发阶段单向前迭代」执行。FE-03B 只验当前版本全新安装及新建业务单据，不准备或回填历史 80／40 样本。 d30a11b657a87ad9e9604230fd8e1033513423d3 配对 06bf16ad3 实测 8/8。#1452 同步后按输入复用业务证据，见 docs/ops/iterations/fe-03b.md。 追加公共工作表浮点显示修正。hierarchical_worksheet_browser.test.mjs 中 action_construction_contract_income 同时核对行和详情，null 反例复现，修复后 5 组通过。日志 .runtime/fe03b-d30a11b65/display-{red,after}.log。仅为模拟响应的真实组件测试。受管刷新三份渲染清单，含主线既有摘要差异。"
+}
