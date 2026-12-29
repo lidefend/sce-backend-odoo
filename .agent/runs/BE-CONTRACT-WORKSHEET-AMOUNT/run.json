@@ -1,0 +1,77 @@
+{
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core",
+      "reason": "核对两张原生履约工作表、合同详情与 V2 投影。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "schema_version": 2,
+  "id": "BE-CONTRACT-WORKSHEET-AMOUNT",
+  "branch": "fix/contract-worksheet-final-price",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
+  "record": ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
+  "baseline_sha": "1a7d1508d2a2ea699c22dc5fe915a9688c6b3e52",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-CONTRACT-WORKSHEET-AMOUNT.yaml",
+    ".agent/runs/BE-CONTRACT-WORKSHEET-AMOUNT/run.json",
+    "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+    "addons/smart_construction_core/models/core/historical_payment_fact.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/tests/test_contract_execution_component_profile.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/views/core/contract_views.xml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 安装态"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+        "addons/smart_construction_core/models/core/historical_payment_fact.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/tests/test_contract_execution_component_profile.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/views/core/contract_views.xml"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "核验收支工作表、开票展示及现有金额授权。在受管安装态与精确 HEAD 四项 CI 通过后收口。",
+  "native_reuse": {
+    "decision": "复用原生最终合同价、累计开票及未开票字段",
+    "upstream": "现有合同执行态势、原生树表及动作配置",
+    "gap": "正式履约工作表仍将未税金额作为概览主金额，支出履约表单未声明开票字段；支出合同派生的付款汇总未纳入资金授权",
+    "extension": "原生工作表与履约表单消费既有金额，未税金额独立保留；派生付款字段复用现有资金金额原生组及同角色范围检查",
+    "verification": "验证原生树表、安装契约投影及同组真实业务事实",
+    "candidate_digest": ""
+  },
+  "execution_evidence": {}
+}

@@ -70,6 +70,10 @@ class TestContractExecutionComponentProfile(TransactionCase):
                 number_fields = root.xpath("./field[@name='name']")
                 self.assertEqual(len(number_fields), 1)
                 self.assertEqual(number_fields[0].get("string"), "平台合同编号")
+                self.assertEqual(
+                    root.xpath("./field[@name='amount_final']/@sum"), ["最终合同价合计"]
+                )
+                self.assertEqual(root.xpath("./field[@name='amount_untaxed']/@optional"), ["hide"])
                 if case.get("leading_columns"):
                     self.assertEqual(
                         field_names[: len(case["leading_columns"])],
@@ -103,6 +107,11 @@ class TestContractExecutionComponentProfile(TransactionCase):
                     for field in tab["fields"]
                 )
                 self.assertFalse(referenced_fields - declared_fields)
+                tabs = {tab["key"]: tab["fields"] for tab in profile["tabs"]}
+                self.assertIn("amount_final", tabs["execution"])
+                self.assertIn("invoice_amount", tabs["execution"])
+                self.assertNotIn("amount_untaxed", tabs["execution"])
+                self.assertIn("amount_untaxed", tabs["contract"])
 
     def test_effective_action_projection_selects_ready_worksheet(self):
         for case in PROFILE_CASES:
@@ -144,6 +153,10 @@ class TestContractExecutionComponentProfile(TransactionCase):
                     ["平台合同编号"],
                 )
                 self.assertGreaterEqual(len(config["detail"]["tabs"]), 2)
+                self.assertEqual(
+                    [column["label"] for column in config["sheet"]["columns"] if column["field"] == "amount_final"],
+                    ["最终合同价"],
+                )
 
     def test_contract_reader_receives_same_registered_semantic(self):
         user = self.env["res.users"].create(
