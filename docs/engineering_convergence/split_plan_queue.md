@@ -106,12 +106,12 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 1654 | DevOps owner | `scripts/audit/test_approval_authority_audit.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1652 | DevOps owner | `scripts/release/release_publication.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1645 | Frontend owner | `frontend/apps/web/src/layouts/AppShell.vue` | Extract composables, child panels, data adapters, and action handlers; keep the route component as orchestration shell. |
+| P2 | 1634 | Construction backend owner | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P2 | 1618 | DevOps owner | `scripts/ops/registry_audit_environment.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1611 | Construction backend owner | `addons/smart_construction_core/models/support/business_role_change.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 1602 | DevOps owner | `scripts/ci/backend_suite_plan.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1592 | DevOps owner | `scripts/ops/dev_acceptance_release_probe.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1590 | Construction backend owner | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
-| P2 | 1588 | Construction backend owner | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P2 | 1583 | DevOps owner | `scripts/verify/test_acceptance_evolution_binding_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1538 | DevOps owner | `scripts/ops/agent_dispatch_inbox.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1517 | Construction backend owner | `addons/smart_construction_core/core_extension_policy_maps.py` | Define owner-specific decomposition plan before adding unrelated behavior. |

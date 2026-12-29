@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import os
+import multiprocessing
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +14,138 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/dev'))
 import frontend_release_disposable as runner
+
+
+def browser_worker(common, workspace, release, crash=False):
+    runner.ROOT = common / workspace
+    runner.ROOT.mkdir()
+    with patch.dict(os.environ, {'SC_DISPOSABLE_WAIT_SECONDS': '20'}):
+        try:
+            with runner.disposable_lease(common, workspace, 'a' * 40):
+                with (common / 'events').open('a') as log:
+                    print('start', workspace, file=log, flush=True)
+                    if crash:
+                        os._exit(7)
+                    if not release.wait(15):
+                        raise AssertionError('test barrier timed out')
+                    print('end', workspace, file=log)
+        except ValueError as exc:
+            if str(exc) != 'browser wait cancelled':
+                raise
+
+
+class DisposableQueueTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.common = Path(folder.name)
+        self.ctx = multiprocessing.get_context('spawn')
+
+    def start_worker(self, name, crash=False):
+        release = self.ctx.Event()
+        process = self.ctx.Process(target=browser_worker, args=(self.common, name, release, crash))
+        process.start()
+        self.addCleanup(process.join, 20)
+        self.addCleanup(release.set)
+        return process, release
+
+    def wait_for(self, owner, waiting):
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            status = runner.inspect_queue(self.common)
+            if ((status['holder'] or {}).get('purpose') == owner
+                    and [r['purpose'] for r in status['waiting']] == waiting):
+                return status
+            time.sleep(0.04)
+        self.fail(str(status))
+
+    def test_three_workspaces_enter_fifo_with_one_writer(self):
+        with patch.dict(os.environ, {'SC_DISPOSABLE_WAIT_SECONDS': '0'}):
+            first, a = self.start_worker('a')
+            self.wait_for('a', [])
+            second, b = self.start_worker('b')
+            self.wait_for('a', ['b'])
+            third, c = self.start_worker('c')
+            snapshot = self.wait_for('a', ['b', 'c'])
+            self.assertEqual([r['position'] for r in snapshot['waiting']], [1, 2])
+            self.assertIn('running_seconds', snapshot['holder'])
+            with self.assertRaisesRegex(ValueError, 'timed out'):
+                with runner.disposable_lease(self.common, 'fourth', 'd' * 40):
+                    self.fail('another writer')
+            a.set()
+            self.wait_for('b', ['c'])
+            b.set()
+            self.wait_for('c', [])
+            c.set()
+            for worker in (first, second, third):
+                worker.join(5)
+                self.assertEqual(worker.exitcode, 0)
+            self.assertEqual((self.common / 'events').read_text().splitlines(),
+                             ['start a', 'end a', 'start b', 'end b', 'start c', 'end c'])
+            self.wait_for(None, [])
+
+    def test_only_self_can_cancel_wait_and_crash_reclaims_private_ticket(self):
+        with runner.disposable_lease(self.common, 'owner', 'a' * 40):
+            waiter, _ = self.start_worker('waiting')
+            snapshot = self.wait_for('owner', ['waiting'])
+            token = snapshot['waiting'][0]['ticket']
+            for forbidden in (token, snapshot['holder']['ticket']):
+                with self.assertRaisesRegex(ValueError, 'waiting ticket'):
+                    runner.inspect_queue(self.common, forbidden)
+            with patch.object(runner, 'ROOT', self.common / 'waiting'):
+                runner.inspect_queue(self.common, token)
+            waiter.join(5)
+            self.assertEqual(waiter.exitcode, 0)
+            self.wait_for('owner', [])
+        crashed, _ = self.start_worker('crashed', crash=True)
+        crashed.join(5)
+        self.assertEqual(crashed.exitcode, 7)
+        with runner.disposable_lease(self.common, 'next', 'b' * 40):
+            self.wait_for('next', [])
+        self.wait_for(None, [])
+
+    def test_retained_project_is_visible_and_only_its_owner_can_recover(self):
+        root = self.common / 'purchase'
+        folder = root / '.runtime/frontend-release-disposable'
+        folder.mkdir(parents=True)
+        owner = folder / 'owner.json'
+        metadata = dict(root=str(root), purpose='purchase', profile={'COMPOSE_PROJECT_NAME': 'shared',
+                                                                   'private': 'not-for-display'})
+        owner.write_text(json.dumps(metadata))
+        (self.common / 'HEAD').touch()
+        listing = f'worktree {root}\0HEAD abc\0\0'
+        with patch.object(runner, 'command', return_value=subprocess.CompletedProcess([], 0, listing)), \
+                patch.dict(os.environ, {'SC_DISPOSABLE_WAIT_SECONDS': '0'}):
+            snapshot = runner.inspect_queue(self.common)
+            self.assertEqual(snapshot['retained'][0]['project'], 'shared')
+            self.assertNotIn('not-for-display', json.dumps(snapshot))
+            with self.assertRaisesRegex(ValueError, 'timed out'):
+                with runner.disposable_lease(self.common, 'approval', 'b' * 40, 'shared'):
+                    self.fail('foreign retained project')
+            rows = [dict(ticket='a', project='shared', root='/approval', purpose='approval'),
+                    dict(ticket='b', project='shared', root=str(root), purpose='purchase')]
+            self.assertEqual(runner.first_eligible(rows, snapshot['retained']), 'b')
+            self.assertEqual(runner.first_eligible(rows, []), 'a')
+            with patch.object(runner, 'ROOT', root):
+                with runner.disposable_lease(self.common, 'purchase', 'a' * 40, 'shared'):
+                    self.assertEqual(runner.inspect_queue(self.common)['holder']['root'], str(root))
+            self.assertEqual(json.loads(owner.read_text()), metadata)
+
+    def test_revalidate_before_provision(self):
+        for reason in ('candidate', 'runtime profile'):
+            heads = iter(['a' * 40, ('b' if reason == 'candidate' else 'a') * 40])
+
+            def execute(args, env, **kwargs):
+                value = str(self.common) if '--git-common-dir' in args else next(heads) if 'HEAD' in args else ''
+                return subprocess.CompletedProcess(args, 0, value, '')
+
+            with self.subTest(reason=reason), patch.object(runner, 'command', execute), \
+                    patch.object(runner, 'resolve', side_effect=[{}, {'new': True}]), \
+                    patch.object(runner, 'require_absent') as provision, \
+                    self.assertRaisesRegex(ValueError, reason + ' changed'):
+                runner.main()
+            provision.assert_not_called()
+            self.wait_for(None, [])
 
 
 class DisposableReleaseTest(unittest.TestCase):
@@ -218,6 +352,18 @@ for (const existing of [false, true]) {
             os.environ['DELIVERY_HARDENING_CPU_PROFILE'] = '../../untrusted'
             with self.assertRaises(ValueError):
                 runner.isolated_environment(True)
+
+    def test_queue_commands_never_start_a_browser_or_release(self):
+        status = subprocess.check_output(["make", "-n", "verify.acceptance.disposable.status"],
+                                         cwd=ROOT, text=True)
+        cancel = subprocess.check_output(["make", "-n", "verify.acceptance.disposable.cancel"],
+                                         cwd=ROOT, text=True)
+        self.assertIn("frontend_release_disposable.py --status", status)
+        self.assertIn("frontend_release_disposable.py --cancel", cancel)
+        for plan in (status, cancel):
+            self.assertNotIn("--purchase-draft", plan)
+            self.assertNotIn("acceptance.runtime.carrier.provision", plan)
+            self.assertNotIn("verify.frontend.release.local", plan)
 
     def test_purchase_entry_is_separate_from_full_release(self):
         plan = subprocess.check_output(["make", "-n", "verify.frontend.purchase_draft.browser"],

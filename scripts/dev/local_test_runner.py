@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack, nullcontext
 import fcntl
+from contextvars import ContextVar
 import hashlib
 from ipaddress import IPv4Network
 import json
@@ -122,6 +123,26 @@ def normalized_test_scope(env_name: str, label: str):
     return value
 
 
+def check_static_fact_errors(configuration, native_field):
+    """Consume the classifier verdict without attempting installed-result inference."""
+    fields = native_field or {}
+    # Only file:field verdicts and syntax errors are conclusive. A missing
+    # dependency graph alone does not establish a bad field declaration.
+    details = [reason for reason in fields.get('blocked_reasons') or []
+               if isinstance(reason, str) and ('SyntaxError:' in reason or
+                   (re.match(r'^.+\.py:\w+: ', reason) and not reason.endswith('model identity is not static')))]
+    if fields.get('mapping_status') == 'blocked' and details:
+        raise ValueError('native field scope is not executable: ' + ' | '.join(map(str, details))
+                         + '. Supply an explicit native field mapping or a statically declared argument.')
+    scope = configuration or {}
+    reason = str(scope.get('unresolved_fact_scope') or '')
+    # Unknown loader semantics and lifecycle changes still require installed facts.
+    if reason.startswith(('ParseError:', 'SyntaxError:', 'XMLSyntaxError:', 'JSONDecodeError:')):
+        paths = ', '.join(scope.get('paths') or [])
+        raise ValueError(f'configuration result mapping required: {paths}: {reason}. '
+                         'Correct the declaration syntax at the reported location.')
+
+
 def test_scope_receipt_values():
     configuration = normalized_test_scope(
         'SC_CONFIGURATION_FACT_SCOPE',
@@ -206,8 +227,20 @@ def selection(module: str, tags: str) -> tuple[str, str]:
     return module, tags
 
 
+# Count only statements the runner submits itself. Archive internals, server
+# bookkeeping and Odoo queries belong to different measurement domains.
+_CONTROL_SQL = ContextVar('local_test_control_sql', default=None)
+
+
 def command(argv, env, *, capture=True):
-    return subprocess.run(argv, cwd=ROOT, env=env, text=True, capture_output=capture, check=True)
+    result = subprocess.run(argv, cwd=ROOT, env=env, text=True, capture_output=capture, check=True)
+    counters = _CONTROL_SQL.get()
+    if counters is not None and 'exec' in argv and 'db' in argv:
+        db = argv.index('db')
+        tool = argv[db + 1] if db + 1 < len(argv) else None
+        if tool in ('createdb', 'dropdb') or (tool == 'psql' and '-Atc' in argv):
+            counters[tool] = counters.get(tool, 0) + 1
+    return result
 
 
 def test_network(project, env, *, create=False):
@@ -295,6 +328,47 @@ def outcome(log: str, module: str, database: str) -> list[str]:
     if not any(x.startswith(module + '.tests.') for x in starts):
         raise ValueError('requested module executed no tests')
     return sorted(starts)
+
+
+def fact_stage_metrics(log):
+    """Keep P4's exclusive work totals intact. Details are drill-downs, never additional cost."""
+    stages = {}
+    for name, sql, seconds in re.findall(
+            r'^FACT_WORK_BEGIN=(\w+)\r?\n.*?^FACT_WORK_END=\1 sql=(\d+) seconds=(\d+\.\d+)\s*$', log, re.M | re.S):
+        stages[name] = dict(sql=int(sql), seconds=float(seconds))
+    details = {}
+    for name, sql, seconds in re.findall(
+            r'^FACT_DETAIL=(\w+) sql=(\d+) seconds=(\d+\.\d+)\s*$', log, re.M):
+        row = details.setdefault(name, dict(calls=0, sql=0, seconds=0.0))
+        row['calls'] += 1
+        row['sql'] += int(sql)
+        row['seconds'] = round(row['seconds'] + float(seconds), 6)
+    result = {}
+    if stages:
+        result['fact_work'] = stages
+    if details:
+        result['fact_detail'] = details
+    return result
+
+
+def preparation_metrics(output, database, clone_seconds):
+    """Odoo module-load counters and administrative SQL have different scopes."""
+    metrics = {}
+    if clone_seconds is not None:
+        metrics['clone_seconds'] = round(clone_seconds, 3)
+    prepare = output / 'prepare.log'
+    if prepare.exists():
+        loads = re.findall(
+            rf'INFO {re.escape(database)} odoo\.modules\.loading: '
+            r'(\d+) modules loaded in ([\d.]+)s, (\d+) queries \(\+(\d+) extra\)',
+            prepare.read_text(),
+        )
+        if loads:
+            metrics['template_module_loads'] = [
+                dict(modules=int(n), seconds=float(duration), sql=int(sql), extra_sql=int(extra))
+                for n, duration, sql, extra in loads
+            ]
+    return metrics
 
 
 def orm_execution_metrics(log, database):
@@ -643,6 +717,15 @@ def image_identity(config, env):
 
 
 def main(argv=None):
+    counters = {}
+    token = _CONTROL_SQL.set(counters)
+    try:
+        return run_local(argv, counters)
+    finally:
+        _CONTROL_SQL.reset(token)
+
+
+def run_local(argv, counters):
     ap = argparse.ArgumentParser()
     ap.add_argument('action', choices=['prepare', 'up', 'down', 'test'])
     ap.add_argument('--env-file', type=Path, default=PROFILE)
@@ -666,6 +749,7 @@ def main(argv=None):
                 native_field_scope,
                 scope_sha256,
             ) = test_scope_receipt_values()
+            check_static_fact_errors(configuration_fact_scope, native_field_scope)
             release_mode = product_fact_release_mode()
             template_module = str(
                 os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
@@ -720,6 +804,7 @@ def main(argv=None):
                 teardown.callback(command, dc + ['down'], env)
             command(dc + ['up', '-d', '--wait', 'db', 'redis'], env)
             prerequisites_ready = time.monotonic()
+            counters.clear()
             if args.action == 'up':
                 return 0
             # Exact disposable target only. DB and volume names cannot be overridden.
@@ -801,6 +886,7 @@ def main(argv=None):
             archive_exported = False
             template_reused = False
             template_decision = "rebuild:template_reuse_disabled"
+            clone_seconds = None
             template_ready = False
             template_exists = False
             database_comment = ""
@@ -938,7 +1024,9 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     archive_exported = template_archive.export_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database, values,
                     )
+                clone_started = time.monotonic()
                 command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
+                clone_seconds = time.monotonic() - clone_started
                 template_reused = True
             carrier = identity['COMPOSE_PROJECT_NAME'] + '-attempt-' + output.name
             # Transient data-dir prevents prior filestore/sessions/config leakage.
@@ -966,6 +1054,8 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
             check_frozen(env, head_before, source_before)
             run = frozen_dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(snapshot / ORDER_DRIVER.relative_to(ROOT)) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(snapshot / SCOPE_TRANSPORT.relative_to(ROOT)) + ':/tmp/product_fact_scope_transport.py:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
             template_ready_at = time.monotonic()
+            template_control_sql = counters.copy()
+            counters.clear()
             process_status = 1
             cleanup = 'not_run'
             try:
@@ -978,6 +1068,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 process_status = 127
             finally:
                 execution_finished = time.monotonic()
+                counters.clear()
                 try:
                     cleanup = cleanup_carrier(
                         carrier,
@@ -1030,6 +1121,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 template_archive_exported=archive_exported,
                 orm_metrics={
                     **orm_execution_metrics(text, database),
+                    **fact_stage_metrics(text),
+                    **preparation_metrics(output, database, clone_seconds),
+                    'template_and_clone_control_sql': template_control_sql,
+                    'cleanup_control_sql': sum(counters.values()),
                     'prerequisite_seconds': round(prerequisites_ready - started, 3),
                     'template_and_clone_seconds': round(template_ready_at - prerequisites_ready, 3),
                     'odoo_carrier_seconds': round(execution_finished - template_ready_at, 3),

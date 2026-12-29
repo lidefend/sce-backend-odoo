@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from contextlib import contextmanager
 import errno
 import time
 import fcntl
@@ -242,6 +243,171 @@ def purchase_draft(env, *, snapshot=False):
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 
+@contextmanager
+def queue_state(common):
+    """Serialize small metadata changes only. The existing writer lock remains authoritative."""
+    folder = common / 'frontend-release-disposable.queue'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    with (folder / 'guard').open('a') as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        rows = []
+        for path in sorted(folder.glob('*.ticket')):
+            with path.open() as stream:
+                try:
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    rows.append(json.load(stream))
+                else:
+                    # A dead process lost its private lock. Never touch its runtime.
+                    path.unlink()
+        yield folder, rows
+
+
+def retained_environments(common):
+    """A failed run can leave a project reserved after the kernel lock is free."""
+    if not (common / 'HEAD').is_file():
+        return []
+    listing = command(['git', '--git-dir=' + str(common), 'worktree', 'list', '--porcelain', '-z'],
+                      isolated_environment(), capture=True).stdout
+    reservations = []
+    for entry in listing.split('\0'):
+        if not entry.startswith('worktree '):
+            continue
+        root = Path(entry.removeprefix('worktree '))
+        owner = root / '.runtime/frontend-release-disposable/owner.json'
+        if not owner.is_file() or owner.is_symlink():
+            continue
+        try:
+            data = json.loads(owner.read_text())
+            if data['root'] == str(root):
+                reservations.append(dict(root=str(root), project=data['profile']['COMPOSE_PROJECT_NAME'],
+                                         purpose=data.get('purpose', 'release'), head=data.get('head')))
+        except (OSError, ValueError, TypeError, KeyError):
+            # Metadata is advisory. The writer must still prove ownership or absence.
+            continue
+    return reservations
+
+
+def first_eligible(rows, reserved):
+    for row in rows:
+        # Only the retaining checkout may retry its own project. Earlier
+        # unrelated waiters keep their position while the owner recovers it.
+        if all(item['project'] != row['project'] or
+               (item['root'], item['purpose']) == (row['root'], row['purpose']) for item in reserved):
+            return row['ticket']
+    return None
+
+
+def queue_snapshot(common, rows, reserved=None):
+    now = time.monotonic()
+    result = dict(holder=None, waiting=[])
+    for row in rows:
+        info = dict(row, elapsed_seconds=int(now - row['started']))
+        if row.get('acquired') is not None:
+            info['running_seconds'] = int(now - row['acquired'])
+            result['holder'] = info
+        else:
+            result['waiting'].append(dict(info, position=len(result['waiting']) + 1))
+    # An older checkout can hold the original lock without a ticket.
+    if not result['holder']:
+        lock = common / 'frontend-release-disposable.lock'
+        if lock.exists():
+            with lock.open() as stream:
+                try:
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    result['holder'] = dict(purpose='legacy')
+                    legacy_holder(lock, result['holder'])
+    if not result['holder']:
+        result['retained'] = retained_environments(common) if reserved is None else reserved
+    return result
+
+
+def legacy_holder(lock, holder):
+    """Best-effort Linux diagnostics. Never signal a PID or expose arbitrary argv."""
+    try:
+        stat = lock.stat()
+        key = f'{os.major(stat.st_dev):02x}:{os.minor(stat.st_dev):02x}:{stat.st_ino}'
+        for line in Path('/proc/locks').read_text().splitlines():
+            parts = line.split()
+            if parts[1] != 'FLOCK' or parts[5] != key:
+                continue
+            process = Path('/proc') / parts[4]
+            args = (process / 'cmdline').read_bytes().split(b'\0')
+            purpose = next((arg.decode() for arg in args if arg in
+                            (b'--purchase-draft', b'--approval', b'--probe')), 'legacy')
+            ticks = int((process / 'stat').read_text().rsplit(')', 1)[1].split()[19])
+            holder.update(pid=int(parts[4]), purpose=purpose, root=os.readlink(process / 'cwd'),
+                          process_seconds=int(time.clock_gettime(time.CLOCK_BOOTTIME)
+                                              - ticks / os.sysconf('SC_CLK_TCK')))
+            return
+    except (OSError, IndexError, ValueError, AttributeError):
+        pass
+
+
+def inspect_queue(common, cancel=None):
+    with queue_state(common) as (folder, rows):
+        if cancel is not None:
+            match = next((r for r in rows if r['ticket'] == cancel and r['root'] == str(ROOT)), None)
+            if not match or 'acquired' in match:
+                raise ValueError('only a waiting ticket in this checkout can be cancelled')
+            (folder / (cancel + '.ticket')).unlink()
+            rows.remove(match)
+        return queue_snapshot(common, rows)
+
+
+@contextmanager
+def disposable_lease(common, purpose, head, project=None):
+    timeout = int(os.environ.get('SC_DISPOSABLE_WAIT_SECONDS', '1800'))
+    if timeout < 0:
+        raise ValueError('SC_DISPOSABLE_WAIT_SECONDS must be nonnegative')
+    start = time.monotonic()
+    with queue_state(common) as (folder, _):
+        token = f'{time.monotonic_ns():020d}-{secrets.token_hex(6)}'
+        row = dict(ticket=token, root=str(ROOT), purpose=purpose, pid=os.getpid(), head=head, started=start, project=project)
+        path = folder / (token + '.ticket')
+        ticket = path.open('x+')
+        fcntl.flock(ticket, fcntl.LOCK_EX)
+        json.dump(row, ticket)
+        ticket.flush()
+    try:
+        with (common / 'frontend-release-disposable.lock').open('a') as writer:
+            report = start
+            first = True
+            while True:
+                with queue_state(common) as (_, rows):
+                    if not path.exists():
+                        raise ValueError('browser wait cancelled')
+                    now = time.monotonic()
+                    if not first and now >= start + timeout:
+                        raise ValueError('browser lease timed out')
+                    active = any('acquired' in item for item in rows)
+                    reserved = [] if active else retained_environments(common)
+                    if not active and first_eligible(rows, reserved) == token:
+                        try:
+                            fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            pass
+                        else:
+                            ticket.seek(0)
+                            json.dump(dict(row, acquired=now), ticket)
+                            ticket.truncate()
+                            ticket.flush()
+                            break
+                    if now >= report:
+                        print('[browser.queue]', json.dumps(queue_snapshot(common, rows, reserved)), flush=True)
+                        report = now + 30
+                    if timeout == 0:
+                        raise ValueError('browser lease timed out')
+                first = False
+                time.sleep(min(1, max(0, start + timeout - time.monotonic())))
+            yield
+    finally:
+        with queue_state(common):
+            path.unlink(missing_ok=True)
+            ticket.close()
+
+
 def main(probe=False, purchase=False, cleanup_only=False):
     if cleanup_only and not purchase:
         raise ValueError('only purchase supports cleanup verification')
@@ -269,8 +435,12 @@ def main(probe=False, purchase=False, cleanup_only=False):
                 env['FE_DISPLAY_ONLY'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                           env, capture=True).stdout.strip())
-    with (common / 'frontend-release-disposable.lock').open('w') as lease:
-        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with disposable_lease(common, purpose, head, profile.get('COMPOSE_PROJECT_NAME')):
+        if (command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip()
+                or command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip() != head):
+            raise ValueError('candidate changed while waiting for browser lease')
+        if profile != (resolve('disposable', purchase=True) if purchase else resolve('disposable')):
+            raise ValueError('runtime profile changed while waiting for browser lease')
         owner_path = STATE / 'owner.json'
         owner = json.loads(owner_path.read_text()) if owner_path.exists() else None
         if owner is not None and (owner.get('root') != str(ROOT) or owner.get('profile') != profile):
@@ -420,6 +590,12 @@ def main(probe=False, purchase=False, cleanup_only=False):
 
 if __name__ == '__main__':
     try:
+        if sys.argv[1:] in (['--status'], ['--cancel']):
+            common_dir = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                      isolated_environment(), capture=True).stdout.strip())
+            cancel = os.environ.get('SC_DISPOSABLE_TICKET', '') if sys.argv[1] == '--cancel' else None
+            print(json.dumps(inspect_queue(common_dir, cancel), indent=2))
+            raise SystemExit(0)
         if len(sys.argv) > 2 and sys.argv[1] == '--stage':
             raise SystemExit(offline_stage(sys.argv[2], sys.argv[3:]))
         if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):

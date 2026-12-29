@@ -498,6 +498,7 @@
     "fix/contract-amount-single-source": ".agent/runs/BE-CONTRACT-AMOUNT-SOURCE-01/run.json",
     "feature/contract-ledger-source-amount-scope": ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
     "feature/native-amount-field-retirement-result": ".agent/runs/NATIVE-AMOUNT-FIELD-RETIREMENT-01/run.json",
-    "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json"
+    "feature/be-contract-ledger-01": ".agent/runs/BE-CONTRACT-LEDGER-01/run.json",
+    "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json"
   }
 }

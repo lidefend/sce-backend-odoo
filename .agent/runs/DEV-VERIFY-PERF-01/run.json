@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d724c24d5d81a1d7d31338a3f3dc1670a28563b7",
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 Make checks and separately governed local.test disposable evidence only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Replay static errors before runtime, measure the unique ORM carrier and verify worktree lease isolation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact PR head and current main require public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "local": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "make/dev.mk"
+      ]
+    },
+    "queue": {
+      "kind": "offline",
+      "target": "verify.acceptance.disposable.unit",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "make/frontend.mk"
+      ]
+    },
+    "orm": {
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/product_fact_scope_transport.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+      ],
+      "target": "verify.product.fact_closure.orm"
+    }
+  },
+  "status": "verification_pending",
+  "id": "DEV-VERIFY-PERF-01",
+  "goal": ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+  "record": ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+  "branch": "feature/dev-verify-perf-01",
+  "blockers": [],
+  "next_exact_step": "Validate phase evidence in the sole ORM carrier and replay mixed selectors after the P4 integration.",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-PERF-01.yaml",
+    ".agent/runs/DEV-VERIFY-PERF-01/run.json",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "make/frontend.mk",
+    "docs/ops/iterations/dev_verify_perf_01.md",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+  ]
+}
