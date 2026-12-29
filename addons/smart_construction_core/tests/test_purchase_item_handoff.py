@@ -2,6 +2,7 @@
 import logging
 from datetime import timedelta
 
+from lxml import etree
 from psycopg2.errors import SerializationFailure
 
 from odoo import SUPERUSER_ID, api
@@ -376,6 +377,15 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(action["views"], [(
             self.env.ref("smart_construction_core.view_sc_material_warehouse_receipt_form").id, "form",
         )])
+        self.assertFalse(picking.env.su)
+        view = picking.get_view(view_id=action["views"][0][0], view_type="form")
+        arch = etree.fromstring(view["arch"])
+        for relation in ("move_ids", "move_line_ids"):
+            tree, = arch.xpath(f".//field[@name='{relation}']/tree")
+            self.assertTrue(tree.xpath("./field[@name='product_id']"))
+            for dependency in ("company_id", "product_uom_category_id"):
+                node, = tree.xpath(f"./field[@name='{dependency}']")
+                self.assertIn(node.get("column_invisible"), ("1", "True"))
         self.assertEqual(picking.action_sc_return_to_material_inbound()["res_id"], inbound.id)
         with self.assertRaisesRegex(ValidationError, "没有"), self.env.cr.savepoint():
             picking.with_user(self.actors["material_user"]).action_sc_validate_material_receipt()

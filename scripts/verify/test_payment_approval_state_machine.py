@@ -806,6 +806,27 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             ns['_compute_payment_request_types']([row])
             self.assertEqual(row.payment_request_types, expected, flow)
 
+    def test_warehouse_domains_use_dependencies_in_their_own_subview(self):
+        xml = ET.parse(ROOT / 'addons/smart_construction_core/views/core/material_acceptance_views.xml')
+        form = xml.find(".//record[@id='view_sc_material_warehouse_receipt_form']/field[@name='arch']/form")
+        for name in ('company_id', 'location_id', 'location_dest_id'):
+            self.assertIsNotNone(form.find(f"./sheet/group/group/field[@name='{name}']"))
+        for relation, unit in (('move_ids', 'product_uom'), ('move_line_ids', 'product_uom_id')):
+            tree = form.find(f".//field[@name='{relation}']/tree")
+            for dependency in ('company_id', 'product_uom_category_id'):
+                node, = tree.findall(f"./field[@name='{dependency}']")
+                self.assertEqual(node.get('column_invisible'), '1')
+            self.assertIsNotNone(tree.find(f"./field[@name='{unit}']"))
+            self.assertIsNotNone(tree.find("./field[@name='product_id']"))
+        lines = form.find(".//field[@name='move_line_ids']/tree")
+        move = lines.find("./field[@name='move_id']")
+        self.assertEqual(move.get('domain'), "[('picking_id', '=', parent.id)]")
+        for name in ('tracking', 'picking_type_use_existing_lots', 'picking_type_use_create_lots'):
+            self.assertEqual(lines.find(f"./field[@name='{name}']").get('column_invisible'), '1')
+        lot = lines.find("./field[@name='lot_id']")
+        self.assertIsNone(lot.get('domain'), 'retain the native company and product domain')
+        self.assertEqual(lot.get('groups'), lines.find("./field[@name='lot_name']").get('groups'))
+
     def test_expense_relation_domain_exposes_native_dependency(self):
         path = MODEL.with_name('expense_claim.py')
         tree = ast.parse(path.read_text())
