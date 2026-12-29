@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FE-STD-01C-FIXTURE",
+    "title": "独立交付隔离采购夹具与精准归属",
+    "status": "active",
+    "formal_product_layer": "P4 verification",
+    "objective": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。 前置依赖 1b0fa9702，独立分支已通过标准预览验证。 R1 逐行核对两张原生 Form、新增行和已保留行，覆盖刷新与重开。",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/runs/FE-STD-01C-FIXTURE/run.json",
+        ".agent/goals/FE-STD-01C-FIXTURE.yaml",
+        "config/frontend/acceptance_environments_v1.json",
+        "make/frontend.mk",
+        "scripts/dev/frontend_acceptance_runtime_profile.py",
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py",
+        ".agent/goals/PREVIEW-1434.yaml",
+        ".agent/runs/PREVIEW-1434/run.json",
+        "scripts/verify/contract_form_side_effect_regression_guard.py",
+        "scripts/verify/test_frontend_standard_preview.py",
+        "scripts/verify/purchase_draft_browser_readback.mjs"
+      ],
+      "product_behavior": "仅登记三个受管前端验收文件的归属，保留实际影响选测。通过 verify.ci.path_ownership.unit 验证三处正例和相邻路径反例。配对验收使用 verify.frontend.purchase_draft.browser，仅在 disposable 的采购专用测试数据执行。"
+    }
+  }
+}
