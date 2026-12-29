@@ -137,6 +137,52 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 with self.assertRaisesRegex(ValidationError, "合同类型与收支类型不一致"), self.env.cr.savepoint():
                     record.write({"contract_id": rejected.id})
 
+    def _post_contract_amount_facts(self, contract):
+        anchor = {
+            "contract_id": contract.id,
+            "project_id": contract.project_id.id,
+            "partner_id": contract.partner_id.id,
+            "currency_id": contract.currency_id.id,
+        }
+        is_income = contract.type == "out"
+        invoice = self.env["sc.invoice.registration"].create({
+            **anchor, "name": contract.subject + " invoice",
+            "invoice_no": "SCOPED-" + str(contract.id),
+            "direction": "output" if is_income else "input", "amount_total": 300,
+        })
+        invoice.action_confirm()
+        invoice.action_register()
+        request = self.env["payment.request"].create({
+            **anchor, "name": contract.subject + " cash",
+            "type": "receive" if is_income else "pay", "amount": 100,
+            "payment_account_name": "Synthetic contract counterparty",
+            "payment_bank_name": "Synthetic bank",
+            "payment_account_no": "SYNTHETIC-SCOPED-CASH",
+        })
+        request.action_submit()
+        self.assertEqual(request.state, "approved")
+        if is_income:
+            cash = self.env["sc.receipt.income"].create({
+                **anchor, "payment_request_id": request.id, "amount": 100,
+            })
+            cash.receiving_account_no = "SYNTHETIC-SCOPED-RECEIPT"
+            cash.action_confirm()
+            cash.action_received()
+        else:
+            cash = self.env["sc.payment.execution"].create({
+                "payment_request_id": request.id, "paid_amount": 100,
+                "payment_account_name": "Synthetic contract counterparty",
+                "payment_bank_name": "Synthetic bank",
+                "payment_account_no": "SYNTHETIC-SCOPED-CASH",
+                "payment_method": "bank_transfer",
+            })
+            cash.action_confirm()
+            cash.action_paid()
+        # The income ledger reads the imported display facts, while the
+        # project's cash position is read from the posted receipts above.
+        contract.write({"visible_invoice_amount": 300, "visible_received_amount": 100})
+        contract.invalidate_recordset()
+
     def test_settlement_role_handles_authorized_projects_without_project_membership(self):
         company = self.env.company
         admin = self._user("scope_settlement_config", "smart_construction_core.group_sc_cap_business_config_admin")
@@ -146,10 +192,11 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         scope = {"allowed_company_ids": company.ids}
         admin_env = self.env(user=admin, context=scope)
         group = self.env.ref("smart_construction_core.group_sc_cap_settlement_user")
+        daily_user = self.env.ref("smart_construction_core.group_sc_cap_general_contract_user")
         role = admin_env["sc.business.role"].create({
             "name": "Scoped settlement operator",
             "company_id": company.id,
-            "initial_capability_group_ids": [Command.set(group.ids)],
+            "initial_capability_group_ids": [Command.set((group | daily_user).ids)],
             "draft_operation_strategy_scope": "direct",
             "draft_amount_operating": True,
             "initial_user_ids": [Command.set(user.ids)],
@@ -170,6 +217,24 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         actor = self.env(user=user, context=scope)
         order_model = actor["sc.settlement.order"]
         self.assertFalse(actor["construction.contract"].check_access_rights("create", False))
+        daily_model = actor["sc.general.contract"]
+        daily_values = {
+            "contract_name": "Direct contract with invoice write guard",
+            "project_id": self.project.id,
+            "partner_id": self.partner.id,
+            "contract_direction": "expense",
+            "amount_total": 1000,
+        }
+        direct_daily = daily_model.create(daily_values)
+        direct_daily.write({"note": "Ordinary contract maintenance"})
+        self.assertEqual(direct_daily.read(["invoice_amount"])[0]["invoice_amount"], 0.0)
+        for attempt in (
+            lambda: direct_daily.write({"invoice_amount": 300}),
+            lambda: daily_model.create({**daily_values, "invoice_amount": 300}),
+            lambda: daily_model.with_context(default_invoice_amount=300).create(daily_values),
+        ):
+            with self.assertRaisesRegex(AccessError, "维护该金额字段"), self.env.cr.savepoint():
+                attempt()
         direct_ledger_ids = {}
         for contract_type, direction, action_suffix in (("out", "in", "income"), ("in", "out", "expense")):
             contract = self.env["construction.contract"].create({
@@ -193,6 +258,10 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             contract_wrapper = self.env[f"construction.contract.{action_suffix}"].search(
                 [("contract_id", "=", contract.id)],
             ).ensure_one()
+            for record in (contract, contract_wrapper):
+                self.assertFalse(record.with_env(actor).fields_get([
+                    "cash_executed_amount", "cash_balance", "cash_execution_rate",
+                ]))
             ledger_model = f"sc.{action_suffix}.contract.ledger"
             ledger = limited_env[ledger_model].search([("id", "=", contract_wrapper.id * 2)]).ensure_one()
             direct_ledger_ids[action_suffix] = ledger.id
@@ -245,26 +314,42 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         joint_role = admin_env["sc.business.role"].create({
             "name": "Joint contract viewer with funding amounts",
             "company_id": company.id,
-            "initial_capability_group_ids": [Command.set(contract_read.ids)],
+            "initial_capability_group_ids": [Command.set((contract_read | daily_user).ids)],
             "draft_operation_strategy_scope": "joint",
             "draft_amount_funding": True,
             "initial_user_ids": [Command.set(user.ids)],
         })
         self.assertEqual(joint_role.assignment_ids.state, "active")
+        with self.assertRaisesRegex(AccessError, "当前角色范围"), self.env.cr.savepoint():
+            direct_daily.write({"invoice_amount": 300})
+        with self.assertRaisesRegex(AccessError, "当前角色范围"), self.env.cr.savepoint():
+            daily_model.create({**daily_values, "invoice_amount": 300})
+        self.assertEqual(direct_daily.invoice_amount, 0.0)
         ledger_cases = []
+        project_cases = []
+        cash_composites = ["cash_balance", "cash_execution_rate"]
         for contract_type, ledger_kind in (("out", "income"), ("in", "expense")):
             with self.subTest(ledger=ledger_kind):
-                joint_contract = self.env["construction.contract"].create({
-                    "subject": "Joint scope without amounts",
+                contract_model = self.env["construction.contract"]
+                tax = contract_model._get_default_tax(contract_type)
+                joint_contract = contract_model.create({
+                    "subject": "Joint contract with nonzero amount facts",
                     "type": contract_type,
                     "project_id": outside.id,
                     "partner_id": self.partner.id,
+                    "tax_id": tax.id,
                 })
+                untaxed = joint_contract.currency_id.round(1000 / (1 + tax.amount / 100))
                 self.env["construction.contract.line"].create({
-                    "contract_id": joint_contract.id, "qty_contract": 2, "price_contract": 25,
+                    "contract_id": joint_contract.id, "qty_contract": 1, "price_contract": untaxed,
                 })
+                self._post_contract_amount_facts(joint_contract)
+                self.assertEqual(joint_contract.amount_final, 1000.0)
+                self.assertEqual(joint_contract.visible_invoice_unreceived_amount, 200.0)
                 daily_contract = self._contract(direction=ledger_kind)
-                daily_contract.write({"project_id": outside.id, "invoice_amount": 125})
+                daily_cash_field = "received_amount" if ledger_kind == "income" else "paid_amount"
+                daily_contract.write({"project_id": outside.id, daily_cash_field: 100})
+                daily_contract.with_env(actor).write({"invoice_amount": 300})
                 self.env.flush_all()
                 source_fields = ["subject", "amount_untaxed"]
                 self.assertEqual(
@@ -276,12 +361,20 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     "amount_total", "invoice_amount", "uninvoiced_amount",
                 ])[0]
                 self.assertIsNone(daily_amounts["amount_total"])
-                self.assertEqual(daily_amounts["invoice_amount"], 125.0)
+                self.assertEqual(daily_amounts["invoice_amount"], 300.0)
                 self.assertIsNone(daily_amounts["uninvoiced_amount"])
 
                 wrapper = self.env[f"construction.contract.{ledger_kind}"].search([
                     ("contract_id", "=", joint_contract.id),
                 ]).ensure_one()
+                project_cases.extend((joint_contract, wrapper))
+                for record in (joint_contract, wrapper):
+                    row = record.with_env(actor).read([
+                        "invoice_amount", "uninvoiced_amount", "cash_executed_amount", *cash_composites,
+                    ])[0]
+                    self.assertEqual((row["invoice_amount"], row["cash_executed_amount"]), (300.0, 100.0))
+                    self.assertIsNone(row["uninvoiced_amount"])
+                    self.assertTrue(all(row[name] is None for name in cash_composites), row)
                 ledger_model = f"sc.{ledger_kind}.contract.ledger"
                 direct_id = direct_ledger_ids[ledger_kind]
                 joint_ids = [wrapper.id * 2, daily_contract.id * 2 + 1]
@@ -291,7 +384,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     ("received_amount", "unreceived_amount")
                     if ledger_kind == "income" else ("paid_amount", "unpaid_amount")
                 )
-                ledger_cases.append((ledger_model, direct_id, joint_ids, cash_field, balance_field))
+                ledger_cases.append((ledger_model, direct_id, joint_ids, cash_field, balance_field, untaxed))
                 amounts = {
                     row["id"]: row
                     for row in ledger.read([
@@ -304,8 +397,8 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                 for joint_id in joint_ids:
                     self.assertIsNone(amounts[joint_id]["amount_total"])
                     self.assertIsNone(amounts[joint_id]["settlement_amount"])
-                    self.assertEqual(amounts[joint_id]["invoice_amount"], 125.0 if joint_id == joint_ids[1] else 0.0)
-                    self.assertEqual(amounts[joint_id][cash_field], 0.0)
+                    self.assertEqual(amounts[joint_id]["invoice_amount"], 300.0)
+                    self.assertEqual(amounts[joint_id][cash_field], 100.0)
                 for row in amounts.values():
                     self.assertIsNone(row[balance_field])
 
@@ -313,14 +406,19 @@ class TestDailyContractSettlement(BusinessTransactionCase):
         self.assertEqual(assignment.state, "revoked")
         self.assertFalse(actor["sc.settlement.order"].check_access_rights("create", False))
 
-        for ledger_model, direct_id, joint_ids, cash_field, _balance_field in ledger_cases:
+        for ledger_model, direct_id, joint_ids, cash_field, _balance_field, _untaxed in ledger_cases:
             with self.subTest(ledger=ledger_model, authorization="joint funding only"):
                 ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
                 self.assertCountEqual(ledger.ids, joint_ids)
                 self.assertNotIn("amount_total", ledger.fields_get(["amount_total"]))
                 for row in ledger.read(["invoice_amount", cash_field]):
-                    self.assertEqual(row["invoice_amount"], 125.0 if row["id"] == joint_ids[1] else 0.0)
-                    self.assertEqual(row[cash_field], 0.0)
+                    self.assertEqual(row["invoice_amount"], 300.0)
+                    self.assertEqual(row[cash_field], 100.0)
+
+        for record in project_cases:
+            row = record.with_env(actor).read(["cash_executed_amount", *cash_composites])[0]
+            self.assertEqual(row["cash_executed_amount"], 100.0)
+            self.assertTrue(all(row[name] is None for name in cash_composites), row)
 
         joint_role.assignment_ids.action_revoke()
         full_role = admin_env["sc.business.role"].create({
@@ -333,7 +431,7 @@ class TestDailyContractSettlement(BusinessTransactionCase):
             "initial_user_ids": [Command.set(user.ids)],
         })
         self.assertEqual(full_role.assignment_ids.state, "active")
-        for ledger_model, direct_id, joint_ids, cash_field, balance_field in ledger_cases:
+        for ledger_model, direct_id, joint_ids, cash_field, balance_field, untaxed in ledger_cases:
             with self.subTest(ledger=ledger_model, authorization="joint full amounts"):
                 ledger = actor[ledger_model].search([("id", "in", [direct_id, *joint_ids])])
                 self.assertCountEqual(ledger.ids, joint_ids)
@@ -341,11 +439,22 @@ class TestDailyContractSettlement(BusinessTransactionCase):
                     row["id"]: row
                     for row in ledger.read(["amount_total", "invoice_amount", cash_field, balance_field])
                 }
-                for row_id, expected_amount in zip(joint_ids, (50.0, 1000.0)):
-                    self.assertEqual(amounts[row_id]["amount_total"], expected_amount)
-                    self.assertEqual(amounts[row_id]["invoice_amount"], 125.0 if row_id == joint_ids[1] else 0.0)
-                    self.assertEqual(amounts[row_id][cash_field], 0.0)
-                    self.assertEqual(amounts[row_id][balance_field], expected_amount)
+                for row_id, principal in zip(joint_ids, (untaxed, 1000.0)):
+                    self.assertAlmostEqual(amounts[row_id]["amount_total"], principal)
+                    self.assertEqual(amounts[row_id]["invoice_amount"], 300.0)
+                    self.assertEqual(amounts[row_id][cash_field], 100.0)
+                    self.assertAlmostEqual(amounts[row_id][balance_field], principal - 100)
+
+        for record in project_cases:
+            row = record.with_env(actor).read(["uninvoiced_amount", *cash_composites])[0]
+            self.assertEqual(
+                (row["uninvoiced_amount"], row["cash_balance"], row["cash_execution_rate"]),
+                (700.0, 900.0, 10.0),
+                record._name,
+            )
+        expense = next(record for record in project_cases if record._name == "construction.contract.expense")
+        self.assertNotIn("expense_execution_uninvoiced_amount", expense._fields)
+        self.assertEqual(expense.with_env(actor).read(["uninvoiced_amount"])[0]["uninvoiced_amount"], 700.0)
 
     def test_source_contract_number_search_keeps_each_settlement_action_scope(self):
         daily = self._settlement(self._contract(name="同名来源合同"))

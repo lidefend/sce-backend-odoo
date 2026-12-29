@@ -210,7 +210,7 @@
                 <field name="expense_execution_invoice_amount" string="已开票金额"/>
                 <field name="expense_execution_paid_amount" string="已付款金额"/>
                 <field name="expense_execution_unpaid_amount" string="未付款金额"/>
-                <field name="expense_execution_uninvoiced_amount" string="未开票金额"/>
+                <field name="uninvoiced_amount" string="未开票金额"/>
                 <field name="expense_execution_contract_no" string="合同编号"/>
                 <field name="expense_execution_attachment_text" string="附件"/>
                 <field name="expense_execution_source_created_by" string="录入人"/>

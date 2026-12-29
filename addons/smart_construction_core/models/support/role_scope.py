@@ -36,6 +36,7 @@ class ScopedRoleFields(models.AbstractModel):
     _name = "sc.role.scoped.fields.mixin"
     _description = "Role-scoped Business Fields"
     _sc_amount_additional_groups = {}
+    _sc_amount_write_groups = {}
 
     def _track_filter_for_display(self, tracking_values):
         native_filter = getattr(super(), "_track_filter_for_display", None)
@@ -49,15 +50,22 @@ class ScopedRoleFields(models.AbstractModel):
                   if policy is not None and not reader._sc_amount_rows(policy, groups) for name in names}
         return tracking_values.filtered(lambda value: value.field_id.name not in hidden) if hidden else tracking_values
 
-    def _sc_amount_field_groups(self, names):
+    def _sc_amount_field_groups(self, names, mode="read"):
         if self.env.su:
             return {}
         protected = defaultdict(list)
         for name in names:
             field = self._fields.get(name)
             group_xmlids = tuple(sorted(group.strip() for group in field.groups.split(","))) if field and field.groups else ()
+            write_group = self._sc_amount_write_groups.get(name) if mode != "read" else None
+            if write_group:
+                if not self.env.user.has_group(write_group):
+                    raise AccessError(_("当前用户没有维护该金额字段的权限：%s") % field.string)
+                group_xmlids = (write_group,)
             if _AMOUNT_GROUPS.intersection(group_xmlids):
-                additional = tuple((group,) for group in self._sc_amount_additional_groups.get(name, ()))
+                owner = self.env[field.related_field.model_name] if field.inherited else self
+                additional_groups = getattr(owner, "_sc_amount_additional_groups", {})
+                additional = tuple((group,) for group in additional_groups.get(name, ()))
                 protected[(group_xmlids,) + additional].append(name)
         return protected
 
@@ -180,7 +188,12 @@ class ScopedRoleFields(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
-        groups_by_values = [self._sc_amount_field_groups(vals) for vals in vals_list]
+        write_fields = self._sc_amount_write_groups if not self.env.su else {}
+        defaults = self.default_get(list(write_fields)) if write_fields else {}
+        groups_by_values = [
+            self._sc_amount_field_groups(vals.keys() | defaults.keys(), mode="create")
+            for vals in vals_list
+        ]
         requirements = {groups for field_groups in groups_by_values for groups in field_groups}
         policy = self._sc_amount_policy(requirements, "create")
         if policy is None:
@@ -196,7 +209,7 @@ class ScopedRoleFields(models.AbstractModel):
         return records
 
     def write(self, vals):
-        protected = self._sc_amount_field_groups(vals)
+        protected = self._sc_amount_field_groups(vals, mode="write")
         policy = self._sc_amount_policy(protected, "write") if self else None
         if policy is None:
             return super().write(vals)

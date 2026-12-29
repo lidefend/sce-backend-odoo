@@ -20,9 +20,12 @@ class ScGeneralContract(models.Model):
     _cancel_state = "cancel"
     _order = "contract_date desc, id desc"
     _sc_amount_additional_groups = dict.fromkeys(
-        ("uninvoiced_amount", "unreceived_amount", "unpaid_amount"),
+        ("unreceived_amount", "unpaid_amount"),
         ("smart_construction_core.group_sc_cap_project_operation_read",),
     )
+    _sc_amount_write_groups = {
+        "invoice_amount": "smart_construction_core.group_sc_cap_project_funding_read",
+    }
     # Assigned reviewers decide tier.review; they need not edit the contract.
     # Consumed only after fresh work-item assignment/state/company validation.
     _sc_tier_review_record_access_mode = "read"

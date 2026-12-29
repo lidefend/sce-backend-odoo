@@ -10,6 +10,7 @@ class ConstructionContractBusiness(models.Model):
             "visible_unreceived_amount", "visible_unreceived_rate",
             "contract_unreceived_amount", "contract_unreceived_rate",
             "expense_execution_unpaid_amount", "unreceived_amount", "unpaid_amount",
+            "cash_balance", "cash_execution_rate",
         ),
         ("smart_construction_core.group_sc_cap_project_operation_read",),
     )
@@ -81,10 +82,6 @@ class ConstructionContractBusiness(models.Model):
         string="未付款金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
         groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
-    expense_execution_uninvoiced_amount = fields.Char(
-        string="未开票金额（执行展示）", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True,
-        groups="smart_construction_core.group_sc_cap_project_operation_read",
-    )
     expense_execution_contract_no = fields.Char(
         string="合同编号", compute="_compute_expense_execution_formal_visible_fields", store=True, readonly=True
     )
@@ -154,7 +151,6 @@ class ConstructionContractBusiness(models.Model):
         "visible_invoice_amount",
         "visible_received_amount",
         "visible_unreceived_amount",
-        "visible_invoice_unreceived_amount",
         "attachment_text",
         "entry_user_text",
         "entry_time",
@@ -178,7 +174,6 @@ class ConstructionContractBusiness(models.Model):
             rec.expense_execution_invoice_amount = rec._formal_amount_text(rec.visible_invoice_amount)
             rec.expense_execution_paid_amount = rec._formal_amount_text(rec.visible_received_amount)
             rec.expense_execution_unpaid_amount = rec._formal_amount_text(rec.visible_unreceived_amount)
-            rec.expense_execution_uninvoiced_amount = rec._formal_amount_text(rec.visible_invoice_unreceived_amount)
             rec.expense_execution_contract_no = rec.name or ""
             rec.expense_execution_attachment_text = rec.attachment_text or ""
             rec.expense_execution_source_created_by = rec.entry_user_text or rec.source_created_by or ""

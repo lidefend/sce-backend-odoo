@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c868dfb3b4cb4d6180ecee9c74ca831b57bf9d52",
+  "baseline_sha": "6ea9568f0a2022b07b5700c6c600fa1ea0659c9a",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-LEDGER-AMOUNT-SCOPE-01.yaml",
@@ -11,7 +11,10 @@
     "addons/smart_construction_core/models/support/runtime_user_management.py",
     "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
     "addons/smart_construction_core/models/core/general_contract.py",
-    "addons/smart_construction_core/models/support/contract_center.py"
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/role_scope.py",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "config/ci/contract_mechanism_impact_v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -55,13 +58,16 @@
         "addons/smart_construction_core/models/support/runtime_user_management.py",
         "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
         "addons/smart_construction_core/models/core/general_contract.py",
-        "addons/smart_construction_core/models/support/contract_center.py"
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/role_scope.py",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+        "config/ci/contract_mechanism_impact_v1.json"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "复跑四组授权、非零开票值和两端浏览器配对。",
+  "next_exact_step": "用有票有实收实付的样本复核三类合同与台账，完成精确 HEAD 四项远端检查。",
   "id": "CONTRACT-LEDGER-AMOUNT-SCOPE-01",
   "branch": "feature/contract-ledger-source-amount-scope",
   "status": "verification_pending",
@@ -76,7 +82,8 @@
       "execution_log_sha256": "0cb60356857869691c6ddbbf03066f37840f9342b5fe4213b6652db85fb31447",
       "receipt_sha256": "f74a3dd43b4681e2fe2da543aae8eadb7ae4211a740829118d605334c7a3cf57"
     },
-    "invoice_policy": "合同和台账的累计开票、已开票不叠加金额组。未开票沿用其合同金额输入的读取边界。实际收付款及复合余额保留既有保护。"
+    "invoice_policy": "合同和台账的累计开票、已开票不叠加金额组。未开票沿用其合同金额输入的读取边界。实际收付款及复合余额保留既有保护。",
+    "r1": "支出履约直接显示原生未开票金额；现金执行余额和比例沿用源合同同角色经营及资金要求；日常开票读开放后保留原资金写入组与同角色记录范围。"
   },
   "native_reuse": {
     "decision": "复用原生合同来源、记录规则及现有金额范围 mixin。",
