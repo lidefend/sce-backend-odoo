@@ -35,6 +35,44 @@ if [[ "${SC_DISPOSABLE_PURCHASE:-}" == 1 ]]; then
   [[ "$SC_DISPOSABLE_PURPOSE" == purchase && "$COMPOSE_PROJECT_NAME" == sc-fe-local-purchase &&
      "$SC_ACCEPTANCE_RUNTIME_PROFILE" == disposable && "$DB_NAME" == sc_frontend_acceptance &&
      "$SC_FRONTEND_ACCEPTANCE_RUNTIME_ENTRY" == operation_entry_v1 ]] || exit 24
+if [[ "${SC_FE_STD_02:-}" == enroll ]]; then
+  [[ "${SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT:-}" == 1 && "${SC_ACCEPTANCE_FE_ACCOUNT:-}" =~ ^fe02_[0-9a-f]{7}$ ]] || exit 24
+  bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'ENROLL'
+import os
+import re
+from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
+from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+fx._guard_acceptance_scope(env)
+login = os.environ['SC_ACCEPTANCE_FE_ACCOUNT']
+if not re.fullmatch(r'fe02_[0-9a-f]{7}', login):
+    raise RuntimeError('invalid isolated actor')
+company = env.ref(fx.MODULE + '.fe_company_a')
+fx._require_activity_company(env, company)
+pending = set(provisioning.data_space_operators_pending_enrollment(env,purpose='test'))
+# A retained disposable retry can include earlier browser-created accounts.
+# Validate every pending operator before calling the space-wide enrollment.
+for owned in pending | {login}:
+    if not re.fullmatch(r'fe02_[0-9a-f]{7}', owned):
+        raise RuntimeError('unexpected pending identity')
+    actor = env['res.users'].search([('login','=',owned),('company_id','=',company.id),
+    ('name','=','FE 人员 ' + owned[5:]),('share','=',False)]).ensure_one()
+    if set(actor.company_ids.ids) != {company.id} or actor.create_uid != env.ref(fx.MODULE + '.fe_user_po_config'):
+        raise RuntimeError('unowned acceptance actor')
+    assignment = env['sc.user.role.assignment'].search([('user_id','=',actor.id),('state','=','active')]).ensure_one()
+    if assignment.role_id.name != 'FE 岗位 ' + owned[5:]:
+        raise RuntimeError('unexpected business role')
+if pending:
+    receipt = provisioning.enroll_data_space_identities(env,purpose='test')
+    if set(receipt['enrolled']) != pending:
+        raise RuntimeError('unexpected enrollment result')
+provisioning.assert_data_space_identities_enrolled(env,purpose='test')
+env.cr.commit()
+env.registry.clear_cache()
+env.registry.signal_changes()
+print('FE_IDENTITY_READY=' + login)
+ENROLL
+  exit 0
+fi
 if [[ "${SC_FE_STD_02:-}" == approval ]]; then
   bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'REVIEW'
 import json
@@ -317,7 +355,9 @@ if not record:
 contracts = {}
 for direction in ('in','out'):
     title = 'FE02 ' + direction.upper() + ' 合同'
-    contract = env['construction.contract'].search([('subject','=',title),('project_id','=',project.id)])
+    Contract = env['construction.contract']
+    domain = [('subject','=',title),('project_id','=',project.id),('type','=',direction)]
+    contract = Contract.search(domain, order='id', limit=1)
     if not contract:
         vendor = env['res.partner'].search([('name','=','FE Vendor B'), ('company_id','=',company.id)]).ensure_one()
         contract = env['construction.contract'].create(dict(subject=title, type=direction, project_id=project.id,
@@ -325,7 +365,15 @@ for direction in ('in','out'):
             tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
         env['construction.contract.line'].create(dict(contract_id=contract.id,qty_contract=10,
             price_contract=100,note='FE02 '+direction))
-    contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name, term=title,number=contract.name)
+    if not Contract.search(domain + [('id','!=',contract.id)], limit=1):
+        Contract.create(dict(subject=title, type=direction, project_id=project.id,
+            company_id=company.id, partner_id=contract.partner_id.id, currency_id=company.currency_id.id,
+            tax_id=fx._tax(env,'A',company).id, contract_payment_method_text='按结算金额支付',state='confirmed'))
+    pair = Contract.search(domain)
+    if len(pair) != 2 or len(set(pair.mapped('name'))) != 2:
+        raise RuntimeError('two same-title contracts with independent business numbers required')
+    contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name,
+        term=title, number=contract.name, numbers=pair.mapped('name'))
 for code, amount in [('priced',True),('limited',False)]:
     user = identity(code, 'FE 结算'+code)
     key = 'fe02_'+code

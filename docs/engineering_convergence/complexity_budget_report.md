@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5541`
 - Files requiring split plan: `109`
-- Files above warning threshold: `195`
+- Files above warning threshold: `196`
 
 ## Split Plan Required
 
@@ -256,6 +256,7 @@ Generated from repository source files. This report is informational during the 
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
+| 899 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 896 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 890 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
@@ -307,10 +308,10 @@ Generated from repository source files. This report is informational during the 
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
+| 428 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
 | 385 | Shell script | `scripts/release/production_contract_image_acceptance.sh` |
 | 381 | Shell script | `scripts/demo/verify.sh` |
-| 380 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 364 | Shell script | `scripts/test/admin_vis_p3_project_record_rule_orm.sh` |
 | 356 | Shell script | `scripts/ops/git_safe_push.sh` |
 | 346 | Shell script | `scripts/ci/orm_result_guard.sh` |

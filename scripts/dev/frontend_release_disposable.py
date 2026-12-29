@@ -234,6 +234,8 @@ def purchase_draft(env, *, snapshot=False):
                 env['FE_BUSINESS'] = facts[0]
     if env.get('SC_FE_STD_02') == '1':
         status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
+        if env.get('FE_JOINT_ONLY') == '1':
+            return status
         review = 0 if env.get('FE_DISPLAY_ONLY') == '1' else business_decisions(env)
         seeded = command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
         return status or review or seeded
@@ -255,10 +257,12 @@ def main(probe=False, purchase=False, cleanup_only=False):
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
         scope = os.environ.get('SC_FE_STD_02', '')
-        if scope not in ('', '1', 'display'):
+        if scope not in ('', '1', 'display', 'joint'):
             raise ValueError('unknown FE-STD-02 scope')
         if scope:
             env['SC_FE_STD_02'] = '1'
+            if scope == 'joint':
+                env['FE_JOINT_ONLY'] = '1'
             if scope == 'display':
                 env['FE_DISPLAY_ONLY'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
@@ -399,7 +403,7 @@ def main(probe=False, purchase=False, cleanup_only=False):
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
             if purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
-                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase'}.get(scope, 'seeded')
+                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()

@@ -165,6 +165,22 @@ for (const existing of [false, true]) {
                 self.assertEqual([call.args[0][1] for call in invoke.call_args_list if call.args[0][0] == 'node'],
                                  ['scripts/verify/business_closure_browser.mjs', 'scripts/verify/purchase_draft_browser.mjs'])
 
+    def test_joint_scope_runs_only_the_paired_browser_and_propagates_failure(self):
+        profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                       SC_FE_STD_02='1', FE_JOINT_ONLY='1')
+        for status in (0, 1):
+            with self.subTest(status=status), patch.object(runner, 'command') as invoke, patch.object(runner, 'business_decisions') as review:
+                def execute(args, env, **_):
+                    if args[0] == 'node':
+                        self.assertEqual(env.get('FE_JOINT_ONLY'), '1')
+                        return subprocess.CompletedProcess(args, status)
+                    return subprocess.CompletedProcess(args, 0, 'FE_PURCHASE_DRAFT={"id":1}\nFE_BUSINESS={"unit":1}')
+                invoke.side_effect = execute
+                self.assertEqual(runner.purchase_draft(profile), status)
+                self.assertEqual([c.args[0][1] for c in invoke.call_args_list if c.args[0][0] == 'node'],
+                                 ['scripts/verify/business_closure_browser.mjs'])
+                review.assert_not_called()
+
     def test_display_scope_still_runs_seeded_drafts_and_propagates_failure(self):
         profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
                        SC_FE_STD_02='1', FE_DISPLAY_ONLY='1')

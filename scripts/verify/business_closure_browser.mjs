@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { launchChromium } from './playwright_runtime.mjs';
 import { matrixLoginUrl } from './business_entry_matrix_model.mjs';
@@ -122,8 +123,12 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
     if (req.intent === 'api.onchange' && params.model === 'sc.settlement.order') {
       const patch = body?.data?.patch || {};
       report('settlement-onchange', {changed:params.changed_fields, trace:res.headers()['x-trace-id'],
-        status:res.status(), partnerSelected:Boolean(params.values?.partner_id),
+        status:res.status(), contract:params.values?.contract_id,contractPatch:patch.contract_id,partnerSelected:Boolean(params.values?.partner_id),
         partnerPatch:!Object.hasOwn(patch,'partner_id') ? 'unchanged' : patch.partner_id ? 'selected' : 'cleared'});
+    }
+    if (req.intent === 'api.data' && params.model === 'sc.settlement.order' && params.op === 'create') {
+      report('submitted-contract',{contract:params.vals?.contract_id,
+        lines:params.vals?.line_ids?.map(cmd=>cmd[2]?.contract_id),status:res.status(),trace:res.headers()['x-trace-id']});
     }
     if (params.child_onchange?.field === 'order_line' &&
         params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
@@ -167,7 +172,9 @@ async function choose(root, label) {
   const control = input(root);
   await control.click();
   await control.fill(label);
-  await page.getByText(label, { exact: true }).filter({ visible: true }).last().click();
+  const panel = await control.getAttribute('aria-controls');
+  const options = panel ? page.locator('[id=' + JSON.stringify(panel) + ']') : page;
+  await options.getByText(label, { exact: true }).filter({visible:true}).click();
   await control.press('Tab');
 }
 async function write(model, op) {
@@ -352,6 +359,14 @@ async function newUser(role) {
   await setSecret(initial);
   await multi('sc_business_role_selection_ids', role, role);
   await write('res.users', 'create');
+  mark('register new fixture identity before first login');
+  const output = execFileSync('make',['--no-print-directory','acceptance.frontend.fixture'], {
+    env:{...env, SC_DISPOSABLE_PURCHASE:'1',SC_FE_STD_02:'enroll',
+      SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT:'1',SC_ACCEPTANCE_FE_ACCOUNT:account},
+    encoding:'utf8',stdio:['ignore','pipe','inherit'],
+  });
+  assert.ok(output.split(/\r?\n/).includes('FE_IDENTITY_READY=' + account));
+  report('identity-ready',{account,space:'test'});
   const editor = page;
   assert.ok(entry(await login(account, initial), po));
   await page.close();
@@ -482,10 +497,49 @@ async function project() {
   const second = selected.includes(options[1]) ? options[2] : options[1];
   await multi('tag_ids', second.slice(5), second, true);
   for (const label of [options[0],second]) assert.ok((await labelFor(tags)).includes(label));
-  await write('project.project', 'write');
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  mark('multi-select failure and retry');
+  const expected = [options[0],second].sort();
+  const visibleLabels = async () => {
+    const text = await labelFor(field('tag_ids'));
+    return options.filter(label => text.includes(label)).sort();
+  };
+  const writes = [];
+  const interruptFirst = route => {
+    const req = route.request();
+    const body = req.method() === 'POST' && req.postDataJSON();
+    const params = body?.params;
+    if (body?.intent === 'api.data' && params?.model === 'project.project' && params.op === 'write') {
+      writes.push(params.vals?.tag_ids);
+      if (writes.length === 1) return route.abort('failed');
+    }
+    return route.continue();
+  };
+  await page.route('**/api/v1/intent*',interruptFirst);
+  try {
+    await save().click();
+    await page.getByText(/失败|网络|请求异常/).filter({visible:true}).first().waitFor();
+    assert.equal(writes.length,1);
+    assert.ok(Array.isArray(writes[0]) && writes[0].length);
+    assert.deepEqual(await visibleLabels(),expected);
+    await write('project.project','write');
+    assert.equal(writes.length,2);
+    assert.deepEqual(writes[1],writes[0]);
+  } finally {
+    await page.unroute('**/api/v1/intent*',interruptFirst);
+  }
+  await page.reload({waitUntil:'domcontentloaded'});
   await form().waitFor();
-  for (const label of [options[0],second]) assert.ok((await labelFor(tags)).includes(label));
+  assert.deepEqual(await visibleLabels(),expected);
+  report('project-retry',{attempts:writes.length,expected});
+  mark('read-only project tags');
+  await open(await login('fixture_role_std_finance'), 'menu_sc_project_project');
+  await page.getByText('FE02 台账项目', {exact:true}).filter({visible:true}).first().click();
+  await form().waitFor();
+  verifyDelivery({tag_ids:'many2many'});
+  assert.deepEqual(await visibleLabels(),expected);
+  assert.equal(await input(field('tag_ids')).count(),0);
+  assert.equal(await button(/^(编辑|编辑项目信息|项目信息维护)$/).count(),0);
+  report('project-readonly',{labels:expected,editor:false});
 }
 async function view(who, id) {
   await open(await login(who), id);
@@ -553,6 +607,10 @@ async function adjustRole(cancel) {
   mark('retain existing role');
   const table = field('draft_capability_group_line_ids');
   await table.waitFor();
+  await page.waitForFunction(() => {
+    const root = document.querySelector('[data-field-name="draft_capability_group_line_ids"]');
+    return root && [root.innerText,...Array.from(root.querySelectorAll('input'), n=>n.value)].some(t=>t.includes('采购'));
+  });
   assert.match(await labelFor(table),/采购/);
   await table.getByRole('button',{name:/新增|添加/}).first().click();
   const added = table.getByRole('row').filter({hasText:'取消新增'});
@@ -631,20 +689,53 @@ async function settlement(direction, priced) {
   mark('contract dropdown ' + direction);
   await control.click();
   await control.fill(contract.term);
-  const option = page.getByText(contract.term, {exact:false}).filter({visible:true}).last();
-  await option.waitFor();
-  assert.ok((await option.innerText()).includes(contract.number));
-  const more = page.getByText(/搜索更多/).filter({visible:true}).first();
-  assert.ok(await more.isVisible(), 'missing relation search');
-  await more.click();
+  for (const number of contract.numbers) {
+    await page.getByText(contract.term,{exact:false}).filter({visible:true,hasText:number}).first().waitFor();
+  }
+  await control.fill(contract.number);
+  await page.getByText(contract.term,{exact:false}).filter({visible:true,hasText:contract.number}).first().waitFor();
+  await page.getByText(/搜索更多/).filter({visible:true}).first().click();
   const dialog = page.getByRole('dialog').filter({ visible: true }).last();
   await dialog.waitFor();
   mark('contract name search ' + direction);
   const query = dialog.getByRole('searchbox').first();
-  await query.fill(contract.term);
-  await query.press('Enter');
+  const search = dialog.getByRole('button',{name:'搜索',exact:true});
   const matches = dialog.getByRole('option').filter({hasText:contract.term}).filter({visible:true});
   await matches.first().waitFor();
+  const sent = [];
+  const observe = req => {
+    if (req.method() !== 'POST' || !req.url().includes('/api/v1/intent')) return;
+    const body = req.postDataJSON();
+    if (body.intent === 'api.data' && body.params?.model === 'construction.contract' && body.params.op === 'list') {
+      sent.push(body.params.search_term);
+    }
+  };
+  page.on('request',observe);
+  try {
+    const missing = 'FE02-no-match-' + seq;
+    await query.fill(missing);
+    await query.dispatchEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,isComposing:true});
+    await dialog.getByText(/按回车或点击/).waitFor();
+    assert.deepEqual(sent,[]);
+    await query.press('Enter');
+    await dialog.getByText(/未找到|没有匹配|暂无数据/).first().waitFor();
+    await query.fill(contract.term);
+    await query.press('Enter');
+    for (const number of contract.numbers) await matches.filter({hasText:number}).waitFor();
+    assert.equal(await matches.count(),2);
+    const byKey = await matches.allInnerTexts();
+    await query.fill(missing);
+    await search.click();
+    await dialog.getByText(/未找到|没有匹配|暂无数据/).first().waitFor();
+    await query.fill(contract.term);
+    await search.click();
+    for (const number of contract.numbers) await matches.filter({hasText:number}).waitFor();
+    assert.deepEqual(await matches.allInnerTexts(),byKey);
+    assert.deepEqual(sent,[missing,contract.term,missing,contract.term]);
+    report('advanced-search',{direction,priced,byKey,requests:sent.length});
+  } finally {
+    page.off('request',observe);
+  }
   const withNumber = matches.filter({hasText:contract.number});
   const choice = withNumber;
   assert.equal(await choice.count(), 1, '同名合同缺少可区分的业务编号');
@@ -655,10 +746,11 @@ async function settlement(direction, priced) {
   }
   await dialog.waitFor({state:'hidden'});
   assert.ok((await labelFor(field('contract_id'))).includes(contract.term));
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.number));
   const name = 'FE02-' + direction + '-' + seq;
-  if (!(await labelFor(field('partner_id'))).includes('FE Vendor B')) {
-    await choose(field('partner_id'), 'FE Vendor B');
-  }
+  mark('contract fills the counterparty');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-field-name="partner_id"]')).some(root =>
+    [root.innerText,...Array.from(root.querySelectorAll('input'), n=>n.value)].some(t=>t.includes('FE Vendor B'))));
   mark('counterparty after selection');
   await input(field('title')).fill(name);
   assert.ok((await labelFor(field('partner_id'))).includes('FE Vendor B'), '选择合同后往来单位未保留');
@@ -676,6 +768,7 @@ async function settlement(direction, priced) {
   }
   mark('counterparty after line onchange');
   assert.ok((await labelFor(field('partner_id'))).includes('FE Vendor B'), '编辑结算明细后往来单位未保留');
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.number), '添加明细后原合同丢失');
   await write('sc.settlement.order','create');
   const [read] = await Promise.all([page.waitForResponse(r => api(r) &&
     payload(r).params?.model === 'sc.settlement.order.line' && payload(r).params?.op === 'read'),
@@ -744,7 +837,8 @@ async function run(id, task) {
     const fields = await page?.locator('[data-field-name]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.fieldName)).catch(()=>[]);
     const summary = await page?.locator('[data-semantic-component="ProductFormErrorSummary"]:visible').allInnerTexts().catch(()=>[]);
     const requests = events.slice(begin).slice(-6);
-    report('failed', { id, stage, error: error.name, summary, fields, requests,
+    const reason = error.message?.split('\n')[0].slice(0,145);
+    report('failed', { id, stage, error: error.name, reason: id === 'system-user' ? undefined : reason, summary, fields, requests,
       ui: body.slice(-500).replace(/[\da-f]{8}-[\da-f-]{27,}/ig, '<id>') });
     errors.push(id);
     return false;
@@ -758,6 +852,16 @@ try {
     assert.equal(decisions.length, 2);
     await run('approval', () => decide(decisions[0], true));
     await run('rejection', () => decide(decisions[1], false));
+  } else if (env.FE_JOINT_ONLY === '1') {
+    report('scope','FE-STD-02-joint');
+    await run('multiple',project);
+    await run('role-change',guidance);
+    const roleOK = await run('custom-role', newRole);
+    if (roleOK) await run('authorized', async () => {
+      const reset = await newUser(roleName);
+      await purchase(account,reset);
+    });
+    for (const direction of ['in','out']) await run('search-' + direction, () => settlement(direction,true));
   } else if (env.FE_DISPLAY_ONLY === '1') {
     report('scope', 'display-and-purchase');
     await run('tax', taxCheck);
