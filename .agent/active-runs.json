@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/quality-acceptance-project-1467": ".agent/runs/QUALITY-1467-1468/run.json",
     "feature/material-1457-1458": ".agent/runs/MATERIAL-1457-1458/run.json",
     "feature/approval-workspace-01": ".agent/runs/APPROVAL-WORKSPACE-01/run.json",
     "feature/fe-03b-final": ".agent/runs/FE-03B/run.json",

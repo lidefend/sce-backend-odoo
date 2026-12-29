@@ -1634,15 +1634,19 @@ class TestScenarioDirectInitialization(
         operator = self.env["res.users"].with_context(no_reset_password=True).create({
             "name": "质量验收办理人", "login": "product-fact-quality-acceptance-projects",
             "company_id": company.id, "company_ids": [fields.Command.set(company.ids)],
-            "groups_id": [fields.Command.set(groups.ids)],
+            "groups_id": [fields.Command.set(groups.ids)], "notification_type": "inbox",
         })
         actor = self.env(user=operator.id, context={"allowed_company_ids": company.ids}, su=False)
-        first, second = self.env["project.project"].with_company(company).create([
-            {"name": "验收直营项目", "operation_strategy": "direct", "user_id": operator.id},
-            {"name": "验收联营项目", "operation_strategy": "joint", "user_id": operator.id},
+        project_defaults = {"company_id": company.id, "user_id": operator.id}
+        projects = self.env["project.project"].with_company(company).create([
+            {**project_defaults, "name": "验收直营项目", "operation_strategy": "direct"},
+            {**project_defaults, "name": "验收联营项目", "operation_strategy": "joint"},
         ])
-        project_ids = [first.id, second.id]
-        self.assertEqual(set(actor["project.project"].search([("id", "in", project_ids)]).ids), set(project_ids))
+        self.assertEqual(projects.company_id, company)
+        self.assertEqual(projects.user_id, operator)
+        self.assertIn(company.id, actor.user._sc_data_company_ids())
+        self.assertEqual(set(actor["project.project"].search([("id", "in", projects.ids)]).ids), set(projects.ids))
+        first, second = projects
         Issue = actor["sc.quality.issue"]
         local, foreign = Issue.create([
             {"name": "本项目质量问题", "project_id": first.id, "location": "现场"},
@@ -1674,7 +1678,8 @@ class TestScenarioDirectInitialization(
             self.assertEqual([row["id"] for row in data["records"]], [issue.id])
 
         same_project = "关联质量问题必须属于验收项目"
-        values = {"name": "项目质量验收回归", "project_id": first.id, "result": "passed"}
+        values = {"name": "项目质量验收回归", "project_id": first.id, "result": "passed", "conclusion": "初次检查合格"}
+        self._assert_native_draft_creation(Acceptance, values, "confirmed")
         with self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
             Acceptance.create({**values, "issue_ids": [fields.Command.link(foreign.id)]})
         self.assertFalse(Acceptance.search_count([("name", "=", values["name"])]))
@@ -1702,7 +1707,64 @@ class TestScenarioDirectInitialization(
         record.invalidate_recordset()
         self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("confirmed", second.id, foreign.ids))
         print("QUALITY_PROJECT_ACCEPTANCE=same_project_confirmed_other_project_rejected", flush=True)
+        self._assert_native_issue_acceptance_amendment(record, view)
         return view.id
+
+    def _assert_native_issue_acceptance_amendment(self, record, view):
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+
+        arch = etree.fromstring(record.get_view(view_id=view.id, view_type="form")["arch"].encode())
+        for field_name in ("project_id", "issue_ids", "result", "conclusion"):
+            field, = arch.xpath(f"//field[@name='{field_name}']")
+            self.assertEqual(field.get("readonly"), "state != 'draft'", field_name)
+        (attachment_field,) = arch.xpath("//field[@name='attachment_ids']")
+        self.assertFalse(attachment_field.get("readonly"))
+        original = record.conclusion
+        self.env.cr.precommit.run()
+
+        with self.assertRaisesRegex(UserError, "正式办理动作"), self.env.cr.savepoint():
+            record.with_context(sc_quality_acceptance_state_transition=True).write({"state": "draft"})
+        corrected = "补测发现渗水，此次更正为不合格"
+        with self.assertRaisesRegex(UserError, "重置为草稿"), self.env.cr.savepoint():
+            record.write({"result": "failed", "conclusion": corrected})
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.result, record.conclusion), ("confirmed", "passed", original))
+
+        attachment = record.env["ir.attachment"].create({
+            "name": "补充验收资料.txt", "datas": base64.b64encode(b"Supplemental material"),
+            "res_model": record._name, "res_id": record.id,
+        })
+        record.write({"attachment_ids": [fields.Command.link(attachment.id)], "location": "补充验收部位"})
+        self.assertEqual(record.attachment_ids, attachment)
+        self.assertEqual((record.state, record.result), ("confirmed", "passed"))
+
+        record.action_cancel()
+        self.assertEqual(record.state, "cancelled")
+        self.env.cr.precommit.run()
+        record.action_reset_draft()
+        self.assertEqual(record.state, "draft")
+        self.env.cr.precommit.run()
+        record.write({"result": "failed", "conclusion": corrected})
+        self.assertEqual((record.state, record.result), ("draft", "failed"))
+        self.env.cr.precommit.run()
+        record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.result, record.conclusion), ("confirmed", "failed", corrected))
+        self.env.cr.precommit.run()
+
+        timeline, _meta = ChatterTimelineHandler(record.env, payload={"params": {
+            "model": record._name, "res_id": record.id, "scope": "activity",
+        }}).handle()
+        changes = {(row["field"], row["old"], row["new"]) for item in timeline["items"]
+                   for row in item.get("changes", [])}
+        states = dict(record._fields["state"]._description_selection(record.env))
+        results = dict(record._fields["result"]._description_selection(record.env))
+        self.assertIn(("state", states["confirmed"], states["cancelled"]), changes)
+        self.assertIn(("state", states["cancelled"], states["draft"]), changes)
+        self.assertIn(("state", states["draft"], states["confirmed"]), changes)
+        self.assertIn(("result", results["passed"], results["failed"]), changes)
+        self.assertIn(("conclusion", original, corrected), changes)
+        print("QUALITY_ACCEPTANCE_AMENDMENT=direct_edit_rejected_supplied_corrected_confirmed_audited", flush=True)
 
     def _assert_native_catalog_and_safety_forms(self, project, buttons):
         for family in ("equipment", "labor", "subcontract"):

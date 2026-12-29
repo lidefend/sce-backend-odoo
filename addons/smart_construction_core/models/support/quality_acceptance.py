@@ -2,6 +2,11 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
+from .state_guard import require_draft_creation
+
+
+_QUALITY_ACCEPTANCE_STATE_TRANSITION = object()
+
 
 class ScQualityAcceptance(models.Model):
     _name = "sc.quality.acceptance"
@@ -50,7 +55,10 @@ class ScQualityAcceptance(models.Model):
         required=True,
         tracking=True,
     )
-    conclusion = fields.Text("验收意见", default=False)
+    conclusion = fields.Text(
+        "验收意见", default=False, tracking=True,
+        help="重新确认验收结论时，请在验收意见中记录更正原因。",
+    )
     rectification_deadline = fields.Date("整改期限", default=False)
     issue_ids = fields.Many2many(
         "sc.quality.issue",
@@ -136,6 +144,29 @@ class ScQualityAcceptance(models.Model):
             if any(issue.project_id != record.project_id for issue in record.issue_ids):
                 raise ValidationError(_("关联质量问题必须属于验收项目。请移除其他项目的问题后再办理。"))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_quality_acceptance_state_transition") is not _QUALITY_ACCEPTANCE_STATE_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("质量验收状态必须通过正式办理动作变更。"))
+        if {"project_id", "issue_ids", "result", "conclusion"}.intersection(vals) and any(
+            record.state != "draft" for record in self
+        ):
+            raise UserError(_("请重置为草稿后修改验收项目、关联问题或结论。已确认的验收请先取消。"))
+        return super().write(vals)
+
+    def _write_acceptance_state(self, state):
+        return self.with_context(sc_quality_acceptance_state_transition=_QUALITY_ACCEPTANCE_STATE_TRANSITION).write({
+            "state": state,
+        })
+
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(
             "smart_construction_core.group_sc_cap_quality_user"
@@ -150,7 +181,7 @@ class ScQualityAcceptance(models.Model):
             raise UserError(_("只有草稿状态的质量验收可以确认。"))
         if self.filtered(lambda record: record.result == "pending"):
             raise UserError(_("确认验收必须选择验收结论，否则系统无法表达验收结果。"))
-        self.write({"state": "confirmed"})
+        self._write_acceptance_state("confirmed")
         suggestions = [
             item for item in self.mapped("processing_advisory") if item
         ]
@@ -169,10 +200,10 @@ class ScQualityAcceptance(models.Model):
 
     def action_cancel(self):
         self._check_operator()
-        self.filtered(lambda record: record.state != "cancelled").write({"state": "cancelled"})
+        self.filtered(lambda record: record.state != "cancelled")._write_acceptance_state("cancelled")
         return True
 
     def action_reset_draft(self):
         self._check_operator()
-        self.filtered(lambda record: record.state == "cancelled").write({"state": "draft"})
+        self.filtered(lambda record: record.state == "cancelled")._write_acceptance_state("draft")
         return True
