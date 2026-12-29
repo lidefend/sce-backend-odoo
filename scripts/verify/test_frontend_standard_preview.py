@@ -1587,13 +1587,24 @@ class OnchangeFailureGuardTest(unittest.TestCase):
         original_read = namespace['_read']
         original = original_read(namespace['FORM_STATE_RUNTIME'])
         gate = 'if (!ownsOnchangeDraft(ticket, draft)) return false;'
-        commit = 'return commitOnchangeResponse(normalizeOnchangeResponse(response), changed);'
+        commit = 'return commitOnchangeResponse(normalizeOnchangeResponse(response), roundtrip.changed);'
         self.assertIn(f'{gate}\n      {commit}', original)
-        reordered = original.replace(f'{gate}\n      {commit}', f'{commit}\n      {gate}', 1)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(), 0)
-            with patch.dict(namespace, {'_read': lambda path: reordered if path == namespace['FORM_STATE_RUNTIME'] else original_read(path)}):
-                self.assertEqual(main(), 1)
+            for before, after in (
+                (f'{gate}\n      {commit}', f'{commit}\n      {gate}'),
+                ('values, { changed, initializing }', 'values, { changed }'),
+                ('roundtrip.initializing ? [] : roundtrip.changed', 'roundtrip.changed'),
+                ('roundtrip.initializing ? [] : roundtrip.changed', '[]'),
+                (commit, commit.replace('roundtrip.changed', '[]')),
+            ):
+                with self.subTest(after=after):
+                    mutated = original.replace(before, after, 1)
+                    self.assertNotEqual(mutated, original)
+                    def read(path):
+                        return mutated if path == namespace['FORM_STATE_RUNTIME'] else original_read(path)
+                    with patch.dict(namespace, {'_read': read}):
+                        self.assertEqual(main(), 1)
 
 
 class StandardListSurfaceAdapterTest(unittest.TestCase):
