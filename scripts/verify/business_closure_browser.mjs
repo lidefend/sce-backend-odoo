@@ -366,14 +366,16 @@ async function newUser(role) {
   await setSecret(initial);
   await multi('sc_business_role_selection_ids', role, role);
   await write('res.users', 'create');
-  mark('register new fixture identity before first login');
-  const output = execFileSync('make',['--no-print-directory','acceptance.frontend.fixture'], {
-    env:{...env, SC_DISPOSABLE_PURCHASE:'1',SC_FE_STD_02:'enroll',
-      SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT:'1',SC_ACCEPTANCE_FE_ACCOUNT:account},
-    encoding:'utf8',stdio:['ignore','pipe','inherit'],
-  });
-  assert.ok(output.split(/\r?\n/).includes('FE_IDENTITY_READY=' + account));
-  report('identity-ready',{account,space:'test'});
+  if (role === roleName) {
+    mark('register new fixture identity before first login');
+    const output = execFileSync('make',['--no-print-directory','acceptance.frontend.fixture'], {
+      env:{...env, SC_DISPOSABLE_PURCHASE:'1',SC_FE_STD_02:'enroll',
+        SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT:'1',SC_ACCEPTANCE_FE_ACCOUNT:account},
+      encoding:'utf8',stdio:['ignore','pipe','inherit'],
+    });
+    assert.ok(output.split(/\r?\n/).includes('FE_IDENTITY_READY=' + account));
+    report('identity-ready',{account,space:'test'});
+  }
   const editor = page;
   assert.ok(entry(await login(account, initial), po));
   await page.close();
@@ -538,7 +540,6 @@ async function project() {
   await form().waitFor();
   assert.deepEqual(await visibleLabels(),expected);
   report('project-retry',{attempts:writes.length,expected});
-  mark('read-only project tags');
   await open(await login('fixture_role_std_finance'), 'menu_sc_project_project');
   await page.getByText('FE02 台账项目', {exact:true}).filter({visible:true}).first().click();
   await form().waitFor();
@@ -550,12 +551,7 @@ async function project() {
   assert.equal(fixture.tagAccess.write,false);
   assert.equal(await input(field('tag_ids')).count(),0);
   assert.equal(await button(/^(编辑|编辑项目信息|项目信息维护)$/).count(),0);
-  if (!fixture.tagAccess.field || !fixture.tagAccess.relation) {
-    assert.deepEqual(await visibleLabels(),[]);
-    assert.doesNotMatch(await labelFor(field('tag_ids')), /[0-9]/);
-    report('project-readonly',{labels:'not authorized',editor:false});
-    return;
-  }
+  assert.ok(fixture.tagAccess.field && fixture.tagAccess.relation,'read-only sample needs native tag visibility');
   for (const label of expected) await field('tag_ids').getByText(label,{exact:true}).first().waitFor({timeout:10000});
   assert.deepEqual(await visibleLabels(),expected);
   report('project-readonly',{labels:expected,editor:false});
@@ -864,7 +860,7 @@ async function run(id, task) {
     const summary = await page?.locator('[data-semantic-component="ProductFormErrorSummary"]:visible').allInnerTexts().catch(()=>[]);
     const requests = events.slice(begin).slice(-6);
     const reason = error.message?.split('\n')[0].slice(0,145);
-    report('failed', { id, stage, error: error.name, reason: id === 'system-user' ? undefined : reason, summary, fields, requests,
+    report('failed', { id, stage, error: error.name, reason: ['system-user','authorized'].includes(id) ? undefined : reason, summary, fields, requests,
       ui: body.slice(-500).replace(/[\da-f]{8}-[\da-f-]{27,}/ig, '<id>') });
     errors.push(id);
     return false;

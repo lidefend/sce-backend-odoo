@@ -55,7 +55,7 @@ for owned in pending | {login}:
     if not re.fullmatch(r'fe02_[0-9a-f]{7}', owned):
         raise RuntimeError('unexpected pending identity')
     actor = env['res.users'].search([('login','=',owned),('company_id','=',company.id),
-    ('name','=','FE 人员 ' + owned[5:]),('share','=',False)]).ensure_one()
+        ('name','=','FE 人员 ' + owned[5:]),('share','=',False)]).ensure_one()
     if set(actor.company_ids.ids) != {company.id} or actor.create_uid != env.ref(fx.MODULE + '.fe_user_po_config'):
         raise RuntimeError('unowned acceptance actor')
     assignment = env['sc.user.role.assignment'].search([('user_id','=',actor.id),('state','=','active')]).ensure_one()
