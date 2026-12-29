@@ -212,5 +212,13 @@
     "blocked_iteration": "82a8eaec7 before install, .runtime/frontend-dev-validation/executions/20261229T153147Z-3089983-988888417/verify.product.fact_closure.orm.log",
     "default_scope": ".runtime/project-batch/default-unit.log 39/39；.runtime/project-batch/default-plan.log 53 paths, 35 targets；.runtime/project-batch/fact-scope.json ready roles+supplier。",
     "warehouse_install": "450585b7a prepare 1798558729361976316 failed at 69/71, stock.move.line lot_id company_id missing, prepare.log SHA256 a498d3af03059fa55720bf55f7ddda761a3242024f389bdab5a31305836448a9"
+  },
+  "native_reuse": {
+    "candidate_digest": "6b60980e9b89071ea318905aa304d59f38a728a4d27647d68594ceeb2666857e",
+    "decision": "复用 Odoo 原生采购、库存、欠单、邮件注记及授权机制。项目物资的来源与履约交接由现有 P1 模型承载。",
+    "upstream": "product.template、product.supplierinfo、purchase.order.line 原生选品、价格、交期及单位；stock.picking.button_validate、stock.backorder.confirmation、stock.move.line 和原生邮件作者。沿用项目物资计划、申请、询比价、验收和入库单。",
+    "gap": "未建档需求在采购前需要保留原始数量与规格。原生仓库收货不掌握项目直送累计量和拒收量。部分收货需从项目入库单接续原生欠单并回到原单；无邮箱仓管的内部注记亦需保留作者。",
+    "extension": "计划与询比价保留原需用行，生成订单前校验真实品项、公司、项目及单位。已有单据授权和受控来源限定跨模型读取与生成，入库单及行在创建、写入、删除时约束可变状态和来源。直送与仓库累计量按采购行复核，锁定对应来源防止重复确认。仓库走原生验证及欠单处理，技术发件地址仅用于无邮箱内部注记。",
+    "verification": "677380ea2 原生首单、多公司初始化与产品事实 1/1，2f18f6170 普通岗位无档案到部分收货、直送和跨公司及伪造来源拒绝，0f6f905a1 并发防重。原始回执 1798561547542103460、1798561949726611281、1798561304869500265、1798559783688856668。bdd3b0a5c 角色离线 37 项通过；实际仓管浏览器待验。"
   }
 }
