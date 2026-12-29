@@ -52,15 +52,15 @@ Generated from repository source files. This report is informational during the 
 | 2406 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
+| 2296 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2294 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
-| 2291 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
+| 2169 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
-| 2139 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2135 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
@@ -367,15 +367,15 @@ Generated from repository source files. This report is informational during the 
 | 2406 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
+| 2296 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2294 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
-| 2291 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
+| 2169 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
-| 2139 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2135 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |

@@ -54,7 +54,10 @@
     "addons/smart_construction_core/tests/test_p0_state_closure.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_core/tests/native_model_field_reconciliation.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -84,7 +87,19 @@
         "addons/smart_construction_core/tests/safety_disclosure_project_scope.py",
         "addons/smart_construction_core/tests/test_p0_state_closure.py",
         "make/ci.mk",
-        "scripts/ci/product_fact_closure_evidence.py"
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
+      ]
+    },
+    "field_selection": {
+      "target": "verify.ci.precise_selection.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py",
+        "scripts/ci/ci_risk_classifier.py"
       ]
     }
   },
@@ -94,9 +109,17 @@
     "quality_candidate_orm_receipt_sha256": "fe64708c69561c652f7b74459d27b6ed1ad267d1ab63f077099e52f1f1175574",
     "quality_candidate_full_evidence_sha256": "833795507a7cf15e5318355533e16a3467c4afaffebdd0d648b0a07e16a3448c",
     "safety_candidate": "59671d064c46baa57b614d3cfa39a40c1753a9ed",
-    "safety_three_way_replay_sha256": "d54fd2cc7c90fc722dd70dc922bdc64b8c62e1f1b23e000b7647950bd18fd3ff"
+    "safety_three_way_replay_sha256": "d54fd2cc7c90fc722dd70dc922bdc64b8c62e1f1b23e000b7647950bd18fd3ff",
+    "first_remote_failure": {
+      "head": "c9c23b180236e767d94334998e484395604c9ad7",
+      "run": 52563168424,
+      "job": 162635455541,
+      "cause": "Native field scope did not map static tracking metadata for the quality acceptance conclusion.",
+      "receipt_sha256": "8bf08ebdab13f1231bee739750abcfa2073e76bf3e17c8b6566fd724f6cf3fc9",
+      "ci_archive_sha256": "ff887553c0872c3a245f146460ca805598e7838ac107be13007aea5cb54c60bb"
+    }
   },
-  "next_exact_step": "Freeze the integrated source and execute a single isolated native_operations product fact closure on the existing selector.",
+  "next_exact_step": "Verify static tracking selection and the installed native field using the exact updated candidate and the existing product template.",
   "native_reuse": {
     "candidate_digest": "c0856142c50b6603aa9652a01ebb3b9ed69d0576d7f3d3d054882715760e3760",
     "decision": "复用 Odoo 原生关系域、ORM 写入校验、已有正式状态动作及 mail.thread 字段追踪。",
