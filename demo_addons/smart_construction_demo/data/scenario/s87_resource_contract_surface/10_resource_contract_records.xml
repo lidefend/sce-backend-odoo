@@ -46,7 +46,6 @@
       <field name="unit_price">65.0</field>
       <field name="tax_rate">3.0</field>
       <field name="effective_date">2025-07-01</field>
-      <field name="state">active</field>
       <field name="note">劳务价格库</field>
     </record>
 
@@ -81,7 +80,6 @@
       <field name="unit_price">280.0</field>
       <field name="tax_rate">9.0</field>
       <field name="effective_date">2025-07-01</field>
-      <field name="state">active</field>
       <field name="note">设备价格库</field>
     </record>
 

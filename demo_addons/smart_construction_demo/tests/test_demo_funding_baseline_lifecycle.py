@@ -539,9 +539,6 @@ class TestDemoDerivedFacts(unittest.TestCase):
         ordinary_states = {
             ("tender.doc.review", "approved"),
             ("sc.fund.account", "active"),
-            ("sc.subcontract.price", "active"),
-            ("sc.labor.price", "active"),
-            ("sc.equipment.price", "active"),
             # Publication switches on configuration records, not workflow results.
             ("sc.scene", "published"),
             ("sc.workflow.def", "published"),

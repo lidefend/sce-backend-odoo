@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-1459
+  status: verification_pending
+  title: Demo 日常合同办理与完整样例重建
+  formal_product_layer: P4
+  objective: 在隔离新库以正式账号职责跑通 release_seed 和 demo_full，分开回读安装与扩展结果。
+  exclusions: [正式审批与授权规则, 共享 Demo, 业务租户, 部署]

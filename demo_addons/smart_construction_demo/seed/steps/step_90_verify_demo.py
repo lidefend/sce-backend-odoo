@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields
-from odoo.exceptions import AccessDenied, UserError
+from odoo.exceptions import AccessDenied, AccessError, UserError
 
 from ..registry import SeedStep, register
 from ...hooks import (
@@ -43,30 +43,42 @@ ALL_DEMO_PROJECT_CODES = [
 RATIO_TARGETS = [0.0, 0.7, 0.95, 1.0]
 
 
-def _verify_full_product_principal(env):
-    users = env["res.users"].sudo().search([("login", "=", "wutao")])
-    full_group = env.ref("smart_construction_core.group_sc_business_full", raise_if_not_found=False)
-    if len(users) != 1:
-        raise UserError("wutao must resolve to exactly one demo full-product principal.")
-    if users.share or not users.active:
-        raise UserError("wutao must be an active internal user.")
-    if not full_group or full_group not in users.groups_id:
-        raise UserError("wutao must carry the business-full permission aggregate.")
-
-
-    from odoo.addons.smart_core.security import data_space_provisioning as provisioning
-    provisioning.assert_data_space_identities_enrolled(env, purpose="demo")
-    payment = env.ref("smart_construction_demo.payment_request_floorplan_demo_record")
-    for login in ("wutao", "demo_full"):
-        principal = env["res.users"].sudo().search([("login", "=", login)])
-        if len(principal) != 1:
+def _verify_full_product_principal(payment):
+    """Check the same company isolation for the early and final sample."""
+    env = payment.env
+    main = env.ref("base.main_company")
+    other = env.ref("smart_construction_demo.demo_company_second")
+    if payment.company_id != main or payment.project_id.company_id != main or main == other:
+        raise UserError("Incorrect demo payment company or project.")
+    full_group = env.ref("smart_construction_core.group_sc_business_full")
+    users = env["res.users"].sudo()
+    result = {}
+    for login, seat in (("wutao", "user_wutao_full_product"), ("demo_full", "user_demo_full")):
+        principal = users.search([("login", "=", login)])
+        if len(principal) != 1 or principal != env.ref("smart_construction_demo." + seat):
             raise UserError("Demo principal must resolve uniquely: " + login)
-        acting = api.Environment(env.cr, principal.id, dict(
-            env.context, allowed_company_ids=[payment.company_id.id]), su=False)
-        for model, record_id in (("payment.request", payment.id),
-                                 ("project.project", payment.project_id.id)):
-            if not acting[model].search_count([("id", "=", record_id)]):
-                raise UserError("Demo principal cannot read declared sample: %s/%s" % (login, model))
+        if principal.share or not principal.active or not (main | other) <= principal.company_ids:
+            raise UserError("Demo payment principal missing company membership: " + login)
+        if login == "wutao" and full_group not in principal.groups_id:
+            raise UserError("wutao must carry the business-full permission aggregate.")
+        result[login] = {}
+        for label, company in (("main", main), ("second", other)):
+            context = dict(env.context, allowed_company_ids=company.ids)
+            acting = api.Environment(env.cr, principal.id, context, su=False)
+            facts = result[login][label] = {}
+            for row in (payment, payment.project_id):
+                try:
+                    visible = bool(acting[row._name].search_count([("id", "=", row.id)]))
+                except AccessError as exc:
+                    if (company != other or str(exc) != "PLATFORM_COMPANY_NOT_AUTHORIZED"
+                            or company.id in acting.user._sc_authorized_company_ids()):
+                        raise
+                    facts[row._name] = "platform_denied"
+                    continue
+                if visible != (company == main):
+                    raise UserError("Demo visibility mismatch: %s/%s/%s" % (login, label, row._name))
+                facts[row._name] = "visible" if visible else "not_visible"
+    return result
 
 
 def _verify_payment_request_floorplan_fixture(env):
@@ -77,6 +89,7 @@ def _verify_payment_request_floorplan_fixture(env):
     records = owned if owned and owned._name == "payment.request" else env["payment.request"].browse()
     if len(records) != 1:
         raise UserError("Floorplan payment fixture must resolve to exactly one record.")
+    _verify_full_product_principal(records)
     if records.state != "draft" or not records.contract_id or records.amount <= 0:
         raise UserError("Floorplan payment fixture must be a contract-backed positive draft request.")
 
@@ -402,7 +415,8 @@ def run(env):
         if warn_ratio < 0.15 or warn_ratio > 0.25:
             raise UserError(f"Warn ratio out of range: {warn_ratio:.2f}")
 
-    _verify_full_product_principal(env)
+    from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+    provisioning.assert_data_space_identities_enrolled(env, purpose="demo")
     _verify_payment_request_floorplan_fixture(env)
     _verify_demo_full_my_work(env)
 

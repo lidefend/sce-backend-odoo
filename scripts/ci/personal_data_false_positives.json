@@ -37,6 +37,13 @@
       "reason": "verified_synthetic_demo_business_fixture_payroll_project_scope_closeout"
     },
     {
+      "rule_id": "PD001",
+      "path": "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+      "blob_id": "2fea62b23a6dd0903b4bd2ccee02f15f68499cbd",
+      "classification": "GOVERNMENT_ID_PATTERN",
+      "reason": "verified_synthetic_demo_business_fixture_unchanged_after_price_state_removal"
+    },
+    {
       "rule_id": "PD002",
       "path": "addons/smart_construction_core/tests/test_runtime_user_management.py",
       "blob_id": "6e834cc56feb65b95d983b6bb86eb4c66bb0c59a",
@@ -595,6 +602,13 @@
       "blob_id": "f97c9fd40ddaf7c6d7f276721fcba4559c404c28",
       "classification": "BANK_ACCOUNT_PATTERN",
       "reason": "verified_synthetic_demo_business_fixture_payroll_project_scope_closeout"
+    },
+    {
+      "rule_id": "PD003",
+      "path": "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+      "blob_id": "2fea62b23a6dd0903b4bd2ccee02f15f68499cbd",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "verified_synthetic_demo_business_fixture_unchanged_after_price_state_removal"
     },
     {
       "rule_id": "PD003",
