@@ -1176,7 +1176,10 @@ class BusinessRoleVersion(models.Model):
             if current_acl != snapshot.get('acl') and not is_purchase_read_acl_completion(
                 self.env, snapshot.get('acl'), current_acl,
             ):
-                raise ValidationError(_('产品默认角色版本的 ACL 事实发生漂移。'))
+                raise ValidationError(_(
+                    '产品默认角色的已发布权限与当前产品配置不一致。请由企业配置管理员在角色详情'
+                    '选择「恢复产品默认权限」后重试。已有人员仍需通过授权调整流程更新。'
+                ))
         return deepcopy(snapshot)
 
     def _resolve_authority(self):

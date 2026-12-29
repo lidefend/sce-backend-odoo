@@ -480,7 +480,10 @@ class TestScenarioDirectInitialization(
             shortcut_fixture.rollback()
 
     def _assert_product_default_role_materialization(self):
-        from ..services.product_default_roles import load_product_default_roles
+        from ..services.product_default_roles import (
+            load_product_default_roles,
+            product_default_authority_snapshot,
+        )
 
         catalog = load_product_default_roles(self.env)
         definitions = {
@@ -526,6 +529,20 @@ class TestScenarioDirectInitialization(
                     definition[field_name],
                     f"{role.code}:{field_name}",
                 )
+        material_role = materialized.filtered(lambda role: role.code == "material_user")
+        installed = product_default_authority_snapshot(self.env, definitions["material_user"])
+        with self.env.cr.savepoint() as material_install:
+            # The scene module may complete ACL installation after the core
+            # seed. First assignment resolves that authority before freezing it.
+            material_role._reconcile_product_default_authority_for_assignment()
+            material_version = material_role.current_version_id
+            frozen = material_version.authority_snapshot
+            for field_name in ("roots", "graph", "acl", "native_authority_digest"):
+                self.assertEqual(frozen[field_name], installed[field_name], f"material_user:{field_name}")
+            self.assertEqual(definitions["material_user"]["native_authority_digest"], frozen["native_authority_digest"])
+            self.assertEqual(material_version._grant_roots(), installed["roots"])
+            material_install.rollback()
+
         office = definitions["office_admin"]
         self.assertEqual(
             set(office["business_capabilities"]),
