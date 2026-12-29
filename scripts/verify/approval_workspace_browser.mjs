@@ -22,7 +22,7 @@ function fixture(stage) {
   return JSON.parse(rows[0].slice('APPROVAL_JOINT='.length));
 }
 
-const { actors, tasks } = fixture('prepare');
+const { actors, tasks, published } = fixture('prepare');
 const browser = await launchChromium({ headless: true });
 const api = req => req.method() === 'POST' && req.url().includes('/api/v1/intent') && req.postDataJSON();
 const work = 'menu_sc_my_work';
@@ -54,7 +54,7 @@ async function login(who) {
     await page.locator('[data-navigation-node="canonical"][data-navigation-menu-id="' + target.menu_id + '"]').first().waitFor({ state: 'attached' });
     await navigateEntry(page, target);
   };
-  log('login', { who, menus: entries.map(item => item.menu_xmlid || item.scene_key) });
+  log('login', { who, work: !!entry(work), approvals: !!entry(approvals), countRequests: state.counts });
   return { page, who, state, entry, open };
 }
 
@@ -63,6 +63,7 @@ const row = step => root + ' .queue [data-review-step="' + step + '"]';
 const detail = step => root + ' article[data-review-step="' + step + '"]';
 async function select(actor, task, index = 0) {
   const step = task.steps[index];
+  if (task.reviewers) assert.ok(task.reviewers[index].includes(actor.who), 'actual review assignment');
   const page = active = actor.page;
   await page.locator(row(step)).click();
   const body = page.locator(detail(step));
@@ -120,13 +121,25 @@ async function history(actor, task, expected) {
 }
 
 try {
-  const config = await login('config');
+  log('publication', published);
+  const reviewer = tasks.granted.reviewers[0].find(key => tasks.denied.reviewers[0].includes(key));
+  assert.ok(reviewer && reviewer !== 'admin');
+  const hidden = await login(reviewer);
+  const homeItems = '[data-login-home-block="today_actions"] article';
+  await hidden.page.locator(homeItems).first().waitFor();
+  assert.equal(hidden.entry(approvals), undefined);
+  assert.equal(hidden.state.counts, 0);
+  log('disabled', { countRequests: hidden.state.counts });
+  await hidden.page.close();
+  assert.equal(fixture('enable').enabled, true);
+  const config = await login(reviewer);
   const page = config.page;
   await page.waitForURL(url => url.pathname === '/s/workspace.home');
-  const tasksAtHome = page.locator('[data-login-home-block="today_actions"] article');
+  const tasksAtHome = page.locator(homeItems).filter({hasText: '联验采购查看'});
   await tasksAtHome.first().waitFor();
+  assert.ok(config.entry(approvals), 'enabled workbench scenario missing from reviewer navigation');
+  await page.getByRole('button', { name: '我的审批', exact: true }).locator('strong').waitFor();
   const before = config.state.counts;
-  assert.ok(before > 0, 'the published approval entry should request its initial count');
   await tasksAtHome.first().getByRole('button', { name: /^打开/ }).click();
   await page.locator(root + ' article .review-actions').waitFor();
   const firstId = Number(new URL(page.url()).searchParams.get('work_item_id'));
@@ -158,7 +171,7 @@ try {
   await select(config, revoke);
   await decide(config, revoke, 'reject');
 
-  const finance = await login('finance');
+  const finance = await login(tasks.contract.reviewers[0].find(key => tasks.payment0.reviewers[0].includes(key)));
   await finance.open(approvals);
   const contract = tasks.contract;
   const mobile = finance.page;
@@ -180,7 +193,7 @@ try {
   const partial = await decide(finance, contract, 'approve', '已核对');
   assert.equal(partial.flow, '审批中');
   await mobile.setViewportSize({ width: 1500, height: 940 });
-  const director = await login('director');
+  const director = await login(contract.reviewers[1][0]);
   await director.open(approvals);
   const final = await select(director, contract, 1);
   assert.ok((await final.innerText()).includes('已核对'));

@@ -26,6 +26,9 @@ def run(env, stage):
     def step(obj):
         return obj.review_ids.sorted("sequence").ids
 
+    if stage == "enable":
+        setting = get("setting").set_enabled(True)
+        return {"enabled": setting.enabled}
     if stage == "resubmit":
         contract = get("contract").with_user(get("author"))
         assert contract.validation_status == "rejected"
@@ -61,23 +64,27 @@ def run(env, stage):
         raise RuntimeError("missing released navigation")
     fx._ensure_business_scenarios(env, company)
     scene = "business.v1:my_approval.workspace"
-    fx._upsert(env, "sc.scene.company.enablement", "fe_business_scene_%s_my_approval_workspace" % company.id,
+    setting = fx._upsert(env, "sc.scene.company.enablement", "fe_business_scene_%s_my_approval_workspace" % company.id,
                [("company_id", "=", company.id), ("scene_key", "=", scene)],
-               dict(company_id=company.id, scene_key=scene, provenance=fx.MODULE)).set_enabled(True)
+               dict(company_id=company.id, scene_key=scene, provenance=fx.MODULE))
+    bind("setting", setting.set_enabled(False))
+    assert not setting.enabled
     run_id = str(env["res.users"].with_context(active_test=False).search_count([]))
     data = {"actors": {}, "tasks": {}}
 
-    def user(name, *groups):
+    def user(name, *groups, role=None):
         login = f"fixture_role_approval_{run_id}_{name}"
         data["actors"][name] = login
-        # Give the browser actors ordinary workspace access independently of approval duties.
-        access = ["smart_construction_core.group_sc_role_accounting_read"] if groups else []
+        access = ["smart_construction_core.group_sc_role_" + role] if role else []
         return bind(name, fx._user(env, login, "审批联验 " + name, company, company, access + [prefix + g for g in groups]))
 
     def task(name, record):
         record = bind(name, record.sudo())
         assert record.validation_status in ("pending", "waiting")
-        data["tasks"][name] = dict(model=record._name, id=record.id, steps=step(record))
+        # Derive the expected decision makers from the actual assigned reviews.
+        eligible = [review._sc_current_eligible_reviewers().ids for review in record.review_ids.sorted("sequence")]
+        reviewers = [[key for key in data["actors"] if get(key).id in ids] for ids in eligible]
+        data["tasks"][name] = dict(model=record._name, id=record.id, steps=step(record), reviewers=reviewers)
 
     def policy(model, *scopes):
         rules = env["sc.approval.policy"]
@@ -89,22 +96,28 @@ def run(env, stage):
         if existing:
             if not existing.code.startswith("joint_review_"):
                 raise RuntimeError("refuse to change unowned approval rule")
+            steps = existing.step_ids.sorted("sequence")
+            if steps.mapped("approval_scope_key") != list(scopes):
+                # Only update this disposable case's own configuration between runs.
+                assert len(steps) == len(scopes)
+                for row, scope in zip(steps, scopes):
+                    row.write({"name": scope, "approval_scope_key": scope})
             return
         rules.create(dict(values, name="审批联验 " + model, code="joint_review_" + model.replace(".", "_"),
                           target_model=model, company_id=company.id))
 
     author = user("author", "general_contract_user", "site_variation_user", "subcontract_variation_user")
     admin = user("admin", "business_config_admin")
-    user("finance", "finance_manager", "project_funding_read")
-    user("director", "executive_approver", "general_contract_read")
-    user("config", "configuration_approver")
-    user("site", "finance_manager", "site_variation_read")
-    user("sub", "finance_manager", "subcontract_variation_read")
+    user("finance", "project_funding_read", role="finance_manager")
+    user("director", role="executive")
+    user("site", "site_variation_read", role="finance_manager")
+    user("sub", "subcontract_variation_read", role="finance_manager")
     submitter = user("submit", "finance_user", "project_funding_read")
     policy("sc.general.contract", "finance_manager", "executive")
     policy("sc.site.variation", "finance_manager")
     policy("payment.request", "finance_manager")
-    policy("sc.business.role.change", "business_admin")
+    # Match FE-STD-02's enterprise choice, independent of the granting administrator.
+    policy("sc.business.role.change", "finance_manager")
     supplier = env["res.partner"].create({"name": "审批联验供应商", "company_id": company.id})
     contract = env["sc.general.contract"].with_user(author).create(dict(
         contract_name="审批联验一般合同", contract_direction="expense", company_id=company.id,
@@ -147,6 +160,15 @@ def run(env, stage):
         action = role.action_open_role_changes()
         task(name, env["sc.business.role.change"].browse(action["res_id"]))
         assert not person.has_group(prefix + "purchase_read")
+    from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_published_runtime_surface
+    menu = env.ref("smart_construction_core.menu_sc_my_approval")
+    surface = load_published_runtime_surface(env) or {}
+    data["published"] = {
+        "scenario": [row["key"] for row in surface.get("scenarios", [])
+                     if "smart_construction_core.menu_sc_my_approval" in row.get("intents", {}).get("view", [])],
+        "menu": menu.id, "active": menu.active,
+        "native_visible": menu.id in menu.with_user(get("finance"))._visible_menu_ids(),
+    }
     return data
 
 

@@ -36,7 +36,7 @@ if [[ -n "${SC_APPROVAL_WORKSPACE_STAGE:-}" ]]; then
      "$SC_DISPOSABLE_PURPOSE" == purchase &&
      "$DB_NAME" == sc_frontend_acceptance && "$SC_FRONTEND_ACCEPTANCE_RUNTIME_ENTRY" == operation_entry_v1 ]] || exit 24
   case "$SC_APPROVAL_WORKSPACE_STAGE" in
-    prepare|resubmit|revoke|readback) ;;
+    prepare|enable|resubmit|revoke|readback) ;;
     *) exit 24 ;;
   esac
   { printf 'stage = "%s"\n' "$SC_APPROVAL_WORKSPACE_STAGE"; cat "$ROOT_DIR/scripts/test/approval_workspace_fixture.py"; } |
