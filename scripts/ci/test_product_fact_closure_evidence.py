@@ -21,6 +21,7 @@ def fixture(
     native_field_scope=None,
     published_snapshot_checked=False,
     log_suffix=b"",
+    mode="iteration",
 ):
     identity = evidence.identity()
     (
@@ -31,10 +32,12 @@ def fixture(
         configuration_scope,
         native_field_scope,
     )
+    checks = (configuration_scope or {}).get("business_regressions", [])
     alignment = {
         "centers": 1,
         "database": DATABASE,
         "direct_menus": 1,
+        "business_regressions": checks,
         "enterprise_settings_checks": {
             "blocking_policy": True,
             "default_business_scope": True,
@@ -48,14 +51,14 @@ def fixture(
             "system_user_role_batch_limit": True,
             "system_user_role_creation": True,
             "system_user_role_import": True,
-        },
+        } if mode == "release" or "enterprise" in checks else None,
         "installed_module": "smart_construction_core",
         "obligations": [
             "database_installation",
             "installed_facts_to_generated_contract",
         ],
         "published_snapshot_checked": published_snapshot_checked,
-        "release_verification": "iteration",
+        "release_verification": mode,
         "result": "matched",
         "roles": 19,
         "scenario_entries": 1,
@@ -75,8 +78,20 @@ def fixture(
         + json.dumps(alignment, sort_keys=True)
         + "\n"
     ).encode() + log_suffix
+    if mode == "iteration":
+        phases = []
+        if checks:
+            phases.append("business")
+        if configuration_scope is not None and not configuration_scope.get("regression_only"):
+            phases.append("configuration")
+        if native_field_scope is not None:
+            phases.append("fields")
+        log = ("".join(f"FACT_WORK_BEGIN={phase}\nFACT_WORK_END={phase} sql=0 seconds=0.000\n"
+                       for phase in phases)
+               + f"INFO {DATABASE} odoo.service.server: 1 post-tests in 4.00s, 3333 queries\n").encode() + log
     receipt = {
         "attempt_database": DATABASE,
+        "orm_metrics": evidence.local_test_runner.orm_execution_metrics(log.decode(), DATABASE),
         "cases": [identity["case"]],
         "cleanup": "removed_exact_carrier",
         "configuration_fact_scope": configuration_scope,
@@ -406,6 +421,9 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
                 expected_head=HEAD,
             )
 
+        receipt, log = fixture(mode="release")
+        evidence.validate_evidence(json.dumps(receipt).encode(), log, expected_head=HEAD,
+                                   expected_release_mode="release")
         alignment = json.loads(
             log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[1].splitlines()[0]
         )
@@ -427,8 +445,79 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
             evidence.validate_evidence(
                 json.dumps(current).encode(),
                 changed_log,
+                expected_release_mode="release",
                 expected_head=HEAD,
             )
+
+
+    def test_fixed_iteration_cost(self):
+        def check(sql, *, scope=None, segment=b"", extra=b"", seconds=4):
+            receipt, log = fixture(configuration_scope=scope)
+            log = log.replace(b"3333 queries", f"{sql} queries".encode())
+            log = log.replace(b"in 4.00s", f"in {seconds}.00s".encode())
+            if scope:
+                log = log.split(b"seconds=0.000\n", 1)[1]
+            log = segment + log + extra
+            receipt["log_sha256"] = hashlib.sha256(log).hexdigest()
+            receipt["orm_metrics"] = evidence.local_test_runner.orm_execution_metrics(log.decode(), DATABASE)
+            return evidence.validate_evidence(json.dumps(receipt).encode(), log, expected_head=HEAD,
+                                              expected_configuration_scope=scope)["iteration_cost"]
+
+        # A series of individually small increases cannot silently reset the reference.
+        for total in (3333, 3500, 3700, 3900, 4000):
+            self.assertEqual(check(total)["fixed"]["sql"], total)
+        with self.assertRaisesRegex(ValueError, "SQL=4001"):
+            check(4001)
+        with self.assertRaisesRegex(ValueError, "contracts=1"):
+            check(3333, extra=b"contractSlo {}\n")
+        self.assertEqual(check(3333, seconds=75)["fixed"]["seconds"], 75)
+        scope = {"regression_only": True, "business_regressions": ["payment_amount", "payment_print"]}
+        selected = (b"FACT_WORK_BEGIN=business\ncontractSlo {}\n"
+                    b"The PDF report has been generated for model: payment.request\n"
+                    b"FACT_WORK_END=business sql=30000 seconds=1.500\n")
+        self.assertEqual(check(33333, scope=scope, segment=selected)["fixed"]["sql"], 3333)
+        with self.assertRaisesRegex(ValueError, "SQL=4001"):
+            check(34001, scope=scope, segment=selected)
+        for segment in (b"", selected * 2, selected.replace(b"business", b"fields")):
+            with self.assertRaisesRegex(ValueError, "boundaries"):
+                check(33333, scope=scope, segment=segment)
+
+    def test_unplanned_iteration_work(self):
+        receipt, log = fixture()
+        for marker in (b"The PDF report has been generated for model: payment.request",
+                       b"done importing data into model: res.users",
+                       b"contract_duties: AUTH-NAV-01C", b"contract_settlement_authority: AUTH-NAV-01B"):
+            current = log + marker
+            receipt["log_sha256"] = hashlib.sha256(current).hexdigest()
+            with self.assertRaisesRegex(ValueError, "unplanned ORM work"):
+                evidence.validate_evidence(json.dumps(receipt).encode(), current, expected_head=HEAD)
+        for current in (log.replace(b"3333 queries", b"2 queries"), log.replace(b"post-tests", b"missing")):
+            receipt["log_sha256"] = hashlib.sha256(current).hexdigest()
+            with self.assertRaisesRegex(ValueError, "post-test counters"):
+                evidence.validate_evidence(json.dumps(receipt).encode(), current, expected_head=HEAD)
+
+    def test_iteration_rejects_missing_or_unplanned_business_work(self):
+        for checks in ([], ["enterprise"], ["payment_amount"]):
+            with self.subTest(checks=checks):
+                scope = {"business_regressions": checks}
+                receipt, log = fixture(configuration_scope=scope)
+                def verify(log):
+                    receipt["log_sha256"] = hashlib.sha256(log).hexdigest()
+                    return evidence.validate_evidence(
+                        json.dumps(receipt).encode(), log, expected_head=HEAD,
+                        expected_configuration_scope=scope,
+                    )
+                result = verify(log)
+                self.assertEqual(result["business_regressions"], checks)
+                self.assertEqual(bool(result["enterprise_settings_checks"]), "enterprise" in checks)
+                prefix, raw = log.split(b"CONFIG_FACT_ALIGNMENT=")
+                row = json.loads(raw)
+                if checks == ["enterprise"]:
+                    row["enterprise_settings_checks"] = None
+                else:
+                    row["business_regressions"] = ["payment_print"]
+                with self.assertRaisesRegex(ValueError, "enterprise settings|business regression"):
+                    verify(prefix + b"CONFIG_FACT_ALIGNMENT=" + json.dumps(row).encode() + b"\n")
 
 
 if __name__ == "__main__":

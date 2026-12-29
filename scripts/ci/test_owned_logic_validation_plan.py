@@ -88,6 +88,34 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
         ):
             planner.build_plan(base=BASE, head=HEAD, channel="backend")
 
+    def test_pr_channels_use_the_union_of_affected_inputs(self):
+        def targets(channel, *paths, incremental=True):
+            head = mock.Mock(stdout=HEAD + "\n")
+            diff = mock.Mock(stdout="\0".join(paths) + "\0")
+            with (mock.patch.object(planner.subprocess, "run", side_effect=[head, diff]),
+                  mock.patch.object(planner, "product_fact_closure_scope", return_value=None)):
+                return planner.build_plan(
+                    base=BASE, head=HEAD, channel=channel, incremental=incremental,
+                )["targets"]
+
+        frontend = "frontend/apps/web/src/views/Dashboard.vue"
+        backend = "addons/smart_construction_core/models/core/office_admin_document.py"
+        metadata = [".agent/active-runs.json", ".agent/runs/X/run.json", ".agent/goals/X.yaml",
+                    "docs/engineering_convergence/complexity_budget_report.md"]
+        self.assertEqual(targets("backend", frontend, *metadata), ["verify.unified_page_contract.v2.schema"])
+        self.assertEqual(targets("tooling", frontend, *metadata), ["verify.owned_logic_validation.unit"])
+        self.assertEqual(targets("frontend", frontend), offline_targets("frontend"))
+        self.assertEqual(targets("frontend", backend), ["verify.frontend.contract_shape_projection.unit"])
+        self.assertEqual(targets("backend", frontend, backend), offline_targets("backend"))
+        self.assertEqual(targets("tooling", "scripts/ci/contract_mechanism_impact.py"),
+                         offline_targets("tooling"))
+        for channel in ("backend", "frontend", "tooling"):
+            for path in ("frontend/apps/web/src/app/contracts/unifiedPageContractV2.ts",
+                         "unclassified/location", ".github/workflows/professional_quality_gate.yml"):
+                self.assertEqual(targets(channel, path), offline_targets(channel))
+            self.assertEqual(targets(channel, frontend, incremental=False), offline_targets(channel))
+            self.assertEqual(targets(channel), offline_targets(channel))
+
     def test_head_drift_is_rejected(self) -> None:
         completed = mock.Mock(stdout="c" * 40 + "\n")
         with mock.patch.object(planner.subprocess, "run", return_value=completed):
