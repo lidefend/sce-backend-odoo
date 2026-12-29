@@ -77,6 +77,7 @@ class ScSettlementOrder(models.Model):
         string="收支类型",
         default="out",
     )
+    contract_candidate_type = fields.Char(compute="_compute_contract_candidate_type")
     settlement_flow_label = fields.Char(string="办理事项", compute="_compute_settlement_flow_label")
     expense_contract_category_id = fields.Many2one(
         "sc.dictionary",
@@ -999,6 +1000,12 @@ class ScSettlementOrder(models.Model):
         if settlement_type == "out":
             return "in"
         return False
+
+    @api.depends("settlement_type")
+    @api.depends_context("current_settlement_type", "default_settlement_type")
+    def _compute_contract_candidate_type(self):
+        for order in self:
+            order.contract_candidate_type = order._contract_type_for_settlement_type()
 
     def _contract_domain_for_settlement(self):
         self.ensure_one()

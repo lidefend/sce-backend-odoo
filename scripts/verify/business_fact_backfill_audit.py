@@ -413,16 +413,16 @@ def collect_issues(counts: dict[str, int]) -> list[dict[str, object]]:
         severity="warn",
         count=count_table(
             "construction_contract",
-            "legacy_contract_id IS NOT NULL AND COALESCE(visible_contract_amount, 0) = 0 "
+            "legacy_contract_id IS NOT NULL AND COALESCE(amount_untaxed, 0) = 0 "
             "AND COALESCE(legacy_contract_amount_source, '') = ''",
         ),
         message="历史合同合同金额为空或为 0，且缺少旧库金额来源证据。",
         sample_sql="""
             SELECT id, legacy_contract_id, legacy_document_no, subject,
-                   legacy_contract_amount, legacy_contract_amount_source, amount_untaxed, visible_contract_amount
+                   legacy_contract_amount, legacy_contract_amount_source, amount_untaxed
               FROM construction_contract
              WHERE legacy_contract_id IS NOT NULL
-               AND COALESCE(visible_contract_amount, 0) = 0
+               AND COALESCE(amount_untaxed, 0) = 0
                AND COALESCE(legacy_contract_amount_source, '') = ''
              ORDER BY id
         """,
@@ -433,19 +433,19 @@ def collect_issues(counts: dict[str, int]) -> list[dict[str, object]]:
         severity="warn",
         count=count_table(
             "construction_contract",
-            "type = 'out' AND legacy_contract_id IS NOT NULL AND COALESCE(visible_contract_amount, 0) <> 0 "
+            "type = 'out' AND legacy_contract_id IS NOT NULL AND COALESCE(amount_untaxed, 0) <> 0 "
             "AND (visible_received_amount IS NULL OR visible_unreceived_amount IS NULL) "
             "AND (COALESCE(visible_received_amount_source, '') = '' OR COALESCE(visible_unreceived_amount_source, '') = '')",
         ),
         message="收入合同缺少历史来源累计收款/未收款余额来源证据，不能按合同金额倒推造数。",
         sample_sql="""
             SELECT id, legacy_contract_id, legacy_document_no, subject,
-                   visible_contract_amount, visible_received_amount, visible_unreceived_amount,
+                   amount_untaxed, visible_received_amount, visible_unreceived_amount,
                    visible_received_amount_source, visible_unreceived_amount_source
               FROM construction_contract
              WHERE type = 'out'
                AND legacy_contract_id IS NOT NULL
-               AND COALESCE(visible_contract_amount, 0) <> 0
+               AND COALESCE(amount_untaxed, 0) <> 0
                AND (visible_received_amount IS NULL OR visible_unreceived_amount IS NULL)
                AND (COALESCE(visible_received_amount_source, '') = '' OR COALESCE(visible_unreceived_amount_source, '') = '')
              ORDER BY id
@@ -457,17 +457,17 @@ def collect_issues(counts: dict[str, int]) -> list[dict[str, object]]:
         severity="warn",
         count=count_table(
             "construction_contract",
-            "type = 'out' AND visible_received_amount IS NOT NULL AND visible_unreceived_amount IS NOT NULL AND ABS(COALESCE(visible_contract_amount, 0) - COALESCE(visible_received_amount, 0) - COALESCE(visible_unreceived_amount, 0)) > 0.05",
+            "type = 'out' AND visible_received_amount IS NOT NULL AND visible_unreceived_amount IS NOT NULL AND ABS(COALESCE(amount_untaxed, 0) - COALESCE(visible_received_amount, 0) - COALESCE(visible_unreceived_amount, 0)) > 0.05",
         ),
         message="收入合同的合同金额、累计收款、未收款金额不平衡。",
         sample_sql="""
             SELECT id, legacy_contract_id, legacy_document_no, subject,
-                   visible_contract_amount, visible_received_amount, visible_unreceived_amount
+                   amount_untaxed, visible_received_amount, visible_unreceived_amount
               FROM construction_contract
              WHERE type = 'out'
                AND visible_received_amount IS NOT NULL
                AND visible_unreceived_amount IS NOT NULL
-               AND ABS(COALESCE(visible_contract_amount, 0) - COALESCE(visible_received_amount, 0) - COALESCE(visible_unreceived_amount, 0)) > 0.05
+               AND ABS(COALESCE(amount_untaxed, 0) - COALESCE(visible_received_amount, 0) - COALESCE(visible_unreceived_amount, 0)) > 0.05
              ORDER BY id
         """,
     )
@@ -487,11 +487,10 @@ def export_gap_details(root: Path) -> dict[str, object]:
                legacy_contract_amount,
                legacy_contract_amount_source,
                amount_untaxed,
-               visible_contract_amount,
                note
           FROM construction_contract
          WHERE legacy_contract_id IS NOT NULL
-           AND COALESCE(visible_contract_amount, 0) = 0
+           AND COALESCE(amount_untaxed, 0) = 0
            AND COALESCE(legacy_contract_amount_source, '') = ''
          ORDER BY type, legacy_document_no, id
         """
@@ -661,7 +660,7 @@ def export_gap_details(root: Path) -> dict[str, object]:
                legacy_document_no,
                legacy_contract_no,
                subject,
-               visible_contract_amount,
+               amount_untaxed,
                visible_received_amount,
                visible_unreceived_amount,
                visible_invoice_amount_source,
@@ -670,7 +669,7 @@ def export_gap_details(root: Path) -> dict[str, object]:
          FROM construction_contract
          WHERE type = 'out'
            AND legacy_contract_id IS NOT NULL
-           AND COALESCE(visible_contract_amount, 0) <> 0
+           AND COALESCE(amount_untaxed, 0) <> 0
            AND (visible_received_amount IS NULL OR visible_unreceived_amount IS NULL)
            AND (COALESCE(visible_received_amount_source, '') = '' OR COALESCE(visible_unreceived_amount_source, '') = '')
          ORDER BY legacy_document_no, id

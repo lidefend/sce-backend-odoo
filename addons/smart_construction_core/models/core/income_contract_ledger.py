@@ -44,11 +44,15 @@ class ScIncomeContractLedger(models.Model):
     partner_name_text = fields.Char(string="合同方文本", readonly=True)
     contract_date = fields.Date(string="合同日期", readonly=True)
     contract_payment_method_text = fields.Text(string="合同约定付款方式", readonly=True)
-    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", readonly=True)
+    amount_total = fields.Monetary(string="合同金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
     settlement_amount = fields.Monetary(string="结算金额", currency_field="currency_id", readonly=True)
     invoice_amount = fields.Monetary(string="开票金额", currency_field="currency_id", readonly=True)
     received_amount = fields.Monetary(string="收款金额", currency_field="currency_id", readonly=True)
-    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", readonly=True)
+    unreceived_amount = fields.Monetary(string="未收款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
     state = fields.Char(string="状态", readonly=True)
     source_origin = fields.Selection(
@@ -84,7 +88,7 @@ class ScIncomeContractLedger(models.Model):
                     rp.name::varchar AS partner_name_text,
                     c.date_contract::date AS contract_date,
                     c.contract_payment_method_text::text AS contract_payment_method_text,
-                    COALESCE(c.visible_contract_amount, c.amount_final, c.amount_total, 0.0)::numeric AS amount_total,
+                    COALESCE(c.amount_untaxed, 0.0)::numeric AS amount_total,
                     0.0::numeric AS settlement_amount,
                     COALESCE(c.visible_invoice_amount, 0.0)::numeric AS invoice_amount,
                     COALESCE(c.visible_received_amount, 0.0)::numeric AS received_amount,

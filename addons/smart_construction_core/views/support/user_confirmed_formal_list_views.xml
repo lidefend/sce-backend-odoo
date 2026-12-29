@@ -316,7 +316,7 @@
                 <field name="company_id" string="承包人" />
                 <field name="project_id" string="项目名称" />
                 <field name="subject" string="合同标题" />
-                <field name="visible_contract_amount" string="合同金额" />
+                <field name="amount_untaxed" string="合同金额" />
                 <field name="visible_invoice_amount" string="累计开票" />
                 <field name="visible_received_amount" string="累计收款" />
                 <field name="visible_invoice_unreceived_amount" string="开票未收款" />
