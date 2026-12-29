@@ -375,7 +375,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         }, env={"ir.attachment": attachments})
         self.handler._filter_readable_fields = lambda _model, _names: ["id", "name"]
         rows = [{"id": 1, "tech_attachment_ids": [11, 22], "biz_attachment_ids": [33], "other_ids": [44]}]
-        self.handler._attach_relation_display_values(model, rows, attachment_fields=list(model._fields))
+        self.handler._attach_relation_display_values(model, rows, {}, attachment_fields=list(model._fields))
         self.assertEqual(rows[0]["__display_values"], {
             "tech_attachment_ids": [{"id": 11, "label": "Technical attachment"}],
             "biz_attachment_ids": [{"id": 33, "label": "Business attachment"}],
@@ -427,6 +427,27 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         model.check_field_access_rights.assert_called_once_with("read", None)
         restricted.check_access_rights.assert_called_once_with("read", raise_exception=False)
         allowed.check_access_rights.assert_called_once_with("read", raise_exception=False)
+
+    def test_detail_projects_only_native_readable_many2many_labels(self):
+        tags = Mock()
+        tags._rec_name = "name"
+        tags.search.return_value.read.return_value = [{"id": 5, "name": "Available tag"}]
+        model = types.SimpleNamespace(
+            _fields={
+                "tag_ids": types.SimpleNamespace(type="many2many", comodel_name="x.tag"),
+                "line_ids": types.SimpleNamespace(type="one2many", comodel_name="x.tag"),
+            },
+            env={"x.tag": tags},
+        )
+        self.handler._filter_readable_fields = Mock(return_value=["id", "name"])
+        rows = [{"tag_ids": [5, 6], "line_ids": [5]}, {"tag_ids": []}]
+        self.handler._attach_relation_display_values(model, rows, attachment_fields=model._fields)
+
+        tags.search.assert_called_once_with([("id", "in", [5, 6])])
+        tags.browse.assert_not_called()
+        self.assertEqual(rows[0]["__display_values"], {"tag_ids": [{"id": 5, "label": "Available tag"}]})
+        self.assertEqual(rows[0]["tag_ids"], [5, 6])
+        self.assertNotIn("__display_values", rows[1])
 
     def test_read_and_list_share_filtered_projection_and_fail_closed(self):
         for operation in ("read", "versioned_read", "list"):

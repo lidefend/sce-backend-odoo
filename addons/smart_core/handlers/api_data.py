@@ -777,11 +777,18 @@ class ApiDataHandler(BaseIntentHandler):
         if not records:
             return records
         relation_fields = {}
+        detail_relations = set()
         for field_name in attachment_fields:
             field = env_model._fields.get(field_name)
-            if (getattr(field, "type", None) in {"many2many", "one2many"}
-                    and getattr(field, "comodel_name", None) == "ir.attachment"):
-                relation_fields[field_name] = "ir.attachment"
+            field_type = getattr(field, "type", None)
+            comodel = getattr(field, "comodel_name", None)
+            if field_type in {"many2many", "one2many"} and comodel == "ir.attachment":
+                relation_fields[field_name] = comodel
+            elif field_semantics is None and field_type == "many2many" and comodel:
+                # Detail reads have no list-column semantics. Their readable
+                # Many2many values use the same display projection as list tags.
+                relation_fields[field_name] = comodel
+                detail_relations.add(field_name)
         for display_field, semantic in (field_semantics or {}).items():
             if str(semantic.get("presentation") or "").strip() != "relation_tags":
                 continue
@@ -827,8 +834,14 @@ class ApiDataHandler(BaseIntentHandler):
                     )
                     continue
                 try:
-                    related_rows = related_model.browse(ids).exists().read(label_fields)
+                    related_records = (
+                        related_model.search([("id", "in", ids)])
+                        if field_name in detail_relations else related_model.browse(ids).exists()
+                    )
+                    related_rows = related_records.read(label_fields)
                 except AccessError as batch_error:
+                    if field_name in detail_relations:
+                        raise
                     # Record rules can reject a batch because one related record
                     # is outside the caller's scope. Keep the same ACL and
                     # project labels only for records that are individually
