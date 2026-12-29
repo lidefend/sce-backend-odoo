@@ -828,7 +828,9 @@
           "smart_construction_core.menu_sc_material_purchase_request",
           "smart_construction_core.menu_sc_material_rfq",
           "smart_construction_core.menu_sc_material_acceptance",
-          "smart_construction_core.menu_sc_purchase_order"
+          "smart_construction_core.menu_sc_purchase_order",
+          "smart_construction_core.menu_sc_purchase_item",
+          "smart_construction_core.menu_sc_purchase_supplier_price"
         ]
       },
       "bindings": [
@@ -876,6 +878,22 @@
           "menu_key": "smart_construction_core.menu_sc_purchase_order",
           "intent": "handle",
           "sequence": 6,
+          "center_key": "construction.center.supply_chain",
+          "center_name": "供应链与资源中心",
+          "center_sequence": 50
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_purchase_item",
+          "intent": "handle",
+          "sequence": 7,
+          "center_key": "construction.center.supply_chain",
+          "center_name": "供应链与资源中心",
+          "center_sequence": 50
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_purchase_supplier_price",
+          "intent": "handle",
+          "sequence": 8,
           "center_key": "construction.center.supply_chain",
           "center_name": "供应链与资源中心",
           "center_sequence": 50
@@ -2217,8 +2235,8 @@
   ],
   "validation": {
     "scenario_count": 50,
-    "binding_count": 146,
-    "unique_menu_count": 146,
+    "binding_count": 148,
+    "unique_menu_count": 148,
     "direct_platform_count": 26
   }
 }

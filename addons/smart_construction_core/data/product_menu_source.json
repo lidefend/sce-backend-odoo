@@ -838,6 +838,18 @@
       "release_state": "released"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_item",
+      "delivery": "RELEASED_FOUNDATION",
+      "source_kind": "p1_locked_menu_surface_projection",
+      "release_state": "released"
+    },
+    {
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_supplier_price",
+      "delivery": "RELEASED_FOUNDATION",
+      "source_kind": "p1_locked_menu_surface_projection",
+      "release_state": "released"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_purchase_order",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
@@ -2352,6 +2364,20 @@
       "scenario_key": "supply.procurement",
       "menu_xmlid": "smart_construction_core.menu_sc_purchase_order",
       "purpose": "维护采购订单及明细，按企业审批规则办理采购。",
+      "mode": "办理",
+      "intent": "handle"
+    },
+    {
+      "scenario_key": "supply.procurement",
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_item",
+      "purpose": "准备外购品项、计量单位及采购单位。",
+      "mode": "办理",
+      "intent": "handle"
+    },
+    {
+      "scenario_key": "supply.procurement",
+      "menu_xmlid": "smart_construction_core.menu_sc_purchase_supplier_price",
+      "purpose": "维护适用品项的供应商、采购价格、起订量与交货周期。",
       "mode": "办理",
       "intent": "handle"
     }

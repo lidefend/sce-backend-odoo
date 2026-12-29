@@ -413,7 +413,7 @@ class ProjectMaterialPlan(models.Model):
         )
         if not request:
             before = self._snapshot_audit_payload()
-            request = Request.create(self._prepare_purchase_request_vals())
+            request = Request._sc_create_from_demand(self._prepare_purchase_request_vals())
             self._message_post_non_blocking(_("已由物资计划生成采购申请：%s") % request.display_name)
             self._audit_transition(
                 "material_plan_purchase_request_generated",
@@ -433,7 +433,6 @@ class ProjectMaterialPlan(models.Model):
                 "domain": [("id", "=", request.id)],
                 "context": {
                     "default_project_id": self.project_id.id,
-                    "default_source_material_plan_id": self.id,
                 },
             }
         )
@@ -447,7 +446,6 @@ class ProjectMaterialPlan(models.Model):
                 "domain": [("source_material_plan_id", "=", self.id)],
                 "context": {
                     "default_project_id": self.project_id.id,
-                    "default_source_material_plan_id": self.id,
                 },
             }
         )

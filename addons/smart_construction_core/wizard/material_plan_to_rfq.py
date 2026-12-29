@@ -104,7 +104,7 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                             },
                         )
                     )
-            created_rfqs |= MaterialRfq.create(rfq_vals)
+            created_rfqs |= MaterialRfq._sc_create_from_demand(rfq_vals)
 
         _logger.warning("✅ material_plan_to_rfq.py 已加载")
         action = {

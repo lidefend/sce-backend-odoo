@@ -15,6 +15,7 @@ _INBOUND_STATE_TOKEN = object()
 _ACCEPTANCE_STATE_TOKEN = object()
 _PURCHASE_REQUEST_STATE_TOKEN = object()
 _RFQ_STATE_TOKEN = object()
+_DEMAND_ORIGIN_TOKEN = object()
 
 
 SYSTEM_DEFAULT_PROJECT_NAME = "系统默认项目"
@@ -94,6 +95,8 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
                 {
                     "name": SYSTEM_DEFAULT_MATERIAL_NAME,
                     "default_code": "SC-SYSTEM-DEFAULT-MATERIAL",
+                    "purchase_ok": False,
+                    "sale_ok": False,
                     "type": "product",
                 }
             )
@@ -284,6 +287,85 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
             action_label,
         )
 
+    @api.model
+    def _sc_create_from_demand(self, values):
+        # Only the server-side generators supply the plan and its lines.
+        return self.with_context(sc_demand_origin=_DEMAND_ORIGIN_TOKEN).create(values).with_env(self.env)
+
+    def _sc_check_origin_create(self, values, field):
+        if self.env.context.get("sc_demand_origin") is not _DEMAND_ORIGIN_TOKEN:
+            if values.get(field) or self.env.context.get("default_" + field):
+                raise ValidationError(_("来源材料计划及明细只能由上游单据生成。"))
+        # Never let an implicit context or user default supply a source.
+        values.setdefault(field, False)
+
+    def _sc_check_origin_write(self, vals, source_field, *anchors):
+        if not set(vals).intersection((source_field, *anchors)):
+            return
+        for record in self:
+            source = record[source_field]
+            if source_field in vals and source.id != vals[source_field]:
+                raise ValidationError(_("不可改写来源材料计划及明细。"))
+            if source and any(key in vals and record[key].id != vals[key] for key in anchors):
+                raise ValidationError(_("来源单据的项目、归属和材料档案不可变更。"))
+
+    def _sc_pending_purchase_item(self, lines):
+        """Use the source line's native form; never create a product during conversion."""
+        self.ensure_one()
+        for line in lines:
+            if line.product_id:
+                continue
+            line.check_access_rights("write")
+            line.check_access_rule("write")
+            view = self.env.ref("smart_construction_core.view_" + line._name.replace(".", "_") + "_item")
+            return {
+                "type": "ir.actions.act_window", "name": _("确认采购品项"),
+                "res_model": line._name, "res_id": line.id, "target": "new",
+                "views": [(view.id, "form")], "view_mode": "form",
+            }
+        return False
+
+    def _sc_purchase_line_values(self, line):
+        self.ensure_one()
+        product = line.product_id
+        company = self.company_id
+        if not product or not product.active or not product.purchase_ok or product.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
+            raise ValidationError(_("请确认有效的外购品项，不能使用系统默认材料。"))
+        if company not in self.env.companies or (product.company_id and product.company_id != company):
+            raise ValidationError(_("采购品项与业务公司不一致。"))
+        line._sc_validate_material_uom()
+        unit = line.product_uom_id or product.uom_po_id
+        if unit.category_id != product.uom_po_id.category_id:
+            raise ValidationError(_("采购品项与需求单位必须属于同一类别。"))
+        source = line.source_material_plan_line_id
+        if source:
+            # Procurement can verify this generated link, not browse the upstream plan.
+            for record in (self, line):
+                record.check_access_rights("read")
+                record.check_access_rule("read")
+            if line not in self.line_ids or not self.source_material_plan_id:
+                raise ValidationError(_("采购需求与来源单据不一致。"))
+            if not self.env["project.material.plan.line"].sudo().search_count([
+                ("id", "=", source.id),
+                ("plan_id", "=", self.source_material_plan_id.id),
+                ("plan_id.state", "=", "approved"),
+                ("plan_id.project_id", "=", self.project_id.id),
+                ("plan_id.company_id", "=", company.id),
+                ("material_catalog_id", "=", line.material_catalog_id.id),
+                ("uom_id.category_id", "=", unit.category_id.id),
+            ], limit=1):
+                raise ValidationError(_("请核对来源计划、项目、公司、材料档案及计量单位。"))
+        name = line.material_catalog_id.display_name if line.material_catalog_id else product.display_name
+        if line.material_spec:
+            name = "%s / %s" % (name, line.material_spec)
+        if line.note:
+            name = "%s\n%s" % (name, line.note)
+        # Odoo computes date_planned from the chosen seller and order date.
+        return {
+            "product_id": product.id, "name": name, "product_qty": line.qty,
+            "product_uom": unit.id, "project_id": self.project_id.id, "plan_line_id": source.id,
+        }
+
     def _sc_material_audit_payload(self):
         self.ensure_one()
         payload = {
@@ -439,12 +521,14 @@ class ScMaterialPurchaseRequest(models.Model):
             raise UserError(_("采购申请状态必须通过办理动作产生。"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
+            self._sc_check_origin_create(vals, "source_material_plan_id")
             self._sc_apply_system_defaults(vals, {"project_id": "_sc_default_project_id"})
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.material.purchase.request") or _("材料采购申请")
         return super().create(vals_list)
 
     def write(self, vals):
+        self._sc_check_origin_write(vals, "source_material_plan_id", "project_id")
         if "state" in vals and self.env.context.get("sc_purchase_request_state_token") is not _PURCHASE_REQUEST_STATE_TOKEN:
             raise UserError(_("采购申请状态必须通过办理动作产生。"))
         return super().write(vals)
@@ -609,7 +693,7 @@ class ScMaterialPurchaseRequest(models.Model):
         )
         if not rfq:
             before = self._sc_material_audit_payload()
-            rfq = Rfq.create(self._prepare_rfq_vals())
+            rfq = Rfq._sc_create_from_demand(self._prepare_rfq_vals())
             self._sc_audit_material_transition(
                 "material_purchase_request_rfq_generated",
                 before,
@@ -620,25 +704,14 @@ class ScMaterialPurchaseRequest(models.Model):
         return self._action_open_rfq(rfq)
 
     def _prepare_purchase_order_line_vals(self, line):
-        if not line.product_id or line.product_id.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
-            raise ValidationError(_("生成采购订单前请先确认真实采购品项。"))
-        material_name = line.material_catalog_id.display_name if line.material_catalog_id else line.product_id.display_name
-        name = material_name
-        if line.material_spec:
-            name = "%s / %s" % (name, line.material_spec)
-        if line.note:
-            name = "%s\n%s" % (name, line.note)
-        return {
-            "product_id": line.product_id.id,
-            "name": name,
-            "product_qty": line.qty or 1.0,
-            "product_uom": line.product_uom_id.id or line.product_id.uom_po_id.id or line.product_id.uom_id.id,
-            "price_unit": line.estimated_unit_price or 0.0,
-            "date_planned": fields.Datetime.now(),
-            "project_id": self.project_id.id,
-            "plan_line_id": line.source_material_plan_line_id.id,
-            "source_material_purchase_request_line_id": line.id,
-        }
+        vals = self._sc_purchase_line_values(line)
+        vals["source_material_purchase_request_line_id"] = line.id
+        seller = line.product_id.with_company(self.company_id)._select_seller(
+            partner_id=self.supplier_id, quantity=line.qty, uom_id=line.product_uom_id,
+        )
+        if not seller:
+            vals["price_unit"] = line.estimated_unit_price
+        return vals
 
     def _prepare_purchase_order_vals(self):
         self.ensure_one()
@@ -667,6 +740,9 @@ class ScMaterialPurchaseRequest(models.Model):
         )
         if not order:
             before = self._sc_material_audit_payload()
+            pending = self._sc_pending_purchase_item(self.line_ids)
+            if pending:
+                return pending
             order = Order.create(self._prepare_purchase_order_vals())
             self._sc_audit_material_transition(
                 "material_purchase_request_purchase_order_generated",
@@ -687,7 +763,6 @@ class ScMaterialPurchaseRequest(models.Model):
                 "context": {
                     "default_project_id": self.project_id.id,
                     "default_purchase_request_id": self.id,
-                    "default_source_material_plan_id": self.source_material_plan_id.id,
                 },
             }
         )
@@ -717,7 +792,6 @@ class ScMaterialPurchaseRequest(models.Model):
                 "context": {
                     "default_project_id": self.project_id.id,
                     "default_purchase_request_id": self.id,
-                    "default_source_material_plan_id": self.source_material_plan_id.id,
                 },
             }
         )
@@ -779,9 +853,26 @@ class ScMaterialPurchaseRequestLine(models.Model):
     )
     note = fields.Char(string="备注")
 
+    def write(self, vals):
+        self._sc_check_origin_write(vals, "source_material_plan_line_id", "request_id", "material_catalog_id")
+        if "product_id" in vals:
+            for line in self:
+                if line.source_material_plan_line_id and line.product_id.id != vals["product_id"]:
+                    document = line.request_id
+                    document._sc_require_purchase_manager(_("确认采购品项"))
+                    document._sc_require_state({"approved"}, _("确认采购品项"))
+                    if line.product_id or not vals["product_id"]:
+                        raise ValidationError(_("仅可为尚未确认的需求指定采购品项。"))
+        result = super().write(vals)
+        if "product_id" in vals:
+            for line in self.filtered("source_material_plan_line_id"):
+                line.request_id._sc_purchase_line_values(line)
+        return result
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            self._sc_check_origin_create(vals, "source_material_plan_line_id")
             self._sc_apply_line_defaults(vals)
         return super().create(vals_list)
 
@@ -2339,6 +2430,7 @@ class ScMaterialRfq(models.Model):
             raise UserError(_("询比价状态必须通过办理动作产生。"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
+            self._sc_check_origin_create(vals, "source_material_plan_id")
             self._sc_apply_system_defaults(vals, {"project_id": "_sc_default_project_id"})
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.material.rfq") or _("材料询比价")
@@ -2349,6 +2441,7 @@ class ScMaterialRfq(models.Model):
         return self.state == "approved" or super()._sc_can_save_form()
 
     def write(self, vals):
+        self._sc_check_origin_write(vals, "source_material_plan_id", "project_id")
         if "state" in vals and self.env.context.get("sc_rfq_state_token") is not _RFQ_STATE_TOKEN:
             raise UserError(_("询比价状态必须通过办理动作产生。"))
         return super().write(vals)
@@ -2476,23 +2569,9 @@ class ScMaterialRfq(models.Model):
         return self.line_ids.filtered(lambda line: line.quote_status != "abandoned")
 
     def _prepare_purchase_order_line_vals(self, line):
-        if not line.product_id or line.product_id.default_code == "SC-SYSTEM-DEFAULT-MATERIAL":
-            raise ValidationError(_("生成采购订单前请先确认真实采购品项。"))
-        material_name = line.material_catalog_id.display_name if line.material_catalog_id else line.product_id.display_name
-        name = material_name
-        if line.material_spec:
-            name = "%s / %s" % (name, line.material_spec)
-        if line.note:
-            name = "%s\n%s" % (name, line.note)
         return {
-            "product_id": line.product_id.id,
-            "name": name,
-            "product_qty": line.qty or 1.0,
-            "product_uom": line.product_uom_id.id or line.product_id.uom_po_id.id or line.product_id.uom_id.id,
+            **self._sc_purchase_line_values(line),
             "price_unit": line.unit_price,
-            "date_planned": fields.Datetime.now(),
-            "project_id": self.project_id.id,
-            "plan_line_id": line.source_material_plan_line_id.id,
             "source_material_rfq_line_id": line.id,
             "source_material_purchase_request_line_id": line.source_material_purchase_request_line_id.id,
         }
@@ -2506,6 +2585,9 @@ class ScMaterialRfq(models.Model):
             lines = record._get_purchase_order_lines()
             if not lines:
                 raise ValidationError(_("生成采购订单前必须维护有效报价明细。"))
+            pending = record._sc_pending_purchase_item(lines)
+            if pending:
+                return pending
             suppliers = lines.mapped("supplier_id")
             if not suppliers:
                 raise ValidationError(_("生成采购订单前报价明细必须有供应商。"))
@@ -2579,9 +2661,26 @@ class ScMaterialRfqLine(models.Model):
     selected = fields.Boolean(string="选中")
     note = fields.Char(string="备注")
 
+    def write(self, vals):
+        self._sc_check_origin_write(vals, "source_material_plan_line_id", "rfq_id", "material_catalog_id")
+        if "product_id" in vals:
+            for line in self:
+                if line.source_material_plan_line_id and line.product_id.id != vals["product_id"]:
+                    document = line.rfq_id
+                    document._sc_require_purchase_manager(_("确认采购品项"))
+                    document._sc_require_state({"selected"}, _("确认采购品项"))
+                    if line.product_id or not vals["product_id"]:
+                        raise ValidationError(_("仅可为尚未确认的需求指定采购品项。"))
+        result = super().write(vals)
+        if "product_id" in vals:
+            for line in self.filtered("source_material_plan_line_id"):
+                line.rfq_id._sc_purchase_line_values(line)
+        return result
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            self._sc_check_origin_create(vals, "source_material_plan_line_id")
             self._sc_apply_line_defaults(vals, require_supplier=True, require_unit_price=True)
             self._fill_supplier_contact_defaults(vals)
         return super().create(vals_list)

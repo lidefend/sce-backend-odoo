@@ -18,7 +18,24 @@
         "addons/smart_construction_core/models/core/material_acceptance.py",
         "addons/smart_construction_core/views/core/material_plan_views.xml",
         "addons/smart_construction_core/views/core/material_acceptance_views.xml",
-        "addons/smart_construction_core/wizard/material_plan_to_rfq.py"
+        "addons/smart_construction_core/wizard/material_plan_to_rfq.py",
+        "addons/smart_construction_core/models/core/purchase_extend.py",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/views/support/product_extend_views.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "config/product_menu_contract_v1.json",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/product_scenario_organization_v1.md",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "product_behavior": "按 #1461 从首次项目需求开始核对 #1460 采购品项、报价、验收和部分入库。不改变角色权限，不操作练习库。"
     }
