@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.demo.orm",
+      "reason": "Disposable demo install, release_seed and demo_full against current native actor permissions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "DEMO-SEED-1459",
+  "branch": "fix/demo-seed-1459-r1",
+  "baseline_sha": "364bc555a6a0526c9c99732540dd7946eedd5ab2",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-SEED-1459.yaml",
+  "record": ".agent/goals/DEMO-SEED-1459.yaml",
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered local.clean disposable sc_demo_init_audit_* only"
+  },
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-SEED-1459.yaml",
+    ".agent/runs/DEMO-SEED-1459/run.json",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py",
+    "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+    "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
+    "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "demo_addons/smart_construction_demo/seed/business_roles.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_company_membership.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_90_verify_demo.py",
+    "scripts/ci/personal_data_false_positives.json"
+  ],
+  "checks": {
+    "inventory": {
+      "kind": "offline",
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "make/init_data_audit.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "config/ops/daily_runtime_database_duties.v1.json"
+      ]
+    },
+    "demo": {
+      "kind": "runtime",
+      "target": "verify.init_data.demo.orm",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "make/init_data_audit.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "config/tenant/module_sets.v1.json",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+        "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/business_roles.py",
+        "demo_addons/smart_construction_demo/seed/tier_flow.py",
+        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_company_membership.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_90_verify_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
+        "demo_addons/smart_construction_demo/data/demo/wutao_full_product_user.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py",
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "docker-compose.yml"
+      ]
+    },
+    "supplemental": {
+      "kind": "offline",
+      "target": "verify.demo.supplemental.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/models/core/hr_payroll_document.py",
+        "make/dev_test.mk",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/business_roles.py",
+        "demo_addons/smart_construction_demo/seed/tier_flow.py",
+        "demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_company_membership.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_90_verify_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
+        "demo_addons/smart_construction_demo/data/demo/wutao_full_product_user.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py"
+      ]
+    },
+    "lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+        "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
+        "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "make/dev_test.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify fresh Demo with one isolated data directory. Match actual attachment downloads and retained image bytes in addition to the original acceptance facts. Publish a Draft after cleanup.",
+  "evidence": {
+    "before": ".runtime/issue1459/before/evidence/",
+    "before_result": "11 modules installed. release_seed failed at sc.general.contract.action_confirm write ACL for uid 38. profile not reached. Database removed.",
+    "offline": ".runtime/issue1459/after-unit.log and .runtime/issue1459/recheck.log",
+    "offline_result": "91 supplemental and 20 inventory checks passed. Both actor assertions failed with old mapping.",
+    "second_run": ".runtime/issue1459/after/evidence/ (ae9b8b848) 11 modules installed. S66 both signed, no approval required. S85 direct active price creation rejected. Database removed.",
+    "third_run": ".runtime/issue1459/prices/evidence/ (956b23b90) Installed 11 modules. release_seed reached signed daily contracts and active prices. demo_full step 40 failed on settlement amount write by project member. Database removed.",
+    "fourth_run": ".runtime/issue1459/step40/evidence/ (de43d3336) 11 modules, three signed contracts and active prices. Step 40 returned. Project approver denied read of general site variation. Profile rolled back, no generated payment IDs persisted. Database removed.",
+    "fifth_run": ".runtime/issue1459/roles/evidence/ (47d8ed66f) 11 modules, 3 signed contracts, 3 active prices. General variation and contract change returned. Journal posted in transaction. Original demo_90_verify rejected wutao/payment.request. Profile rolled back. Database removed.",
+    "original_full": ".runtime/issue1459/scope/evidence/ (0623bcd4b) installed 11, release_seed + 25 profile steps, 12 document identities, 26 missing-image reads. Database removed.",
+    "attachment_diagnostic": ".runtime/issue1459/attachment-review. See issue #1459. In disposable observations the 75 unowned project files failed file.download while four bound samples passed. Regenerated image hashes differed between runs, with the same 65 replaced employee image IDs. Both databases removed.",
+    "previous_draft": "https://github.com/lidefend/sce-backend-odoo/pull/1475 at 6b2f979a975e97a223e5dd31d7b4eaf2fe5a6f6c. Prior local paths refer to the original worktree. files/evidence/readback.json SHA256 f8a625a3427d1eb0984e1ddfaf434097c8dd34f6d4d84191db98a640632c8cac. Attachment results https://github.com/lidefend/sce-backend-odoo/issues/1459#issuecomment-8195166266. Blocked by runtime definitions in ancestor 0bf24a36a, https://github.com/lidefend/sce-backend-odoo/actions/runs/52582684572/job/162703411054.",
+    "synthetic_fixture": "https://github.com/lidefend/sce-backend-odoo/actions/runs/52582684546/job/162703621486. S85 PD001 and PD003 each match once, unchanged from registered main blob f97c9fd40ddaf7c6d7f276721fcba4559c404c28. Only price state removed.",
+    "targeted": "make verify.demo.lifecycle.unit verify.demo.scenario_step.unit verify.init_data.fact_inventory.unit, 189 passed in .runtime/issue1459/unit2.log. See test_demo_supplemental_flows.py for activation, both principal reads, unrelated denial and leaked row rejection. The inventory tests retain download and image failure cases.",
+    "baseline_limit": "Additional ci.delivery.freeze.prepare stopped in verify.g1.acceptance.baseline on upstream acceptance_environments_v1.json and acceptance_tool_matrix_v1.json fingerprints, both byte-identical to 364bc555a. See .runtime/issue1459/freeze.log. No frontend baseline edits."
+  }
+}

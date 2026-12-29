@@ -4,7 +4,7 @@
 from odoo import fields
 
 from ..registry import SeedStep, register
-from ..business_roles import business_model, prepare_project
+from ..business_roles import MODEL_SEATS, business_model, prepare_project
 
 
 def _ensure(Model, domain, values):
@@ -102,7 +102,8 @@ def run(env):
         raise ValueError("Demo contract project differs from its declared owner")
     variation = _ensure(
         env["sc.site.variation"],
-        [("project_id", "=", project.id), ("subject", "=", "基础局部设计调整")],
+        [("project_id", "=", project.id), ("variation_scope", "=", "general"),
+         ("subject", "=", "基础局部设计调整")],
         {
             "subject": "基础局部设计调整",
             "project_id": project.id,
@@ -116,7 +117,7 @@ def run(env):
             "quantity_impact": "混凝土与钢筋工程量小幅调整。",
             "estimated_amount_delta": 18500.0,
             "currency_id": project.company_id.currency_id.id,
-            "responsible_id": admin.id,
+            "responsible_id": env.ref("smart_construction_demo." + MODEL_SEATS["sc.site.variation"]).id,
         },
     )
     if contract:
@@ -148,9 +149,10 @@ def run(env):
         "id_number": "DEMO-LABOR-001",
         "phone": "0838-DEMO-001",
         "entry_date": today,
-        "state": "active",
         "note": "项目钢筋班组作业人员。",
     })
+    if worker.state == "draft":
+        worker.action_activate()
     _ensure(env["sc.labor.deduction"], [
         ("project_id", "=", project.id), ("reason", "=", "安全文明施工整改扣款")
     ], {

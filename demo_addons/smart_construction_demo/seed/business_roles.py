@@ -6,8 +6,8 @@ MODEL_SEATS = {
     'account.analytic.account': 'user_sc_accounting_manager_demo',
     'account.analytic.distribution.model': 'user_sc_accounting_manager_demo',
     'sc.office.asset': 'user_sc_config_admin',
-    'sc.site.variation': 'user_sc_project_manager_cap',
-    'sc.contract.change': 'user_sc_contract_manager_cap',
+    'sc.site.variation': 'user_sc_pm_01',  # General site work only.
+    'sc.contract.change': 'user_sc_operation_demo',
     'sc.labor.worker': 'user_sc_labor_user',
     'sc.labor.deduction': 'user_sc_labor_user',
     'sc.quality.acceptance': 'user_sc_quality_user',

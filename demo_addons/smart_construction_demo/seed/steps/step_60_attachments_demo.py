@@ -46,12 +46,15 @@ def _get_or_create_dict(env, dict_type, name):
     return Dictionary.create({"type": dict_type, "name": name, "sequence": 10})
 
 
-def _create_attachment(env, name, content, mimetype="text/plain"):
-    Attachment = env["ir.attachment"]
+def _create_attachment(document, name, content, mimetype="text/plain"):
+    Attachment = document.env["ir.attachment"]
     data = base64.b64encode(content.encode("utf-8"))
     return Attachment.create(
         {
             "name": name,
+            "res_model": document._name,
+            "res_id": document.id,
+            "company_id": document.company_id.id,
             "datas": data,
             "type": "binary",
             "mimetype": mimetype,
@@ -184,31 +187,16 @@ def run(env):
                 "date_doc": doc["date_doc"],
                 "is_mandatory": doc["is_mandatory"],
             }
-            if not existing or existing.state == "draft":
+            # The download service authorizes the attachment's saved business
+            # owner. A many-to-many link alone cannot establish that owner.
+            document = existing or ScDoc.create(vals)
+            if document.state == "draft":
+                if existing:
+                    document.write(vals)
                 filename = f"{name}.txt"
-                attachment = (
-                    _find_document_attachment(existing, filename)
-                    if existing
-                    else False
-                )
-                if not existing:
-                    attachment = _create_attachment(
-                        ScDoc.env, filename, doc["content"]
-                    )
-                    vals["attachment_ids"] = [(6, 0, [attachment.id])]
-                elif not attachment:
-                    attachment = _create_attachment(
-                        ScDoc.env, filename, doc["content"]
-                    )
-                    # Add the missing file without dropping any user attachment.
-                    vals["attachment_ids"] = [(4, attachment.id)]
-            if existing:
-                # 已归档/已作废的资料受保护，只有草稿可以改写内容字段。
-                if existing.state == "draft":
-                    existing.write(vals)
-                document = existing
-            else:
-                document = ScDoc.create(vals)
+                if not _find_document_attachment(document, filename):
+                    attachment = _create_attachment(document, filename, doc["content"])
+                    document.write({"attachment_ids": [(4, attachment.id)]})
             # 产品的 _ensure_operation_allowed 禁止在“停工/关闭”项目上办理资料，
             # 这类项目只保留草稿资料，不注入绕开守卫的状态。
             target_state = (

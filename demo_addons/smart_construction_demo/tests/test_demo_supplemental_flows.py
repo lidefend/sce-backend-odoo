@@ -520,6 +520,20 @@ class AttachmentIdempotency(unittest.TestCase):
                 return type(self)(self.values[index])
             return self.values[index]
 
+    def test_project_file_is_owned_by_its_saved_document(self):
+        import base64
+        from unittest.mock import MagicMock
+        attachment = MagicMock()
+        document = MagicMock(_name="sc.project.document", id=17, company_id=SimpleNamespace(id=3))
+        document.env = {"ir.attachment": attachment}
+        document.__getitem__.side_effect = document.env.__getitem__
+        create = function("step_60_attachments_demo.py", "_create_attachment", base64=base64)
+        create(document, "sample.txt", "sample")
+        values = attachment.create.call_args.args[0]
+        self.assertEqual((values["res_model"], values["res_id"], values["company_id"]),
+                         (document._name, 17, 3))
+        self.assertEqual(base64.b64decode(values["datas"]), b"sample")
+
     def test_existing_named_attachment_is_reused(self):
         wanted = SimpleNamespace(name="合同附件清单 · DEMO-PJ-EXEC.txt")
         other = SimpleNamespace(name="其他附件.txt")
@@ -765,6 +779,118 @@ class SupplementalFlows(unittest.TestCase):
                 (step.get("id"), scope_key),
             )
 
+    def test_demo_payment_role_uses_another_admin_and_requires_activation(self):
+        from unittest.mock import MagicMock, Mock
+
+        admin = SimpleNamespace(id=23, active=True)
+        principal = SimpleNamespace(id=25, active=True)
+        assignment = Mock(state="draft")
+        roles, assignments = Mock(), Mock()
+        roles.search.return_value = MagicMock(id=37)
+        roles.search.return_value.__len__.return_value = 1
+        assignments.search.return_value = assignment
+        api = Mock()
+        api.Environment.return_value = {"sc.business.role": roles, "sc.user.role.assignment": assignments}
+        payment = SimpleNamespace(company_id=SimpleNamespace(ids=[7], id=7), project_id=object())
+        env = MagicMock(context={})
+        refs = {
+            "demo_company_second": object(), "sc_demo_payment_request_069_pay": payment,
+            "user_wutao_full_product": principal, "user_sc_business_config_demo": principal,
+        }
+        env.ref.side_effect = lambda xmlid: refs[xmlid.split(".")[-1]]
+        verify = Mock()
+        run = function("step_company_membership.py", "_run", api=api, UserError=ValueError,
+                       DEMO_COMPANY_SECOND_MEMBER_LOGINS=(), _demo_project_members=Mock(),
+                       _verify_full_product_principal=verify, print=Mock())
+        with patch.dict("sys.modules", {"odoo.addons.smart_core.security": Mock()}):
+            with self.assertRaisesRegex(ValueError, "separate active"):
+                run(env)
+            refs["user_sc_business_config_demo"] = admin
+            with self.assertRaisesRegex(ValueError, "not active"):
+                run(env)
+            api.Environment.assert_called_once_with(env.cr, 23, {"allowed_company_ids": [7]}, su=False)
+            self.assertIn(("code", "=", "finance_user"), roles.search.call_args.args[0])
+            verify.assert_not_called()
+            assignment.state = "active"
+            run(env)
+        verify.assert_called_once_with(payment)
+        assignment.action_activate.assert_called_once()
+        assignments.create.assert_not_called()
+
+    def _payment_sample(self):
+        from unittest.mock import MagicMock, Mock
+
+        env, main, other = MagicMock(context={}), MagicMock(id=1, ids=[1]), MagicMock(id=2, ids=[2])
+        group = object()
+        seats = {login: MagicMock(id=uid, active=True, share=False, company_ids={1, 2}, groups_id=[group])
+                 for uid, login in enumerate(("wutao", "demo_full"), 20)}
+        main.__or__.return_value = {1, 2}
+        for seat in seats.values():
+            seat.__len__.return_value = 1
+        env["res.users"].sudo().search.side_effect = lambda domain: seats[domain[0][-1]]
+        env.ref.side_effect = {
+            "base.main_company": main, "smart_construction_demo.demo_company_second": other,
+            "smart_construction_core.group_sc_business_full": group,
+            "smart_construction_demo.user_wutao_full_product": seats["wutao"],
+            "smart_construction_demo.user_demo_full": seats["demo_full"],
+        }.__getitem__
+        project = SimpleNamespace(id=12, _name="project.project", company_id=main)
+        payment = SimpleNamespace(id=11, _name="payment.request", company_id=main, project_id=project, env=env)
+        contexts = {}
+        for login in seats:
+            for company in (1, 2):
+                acting = contexts[login, company] = MagicMock()
+                acting.user._sc_authorized_company_ids.return_value = [1]
+                acting.__getitem__.side_effect = {
+                    name: Mock(search_count=Mock(return_value=int(company == 1)))
+                    for name in (payment._name, project._name)
+                }.__getitem__
+
+        def acting_env(cr, uid, context, *, su):
+            self.assertFalse(su)
+            login = next(key for key in seats if seats[key].id == uid)
+            company, = context["allowed_company_ids"]
+            return contexts[login, company]
+
+        verify = function("step_90_verify_demo.py", "_verify_full_product_principal", UserError=ValueError,
+                          AccessError=PermissionError, api=SimpleNamespace(Environment=acting_env))
+        return verify, payment, contexts
+
+    def test_only_explicit_out_of_plan_secondary_denial_is_a_negative_result(self):
+        verify, payment, contexts = self._payment_sample()
+        result = verify(payment)
+        for login in ("wutao", "demo_full"):
+            for model, record_id in (("payment.request", 11), ("project.project", 12)):
+                self.assertEqual(result[login]["main"][model], "visible")
+                self.assertEqual(result[login]["second"][model], "not_visible")
+                for company in (1, 2):
+                    contexts[login, company][model].search_count.assert_called_once_with([("id", "=", record_id)])
+        denied = PermissionError("PLATFORM_COMPANY_NOT_AUTHORIZED")
+        secondary = contexts["demo_full", 2]
+        search = secondary["payment.request"].search_count
+        search.side_effect = denied
+        self.assertEqual(verify(payment)["demo_full"]["second"]["payment.request"], "platform_denied")
+        secondary.user._sc_authorized_company_ids.return_value = [1, 2]
+        with self.assertRaises(PermissionError):
+            verify(payment)
+        secondary.user._sc_authorized_company_ids.return_value = [1]
+        search.side_effect = PermissionError("unrelated")
+        with self.assertRaisesRegex(PermissionError, "unrelated"):
+            verify(payment)
+        search.side_effect = None
+        contexts["wutao", 1]["project.project"].search_count.side_effect = denied
+        with self.assertRaises(PermissionError):
+            verify(payment)
+
+    def test_payment_access_rejects_missing_main_or_leaked_secondary_sample(self):
+        for login in ("wutao", "demo_full"):
+            for company in (1, 2):
+                for model in ("payment.request", "project.project"):
+                    verify, payment, contexts = self._payment_sample()
+                    contexts[login, company][model].search_count.return_value = int(company == 2)
+                    with self.subTest(login=login, company=company, model=model), self.assertRaisesRegex(ValueError, login):
+                        verify(payment)
+
     def test_user_role_replacement_reenrolls_before_return(self):
         events = []
         fake_os = SimpleNamespace(environ={"SC_DEMO_USER_PASSWORD": "test-only"},
@@ -970,7 +1096,7 @@ class SupplementalFlows(unittest.TestCase):
             ).read_text()
         )
         method_groups = {}
-        for method_name in ("_check_payroll_operator", "_check_payroll_manager"):
+        for method_name in ("_is_payroll_operator", "_is_payroll_manager"):
             method = next(
                 node for node in ast.walk(payroll_methods)
                 if isinstance(node, ast.FunctionDef) and node.name == method_name
@@ -1003,10 +1129,10 @@ class SupplementalFlows(unittest.TestCase):
         }
         reviewers = declarations["_DEMO_LIFECYCLE_REVIEWER"]
         cases = (
-            ("salary", "action_submit", "_check_payroll_operator"),
-            ("salary", "action_done", "_check_payroll_manager"),
-            ("bonus", "action_submit", "_check_payroll_operator"),
-            ("bonus", "action_done", "_check_payroll_manager"),
+            ("salary", "action_submit", "_is_payroll_operator"),
+            ("salary", "action_done", "_is_payroll_manager"),
+            ("bonus", "action_submit", "_is_payroll_operator"),
+            ("bonus", "action_done", "_is_payroll_manager"),
         )
         for kind, action, guard in cases:
             seat = reviewers[
@@ -1157,6 +1283,16 @@ class SupplementalFlows(unittest.TestCase):
             return resolved
 
         requirements = {
+            ("sc.subcontract.price", "action_activate"):
+                "group_sc_cap_subcontract_user",
+            ("sc.labor.price", "action_activate"):
+                "group_sc_cap_labor_user",
+            ("sc.equipment.price", "action_activate"):
+                "group_sc_cap_equipment_user",
+            ("sc.general.contract", "action_confirm"):
+                "group_sc_cap_business_initiator",
+            ("sc.general.contract", "action_signed"):
+                "group_sc_cap_general_contract_manager",
             ("sc.tax.deduction.registration", "action_deduct"):
                 "group_sc_cap_finance_manager",
             ("sc.subcontract.register", "action_register"):
@@ -1253,6 +1389,26 @@ class SupplementalFlows(unittest.TestCase):
                 for target in node.targets
             )
         )
+        # One role must cover the operation and the price fields together.
+        prefix = "smart_construction_core.group_sc_"
+        for model, role, capability in (
+            ("sc.settlement.order", "settlement_user", "settlement_user"),
+            ("sc.settlement.order.line", "settlement_user", "settlement_user"),
+            ("sc.site.variation", "project_manager", "site_variation_user"),
+            ("sc.contract.change", "operation_user", "contract_change_user"),
+        ):
+            with self.subTest(pricing=model):
+                groups = user_groups[model_seats[model]]
+                role_id = prefix + "role_" + role
+                self.assertIn(role_id, groups)
+                self.assertTrue({
+                    prefix + "cap_" + capability,
+                    prefix + "cap_project_operation_read",
+                    prefix + "cap_project_company_read",
+                } <= closure({role_id}))
+        general = closure(user_groups[model_seats["sc.site.variation"]])
+        self.assertNotIn(prefix + "cap_subcontract_variation_user", general)
+
         dictionary_users = (
             set(actions.values()) | set(model_seats.values())
         )
@@ -1859,6 +2015,36 @@ class RealisticCoreChainSeed(unittest.TestCase):
                     "scenario seed must use sc.settlement.order, not %s: %s"
                     % (record.get("model"), record.get("id")),
                 )
+
+    def test_settlement_draft_amounts_use_business_seats_before_separate_submission(self):
+        from unittest.mock import Mock
+
+        order, line = Mock(), Mock()
+        order.search.return_value = line.search.return_value = False
+        draft = order.create.return_value
+        draft.state = "draft"
+        models = {"sc.settlement.order": order, "sc.settlement.order.line": line}
+        env = Mock()
+        env.__getitem__ = Mock(side_effect=models.__getitem__)
+        filename = "step_40_contracts_demo.py"
+        ensure = function(
+            filename, "_ensure_settlement",
+            business_model=lambda current, model: current[model],
+            _demo_action_record=lambda *args: self.fail("Draft pricing must use declared business seats"),
+            _DEMO_DOCUMENT_SUBMITTER="project_member",
+            fields=SimpleNamespace(Date=SimpleNamespace(context_today=lambda user: date(2026, 1, 1))),
+        )
+        result = ensure(env, SimpleNamespace(id=1), Mock(type="in"))
+        self.assertIs(result, draft)
+        self.assertEqual(line.create.call_count, 2)
+        total = sum(call.args[0]["price_unit"] for call in line.create.call_args_list)
+        draft.write.assert_called_once_with({
+            "settlement_amount": total, "submitted_amount": total, "approved_amount": total,
+        })
+        advance = Mock()
+        function(filename, "_approve_settlement", advance_settlement=advance,
+                 _DEMO_DOCUMENT_SUBMITTER="project_member")(env, draft)
+        advance.assert_called_once_with(draft, complete=False, submitter_xmlid="project_member")
 
     def test_terminal_stage_projects_complete_their_settlement(self):
         source = (
