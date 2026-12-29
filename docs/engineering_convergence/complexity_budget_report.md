@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5540`
+- Scanned files: `5541`
 - Files requiring split plan: `109`
-- Files above warning threshold: `194`
+- Files above warning threshold: `195`
 
 ## Split Plan Required
 
@@ -315,6 +315,7 @@ Generated from repository source files. This report is informational during the 
 | 346 | Shell script | `scripts/ci/orm_result_guard.sh` |
 | 343 | YAML workflow | `.github/workflows/infra-stage-gate.yml` |
 | 330 | Shell script | `scripts/release/immutable_candidate_build.sh` |
+| 305 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 301 | Shell script | `scripts/common/frontend_release_ci_identity.sh` |
 | 278 | Shell script | `scripts/verify/local_dev_payment_request_floorplan_readonly.sh` |
 | 271 | Shell script | `scripts/contract/gate_contract.sh` |

@@ -209,6 +209,71 @@ env.cr.commit()
 print("FE_PURCHASE_DRAFT=" + json.dumps(dict(id=empty.id, name=empty.name, comparison=comparison,
     existing=dict(id=draft.id, name=draft.name, comparison=retained))))
 DRAFT
+if [[ "${SC_FE_STD_02:-}" == 1 ]]; then
+  bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" <<'BATCH'
+import json
+from odoo.addons.smart_construction_acceptance_fixture.tools import frontend_productization_fixture as fx
+fx._guard_acceptance_scope(env)
+prefix = 'smart_construction_core.'
+company = fx._company(env, 'A')
+env = env(context=dict(env.context, allowed_company_ids=company.ids))
+config = env.ref(fx.MODULE + '.fe_user_po_config')
+def identity(code, name, group=None):
+    key = 'fe_user_std_' + code
+    actor = env.ref(fx.MODULE + '.' + key, raise_if_not_found=False)
+    if not actor:
+        actor = fx._user(env, 'fixture_role_std_' + code, name, company, company, [prefix + group] if group else [])
+    if actor.company_id != company or actor.login != 'fixture_role_std_' + code:
+        raise RuntimeError('unexpected fixture identity')
+    return actor
+
+manager = identity('manager', 'FE 采购主管')
+operator = identity('buyer', 'FE 独立经办')
+pm = identity('pm', 'FE 项目经理', 'group_sc_role_project_manager')
+tags = env['project.tags']
+for label in ('Alpha', 'Beta', 'Gamma'):
+    name = 'FE02 ' + label
+    if not tags.search_count([('name','=',name)]):
+        tags.create(dict(name=name))
+if not env['project.project'].search_count([('company_id','=',company.id),('code','=','FESTD02')]):
+    env['project.project'].create(dict(company_id=company.id,code='FESTD02',name='FE02 台账项目',user_id=pm.id))
+finance = identity('finance', 'FE 财务主管', 'group_sc_role_finance_manager')
+peer = identity('peer', 'FE 同岗经办')
+roles = env['sc.business.role']
+roles.import_product_default_roles(company_ids=company.ids, role_codes=['purchase_manager'])
+def role(code):
+    return roles.search([('code','=',code), ('company_id','=',company.id)]).ensure_one()
+
+def assign(person, selected):
+    assignments = env['sc.user.role.assignment'].with_user(config)
+    domain = [('user_id','=',person.id),('role_id','=',selected.id)]
+    if not assignments.search_count(domain):
+        assignments.create(dict(user_id=person.id, role_id=selected.id)).action_activate()
+    if not assignments.search_count(domain+[('state','=','active')]):
+        raise RuntimeError('expected active isolated assignment')
+
+assign(manager, role('purchase_manager'))
+assign(peer, role('purchase_user'))
+if not roles.search_count([('code','=','fe_std_po'),('company_id','=',company.id)]):
+    scoped = roles.with_user(config).create(dict(company_id=company.id,code='fe_std_po',name='FE 独立采购'))
+    env['sc.business.role.version'].with_user(config).create({
+        'role_id':scoped.id,'capability_group_line_ids':[(0,0,{'group_xmlid':prefix+'group_sc_cap_purchase_user'})],
+    }).action_publish()
+assign(operator, role('fe_std_po'))
+project = env['project.project'].search([('company_id','=',company.id),('name','=','FE Procurement B')]).ensure_one()
+tax = env['sc.tax.certificate.registration'].with_user(finance)
+record = tax.search([('tax_report_management_no','=','FE-STD02-TAX')],limit=1)
+if not record:
+    record = tax.create(dict(project_id=project.id,taxpayer_name='FE 纳税人',taxpayer_identifier='FE-STD02',
+        tax_report_management_no='FE-STD02-TAX',cross_region_business_address='FE 测试项目',
+        validity_start_date='2026-01-01',validity_end_date='2027-12-31'))
+sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
+env.cr.commit()
+print("FE_BUSINESS=" + json.dumps(dict(product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.create_uid.name,
+    date=str(record.create_date)), purchase=role('purchase_user').name,
+    permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
+BATCH
+fi
   exit 0
 fi
 

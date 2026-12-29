@@ -202,6 +202,16 @@ def purchase_draft(env, *, snapshot=False):
             if len(rows) != 1:
                 raise ValueError('expected one owned draft')
             env = dict(env, FE_PURCHASE_DRAFT=rows[0])
+            if env.get('SC_FE_STD_02') == '1':
+                facts = [line.split('=', 1)[1] for line in output.stdout.splitlines()
+                         if line.startswith('FE_BUSINESS=')]
+                if len(facts) != 1:
+                    raise ValueError('expected isolated business fixture')
+                env['FE_BUSINESS'] = facts[0]
+    if env.get('SC_FE_STD_02') == '1':
+        status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
+        if status:
+            return status
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 
@@ -219,6 +229,8 @@ def main(probe=False, purchase=False, cleanup_only=False):
     profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
+        if os.environ.get('SC_FE_STD_02') == '1':
+            env['SC_FE_STD_02'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                           env, capture=True).stdout.strip())
     with (common / 'frontend-release-disposable.lock').open('w') as lease:
