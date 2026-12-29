@@ -54,7 +54,7 @@ async function login(who) {
     await page.locator('[data-navigation-node="canonical"][data-navigation-menu-id="' + target.menu_id + '"]').first().waitFor({ state: 'attached' });
     await navigateEntry(page, target);
   };
-  log('login', { who, work: !!entry(work), approvals: !!entry(approvals), countRequests: state.counts });
+  log('login', { who, work: !!entry(work), approvals: !!entry(approvals) });
   return { page, who, state, entry, open };
 }
 

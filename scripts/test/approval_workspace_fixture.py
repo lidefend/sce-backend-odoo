@@ -35,16 +35,16 @@ def run(env, stage):
         contract.action_confirm()
         return {"steps": step(contract)}
     if stage == "revoke":
-        assert get("granted").has_group(prefix + "purchase_read")
-        assert not get("denied").has_group(prefix + "purchase_read")
+        assert env.ref(prefix + "purchase_read") in get("granted").groups_id
+        assert env.ref(prefix + "purchase_read") not in get("denied").groups_id
         action = get("grant").with_user(get("admin")).assignment_ids.action_revoke()
         record = bind("revocation", env["sc.business.role.change"].browse(action["res_id"]))
         return {"steps": step(record), "id": record.id}
     if stage == "readback":
         assert get("contract").state == "confirmed"
         assert get("grant").assignment_ids.state == "active"
-        assert get("granted").has_group(prefix + "purchase_read")
-        assert not get("denied").has_group(prefix + "purchase_read")
+        assert env.ref(prefix + "purchase_read") in get("granted").groups_id
+        assert env.ref(prefix + "purchase_read") not in get("denied").groups_id
         assert get("revocation").validation_status == "rejected"
         assert get("payment0").state == "approved"
         assert get("payment1").state == get("payment2").state == "rejected"
@@ -79,7 +79,7 @@ def run(env, stage):
         return bind(name, fx._user(env, login, "审批联验 " + name, company, company, access + [prefix + g for g in groups]))
 
     def task(name, record):
-        record = bind(name, record.sudo())
+        record = bind("batch_" + name if record._name == "sc.business.role.change" else name, record.sudo())
         assert record.validation_status in ("pending", "waiting")
         # Derive the expected decision makers from the actual assigned reviews.
         eligible = [review._sc_current_eligible_reviewers().ids for review in record.review_ids.sorted("sequence")]
