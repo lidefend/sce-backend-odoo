@@ -2171,6 +2171,10 @@ verify.frontend.release.disposable: guard.prod.forbid confirm.frontend.release.a
 verify.frontend.purchase_draft.browser: guard.prod.forbid
 	@python3 scripts/dev/frontend_release_disposable.py --purchase-draft
 
+.PHONY: verify.acceptance.disposable.status verify.acceptance.disposable.cancel
+verify.acceptance.disposable.status verify.acceptance.disposable.cancel: guard.prod.forbid
+	@python3 scripts/dev/frontend_release_disposable.py --$(lastword $(subst ., ,$@))
+
 .PHONY: verify.acceptance.disposable.unit
 verify.acceptance.disposable.unit:
 	@python3 -m unittest scripts.verify.test_frontend_release_disposable scripts.verify.test_frontend_acceptance_runtime_profile scripts.verify.test_frontend_acceptance_carrier_common scripts.verify.test_g1_acceptance_baseline_guard

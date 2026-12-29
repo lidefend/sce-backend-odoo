@@ -238,6 +238,52 @@ def select_configuration_consumer_rows(
 class ConfigurationFactReconciliationMixin:
     """Reconcile only the changed installed configuration declarations."""
 
+    def setUp(self):
+        super().setUp()
+        if self._testMethodName != "test_installed_database_facts_match_contract":
+            return
+
+        # Only instrument this test. Keep the P4 plan, order, savepoints and
+        # FACT_WORK totals unchanged. Charge nested calls to the outer operation.
+        from functools import wraps
+        from unittest.mock import patch
+
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from . import test_scenario_direct_entry_initialization as scenario
+
+        measuring = False
+
+        def observe(owner, method, category):
+            original = getattr(owner, method)
+
+            @wraps(original)
+            def measured(*args, **kwargs):
+                nonlocal measuring
+                if measuring:
+                    return original(*args, **kwargs)
+                measuring = True
+                before = self.env.cr.sql_log_count
+                started = perf_counter()
+                try:
+                    return original(*args, **kwargs)
+                finally:
+                    elapsed = perf_counter() - started
+                    queries = self.env.cr.sql_log_count - before
+                    measuring = False
+                    print(f"FACT_DETAIL={category} sql={queries} seconds={elapsed:.6f}", flush=True)
+
+            probe = patch.object(owner, method, measured)
+            probe.start()
+            self.addCleanup(probe.stop)
+
+        for method in ("_assert_approval_uses_actual_tier_review", "_assert_payment_reject_action_inputs"):
+            observe(self, method, "approval")
+        for method in ("_assert_product_default_role_materialization", "_assert_employee_role_shortcut_action_identity",
+                       "_assert_configurable_role_amount_access", "_assert_office_admin_document_scope"):
+            observe(self, method, "roles")
+        observe(scenario, "load_maintained_runtime_surface", "scene_contract")
+        observe(UiContractV2Handler, "handle", "scene_contract")
+
     def _widget_action_uses_relation_models(self, action, changed_models):
         def contains_relation(model, root):
             for element in root:

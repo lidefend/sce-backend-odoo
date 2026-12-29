@@ -330,6 +330,52 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 self.assertEqual(impact._business_regressions([path], None, root=impact.ROOT,
                                                             base="a" * 40, head="b" * 40), expected)
 
+    def test_git_import_and_assertion_edits_keep_companion_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", directory, *args], text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.name", "CI")
+            git("config", "user.email", "ci@example.invalid")
+            carrier = root / impact.CONFIG_TEST_PATH
+            carrier.parent.mkdir(parents=True)
+            (carrier.parents[1] / "__manifest__.py").write_text("{}")
+            original = (
+                "import json\n"
+                "class TestScenarioDirectInitialization:\n"
+                "    policy = 1\n"
+                "    def _assert_payment_amount_permission_safety(self): return 1\n"
+                "    def _assert_payment_print_contract(self): return 2\n"
+            )
+            carrier.write_text(original)
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+            added = "from time import perf_counter\n" + original
+            amount = added.replace("return 1", "return perf_counter()")
+            printing = added.replace("return 2", "return perf_counter()")
+            for source, expected, analysis in (
+                (amount, ["payment_amount"], False),
+                (printing, ["payment_amount", "payment_print"], False),
+                (amount.replace("policy = 1", "policy = 2"), ["payment_amount"], True),
+                (printing.replace("import json", "import csv"), ["payment_amount", "payment_print"], True),
+                (original.replace("policy = 1", "policy = 2"), [], True),
+            ):
+                carrier.write_text(source)
+                git("commit", "-qam", "edit carrier")
+                for head in (git("rev-parse", "HEAD"), "WORKTREE"):
+                    with self.subTest(head=head, expected=expected, analysis=analysis):
+                        closure = impact.product_fact_closure_scope(
+                            [impact.CONFIG_TEST_PATH], root=root, base=base, head=head,
+                        )
+                        self.assertEqual(closure["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                        scope = closure["configuration_fact_scope"]
+                        self.assertEqual(scope.get("business_regressions", []), expected)
+                        self.assertEqual(bool(scope.get("native_analysis_required")), analysis)
+
     def test_payment_and_helper_edits_select_only_the_changed_obligation(self):
         path = "addons/smart_construction_core/models/core/payment_request.py"
         for method, printing in (("_payment_print_documents", True), ("_check_project_funding_gate", False)):
@@ -340,7 +386,7 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         for method, expected in (("_assert_payment_print_contract", ["payment_amount", "payment_print"]),
                                  ("_assert_document_admin_state_requirements", ["documents"]),
                                  ("_assert_installed_report_aggregation", [])):
-            with patch.object(impact, "_changed_methods", return_value={method}):
+            with patch.object(impact, "_method_delta", return_value=({method}, False)):
                 scope = impact.product_fact_closure_scope([impact.CONFIG_TEST_PATH])["configuration_fact_scope"]
                 self.assertEqual(scope["target"], impact.CONFIG_TARGET)
                 self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
