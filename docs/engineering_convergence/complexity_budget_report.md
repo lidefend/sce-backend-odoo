@@ -19,7 +19,7 @@ Generated from repository source files. This report is informational during the 
 | 7253 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6179 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6377 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5068 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -66,7 +66,7 @@ Generated from repository source files. This report is informational during the 
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2050 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 2054 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
@@ -174,6 +174,7 @@ Generated from repository source files. This report is informational during the 
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1206 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1202 | Python source | `addons/smart_core/tests/test_business_config_surface.py` |
+| 1200 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 1199 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
 | 1194 | Python source | `addons/smart_core/tests/test_business_config_change_set.py` |
@@ -200,7 +201,6 @@ Generated from repository source files. This report is informational during the 
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
-| 1097 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
@@ -334,7 +334,7 @@ Generated from repository source files. This report is informational during the 
 | 7253 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6179 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6377 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5068 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -381,7 +381,7 @@ Generated from repository source files. This report is informational during the 
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2050 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 2054 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2042 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
