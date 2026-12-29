@@ -625,8 +625,9 @@ class TestScenarioDirectInitialization(
         self.assertEqual((progress.qty_done, progress.progress_rate), (2.0, 30.0))
         print("PROJECT_MANAGER_ACCEPTANCE=construction_plan_confirmed_progress_submitted_reopened", flush=True)
 
-    def _assert_equipment_duty_business_delivery(self, company, Roles, Users, execute_native):
+    def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
         from odoo.addons.smart_core.delivery.runtime_route_authority import (
             published_menu_ids,
             published_route_authority,
@@ -675,6 +676,14 @@ class TestScenarioDirectInitialization(
         plan_menu = self.env.ref("smart_construction_core.menu_sc_equipment_plan")
         primary_actions = {row["menu_id"]: row for row in published_route_authority(actor)["primary_actions"]}
         self.assertTrue({plan_menu.id, menu.id} <= primary_actions.keys(), sorted(primary_actions))
+        native_menus = MenuFactService(actor)
+        for delivered in (plan_menu, menu):
+            self.assertTrue(native_menus.entry_access(menu_id=delivered.id)["allowed"])
+        settlement = self.env.ref("smart_construction_core.menu_sc_equipment_settlement")
+        self.assertTrue(native_menus.entry_access(menu_id=settlement.id)["allowed"])
+        self.assertNotIn(settlement.id, published_menu_ids(published_route_authority(actor)))
+        shift = self.env.ref("smart_construction_core.menu_sc_product_equipment_shift_v1")
+        self.assertEqual(native_menus.entry_access(menu_id=shift.id)["reason_code"], "NATIVE_MENU_NOT_VISIBLE")
 
         project = self.env["project.project"].with_company(company).create({
             "name": "Equipment duty project", "company_id": company.id,
@@ -734,7 +743,7 @@ class TestScenarioDirectInitialization(
         self.assertFalse({plan_menu.id, menu.id} & published_menu_ids(published_route_authority(actor)))
         with self.assertRaises(AccessError):
             request.read(["plan_id"])
-        print("EQUIPMENT_DUTY_ACCEPTANCE=approved_plan_selected_application_saved_submitted_reopened_disabled_revoked", flush=True)
+        print("EQUIPMENT_DUTY_ACCEPTANCE=approved_plan_selected_application_saved_submitted_reopened_scoped_disabled_revoked", flush=True)
 
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
@@ -907,7 +916,7 @@ class TestScenarioDirectInitialization(
                 revoked_ids = {self.env.ref(xmlid).id for xmlid in menus}
                 self.assertFalse(revoked_ids & published_menu_ids(published_route_authority(actor_env)))
 
-        self._assert_equipment_duty_business_delivery(company, Roles, Users, execute_native)
+        self._assert_employee_role_equipment_duty_delivery(company, Roles, Users, execute_native)
 
         finance_role = defaults["finance_user"]
         finance = Users.create({

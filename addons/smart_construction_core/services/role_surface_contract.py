@@ -156,12 +156,12 @@ def principal_duty_menu_xmlids(env):
     material_xmlid = "smart_construction_core.group_sc_cap_material_user"
     equipment_xmlid = "smart_construction_core.group_sc_cap_equipment_user"
     native_duty_by_scene = {
-        "supply.procurement": material_xmlid,
-        "supply.inventory": material_xmlid,
-        "resource.equipment": equipment_xmlid,
+        "supply.procurement": (material_xmlid, None),
+        "supply.inventory": (material_xmlid, None),
+        "resource.equipment": (equipment_xmlid, ("sc.equipment.plan", "sc.equipment.request")),
     }
     native_variation_acls = user._sc_role_scope_native_acls(variation_model)
-    native_duty_xmlids = set(native_duty_by_scene.values())
+    native_duty_xmlids = {xmlid for xmlid, _ in native_duty_by_scene.values()}
     native_duty_groups = {}
     effective_groups = set(user.groups_id.ids)
     qualified_grants = []
@@ -215,7 +215,8 @@ def principal_duty_menu_xmlids(env):
     for scene in surface.get("scenarios", ()):
         scene_key = scene.get("key")
         model = models_by_scene.get(scene_key)
-        duty_groups = native_duty_groups.get(native_duty_by_scene.get(scene_key))
+        duty_xmlid, duty_models = native_duty_by_scene.get(scene_key, (None, None))
+        duty_groups = native_duty_groups.get(duty_xmlid)
         if not (model or duty_groups) or not scene.get("active"):
             continue
         for xmlid in (scene.get("intents") or {}).get("handle", ()):
@@ -234,6 +235,8 @@ def principal_duty_menu_xmlids(env):
             action_groups = set(action.groups_id.ids)
             if duty_groups:
                 target_model = action.res_model
+                if duty_models is not None and target_model not in duty_models:
+                    continue
                 # Catalog administration is separate from project stock handling.
                 if target_model == "sc.material.catalog" or (action_groups and not action_groups & effective_groups):
                     continue

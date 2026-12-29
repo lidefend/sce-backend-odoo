@@ -516,9 +516,13 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         groups = {equipment: 1, reader: 2, manager: 3}
         entry = prefix + "menu_sc_equipment_request"
         supporting_entry = prefix + "menu_sc_equipment_plan"
+        excluded_entries = {
+            prefix + "menu_sc_equipment_settlement": "sc.equipment.settlement",
+            prefix + "menu_sc_product_equipment_shift_v1": "sc.equipment.usage",
+        }
         scene = {
             "key": "resource.equipment", "active": True,
-            "intents": {"handle": [entry, supporting_entry]},
+            "intents": {"handle": [entry, supporting_entry, *excluded_entries]},
         }
         action = types.SimpleNamespace(
             _name="ir.actions.act_window", res_model="sc.equipment.request",
@@ -530,6 +534,11 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         )
         actions = {entry: action, supporting_entry: supporting_action}
         acl = {(15, "sc.equipment.request", 1): (True, True, True, False)}
+        for acl_id, (menu_xmlid, model) in enumerate(excluded_entries.items(), 20):
+            actions[menu_xmlid] = types.SimpleNamespace(
+                _name="ir.actions.act_window", res_model=model, groups_id=types.SimpleNamespace(ids=[1]),
+            )
+            acl[(acl_id, model, 1)] = (True, True, True, False)
         facts = {
             "capability_group_xmlids": [equipment],
             "acl": [(*identity, *rights) for identity, rights in acl.items()],
