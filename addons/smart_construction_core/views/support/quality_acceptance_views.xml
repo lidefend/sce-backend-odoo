@@ -39,7 +39,7 @@
             <field name="conclusion"/>
           </group>
           <group name="quality_acceptance_issue_attachment" data-sc-anchor="quality_acceptance_issue_attachment" string="问题与资料">
-            <field name="issue_ids" widget="many2many_tags"/>
+            <field name="issue_ids" widget="many2many_tags" domain="[('project_id', '=', project_id)]"/>
             <field name="attachment_ids" widget="many2many_binary"/>
           </group>
           <div class="alert alert-info" role="status" invisible="not processing_advisory">

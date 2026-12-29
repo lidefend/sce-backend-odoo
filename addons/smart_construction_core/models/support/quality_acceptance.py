@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class ScQualityAcceptance(models.Model):
@@ -129,6 +129,12 @@ class ScQualityAcceptance(models.Model):
             {"field": "rectification_deadline", "type": "date"},
         ],
     }
+
+    @api.constrains("project_id", "issue_ids", "state")
+    def _check_issue_project(self):
+        for record in self:
+            if any(issue.project_id != record.project_id for issue in record.issue_ids):
+                raise ValidationError(_("关联质量问题必须属于验收项目。请移除其他项目的问题后再办理。"))
 
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(

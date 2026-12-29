@@ -1615,8 +1615,94 @@ class TestScenarioDirectInitialization(
             self.assertEqual(account.current_account_balance, 271)
             self.assertEqual(account.balance_source_operation_id, daily)
             self._assert_native_catalog_and_safety_forms(project, buttons)
+            native_views.add(self._assert_native_issue_acceptance_project_scope())
             fixture.rollback()
         return native_views
+
+    def _assert_native_issue_acceptance_project_scope(self):
+        from odoo.addons.smart_core.core.native_relation_context import (
+            candidate_dependency_status, load_relation_view, relation_fields,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .business_case import BusinessTransactionCase
+
+        company = self.env["res.company"].create({"name": "质量验收项目校验"})
+        BusinessTransactionCase.register_business_company(company)
+        groups = self.env.ref("base.group_user") | self.env.ref(
+            "smart_construction_core.group_sc_role_safety_quality_manager",
+        )
+        operator = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "质量验收办理人", "login": "product-fact-quality-acceptance-projects",
+            "company_id": company.id, "company_ids": [fields.Command.set(company.ids)],
+            "groups_id": [fields.Command.set(groups.ids)],
+        })
+        actor = self.env(user=operator.id, context={"allowed_company_ids": company.ids}, su=False)
+        first, second = self.env["project.project"].with_company(company).create([
+            {"name": "验收直营项目", "operation_strategy": "direct", "user_id": operator.id},
+            {"name": "验收联营项目", "operation_strategy": "joint", "user_id": operator.id},
+        ])
+        project_ids = [first.id, second.id]
+        self.assertEqual(set(actor["project.project"].search([("id", "in", project_ids)]).ids), set(project_ids))
+        Issue = actor["sc.quality.issue"]
+        local, foreign = Issue.create([
+            {"name": "本项目质量问题", "project_id": first.id, "location": "现场"},
+            {"name": "另一项目质量问题", "project_id": second.id, "location": "现场"},
+        ])
+        issue_domain = [("id", "in", [local.id, foreign.id])]
+        self.assertEqual(set(Issue.search(issue_domain).ids), {local.id, foreign.id})
+
+        Acceptance = actor["sc.quality.acceptance"]
+        view = self.env.ref("smart_construction_core.view_sc_quality_acceptance_form")
+        action = self.env.ref("smart_construction_core.action_sc_product_quality_acceptance_v1")
+        action_form, = [view_id for view_id, kind in action.views if kind == "form"]
+        self.assertEqual(Acceptance.get_view(view_id=action_form, view_type="form")["id"], view.id)
+        (locator, node), = [
+            (path, node) for path, node in relation_fields(load_relation_view(Acceptance, view.id))
+            if node.get("name") == "issue_ids"
+        ]
+        self.assertEqual(candidate_dependency_status(Acceptance, 0, "issue_ids", "{}", node.get("domain")), (
+            "requires_draft_values", {"parent_field": "project_id", "target_field": "project_id", "operator": "="},
+        ))
+        relation = {"model": Acceptance._name, "view_id": view.id, "field": "issue_ids", "locator": locator}
+        api = ApiDataHandler(actor)
+        for project, issue in ((first, local), (second, foreign)):
+            data, _meta = api.handle(params={
+                "op": "list", "model": Issue._name, "fields": ["id"],
+                "domain": [*issue_domain, ("project_id", "=", project.id)],
+                "relation_context": {**relation, "record_id": 0},
+            })
+            self.assertEqual([row["id"] for row in data["records"]], [issue.id])
+
+        same_project = "关联质量问题必须属于验收项目"
+        values = {"name": "项目质量验收回归", "project_id": first.id, "result": "passed"}
+        with self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+            Acceptance.create({**values, "issue_ids": [fields.Command.link(foreign.id)]})
+        self.assertFalse(Acceptance.search_count([("name", "=", values["name"])]))
+        record = Acceptance.create({**values, "issue_ids": [fields.Command.link(local.id)]})
+        data, _meta = api.handle(params={
+            "op": "list", "model": Issue._name, "fields": ["id"], "domain": issue_domain,
+            "relation_context": {**relation, "record_id": record.id},
+        })
+        self.assertEqual([row["id"] for row in data["records"]], [local.id])
+
+        for changes in ({"issue_ids": [fields.Command.link(foreign.id)]}, {"project_id": second.id}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+                record.write(changes)
+            record.invalidate_recordset()
+            self.assertEqual(record.project_id.id, first.id)
+            self.assertEqual(record.issue_ids.ids, [local.id])
+
+        local.write({"project_id": second.id})
+        with self.assertRaisesRegex(ValidationError, same_project), self.env.cr.savepoint():
+            record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual(record.state, "draft")
+        record.write({"project_id": second.id, "issue_ids": [fields.Command.set(foreign.ids)]})
+        record.action_confirm()
+        record.invalidate_recordset()
+        self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("confirmed", second.id, foreign.ids))
+        print("QUALITY_PROJECT_ACCEPTANCE=same_project_confirmed_other_project_rejected", flush=True)
+        return view.id
 
     def _assert_native_catalog_and_safety_forms(self, project, buttons):
         for family in ("equipment", "labor", "subcontract"):
