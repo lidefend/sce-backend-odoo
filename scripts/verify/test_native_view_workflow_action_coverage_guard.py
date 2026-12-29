@@ -399,6 +399,12 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertFalse(self._native_approval_buttons(model, "draft", "pending", False) & decisions)
         self.assertEqual(self._native_approval_buttons(model, "draft", "pending", True) & decisions, decisions)
         self.assertNotIn("action_signed", self._native_approval_buttons(model, "draft", "pending", True))
+        for status in ("waiting", "pending"):
+            reviewing = self._native_approval_buttons(model, "under_review", status, True)
+            self.assertFalse(reviewing & {"action_confirm", "action_signed"})
+            self.assertEqual(reviewing & decisions, decisions)
+            self.assertIn("action_cancel", reviewing)
+            self.assertFalse(self._native_approval_buttons(model, "under_review", status, False) & decisions)
 
     def _sign_record(self, state, *, approval_completes=True, anchor_valid=True, can_manage=True):
         path = (INDUSTRY / "models") / "core/general_contract.py"

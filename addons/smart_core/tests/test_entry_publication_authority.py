@@ -174,6 +174,46 @@ class EntryPublicationTest(unittest.TestCase):
         exec(compile(ast.Module(body=statements, type_ignores=[]), str(path), "exec"), scope)
         self.assertEqual(scope["native_authority"]["primary_actions"], [{"menu_id": 10}])
 
+    def test_declared_scene_requires_an_authorized_actionless_leaf(self):
+        path = ROOT / "delivery" / "delivery_engine.py"
+        engine = next(cls for cls in ast.parse(path.read_text()).body
+                      if isinstance(cls, ast.ClassDef) and cls.name == "DeliveryEngine")
+        build = next(fn for fn in engine.body if isinstance(fn, ast.FunctionDef) and fn.name == "build")
+        start, end = [i for i, node in enumerate(build.body) if isinstance(node, ast.Assign)
+                      and getattr(node.targets[0], "id", "") in ("execution_nav", "native_authority")]
+        compile_nav = compile(ast.Module(body=[node for node in build.body[start:end + 1] if not isinstance(node, ast.ImportFrom)], type_ignores=[]), str(path), "exec")
+        leaf = dict(menu_id=20, menu_xmlid="example.review")
+        declaration = dict(leaf, action_id=0, source="nav.declared_entry", scene_key="example.flow",
+                           entry_target=dict(type="scene", scene_key="example.flow"), route="/s/example.flow")
+        fact = dict(leaf, has_action=False, child_ids=[])
+        for label, present, product, native, denied, expected in [
+            ("enabled", True, declaration, fact, [], True),
+            ("disabled", True, None, fact, [], False),
+            ("not exposed", False, declaration, fact, [], False),
+            ("denied", True, declaration, fact, [leaf["menu_xmlid"]], False),
+            ("folder", True, declaration, dict(fact, child_ids=[90]), [], False),
+            ("filtered action", True, declaration, dict(fact, has_action=True), [], False),
+            ("different menu", True, dict(declaration, menu_id=21), fact, [], False),
+            ("different XML ID", True, dict(declaration, menu_xmlid="example.other"), fact, [], False),
+            ("platform home", True, dict(declaration, scene_key="safe.home",
+                                         entry_target=dict(type="scene", scene_key="safe.home")), fact, [], False),
+            ("different scene", True, dict(declaration, scene_key="other"), fact, [], False),
+        ]:
+            with self.subTest(label=label):
+                menus = SimpleNamespace(
+                    _authorization_native_nav=lambda surface, supplied: [dict(leaf)],
+                    _filter_primary_native_nodes=lambda rows, surface: rows if present else [],
+                    _menu_fact_snapshot=lambda kind: SimpleNamespace(flat=[native]),
+                    _iter_leaf_nodes=lambda rows: enumerate(rows),
+                    build_route_authority=lambda surface, nav: nav,
+                )
+                scope = dict(self=SimpleNamespace(env=object(), menu_service=menus), native_nav=[], WORKSPACE_SCENE_KEY="safe.home",
+                             role_surface=dict(denied_menu_xmlids=denied), deepcopy=deepcopy,
+                             product_authority=dict(role_home_actions=[product] if product else []))
+                exec(compile_nav, scope)
+                targets = [node["entry_target"] for node in scope["native_authority"] if "entry_target" in node]
+                self.assertEqual(targets, [declaration["entry_target"]] if expected else [])
+
     def test_native_authority_merge_keeps_actions_outside_product_nav(self):
         path = ROOT / "delivery" / "delivery_engine.py"
         cls = next(

@@ -87,6 +87,7 @@ class ScStateMachine:
 
     GENERAL_CONTRACT_STATES = [
         ("draft", _("草稿")),
+        ("under_review", _("审批中")),
         ("confirmed", _("已确认")),
         ("signed", _("已签署")),
         ("legacy_confirmed", _("历史已确认")),
@@ -96,7 +97,8 @@ class ScStateMachine:
         # ``action_signed`` confirms a draft first and signs only a confirmed
         # record, so a draft never jumps straight to signed; ``signed`` is a
         # published terminal state and declares no edge at all.
-        "draft": {"confirmed", "cancel"},
+        "draft": {"under_review", "confirmed", "cancel"},
+        "under_review": {"confirmed", "draft", "cancel"},
         "confirmed": {"signed", "cancel"},
         "signed": set(),
         "legacy_confirmed": set(),

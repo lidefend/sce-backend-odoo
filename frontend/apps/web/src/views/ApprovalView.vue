@@ -65,7 +65,7 @@
         <p v-if="notice" role="status">{{ notice }}</p>
         <header><h2>{{ current.record.label }}</h2><b>{{ current.state.label }}</b></header>
         <p>{{ current.business_type }} · {{ current.applicant }} · {{ date(current.submitted) }}</p>
-        <p v-if="current.business_state">原单当前状态 · {{ current.business_state }}</p>
+        <p v-if="current.business_state && current.business_state !== current.state.label">原单当前状态 · {{ current.business_state }}</p>
         <dl v-if="current.facts.length">
           <div v-for="fact in current.facts" :key="fact.key">
             <dt>{{ fact.label }}</dt><dd>{{ display(fact) }}</dd>
@@ -222,7 +222,7 @@ async function afterDecision(failure?: string) {
     const outcome = workspace.value?.outcome;
     const result = outcome?.step_id === previous.target.work_item_origin?.id ? outcome : undefined;
     notice.value = previous.record.label + ' · ' + (result
-      ? [result.decision, result.flow, result.business].filter(Boolean).join(' · ')
+      ? [...new Set([result.decision, result.flow, result.business].filter(Boolean))].join(' · ')
       : failure || '未能回读本人决策，请核对审批记录。');
   }
 }

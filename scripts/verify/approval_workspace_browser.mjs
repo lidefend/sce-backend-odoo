@@ -209,12 +209,14 @@ try {
   await select(finance, contract);
   const partial = await decide(finance, contract, 'approve', '已核对');
   assert.equal(partial.flow, '审批中');
+  assert.equal(partial.business, '审批中');
   await mobile.setViewportSize({ width: 1500, height: 940 });
   const director = await login(contract.reviewers[1][0]);
   await director.open(approvals);
   const final = await select(director, contract, 1);
   assert.ok((await final.innerText()).includes('已核对'));
-  await decide(director, contract, 'approve', '', 1);
+  const confirmed = await decide(director, contract, 'approve', '', 1);
+  assert.equal(confirmed.business, '已确认');
   for (const [task, decision, opinion] of [[tasks.payment1, 'reject', ''], [tasks.payment2, 'reject', '请补充发票'],
     [tasks.payment0, 'approve', '']]) {
     await select(finance, task);

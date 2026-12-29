@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5543`
+- Scanned files: `5544`
 - Files requiring split plan: `110`
 - Files above warning threshold: `194`
 
@@ -26,12 +26,12 @@ Generated from repository source files. This report is informational during the 
 | 4925 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 4395 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4396 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4098 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3994 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3852 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
-| 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
+| 3728 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | Python source | `addons/smart_core/delivery/menu_service.py` |
@@ -252,7 +252,8 @@ Generated from repository source files. This report is informational during the 
 | 922 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 920 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
-| 909 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
+| 915 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
+| 912 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
@@ -267,7 +268,6 @@ Generated from repository source files. This report is informational during the 
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
-| 872 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
 | 866 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
@@ -340,12 +340,12 @@ Generated from repository source files. This report is informational during the 
 | 4925 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 4395 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4396 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4098 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3994 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3852 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
-| 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
+| 3728 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |

@@ -167,7 +167,7 @@ class PaymentActionProjection:
             if key == "approve":
                 hint = ("请由%s执行审批决策。" % label) if label else ""
             else:
-                hint = ("请由%s执行驳回并填写原因。" % label) if label else ""
+                hint = ("请由%s执行驳回，意见选填。" % label) if label else ""
             return {
                 "required_group_xmlid": str(xmlid or ""),
                 "required_role_label": str(label or ""),

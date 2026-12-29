@@ -381,7 +381,8 @@
           "confirmed",
           "draft",
           "legacy_confirmed",
-          "signed"
+          "signed",
+          "under_review"
         ],
         "transitions": {
           "confirmed": [
@@ -390,7 +391,13 @@
           ],
           "draft": [
             "cancel",
-            "confirmed"
+            "confirmed",
+            "under_review"
+          ],
+          "under_review": [
+            "cancel",
+            "confirmed",
+            "draft"
           ]
         }
       },

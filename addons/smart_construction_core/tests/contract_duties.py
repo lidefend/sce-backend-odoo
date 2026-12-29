@@ -189,7 +189,7 @@ def assert_contract_duties(case):
     revision = change[CHANGE].create(amendment.copy())
     pending.action_confirm()
     revision.action_submit()
-    for record, state in ((pending, "draft"), (revision, "submitted")):
+    for record, state in ((pending, "under_review"), (revision, "submitted")):
         case.assertEqual(record.state, state)
         case.assertIn(record.validation_status, ("waiting", "pending"))
         case.assertFalse(record.can_review)
@@ -199,9 +199,33 @@ def assert_contract_duties(case):
     rejected.action_submit()
     _decide_from_work_item(case, reviewer, rejected, "reject_tier")
     case.assertFalse(pending.with_env(executive).can_review)
+    case.assertFalse(pending.sc_approval_form_editable)
+    with case.assertRaises(UserError):
+        pending.action_confirm()
+    with case.assertRaises(UserError):
+        pending.restart_validation()
+    case.assertTrue(pending.review_ids)
+    # Replay only the legacy persisted state in the rolled-back installation test.
+    from pathlib import Path
+    from runpy import run_path
+    migration = Path(__file__).resolve().parents[1] / "migrations" / "17.0.0.203" / "pre-migrate.py"
+    migrate = run_path(str(migration))["migrate"]
+    untouched = daily[DAILY].create(values.copy())
+    reviews = pending.review_ids.ids
+    env.flush_all()
+    env.cr.execute("UPDATE sc_general_contract SET state = 'draft' WHERE id = %s", (pending.id,))
+    migrate(env.cr, "17.0.0.202")
+    migrate(env.cr, "17.0.0.202")
+    case.assertEqual(env.cr.rowcount, 0)
+    (pending | untouched).invalidate_recordset()
+    case.assertEqual(pending.state, "under_review")
+    case.assertEqual(untouched.state, "draft")
+    case.assertEqual(pending.review_ids.ids, reviews)
     _decide_from_work_item(case, reviewer, pending, "reject_tier", reason="补充付款依据", excluded=config_reviewer)
+    case.assertEqual(pending.state, "draft")
     old_step = pending.review_ids.filtered(lambda row: row.status == "rejected").id
     pending.action_confirm()
+    case.assertEqual(pending.state, "under_review")
     case.assertNotIn(old_step, pending.review_ids.ids)
     _assert_resubmitted_approval(case, daily, reviewer, pending, old_step)
     case.assertFalse(pending.with_env(executive).can_review)
@@ -519,13 +543,13 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
     case.assertEqual(step.done_by.id, actor.uid)
     if partial:
         case.assertIn(record.validation_status, ("waiting", "pending"))
-        case.assertEqual(record.state, "draft")
+        case.assertEqual(record.state, "under_review")
         case.assertEqual(step.status, "approved")
         case.assertFalse(record.review_ids.filtered(lambda row: row != step and row.comment))
     else:
         case.assertEqual(record.validation_status, "validated" if approved else "rejected")
     expected = {
-        DAILY: "confirmed" if approved and not partial else "draft",
+        DAILY: "under_review" if partial else "confirmed" if approved else "draft",
         CHANGE: "effective" if approved else "rejected",
         VARIATION: "confirmed" if approved else "rejected",
         ROLE_CHANGE: "done" if approved else "preview",

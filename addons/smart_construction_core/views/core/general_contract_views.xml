@@ -19,6 +19,7 @@
                     <field name="subcontract_mode"/>
                     <filter string="收入合同" name="direction_income" domain="[('contract_direction', '=', 'income')]"/>
                     <filter string="支出合同" name="direction_expense" domain="[('contract_direction', '=', 'expense')]"/>
+                    <filter string="审批中" name="state_under_review" domain="[('state', '=', 'under_review')]"/>
                     <filter string="已确认" name="state_confirmed" domain="[('state', 'in', ['confirmed', 'legacy_confirmed'])]"/>
                     <filter string="已签署" name="state_signed" domain="[('state', '=', 'signed')]"/>
                     <filter string="补充合同" name="supplement" domain="[('is_supplement_contract', 'not in', [False, '', '0'])]"/>
@@ -93,11 +94,11 @@
                                 invisible="state not in ('draft', 'confirmed') or validation_status in ('waiting', 'pending')"
                                 groups="smart_construction_core.group_sc_cap_general_contract_manager"/>
                         <button name="action_cancel" string="取消" type="object"
-                                invisible="state not in ('draft', 'confirmed') or source_origin == 'legacy'"
+                                invisible="state not in ('draft', 'under_review', 'confirmed') or source_origin == 'legacy'"
                                 groups="smart_construction_core.group_sc_cap_general_contract_manager"/>
                         <field name="source_origin" invisible="1"/>
                         <field name="state" readonly="1" widget="statusbar"
-                               statusbar_visible="draft,confirmed,signed,legacy_confirmed,cancel"/>
+                               statusbar_visible="draft,under_review,confirmed,signed,legacy_confirmed,cancel"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
                     </header>

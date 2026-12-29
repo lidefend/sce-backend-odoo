@@ -1474,14 +1474,15 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                     rec._post_contract_state_message = lambda message: rec.messages.append(message)
                     rec.action_on_tier_approved = lambda: namespace['action_on_tier_approved'](rec)
                     namespace['action_confirm'](rec)
-                    self.assertEqual(rec.state, 'draft' if required else 'confirmed')
+                    submitted = 'under_review' if model == 'sc.general.contract' else 'draft'
+                    self.assertEqual(rec.state, submitted if required else 'confirmed')
                     self.assertEqual(rec.requests, int(required))
                     self.assertEqual(rec.restarts, int(retry))
                     if required:
                         rec.required = False
                         rec.action_on_tier_approved()
                         self.assertEqual(rec.requests, 1)
-                        self.assertEqual(rec.state, 'draft')
+                        self.assertEqual(rec.state, submitted)
                         with self.assertRaises(ValueError):
                             namespace['action_confirm'](rec)
                         rec.data['validation_status'] = 'validated'

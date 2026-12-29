@@ -32,7 +32,9 @@ def run(env, stage):
     if stage == "resubmit":
         contract = get("contract").with_user(get("author"))
         assert contract.validation_status == "rejected"
+        assert contract.state == "draft"
         contract.action_confirm()
+        assert contract.state == "under_review"
         return {"steps": step(contract)}
     if stage == "revoke":
         assert env.ref(prefix + "purchase_read") in get("granted").groups_id
@@ -126,6 +128,7 @@ def run(env, stage):
         contract_name="审批联验一般合同", contract_direction="expense", company_id=company.id,
         partner_id=supplier.id, amount_total=100, currency_id=company.currency_id.id))
     contract.action_confirm()
+    assert contract.state == "under_review"
     task("contract", contract)
     env["ir.attachment"].create(dict(res_model=contract._name, res_id=contract.id,
                                      name="review.txt", raw=b"Joint review evidence", mimetype="text/plain"))
