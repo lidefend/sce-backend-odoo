@@ -727,6 +727,8 @@ class ConfigurationFactReconciliationMixin:
         with matrix_path.open(encoding="utf-8", newline="") as handle:
             all_rows = list(csv.DictReader(handle))
         self._resolve_related_menu_consumers(requirements, all_rows)
+        verified_native_views = set(verified_native_views)
+        verified_native_views.update(self._assert_contract_ledger_native_consumers(requirements))
         try:
             return select_configuration_consumer_rows(
                 all_rows,
@@ -735,6 +737,52 @@ class ConfigurationFactReconciliationMixin:
             )
         except ValueError as exc:
             self.fail(str(exc))
+
+    def _assert_contract_ledger_native_consumers(self, requirements):
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        observed = set()
+        service = EditionReleaseSnapshotService(self.env)
+        for direction in ("income", "expense"):
+            model_name = f"sc.{direction}.contract.ledger"
+            changed_views = {
+                source["native_view_id"]
+                for requirement in requirements
+                for source in (requirement["source"],)
+                if source["target_model"] == model_name and source["record_model"] == "ir.ui.view"
+            }
+            if not changed_views:
+                continue
+            menu_xmlid = f"{CONFIGURATION_MODULE}.menu_sc_contract_{direction}"
+            action_xmlid = f"{CONFIGURATION_MODULE}.action_sc_{direction}_contract_ledger"
+            menu = self.env.ref(menu_xmlid)
+            action = self.env.ref(action_xmlid)
+            self.assertTrue(menu.active, menu_xmlid)
+            self.assertEqual(menu.action, action, menu_xmlid)
+            self.assertEqual(action.res_model, model_name, action_xmlid)
+            effective_views = set()
+            for view_id, view_type in action.views:
+                native = self.env[model_name].get_view(
+                    view_id=view_id, view_type=view_type, action_id=action.id,
+                )
+                effective_views.add(native.get("id") or native.get("view_id"))
+            if action.search_view_id:
+                effective_views.add(action.search_view_id.id)
+            self.assertFalse(changed_views - effective_views, (action_xmlid, changed_views, effective_views))
+            target = {
+                "page_key": menu_xmlid,
+                "menu_id": menu.id,
+                "menu_xmlid": menu_xmlid,
+                "action_id": action.id,
+                "action_xmlid": action_xmlid,
+                "res_model": model_name,
+            }
+            issues = service._source_target_issues(self.env, [target], validate_widgets=True)
+            self.assertFalse(issues, (action_xmlid, issues))
+            observed.update(changed_views)
+        return observed
 
     def _resolve_related_menu_consumers(self, requirements, rows):
         """Match containers and alternate menus against installed entry facts.

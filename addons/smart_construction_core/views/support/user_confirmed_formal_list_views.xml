@@ -316,12 +316,12 @@
                 <field name="company_id" string="承包人" />
                 <field name="project_id" string="项目名称" />
                 <field name="subject" string="合同标题" />
-                <field name="amount_untaxed" string="合同金额" />
-                <field name="visible_invoice_amount" string="累计开票" />
-                <field name="visible_received_amount" string="累计收款" />
-                <field name="visible_invoice_unreceived_amount" string="开票未收款" />
-                <field name="visible_unreceived_amount" string="未收款" />
-                <field name="visible_unreceived_rate" string="未收款比例" />
+                <field name="amount_final" string="最终合同价" />
+                <field name="invoice_amount" string="累计开票" />
+                <field name="received_amount" string="累计收款" />
+                <field name="invoice_unreceived_amount" string="开票未收款" />
+                <field name="unreceived_amount" string="未收款" />
+                <field name="cash_execution_rate" string="收款比例（%）" />
                 <field name="date_contract" string="合同订立日期" />
                 <field name="engineering_address" string="工程地址" />
                 <field name="engineering_content" string="工程内容" />

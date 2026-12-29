@@ -48,7 +48,7 @@ class ScIncomeContractLedger(models.Model):
     contract_date = fields.Date(string="合同日期", readonly=True)
     contract_payment_method_text = fields.Text(string="合同约定付款方式", readonly=True)
     amount_total = fields.Monetary(
-        string="合同金额", currency_field="currency_id", readonly=True,
+        string="合同金额（项目最终价）", currency_field="currency_id", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     settlement_amount = fields.Monetary(
@@ -64,6 +64,11 @@ class ScIncomeContractLedger(models.Model):
     )
     unreceived_amount = fields.Monetary(
         string="未收款金额", currency_field="currency_id", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    legacy_invoice_review_pending = fields.Boolean(string="历史开票汇总待对账", readonly=True)
+    legacy_cash_review_pending = fields.Boolean(
+        string="历史收付汇总待对账", readonly=True,
         groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
@@ -101,11 +106,13 @@ class ScIncomeContractLedger(models.Model):
                     rp.name::varchar AS partner_name_text,
                     c.date_contract::date AS contract_date,
                     c.contract_payment_method_text::text AS contract_payment_method_text,
-                    COALESCE(c.amount_untaxed, 0.0)::numeric AS amount_total,
-                    0.0::numeric AS settlement_amount,
-                    COALESCE(c.visible_invoice_amount, 0.0)::numeric AS invoice_amount,
-                    COALESCE(c.visible_received_amount, 0.0)::numeric AS received_amount,
-                    COALESCE(c.visible_unreceived_amount, 0.0)::numeric AS unreceived_amount,
+                    position.contract_amount AS amount_total,
+                    position.settled_amount AS settlement_amount,
+                    position.invoiced_amount AS invoice_amount,
+                    position.cash_executed_amount AS received_amount,
+                    position.cash_balance AS unreceived_amount,
+                    COALESCE(c.visible_invoice_amount, 0.0) <> 0.0 AS legacy_invoice_review_pending,
+                    COALESCE(c.visible_received_amount, 0.0) <> 0.0 AS legacy_cash_review_pending,
                     c.currency_id,
                     c.state::varchar AS state,
                     'manual'::varchar AS source_origin,
@@ -118,6 +125,7 @@ class ScIncomeContractLedger(models.Model):
                     c.active
                 FROM construction_contract_income i
                 JOIN construction_contract c ON c.id = i.contract_id
+                JOIN sc_contract_execution_position position ON position.contract_id = c.id
                 LEFT JOIN res_partner rp ON rp.id = c.partner_id
                 WHERE c.type = 'out'
                   AND c.active
@@ -144,6 +152,8 @@ class ScIncomeContractLedger(models.Model):
                     COALESCE(g.invoice_amount, 0.0)::numeric AS invoice_amount,
                     COALESCE(g.received_amount, 0.0)::numeric AS received_amount,
                     COALESCE(g.unreceived_amount, 0.0)::numeric AS unreceived_amount,
+                    FALSE AS legacy_invoice_review_pending,
+                    FALSE AS legacy_cash_review_pending,
                     g.currency_id,
                     g.state::varchar AS state,
                     g.source_origin::varchar AS source_origin,
