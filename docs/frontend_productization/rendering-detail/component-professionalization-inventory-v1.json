@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "d5ff0b533605802bd1f85f2721394ec63c85e8ba86f96394ce8572bcd976bc52",
+  "sourceIdentity": "8601d39663d73663db51798a599c46acd009833449a497fbd1271d3a1cf682f8",
   "generatorDigest": "093085fbac4a7095ea93ecf8c7dcec8adfae0fdadf85650e63d1a51570c2eda4",
   "ownershipDigest": "4d3952a017b79c56d850e405ed73c71b433aad729a9d35a0e5a75af26c363ade",
-  "inputDigest": "590462d547f0ac1fcb16bc6ce55e1c745c596ead20a4c9b7b51303dfdab2162d",
+  "inputDigest": "ce18e9d4c12ac62405c252988ff2ace2006db9bb965bb13eb084e957a2aa8bfe",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -1920,7 +1920,8 @@
         "loading",
         "empty",
         "error",
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [

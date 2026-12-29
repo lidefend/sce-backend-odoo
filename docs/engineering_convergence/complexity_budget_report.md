@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5541`
-- Files requiring split plan: `109`
-- Files above warning threshold: `196`
+- Files requiring split plan: `110`
+- Files above warning threshold: `195`
 
 ## Split Plan Required
 
@@ -121,6 +121,7 @@ Generated from repository source files. This report is informational during the 
 | 801 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
+| 516 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 
 ## Warning Threshold
 
@@ -213,6 +214,7 @@ Generated from repository source files. This report is informational during the 
 | 1067 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
+| 1061 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
 | 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
@@ -238,7 +240,6 @@ Generated from repository source files. This report is informational during the 
 | 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 977 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
-| 971 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
@@ -264,9 +265,9 @@ Generated from repository source files. This report is informational during the 
 | 888 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
-| 880 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
+| 874 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 872 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
@@ -308,7 +309,6 @@ Generated from repository source files. This report is informational during the 
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
-| 444 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
 | 385 | Shell script | `scripts/release/production_contract_image_acceptance.sh` |
 | 381 | Shell script | `scripts/demo/verify.sh` |
