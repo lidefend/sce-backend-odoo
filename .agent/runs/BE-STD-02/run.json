@@ -13,7 +13,17 @@
     "addons/smart_construction_core/views/support/business_role_views.xml",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_construction_core/views/core/settlement_views.xml",
-    "scripts/verify/test_frontend_delivery_hardening_guard.py"
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/ops/test_promote_product_ten_center_policy.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
   ],
   "environment": {
     "kind": "offline",
@@ -81,10 +91,18 @@
         "scripts/verify/test_frontend_delivery_hardening_guard.py"
       ],
       "kind": "offline"
+    },
+    "my_work_publication": {
+      "target": "verify.product.menu.release_manifest_v2.guard",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "scripts/ops/test_promote_product_ten_center_policy.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "与 FE-STD-02 配对验收 #1442 的高级搜索、保存重开和采购收货字段；继续核对 #1389 来源事实。",
+  "next_exact_step": "核对我的工作场景的安装后正式入口和待办；用双方已发布的完整 SHA 完成联合回执，收支高级搜索与保存重开继续复验。",
   "id": "BE-STD-02",
   "branch": "feature/be-std-02-business-closure",
   "status": "active",
@@ -141,9 +159,12 @@
     "frontend_handoff": "人员候选的原生 user_id 为 [id, 姓名]；同批关系显示配置直接消费已有 display_name，避免通用控件将关系数组拼成编号和姓名。",
     "frontend_sync": {
       "source_branch": "feature/fe-std-02-business-closure",
-      "source_head": "87fb653df6f37585ed39c14f8c3325b1ccb841a2",
+      "source_head": "5a54460b03e3daddc9037f732f70e9fc3b22d099",
       "settlement_name_issue": 1442,
-      "scope": "复用付款申请已有原生 relation_entry display_field 配置，消费合同模型已经计算的 display_name。标题和编号仍使用现有搜索声明。隔离 Chromium 已验证收入、支出各两类金额权限的按标题下拉检索与精确选择；高级搜索同名辨认及保存重开待前后端集成复验。"
+      "scope": "复用付款申请已有原生 relation_entry display_field 配置，消费合同模型已经计算的 display_name。标题和编号仍使用现有搜索声明。隔离 Chromium 已验证收入、支出各两类金额权限的按标题下拉检索与精确选择；高级搜索同名辨认及保存重开待前后端集成复验。",
+      "backend_at_pair": "3f097394ea1adbcdaba9e8f43ba0af09cde57763",
+      "frontend_visibility": "local commit, no matching remote branch at evidence capture",
+      "latest_reviewed_frontend": "0b4d95a804c2b1841710722c009de03c886213fa"
     },
     "approval_browser": "实际独立管理层审核人从我的工作打开只读详情并批准。回读已核对审批后普通用户获得对应职责。",
     "settlement_orm": "仅结算经办并具备经营金额的普通账号已实际创建两类结算单、录入价格、保存回读、提交；撤销后两单拒绝。正式浏览器需与 FE-STD-02 配对。"
