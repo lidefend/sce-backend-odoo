@@ -231,7 +231,6 @@ def smart_core_nav_scene_maps(env, *, request_context=None):
     product_maps = navigation_scene_maps(env)
     menu_scene_map.update(product_maps.get("menu_scene_map") or {})
     action_xmlid_scene_map.update(product_maps.get("action_xmlid_scene_map") or {})
-    model_view_scene_map.update(product_maps.get("model_view_scene_map") or {})
     return {
         "menu_scene_map": menu_scene_map,
         "action_xmlid_scene_map": action_xmlid_scene_map,

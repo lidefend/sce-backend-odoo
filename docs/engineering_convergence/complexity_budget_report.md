@@ -37,7 +37,7 @@ Generated from repository source files. This report is informational during the 
 | 3432 | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3424 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
+| 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3124 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3088 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
@@ -350,7 +350,7 @@ Generated from repository source files. This report is informational during the 
 | 3432 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3424 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3249 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
+| 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3124 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3088 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |

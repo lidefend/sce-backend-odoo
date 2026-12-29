@@ -172,10 +172,9 @@ def project_declarations(env, declarations: Any) -> list[dict]:
 
 
 def navigation_scene_maps(env) -> dict[str, dict]:
-    """Project only explicit product scene identities into reverse indexes."""
+    """Index published scenes by native identity without model/view aliases."""
     menu_scene_map: dict[str, str] = {}
     action_xmlid_scene_map: dict[str, str] = {}
-    model_view_scene_map: dict[tuple[str, str], str] = {}
     for row in scene_entry_declarations():
         scene_key = row["scene_key"]
         menu_xmlid = row["menu_xmlid"]
@@ -189,12 +188,7 @@ def navigation_scene_maps(env) -> dict[str, dict]:
         action_xmlid = _text(target.get("action_xmlid"))
         if action_xmlid:
             action_xmlid_scene_map[action_xmlid] = scene_key
-        model = _text(target.get("model"))
-        view_type = _text(target.get("view_type"))
-        if model and view_type:
-            model_view_scene_map[(model, view_type)] = scene_key
     return {
         "menu_scene_map": menu_scene_map,
         "action_xmlid_scene_map": action_xmlid_scene_map,
-        "model_view_scene_map": model_view_scene_map,
     }

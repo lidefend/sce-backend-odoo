@@ -125,6 +125,18 @@ class TestSceneBusinessFactBoundary(unittest.TestCase):
             self.assertEqual(set(by_code[code]), {"code", "name", "target"})
             self.assertEqual(by_code[code]["target"], {"route": f"/s/{code}"})
 
+    def test_published_scene_indexes_only_its_exact_menu_and_action(self):
+        menu = "smart_construction_core.menu_sc_my_work"
+        action = "smart_construction_core.action_sc_my_work"
+        with patch.object(product_scene_entry_projection, "resolve_native_target", side_effect=lambda env, menu_xmlid: (
+            {"action_xmlid": action, "model": "project.project", "view_type": "tree"}
+            if menu_xmlid == menu else {}
+        )):
+            maps = product_scene_entry_projection.navigation_scene_maps(object())
+        self.assertEqual(maps["menu_scene_map"][menu], "my_work.workspace")
+        self.assertEqual(maps["action_xmlid_scene_map"][action], "my_work.workspace")
+        self.assertEqual(maps.get("model_view_scene_map", {}), {})
+
     def test_ordinary_native_pages_have_no_static_scene_mapping(self):
         self.assertEqual(
             core_extension_policy_maps.NAV_MENU_SCENE_MAP,
