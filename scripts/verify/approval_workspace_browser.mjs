@@ -128,6 +128,7 @@ try {
   const homeItems = '[data-login-home-block="today_actions"] article';
   await hidden.page.locator(homeItems).first().waitFor();
   assert.equal(hidden.entry(approvals), undefined);
+  assert.equal(await hidden.page.locator('button[aria-label="我的审批"][title="我的审批"]').count(), 0);
   assert.equal(hidden.state.counts, 0);
   log('disabled', { countRequests: hidden.state.counts });
   await hidden.page.close();
@@ -140,10 +141,15 @@ try {
   const tasksAtHome = page.locator(homeItems);
   await tasksAtHome.first().waitFor();
   assert.ok(config.entry(approvals), 'enabled workbench scenario missing from reviewer navigation');
-  await page.getByRole('button', { name: '我的审批', exact: true }).locator('strong').waitFor();
+  const badge = page.locator('button[aria-label="我的审批"][title="我的审批"] strong').filter({ hasText: /^\d+$/ });
+  await badge.waitFor();
+  const expectedCount = Number(await badge.innerText());
   const before = config.state.counts;
+  assert.ok(before > 0);
   await tasksAtHome.first().getByRole('button', { name: /^打开/ }).click();
   await page.locator(root + ' article .review-actions').waitFor();
+  assert.ok(expectedCount > 0);
+  assert.equal(await page.locator(root + ' .queue [data-review-step]').count(), expectedCount);
   const firstId = Number(new URL(page.url()).searchParams.get('work_item_id'));
   assert.ok(Object.values(tasks).some(task => task.steps[0] === firstId && task.reviewers[0].includes(reviewer)));
   await config.open(work);
@@ -156,7 +162,7 @@ try {
   const other = firstId === tasks.granted.steps[0] ? tasks.denied : tasks.granted;
   await select(config, other);
   await page.waitForURL(url => Number(url.searchParams.get('work_item_id')) === other.steps[0]);
-  log('home-approval-work-approval', { before, extraCountRequests: config.state.counts - before });
+  log('home-approval-work-approval', { before, expectedCount, extraCountRequests: config.state.counts - before });
   assert.equal(config.state.counts, before);
   await page.reload();
   await page.locator(detail(other.steps[0]) + ' .review-actions').waitFor();

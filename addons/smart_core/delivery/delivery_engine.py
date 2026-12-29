@@ -350,10 +350,13 @@ class DeliveryEngine:
         # target on the same authorized, role-filtered actionless leaf before
         # the normal route compiler runs. Never promote a filtered folder
         # or a suppressed action to an entry.
+        from ..core.navigation_identity import WORKSPACE_SCENE_KEY
         declared = {
             (row["menu_id"], row["menu_xmlid"]): row
             for row in product_authority.get("role_home_actions", ())
             if row.get("source") == "nav.declared_entry" and row.get("menu_xmlid")
+            # The platform already supplies its authenticated landing entry.
+            and row.get("scene_key") != WORKSPACE_SCENE_KEY
             and row["menu_xmlid"] not in (role_surface.get("denied_menu_xmlids") or ())
             and row.get("menu_id") and row.get("action_id") == 0
             and row.get("scene_key") and (row.get("entry_target") or {}).get("type") == "scene"
