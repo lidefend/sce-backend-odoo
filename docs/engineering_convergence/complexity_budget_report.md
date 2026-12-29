@@ -238,10 +238,10 @@ Generated from repository source files. This report is informational during the 
 | 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 977 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
+| 971 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
-| 944 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 941 | Python source | `scripts/release/test_production_release_contract.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |

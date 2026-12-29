@@ -759,8 +759,35 @@ async function settlement(direction, priced) {
     await search.click();
     await dialog.getByText(/未找到|没有匹配|暂无数据/).first().waitFor();
     await query.fill(contract.term);
-    await search.click();
+    const [amountResponse] = await Promise.all([
+      page.waitForResponse(response => {
+        if (!api(response)) return false;
+        const { intent, params } = payload(response);
+        return intent === 'api.data' && params?.op === 'list' &&
+          params.model === 'construction.contract' && params.search_term === contract.term;
+      }),
+      search.click(),
+    ]);
     await checkCandidates(matches, 'click');
+    assert.equal(amountResponse.status(), 200);
+    const candidateRows = (await amountResponse.json()).data.records;
+    const selectedAmount = candidateRows.find(row => row.id === contract.id);
+    assert.ok(selectedAmount, '高级搜索缺少非零金额合同样本');
+    assert.ok(contract.amount > 0, '合同金额样本必须非零');
+    const amountHeaders = dialog.getByRole('columnheader', {name: /合同金额|不含税金额/});
+    const selectedLabel = await matches.filter({hasText:contract.number}).innerText();
+    const amountToken = new RegExp('(?:^|[^0-9])' + String(contract.amount).replace('.', '\\.') + '(?:[.,]00)?(?:[^0-9]|$)');
+    if (priced) {
+      assert.equal(selectedAmount.amount_untaxed, contract.amount);
+      assert.ok(await amountHeaders.count(), '高级搜索未显示授权金额列');
+      assert.match(selectedLabel.replace(/,/g, ''), amountToken);
+    } else {
+      assert.equal(Object.hasOwn(selectedAmount, 'amount_untaxed'), false, '接口返回未授权合同金额');
+      assert.equal(await amountHeaders.count(), 0, '高级搜索出现未授权金额列');
+      assert.doesNotMatch(selectedLabel.replace(/,/g, ''), amountToken);
+    }
+    report('contract-amount', {direction, priced, trace:amountResponse.headers()['x-trace-id'],
+      column:await amountHeaders.count(), amount:selectedAmount.amount_untaxed});
     assert.deepEqual(await matches.allInnerTexts(),byKey);
     assert.deepEqual(sent,[missing,contract.term,missing,contract.term]);
     report('advanced-search',{direction,priced,byKey,requests:sent.length});

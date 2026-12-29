@@ -387,7 +387,7 @@ for direction in ('in','out'):
     if len(pair) != 2 or len(set(pair.mapped('name'))) != 2:
         raise RuntimeError('two same-title contracts with independent business numbers required')
     contracts[direction] = dict(id=contract.id, label=contract.with_context(lang='zh_CN').display_name,
-        term=title, number=contract.name, numbers=pair.mapped('name'))
+        term=title, number=contract.name, numbers=pair.mapped('name'), amount=contract.amount_untaxed)
 if len(set(contracts['in']['numbers'] + contracts['out']['numbers'])) != 4:
     raise RuntimeError('expected four distinct contract numbers across both directions')
 for code, amount in [('priced',True),('limited',False)]:
