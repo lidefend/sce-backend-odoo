@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5540`
+- Scanned files: `5541`
 - Files requiring split plan: `109`
-- Files above warning threshold: `194`
+- Files above warning threshold: `196`
 
 ## Split Plan Required
 
@@ -27,7 +27,7 @@ Generated from repository source files. This report is informational during the 
 | 4643 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4378 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4098 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 4101 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 4001 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3851 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
@@ -58,7 +58,7 @@ Generated from repository source files. This report is informational during the 
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
-| 2141 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
+| 2146 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
@@ -238,6 +238,7 @@ Generated from repository source files. This report is informational during the 
 | 977 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 977 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
+| 971 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
@@ -307,6 +308,7 @@ Generated from repository source files. This report is informational during the 
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
+| 444 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
 | 385 | Shell script | `scripts/release/production_contract_image_acceptance.sh` |
 | 381 | Shell script | `scripts/demo/verify.sh` |
@@ -340,7 +342,7 @@ Generated from repository source files. This report is informational during the 
 | 4643 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4550 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4378 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4098 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 4101 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 4001 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3851 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3800 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
@@ -371,7 +373,7 @@ Generated from repository source files. This report is informational during the 
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
-| 2141 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
+| 2146 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |

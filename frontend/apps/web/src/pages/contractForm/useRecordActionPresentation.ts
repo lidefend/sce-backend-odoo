@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref, type ComputedRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
-import { resolveContractV2ModifierValues } from '../../app/contracts/v2/store';
+import { sceneValidationValue } from './sceneValidation';
+import { resolveContractV2MainData, resolveContractV2ModifierValues } from '../../app/contracts/v2/store';
 import { businessRowErrorKey } from '../../app/businessValidationError';
 import { routeAuthorityEntries } from '../../app/routeAuthority';
 import type { FormSectionFieldChange } from '../../components/template/formSection.types';
@@ -202,11 +203,12 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   });
 
   function collectSceneValidationPrecheckErrors(fieldLabels: Record<string, string>): string[] {
+    const mainData = resolveContractV2MainData(v2ContractStore.value);
     return collectSceneValidationPrecheckErrorsFromRules({
       requiredFields: sceneValidationRequiredFields.value,
       fieldLabels,
       isFieldVisible,
-      fieldValue: (field) => formData[field],
+      fieldValue: (field) => sceneValidationValue(formData, mainData, field),
       isMissingValue: isMissingRequiredValue,
       // The precheck must judge with the same type awareness as save-time
       // required validation, otherwise an unchecked boolean is blocked while an

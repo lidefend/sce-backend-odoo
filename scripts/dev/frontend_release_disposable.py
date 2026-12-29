@@ -176,6 +176,30 @@ def discard_purchase_backups(env):
     print(f'[purchase.cleanup] retired={len(ids)}', flush=True)
 
 
+def business_decisions(env):
+    """Create approval samples only after the direct (no rule) workflow."""
+    output = command(['make', '--no-print-directory', 'acceptance.frontend.fixture'],
+                     dict(env, SC_DISPOSABLE_PURCHASE='1', SC_FE_STD_02='approval',
+                          SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT='1'), capture=True, check=False)
+    rows = [line.removeprefix('FE_DECISIONS=') for line in output.stdout.splitlines()
+            if line.startswith('FE_DECISIONS=')]
+    if output.returncode or len(rows) != 1:
+        for line in (output.stderr or '').splitlines():
+            if re.match(r'^(?:[a-zA-Z.]*Error|[a-zA-Z.]*Exception|  File )', line):
+                print(line[:240])
+        raise ValueError('expected owned approval fixture')
+    decisions = json.loads(rows[0])
+    if (not isinstance(decisions, list) or len(decisions) != 2
+            or any(not isinstance(row, dict) or not isinstance(row.get('id'), int)
+                   or row['id'] <= 0 or not str(row.get('login')).startswith('fixture_role_pending_')
+                   for row in decisions)
+            or decisions[0]['id'] == decisions[1]['id']
+            or decisions[0]['login'] == decisions[1]['login']):
+        raise ValueError('independent approval samples required')
+    return command(['node', 'scripts/verify/business_closure_browser.mjs'],
+                   dict(env, FE_DECISIONS=rows[0]), check=False).returncode
+
+
 def purchase_draft(env, *, snapshot=False):
     if (env.get('SC_DISPOSABLE_PURPOSE') != 'purchase'
             or env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
@@ -202,6 +226,19 @@ def purchase_draft(env, *, snapshot=False):
             if len(rows) != 1:
                 raise ValueError('expected one owned draft')
             env = dict(env, FE_PURCHASE_DRAFT=rows[0])
+            if env.get('SC_FE_STD_02') == '1':
+                facts = [line.split('=', 1)[1] for line in output.stdout.splitlines()
+                         if line.startswith('FE_BUSINESS=')]
+                if len(facts) != 1:
+                    raise ValueError('expected isolated business fixture')
+                env['FE_BUSINESS'] = facts[0]
+    if env.get('SC_FE_STD_02') == '1':
+        status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
+        if env.get('FE_JOINT_ONLY') == '1':
+            return status
+        review = 0 if env.get('FE_DISPLAY_ONLY') == '1' else business_decisions(env)
+        seeded = command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
+        return status or review or seeded
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 
@@ -219,6 +256,17 @@ def main(probe=False, purchase=False, cleanup_only=False):
     profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
+        scope = os.environ.get('SC_FE_STD_02', '')
+        if scope not in ('', '1', 'display', 'joint', 'controls'):
+            raise ValueError('unknown FE-STD-02 scope')
+        if scope:
+            env['SC_FE_STD_02'] = '1'
+            if scope in ('joint', 'controls'):
+                env['FE_JOINT_ONLY'] = '1'
+                if scope == 'controls':
+                    env['FE_CONTROLS_ONLY'] = '1'
+            if scope == 'display':
+                env['FE_DISPLAY_ONLY'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                           env, capture=True).stdout.strip())
     with (common / 'frontend-release-disposable.lock').open('w') as lease:
@@ -357,6 +405,7 @@ def main(probe=False, purchase=False, cleanup_only=False):
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
             if purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
+                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase', 'joint': 'FE-STD-02-joint', 'controls': 'FE-STD-02-controls'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()

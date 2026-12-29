@@ -20,15 +20,15 @@
     @change="onChange"
     @focus="onFocus"
     @blur="onBlur"
-    @keydown="onKeydown"
-    @keyup="onKeyup"
+    @keydown="onKeyboard"
+    @keyup="onKeyboard"
   />
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { TDesignDatePicker } from './tdesignPrimitiveBridge';
 import { nativeControlProjection } from './nativeControlProjection';
-import type { ScPrimitiveSize } from './primitiveAdapter';
+import { createPrimitiveKeyboardHandler, type ScPrimitiveSize } from './primitiveAdapter';
 
 const props = withDefaults(defineProps<{ id?:string; name?:string; modelValue:string; withTime?:boolean; size?:ScPrimitiveSize; loading?:boolean; readonly?:boolean; disabled?:boolean; clearable?:boolean; required?:boolean; invalid?:boolean; describedBy?:string; ariaLabel?:string; appearance?:'default'|'form-field' }>(), {
   id: undefined,
@@ -95,14 +95,8 @@ function onBlur(value: unknown, context?: unknown) {
   const event = nativeEvent(context);
   if (event instanceof FocusEvent) emit('blur', String(value ?? ''), event);
 }
-function onKeydown(_value: unknown, context?: unknown) {
-  const event = nativeEvent(context);
-  if (event instanceof KeyboardEvent) emit('keydown', event);
-}
-function onKeyup(_value: unknown, context?: unknown) {
-  const event = nativeEvent(context);
-  if (event instanceof KeyboardEvent) emit('keyup', event);
-}
+const onKeyboard = createPrimitiveKeyboardHandler(emit);
+
 defineExpose({ focus: (options?: Parameters<HTMLElement['focus']>[0]) => dateRef.value?.focus?.(options) });
 </script>
 

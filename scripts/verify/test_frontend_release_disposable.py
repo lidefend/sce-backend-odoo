@@ -1,5 +1,6 @@
 """Isolation and lifecycle safety for the local full-release carrier."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -147,6 +148,65 @@ for (const existing of [false, true]) {
             self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/purchase_draft_browser.mjs'])
             self.assertEqual(sum(c.args[1].get('SC_DISPOSABLE_PURCHASE') == '1'
                                  for c in invoke.call_args_list), 1)
+
+    def test_business_failures_preserve_independent_draft_check_and_fail_closed(self):
+        profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                       SC_FE_STD_02='1')
+        for failed in ('primary', 'approval', 'seeded', None):
+            with self.subTest(failed=failed), patch.object(runner, 'command') as invoke, \
+                    patch.object(runner, 'business_decisions', return_value=int(failed == 'approval')):
+                def execute(args, env, **_):
+                    if args[0] == 'node':
+                        stage = 'primary' if 'business_closure' in args[1] else 'seeded'
+                        return subprocess.CompletedProcess(args, int(stage == failed))
+                    return subprocess.CompletedProcess(args, 0, 'FE_PURCHASE_DRAFT={"id":1}\nFE_BUSINESS={"unit":1}')
+                invoke.side_effect = execute
+                self.assertEqual(runner.purchase_draft(profile), int(failed is not None))
+                self.assertEqual([call.args[0][1] for call in invoke.call_args_list if call.args[0][0] == 'node'],
+                                 ['scripts/verify/business_closure_browser.mjs', 'scripts/verify/purchase_draft_browser.mjs'])
+
+    def test_joint_scope_runs_only_the_paired_browser_and_propagates_failure(self):
+        profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                       SC_FE_STD_02='1', FE_JOINT_ONLY='1')
+        for status in (0, 1):
+            with self.subTest(status=status), patch.object(runner, 'command') as invoke, patch.object(runner, 'business_decisions') as review:
+                def execute(args, env, **_):
+                    if args[0] == 'node':
+                        self.assertEqual(env.get('FE_JOINT_ONLY'), '1')
+                        return subprocess.CompletedProcess(args, status)
+                    return subprocess.CompletedProcess(args, 0, 'FE_PURCHASE_DRAFT={"id":1}\nFE_BUSINESS={"unit":1}')
+                invoke.side_effect = execute
+                self.assertEqual(runner.purchase_draft(profile), status)
+                self.assertEqual([c.args[0][1] for c in invoke.call_args_list if c.args[0][0] == 'node'],
+                                 ['scripts/verify/business_closure_browser.mjs'])
+                review.assert_not_called()
+
+    def test_display_scope_still_runs_seeded_drafts_and_propagates_failure(self):
+        profile = dict(runner.resolve('disposable', purchase=True), SC_DISPOSABLE_PURPOSE='purchase',
+                       SC_FE_STD_02='1', FE_DISPLAY_ONLY='1')
+        with patch.object(runner, 'command') as invoke, patch.object(runner, 'business_decisions') as review:
+            def execute(args, env, **_):
+                if args[0] == 'node':
+                    return subprocess.CompletedProcess(args, int('business_closure' in args[1]))
+                return subprocess.CompletedProcess(args, 0, 'FE_PURCHASE_DRAFT={"id":1}\nFE_BUSINESS={"unit":1}')
+            invoke.side_effect = execute
+            self.assertEqual(runner.purchase_draft(profile), 1)
+            self.assertEqual([c.args[0][1] for c in invoke.call_args_list if c.args[0][0] == 'node'],
+                             ['scripts/verify/business_closure_browser.mjs', 'scripts/verify/purchase_draft_browser.mjs'])
+            review.assert_not_called()
+
+    def test_approval_requires_two_independent_owned_samples(self):
+        rows = [dict(id=i, login=f'fixture_role_pending_{i}') for i in (1, 2)]
+        with patch.object(runner, 'command') as invoke:
+            invoke.return_value.returncode = 0
+            for bad in [[], rows[:1], rows[:1] * 2, [rows[0], dict(rows[1], login='admin')]]:
+                invoke.return_value.stdout = 'FE_DECISIONS=' + json.dumps(bad)
+                with self.assertRaises(ValueError):
+                    runner.business_decisions({})
+            self.assertTrue(all(call.args[0][0] == 'make' for call in invoke.call_args_list))
+            invoke.return_value.stdout = 'FE_DECISIONS=' + json.dumps(rows)
+            self.assertEqual(runner.business_decisions({}), 0)
+            self.assertEqual(json.loads(invoke.call_args.args[1]['FE_DECISIONS']), rows)
 
     def test_cpu_profile_is_bounded_to_failure_probe_and_preserves_isolation(self):
         with patch.dict(os.environ, {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail',

@@ -34,6 +34,7 @@ import { nativeControlProjection } from './nativeControlProjection';
 import {
   normalizePrimitiveSize,
   resolvePrimitiveControlUpdate,
+  createPrimitiveKeyboardHandler,
   resolvePrimitiveNativeEvent,
   type ScPrimitiveSize,
   type ScPrimitiveStatus,
@@ -128,12 +129,8 @@ function resolveNativeTextarea(): HTMLTextAreaElement | null {
     ? container
     : container?.querySelector<HTMLTextAreaElement>('textarea') ?? null;
 }
-function onNativeKeydown(event: KeyboardEvent) {
-  emit('keydown', event);
-}
-function onNativeKeyup(event: KeyboardEvent) {
-  emit('keyup', event);
-}
+const onKeyboard = createPrimitiveKeyboardHandler(emit);
+
 function onNativeCompositionStart(event: CompositionEvent) {
   emit('compositionstart', event);
 }
@@ -142,8 +139,8 @@ function onNativeCompositionEnd(event: CompositionEvent) {
 }
 function unbindNativeTextarea() {
   if (!nativeTextarea) return;
-  nativeTextarea.removeEventListener('keydown', onNativeKeydown);
-  nativeTextarea.removeEventListener('keyup', onNativeKeyup);
+  nativeTextarea.removeEventListener('keydown', onKeyboard);
+  nativeTextarea.removeEventListener('keyup', onKeyboard);
   nativeTextarea.removeEventListener('compositionstart', onNativeCompositionStart);
   nativeTextarea.removeEventListener('compositionend', onNativeCompositionEnd);
   nativeTextarea = null;
@@ -153,8 +150,8 @@ function bindNativeTextarea() {
   if (target === nativeTextarea) return;
   unbindNativeTextarea();
   nativeTextarea = target;
-  nativeTextarea?.addEventListener('keydown', onNativeKeydown);
-  nativeTextarea?.addEventListener('keyup', onNativeKeyup);
+  nativeTextarea?.addEventListener('keydown', onKeyboard);
+  nativeTextarea?.addEventListener('keyup', onKeyboard);
   nativeTextarea?.addEventListener('compositionstart', onNativeCompositionStart);
   nativeTextarea?.addEventListener('compositionend', onNativeCompositionEnd);
 }

@@ -1,0 +1,215 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "id": "FE-STD-02",
+  "branch": "feature/fe-std-02-business-closure",
+  "status": "active",
+  "goal": ".agent/goals/FE-STD-02.yaml",
+  "record": ".agent/goals/FE-STD-02.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FE-STD-02/run.json",
+    ".agent/goals/FE-STD-02.yaml",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/test/frontend_productization_fixture.sh",
+    "scripts/verify/business_closure_browser.mjs",
+    "scripts/verify/purchase_draft_browser.mjs",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "docs/ops/iterations/fe-std-02.md",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+    "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/scripts/record_form_hydration_test.ts",
+    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
+    "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/pages/AnalysisPage.vue",
+    "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+    "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+    "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+    "scripts/verify/frontend_list_optional_columns_contract_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+    "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+    "frontend/apps/web/src/components/design-system/ScInput.vue",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+    "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+    "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+    "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs",
+    "frontend/apps/web/src/components/design-system/ScDateField.vue",
+    "frontend/apps/web/src/components/design-system/ScSelect.vue",
+    "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "frontend"
+  },
+  "baseline_sha": "6307fa6dd55404eab3f0d851b44e2233b0786eeb",
+  "checks": {
+    "fixture": {
+      "target": "verify.acceptance.disposable.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "docs/ops/iterations/fe-std-02.md"
+      ]
+    },
+    "preview": {
+      "target": "verify.frontend.standard_preview.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "docs/ops/iterations/fe-std-02.md"
+      ]
+    },
+    "browser": {
+      "target": "verify.frontend.purchase_draft.browser",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/test/frontend_productization_fixture.sh",
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/verify/purchase_draft_browser.mjs",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "docs/ops/iterations/fe-std-02.md",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+        "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+        "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
+        "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+        "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+        "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+        "scripts/verify/frontend_list_optional_columns_contract_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+        "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+        "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+        "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs",
+        "frontend/apps/web/src/components/design-system/ScDateField.vue",
+        "frontend/apps/web/src/components/design-system/ScSelect.vue",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue"
+      ]
+    },
+    "required": {
+      "target": "verify.frontend.j13_required_value_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/scripts/j13_required_value_semantics_test.ts",
+        "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts"
+      ]
+    },
+    "relations": {
+      "target": "verify.frontend.professional_relation_field.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+        "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
+      ]
+    },
+    "drilldown": {
+      "target": "verify.frontend.professional_workflow.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs"
+      ]
+    },
+    "columns": {
+      "target": "verify.frontend.list_optional_columns.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+        "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+        "scripts/verify/frontend_list_optional_columns_contract_test.ts"
+      ]
+    },
+    "columnProjection": {
+      "target": "verify.frontend.contract_shape_projection.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+        "frontend/apps/web/scripts/contract_shape_projection_test.ts"
+      ]
+    },
+    "input_keyboard": {
+      "target": "verify.frontend.rendering_detail_state.browser",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/design-system/ScInput.vue",
+        "frontend/apps/web/src/components/design-system/ScTextarea.vue",
+        "frontend/apps/web/src/components/design-system/ScDateField.vue",
+        "frontend/apps/web/src/components/design-system/ScSelect.vue",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneTextarea.vue",
+        "frontend/apps/web/src/components/design-system/primitiveAdapter.ts",
+        "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneInput.vue",
+        "frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "与 #1449 合并主线配对，核对合同金额授权、收支候选、保存重开及提交，然后提交独立终审。",
+  "validation_trace": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。 普通经办从零新建时场景必填反馈被整页错误提示替代，改由现有表单错误摘要显示并保留契约恢复操作。 #1442 与 #1441 共同涉及原生关系显示名及人员关系值回显，只改通用关系候选和对应测试。 表单未实例化的必填字段使用现有 V2 主数据参与校验，保留用户主动清空的校验。 用户按业务名称选择、钻取和回读，拒绝内部编号替代名称。"
+}

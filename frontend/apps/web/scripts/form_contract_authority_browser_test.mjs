@@ -606,6 +606,24 @@ try {
         });
         assert.deepEqual(searches[2].rowOffsets, { high: 12 });
         assert.ok(searches.every(call => !call.relationContext));
+        const query = dialog.getByRole('searchbox');
+        await query.fill('阶段甲');
+        await dialog.getByText('按回车或点击“搜索”查看结果').waitFor();
+        assert.doesNotMatch(await dialog.innerText(), /暂无数据|未找到匹配记录/);
+        await query.evaluate(el => el.dispatchEvent(new KeyboardEvent('keydown', {
+          key:'Enter', code:'Enter', bubbles:true, isComposing:true,
+        })));
+        assert.equal(calls.filter(call => call.relationSearch).length, 3);
+        await query.press('Enter');
+        await dialog.getByText('第一页阶段', {exact:true}).first().waitFor({timeout:8000});
+        const keyboard = calls.filter(call => call.relationSearch && call.search === '阶段甲');
+        assert.equal(keyboard.length, 1);
+        assert.deepEqual(keyboard[0].relationSearch, searches[1].relationSearch);
+        await dialog.getByRole('button', { name: '搜索', exact: true }).click();
+        await dialog.getByText('第一页阶段', {exact:true}).first().waitFor({timeout:8000});
+        const repeated = calls.filter(call => call.relationSearch && call.search === '阶段甲');
+        assert.equal(repeated.length, 2);
+        assert.deepEqual(repeated[0], repeated[1]);
       }
       if (mode === 'onchange-authority') {
         const name = form.getByRole('textbox', { name: /^Name/ });

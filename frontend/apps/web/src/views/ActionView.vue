@@ -852,6 +852,7 @@ import { useActionViewActionPresentationRuntime } from '../app/action_runtime/us
 import { settleSavedSearchSubmission, settleSavedSearchDeletion } from '../app/runtime/savedSearchSubmission';
 import {
   listActionViewRecordsRaw,
+  readAnalysisRecordLabels,
   saveActionViewSearchFavorite,
 } from '../app/runtime/actionViewDataRuntime';
 import {
@@ -1148,7 +1149,7 @@ const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
 const analysisError = ref('');
 const analysisRequest = ref<AnalysisRequest | null>(null);
 const analysisPageHistory = ref<number[]>([]);
-const analysisDrilldown = ref<AnalysisDrilldownPage | null>(null);
+const analysisDrilldown = ref<(AnalysisDrilldownPage & { recordLabels: Record<number, string> }) | null>(null);
 let analysisDrilldownSelection: { key: string; branchId?: string } | null = null;
 const analysisDrilling = ref(false);
 const analysisDrilldownError = ref('');
@@ -2297,9 +2298,11 @@ async function loadAnalysisDrilldown(key: string, offset: number, branchId?: str
       || reply.nextOffset !== (offset + limit < reply.recordCount ? offset + limit : null)) {
       throw new Error('ANALYSIS_DRILLDOWN_RESULT_INVALID');
     }
-    analysisDrilldown.value = reply;
-  } catch (err) {
-    if (active()) analysisDrilldownError.value = err instanceof Error ? err.message : String(err);
+    const recordLabels = analysisRecordEntryAvailable.value
+      ? await readAnalysisRecordLabels(resolvedModelRef.value || model.value, reply.recordIds, query.context) : {};
+    if (active()) analysisDrilldown.value = { ...reply, recordLabels };
+  } catch {
+    if (active()) analysisDrilldownError.value = t('analysis_detail_unavailable', '无法加载明细，请关闭后重试。');
   } finally {
     if (active()) analysisDrilling.value = false;
   }

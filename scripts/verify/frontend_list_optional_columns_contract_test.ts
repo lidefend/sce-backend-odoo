@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   prioritizeExplicitlyEnabledListColumns,
   resolveEnabledListColumns,
+  resolveDesktopListCandidates,
   resolveResponsiveListColumns,
   listColumnVisibilityBlockReason,
 } from '../../frontend/apps/web/src/pages/listPage/listColumnVisibility.ts';
@@ -29,6 +30,18 @@ assert.deepEqual(
   ['name', 'company_type'],
   'optional=hide columns must not leak into the default desktop or mobile projection',
 );
+
+// A default-on optional column cannot evict a native field just because
+// dates rank higher than text. User exclusions are applied before sizing.
+const desktop = [
+  {field:'title',width:190,nativeFixed:true},
+  {field:'extra',width:110},
+  {field:'time',width:140,nativeFixed:true},
+  {field:'author',width:130,nativeFixed:true},
+];
+assert.deepEqual(resolveDesktopListCandidates({fields:desktop,availableWidth:340,capacity:3}), ['title','time','author']);
+assert.deepEqual(resolveDesktopListCandidates({fields:desktop.slice(0,3),availableWidth:340,capacity:3}), ['title','extra','time']);
+assert.equal(resolveDesktopListCandidates({fields:desktop.map(c=>({...c,nativeFixed:true})),availableWidth:340,capacity:3}).length,3);
 
 const projectColumns = [
   'name', 'project_code', 'owner_id', 'operation_strategy', 'lifecycle_state', 'user_id', 'manager_id', 'contract_amount',
@@ -99,6 +112,15 @@ for (const client of ['windows-chromium', 'windows-edge', 'harmony-webview']) {
   assert.equal(defaultDecision.visibleColumns.includes('user_id'), false, `${client}: lower-priority critical columns must respect responsive capacity`);
   assert.equal(defaultDecision.visibleColumns.includes('manager_id'), false, `${client}: default-hidden project manager must not leak`);
   assert.equal(defaultDecision.trace.find((row) => row.field === 'user_id')?.reasonCode, 'responsive_capacity');
+
+  const restored = resolveResponsiveListColumns({
+    enabledColumns: ['reference', 'actor', 'time'],
+    orderedColumns: ['reference', 'actor', 'time'],
+    responsiveCandidates: ['reference', 'time'],
+    visibility: {actor: true}, capacity: 2,
+  });
+  assert.deepEqual(restored.visibleColumns, ['reference', 'actor', 'time']);
+  assert.equal(restored.requiresOverflow, true);
 
   const managerEnabled = resolveResponsiveListColumns({
     enabledColumns: projectColumns,
