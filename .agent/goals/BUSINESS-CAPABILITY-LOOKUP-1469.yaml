@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "BUSINESS-CAPABILITY-LOOKUP-1469",
+    "title": "企业角色业务权限按公开名称选择",
+    "status": "verification_pending",
+    "formal_product_layer": "P1 smart_construction_core",
+    "objective": "正式企业角色权限选择器按公开业务名称搜索并显示授权项。",
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
+        ".agent/runs/BUSINESS-CAPABILITY-LOOKUP-1469/run.json",
+        "docs/ops/iterations/business_capability_lookup_1469.md",
+        ".agent/active-runs.json"
+      ],
+      "product_behavior": "正式企业角色权限选择器按公开业务名称搜索并显示授权项。"
+    }
+  }
+}

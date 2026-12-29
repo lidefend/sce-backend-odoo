@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "id": "BUSINESS-CAPABILITY-LOOKUP-1469",
+  "branch": "feature/business-capability-lookup-1469",
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "goal": ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
+  "record": "docs/ops/iterations/business_capability_lookup_1469.md",
+  "status": "verification_pending",
+  "scope": [
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    ".agent/goals/BUSINESS-CAPABILITY-LOOKUP-1469.yaml",
+    ".agent/runs/BUSINESS-CAPABILITY-LOOKUP-1469/run.json",
+    "docs/ops/iterations/business_capability_lookup_1469.md",
+    ".agent/active-runs.json"
+  ],
+  "checks": {
+    "projection": {
+      "target": "verify.frontend.relation_entry.contract_guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_relation_entry_contract.py",
+        "scripts/verify/relation_entry_contract_guard.py"
+      ]
+    },
+    "consumption": {
+      "target": "verify.frontend.relation_read_closure.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_core/handlers/api_data.py",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/apps/web/scripts/relation_read_closure_test.ts",
+        "scripts/verify/relation_read_closure_guard.py",
+        "frontend/pnpm-lock.yaml"
+      ]
+    }
+  },
+  "next_exact_step": "在企业授权合成候选用配置管理员回读正式契约、五类业务关系候选和角色保存后的业务权限名称。",
+  "blockers": [
+    "等待企业授权合成候选的唯一安装态对账和实际浏览器确认。"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "本地配置和消费回放，使用已归档的练习租户只读证据。"
+  },
+  "local_evidence": ".runtime/capability-lookup-1469/",
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.relation_entry.contract_guard verify.frontend.relation_read_closure.guard",
+      "reason": "核对 P1 原生视图选项的通用契约投影及候选、已选关系读取。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "企业授权合成候选的四项必需检查及唯一产品事实 ORM",
+      "reason": "对账生效视图和正式契约。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "主线正式发布流程",
+      "reason": "本地补丁作为企业授权合成输入，发布资格随主线裁决。"
+    }
+  }
+}
