@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c868dfb3b4cb4d6180ecee9c74ca831b57bf9d52",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-AMOUNT-FIELD-RETIREMENT-01.yaml",
+    ".agent/runs/NATIVE-AMOUNT-FIELD-RETIREMENT-01/run.json",
+    "addons/smart_core/tests/native_model_field_reconciliation.py",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 17 安装态与定向发布校验"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.precise_selection.unit",
+      "reason": "核对旧文本字段退役结果和原生金额类型，保留无效声明拒绝。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "addons/smart_core/tests/native_model_field_reconciliation.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "验证退役映射，再由独立评审核对 #1447 前置配置。",
+  "id": "NATIVE-AMOUNT-FIELD-RETIREMENT-01",
+  "branch": "feature/native-amount-field-retirement-result",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-AMOUNT-FIELD-RETIREMENT-01.yaml",
+  "record": ".agent/goals/NATIVE-AMOUNT-FIELD-RETIREMENT-01.yaml",
+  "execution_evidence": {
+    "before": "未声明删除字段的原生替代结果时，精确选测拒绝执行。",
+    "change": "登记两个原生替代结果，对旧文本字段显式校验货币类型。"
+  }
+}

@@ -71,7 +71,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "复验普通账号授权前后合同金额，核对契约和正式列表，提交独立 Draft。",
+  "next_exact_step": "字段退役治理合入后同步主线，验证唯一产品事实 ORM 和四项必需检查。",
   "id": "BE-CONTRACT-AMOUNT-SOURCE-01",
   "branch": "fix/contract-amount-single-source",
   "status": "verification_pending",
@@ -79,7 +79,9 @@
   "record": ".agent/goals/BE-CONTRACT-AMOUNT-SOURCE-01.yaml",
   "execution_evidence": {
     "before": "四组普通结算账号隔离回放证实，有限账号读取 amount_untaxed 被拒绝，直接读取及 API 列表读取 visible_contract_amount 能取得相同金额。",
-    "change": "退役同义金额副本及其反写，使用受保护原生字段作为产品视图、关系候选和台账 SQL 的唯一来源。直接依赖原始金额的展示余额同步使用经营金额读权限。"
+    "change": "退役同义金额副本及其反写，使用受保护原生字段作为产品视图、关系候选和台账 SQL 的唯一来源。直接依赖原始金额的展示余额同步使用经营金额读权限。",
+    "targeted_orm": "初版产品候选受管安装态专项 6/6。R1 重复列清理后正式 Action 静态校验 11/11。",
+    "r1_scope": "金额字段退役类型由独立治理 #1448 交付。台账来源及经营方式额度读值由独立功能分支交付。"
   },
   "native_reuse": {
     "candidate_digest": "303992ec5b1beb2b2c4feb95d45b8d5921178d429b7ab538aa6651cd53e14b66",
