@@ -171,10 +171,10 @@ Generated from repository source files. This report is informational during the 
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
 | 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
+| 1217 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1206 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1202 | Python source | `addons/smart_core/tests/test_business_config_surface.py` |
-| 1200 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 1199 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
 | 1194 | Python source | `addons/smart_core/tests/test_business_config_change_set.py` |

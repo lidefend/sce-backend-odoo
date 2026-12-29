@@ -62,6 +62,7 @@
         "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/release/test_locked_menu_policy_contract.py",
         "addons/smart_core/tests/native_model_field_reconciliation.py"
       ],
       "product_behavior": "项目经理施工计划保存、确认、锁定与进度回读，物资岗首次需求、采购品项确认、验收、仓库和直送交接。仅新装隔离环境，保留角色和公司边界。"
