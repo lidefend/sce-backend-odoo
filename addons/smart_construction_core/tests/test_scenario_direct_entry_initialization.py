@@ -6,7 +6,9 @@ import json
 import runpy
 import os
 import hashlib
+from contextlib import contextmanager
 from copy import deepcopy
+from time import perf_counter
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -1884,70 +1886,87 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
+        @contextmanager
+        def scoped_work(name):
+            # Only time and queries inside an explicitly selected call can be
+            # attributed to the diff. Keep setup and teardown in the fixed cost.
+            print(f"FACT_WORK_BEGIN={name}", flush=True)
+            before = self.env.cr.sql_log_count
+            started = perf_counter()
+            yield
+            queries = self.env.cr.sql_log_count - before
+            print(f"FACT_WORK_END={name} sql={queries} seconds={perf_counter() - started:.3f}", flush=True)
+
         configuration_scope = configuration_fact_scope()
         release = self._release_verification_mode() == "release"
         selected = (configuration_scope or {}).get("business_regressions", [])
         verified_native_views, enterprise_settings_checks, completed = set(), None, []
         if release or selected:
-            verified_native_views, enterprise_settings_checks, completed = (
-                self._assert_business_regressions(selected)
-            )
-        self.assert_incremental_native_widget_support(configuration_scope)
+            with scoped_work("business"):
+                verified_native_views, enterprise_settings_checks, completed = (
+                    self._assert_business_regressions(selected)
+                )
+        if (configuration_scope or {}).get("native_widget_impact"):
+            with scoped_work("widget"):
+                self.assert_incremental_native_widget_support(configuration_scope)
         if (configuration_scope is not None and not configuration_scope.get("widget_only")
                 and not (configuration_scope.get("regression_only") and not configuration_scope.get("paths"))):
-            stage_views = (
-                row[0]
-                for records in configuration_scope.get("record_identities", {}).values()
-                for row in records
-            )
-            if any(name.startswith("view_sc_project_stage_notification_") for name in stage_views):
-                verified_native_views.update(self._assert_stage_notification_views())
-            self.assert_scoped_configuration_facts(configuration_scope, verified_native_views=verified_native_views)
+            with scoped_work("configuration"):
+                stage_views = (
+                    row[0]
+                    for records in configuration_scope.get("record_identities", {}).values()
+                    for row in records
+                )
+                if any(name.startswith("view_sc_project_stage_notification_") for name in stage_views):
+                    verified_native_views.update(self._assert_stage_notification_views())
+                self.assert_scoped_configuration_facts(configuration_scope, verified_native_views=verified_native_views)
         analysis = None
         analysis_required = release or (configuration_scope or {}).get("native_analysis_required") is True
         if analysis_required:
-            with self.env.cr.savepoint() as analysis_fixture:
-                self._assert_boolean_analysis()
-                analysis = self._assert_installed_report_aggregation()
-                analysis_fixture.rollback()
-            print(
-                "NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True),
-                flush=True,
-            )
+            with scoped_work("analysis"):
+                with self.env.cr.savepoint() as analysis_fixture:
+                    self._assert_boolean_analysis()
+                    analysis = self._assert_installed_report_aggregation()
+                    analysis_fixture.rollback()
+                print(
+                    "NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True),
+                    flush=True,
+                )
         field_scope = json.loads(
             os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null"
         )
         if field_scope is not None:
-            partner_fallbacks = [
-                row for module in field_scope.get("modules", []) for row in module["fields"]
-                if row["model"] == "res.partner" and "native_fallback" in row.get("removed_field_result", {})
-            ]
-            if partner_fallbacks:
-                with self.env.cr.savepoint() as partner_fixture:
-                    if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
-                        self.env["res.lang"]._activate_lang("zh_CN")
-                        self.env["ir.module.module"]._load_module_terms(["base"], ["zh_CN"])
+            with scoped_work("fields"):
+                partner_fallbacks = [
+                    row for module in field_scope.get("modules", []) for row in module["fields"]
+                    if row["model"] == "res.partner" and "native_fallback" in row.get("removed_field_result", {})
+                ]
+                if partner_fallbacks:
+                    with self.env.cr.savepoint() as partner_fixture:
+                        if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
+                            self.env["res.lang"]._activate_lang("zh_CN")
+                            self.env["ir.module.module"]._load_module_terms(["base"], ["zh_CN"])
+                        self.assert_native_model_field_reconciliation(field_scope)
+                        contact_fields = {
+                            "phone", "mobile", "email", "street2", "city", "zip", "state_id", "country_id", "child_ids",
+                        }
+                        contact_declarations = [row for row in partner_fallbacks if row["field"] in contact_fields]
+                        if {row["field"] for row in contact_declarations} == contact_fields:
+                            self._assert_partner_native_field_delivery(contact_declarations)
+                        self._assert_partner_page_labels({row["field"] for row in partner_fallbacks})
+                        partner_fixture.rollback()
+                elif any(
+                    row["model"] == "project.project.stage" and row["field"] == "mail_template_id"
+                    for module in field_scope.get("modules", []) for row in module["fields"]
+                ):
+                    with self.env.cr.savepoint() as stage_fixture:
+                        if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
+                            self.env["res.lang"]._activate_lang("zh_CN")
+                            self.env["ir.module.module"]._load_module_terms(["project"], ["zh_CN"])
+                        self.assert_native_model_field_reconciliation(field_scope)
+                        stage_fixture.rollback()
+                else:
                     self.assert_native_model_field_reconciliation(field_scope)
-                    contact_fields = {
-                        "phone", "mobile", "email", "street2", "city", "zip", "state_id", "country_id", "child_ids",
-                    }
-                    contact_declarations = [row for row in partner_fallbacks if row["field"] in contact_fields]
-                    if {row["field"] for row in contact_declarations} == contact_fields:
-                        self._assert_partner_native_field_delivery(contact_declarations)
-                    self._assert_partner_page_labels({row["field"] for row in partner_fallbacks})
-                    partner_fixture.rollback()
-            elif any(
-                row["model"] == "project.project.stage" and row["field"] == "mail_template_id"
-                for module in field_scope.get("modules", []) for row in module["fields"]
-            ):
-                with self.env.cr.savepoint() as stage_fixture:
-                    if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
-                        self.env["res.lang"]._activate_lang("zh_CN")
-                        self.env["ir.module.module"]._load_module_terms(["project"], ["zh_CN"])
-                    self.assert_native_model_field_reconciliation(field_scope)
-                    stage_fixture.rollback()
-            else:
-                self.assert_native_model_field_reconciliation(field_scope)
         scope_sha256 = hashlib.sha256(
             json.dumps(
                 {

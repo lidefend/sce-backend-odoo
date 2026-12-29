@@ -287,6 +287,15 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         self.assertEqual(selected("views/core/settlement_views.xml"), set())
         self.assertEqual(selected("models/core/office_admin_document.py"), {"documents"})
 
+        # Keep the two real small-diff shapes as negative controls for future routing changes.
+        with patch.object(impact, "_changed_methods", return_value={"_compute_contract_candidate_type"}):
+            self.assertEqual(selected("models/core/settlement_order.py", "views/core/settlement_views.xml",
+                                      "tests/test_daily_contract_settlement.py"), set())
+        helper = impact.product_fact_closure_scope(["addons/smart_core/tests/native_model_field_reconciliation.py"])
+        self.assertIsNone(helper["configuration_fact_scope"])
+        self.assertIsNone(helper["native_field_scope"])
+        self.assertIsNone(impact.product_fact_closure_scope(["scripts/ci/product_fact_closure_evidence.py"]))
+
     def test_settlement_domain_does_not_select_authorization_but_approval_change_does(self):
         path = "addons/smart_construction_core/models/core/settlement_order.py"
         original = "class Order:\n    def action_approve(self): return True\n"

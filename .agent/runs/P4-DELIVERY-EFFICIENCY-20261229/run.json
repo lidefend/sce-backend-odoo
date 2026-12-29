@@ -155,7 +155,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Before publishing, reconcile with current main and concurrent approval changes, regenerate affected reports if needed, run pr.publish.preflight and submit one stable candidate when authorized. Review in parallel with required exact-head CI.",
+  "next_exact_step": "Reconcile current main and approval branch before publishing. Use one candidate, existing preflight, independent review and exact-head CI. Compare fixed and scope-specific SQL and contracts in the required CI summary.",
   "id": "P4-DELIVERY-EFFICIENCY-20261229",
   "branch": "refactor/p4-delivery-efficiency-20261229",
   "status": "verification_pending",
@@ -166,7 +166,9 @@
     "#1445 native settlement changes -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm (same installed baseline before/after)",
     "Iteration versus release receipt and selector -> test_product_fact_closure_evidence, test_contract_mechanism_impact, test_ci_risk_workflow_contract via verify.ci.workflow.contract",
     "Offline channel selection -> OwnedLogicValidationPlanTests via verify.owned_logic_validation.unit",
-    "Publish preflight -> test_exact_pr_range_replays_the_remote_ownership_classifier via verify.pr.push.unit"
+    "Publish preflight -> test_exact_pr_range_replays_the_remote_ownership_classifier via verify.pr.push.unit",
+    "Fixed SQL and contract creep, unplanned print or authorization, missing counters, scoped work, release separation -> ProductFactClosureEvidenceTests.test_fixed_iteration_cost and test_unplanned_iteration_work via verify.ci.workflow.contract",
+    "Fixed-only #1448 and scoped #1445 first-parent diffs -> TestScenarioDirectInitialization.test_installed_database_facts_match_contract via verify.product.fact_closure.orm, single attempt per changed measurement surface."
   ],
   "schedule": "P4 can be reviewed and rolled back independently. Reconcile any concurrent approval change against current main before candidate publication. Avoid interim pushes.",
   "verification_scope": "L0 identity/diff, L1 workflow, selector, native reuse preflight, L2 single ORM selector in disposable local.test. No P0/P1 changes, full module, UI, persistent DB, publish or release writes.",
@@ -230,6 +232,57 @@
     "offline_projection": "36 latest main first-parent merges at baseline_sha. Ordinary PR plan projection only. 612 -> 526 channel targets. 32 still select all eight offline backend checks. No CI time inferred.",
     "archive_review": "40 passed GitHub ORM receipts since Dec 27 CST through baseline_sha, head and original log digests checked. 3 restores (#1421, #1429, #1439), 37 template_missing rebuilds. 39 diffs touch potential installation inputs, including 23 with XML, CSV or JSON. 37 touch hidden tests. Governance registration and derived reports are outside install inputs. Counts overlap.",
     "archive_limits": "#1445 run 52465291186 and #1448 run 52471020956 share schema 4276ba07 but differ in archive identities 0a20ae29 and ed17e83d. #1448 changes only a hidden test under addons plus non-installation paths. Image copies the tests before this change. Historical cache visibility and exact runtime inputs are not fully observable. CI build step tested with a stub. No relaxation of archive or image checks.",
-    "remaining": "No remote publication, required checks, independent PR review, real CI image build, full release ORM, browser or tenant work. Evaluate transitive impact coverage, cache hits, conflict incidence, integration rounds and cycle time on real PRs."
+    "remaining": "No remote publication, required checks, independent PR review, real CI image build, full release ORM, browser or tenant work. Evaluate transitive impact coverage, cache hits, conflict incidence, integration rounds and cycle time on real PRs.",
+    "fixed_cost": {
+      "purpose": "Prevent accumulation behind the single selector. Limit fixed SQL to 4000, warn at 90 percent. Zero fixed page contracts. Duration warnings only. Do not rebase on successive PRs.",
+      "calibration": "#1448 reference before segmentation and #1445 after segmentation, replayed at 636d6da05 with unchanged product paths. Both logs read back against the revised validator with independent first-parent scope calculation.",
+      "comparison": {
+        "1448": {
+          "receipt": ".runtime/test-baseline/1798537629071627227/receipt.json",
+          "scope_sha256": "f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895",
+          "work": {
+            "fixed": {
+              "sql": 3333,
+              "contracts": 0,
+              "seconds": 3.95
+            }
+          }
+        },
+        "1445": {
+          "receipt": ".runtime/test-baseline/1798537689068069013/receipt.json",
+          "scope_sha256": "3f7ce8457d57b896c3275683b2de46c9a700775fcd79a7cab90cba3233e05f18",
+          "work": {
+            "widget": {
+              "sql": 3700,
+              "contracts": 6,
+              "seconds": 12.985
+            },
+            "configuration": {
+              "sql": 2623,
+              "contracts": 16,
+              "seconds": 17.05
+            },
+            "fields": {
+              "sql": 0,
+              "contracts": 0,
+              "seconds": 0.001
+            },
+            "fixed": {
+              "sql": 3229,
+              "contracts": 0,
+              "seconds": 4.42
+            }
+          }
+        }
+      },
+      "ci.local.iteration": {
+        "status": "passed",
+        "executed": 15,
+        "receipt": ".runtime/frontend-dev-validation/executions/20261229T095016Z-2882731-185057136/receipt.json",
+        "log": ".runtime/iteration-3.log"
+      },
+      "coverage": "Negative fixtures include cumulative SQL growth, extra contract generation, undeclared PDF, user import and authority work, absent or inconsistent metrics and invalid work segments. Test-only, settlement candidate and verification tool path controls. Time is advisory. Scoped costs reported separately. No additional jobs or ORM executions for ordinary PRs.",
+      "limits": "Initial local budget. Verify stability on real remote PRs and review changes to selection and attribution. Legitimate scoped workloads remain variable. No evidence of sustained remote speedup yet."
+    }
   }
 }
