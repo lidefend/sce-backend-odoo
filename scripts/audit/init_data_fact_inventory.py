@@ -1548,6 +1548,13 @@ if plan["mode"] == "demo":
             "can_manage": acting.env.user.has_group("smart_construction_core.group_sc_cap_general_contract_manager"),
         }}
     signer = env.ref("smart_construction_demo." + actor_facts["action_signed"]["seat"])
+    payload["demo_prices"] = {{
+        row["name"]: price.state
+        for row in xmlid_rows
+        if row["module"] == "smart_construction_demo"
+        and row["model"] in ("sc.subcontract.price", "sc.labor.price", "sc.equipment.price")
+        for price in env[row["model"]].browse(row["res_id"]).exists()
+    }}
     payload["daily_contracts"] = {{
         "actors": actor_facts,
         "approval_required": policy.is_approval_required(model, company=env.company),

@@ -1157,6 +1157,12 @@ class SupplementalFlows(unittest.TestCase):
             return resolved
 
         requirements = {
+            ("sc.subcontract.price", "action_activate"):
+                "group_sc_cap_subcontract_user",
+            ("sc.labor.price", "action_activate"):
+                "group_sc_cap_labor_user",
+            ("sc.equipment.price", "action_activate"):
+                "group_sc_cap_equipment_user",
             ("sc.general.contract", "action_confirm"):
                 "group_sc_cap_business_initiator",
             ("sc.general.contract", "action_signed"):

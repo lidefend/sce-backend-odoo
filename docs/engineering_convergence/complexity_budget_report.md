@@ -58,7 +58,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2205 | Python source | `scripts/audit/init_data_fact_inventory.py` |
+| 2212 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -373,7 +373,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2205 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
+| 2212 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2147 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |

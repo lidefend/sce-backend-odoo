@@ -45,7 +45,10 @@
     "demo_addons/smart_construction_demo/tools/scenario_loader.py",
     "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
     "scripts/audit/init_data_fact_inventory.py",
-    "scripts/audit/test_init_data_fact_inventory.py"
+    "scripts/audit/test_init_data_fact_inventory.py",
+    "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+    "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
+    "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py"
   ],
   "checks": {
     "inventory": {
@@ -71,7 +74,9 @@
         "make/init_data_audit.mk",
         "scripts/ops/daily_runtime_database_duty.py",
         "config/tenant/module_sets.v1.json",
-        "config/ops/daily_runtime_database_duties.v1.json"
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+        "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml"
       ]
     },
     "supplemental": {
@@ -86,14 +91,26 @@
         "addons/smart_construction_core/models/core/hr_payroll_document.py",
         "make/dev_test.mk"
       ]
+    },
+    "lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+        "demo_addons/smart_construction_demo/data/scenario/s87_resource_contract_surface/10_resource_contract_records.xml",
+        "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "make/dev_test.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Read back both declared stages and signed daily contracts using verify.init_data.demo.orm on a new isolated audit database. Review cleanup and exact HEAD required CI before handoff.",
+  "next_exact_step": "Drive S85/S87 prices through public activation. Verify the whole chain on a clean disposable install, then publish a Draft.",
   "evidence": {
     "before": ".runtime/issue1459/before/evidence/",
     "before_result": "11 modules installed. release_seed failed at sc.general.contract.action_confirm write ACL for uid 38. profile not reached. Database removed.",
     "offline": ".runtime/issue1459/after-unit.log and .runtime/issue1459/recheck.log",
-    "offline_result": "91 supplemental and 20 inventory checks passed. Both actor assertions failed with old mapping."
+    "offline_result": "91 supplemental and 20 inventory checks passed. Both actor assertions failed with old mapping.",
+    "second_run": ".runtime/issue1459/after/evidence/ (ae9b8b848) 11 modules installed. S66 both signed, no approval required. S85 direct active price creation rejected. Database removed."
   }
 }
