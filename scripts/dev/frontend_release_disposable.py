@@ -208,10 +208,6 @@ def purchase_draft(env, *, snapshot=False):
         raise ValueError('purchase requires disposable acceptance')
     for target in ('backend.acceptance.up', 'acceptance.frontend.fixture',
                    'frontend.acceptance.up', 'frontend.acceptance.health'):
-        if target == 'frontend.acceptance.up':
-            if Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
-                command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
-            command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
         fixture = target == 'acceptance.frontend.fixture'
         output = command(['make', '--no-print-directory', target],
                          dict(env, SC_DISPOSABLE_PURCHASE='1',
@@ -416,9 +412,6 @@ def approval_workspace(env):
             or env.get('DB_NAME') != 'sc_frontend_acceptance'):
         raise ValueError('approval journey requires disposable release resources')
     command(['make', '--no-print-directory', 'backend.acceptance.up'], env)
-    if Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
-        command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
-    command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
     command(['make', '--no-print-directory', 'frontend.acceptance.up'], env)
     command(['make', '--no-print-directory', 'frontend.acceptance.health'], env)
     return command(['node', 'scripts/verify/approval_workspace_browser.mjs'], env, check=False).returncode
@@ -543,13 +536,18 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
                 project = profile['COMPOSE_PROJECT_NAME']
                 if project != 'sc-fe-local-purchase':
                     raise ValueError('purchase carrier identity mismatch')
+                bridge = test_network(project, env)
+                if owner.get('bridge') and bridge != owner['bridge']:
+                    raise ValueError('purchase bridge missing or changed')
+                if not owner.get('bridge') and bridge:
+                    raise ValueError('purchase bridge already exists')
+                # The backend verifies the fingerprint of this candidate's dist-release.
+                if installed and Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
+                    command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
+                command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
                 if not owner.get('bridge'):
-                    if test_network(project, env):
-                        raise ValueError('purchase bridge already exists')
                     owner['bridge'] = test_network(project, env, create=True)
                     owner_path.write_text(json.dumps(owner, indent=2) + '\n')
-                elif test_network(project, env) != owner['bridge']:
-                    raise ValueError('purchase bridge missing or changed')
             if not owner.get('provisioned'):
                 command(['make', '--no-print-directory', 'acceptance.runtime.carrier.provision'], env)
                 owner['provisioned'] = True

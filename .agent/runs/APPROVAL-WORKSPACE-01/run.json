@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "06bf16ad36457048e4f6cd13eb1d3e20e2c5e12b",
+  "baseline_sha": "8eac6074ee62e5dbeb406547dc10a14c2029e0a0",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/APPROVAL-WORKSPACE-01.yaml",
@@ -186,10 +186,20 @@
         "addons/smart_construction_core/services/review_work_item_service.py",
         "make/role_authority.mk"
       ]
+    },
+    "carrier": {
+      "target": "verify.acceptance.disposable.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/frontend_release_disposable.py",
+        "scripts/verify/test_frontend_release_disposable.py",
+        "make/frontend.mk",
+        "make/runtime_ops.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the synchronized Draft against #1451 and #1453. Require fresh exact-head CI. The isolated browser result belongs to 1698efe64. No deployment or carrier reacquisition.",
+  "next_exact_step": "Verify the disposable build order offline. Hold publication until the FE-03B sync and independent review.",
   "id": "APPROVAL-WORKSPACE-01",
   "branch": "feature/approval-workspace-01",
   "status": "verification_pending",
