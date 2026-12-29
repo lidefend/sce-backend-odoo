@@ -1,6 +1,6 @@
 # FE-STD-02 普通业务账号办理回放
 
-基线为 main `87bb1b03b`。本批只用受管一次性隔离库。运行 `SC_FE_STD_02=1 make verify.frontend.purchase_draft.browser`，先验证无规则办理，再为独立审核建立待办，并复用原采购双草稿专项。任一组失败，整体返回失败。未通过独立终审前不关单。
+起始基线为 main `87bb1b03b`，已同步 #1441 合并后的 main `ea2425a05`。合并提交与后端最终配对候选的 Git 树一致。本批只用受管一次性隔离库。运行 `SC_FE_STD_02=1 make verify.frontend.purchase_draft.browser`，先验证无规则办理，再为独立审核建立待办，并复用原采购双草稿专项。任一组失败，整体返回失败。未通过独立终审前不关单。
 
 ## 联合验收矩阵
 

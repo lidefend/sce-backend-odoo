@@ -75,7 +75,7 @@
     "kind": "runtime",
     "authority": "frontend"
   },
-  "baseline_sha": "87bb1b03bab93d7aa0b69aed00c98c196933def5",
+  "baseline_sha": "ea2425a050da1402c61d1c9918e6b406ab0fa421",
   "checks": {
     "fixture": {
       "target": "verify.acceptance.disposable.unit",
