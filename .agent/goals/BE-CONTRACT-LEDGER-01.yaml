@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: BE-CONTRACT-LEDGER-01
+  status: active
+  title: 收支项目合同履约事实统一
+  formal_product_layer: P1 施工行业合同
+  objective: 项目合同台账及正式视图复用现有合同执行态势及合同执行字段，同时保留原金额与记录权限。
+  exclusions:
+    - 日常合同金额变更、历史数据迁移及旧汇总余额相加
+    - 前端补偿、浏览器执行、练习租户、部署和自行合并

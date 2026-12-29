@@ -127,7 +127,7 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
-| 1482 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
+| 1490 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1481 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |

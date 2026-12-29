@@ -31,7 +31,7 @@
                     'invoice_amount': 132,
                     'received_amount': 132,
                     'unreceived_amount': 132,
-                    'visible_unreceived_rate': 108,
+                    'cash_execution_rate': 108,
                 },
                 'column_precisions': {
                     'amount_untaxed': 2,
@@ -39,10 +39,10 @@
                     'invoice_amount': 2,
                     'received_amount': 2,
                     'unreceived_amount': 2,
-                    'visible_unreceived_rate': 2,
+                    'cash_execution_rate': 2,
                 },
                 'tabs': [
-                    {'key': 'execution', 'label': '履约概览', 'fields': ['document_status', 'date_contract', 'amount_untaxed', 'settlement_amount', 'invoice_amount', 'received_amount', 'unreceived_amount', 'visible_unreceived_rate']},
+                    {'key': 'execution', 'label': '履约概览', 'fields': ['document_status', 'date_contract', 'amount_untaxed', 'settlement_amount', 'invoice_amount', 'received_amount', 'unreceived_amount', 'cash_execution_rate']},
                     {'key': 'contract', 'label': '合同信息', 'fields': ['project_id', 'partner_id', 'subject', 'engineering_category_text', 'engineering_address', 'engineering_content']},
                     {'key': 'ownership', 'label': '责任与来源', 'fields': ['affiliated_person', 'operation_strategy', 'entry_user_text', 'entry_time', 'attachment_text']},
                 ],

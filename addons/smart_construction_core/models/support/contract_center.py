@@ -224,6 +224,13 @@ class ConstructionContract(models.Model):
         compute="_compute_execution_amounts",
         compute_sudo=True,
     )
+    invoice_unreceived_amount = fields.Monetary(
+        string="开票未收款",
+        currency_field="currency_id",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
     uninvoiced_amount = fields.Monetary(
         string="未开票金额",
         currency_field="currency_id",
@@ -716,6 +723,7 @@ class ConstructionContract(models.Model):
             cash_executed = received_amount if contract.type == "out" else paid_amount
             contract.settlement_amount = settlement_amount
             contract.invoice_amount = invoice_amount
+            contract.invoice_unreceived_amount = invoice_amount - received_amount if contract.type == "out" else 0.0
             contract.uninvoiced_amount = total - invoice_amount
             contract.received_amount = received_amount
             contract.unreceived_amount = total - received_amount

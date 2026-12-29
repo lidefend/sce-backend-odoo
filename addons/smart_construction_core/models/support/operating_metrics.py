@@ -470,6 +470,7 @@ def contract_execution_position_map(env, contract_ids: Iterable[int]) -> Dict[in
         [
             ("contract_id", "in", ids),
             ("state", "in", ["registered", "legacy_confirmed"]),
+            ("active", "=", True),
         ],
         ["amount_total:sum"],
         ["contract_id", "direction"],

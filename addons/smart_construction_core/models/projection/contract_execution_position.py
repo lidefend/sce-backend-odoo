@@ -59,6 +59,7 @@ class ScContractExecutionPosition(models.Model):
                       FROM sc_invoice_registration
                      WHERE contract_id IS NOT NULL
                        AND state IN ('registered', 'legacy_confirmed')
+                       AND active IS TRUE
                      GROUP BY contract_id, direction
                 ), receipt AS (
                     SELECT request.contract_id, SUM(ledger.amount)::numeric AS amount

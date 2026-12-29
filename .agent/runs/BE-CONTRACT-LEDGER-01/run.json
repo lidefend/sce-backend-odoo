@@ -1,0 +1,102 @@
+{
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core",
+      "reason": "验证项目合同台账消费现有执行态势、真实过账金额、分组合计和原金额数据范围。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "schema_version": 2,
+  "id": "BE-CONTRACT-LEDGER-01",
+  "branch": "feature/be-contract-ledger-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
+  "record": ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
+  "baseline_sha": "6307fa6dd55404eab3f0d851b44e2233b0786eeb",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BE-CONTRACT-LEDGER-01.yaml",
+    ".agent/runs/BE-CONTRACT-LEDGER-01/run.json",
+    "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+    "addons/smart_construction_core/models/__init__.py",
+    "addons/smart_construction_core/models/core/__init__.py",
+    "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+    "addons/smart_construction_core/models/core/income_contract_ledger.py",
+    "addons/smart_construction_core/models/projection/contract_execution_position.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/operating_metrics.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "addons/smart_construction_core/views/core/contract_views.xml",
+    "addons/smart_construction_core/views/core/expense_contract_ledger_views.xml",
+    "addons/smart_construction_core/views/core/income_contract_ledger_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+    "scripts/verify/formal_action_runtime_drift_audit.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "受管隔离 Odoo 安装态"
+  },
+  "checks": {
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+        "addons/smart_construction_core/models/__init__.py",
+        "addons/smart_construction_core/models/core/__init__.py",
+        "addons/smart_construction_core/models/core/expense_contract_ledger.py",
+        "addons/smart_construction_core/models/core/income_contract_ledger.py",
+        "addons/smart_construction_core/models/projection/contract_execution_position.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/operating_metrics.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_core/views/core/contract_views.xml",
+        "addons/smart_construction_core/views/core/expense_contract_ledger_views.xml",
+        "addons/smart_construction_core/views/core/income_contract_ledger_views.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+        "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml"
+      ]
+    },
+    "formal_lists": {
+      "target": "verify.daily_dev.acceptance.formal_surface.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/formal_action_runtime_drift_audit.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "在受管隔离库验证安装、真实单据、正式列表及四组授权，推送一个 Draft 候选。",
+  "native_reuse": {
+    "decision": "复用现有合同执行态势 SQL 视图及合同原生履约字段",
+    "upstream": "Odoo 原生只读 SQL 视图、原生财务业务状态及现有项目执行态势投影",
+    "gap": "项目合同台账仍消费旧展示汇总或自行汇总，无法反映同一真实财务事实",
+    "extension": "台账通过既有合同身份连接执行态势，正式办理入口使用已有权威执行字段，并标示历史汇总待对账",
+    "verification": "在隔离库真实提交结算、变更、开票、收付款，并核对列表、详情、分组合计和沿用授权边界",
+    "candidate_digest": ""
+  }
+}
