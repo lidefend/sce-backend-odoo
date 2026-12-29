@@ -1,4 +1,4 @@
-import { approvalStepRoute, matchesReviewDecision, readApprovalFocus, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
+import { approvalSelectionKey, approvalStepRoute, matchesReviewDecision, readApprovalFocus, resolveApprovalSelection } from '../src/app/presentation/productMyWorkPresentation';
 import assert from 'node:assert/strict';
 import { readActionPromptDeclaration } from '../src/app/contract/actionPrompt';
 
@@ -335,13 +335,26 @@ for (const raw of [null, '', '0', '-1', '22.0', '0x16', '2e1', '9007199254740992
 assert.equal(resolveApprovalSelection([{ key: '22', target: { work_item_origin: { source: 'mail.activity', id: 22 } } }],
   '', -1, { focus_step: 22 }), undefined);
 assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }), undefined);
-assert.equal(resolveApprovalSelection(queue, '22', 1, { result_step: 22 }), queue[1]);
+assert.equal(resolveApprovalSelection(queue, approvalSelectionKey(queue[1]), 1, { result_step: 22 }), queue[1]);
 assert.equal(resolveApprovalSelection(queue, '', -1, {}), queue[0]);
 assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 23 }), queue[2]);
 assert.equal(resolveApprovalSelection(queue, '', -1, { focus_step: 20 }), undefined);
 assert.equal(resolveApprovalSelection(queue, '20', 1, {}), undefined);
-assert.equal(resolveApprovalSelection(queue, '22', 0, {}), queue[1]);
-assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }, true), queue[1]);
-assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }, true), queue[2]);
-assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }, true), undefined);
-console.log('[approval_contract_closure_test] PASS cases=46');
+assert.equal(resolveApprovalSelection(queue, approvalSelectionKey(queue[1]), 0, {}), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 1, { result_step: 20 }, 20), queue[1]);
+assert.equal(resolveApprovalSelection(queue, '20', 3, { result_step: 20 }, 20), queue[2]);
+assert.equal(resolveApprovalSelection([], '20', 0, { result_step: 20 }, 20), undefined);
+const sameRound = [101, 103].map(id => ({
+  key: 'sc.general.contract:4:101', target: { work_item_origin: { source: 'tier.review', id } },
+}));
+const oldSelection = approvalSelectionKey(sameRound[0]);
+const rotated = [queue[0], sameRound[1]];
+assert.notEqual(approvalSelectionKey(sameRound[1]), oldSelection);
+assert.equal(resolveApprovalSelection(sameRound, oldSelection, 0, {}), sameRound[0]);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, {}), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }, 103), undefined);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { result_step: 101 }, 101), sameRound[1]);
+assert.equal(resolveApprovalSelection(rotated, oldSelection, 1, { focus_step: 101 }), undefined);
+assert.equal(approvalSelectionKey({ key: sameRound[0].key, target: {} }), sameRound[0].key);
+console.log('[approval_contract_closure_test] PASS cases=54');

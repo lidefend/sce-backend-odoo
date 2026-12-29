@@ -41,9 +41,10 @@
         <div ref="list" class="queue">
           <ScEmptyState v-if="!items.length" title="当前范围没有符合条件的审批" />
           <ScButton
-            v-for="item in items" :key="item.key" type="button" class="entry" appearance="structured-content" variant="ghost"
-            :aria-current="item.key === chosen" @click="select(item)">
-            <span class="entry-copy" :class="{ selected: item.key === chosen }">
+            v-for="item in items" :key="approvalSelectionKey(item)" type="button" class="entry" appearance="structured-content" variant="ghost"
+            :data-review-step="item.target.work_item_origin?.id" :data-record-id="item.target.record_id" :data-model="item.target.model"
+            :disabled="busy" :aria-current="approvalSelectionKey(item) === chosen" @click="select(item)">
+            <span class="entry-copy" :class="{ selected: approvalSelectionKey(item) === chosen }">
               <span>{{ item.business_type }} · {{ date(item.submitted) }}</span>
               <strong>{{ item.record.label }}</strong>
               <small>{{ item.applicant }} · {{ item.state.label }}</small>
@@ -57,7 +58,9 @@
           <ScButton variant="ghost" :disabled="workspace.page * workspace.page_size >= workspace.total || busy" @click="turn(1)">下一页</ScButton>
         </nav>
       </aside>
-      <article v-if="current" ref="detail">
+      <article
+        v-if="current" ref="detail" :data-review-step="current.target.work_item_origin?.id"
+        :data-record-id="current.target.record_id" :data-model="current.target.model">
         <ScButton class="back" variant="ghost" @click="focused = false">‹ 返回清单</ScButton>
         <p v-if="notice" role="status">{{ notice }}</p>
         <header><h2>{{ current.record.label }}</h2><b>{{ current.state.label }}</b></header>
@@ -78,7 +81,7 @@
           </li>
         </ol>
         <MyWorkApprovalWorkspace
-          v-if="!busy && (current.target.work_item_origin || current.section !== 'todo')" :key="current.key"
+          v-if="!busy && (current.target.work_item_origin || current.section !== 'todo')" :key="approvalSelectionKey(current)"
           :inline-item="current" :workspace="workspace" @refresh="afterDecision" />
       </article>
     </div>
@@ -91,7 +94,7 @@ import { usePageContract } from '../app/pageContract';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchApprovals, type ApprovalItem, type ApprovalQuery, type ApprovalWorkspace, type ProductMyWorkFact } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
-import { formatProductMyWorkFact, readApprovalFocus, resolveApprovalSelection } from '../app/presentation/productMyWorkPresentation';
+import { approvalSelectionKey, formatProductMyWorkFact, readApprovalFocus, resolveApprovalSelection } from '../app/presentation/productMyWorkPresentation';
 import { useRuntimeTimeZone } from '../app/runtimeTimeZone';
 import { useSessionStore } from '../stores/session';
 import MyWorkApprovalWorkspace from '../components/business/MyWorkApprovalWorkspace.vue';
@@ -123,14 +126,30 @@ const error = ref('');
 const notice = ref('');
 let request = 0;
 const items = computed(() => (workspace.value?.sections.find(s => s.key === workspace.value?.section)?.items || []) as ApprovalItem[]);
-const current = computed(() => items.value.find(item => item.key === chosen.value));
+const current = computed(() => items.value.find(item => approvalSelectionKey(item) === chosen.value));
 const display = (fact: ProductMyWorkFact) => formatProductMyWorkFact(fact, zone.value);
 const date = (value: string) => value ? display({ key: 'time', label: '', value, display_role: 'datetime' }) : '';
 const options = (labels: string[], all: string) => [{ value: '', label: all }, ...labels.map(label => ({ value: label, label }))];
 
+let replacingLink = '';
+function syncLink(step?: number) {
+  if (route.query.work_item_id === undefined || String(step) === route.query.work_item_id) return;
+  const next = { ...route.query };
+  delete next.work_item_source;
+  if (step) next.work_item_id = String(step);
+  else delete next.work_item_id;
+  const target = { path: route.path, query: next, hash: route.hash };
+  const path = router.resolve(target).fullPath;
+  replacingLink = path;
+  void router.replace(target).finally(() => {
+    if (replacingLink === path) replacingLink = '';
+  });
+}
+
 function select(item: ApprovalItem) {
+  syncLink(item.target.work_item_origin?.id);
   delete applied.focus_step;
-  chosen.value = item.key;
+  chosen.value = approvalSelectionKey(item);
   focused.value = true;
   notice.value = '';
   if (detail.value) detail.value.scrollTop = 0;
@@ -145,21 +164,23 @@ function refresh() {
 async function load() {
   const ticket = ++request;
   const epoch = currentContextEpoch();
-  const index = items.value.findIndex(item => item.key === chosen.value);
+  const index = items.value.findIndex(item => approvalSelectionKey(item) === chosen.value);
   const position = list.value?.scrollTop || 0;
   busy.value = true;
   error.value = '';
   try {
-    const result = await fetchApprovals(applied);
+    const result = await fetchApprovals({ ...applied });
     if (request !== ticket || !isCurrentContextEpoch(epoch)) return;
     workspace.value = result;
-    const selected = resolveApprovalSelection(items.value, chosen.value, index, applied, Boolean(result.outcome));
+    const selected = resolveApprovalSelection(items.value, chosen.value, index, applied, result.outcome?.step_id);
     if (selected && applied.focus_step) select(selected);
-    else if (!selected && (applied.focus_step || (chosen.value && !applied.result_step))) {
+    else if (!selected && (applied.focus_step || (chosen.value && (!applied.result_step || result.outcome?.step_id !== applied.result_step)))) {
+      // Keep the old identity as a guard against auto-selecting on the next refresh.
       notice.value = '该步骤已处理或当前不可办理，请从清单选择其他事项。';
       focused.value = false;
     } else {
-      chosen.value = selected?.key || '';
+      chosen.value = selected ? approvalSelectionKey(selected) : '';
+      if (applied.result_step) syncLink(selected?.target.work_item_origin?.id);
     }
     delete applied.result_step;
     applied.page = result.page;
@@ -183,6 +204,7 @@ function reset() {
 }
 function turn(delta: number) {
   if (delta) delete applied.focus_step;
+  if (!applied.focus_step) syncLink();
   applied.page = (applied.page || 1) + delta;
   chosen.value = '';
   notice.value = '';
@@ -196,14 +218,21 @@ async function afterDecision(failure?: string) {
   await load();
   if (sequence === request && previous && !error.value) {
     if (detail.value) detail.value.scrollTop = 0;
-    const result = workspace.value?.outcome;
+    const outcome = workspace.value?.outcome;
+    const result = outcome?.step_id === previous.target.work_item_origin?.id ? outcome : undefined;
     notice.value = previous.record.label + ' · ' + (result
       ? [result.decision, result.flow, result.business].filter(Boolean).join(' · ')
       : failure || '未能回读本人决策，请核对审批记录。');
   }
 }
 watch([() => session.token, () => session.recordContext?.company_id, () => session.recordContext?.selected?.id,
-  () => session.roleSurface?.role_code, () => route.query.work_item_id, () => route.query.work_item_source], () => {
+  () => session.roleSurface?.role_code, () => route.name, () => route.query.work_item_id, () => route.query.work_item_source],
+(now, before) => {
+  if (route.name !== 'scene-my-approval') {
+    ++request;
+    return;
+  }
+  if (replacingLink === route.fullPath && now.slice(0, 5).every((value, i) => value === before[i])) return;
   ++request;
   workspace.value = undefined;
   applied = {};

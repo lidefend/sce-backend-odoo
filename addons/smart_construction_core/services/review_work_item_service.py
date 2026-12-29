@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from lxml import etree
 from odoo import fields
 from odoo.exceptions import AccessError, MissingError
-from odoo.addons.smart_core.core.project_context import record_in_business_scope, selected_project_id_from_context
+from odoo.addons.smart_core.core.project_context import apply_business_scope_domain, record_in_business_scope, selected_project_id_from_context
 from .payment_request_action_projection import PaymentActionProjection
 from .payment_request_work_item_service import PaymentRequestWorkItemService
 
@@ -33,6 +33,13 @@ def authorize_review_origin(env, origin, *, model, record_id, method_name=None):
         return False
     record.check_access_rights("read")
     record.check_access_rule("read")
+    if not record_in_business_scope(env[model], record_id, {}, env.context)[0]:
+        return False
+    return _review_grant(env, model, record, review)
+
+
+def _review_grant(env, model, record, review):
+    """Both callers first establish record read access and business scope."""
     if "review_ids" not in record._fields or review.id not in record.review_ids.ids or not record.can_review:
         return False
     if (record.validation_status not in ("waiting", "pending")
@@ -40,7 +47,7 @@ def authorize_review_origin(env, origin, *, model, record_id, method_name=None):
             or env.uid not in review._sc_current_eligible_reviewers().ids):
         return False
     company = record.company_id if "company_id" in record._fields else record.project_id.company_id if "project_id" in record._fields else env.company
-    if not (company == env.company and record_in_business_scope(env[model], record_id, {}, env.context)[0]):
+    if company != env.company:
         return False
     # Role changes enforce assigned-review authority in the native decision methods.
     if model == "sc.business.role.change" or getattr(record, "_sc_tier_review_record_access_mode", "write") == "read":
@@ -93,6 +100,8 @@ class CurrentWorkItemService:
     def __init__(self, env, *, params=None, context=None):
         self.env, self.params, self.context = env, params or {}, context or {}
         self._views = {}
+        self._state_labels = {}
+        self._actors = {}
 
     def _pending(self, review_env):
         seen = set()
@@ -101,19 +110,30 @@ class CurrentWorkItemService:
             reviews = review_env["tier.review"].sudo().search(domain, order="id desc", limit=128)
             if not reviews:
                 break
+            # Search as the caller, never as the privileged step cursor. Apply
+            # the same two scopes as the single-record execution and list checks.
+            records = {}
+            for model, batch in reviews.grouped("model").items():
+                if model not in review_env or "review_ids" not in review_env[model]._fields:
+                    continue
+                try:
+                    source = review_env[model]
+                    ids = [step.res_id for step in batch if (model, step.res_id) not in seen]
+                    allowed, _ = apply_business_scope_domain(source, [("id", "in", ids)], {}, review_env.context)
+                    allowed, _ = apply_business_scope_domain(source, allowed, self.params, self.context)
+                    records.update({(model, row.id): row for row in source.search(allowed)})
+                except (AccessError, MissingError):
+                    continue
             for review in reviews:
                 identity = (review.model, review.res_id)
-                if identity in seen:
+                record = records.get(identity)
+                if identity in seen or not record:
                     continue
-                origin = {"source": "tier.review", "id": review.id}
                 try:
-                    if not authorize_review_origin(review_env, origin, model=review.model, record_id=review.res_id):
-                        continue
-                    record = review_env[review.model].browse(review.res_id)
-                    if not record_in_business_scope(record, record.id, self.params, self.context)[0]:
+                    if not _review_grant(review_env, review.model, record, review):
                         continue
                     seen.add(identity)
-                    yield record, origin
+                    yield record, {"source": "tier.review", "id": review.id}
                 except (AccessError, MissingError):
                     continue
             domain = domain[:2] + [("id", "<", reviews[-1].id)]
@@ -184,7 +204,7 @@ class CurrentWorkItemService:
                  if record._name == PaymentRequestWorkItemService.MODEL else ""}
                 for method, purpose in methods.items()]
 
-    def _facts(self, record):
+    def _facts(self, record, *, facets_only=False):
         """Only fields surviving the native view and caller's ORM read are projected."""
         model = record._name
         if model not in self._views:
@@ -197,9 +217,23 @@ class CurrentWorkItemService:
             metadata = record.fields_get(names, attributes=["string", "type", "selection"]) if names else {}
             self._views[model] = {name: metadata[name] for name in names if name in metadata}
         facts = []
-        for name, field in self._views[model].items():
+        names = [name for name in self._views[model] if not facets_only or name in ("project_id", "variation_scope")]
+        if not names:
+            return facts
+        try:
+            values = record.read(names)[0]
+        except AccessError:
+            # A restricted amount or related name must not hide other readable facts.
+            values = {}
+            for name in names:
+                try:
+                    values.update(record.read([name])[0])
+                except AccessError:
+                    continue
+        for name in names:
+            field = self._views[model][name]
             try:
-                value = record.read([name])[0][name]
+                value = values.get(name)
                 if value is None or value is False or value == "":
                     continue
                 fact = {"key": name, "label": field["string"], "field_group": "business"}
@@ -221,22 +255,28 @@ class CurrentWorkItemService:
                 continue
         return facts
 
-    def _history(self, env, section):
+    def _history(self, env, section, *, step_id=None):
         is_done = section == "completed"
         domain = [("done_by", "=", env.uid), ("status", "in", ["approved", "rejected"])] if is_done else [
             ("requested_by", "=", env.uid)]
         seen = set()
-        for step in env["tier.review"].search(domain, order="id desc"):
+        for step in (() if step_id else env["tier.review"].search(domain, order="id desc")):
             key = step.model, step.res_id
             if key not in seen:
                 seen.add(key)
                 yield step.model, step.res_id, None
         # The log is private. Never return log payloads or bypass source-document access.
         log = env["sc.audit.log"]
-        for event in log.sudo().search([("event_code", "=", log._review_archive_code),
-                                        ("company_id", "=", env.company.id)], order="id desc"):
+        # The archive writer serializes numeric ids with json.dumps. Narrow the
+        # private log before fetching JSON. The exact participant test below is mandatory.
+        participant = "done_by" if is_done else "requested_by"
+        filters = [("event_code", "=", log._review_archive_code), ("company_id", "=", env.company.id)]
+        for key, value in [(participant, env.uid)] + ([("id", step_id)] if step_id else []):
+            filters.extend(["|", ("before_json", "like", f'"{key}": {value}'),
+                            ("before_json", "like", f'"{key}":{value}')])
+        for event in log.sudo().search(filters, order="id desc"):
             steps = json.loads(event.before_json)
-            if any(row["done_by" if is_done else "requested_by"] == env.uid and
+            if any(row[participant] == env.uid and
                    (not is_done or row["status"] in ("approved", "rejected")) for row in steps):
                 yield event.model, event.res_id, steps
 
@@ -265,6 +305,36 @@ class CurrentWorkItemService:
             except (AccessError, MissingError):
                 continue
 
+    def _actor(self, env, uid):
+        if not uid:
+            return ""
+        if uid not in self._actors:
+            actor = env["res.users"].browse(uid).exists()
+            self._actors[uid] = actor.display_name if actor else ""
+        return self._actors[uid]
+
+    def _round_index(self, record, origin, archived, *, search):
+        if archived:
+            first = archived[0]
+        else:
+            step = record.review_ids.sorted(lambda row: (row.sequence, row.id))[:1]
+            if not step:
+                return None
+            first = {"id": step.id, "submitted": fields.Datetime.to_string(step.create_date),
+                     "requested_by": step.requested_by.id}
+        submitted = fields.Datetime.to_datetime(first["submitted"])
+        facts = self._facts(record, facets_only=not search)
+        business = next((f["value"] for f in facts if f["key"] == "variation_scope"), str(record._description))
+        project = next((f["value"] for f in facts if f["key"] == "project_id"), "")
+        text = ""
+        if search:
+            text = " ".join([str(record.display_name), business, self._actor(record.env, first["requested_by"]),
+                             *(str(f.get("value", "")) for f in facts)])
+        return {"key": f"{record._name}:{record.id}:{first['id']}", "submitted": first["submitted"],
+                "submitted_day": fields.Datetime.context_timestamp(record, submitted).date().isoformat(),
+                "business_type": business, "project": project, "search_text": text,
+                "target": {"work_item_origin": origin}, "round": (record, origin, archived)}
+
     def _round_item(self, record, origin, archived, section):
         steps = archived or record.review_ids._sc_review_steps()
         if not steps:
@@ -282,13 +352,11 @@ class CurrentWorkItemService:
                     step["label"] = "未办理"
                 elif origin and step["id"] == origin["id"]:
                     step["label"] = "待我审批"
-            actor = env["res.users"].browse(step["done_by"]).exists()
-            step["actor"] = actor.display_name if actor else ""
+            step["actor"] = self._actor(env, step["done_by"])
         first = steps[0]
         submitted = fields.Datetime.to_datetime(first["submitted"])
         submitted_day = fields.Datetime.context_timestamp(record, submitted).date().isoformat()
-        requester = env["res.users"].browse(first["requested_by"]).exists()
-        applicant = requester.display_name if requester else ""
+        applicant = self._actor(env, first["requested_by"])
         facts = self._facts(record)
         business = next((f["value"] for f in facts if f["key"] == "variation_scope"), str(record._description))
         project = next((f["value"] for f in facts if f["key"] == "project_id"), "")
@@ -298,10 +366,12 @@ class CurrentWorkItemService:
             target["work_item_origin"] = origin
         business_state = ""
         state_field = record._state_field
-        meta = record.fields_get([state_field], attributes=["selection"]).get(state_field, {})
-        if meta.get("selection"):
+        if record._name not in self._state_labels:
+            meta = record.fields_get([state_field], attributes=["selection"]).get(state_field, {})
+            self._state_labels[record._name] = dict(meta.get("selection") or [])
+        if self._state_labels[record._name]:
             value = record.read([state_field])[0][state_field]
-            business_state = dict(meta["selection"]).get(value, "")
+            business_state = self._state_labels[record._name].get(value, "")
             # Preview is a batch preparation stage, not the beneficiary's access status.
             if record._name == "sc.business.role.change" and value == "preview":
                 business_state = record.next_step_text or ""
@@ -323,7 +393,7 @@ class CurrentWorkItemService:
         if step:
             model, rid, archived = step.model, step.res_id, None
         else:
-            match = next(((model, rid, rows) for model, rid, rows in self._history(env, "completed")
+            match = next(((model, rid, rows) for model, rid, rows in self._history(env, "completed", step_id=step_id)
                           if rows and any(r["id"] == step_id and r["done_by"] == env.uid for r in rows)), None)
             if not match:
                 return None
@@ -336,7 +406,7 @@ class CurrentWorkItemService:
             if item:
                 for row in item["steps"]:
                     if row["id"] == step_id and row["done_by"] == env.uid and row["status"] in ("approved", "rejected"):
-                        return {"decision": row["label"], "flow": item["state"]["label"],
+                        return {"step_id": step_id, "decision": row["label"], "flow": item["state"]["label"],
                                 "business": item["business_state"]}
         except (AccessError, MissingError):
             return None
@@ -373,7 +443,7 @@ class CurrentWorkItemService:
         rows = []
         for record, origin, archived in self._rounds(env, section):
             try:
-                item = self._round_item(record, origin, archived, section)
+                item = self._round_index(record, origin, archived, search=bool(self.params.get("search")))
                 if item:
                     rows.append(item)
             except (AccessError, MissingError):
@@ -381,7 +451,15 @@ class CurrentWorkItemService:
         workspace["facets"] = {key: sorted({r[key] for r in rows if r[key]}) for key in ("business_type", "project")}
         page, size, rows, total = _page(rows, self.params)
         selected = next(s for s in workspace["sections"] if s["key"] == section)
-        selected.update(items=rows, count=total)
+        items = []
+        for row in rows:
+            try:
+                item = self._round_item(*row["round"], section)
+                if item:
+                    items.append(item)
+            except (AccessError, MissingError):
+                continue
+        selected.update(items=items, count=total)
         workspace.update(total=total, counts={section: total}, page=page, page_size=size, section=section)
         return workspace
 

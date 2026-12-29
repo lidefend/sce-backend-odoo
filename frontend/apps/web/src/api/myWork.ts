@@ -371,7 +371,7 @@ export type ApprovalWorkspace = ProductMyWorkWorkspace & {
   page_size: number;
   facets: { business_type: string[]; project: string[] };
   presentation: { title: string };
-  outcome?: { decision: string; flow: string; business: string };
+  outcome?: { step_id: number; decision: string; flow: string; business: string };
 };
 
 export async function fetchApprovals(query: ApprovalQuery) {

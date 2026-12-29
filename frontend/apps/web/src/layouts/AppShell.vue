@@ -538,8 +538,9 @@ async function refreshApprovalCount() {
     // The published menu remains usable when the count cannot be refreshed.
   }
 }
-watch([publishedApproval, () => session.isReady, () => session.token, () => session.roleSurface?.role_code,
-  () => session.recordContext?.company_id, () => session.recordContext?.selected?.id, () => route.path],
+watch([() => publishedApproval.value?.route, () => publishedApproval.value?.title,
+  () => session.isReady, () => session.token, () => session.roleSurface?.role_code,
+  () => session.recordContext?.company_id, () => session.recordContext?.selected?.id],
   refreshApprovalCount, { immediate: true });
 provide('refreshApprovalCount', refreshApprovalCount);
 provide('approvalEntry', approvalEntry);

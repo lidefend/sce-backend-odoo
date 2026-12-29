@@ -159,6 +159,25 @@ for (const existing of [false, true]) {
             with self.assertRaises(ValueError):
                 runner.isolated_environment(True)
 
+    def test_approval_workspace_isolated_and_not_release_evidence(self):
+        plan = subprocess.check_output(['make', '-n', 'verify.frontend.approval_workspace.browser'],
+                                       cwd=ROOT, text=True)
+        self.assertIn('frontend_release_disposable.py --approval', plan)
+        self.assertNotIn('verify.frontend.release.local', plan)
+        self.assertNotIn('--purchase-draft', plan)
+        with patch.object(runner, 'command') as invoke:
+            for profile in (runner.resolve('local'), runner.resolve('disposable', purchase=True)):
+                with self.assertRaises(ValueError):
+                    runner.approval_workspace(profile)
+            invoke.assert_not_called()
+            runner.approval_workspace(runner.resolve('disposable'))
+            self.assertEqual(invoke.call_args.args[0], ['node', 'scripts/verify/approval_workspace_browser.mjs'])
+            self.assertFalse(any('verify.frontend.release.local' in c.args[0] for c in invoke.call_args_list))
+        subprocess.run(['node', '--check', 'scripts/verify/approval_workspace_browser.mjs'], cwd=ROOT, check=True)
+        subprocess.run(['bash', '-n', 'scripts/test/frontend_productization_fixture.sh'], cwd=ROOT, check=True)
+        fixture = ROOT / 'scripts/test/approval_workspace_fixture.py'
+        compile(fixture.read_text(), str(fixture), 'exec')
+
     def test_purchase_entry_is_separate_from_full_release(self):
         plan = subprocess.check_output(["make", "-n", "verify.frontend.purchase_draft.browser"],
                                        cwd=ROOT, text=True)

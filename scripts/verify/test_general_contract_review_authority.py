@@ -16,6 +16,7 @@ class ReviewAuthorityTests(unittest.TestCase):
     def setUp(self):
         tree = ast.parse((CORE / "services/review_work_item_service.py").read_text())
         fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "authorize_review_origin")
+        grant = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_review_grant")
         constants = [
             n for n in tree.body
             if isinstance(n, ast.Assign)
@@ -28,7 +29,7 @@ class ReviewAuthorityTests(unittest.TestCase):
         self.scope = Mock(return_value=(True, {}))
         ns = {"record_in_business_scope": self.scope}
         exec(
-            compile(ast.Module(body=[*constants, fn], type_ignores=[]), "review_authority", "exec"),
+            compile(ast.Module(body=[*constants, grant, fn], type_ignores=[]), "review_authority", "exec"),
             ns,
         )
         self.authorize = ns[fn.name]
@@ -101,24 +102,34 @@ class ReviewAuthorityTests(unittest.TestCase):
         candidates = [NS(id=i, model=self.review.model, res_id=i if i > 2 else 1)
                       for i in range(260, 0, -1)]
 
+        class Batch(list):
+            def grouped(self, field):
+                return {self[0].model: self}
+
         def search(domain, order, limit):
             ceiling = next((v for k, op, v in domain if k == "id" and op == "<"), 261)
-            return [r for r in candidates if r.id < ceiling][:limit]
+            return Batch([r for r in candidates if r.id < ceiling][:limit])
 
         env["tier.review"].sudo.return_value.search.side_effect = search
-        env[self.review.model].browse.side_effect = lambda rid: NS(id=rid)
-        ns = {"record_in_business_scope": self.scope,
-              "authorize_review_origin": lambda env, origin, **kwargs: origin["id"] <= 90}
+        source = env[self.review.model]
+        source._fields = {"review_ids": True}
+        source.search.side_effect = lambda domain: [NS(id=rid) for rid in domain[-1][2] if rid != 87]
+        scope = Mock(side_effect=lambda source, domain, params, context: (domain, {}))
+        ns = {"apply_business_scope_domain": scope,
+              "_review_grant": lambda env, model, record, review: review.id <= 90}
         exec(compile(ast.Module(body=functions, type_ignores=[]), "pending", "exec"), ns)
         pending = list(ns["_pending"](NS(params={}, context={}), env))
-        self.assertEqual(len(pending), 89)
+        self.assertEqual(len(pending), 88)
+        self.assertNotIn(87, [record.id for record, _ in pending])
+        self.assertEqual(source.search.call_count, 3)
+        self.assertEqual(scope.call_count, 6)
         rows = [dict(key=str(r.id), target={"work_item_origin": origin},
                      submitted_day="2026-12-01" if r.id == 1 else "2026-12-02", submitted=f"2026-12-{1 if r.id == 1 else 2:02d}",
                      search_text="Old" if r.id == 1 else "Next", business_type="合同", project="甲")
                 for r, origin in pending]
         page = ns["_page"]
         number, size, last, count = page(rows, {"page": 10, "page_size": 25})
-        self.assertEqual((number, size, len(last), count, last[-1]["key"]), (4, 25, 14, 89, "1"))
+        self.assertEqual((number, size, len(last), count, last[-1]["key"]), (4, 25, 13, 88, "1"))
         self.assertEqual(page(rows, {"search": "old", "until": "2026-12-01"})[3], 1)
         self.assertEqual(page(rows, {"project": "乙"})[3], 0)
         self.assertEqual(page(rows, {"focus_step": 2})[0], 4)
@@ -145,8 +156,13 @@ class ReviewAuthorityTests(unittest.TestCase):
         env.uid = 11
         self.assertEqual(rounds("initiated"), ["重报", "同意", ""])
         self.assertEqual(rounds("completed"), [])
-        log.sudo.return_value.search.assert_called_with(
-            [("event_code", "=", log._review_archive_code), ("company_id", "=", 1)], order="id desc")
+        domain = log.sudo.return_value.search.call_args.args[0]
+        self.assertEqual(domain[:2], [("event_code", "=", log._review_archive_code), ("company_id", "=", 1)])
+        self.assertIn(("before_json", "like", '"done_by": 11'), domain)
+        # Reject partial id matches even when the SQL prefilter returns a superset.
+        env.uid = 1
+        self.assertEqual(rounds("completed"), [])
+        self.assertEqual(rounds("initiated"), [])
 
     def test_other_record_refused(self):
         self.review.res_id = 7

@@ -297,6 +297,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         return {
             **rule,
             "_validated_work_item_access_mode": work_access_mode,
+            "_validated_work_item_origin": (work_origin["source"], work_origin["id"]) if work_access_mode else None,
         }
 
     def handle(self, payload=None, ctx=None):
@@ -495,7 +496,10 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
             method = None
             if normalized_button_type == "object":
-                method = getattr(recordset.with_context(self.context), method_name, None)
+                # Only the origin revalidated above may narrow the native operation.
+                execution_context = dict(self.context or {})
+                execution_context["_validated_work_item_origin"] = authorized_rule.get("_validated_work_item_origin")
+                method = getattr(recordset.with_context(execution_context), method_name, None)
                 if not callable(method):
                     return _failure_result(
                         model=model,

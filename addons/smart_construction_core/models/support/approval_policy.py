@@ -327,6 +327,8 @@ class ScApprovalPolicy(models.Model):
         if not record.can_review:
             raise AccessError(_("当前用户不是本审批步骤的审批人。"))
         reason = str(reason or "").strip()
+        if record.env.context.get("_validated_work_item_origin"):
+            return record.reject_tier(reason=reason)
         if not reason:
             return record.reject_tier()
         sequences = record._get_sequences_to_approve(record.env.user)

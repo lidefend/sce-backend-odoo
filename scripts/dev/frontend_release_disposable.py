@@ -205,13 +205,32 @@ def purchase_draft(env, *, snapshot=False):
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
 
 
-def main(probe=False, purchase=False, cleanup_only=False):
+def approval_workspace(env):
+    """Run only the joint approval journey, on the registered throwaway release profile."""
+    if (env.get('SC_ACCEPTANCE_RUNTIME_PROFILE') != 'disposable'
+            or env.get('COMPOSE_PROJECT_NAME') != 'sc-fe-local-release'
+            or env.get('DB_NAME') != 'sc_frontend_acceptance'):
+        raise ValueError('approval journey requires disposable release resources')
+    command(['make', '--no-print-directory', 'backend.acceptance.up'], env)
+    if Path(env['FRONTEND_ACCEPTANCE_PIDFILE']).exists():
+        command(['make', '--no-print-directory', 'frontend.acceptance.down'], env)
+    command(['make', '--no-print-directory', 'frontend.acceptance.release.build'], env)
+    command(['make', '--no-print-directory', 'frontend.acceptance.up'], env)
+    command(['make', '--no-print-directory', 'frontend.acceptance.health'], env)
+    return command(['node', 'scripts/verify/approval_workspace_browser.mjs'], env, check=False).returncode
+
+
+def main(probe=False, purchase=False, cleanup_only=False, approval=False):
+    if approval and (probe or purchase or cleanup_only):
+        raise ValueError('approval journey requires an independent disposable run')
     if cleanup_only and not purchase:
         raise ValueError('only purchase supports cleanup verification')
     if probe and purchase:
         raise ValueError('purchase is independent of release probes')
-    purpose = 'purchase' if purchase else 'release'
+    purpose = 'approval' if approval else 'purchase' if purchase else 'release'
     receipt_path = STATE / ('purchase.json' if purchase else 'receipt.json')
+    if approval:
+        receipt_path = STATE / 'approval.json'
     env = isolated_environment(probe)
     if command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip():
         raise ValueError('freeze a clean candidate before the disposable full release')
@@ -315,7 +334,9 @@ def main(probe=False, purchase=False, cleanup_only=False):
                 owner['provisioned'] = True
                 owner_path.write_text(json.dumps(owner, indent=2) + '\n')
             command(['make', '--no-print-directory', 'acceptance.runtime.preflight'], env)
-            if purchase:
+            if approval:
+                result = approval_workspace(env)
+            elif purchase:
                 result = purchase_draft(env, snapshot=bool(owner.get('installed_head')))
             else:
                 target = 'verify.frontend.delivery_hardening.release.browser' if probe else 'verify.frontend.release.local'
@@ -355,6 +376,8 @@ def main(probe=False, purchase=False, cleanup_only=False):
             receipt = dict(head=head, project=profile['COMPOSE_PROJECT_NAME'],
                            database=profile['DB_NAME'], release_status=result, probe_only=probe,
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
+            if approval:
+                receipt['approval_status'] = receipt.pop('release_status')
             if purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
@@ -373,9 +396,9 @@ if __name__ == '__main__':
     try:
         if len(sys.argv) > 2 and sys.argv[1] == '--stage':
             raise SystemExit(offline_stage(sys.argv[2], sys.argv[3:]))
-        if sys.argv[1:] not in ([], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
+        if sys.argv[1:] not in ([], ["--approval"], ["--probe"], ["--purchase-draft"], ["--purchase-cleanup"]):
             raise ValueError("unknown disposable mode")
-        raise SystemExit(main(probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
+        raise SystemExit(main(approval=sys.argv[1:] == ["--approval"], probe=sys.argv[1:] == ["--probe"], purchase=sys.argv[1:] in (["--purchase-draft"], ["--purchase-cleanup"]),
                               cleanup_only=sys.argv[1:] == ["--purchase-cleanup"]))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         # Never print subprocess argv/environment: it can contain credentials.

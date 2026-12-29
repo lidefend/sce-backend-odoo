@@ -1,4 +1,5 @@
 """Installed P1 contract duty checks, rolled back by the product fact carrier."""
+import json
 import logging
 
 from odoo import Command
@@ -210,6 +211,27 @@ def assert_contract_duties(case):
     _logger.info("APPROVAL-WORKSPACE-01 two distinct reviewers, first opinion visible and only final approval confirmed")
     _logger.info("AUTH-NAV-01C configured approval and independent reviewer verified")
 
+    _measure_approval_queue(case, daily, reviewer, values)
+    with env.cr.savepoint() as fixture:
+        policy = policies.search([("code", "=", "duties_sc_general_contract"), ("company_id", "=", company.id)])
+        policy.ensure_one().write({"mode": "single", "step_ids": [Command.create({
+            "name": "Second finance review", "sequence": 3, "approval_scope_key": "finance_manager",
+        })]})
+        sample = daily[DAILY].create(dict(values, contract_name="Parallel eligibility"))
+        sample.action_confirm()
+        steps = sample.review_ids.sorted("sequence")
+        case.assertEqual(len(steps), 3)
+        case.assertEqual(steps.filtered(lambda step: reviewer.uid in step.reviewer_ids.ids).ids,
+                         [steps[0].id, steps[2].id])
+        case.assertEqual(set(sample.with_env(reviewer)._get_sequences_to_approve(reviewer.user)), {1, 3})
+        for method in ("validate_tier", "reject_tier"):
+            for reason in (None, "仅本步意见"):
+                with env.cr.savepoint() as attempt:
+                    _decide_from_work_item(case, reviewer, sample, method, reason=reason,
+                                           partial=method == "validate_tier", parallel=steps)
+                    attempt.rollback()
+        _logger.info("APPROVAL-WORKSPACE-01 parallel steps 1 and 3, four single-step decisions and replay verified")
+        fixture.rollback()
     assignment.action_revoke()
     case.assertEqual(assignment.state, "revoked")
     check(change, set(), set())
@@ -220,6 +242,46 @@ def assert_contract_duties(case):
     require_approval(ROLE_CHANGE, "business_admin")
     _assert_role_grants(case, owner, config_reviewer, reviewer, user)
     _assert_signature_scopes(case, env, user)
+
+
+def _measure_approval_queue(case, daily, actor, values):
+    """Measure the actual projection including record rules, across the 128-step cursor."""
+    from time import perf_counter
+    from ..services.review_work_item_service import CurrentWorkItemService
+
+    with daily.cr.savepoint() as fixture:
+        records = daily[DAILY].create([dict(values, contract_name=f"Queue {n}") for n in range(130)])
+        records.action_confirm()
+        case.assertEqual(len(records.review_ids), 260)
+        # Separate participants in the same company exercise the archive prefilter.
+        audit = daily["sc.audit.log"].sudo()
+        template = audit.search([("event_code", "=", audit._review_archive_code),
+                                 ("company_id", "=", daily.company.id)], limit=1)
+        case.assertTrue(template)
+        rows = json.loads(template.before_json)
+        for row in rows:
+            row["done_by"] = False
+            row["requested_by"] = daily.uid
+        audit.create([{"model": DAILY, "res_id": records[n % len(records)].id,
+                       "company_id": daily.company.id, "actor_uid": daily.uid,
+                       "before_json": json.dumps(rows), "event_code": audit._review_archive_code}
+                      for n in range(1000)])
+        for name, query in (("count", {"count_only": True}), ("todo", {}),
+                            ("history", {"section": "completed"})):
+            actor.invalidate_all()
+            start = perf_counter()
+            before = actor.cr.sql_log_count
+            result = CurrentWorkItemService(actor, params={"product_workspace": "approvals", **query}).build()
+            _logger.info("APPROVAL_SCALE %s total=%d sql=%d ms=%.1f", name, result["total"],
+                         actor.cr.sql_log_count - before, (perf_counter() - start) * 1000)
+            if name == "history":
+                case.assertGreater(result["total"], 0)
+                case.assertLess(result["total"], 130)
+            else:
+                case.assertEqual(result["total"], 130)
+            if name == "todo":
+                case.assertEqual(len(result["sections"][0]["items"]), 25)
+        fixture.rollback()
 
 
 def _assert_role_grants(case, owner, reviewer, finance, user):
@@ -346,7 +408,7 @@ def _assert_management_scope(case, env, user, grant, values):
     _logger.info("AUTH-NAV-01C R1 direct management + joint operation: both old predicates true, joint sign/cancel and mixed batches denied")
 
 
-def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=False, previous=None, excluded=None):
+def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=False, previous=None, excluded=None, parallel=None):
     from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
     from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
     from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
@@ -469,7 +531,17 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
         ROLE_CHANGE: "done" if approved else "preview",
     }[record._name]
     case.assertEqual(record.state, expected)
-    case.assertFalse(items())
+    if parallel is not None:
+        case.assertEqual(step.id, parallel[2].id)
+        case.assertEqual(step.status, "approved" if approved else "rejected")
+        for other in parallel[:2]:
+            case.assertFalse(other.done_by or other.comment)
+            case.assertIn(other.status, ("pending", "waiting"))
+    if parallel is not None and approved:
+        remaining, = items()
+        case.assertEqual(remaining["target"]["work_item_origin"]["id"], parallel[0].id)
+    else:
+        case.assertFalse(items())
     case.assertFalse(pending_approvals())
     case.assertFalse(ExecuteButtonHandler(actor, payload=payload).handle().get("ok"))
     history = CurrentWorkItemService(actor, params={
@@ -490,6 +562,7 @@ def _decide_from_work_item(case, actor, record, method, *, reason=None, partial=
         business = record.next_step_text
     case.assertEqual(completed["business_state"], business)
     case.assertEqual(history["outcome"], {
+        "step_id": origin["id"],
         "decision": "已同意" if approved else "已驳回",
         "flow": "审批中" if partial else ("审批已通过" if approved else "审批已驳回"),
         "business": business,

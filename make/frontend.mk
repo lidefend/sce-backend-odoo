@@ -2167,6 +2167,10 @@ verify.frontend.release.unit: verify.frontend.scene_primitive_adapter.unit verif
 verify.frontend.release.disposable: guard.prod.forbid confirm.frontend.release.audit
 	@python3 scripts/dev/frontend_release_disposable.py $(if $(filter 1,$(FRONTEND_RELEASE_FAILURE_PROBE)),--probe,)
 
+.PHONY: verify.frontend.approval_workspace.browser
+verify.frontend.approval_workspace.browser: guard.prod.forbid
+	@python3 scripts/dev/frontend_release_disposable.py --approval
+
 .PHONY: verify.frontend.purchase_draft.browser
 verify.frontend.purchase_draft.browser: guard.prod.forbid
 	@python3 scripts/dev/frontend_release_disposable.py --purchase-draft

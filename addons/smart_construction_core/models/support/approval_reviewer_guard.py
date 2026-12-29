@@ -26,7 +26,7 @@ def _is_project_manager_definition(definition):
     group = definition.reviewer_group_id
     if not group:
         return False
-    return group.get_external_id().get(group.id) == PROJECT_MANAGER_GROUP_XMLID
+    return group == definition.env.ref(PROJECT_MANAGER_GROUP_XMLID, raise_if_not_found=False)
 
 
 def _current_project(record):
@@ -236,17 +236,29 @@ class TierValidationReviewerGuard(models.AbstractModel):
     def _sc_decide_with_comment(self, decision, reason):
         """Let the native wizard write the opinion and run the normal tier callbacks."""
         self.ensure_one()
-        if not isinstance(reason, str) or (decision != "reject" and not reason.strip()):
+        origin = self.env.context.get("_validated_work_item_origin")
+        if reason is None and origin:
+            reason = ""
+        if not isinstance(reason, str) or (
+            decision == "validate" and not reason.strip() and (not origin or self.has_comment)
+        ):
             raise UserError(_("请填写审批意见。"))
         sequences = self._get_sequences_to_approve(self.env.user)
         current = self.review_ids.filtered(
             lambda step: step.sequence in sequences and step.status in ("pending", "waiting")
             and self.env.user in step._sc_current_eligible_reviewers()
         )
+        if origin:
+            # Match by real review id, never by sequence or round. An empty
+            # recordset would make OCA fall back to every review on the record.
+            current = current.filtered(lambda step: origin == ("tier.review", step.id))
         if not current or not self.can_review or self.validation_status not in ("pending", "waiting"):
             raise AccessError(_("当前用户不是本审批步骤的审批人。"))
         if not reason.strip():
-            self._rejected_tier(current)
+            if decision == "validate":
+                self._validate_tier(current)
+            else:
+                self._rejected_tier(current)
             self._update_counter({"review_deleted": True})
             return None
         return self.env["comment.wizard"].create({
@@ -257,14 +269,14 @@ class TierValidationReviewerGuard(models.AbstractModel):
     def validate_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
-        if reason is not None:
+        if reason is not None or self.env.context.get("_validated_work_item_origin"):
             return self._sc_decide_with_comment("validate", reason)
         return super().validate_tier()
 
     def reject_tier(self, reason=None):
         self._assert_not_self_approver()
         self._assert_current_reviewer_eligible()
-        if reason is not None or self.has_comment:
+        if reason is not None or self.has_comment or self.env.context.get("_validated_work_item_origin"):
             return self._sc_decide_with_comment("reject", reason or "")
         return super().reject_tier()
 

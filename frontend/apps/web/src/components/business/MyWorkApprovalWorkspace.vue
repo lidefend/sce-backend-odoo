@@ -36,7 +36,7 @@
 
     <ScSection v-for="section in visibleSections" :key="section.key" class="work-section" :title="`${section.label} ${section.count}`" :data-section-key="section.key">
       <ScEmptyState v-if="!section.items.length" :title="searchText ? '没有符合当前查找条件的事项。' : `当前范围内没有${section.label}事项。`" />
-      <ScCard v-for="item in section.items" :key="item.key" appearance="record" body-class-name="work-card__body" class="work-card" :data-work-item-key="item.key" :data-record-id="item.target.record_id" :data-work-item-state="item.state.key">
+      <ScCard v-for="item in section.items" :key="item.key" appearance="record" body-class-name="work-card__body" class="work-card" :data-review-step="item.target.work_item_origin?.id" :data-work-item-key="item.key" :data-record-id="item.target.record_id" :data-work-item-state="item.state.key">
         <div class="work-card__main">
           <div class="work-card__identity">
             <span class="business-type">{{ item.business_type }}</span>
@@ -116,6 +116,7 @@
         <ScActionBar v-if="reviewDetail.decisions.length" class="review-actions" label="审批操作">
           <ScButton
             v-for="action in reviewDetail.decisions" :key="action.key" :disabled="busy || dialogOpen"
+            :data-decision="action.purpose"
             :variant="action.presentation?.tier === 'primary' ? 'primary' : 'secondary'"
             @click="beginAction(inlineItem, action)">{{ action.label }}</ScButton>
         </ScActionBar>
@@ -175,7 +176,7 @@ import { createContractV2Store } from '../../app/contracts/v2/store';
 import { presentContractV2Form } from '../../app/presentation/contractFormPresenter';
 import { buildCanonicalNativeFormBridge } from '../../pages/contractForm/canonicalNativeFormBridge';
 import CanonicalNativeFormSurface from '../../pages/contractForm/CanonicalNativeFormSurface.vue';
-import { prepareProductMyWorkAction, type ApprovalEntry, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { prepareProductMyWorkAction, type ApprovalEntry, type ApprovalItem, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
 import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
 import { useSessionStore } from '../../stores/session';
@@ -206,7 +207,7 @@ import ScStatusBadge from '../design-system/ScStatusBadge.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScTextarea from '../design-system/ScTextarea.vue';
 
-const props = defineProps<{ workspace: ProductMyWorkWorkspace; inlineItem?: ProductMyWorkItem }>();
+const props = defineProps<{ workspace: ProductMyWorkWorkspace; inlineItem?: ApprovalItem }>();
 const viewer = ref<InstanceType<typeof AttachmentViewer>>();
 const attachments = ref<ChatterAttachment[]>([]);
 const fileError = ref('');
@@ -231,9 +232,10 @@ const dialogOpen = ref(false);
 const reasonRef = ref<{ focus: () => void } | null>(null);
 let actionTrigger: HTMLElement | null = null;
 const preparedAction = shallowRef<Awaited<ReturnType<typeof prepareProductMyWorkAction>>>();
+type DecisionAction = ProductMyWorkAction & { purpose: string };
 const reviewDetail = shallowRef<{
   bridge: ReturnType<typeof buildCanonicalNativeFormBridge>;
-  decisions: ProductMyWorkAction[];
+  decisions: DecisionAction[];
 }>();
 const actionOwner = createContextRequestOwner(() => ({
   page: router.currentRoute.value.fullPath,
@@ -308,7 +310,9 @@ function supplementaryFacts(item: ProductMyWorkItem) {
 
 function confirmationSummary(item: ProductMyWorkItem) {
   const highlighted = item.facts.find((fact) => fact.display_role === 'money');
-  return highlighted ? `${item.record.label} · ${formatFact(highlighted)}` : item.record.label;
+  const origin = item.target.work_item_origin;
+  const step = props.inlineItem?.steps.find(row => row.id === origin?.id);
+  return [item.record.label, highlighted && formatFact(highlighted), step?.name].filter(Boolean).join(' · ');
 }
 
 function primaryAction(item: ProductMyWorkItem) {
@@ -359,7 +363,7 @@ async function openItem(item: ProductMyWorkItem) {
     if (snapshot.pageInfo.model !== model || Number(snapshot.dataContract.mainData.id) !== recordId) {
       throw new Error('当前事项的详情与审批记录不一致。');
     }
-    const decisions: ProductMyWorkAction[] = [];
+    const decisions: DecisionAction[] = [];
     for (const rule of origin ? snapshot.actionContract.actionRuleList : []) {
       const method = rule.button?.name;
       const declared = matchesReviewDecision(item, rule);
@@ -368,7 +372,7 @@ async function openItem(item: ProductMyWorkItem) {
       try {
         const decision = resolveNativeRecordAction(snapshot, reference);
         decisions.push({
-          key: decision.actionId, label: decision.label, intent: 'execute_button',
+          key: decision.actionId, purpose: declared.purpose, label: decision.label, intent: 'execute_button',
           presentation: decision.presentation,
           params: { model, res_id: recordId, button: {
             type: 'object', name: method, action_id: decision.actionId, backend_identity: decision.backendIdentity,

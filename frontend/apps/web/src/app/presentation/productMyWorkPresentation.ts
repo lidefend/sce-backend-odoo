@@ -27,16 +27,26 @@ export function readApprovalFocus(raw: unknown, source?: unknown): number | unde
   return Number(raw);
 }
 
-export function resolveApprovalSelection<T extends {
-  key: string;
+type ApprovalRow = Pick<ProductMyWorkItem, 'key'> & {
   target: Pick<ProductMyWorkItem['target'], 'work_item_origin'>;
-}>(items: readonly T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number }, confirmed = false) {
+};
+
+export function approvalSelectionKey(item: ApprovalRow) {
+  const origin = item.target.work_item_origin;
+  return origin ? JSON.stringify([item.key, origin.source, origin.id]) : item.key;
+}
+
+export function resolveApprovalSelection<T extends ApprovalRow>(
+  items: T[], chosen: string, index: number, query: { focus_step?: number; result_step?: number },
+  confirmedStep?: number,
+) {
   if (query.focus_step !== undefined) {
     return items.find(item => item.target.work_item_origin?.source === 'tier.review'
       && item.target.work_item_origin.id === query.focus_step);
   }
-  const current = items.find(item => item.key === chosen);
-  if (current || (chosen && !(query.result_step && confirmed))) return current;
+  const current = items.find(item => approvalSelectionKey(item) === chosen);
+  if (current) return current;
+  if (chosen && (!query.result_step || query.result_step !== confirmedStep)) return undefined;
   return items[Math.max(0, Math.min(index, items.length - 1))];
 }
 

@@ -1397,10 +1397,16 @@ class WorkItemActionOriginTest(unittest.TestCase):
         })
         contract = _authorized_contract(method='shared_action')
         contract['actionContract']['actionRuleList'][0]['_validated_work_item_access_mode'] = 'read'
+        contract['actionContract']['actionRuleList'][0]['_validated_work_item_origin'] = ('tier.review', 101)
+        handler.context['_validated_work_item_origin'] = ('tier.review', 103)
+        from unittest.mock import Mock
+        with_context = Mock(return_value=model.recordset)
+        model.recordset.with_context = with_context
         handler._load_current_action_contract = lambda **kw: contract
         result = handler.handle()
         self.assertTrue(result['ok'], result)
         self.assertEqual(model.access_modes, ['write'])
+        self.assertIsNone(with_context.call_args.args[0].get('_validated_work_item_origin'))
 
     def test_record_access_level_must_come_from_exact_backend_grant(self):
         for mode in ('read', 'write'):
@@ -1422,7 +1428,7 @@ class ReviewWorkItemOriginTest(unittest.TestCase):
         declarations = [
             node for node in module.body
             if (
-                isinstance(node, ast.FunctionDef) and node.name == 'authorize_review_origin'
+                isinstance(node, ast.FunctionDef) and node.name in {'authorize_review_origin', '_review_grant'}
             ) or (
                 isinstance(node, ast.Assign)
                 and any(

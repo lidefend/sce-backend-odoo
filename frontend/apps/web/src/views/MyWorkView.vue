@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch, type Ref } from 'vue';
+import { computed, inject, onActivated, onDeactivated, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchMyWorkSummary, type ApprovalEntry, type ProductMyWorkWorkspace } from '../api/myWork';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
@@ -85,6 +85,12 @@ const myWorkContentLayoutMode = computed(() => resolveContentLayoutMode({
 const loading = ref(false);
 const errorMessage = ref('');
 let requestSequence = 0;
+let returning = false;
+onDeactivated(() => { returning = true; });
+onActivated(() => {
+  if (returning && session.token) void load();
+  returning = false;
+});
 
 async function load() {
   const sequence = ++requestSequence;
