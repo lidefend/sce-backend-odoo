@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from ..support.state_guard import require_draft_creation
 
 
@@ -144,12 +144,20 @@ class ScSafetyDisclosure(models.Model):
     def create(self, vals_list):
         if any(values.get("state", self.env.context.get("default_state", "draft")) != "draft" for values in vals_list):
             raise UserError(_("状态必须通过办理动作产生。"))
-        return super().create(vals_list)
+        with self.env.cr.savepoint():
+            disclosures = super().create(vals_list)
+            disclosures._check_business_anchor()
+        return disclosures
 
     def write(self, vals):
         if "state" in vals and self.env.context.get("sc_safety_approval_state_token") is not _SAFETY_APPROVAL_STATE_TOKEN:
             raise UserError(_("状态必须通过办理动作产生。"))
-        return super().write(vals)
+        if not {"project_id", "safety_plan_id"}.intersection(vals):
+            return super().write(vals)
+        with self.env.cr.savepoint():
+            result = super().write(vals)
+            self._check_business_anchor()
+        return result
 
     def _write_approval_state(self, vals):
         return self.with_context(sc_safety_approval_state_token=_SAFETY_APPROVAL_STATE_TOKEN).write(vals)
@@ -180,6 +188,10 @@ class ScSafetyDisclosure(models.Model):
             if record.state not in ("draft", "submitted"):
                 raise UserError(_("只有草稿或待重新提交的安全交底可以提交。"))
             record._check_business_anchor()
+            if not record.participant_note or not record.content:
+                raise UserError(_("安全交底提交前必须维护交底对象和交底内容。"))
+            if record.safety_plan_id and record.safety_plan_id.state != "approved":
+                raise UserError(_("关联安全施工方案审批通过后才能提交安全交底。"))
         self.with_context(skip_validation_check=True)._write_approval_state({"state": "submitted"})
         for record in self:
             if not self.env["sc.approval.policy"]._start_submission_review(record):
@@ -201,11 +213,9 @@ class ScSafetyDisclosure(models.Model):
         return True
 
     def _check_business_anchor(self):
-        for disclosure in self:
-            if not disclosure.participant_note or not disclosure.content:
-                raise UserError(_("安全交底提交前必须维护交底对象和交底内容。"))
-            if disclosure.safety_plan_id and disclosure.safety_plan_id.state != "approved":
-                raise UserError(_("关联安全施工方案审批通过后才能提交安全交底。"))
+        for disclosure in self.filtered("safety_plan_id"):
+            if disclosure.safety_plan_id.project_id != disclosure.project_id:
+                raise ValidationError(_("关联安全方案必须属于安全交底的项目。请清除原方案或重新选择本项目的安全方案。"))
 
 
 class ScRiskLibrary(models.Model):

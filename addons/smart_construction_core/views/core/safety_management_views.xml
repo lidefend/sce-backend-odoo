@@ -155,7 +155,7 @@
                         <group>
                             <field name="name" readonly="not sc_approval_form_editable"/>
                             <field name="project_id" readonly="not sc_approval_form_editable"/>
-                            <field name="safety_plan_id" readonly="not sc_approval_form_editable"/>
+                            <field name="safety_plan_id" domain="[('project_id', '=', project_id)]" readonly="not sc_approval_form_editable"/>
                             <field name="disclosure_date" readonly="not sc_approval_form_editable"/>
                             <field name="approval_deadline" readonly="not sc_approval_form_editable"/>
                         </group>

@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the native workflow guard and one exact quality/safety native_operations product fact closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the four required checks on the eventual integrated PR against its exact main base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "FIELD-QUALITY-SAFETY-01",
+  "branch": "feature/field-quality-safety-closure",
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FIELD-QUALITY-SAFETY-01.yaml",
+  "record": "docs/ops/iterations/field_quality_safety_1467_1468_1470.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FIELD-QUALITY-SAFETY-01.yaml",
+    ".agent/runs/FIELD-QUALITY-SAFETY-01/run.json",
+    "docs/ops/iterations/field_quality_safety_1467_1468_1470.md",
+    ".agent/goals/QUALITY-1467-1468.yaml",
+    ".agent/runs/QUALITY-1467-1468/run.json",
+    ".agent/goals/SAFETY-DISCLOSURE-1470.yaml",
+    ".agent/runs/SAFETY-DISCLOSURE-1470/run.json",
+    ".agent/runs/SAFETY-DISCLOSURE-1470/scope.md",
+    "docs/ops/iterations/quality_acceptance_1467_1468.md",
+    "addons/smart_construction_core/models/support/quality_acceptance.py",
+    "addons/smart_construction_core/models/core/safety_management.py",
+    "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+    "addons/smart_construction_core/views/core/safety_management_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/safety_disclosure_project_scope.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped synthetic local.test, using the sole installed product-fact entry."
+  },
+  "checks": {
+    "workflow_action": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/support/quality_acceptance.py",
+        "addons/smart_construction_core/models/core/safety_management.py",
+        "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+        "addons/smart_construction_core/views/core/safety_management_views.xml",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+      ]
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/support/quality_acceptance.py",
+        "addons/smart_construction_core/models/core/safety_management.py",
+        "addons/smart_construction_core/views/support/quality_acceptance_views.xml",
+        "addons/smart_construction_core/views/core/safety_management_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/safety_disclosure_project_scope.py",
+        "addons/smart_construction_core/tests/test_p0_state_closure.py",
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "observations": {
+    "quality_candidate": "06e62017d318f749f8d06e6f4f87604db07899d4",
+    "quality_candidate_orm_receipt_sha256": "fe64708c69561c652f7b74459d27b6ed1ad267d1ab63f077099e52f1f1175574",
+    "quality_candidate_full_evidence_sha256": "833795507a7cf15e5318355533e16a3467c4afaffebdd0d648b0a07e16a3448c",
+    "safety_candidate": "59671d064c46baa57b614d3cfa39a40c1753a9ed",
+    "safety_three_way_replay_sha256": "d54fd2cc7c90fc722dd70dc922bdc64b8c62e1f1b23e000b7647950bd18fd3ff"
+  },
+  "next_exact_step": "Freeze the integrated source and execute a single isolated native_operations product fact closure on the existing selector.",
+  "native_reuse": {
+    "candidate_digest": "c0856142c50b6603aa9652a01ebb3b9ed69d0576d7f3d3d054882715760e3760",
+    "decision": "复用 Odoo 原生关系域、ORM 写入校验、已有正式状态动作及 mail.thread 字段追踪。",
+    "upstream": "验收与交底的项目、问题、施工方案均为现有原生关系字段；Odoo 有效表单提供关系域和只读属性。现有状态操作及审批继续负责各自生命周期。",
+    "gap": "两个业务表单的既有关联筛选缺少项目约束。验收确认与交底提交需要核对最新来源，已确认验收的业务结论缺乏写入保护及验收意见追踪。",
+    "extension": "P1 验收复用关系约束和现有更正动作。P1 安全交底在已有保存及提交入口校验方案项目，通过现有 savepoint 保持失败后原值。两处关系候选继续由正式表单投影。",
+    "verification": "同一普通质安人员和两个授权项目，沿唯一安装态 native_operations 核对正式候选、保存失败回读、项目改挂、取消重置、正式确认或提交。"
+  }
+}

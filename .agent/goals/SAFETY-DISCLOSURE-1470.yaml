@@ -1,0 +1,25 @@
+schema_version: 1
+goal:
+  id: SAFETY-DISCLOSURE-1470
+  title: Keep safety disclosures and their source plans in the same project
+  status: active
+  formal_product_layer: P1
+  layer_target: Native safety disclosure form and business anchor
+  module: smart_construction_core
+  standard_vs_user_specific: industry_standard
+  objective: Restrict the native relation by project and reject mismatches during create, relation edits and submission.
+  why_here: The native relation domain and existing safety disclosure business anchor own source applicability.
+  why_not_elsewhere:
+    - The relation consumer projects the declared native domain.
+    - Reading two projects is valid and does not authorize linking an unrelated plan.
+  blast_radius:
+    behavior:
+      - Same-project plan candidates and source checks
+    exclusions:
+      - Permission rules, plan approval policy, other quality work, database upgrades and deployment
+  acceptance:
+    - The ordinary safety role can select and submit an approved plan from the same project.
+    - A same-project unapproved plan remains a valid draft selection and is refused at submission.
+    - Cross-project candidate, create, relation replacement, project change and submission paths are covered.
+    - Cancellation, draft restoration and correction remain available for an existing mismatched draft.
+  rollback: Revert the safety disclosure model and XML change with the focused test.

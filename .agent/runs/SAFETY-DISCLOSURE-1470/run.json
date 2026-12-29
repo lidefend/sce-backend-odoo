@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "SAFETY-DISCLOSURE-1470",
+  "branch": "fix/safety-disclosure-project-1470",
+  "status": "verification_pending",
+  "baseline_sha": "2182127053f27dad9746dc13d837756d15421998",
+  "goal": ".agent/goals/SAFETY-DISCLOSURE-1470.yaml",
+  "record": ".agent/runs/SAFETY-DISCLOSURE-1470/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SAFETY-DISCLOSURE-1470.yaml",
+    ".agent/runs/SAFETY-DISCLOSURE-1470/run.json",
+    ".agent/runs/SAFETY-DISCLOSURE-1470/scope.md",
+    "addons/smart_construction_core/models/core/safety_management.py",
+    "addons/smart_construction_core/views/core/safety_management_views.xml",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Local source and guarded replay only. No practice or isolated installation writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "Offline native domain and business anchor replay",
+      "reason": "Prove the relation behavior before joining the field acceptance candidate."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Single field batch product fact ORM and focused authorized acceptance",
+      "reason": "Verify installed native view and real ordinary-role operation together."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Scheduled mainline CI",
+      "reason": "This local delivery does not release or deploy."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Reconcile the frozen local candidate in the field batch and run its existing product-fact ORM once."
+}

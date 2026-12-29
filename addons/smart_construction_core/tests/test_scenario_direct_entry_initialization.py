@@ -1615,7 +1615,7 @@ class TestScenarioDirectInitialization(
             self.assertEqual(account.current_account_balance, 271)
             self.assertEqual(account.balance_source_operation_id, daily)
             self._assert_native_catalog_and_safety_forms(project, buttons)
-            native_views.add(self._assert_native_issue_acceptance_project_scope())
+            native_views.update(self._assert_native_issue_acceptance_project_scope())
             fixture.rollback()
         return native_views
 
@@ -1625,6 +1625,7 @@ class TestScenarioDirectInitialization(
         )
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from .business_case import BusinessTransactionCase
+        from .safety_disclosure_project_scope import assert_safety_disclosure_project_scope
 
         company = self.env["res.company"].create({"name": "质量验收项目校验"})
         BusinessTransactionCase.register_business_company(company)
@@ -1714,7 +1715,8 @@ class TestScenarioDirectInitialization(
         self.assertEqual((record.state, record.project_id.id, record.issue_ids.ids), ("confirmed", second.id, foreign.ids))
         print("QUALITY_PROJECT_ACCEPTANCE=wrong_link_rejected_cancelled_reset_corrected_confirmed", flush=True)
         self._assert_native_issue_acceptance_amendment(record, view)
-        return view.id
+        safety_view_id = assert_safety_disclosure_project_scope(self, actor, first, second)
+        return view.id, safety_view_id
 
     def _assert_native_issue_acceptance_amendment(self, record, view):
         from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
