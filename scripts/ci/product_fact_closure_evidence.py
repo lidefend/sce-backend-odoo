@@ -253,18 +253,19 @@ def validate_evidence(
         "system_user_role_creation",
         "system_user_role_import",
     }
-    if (
-        not isinstance(enterprise_settings_checks, dict)
-        or set(enterprise_settings_checks)
-        != required_enterprise_settings_checks
-        or any(
-            value is not True
-            for value in enterprise_settings_checks.values()
-        )
-    ):
-        raise ValueError(
-            "product fact closure enterprise settings assertion evidence mismatch"
-        )
+    regressions = (configuration_scope or {}).get("business_regressions", [])
+    if expected_release_mode == "iteration" and alignment.get("business_regressions") != regressions:
+        raise ValueError("product fact closure business regression scope mismatch")
+    enterprise_required = expected_release_mode == "release" or "enterprise" in regressions
+    if enterprise_required:
+        if (
+            not isinstance(enterprise_settings_checks, dict)
+            or set(enterprise_settings_checks) != required_enterprise_settings_checks
+            or any(value is not True for value in enterprise_settings_checks.values())
+        ):
+            raise ValueError("product fact closure enterprise settings assertion evidence mismatch")
+    elif enterprise_settings_checks is not None:
+        raise ValueError("unexpected enterprise settings evidence outside selected scope")
     return {
         "status": "VERIFIED",
         "module": expected["module"],
@@ -281,6 +282,7 @@ def validate_evidence(
         "published_snapshot_checked": alignment[
             "published_snapshot_checked"
         ],
+        "business_regressions": alignment.get("business_regressions"),
         "enterprise_settings_checks": enterprise_settings_checks,
         "release_verification": alignment["release_verification"],
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),

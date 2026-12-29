@@ -21,6 +21,7 @@ def fixture(
     native_field_scope=None,
     published_snapshot_checked=False,
     log_suffix=b"",
+    mode="iteration",
 ):
     identity = evidence.identity()
     (
@@ -31,10 +32,12 @@ def fixture(
         configuration_scope,
         native_field_scope,
     )
+    checks = (configuration_scope or {}).get("business_regressions", [])
     alignment = {
         "centers": 1,
         "database": DATABASE,
         "direct_menus": 1,
+        "business_regressions": checks,
         "enterprise_settings_checks": {
             "blocking_policy": True,
             "default_business_scope": True,
@@ -48,14 +51,14 @@ def fixture(
             "system_user_role_batch_limit": True,
             "system_user_role_creation": True,
             "system_user_role_import": True,
-        },
+        } if mode == "release" or "enterprise" in checks else None,
         "installed_module": "smart_construction_core",
         "obligations": [
             "database_installation",
             "installed_facts_to_generated_contract",
         ],
         "published_snapshot_checked": published_snapshot_checked,
-        "release_verification": "iteration",
+        "release_verification": mode,
         "result": "matched",
         "roles": 19,
         "scenario_entries": 1,
@@ -406,6 +409,9 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
                 expected_head=HEAD,
             )
 
+        receipt, log = fixture(mode="release")
+        evidence.validate_evidence(json.dumps(receipt).encode(), log, expected_head=HEAD,
+                                   expected_release_mode="release")
         alignment = json.loads(
             log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[1].splitlines()[0]
         )
@@ -427,8 +433,33 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
             evidence.validate_evidence(
                 json.dumps(current).encode(),
                 changed_log,
+                expected_release_mode="release",
                 expected_head=HEAD,
             )
+
+
+    def test_iteration_rejects_missing_or_unplanned_business_work(self):
+        for checks in ([], ["enterprise"], ["payment_amount"]):
+            with self.subTest(checks=checks):
+                scope = {"business_regressions": checks}
+                receipt, log = fixture(configuration_scope=scope)
+                def verify(log):
+                    receipt["log_sha256"] = hashlib.sha256(log).hexdigest()
+                    return evidence.validate_evidence(
+                        json.dumps(receipt).encode(), log, expected_head=HEAD,
+                        expected_configuration_scope=scope,
+                    )
+                result = verify(log)
+                self.assertEqual(result["business_regressions"], checks)
+                self.assertEqual(bool(result["enterprise_settings_checks"]), "enterprise" in checks)
+                prefix, raw = log.split(b"CONFIG_FACT_ALIGNMENT=")
+                row = json.loads(raw)
+                if checks == ["enterprise"]:
+                    row["enterprise_settings_checks"] = None
+                else:
+                    row["business_regressions"] = ["payment_print"]
+                with self.assertRaisesRegex(ValueError, "enterprise settings|business regression"):
+                    verify(prefix + b"CONFIG_FACT_ALIGNMENT=" + json.dumps(row).encode() + b"\n")
 
 
 if __name__ == "__main__":

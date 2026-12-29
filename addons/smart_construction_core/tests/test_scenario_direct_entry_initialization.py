@@ -1809,6 +1809,67 @@ class TestScenarioDirectInitialization(
                 self.assertTrue(other.noupdate)
             savepoint.rollback()
 
+    def _assert_business_regressions(self, selected):
+        """Run only the requested companions. Release covers every companion."""
+        from .contract_duties import assert_contract_duties
+        from .contract_settlement_authority import assert_contract_settlement_authority
+        from .test_user_feedback_business_views import assert_supplier_business_fields
+
+        release = self._release_verification_mode() == "release"
+        verified_views = set()
+        completed = []
+        enterprise_checks = None
+        for name, check in (
+            ("contract_duties", assert_contract_duties),
+            ("settlement_authority", assert_contract_settlement_authority),
+            ("supplier", assert_supplier_business_fields),
+        ):
+            if release or name in selected:
+                with self.env.cr.savepoint() as fixture:
+                    check(self)
+                    fixture.rollback()
+                completed.append(name)
+
+        if release or {"roles", "payroll"} & set(selected):
+            definitions, roles = self._assert_product_default_role_materialization()
+            self.assertIn("office_admin", definitions)
+        if release or "roles" in selected:
+            self._assert_employee_role_shortcut_action_identity()
+            self._assert_configurable_role_amount_access()
+            self._assert_office_admin_document_scope()
+            completed.append("roles")
+        if release or "cost_code" in selected:
+            self._assert_cost_code_product_fact()
+            self._assert_cost_code_menu_upgrade_refresh()
+            completed.append("cost_code")
+        if release or "payroll" in selected:
+            self._assert_payroll_native_lifecycle(roles["office_admin"])
+            completed.append("payroll")
+        for name, check in (
+            ("workbench", self._assert_workbench_native_lifecycle),
+            ("documents", self._assert_document_admin_native_lifecycle),
+            ("unpublished_forms", self._assert_unpublished_native_fact_forms),
+            ("employee", self._assert_employee_work_phone_ownership),
+            ("approval", self._assert_approval_uses_actual_tier_review),
+            ("payment_reject", self._assert_payment_reject_action_inputs),
+            ("native_operations", self._assert_native_issue_and_fund_operations),
+        ):
+            if release or name in selected:
+                verified_views.update(check() or ())
+                completed.append(name)
+        if release or "enterprise" in selected:
+            enterprise_checks = self._assert_enterprise_initialization_convergence()
+            completed.append("enterprise")
+        if release or "payment_amount" in selected:
+            printing = release or "payment_print" in selected
+            self._assert_payment_amount_permission_safety(printing=printing)
+            completed.append("payment_amount")
+            if printing:
+                completed.append("payment_print")
+        if not release:
+            self.assertEqual(sorted(completed), selected)
+        return verified_views, enterprise_checks, sorted(completed)
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -1823,46 +1884,17 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
-        from .test_user_feedback_business_views import assert_supplier_business_fields
-
-        from .contract_duties import assert_contract_duties
-        from .contract_settlement_authority import assert_contract_settlement_authority
-
-        with self.env.cr.savepoint() as duties_fixture:
-            assert_contract_duties(self)
-            duties_fixture.rollback()
-
-        with self.env.cr.savepoint() as authority_fixture:
-            assert_contract_settlement_authority(self)
-            authority_fixture.rollback()
-
-        with self.env.cr.savepoint() as supplier_fixture:
-            assert_supplier_business_fields(self)
-            supplier_fixture.rollback()
-
-        self._assert_employee_role_shortcut_action_identity()
-        self._assert_cost_code_product_fact()
-        self._assert_cost_code_menu_upgrade_refresh()
-        role_definitions, materialized_roles = (
-            self._assert_product_default_role_materialization()
-        )
-        self.assertIn("office_admin", role_definitions)
-        self._assert_configurable_role_amount_access()
-        self._assert_office_admin_document_scope()
-        self._assert_workbench_native_lifecycle()
-        self._assert_document_admin_native_lifecycle()
-        verified_native_views = self._assert_unpublished_native_fact_forms()
-        verified_native_views.update(self._assert_employee_work_phone_ownership())
-        self._assert_payroll_native_lifecycle(
-            materialized_roles["office_admin"]
-        )
-        self._assert_approval_uses_actual_tier_review()
-        self._assert_payment_reject_action_inputs()
-        verified_native_views.update(self._assert_native_issue_and_fund_operations())
-
         configuration_scope = configuration_fact_scope()
+        release = self._release_verification_mode() == "release"
+        selected = (configuration_scope or {}).get("business_regressions", [])
+        verified_native_views, enterprise_settings_checks, completed = set(), None, []
+        if release or selected:
+            verified_native_views, enterprise_settings_checks, completed = (
+                self._assert_business_regressions(selected)
+            )
         self.assert_incremental_native_widget_support(configuration_scope)
-        if configuration_scope is not None and not configuration_scope.get("widget_only"):
+        if (configuration_scope is not None and not configuration_scope.get("widget_only")
+                and not (configuration_scope.get("regression_only") and not configuration_scope.get("paths"))):
             stage_views = (
                 row[0]
                 for records in configuration_scope.get("record_identities", {}).values()
@@ -1872,11 +1904,7 @@ class TestScenarioDirectInitialization(
                 verified_native_views.update(self._assert_stage_notification_views())
             self.assert_scoped_configuration_facts(configuration_scope, verified_native_views=verified_native_views)
         analysis = None
-        analysis_required = (
-            configuration_scope is None
-            or configuration_scope.get("widget_only")
-            or configuration_scope.get("native_analysis_required") is True
-        )
+        analysis_required = release or (configuration_scope or {}).get("native_analysis_required") is True
         if analysis_required:
             with self.env.cr.savepoint() as analysis_fixture:
                 self._assert_boolean_analysis()
@@ -2119,10 +2147,6 @@ class TestScenarioDirectInitialization(
             load_role_surface_contract(self.env)["roles"],
             expected_landings,
         )
-        enterprise_settings_checks = (
-            self._assert_enterprise_initialization_convergence()
-        )
-        self._assert_payment_amount_permission_safety()
 
         print(
             "CONFIG_FACT_ALIGNMENT="
@@ -2140,9 +2164,8 @@ class TestScenarioDirectInitialization(
                     "centers": len(record.menu_groups),
                     "published_snapshot_checked": bool(snapshot),
                     "release_verification": self._release_verification_mode(),
-                    "enterprise_settings_checks": (
-                        enterprise_settings_checks
-                    ),
+                    "business_regressions": completed,
+                    "enterprise_settings_checks": enterprise_settings_checks,
                     "native_analysis_scope": analysis,
                     "result": "matched",
                     "scope_sha256": scope_sha256,
@@ -4292,7 +4315,7 @@ class TestScenarioDirectInitialization(
                 json.dump([page_contract, params, result["data"], without_template], output,
                           default=str, ensure_ascii=False)
 
-    def _assert_payment_amount_permission_safety(self):
+    def _assert_payment_amount_permission_safety(self, *, printing):
         fixture = self.env.cr.savepoint()
         try:
             company = self.env[
@@ -4394,15 +4417,16 @@ class TestScenarioDirectInitialization(
             with self.assertRaises(AccessError):
                 restricted_payment.read(["amount"])
 
-            try:
-                with self.env.cr.savepoint() as printing:
-                    self._assert_payment_print_contract(payment, payment_actor, company)
-                    printing.rollback()
-            finally:
-                # SQL rollback alone does not evict the temporary actor's cached group membership.
-                self.env.registry.clear_cache()
-            with self.assertRaises(AccessError):
-                restricted_payment.read(["amount"])
+            if printing:
+                try:
+                    with self.env.cr.savepoint() as print_fixture:
+                        self._assert_payment_print_contract(payment, payment_actor, company)
+                        print_fixture.rollback()
+                finally:
+                    # SQL rollback alone does not evict the temporary actor's cached group membership.
+                    self.env.registry.clear_cache()
+                with self.assertRaises(AccessError):
+                    restricted_payment.read(["amount"])
 
             zero_payment = Payment.with_company(company).create({
                 "name": "INIT-DATA-05C-PAYMENT-ZERO",

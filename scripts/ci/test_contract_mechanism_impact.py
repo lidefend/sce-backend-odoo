@@ -268,6 +268,54 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         after = declaration([same, {**one, "release_state": "released"}, new])
         self.assertEqual(impact._widget_entry_changes(before, after), ["fixture.first", "fixture.new"])
 
+    def test_business_regressions_follow_changed_owners_only(self):
+        def selected(*paths):
+            closure = impact.product_fact_closure_scope(
+                ["addons/smart_construction_core/" + path for path in paths],
+            )
+            self.assertEqual(closure["selectors"], [impact.CONFIG_TEST_SELECTOR])
+            return set((closure["configuration_fact_scope"] or {}).get("business_regressions", []))
+
+        self.assertEqual(selected("tests/test_scenario_direct_entry_initialization.py"), set())
+        self.assertEqual(selected("tests/contract_duties.py"), {"contract_duties"})
+        self.assertEqual(selected("models/core/hr_payroll_document.py"), {"payroll"})
+        self.assertEqual(selected("views/core/payment_request_report.xml"), {"payment_amount", "payment_print"})
+        self.assertEqual(selected("models/core/payment_request_line.py"), {"payment_amount"})
+        self.assertEqual(selected("models/support/runtime_user_management.py", "models/core/hr_payroll_document.py"),
+                         {"employee", "enterprise", "payroll"})
+        self.assertIn("roles", selected("models/support/business_role.py"))
+        self.assertEqual(selected("views/core/settlement_views.xml"), set())
+        self.assertEqual(selected("models/core/office_admin_document.py"), {"documents"})
+
+    def test_settlement_domain_does_not_select_authorization_but_approval_change_does(self):
+        path = "addons/smart_construction_core/models/core/settlement_order.py"
+        original = "class Order:\n    def action_approve(self): return True\n"
+        for after, expected in (
+            (original + "    def _compute_candidates(self): return []\n", []),
+            (original.replace("True", "False"), ["contract_duties", "settlement_authority"]),
+        ):
+            with patch.object(impact, "_git", side_effect=[original, after]):
+                self.assertEqual(impact._business_regressions([path], None, root=impact.ROOT,
+                                                            base="a" * 40, head="b" * 40), expected)
+
+    def test_payment_and_helper_edits_select_only_the_changed_obligation(self):
+        path = "addons/smart_construction_core/models/core/payment_request.py"
+        for method, printing in (("_payment_print_documents", True), ("_check_project_funding_gate", False)):
+            with patch.object(impact, "_changed_methods", return_value={method}):
+                checks = impact._business_regressions([path], None, root=impact.ROOT, base="", head="")
+                self.assertEqual("payment_print" in checks, printing)
+                self.assertIn("payment_amount", checks)
+        for method, expected in (("_assert_payment_print_contract", ["payment_amount", "payment_print"]),
+                                 ("_assert_document_admin_state_requirements", ["documents"]),
+                                 ("_assert_installed_report_aggregation", [])):
+            with patch.object(impact, "_changed_methods", return_value={method}):
+                scope = impact.product_fact_closure_scope([impact.CONFIG_TEST_PATH])["configuration_fact_scope"]
+                self.assertEqual(scope["target"], impact.CONFIG_TARGET)
+                self.assertEqual(scope["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                self.assertEqual(scope["paths"], [])
+                self.assertEqual(scope.get("business_regressions", []), expected)
+                self.assertEqual(bool(scope.get("native_analysis_required")), not expected)
+
     def test_product_fact_closure_is_the_sole_product_iteration_proof(self):
         paths = [
             'addons/smart_construction_core/models/support/business_role.py',

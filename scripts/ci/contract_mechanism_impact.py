@@ -150,6 +150,146 @@ FIELD_POSITIONAL_ARGS = {
 }
 
 
+def _changed_methods(path, *, root, base, head):
+    """Return changed methods, or None if the owning file cannot be compared."""
+    if not SHA.fullmatch(base or ''):
+        return None
+
+    def methods(text):
+        tree = ast.parse(text)
+        return {(getattr(owner, 'name', ''), node.name): ast.dump(node)
+                for owner in [tree, *(cls for cls in tree.body if isinstance(cls, ast.ClassDef))]
+                for node in owner.body if isinstance(node, ast.FunctionDef)}
+
+    try:
+        before = methods(_git(root, 'show', f'{base}:{path}'))
+        after = methods((root / path).read_text() if head == 'WORKTREE' else _git(root, 'show', f'{head}:{path}'))
+    except (OSError, SyntaxError, ValueError, subprocess.CalledProcessError):
+        return None
+    return {key[1] for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+
+
+def _business_regressions(paths, configuration, *, root, base, head, changed_tests=None):
+    """Select companion checks independently of the installed-fact selector."""
+    names = {PurePosixPath(path).name for path in paths
+             if '/tests/' not in path and path.startswith(('addons/smart_construction_core/',
+                                                          'addons/smart_construction_scene/',
+                                                          'addons/smart_core/'))}
+    views = {
+        identity.rsplit('.', 1)[-1]
+        for records in (configuration or {}).get('changed_values', {}).values()
+        for identity, changes in records.items() if changes
+    }
+    checks = set()
+    if names & {'business_role.py', 'business_role_change.py', 'product_default_roles.py',
+                'product_default_roles.xml', 'role_scope.py', 'business_role_security.xml',
+                'business_role_capabilities.py', 'sc_business_role_capability_seed.xml'}:
+        checks.update(('roles', 'enterprise', 'contract_duties', 'settlement_authority'))
+    if names & {'enterprise_initialization.py', 'enterprise_initialization_views.xml',
+                'enterprise_initialization_diagnosis.py', 'runtime_user_management.py',
+                'runtime_user_management_views.xml', 'res_users.py', 'res_company.py',
+                'runtime_user_defaults.xml', 'runtime_user_permission_groups.xml'}:
+        checks.add('enterprise')
+    if names & {'contract_settlement_capability_bridge.xml', 'sc_role_groups.xml',
+                'sc_record_rules.xml', 'ir.model.access.csv'}:
+        checks.update(('contract_duties', 'settlement_authority', 'roles', 'payment_amount'))
+    if names & {'daily_contract_settlement.py', 'general_contract.py', 'contract_event.py'}:
+        checks.add('contract_duties')
+    if names & {'settlement_order.py', 'contract_business.py'}:
+        # Candidate domains and computed amounts do not change approval duties.
+        for path in paths:
+            if PurePosixPath(path).name not in {'settlement_order.py', 'contract_business.py'}:
+                continue
+            changed = _changed_methods(path, root=root, base=base, head=head)
+            if changed is None or any(name.startswith(('action_', '_assert_lifecycle', '_ensure_manager',
+                                                       '_check_access', '_check_role', 'validate_tier', 'reject_tier'))
+                                      for name in changed):
+                checks.update(('contract_duties', 'settlement_authority'))
+    if names & {'partner_business.py', 'supplier_type_data.xml', 'partner_views.xml'}:
+        checks.add('supplier')
+    if names & {'cost_code_data.xml', 'cost_domain.py', 'cost_domain_views.xml'}:
+        checks.add('cost_code')
+    if names & {'business_menu_facts.py', 'business_menu_fact_views.xml'}:
+        checks.add('workbench')
+    if names & {'office_admin_document.py', 'office_admin_document_views.xml'}:
+        checks.add('documents')
+    if names & {'hr_payroll_document.py', 'hr_payroll_document_views.xml', 'hr_payroll_form_productization_contract.xml'}:
+        checks.add('payroll')
+    if names & {'approval_policy.py', 'approval_policy_seed.xml', 'approval_policy_tier_sync.xml',
+                'approval_policy_configuration.py', 'safety_management.py', 'tier_validation.py'}:
+        checks.update(('approval', 'payment_reject'))
+    if names & {'payment_request.py', 'payment_request_line.py', 'payment_request_views.xml'}:
+        checks.add('payment_amount')
+    if (names & {'payment_request_report.xml', 'ir_actions_report.py', 'document_layout.py'}
+            or '_assert_payment_print_contract' in (changed_tests or ())):
+        checks.update(('payment_amount', 'payment_print'))
+    for path in paths:
+        if path.endswith(('/models/core/payment_request.py', '/models/support/res_company.py',
+                          '/handlers/file_download.py')):
+            changed = _changed_methods(path, root=root, base=base, head=head)
+            if changed is None or any(name.startswith((
+                '_payment_print', '_amount_to_chinese_upper', '_compute_amount_uppercase',
+                'get_views', 'action_sc_document_layout', '_report_', 'native_print_actions',
+                '_handle_native_report', 'native_report_source_authority_contract',
+            )) for name in changed):
+                checks.update(('payment_amount', 'payment_print'))
+    if names & {'payment_request.py', 'payment_request_tier_actions.xml', 'payment_request_tier_review_views.xml'}:
+        checks.add('payment_reject')
+    if 'view_project_cost_code_tree' in views:
+        checks.add('cost_code')
+    if 'view_sc_employee_work_phone_form' in views or 'runtime_user_management.py' in names:
+        checks.add('employee')
+    if views & {'view_business_role_assignment_wizard_form', 'view_sc_dashboard_cockpit_fact_form',
+                'view_sc_office_admin_document_form'}:
+        checks.add('unpublished_forms')
+    if (names & {'fund_account_operation.py', 'quality_management.py', 'safety_management.py'}
+            or any(view.startswith(('view_sc_plan_version_', 'view_sc_attendance_checkin_',
+                                    'view_sc_financing_loan_', 'view_sc_self_funding_registration_',
+                                    'view_sc_settlement_adjustment_', 'view_sc_treasury_reconciliation_',
+                                    'view_sc_contract_event_', 'view_sc_workflow_instance_',
+                                    'view_sc_quality_issue_', 'view_sc_safety_issue_', 'view_sc_fund_account_operation_',
+                                    'view_sc_equipment_price_', 'view_sc_labor_price_', 'view_sc_subcontract_price_',
+                                    'view_sc_hazard_source_', 'view_sc_safety_patrol_task_',
+                                    'view_construction_contract_form', 'view_task_form_sc_state')) for view in views)):
+        checks.add('native_operations')
+    if f'addons/{CONFIG_MODULE}/tests/contract_duties.py' in paths:
+        checks.add('contract_duties')
+    if f'addons/{CONFIG_MODULE}/tests/contract_settlement_authority.py' in paths:
+        checks.add('settlement_authority')
+    if f'addons/{CONFIG_MODULE}/tests/test_user_feedback_business_views.py' in paths:
+        checks.add('supplier')
+    for method in changed_tests or ():
+        if method.startswith(('_assert_enterprise_', '_assert_native_user_', '_assert_document_layout',
+                              '_assert_saved_list_', '_install_scope_snapshot')):
+            checks.add('enterprise')
+        elif method.startswith(('_assert_payroll_', '_assert_project_salary_')):
+            checks.add('payroll')
+        elif method.startswith(('_assert_product_default_role', '_assert_configurable_role',
+                                '_assert_office_admin_', '_assert_employee_role_')):
+            checks.add('roles')
+        elif method.startswith(('_assert_employee_work_phone', '_assert_personnel_profile')):
+            checks.add('employee')
+        elif method.startswith('_assert_cost_code_'):
+            checks.add('cost_code')
+        elif method.startswith('_assert_document_admin_'):
+            checks.add('documents')
+        elif method.startswith('_assert_native_fact_lifecycle'):
+            checks.update(('workbench', 'documents', 'payroll'))
+        elif method.startswith(('_assert_native_issue_', '_assert_native_catalog_', '_assert_native_draft_')):
+            checks.add('native_operations')
+        elif method == '_assert_unpublished_native_fact_forms':
+            checks.add('unpublished_forms')
+        elif method == '_assert_workbench_native_lifecycle':
+            checks.add('workbench')
+        elif method == '_assert_approval_uses_actual_tier_review':
+            checks.add('approval')
+        elif method == '_assert_payment_reject_action_inputs':
+            checks.add('payment_reject')
+        elif method == '_assert_payment_amount_permission_safety':
+            checks.add('payment_amount')
+    return sorted(checks)
+
+
 def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     """Return the sole product-iteration proof when a product path changed.
 
@@ -250,20 +390,27 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         - field_paths
         - test_paths
     )
+    changed_tests = _changed_methods(CONFIG_TEST_PATH, root=root, base=base, head=head) if CONFIG_TEST_PATH in selected else set()
     native_analysis_required = any(
-        _matches(path, analysis_patterns)
-        for path in selected
+        _matches(path, analysis_patterns) and (
+            path != CONFIG_TEST_PATH or changed_tests is None
+            or changed_tests & {'_assert_boolean_analysis', '_assert_installed_report_aggregation'}
+        ) for path in selected
     )
-    if (
-        configuration_scope
-        and not configuration_scope.get('unresolved_fact_scope')
-        and native_analysis_required
-    ):
-        configuration_scope = {
-            **configuration_scope,
-            'native_analysis_required': True,
-        }
     configuration_scope = native_widget_impact(configuration_scope, selected, root=root, base=base, head=head)
+    regressions = _business_regressions(selected, configuration_scope, root=root, base=base, head=head, changed_tests=changed_tests)
+    if regressions or native_analysis_required:
+        # Bind obligations to the same scope digest on local and remote runs.
+        configuration_scope = dict(configuration_scope or {
+            'regression_only': True, 'paths': [], 'module': module,
+            'target': target, 'test_path': test_path, 'selector': selector,
+            'selectors': [selector], 'reason': PRODUCT_FACT_CLOSURE_REASON,
+            'base': base, 'head': head,
+        })
+        if regressions:
+            configuration_scope['business_regressions'] = regressions
+        if native_analysis_required:
+            configuration_scope['native_analysis_required'] = True
     scope_payload = {
         'configuration_fact_scope': configuration_scope,
         'native_field_scope': native_field_scope,
