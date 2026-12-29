@@ -284,6 +284,10 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         self.assertEqual(selected("models/support/runtime_user_management.py", "models/core/hr_payroll_document.py"),
                          {"employee", "enterprise", "payroll"})
         self.assertIn("roles", selected("models/support/business_role.py"))
+        self.assertTrue(
+            {"roles", "approval", "payment_amount", "contract_duties", "settlement_authority"}
+            <= selected("security/sc_capability_groups.xml")
+        )
         self.assertEqual(selected("views/core/settlement_views.xml"), set())
         self.assertEqual(selected("models/core/office_admin_document.py"), {"documents"})
 
@@ -296,12 +300,25 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         self.assertIsNone(helper["native_field_scope"])
         self.assertIsNone(impact.product_fact_closure_scope(["scripts/ci/product_fact_closure_evidence.py"]))
 
-    def test_settlement_domain_does_not_select_authorization_but_approval_change_does(self):
+    def test_settlement_candidate_only_diff_skips_duty_checks(self):
         path = "addons/smart_construction_core/models/core/settlement_order.py"
-        original = "class Order:\n    def action_approve(self): return True\n"
+        required = ["contract_duties", "settlement_authority"]
+        original = (
+            "class Order:\n"
+            "    _IMMUTABLE_FACT_STATES = ('approve', 'done')\n"
+            "    def action_approve(self): return True\n"
+            "    def write(self, vals):\n"
+            "        if 'state' in vals: raise AccessError()\n"
+        )
         for after, expected in (
-            (original + "    def _compute_candidates(self): return []\n", []),
-            (original.replace("True", "False"), ["contract_duties", "settlement_authority"]),
+            (original + (
+                "    contract_candidate_type = fields.Char(compute='_compute_contract_candidate_type')\n"
+                "    def _compute_contract_candidate_type(self): return []\n"
+            ), []),
+            (original.replace("True", "False"), required),
+            (original.replace("'state' in vals", "'state' not in vals"), required),
+            (original.replace("('approve', 'done')", "('done',)"), required),
+            (original + "    def _lifecycle_permission_source(self): return False\n", required),
         ):
             with patch.object(impact, "_git", side_effect=[original, after]):
                 self.assertEqual(impact._business_regressions([path], None, root=impact.ROOT,

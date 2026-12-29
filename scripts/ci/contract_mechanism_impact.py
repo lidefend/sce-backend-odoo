@@ -150,21 +150,39 @@ FIELD_POSITIONAL_ARGS = {
 }
 
 
-def _changed_methods(path, *, root, base, head):
+def _changed_methods(path, *, root, base, head, candidate_only_fields=()):
     """Return changed methods, or None if the owning file cannot be compared."""
     if not SHA.fullmatch(base or ''):
         return None
 
     def methods(text):
         tree = ast.parse(text)
-        return {(getattr(owner, 'name', ''), node.name): ast.dump(node)
-                for owner in [tree, *(cls for cls in tree.body if isinstance(cls, ast.ClassDef))]
-                for node in owner.body if isinstance(node, ast.FunctionDef)}
+        methods_by_owner = {}
+        for owner in [tree, *(cls for cls in tree.body if isinstance(cls, ast.ClassDef))]:
+            declarations = []
+            for node in owner.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    methods_by_owner[getattr(owner, 'name', ''), node.name] = ast.dump(node)
+                    continue
+                if (
+                    isinstance(node, ast.Assign)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)
+                    and node.targets[0].id in candidate_only_fields
+                ):
+                    continue
+                declarations.append(node)
+            owner.body = declarations
+        return methods_by_owner, ast.dump(tree)
 
     try:
-        before = methods(_git(root, 'show', f'{base}:{path}'))
-        after = methods((root / path).read_text() if head == 'WORKTREE' else _git(root, 'show', f'{head}:{path}'))
+        before, before_declarations = methods(_git(root, 'show', f'{base}:{path}'))
+        after, after_declarations = methods(
+            (root / path).read_text() if head == 'WORKTREE' else _git(root, 'show', f'{head}:{path}')
+        )
     except (OSError, SyntaxError, ValueError, subprocess.CalledProcessError):
+        return None
+    if before_declarations != after_declarations:
         return None
     return {key[1] for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
 
@@ -191,19 +209,28 @@ def _business_regressions(paths, configuration, *, root, base, head, changed_tes
                 'runtime_user_defaults.xml', 'runtime_user_permission_groups.xml'}:
         checks.add('enterprise')
     if names & {'contract_settlement_capability_bridge.xml', 'sc_role_groups.xml',
-                'sc_record_rules.xml', 'ir.model.access.csv'}:
-        checks.update(('contract_duties', 'settlement_authority', 'roles', 'payment_amount'))
+                'sc_capability_groups.xml', 'sc_capability_group_seed.xml',
+                'business_capability_group_metadata.xml', 'sc_record_rules.xml', 'ir.model.access.csv'}:
+        checks.update(('contract_duties', 'settlement_authority', 'roles', 'payment_amount', 'approval'))
     if names & {'daily_contract_settlement.py', 'general_contract.py', 'contract_event.py'}:
         checks.add('contract_duties')
     if names & {'settlement_order.py', 'contract_business.py'}:
-        # Candidate domains and computed amounts do not change approval duties.
+        # Only the known relationship candidate projection can skip these
+        # companion checks. Writes, private lifecycle helpers and unclassified
+        # class declarations can change which settlement duties actually work.
         for path in paths:
-            if PurePosixPath(path).name not in {'settlement_order.py', 'contract_business.py'}:
+            name = PurePosixPath(path).name
+            if name not in {'settlement_order.py', 'contract_business.py'}:
                 continue
-            changed = _changed_methods(path, root=root, base=base, head=head)
-            if changed is None or any(name.startswith(('action_', '_assert_lifecycle', '_ensure_manager',
-                                                       '_check_access', '_check_role', 'validate_tier', 'reject_tier'))
-                                      for name in changed):
+            candidate_methods = (
+                {'_compute_contract_candidate_type', '_contract_domain_for_settlement'}
+                if name == 'settlement_order.py' else set()
+            )
+            changed = _changed_methods(
+                path, root=root, base=base, head=head,
+                candidate_only_fields=('contract_candidate_type',) if candidate_methods else (),
+            )
+            if changed is None or not changed <= candidate_methods:
                 checks.update(('contract_duties', 'settlement_authority'))
     if names & {'partner_business.py', 'supplier_type_data.xml', 'partner_views.xml'}:
         checks.add('supplier')
