@@ -840,6 +840,47 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 )
             )
 
+    def test_native_default_scope_requires_a_provable_declaration(self):
+        def properties(expr, previous=None, identity='_name = "demo.record"'):
+            def row(call):
+                return impact._declared_fields(
+                    f"class Demo:\n    {identity}\n    mode = fields.{call}\n", "demo.py",
+                )[("Demo", "mode")]
+
+            new = row(expr)
+            return impact._field_change_properties(
+                row(previous)["call"] if previous else None, new["call"],
+                field_name="mode", owns_model=new["owns_model"],
+            )[1:]
+
+        choices = '[("store", "Store"), ("site", "Site")]'
+        for args in (choices, 'selection=' + choices):
+            values, reasons = properties(f'Selection({args}, default="store")')
+            self.assertEqual(reasons, [])
+            self.assertEqual(values["default"], "store")
+        old = 'Many2one("stock.warehouse", default=lambda self: self._warehouse())'
+        values, reasons = properties('Many2one("stock.warehouse")', old)
+        self.assertEqual(reasons, [])
+        self.assertEqual(values, {"default": None})
+        for expr in (
+            f'Selection({choices}, default="unknown")',
+            f'Selection({choices}, default=lambda self: "store")',
+            f'Selection({choices}, default=False)',
+            'Selection("_get_modes", default="store")',
+            'Selection([("store", "Store"), ("store", "Other")], default="store")',
+            'Selection(selection_add=[("store", "Store")], default="store")',
+            'Many2one("stock.warehouse", default=1)',
+            'Char(default="unknown")',
+        ):
+            with self.subTest(expr=expr):
+                _, reasons = properties(expr)
+                self.assertIn("field semantic mapping required: default", reasons)
+        for identity in ('_inherit = "demo.record"', '_name = "demo.record"; _inherit = "demo.record"',
+                         '_name = "demo.record"; _inherit = dynamic_parents'):
+            with self.subTest(identity=identity):
+                _, reasons = properties('Many2one("stock.warehouse")', old, identity)
+                self.assertIn("field semantic mapping required: default", reasons)
+
     def test_native_field_positional_semantics_and_unknowns_block_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

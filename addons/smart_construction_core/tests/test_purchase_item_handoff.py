@@ -484,13 +484,22 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             })
         delivery.action_submit()
         delivery.with_user(self.actors["material_manager"]).action_accept()
+        inbound_model = self.as_role("sc.material.inbound")
+        defaults = inbound_model.default_get(["receipt_route", "warehouse_id", "dest_location_id"])
+        self.assertEqual(defaults["receipt_route"], "warehouse")
+        self.assertFalse(defaults.get("warehouse_id"))
+        self.assertFalse(defaults.get("dest_location_id"))
         inbound_form = Form(
-            self.as_role("sc.material.inbound"),
+            inbound_model,
             view="smart_construction_core.view_sc_material_inbound_form",
         )
         inbound_form.receipt_route = "project"
         inbound_form.acceptance_id = delivery
         project_receipt = inbound_form.save()
+        project_receipt.invalidate_recordset()
+        self.assertEqual(project_receipt.receipt_route, "project")
+        self.assertFalse(project_receipt.warehouse_id)
+        self.assertFalse(project_receipt.dest_location_id)
         self.assertEqual(project_receipt.line_ids.product_id, accepted.product_id)
         self.assertEqual(project_receipt.line_ids.acceptance_line_id, delivery.line_ids)
         project_receipt.action_submit()

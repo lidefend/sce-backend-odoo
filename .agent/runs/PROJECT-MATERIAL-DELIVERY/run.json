@@ -85,7 +85,10 @@
     "scripts/verify/test_formal_list_configuration_baseline.py",
     "scripts/verify/test_payment_approval_state_machine.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_core/tests/native_model_field_reconciliation.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -141,7 +144,10 @@
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_core/core/contract_source_extensions.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
       ]
     },
     "navigation": {
@@ -163,18 +169,29 @@
         "addons/smart_construction_core/models/core/material_acceptance.py",
         "scripts/verify/test_payment_approval_state_machine.py"
       ]
+    },
+    "field_defaults": {
+      "kind": "offline",
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
+      ]
     }
   },
   "blockers": [
-    "待 #1462 定向收货和回单视图交接，未验证无邮箱真实仓管接续。"
+    "原生仓管浏览器实办待验证。"
   ],
-  "next_exact_step": "纳入 #1465 精确注记替代及 #1462 仓管视图后，补审最终选测、角色及实收证据。",
-  "validation_trace": "首次需求与混合收货 → verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_first_demand_receipt、test_mixed_receipt_authority，防重 → TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。子视图归属 → verify.business_config.formal_list.unit、verify.payment.approval_state_machine.unit。项目经理办理 → verify.product.fact_closure.orm 唯一安装态事实。 组合夹具 → verify.payment.approval_state_machine.unit（来源伪造、入库状态及授权拒绝）；正式入口 → verify.navigation.publication_consumers.unit 的 test_formal_workbench_direct_entries_keep_catalog_and_company_state，逐项核对场景和采购岗位。",
+  "next_exact_step": "以同一冻结组合候选执行受管增量及唯一安装事实，复用安装模板定向核对仓管混合实收和并发防重。",
+  "validation_trace": "首次需求与混合收货 → verify.changed_tests.orm /smart_construction_core:TestPurchaseItemHandoff.test_first_demand_receipt、test_mixed_receipt_authority，防重 → TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。子视图归属 → verify.business_config.formal_list.unit、verify.payment.approval_state_machine.unit。项目经理办理 → verify.product.fact_closure.orm 唯一安装态事实。 组合夹具 → verify.payment.approval_state_machine.unit（来源伪造、入库状态及授权拒绝）；正式入口 → verify.navigation.publication_consumers.unit 的 test_formal_workbench_direct_entries_keep_catalog_and_company_state，逐项核对场景和采购岗位。 字段默认值声明与动态、未知、非法、继承负例 → verify.contract.mechanism_impact.unit；原生默认及无预填 → verify.product.fact_closure.orm；普通岗位 default_get 和直送保存 → TestPurchaseItemHandoff.test_mixed_receipt_authority。 按统一调度指定的原生模板复用入口，LOCAL_TEST_TEMPLATE_MODULE=smart_construction_scene make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority,/smart_construction_core:TestPurchaseReceiptConcurrency.test_material_receipt_competing_confirmations。只执行该两方法，独立于唯一产品事实回执。",
   "evidence": {
     "source_mapping": ".runtime/project-batch/sources.tsv",
     "preflight": "初始 14 项受影响离线入口中 12 项成功，状态机与导航消费者失败后仅重跑这两项。未执行安装态。",
     "combined-static": ".runtime/project-batch/combined-static.log sha256=0acc6c799ba1b631b00465973779337be8972421d2a585de738589c7e36ce1bf",
     "state2": ".runtime/project-batch/state2.log sha256=f64065a556dcf8ea440bb9a0852ed02553de8cc49e48c3537ab5939267523dd0 PASS unittest=193",
-    "nav-final": ".runtime/project-batch/nav-final.log sha256=12cff277fac1ec4898be799be124d2b6f4d69abe94ead3a0810521e2d47dd6a0 PASS unittest=252"
+    "nav-final": ".runtime/project-batch/nav-final.log sha256=12cff277fac1ec4898be799be124d2b6f4d69abe94ead3a0810521e2d47dd6a0 PASS unittest=252",
+    "blocked_iteration": "82a8eaec7 before install, .runtime/frontend-dev-validation/executions/20261229T153147Z-3089983-988888417/verify.product.fact_closure.orm.log",
+    "default_scope": ".runtime/project-batch/default-unit.log 39/39；.runtime/project-batch/default-plan.log 53 paths, 35 targets；.runtime/project-batch/fact-scope.json ready roles+supplier。"
   }
 }
