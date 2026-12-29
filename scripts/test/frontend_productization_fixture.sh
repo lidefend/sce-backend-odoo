@@ -319,7 +319,7 @@ if not env['project.project'].search_count([('company_id','=',company.id),('name
 finance = identity('finance', 'FE 财务主管', 'group_sc_role_finance_manager')
 # The native field and relation need separate read permissions.
 from odoo.exceptions import AccessError
-reader_project = env['project.project'].with_user(finance).search([('code','=','FESTD02'),('company_id','=',company.id)]).ensure_one()
+reader_project = env['project.project'].with_user(finance).search([('name','=','FE02 台账项目'),('company_id','=',company.id)]).ensure_one()
 tag_access = dict(write=reader_project.check_access_rights('write',raise_exception=False),
     relation=reader_project.env['project.tags'].check_access_rights('read',raise_exception=False))
 try:
