@@ -64,7 +64,9 @@ export function resolveResponsiveListColumns(options: {
   const critical = new Set((options.criticalColumns || []).filter((field) => enabled.has(field)));
   const explicitVisible = new Set(ordered.filter((field) => visibility[field] === true));
   const candidates = new Set((options.responsiveCandidates || ordered).filter((field) => enabled.has(field)));
+  // A user restoring a collapsed column should not lose another visible field.
   const required = explicitVisible;
+  const extra = [...required].filter((field) => !candidates.has(field)).length;
   const capacity = Math.max(1, Number(options.capacity || ordered.length || 1));
   const selected = new Set<string>();
 
@@ -72,11 +74,11 @@ export function resolveResponsiveListColumns(options: {
     if (required.has(field)) selected.add(field);
   }
   for (const field of ordered) {
-    if (selected.size >= capacity) break;
+    if (selected.size >= capacity + extra) break;
     if (critical.has(field) && candidates.has(field)) selected.add(field);
   }
   for (const field of ordered) {
-    if (selected.size >= capacity && !required.has(field)) continue;
+    if (selected.size >= capacity + extra && !required.has(field)) continue;
     if (candidates.has(field)) selected.add(field);
   }
 

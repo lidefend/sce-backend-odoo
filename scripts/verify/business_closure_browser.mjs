@@ -29,10 +29,40 @@ const cells = key => page.locator('[data-validation-target^="order_line"][data-v
 const form = () => page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible').first();
 const formText = () => form().innerText();
 const save = () => page.locator('button[data-action-ref="form.save"]:visible').first();
-const labelFor = async root => root.evaluate(el => [el.innerText, ...Array.from(el.querySelectorAll('input:not([type=password])'), e => e.value)].join(' '));
+const labelFor = async root => root.evaluate(el => [el.innerText, ...Array.from(el.querySelectorAll('input:not([type=password])'), e => e.checkVisibility() ? e.value : '')].join(' '));
 const payload = res => res.request().postDataJSON();
 const api = res => res.url().includes('/api/v1/intent') && res.request().method() === 'POST';
 const entry = (nav, id) => nav.find(n => n.menu_xmlid === 'smart_construction_core.' + id);
+function verifyDelivery(fields, list = false) {
+  const delivery = captures.get(page).contracts.at(-1);
+  const layout = delivery?.layoutContract;
+  const widgets = [];
+  function collect(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node.fieldCode && node.fieldDescriptor) widgets.push(node);
+    for (const child of Object.values(node)) collect(child);
+  }
+  collect(layout?.containerTree);
+  const facts = {};
+  for (const key of Object.keys(fields)) {
+    const column = layout?.listProfile?.columnOccurrences?.find(c => c.fieldCode === key);
+    const widget = widgets.find(w => w.fieldCode === key);
+    const descriptor = widget?.fieldDescriptor;
+    const relation = descriptor?.relationEntry;
+    facts[key] = list ? (column && {title:column.label, optional:column.optional}) : descriptor && {
+      kind:descriptor.fieldType, relation:descriptor.relation, readonly:descriptor.readonly,
+      display:relation?.display_field || relation?.displayField,
+      columns:relation?.search_dialog?.columns?.map(c=>c.name),
+      selection:descriptor.subview?.fields?.group_xmlid?.selection?.filter(([code]) => code.endsWith('group_sc_cap_contract_read')),
+    };
+  }
+  report('delivery',{stage, list, model:delivery?.model, view:delivery?.viewType, fields:facts, trace:events.findLast(e=>e.intent==='ui.contract.v2')?.trace});
+  for (const [key,type] of Object.entries(fields)) {
+    assert.ok(facts[key], 'V2 缺少原生字段 ' + key);
+    if (!list) assert.equal(facts[key].kind,type,'V2 字段类型 ' + key);
+  }
+  return facts;
+}
 async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
   mark('login');
   page = await browser.newPage({ viewport: { width: 1600, height: 960 }, timezoneId: 'Asia/Shanghai' });
@@ -78,6 +108,16 @@ async function login(who, password = env.SC_ACCEPTANCE_FIXTURE_PASSWORD) {
       const data = body?.data || {};
       const picking = data.dataContract?.mainData?.picking_type_id;
       if (picking) row.pickingType = Array.isArray(picking) ? picking[0] : picking;
+    }
+    if (req.intent === 'api.data' && params.op === 'list' &&
+        ['sc.tax.certificate.registration','project.project','construction.contract','sc.business.role'].includes(params.model)) {
+      const records = body?.data?.records || [];
+      report('candidate-result', {model:params.model,count:records.length,trace:res.headers()['x-trace-id'],
+        sourceMatches:params.model === 'sc.tax.certificate.registration'
+          ? records.some(record => record.name === fixture.tax.name && record.source_created_by === fixture.tax.actor
+            && record.source_created_at === fixture.tax.date) : undefined,
+        targetProject:params.model === 'project.project'
+          ? records.some(record => record.display_name?.includes('FE Procurement B')) : undefined});
     }
     if (params.child_onchange?.field === 'order_line' &&
         params.child_onchange.changed_fields?.includes('product_id') && body?.data?.patch?.date_planned) {
@@ -145,6 +185,7 @@ async function purchase(who, password) {
   if (fixture.picking[who]) {
     assert.equal(events.slice(start).findLast(e=>e.pickingType)?.pickingType,fixture.picking[who]);
   }
+  verifyDelivery({partner_id:'many2one',project_id:'many2one',order_line:'one2many'});
   await choose(field('partner_id'), 'FE Vendor B');
   await choose(field('project_id'), 'FE Procurement B');
   const reference = 'FE02-' + who + '-' + seq;
@@ -226,6 +267,14 @@ async function purchase(who, password) {
     assert.equal(await input(field('partner_ref')).inputValue(), ref);
     assert.ok((await labelFor(field('partner_id'))).includes(vendor));
     assert.ok((await labelFor(field('project_id'))).includes(project));
+    await cells('product_id').first().waitFor();
+    assert.equal(await cells('product_id').count(), 1);
+    assert.ok((await labelFor(cells('product_id').first())).includes('FE Material B'));
+    for (const [key, expected] of [['product_qty', 3], ['price_unit', 17]]) {
+      const visible = await cells(key).first().evaluate(node =>
+        node.querySelector('input')?.checkVisibility() ? node.querySelector('input').value : node.innerText);
+      assert.equal(Number(visible.trim()), expected, key);
+    }
     report('purchase', { who, ref, line: added, date: line.date_planned, amount: line.price_subtotal });
   }
   await verify(reference, 'FE Vendor B', 'FE Procurement B');
@@ -324,12 +373,14 @@ async function guidance() {
     await form().waitFor();
   }
   mark('adjustment guidance');
+  const delivery = verifyDelivery({role_id:'many2one',operation:'selection',assignment_ids:'many2many'});
+  assert.equal(delivery.role_id.relation,'sc.business.role');
   const text = await formText();
   report('guidance', text.slice(0,450));
   for (const key of ['role_id','operation','assignment_ids','name']) assert.ok(await field(key).isVisible(), key);
   for (const key of ['result_text','completed_at','approval_progress_text','impact_text']) assert.ok(!await field(key).isVisible(), key);
   assert.doesNotMatch(text, /\b(?:draft|preview|executed|cancelled)\b/i);
-  await choose(field('role_id'), fixture.purchase);
+  if (!(await labelFor(field('role_id'))).includes(fixture.purchase)) await choose(field('role_id'), fixture.purchase);
   await button(/打开企业业务角色/).waitFor();
 }
 async function taxCheck() {
@@ -338,23 +389,32 @@ async function taxCheck() {
   await button(/^清除查询条件$|^清除$/).click();
   const row = page.getByText(fixture.tax.name, { exact: true }).filter({ visible: true }).first();
   await row.waitFor();
+  verifyDelivery({source_created_by:true,source_created_at:true},true);
   const local = new Date(fixture.tax.date.replace(' ', 'T') + 'Z');
   const expected = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' }).format(local);
   const surface = page.locator('[data-semantic-component="ListPage"]:visible').first();
   if (!(await surface.innerText()).includes(fixture.tax.actor)) {
+    const trace = await surface.getAttribute('data-column-decision-trace');
+    report('column-decision', JSON.parse(trace).desktop.trace.filter(c => ['source_created_by','source_created_at'].includes(c.field)));
     const picker = button(/列设置/);
     await picker.click();
-    const column = page.locator('.list-surface-column-choice').filter({hasText:'来源录入人'});
+    await page.locator('.list-surface-column-panel:visible').waitFor();
+    const column = page.locator('.list-surface-column-choice:visible').filter({hasText:'来源录入人'});
     report('column-options',await page.locator('.list-surface-column-choice').allInnerTexts());
-    if (await column.isVisible() && !await column.locator('input').isChecked()) {
-      await column.click();
-      await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
-    }
+    const show = page.getByRole('button',{name:'显示已收起的来源录入人',exact:true});
+    if (await show.isVisible()) await show.click();
+    else if (await column.isVisible() && !await column.locator('input').isChecked()) await column.click();
+    await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
     if (await picker.getAttribute('aria-expanded') === 'true') await picker.click();
+    await page.reload({waitUntil:'domcontentloaded'});
+    await row.waitFor();
+    await surface.getByText(fixture.tax.actor,{exact:true}).first().waitFor();
   }
   const list = await surface.innerText();
   await row.click();
   await form().waitFor();
+  const source = verifyDelivery({source_created_by:'char',source_created_at:'datetime'});
+  assert.ok(source.source_created_by.readonly && source.source_created_at.readonly);
   const detail = await formText();
   report('source-time', { expected, list: list.slice(-330), detail: detail.slice(-330) });
   for (const text of [list, detail]) {
@@ -456,10 +516,15 @@ async function adjustRole(cancel) {
   await table.waitFor();
   assert.match(await labelFor(table),/采购/);
   await table.getByRole('button',{name:/新增|添加/}).first().click();
-  const added = table.locator('[data-validation-target$="group_xmlid"]').last();
+  const added = table.locator('[data-validation-target$="group_xmlid"]:visible').last();
   mark('select extra duty');
-  await added.locator('[data-semantic-component="ScSelect"] input').first().click();
-  await page.getByText(/合同中心只读/).filter({visible:true}).last().click();
+  const declared = verifyDelivery({draft_capability_group_line_ids:'one2many'});
+  const choices = declared.draft_capability_group_line_ids.selection;
+  assert.equal(choices?.length, 1, 'V2 合同查看选项缺失或重复');
+  const label = choices[0][1];
+  assert.match(label,/合同/);
+  await added.locator('[data-semantic-component="ScSelect"]:visible').first().click();
+  await page.getByText(label,{exact:true}).filter({visible:true}).last().click();
   if (cancel) {
     await execute(/^取消调整$/);
     await page.reload({waitUntil:'domcontentloaded'});
@@ -495,6 +560,9 @@ async function settlement(direction, priced) {
   await create(nav,id);
   await choose(field('project_id'), 'FE Procurement B');
   const contract = fixture.contracts[direction];
+  const delivery = verifyDelivery({contract_id:'many2one',project_id:'many2one',partner_id:'many2one'});
+  assert.equal(delivery.contract_id.relation,'construction.contract');
+  assert.equal(delivery.contract_id.display,'display_name', '结算合同缺少原生显示名称');
   const control = input(field('contract_id'));
   mark('contract dropdown ' + direction);
   await control.click();
@@ -511,7 +579,13 @@ async function settlement(direction, priced) {
   const query = dialog.getByRole('searchbox').first();
   await query.fill(contract.term);
   await query.press('Enter');
-  await dialog.getByText(contract.term,{exact:false}).first().click();
+  const matches = dialog.getByRole('option').filter({hasText:contract.term}).filter({visible:true});
+  await matches.first().waitFor();
+  const withNumber = matches.filter({hasText:contract.number});
+  const choice = withNumber;
+  assert.equal(await choice.count(), 1, '同名合同缺少可区分的业务编号');
+  report('contract-choice',{direction,label:await choice.innerText(),businessNumberVisible:await withNumber.count() === 1});
+  await choice.getByText(contract.term,{exact:false}).first().click();
   if (await dialog.isVisible() && await dialog.getByRole('button',{name:/确定|确认|^选择$/}).first().isVisible()) {
     await dialog.getByRole('button',{name:/确定|确认|^选择$/}).first().click();
   }
@@ -542,6 +616,8 @@ async function settlement(direction, priced) {
   assert.equal(rows.length,1);
   assert.deepEqual([rows[0].name,rows[0].qty,rows[0].price_unit,rows[0].amount],[name,2,13,26]);
   assert.equal(rows[0].contract_id[0],contract.id);
+  await form().waitFor();
+  assert.ok((await labelFor(field('contract_id'))).includes(contract.term), '保存后看不到合同名称');
   await execute(/^提交(结算单|审批)?$/);
   await page.reload({waitUntil:'domcontentloaded'});
   await form().waitFor();
@@ -556,6 +632,9 @@ async function taxReport(view) {
   await page.locator('[data-analysis-view="pivot"]').waitFor();
   if (view === 'graph') await button(/图表|图形/).click();
   await analysis.waitFor();
+  const profile = captures.get(page).contracts.at(-1)?.layoutContract?.[view + 'Profile'];
+  assert.ok(profile?.measures?.length, 'V2 缺少分析指标');
+  report('analysis-profile',{view,measures:profile.measures.map(m=>m.name)});
   if (view === 'graph') {
     const measure = analysis.locator('.analysis-measure select').first();
     await measure.selectOption({label:'本期申报应纳额'});
@@ -569,16 +648,21 @@ async function taxReport(view) {
     const box = await canvas.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   }
-  const target = page.locator('[data-analysis-drilldown]').getByRole('button', {name:'记录 #' + fixture.filing,exact:true});
+  const panel = page.locator('[data-analysis-drilldown]');
+  assert.ok(fixture.filingLabel && fixture.filingLabel !== String(fixture.filing));
+  const target = panel.getByRole('button', {name:fixture.filingLabel,exact:true});
+  await target.waitFor();
+  assert.doesNotMatch(await panel.innerText(), /记录\s*#\d+/);
   await target.click();
   await form().waitFor();
   const record = captures.get(page).contracts.at(-1);
   assert.equal(record.record_id,fixture.filing);
   assert.equal(record.mainData.declared_payable_amount,51);
+  assert.ok((await labelFor(form())).includes(fixture.filingLabel), '报表明细名称与打开的单据不一致');
   assert.ok(!await button(/^编辑$/).isVisible());
   await button(/^返回$/).click();
   await analysis.waitFor();
-  report('drilldown',{view,record:record.record_id});
+  report('drilldown',{view,label:fixture.filingLabel});
 }
 const errors = [];
 async function run(id, task) {
@@ -606,6 +690,11 @@ try {
     assert.equal(decisions.length, 2);
     await run('approval', () => decide(decisions[0], true));
     await run('rejection', () => decide(decisions[1], false));
+  } else if (env.FE_DISPLAY_ONLY === '1') {
+    report('scope', 'display-and-purchase');
+    await run('tax', taxCheck);
+    for (const view of ['pivot','graph']) await run('tax-' + view, () => taxReport(view));
+    for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
   } else {
     for (const role of ['buyer','manager']) await run('purchase-' + role, () => purchase('fixture_role_std_' + role));
     const roleOK = await run('custom-role', newRole);

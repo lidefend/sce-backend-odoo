@@ -105,6 +105,7 @@
         :search-placeholder="uiLabel('plain_search_placeholder', '输入业务编号或名称')"
         :columns="columnChoices"
         :visible-columns="enabledColumns"
+        :displayed-columns="displayedColumns"
         :last-visible-column="lastVisibleColumnName"
         :column-disabled-reasons="columnVisibilityDisabledReasons"
         :column-settings-message="columnVisibilityMessage"

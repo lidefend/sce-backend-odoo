@@ -100,6 +100,15 @@ for (const client of ['windows-chromium', 'windows-edge', 'harmony-webview']) {
   assert.equal(defaultDecision.visibleColumns.includes('manager_id'), false, `${client}: default-hidden project manager must not leak`);
   assert.equal(defaultDecision.trace.find((row) => row.field === 'user_id')?.reasonCode, 'responsive_capacity');
 
+  const restored = resolveResponsiveListColumns({
+    enabledColumns: ['reference', 'actor', 'time'],
+    orderedColumns: ['reference', 'actor', 'time'],
+    responsiveCandidates: ['reference', 'time'],
+    visibility: {actor: true}, capacity: 2,
+  });
+  assert.deepEqual(restored.visibleColumns, ['reference', 'actor', 'time']);
+  assert.equal(restored.requiresOverflow, true);
+
   const managerEnabled = resolveResponsiveListColumns({
     enabledColumns: projectColumns,
     orderedColumns: projectColumns,

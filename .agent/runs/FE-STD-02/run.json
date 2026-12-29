@@ -49,7 +49,16 @@
     "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
     "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts"
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/pages/AnalysisPage.vue",
+    "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+    "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+    "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+    "scripts/verify/frontend_list_optional_columns_contract_test.ts"
   ],
   "environment": {
     "kind": "runtime",
@@ -96,7 +105,16 @@
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
         "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
         "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
-        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts"
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+        "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+        "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+        "scripts/verify/frontend_list_optional_columns_contract_test.ts"
       ]
     },
     "required": {
@@ -116,9 +134,30 @@
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
         "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
       ]
+    },
+    "drilldown": {
+      "target": "verify.frontend.professional_workflow.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/scripts/analysis_drilldown_browser_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue"
+      ]
+    },
+    "columns": {
+      "target": "verify.frontend.list_optional_columns.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
+        "frontend/apps/web/src/pages/listPage/listColumnVisibility.ts",
+        "scripts/verify/frontend_list_optional_columns_contract_test.ts"
+      ]
     }
   },
   "blockers": [],
   "next_exact_step": "在配对候选复验 #1441 的合同名称、授权人员域及审批入口。验收记录见 docs/ops/iterations/fe-std-02.md。",
-  "validation_trace": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。 普通经办从零新建时场景必填反馈被整页错误提示替代，改由现有表单错误摘要显示并保留契约恢复操作。 #1442 与 #1441 共同涉及原生关系显示名及人员关系值回显，只改通用关系候选和对应测试。 表单未实例化的必填字段使用现有 V2 主数据参与校验，保留用户主动清空的校验。"
+  "validation_trace": "复用采购隔离库及原生角色授权、已发布导航和 Contract V2；仅验证隔离数据。不操作练习租户。采购、系统用户与角色、审批、结算、税务及视图专项集中验收。产品事实问题交给后端。 普通经办从零新建时场景必填反馈被整页错误提示替代，改由现有表单错误摘要显示并保留契约恢复操作。 #1442 与 #1441 共同涉及原生关系显示名及人员关系值回显，只改通用关系候选和对应测试。 表单未实例化的必填字段使用现有 V2 主数据参与校验，保留用户主动清空的校验。 用户按业务名称选择、钻取和回读，拒绝内部编号替代名称。"
 }

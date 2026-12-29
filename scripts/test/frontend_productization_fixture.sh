@@ -344,7 +344,7 @@ if not filing:
                                  other_tax_adjustment=51))
 sample = env['product.product'].search([('name','=','FE Material B'),('company_id','=',company.id)]).ensure_one()
 env.cr.commit()
-print("FE_BUSINESS=" + json.dumps(dict(picking=picking,filing=filing.id, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
+print("FE_BUSINESS=" + json.dumps(dict(picking=picking,filing=filing.id,filingLabel=filing.with_context(lang='zh_CN').display_name, contracts=contracts,product=sample.id,unit=sample.uom_po_id.id,tax=dict(id=record.id,name=record.name,actor=record.source_created_by,
     date=str(record.source_created_at)), purchase=role('purchase_user').name,
     permission=env.ref(prefix+'group_sc_cap_purchase_user').with_context(lang='zh_CN').display_name)))
 BATCH

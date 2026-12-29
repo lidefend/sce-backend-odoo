@@ -173,22 +173,21 @@ v-if="branch.model.nextOffset !== null" type="button" size="small" variant="seco
         </div>
       </template>
     </section>
-    <section v-if="drilldown || drilldownError || drilling" class="analysis-drilldown" aria-live="polite" data-analysis-drilldown>
+    <section v-if="drilldown || drilldownError || drilling" ref="details" class="analysis-drilldown" aria-live="polite" tabindex="-1" @keydown.esc.stop="emit('closeDrilldown')" data-analysis-drilldown>
       <ScButton type="button" size="small" variant="ghost" @click="emit('closeDrilldown')">{{ labels.close }}</ScButton>
       <p v-if="drilling">{{ labels.loading }}</p>
       <ScInlineState v-else-if="drilldownError" state="error" :label="drilldownError" />
       <template v-else-if="drilldown">
         <p>{{ labels.recordCount }} {{ drilldown.recordCount }}</p>
-        <ul v-if="drilldown.recordIds.length">
+        <ul v-if="recordEntryAvailable && drilldown.recordIds.length">
           <li v-for="id in drilldown.recordIds" :key="id">
-            <ScButton v-if="recordEntryAvailable" type="button" size="small" variant="ghost" @click="emit('openRecord', id)">
-              {{ labels.record }} #{{ id }}
+            <ScButton type="button" size="small" variant="ghost" @click="emit('openRecord', id)">
+              {{ drilldown.recordLabels[id] }}
             </ScButton>
-            <span v-else>{{ labels.record }} #{{ id }}</span>
           </li>
         </ul>
       </template>
-      <div v-if="drilldown && (drilldown.previousOffset !== null || drilldown.nextOffset !== null)" class="analysis-pagination">
+      <div v-if="recordEntryAvailable && !drilldownError && drilldown && (drilldown.previousOffset !== null || drilldown.nextOffset !== null)" class="analysis-pagination">
         <ScButton
           v-if="drilldown.previousOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
           @click="emit('drilldownPage', drilldown.previousOffset)"
@@ -204,7 +203,7 @@ v-if="branch.model.nextOffset !== null" type="button" size="small" variant="seco
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AnalysisPivotControls from './AnalysisPivotControls.vue';
 import AnalysisPivotTable from './AnalysisPivotTable.vue';
 import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
@@ -227,7 +226,7 @@ const props = defineProps<{
   offset: number;
   previousOffset: number;
   drilling: boolean;
-  drilldown: AnalysisDrilldownPage | null;
+  drilldown: (AnalysisDrilldownPage & { recordLabels: Record<number, string> }) | null;
   drilldownError: string;
   recordEntryAvailable: boolean;
   branches: AnalysisBranchState[];
@@ -252,6 +251,17 @@ const props = defineProps<{
     previousRecords: string; nextRecords: string;
   };
 }>();
+const details = ref<HTMLElement | null>(null);
+let origin: HTMLElement | null = null;
+watch(details, panel => {
+  if (panel) {
+    origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.focus();
+  } else {
+    if (origin?.isConnected && document.activeElement === document.body) origin.focus();
+    origin = null;
+  }
+}, { flush: 'post' });
 const pivotAxes = ['row', 'column'] as const;
 const emit = defineEmits<{ toggleSearchPanel: []; searchPanel: [key: string, values: AnalysisPanelValue[]]; toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; drilldownPage: [offset: number]; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);

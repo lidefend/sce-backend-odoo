@@ -234,7 +234,7 @@ def purchase_draft(env, *, snapshot=False):
                 env['FE_BUSINESS'] = facts[0]
     if env.get('SC_FE_STD_02') == '1':
         status = command(['node', 'scripts/verify/business_closure_browser.mjs'], env, check=False).returncode
-        review = business_decisions(env)
+        review = 0 if env.get('FE_DISPLAY_ONLY') == '1' else business_decisions(env)
         seeded = command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
         return status or review or seeded
     return command(['node', 'scripts/verify/purchase_draft_browser.mjs'], env, check=False).returncode
@@ -254,8 +254,13 @@ def main(probe=False, purchase=False, cleanup_only=False):
     profile = resolve('disposable', purchase=True) if purchase else resolve('disposable')
     if purchase:
         env['SC_DISPOSABLE_PURPOSE'] = 'purchase'
-        if os.environ.get('SC_FE_STD_02') == '1':
+        scope = os.environ.get('SC_FE_STD_02', '')
+        if scope not in ('', '1', 'display'):
+            raise ValueError('unknown FE-STD-02 scope')
+        if scope:
             env['SC_FE_STD_02'] = '1'
+            if scope == 'display':
+                env['FE_DISPLAY_ONLY'] = '1'
     common = Path(command(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                           env, capture=True).stdout.strip())
     with (common / 'frontend-release-disposable.lock').open('w') as lease:
@@ -394,6 +399,7 @@ def main(probe=False, purchase=False, cleanup_only=False):
                            cleanup=cleanup, resources_absent=absent, source_unchanged=unchanged)
             if purchase:
                 receipt['purchase_status'] = receipt.pop('release_status')
+                receipt['purchase_scope'] = {'1': 'FE-STD-02', 'display': 'display-and-purchase'}.get(scope, 'seeded')
             receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
             if absent:
                 credential_path.unlink()

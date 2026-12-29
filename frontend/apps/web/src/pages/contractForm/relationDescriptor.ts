@@ -154,7 +154,7 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
       kind: 'contract_defect',
       missing: `relation_option.${Math.trunc(id)}.label`,
       requiredDeclarationLayer: 'P0:smart_core:relation_display_projection',
-    }, `关系记录 ${Math.trunc(id)} 缺少权威显示标签`);
+    }, '候选项缺少名称，请刷新后重试。');
   }
   const colorField = relationColorField(descriptor);
   const colorValue = colorField ? Number(row[colorField]) : NaN;
@@ -560,6 +560,25 @@ export function relationSearchOrder(dialog: Record<string, unknown>) {
   return order;
 }
 
+export function relationSearchText(row: RelationSearchRow, field: string, columns: RelationSearchColumn[]) {
+  const text = relationSearchLabel(row.values[field]);
+  const name = relationSearchLabel(row.values.name);
+  // Preserve the native title and qualify it only with an identity already
+  // present in the authorized display name and absent from the visible columns.
+  if (text && name && text !== name && row.label.startsWith(text) && row.label.slice(text.length).includes(name)
+      && !columns.some(column => column.name === 'name' || column.name === 'display_name')) {
+    return text + '（' + name + '）';
+  }
+  return text;
+}
+
+export function relationSearchLabel(value: unknown) {
+  if (typeof value === 'string') return cleanRelationDisplayLabel(value);
+  const label = Array.isArray(value) ? value[1]
+    : value && typeof value === 'object' ? (value as Record<string, unknown>).display_name || (value as Record<string, unknown>).name : '';
+  return typeof label === 'string' ? cleanRelationDisplayLabel(label) : '';
+}
+
 export function relationSearchRowsFromRecords(
   records: unknown[],
   columns: RelationSearchColumn[],
@@ -570,13 +589,14 @@ export function relationSearchRowsFromRecords(
       const id = Number(values.id);
       if (!Number.isFinite(id) || id <= 0) return null;
       const firstColumn = columns[0]?.name || '';
-      const label = cleanRelationDisplayLabel(values.display_name || values.name || values[firstColumn]);
+      const label = relationSearchLabel(values.display_name) || relationSearchLabel(values.name)
+        || relationSearchLabel(values[firstColumn]);
       if (!label) {
         throw contractGapError({
           kind: 'contract_defect',
           missing: `relation_search_row.${Math.trunc(id)}.label`,
           requiredDeclarationLayer: 'P0:smart_core:relation_search_display_projection',
-        }, `关系搜索结果 ${Math.trunc(id)} 缺少权威显示标签`);
+        }, '搜索结果缺少名称，请刷新后重试。');
       }
       return { id: Math.trunc(id), label, values };
     })

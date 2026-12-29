@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   relationCreateMode,
+  relationSearchLabel,
+  relationSearchText,
+  relationSearchRowsFromRecords,
   relationEntry,
   relationInlineCreate,
   relationModel,
@@ -31,6 +34,21 @@ import type { ContractGapError } from '../src/app/contract/contractGap';
 // Baseline must be green first (declaration present → declared value consumed);
 // only then do the removal cases prove the injection (a dropped declaration) is
 // actually detected.
+
+const titles = [{name: 'subject', label: '名称'}];
+const matching = relationSearchRowsFromRecords(['HT-甲', 'HT-乙'].map((name, index) => ({
+  id: index + 711, name, subject:'材料采购', display_name:'材料采购（' + name + ' / 北区）',
+})), titles);
+assert.deepEqual(matching.map(row => relationSearchText(row, 'subject', titles)), ['材料采购（HT-甲）','材料采购（HT-乙）']);
+assert.equal(relationSearchText(matching[0], 'subject', [...titles, {name:'name',label:'编号'}]), '材料采购');
+assert.equal(relationSearchText({...matching[0], label:'材料采购'}, 'subject', titles), '材料采购');
+assert.equal(relationSearchLabel([34, '林青']), '林青');
+assert.equal(relationSearchLabel({id: 34, display_name: '林青'}), '林青');
+for (const input of [[34], [34, 56], {id: 34}, 34]) {
+  assert.equal(relationSearchLabel(input), '');
+  assert.throws(() => relationSearchRowsFromRecords([{id: 76, person: input}], [{name:'person', label:'姓名'}]));
+}
+assert.equal(relationSearchRowsFromRecords([{id:76, person:[34, '林青']}], [{name:'person', label:'姓名'}])[0].label, '林青');
 
 function descriptorWith(relationEntryShape: Record<string, unknown> | undefined) {
   return {
