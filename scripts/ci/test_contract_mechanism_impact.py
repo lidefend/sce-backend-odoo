@@ -1062,6 +1062,10 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             }
             for result, expected in (
                 ({"replacement": None}, "ready"),
+                ({"replacement": "amount", "replacement_type": "monetary"}, "ready"),
+                ({"replacement": "amount", "replacement_type": "float"}, "blocked"),
+                ({"replacement": None, "replacement_type": "monetary"}, "blocked"),
+                ({"replacement": field["field"], "replacement_type": "monetary"}, "blocked"),
                 (fallback, "ready"),
                 ({"replacement": field["field"]}, "blocked"),
                 ({**fallback, "replacement": None}, "blocked"),
