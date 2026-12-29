@@ -60,10 +60,12 @@
     "scripts/audit/build_scenario_product_organization.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/frontend_my_work_approval_browser.mjs",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/payment_request_approval_smoke.py",
     "scripts/verify/scenario_surface_projection_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/test_contract_content_extensions.py",
     "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/verify/test_general_contract_review_authority.py",
@@ -172,7 +174,8 @@
     "work17.log": "Work and financial context, dashboard and approval guard passed. 9 product work cases.",
     "entry18.log": "46 frontend closure cases plus standard preview tests (41 Node, 149 Python). Browser probe syntax and static wiring only.",
     "iteration18.log": "Pre-merge passes 50 executed and 29 reused. .runtime/frontend-dev-validation/executions/20261229T054147Z-3544524-560991244/receipt.json. Selected 1 ORM test .runtime/test-baseline/1798523225059468662/receipt.json. Corrected the single line-break warning after this check.",
-    "menu19.log": "Initial generation could not parse unresolved canonical XML. Compared each parent to 87bb1b03b. Main changed only the Work binding and the topic added only Approval. Applied both by XML ID, verified the other 145 entries match main exactly before regeneration."
+    "menu19.log": "Initial generation could not parse unresolved canonical XML. Compared each parent to 87bb1b03b. Main changed only the Work binding and the topic added only Approval. Applied both by XML ID, verified the other 145 entries match main exactly before regeneration.",
+    "iteration20.log": "4b5f6dd44 failed verify.construction.policy_maps.unit. Validation tool defect: 2 of 12 assertions rejected the exact scene now published by #1441. P4 correction reads the canonical product XML binding and checks registry uniqueness, derived route and no parallel overrides. No runtime changes."
   },
   "native_reuse": {
     "candidate_digest": "9dcb5c47fe7c50552addc484aa4665775ce542f68df68b57278fc97ebb22e5f9",
@@ -222,6 +225,7 @@
     "verify.frontend.typecheck.strict": "P0 approval page, form and workbench consumers.",
     "verify.frontend.build": "Production bundle after web changes.",
     "ci.local.iteration": "Incremental targets only, retain unchanged ORM evidence. Exact-head and scheduled checks remain separate.",
-    "integration": "Owner explicitly authorized local conflict resolution on feature/approval-workspace-01 with exact main ea2425a050da1402c61d1c9918e6b406ab0fa421. No push or PR. P1 preserve My Work and My Approval declarations, regenerate menu from the canonical source. P0 bump V2 cache and pin combined inputs. Validate navigation, assembler, local iteration and build."
+    "integration": "Owner explicitly authorized local conflict resolution on feature/approval-workspace-01 with exact main ea2425a050da1402c61d1c9918e6b406ab0fa421. No push or PR. P1 preserve My Work and My Approval declarations, regenerate menu from the canonical source. P0 bump V2 cache and pin combined inputs. Validate navigation, assembler, local iteration and build.",
+    "verify.construction.policy_maps.unit": "Validate the native action, one canonical My Work menu binding and one derived route. Reject absent, duplicate, misbound or explicitly overridden entries. Rerun affected iteration after this guard passes."
   }
 }

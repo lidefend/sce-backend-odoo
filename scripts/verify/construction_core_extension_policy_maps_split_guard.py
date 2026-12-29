@@ -72,14 +72,26 @@ def my_work_fact_errors(root: Path, policy_maps) -> list[str]:
                         for target in node.targets)]
         if len(maps) != 1 or scene_key in ast.literal_eval(maps[0]):
             errors.append("scene extension must not override the native my-work route")
-        projection = _load(ROOT / "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        source = _load(ROOT / "addons/smart_construction_core/services/product_menu_source.py",
+                       "native_my_work_product_source_under_guard")
+        menu_xmlid = "smart_construction_core." + menu.get("id")
+        entries = source.load_raw_source(core / "data/product_policy_menu_sync.xml")["entries"]
+        bindings = [row for row in entries if row.get("menu_xmlid") == menu_xmlid
+                    or row.get("target_scene_key") == scene_key]
+        if (len(bindings) != 1 or bindings[0].get("menu_xmlid") != menu_xmlid
+                or bindings[0].get("entry_target_policy") != "scene_entry"
+                or bindings[0].get("target_scene_key") != scene_key):
+            errors.append("my-work must have one exact product menu scene binding")
+        projection = _load(root / "addons/smart_construction_scene/profiles/scene_registry_content.py",
                            "native_my_work_scene_projection_under_guard")
         runtime = _load(root / "addons/smart_core/core/navigation_entry_target.py",
                         "native_my_work_runtime_projection_under_guard")
-        if any(row.get("code") == scene_key for row in projection.list_scene_entries()):
-            errors.append("native my-work page must not be duplicated as a designed scene entry")
-        if runtime.derive_entry_route(scene_key=scene_key) != f"/s/{scene_key}":
-            errors.append("runtime entry must derive a native-delegate route from scene identity")
+        if any(row.get("code") == scene_key for row in projection.COMPOSITION_SCENE_IDENTITIES):
+            errors.append("my-work must not have a second composition declaration")
+        targets = [row.get("target") for row in projection.list_scene_entries() if row.get("code") == scene_key]
+        route = runtime.derive_entry_route(scene_key=scene_key)
+        if route != f"/s/{scene_key}" or targets != [{"route": route}]:
+            errors.append("my-work must project exactly one route derived from its scene identity")
         if runtime.derive_entry_route(action_id=962, menu_id=714) != "/a/962?menu_id=714":
             errors.append("runtime entry must derive action routes from action/menu identity")
         try:
