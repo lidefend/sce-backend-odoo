@@ -10,11 +10,13 @@
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/handlers/chatter_timeline.py",
-    "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "Registered offline checks and disposable product fact closure only. No tenant or deployment."
+    "authority": "Local offline and governed disposable checks only. No persistent tenant changes."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -53,7 +55,11 @@
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
         "make/frontend.mk",
         "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
-        "addons/smart_construction_scene/tests"
+        "addons/smart_construction_scene/tests",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "scripts/verify/fact_layer_authority_guard.py",
+        "scripts/verify/scenario_surface_projection_guard.py",
+        "scripts/ops/test_scene_internal_action_authority.py"
       ]
     },
     "timeline": {
@@ -69,10 +75,17 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Reproduce list label provenance and employee visibility against native form and timeline separately.",
+  "next_exact_step": "Publish one Draft for #1455 and #1456, read back exact-head CI and submit both evidence sets for independent review. No tenant write or deployment.",
   "id": "EMPLOYEE-ROLE-1455-1456",
   "branch": "fix/employee-role-1455-1456",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/EMPLOYEE-ROLE-1455-1456.yaml",
-  "record": "docs/ops/iterations/employee_role_1455_1456.md"
+  "record": "docs/ops/iterations/employee_role_1455_1456.md",
+  "local_evidence": {
+    "1455": "Both assertions failed before the view correction. verify.navigation.publication_consumers.unit and verify.node_component_validation.unit passed. The installed Chinese listProfile matched both native labels.",
+    "1456": "Same archived res.users ID read in the employee menu and refused by default search. Original offline timeline returned 404. Isolated actor read the employee form and timeline with native message count. Wrong company returned 404. verify.smart_core.chatter_timeline.unit passed 28 tests including missing, ACL, rule, scope and message denial.",
+    "iteration": "make ci.local.iteration passed 8 executed targets. .runtime/frontend-dev-validation/executions/20261229T140637Z-1883887-883918466/receipt.json",
+    "installed": "verify.product.fact_closure.orm passed 1/1. .runtime/test-baseline/1798553240839285238/receipt.json. Only the offline message denial test followed for code. Runtime and installed checks unchanged.",
+    "logs": ".runtime/employee-role-1455-1456/"
+  }
 }

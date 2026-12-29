@@ -3273,6 +3273,34 @@ class TestScenarioDirectInitialization(
             target = managed_users.browse(ordinary.id)
             with self.env.cr.savepoint() as inactive_fixture:
                 ordinary.write({"active": False})
+                # Use the actual employee action and the same non-sudo actor for both reads.
+                employee_menu = self.env.ref("smart_construction_core.menu_sc_employee_management")
+                employee_action = employee_menu.action
+                users = actor_env[employee_action.res_model]
+                domain = [("id", "=", ordinary.id)]
+                self.assertFalse(users.with_context(active_test=True).search(domain))
+                visible = users.with_context(**ast.literal_eval(employee_action.context)).search(
+                    ast.literal_eval(employee_action.domain) + domain,
+                )
+                self.assertEqual(visible.ids, ordinary.ids)
+                profile = ProductCapabilityContractFacts._contract_for(
+                    self, actor_env, employee_action, employee_menu, "form", record_id=ordinary.id,
+                )
+                ProductCapabilityContractFacts._assert_contract_record_identity(
+                    profile, model=users._name, record_id=ordinary.id, render_profile="readonly",
+                )
+                request = {"params": {"model": users._name, "res_id": ordinary.id, "scope": "activity"}}
+                result = ChatterTimelineHandler(
+                    actor_env, context={"company_id": company.id}, payload=request,
+                ).handle()
+                self.assertIsInstance(result, tuple, result)
+                self.assertEqual(result[0]["counts"]["messages"], actor_env["mail.message"].search_count([
+                    ("model", "=", users._name), ("res_id", "=", ordinary.id),
+                ]))
+                denied = ChatterTimelineHandler(
+                    actor_env, context={"company_id": self.env.company.id}, payload=request,
+                ).handle()
+                self.assertEqual(denied["code"], 404)
                 request_context = _ui_data_source_extra_params({
                     "context": {"default_user_id": ordinary.id},
                     "context_raw": repr({"default_user_id": ordinary.id}),

@@ -3,7 +3,7 @@
   "goal": {
     "id": "EMPLOYEE-ROLE-1455-1456",
     "title": "企业人员与授权记录展示一致性",
-    "status": "active",
+    "status": "verification_pending",
     "formal_product_layer": "P1 smart_construction_core and P0 smart_core",
     "objective": "按原生视图交付授权记录列名，按当前用户实际权限核对员工详情和协作记录。",
     "blast_radius": {
@@ -16,7 +16,9 @@
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_core/handlers/chatter_timeline.py",
-        "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
       ],
       "product_behavior": "按原生视图交付授权记录列名，按当前用户实际权限核对员工详情和协作记录。"
     }
