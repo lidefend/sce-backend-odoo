@@ -144,6 +144,32 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             {"company_id": 9, "partner_id": 5},
         )
 
+    def test_one2many_creation_leaves_computed_schedule_to_native_create(self):
+        child = Mock()
+        child.with_context.return_value = child
+        planned_date = types.SimpleNamespace(compute="_compute_native_schedule")
+        child._fields = {"date_planned": planned_date}
+        self.handler.env = type("ContextEnv", (dict,), {"context": {}})({"x.line": child})
+        self.handler._prepare_create_vals = Mock(side_effect=lambda model, vals: vals)
+        self.handler._record_field_value_for_child = Mock(return_value="2026-12-29 09:30:00")
+        relation = types.SimpleNamespace(comodel_name="x.line", inverse_name=None)
+        record = types.SimpleNamespace(id=7)
+
+        for incoming in ({}, {"date_planned": False}, {"date_planned": "2027-01-11 09:30:00"}):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(
+                    self.handler._prepare_one2many_create_vals(record, relation, incoming),
+                    incoming,
+                )
+        self.handler._record_field_value_for_child.assert_not_called()
+
+        planned_date.compute = None
+        self.assertEqual(
+            self.handler._prepare_one2many_create_vals(record, relation, {}),
+            {"date_planned": "2026-12-29 09:30:00"},
+        )
+        self.handler._record_field_value_for_child.assert_called_once_with(record, "date_order")
+
     def test_create_defaults_do_not_materialize_unsupplied_readonly_fields(self):
         policy_path = Path(__file__).resolve().parents[1] / "core" / "api_data_execution_policy.py"
         spec = importlib.util.spec_from_file_location("create_default_policy_under_test", policy_path)

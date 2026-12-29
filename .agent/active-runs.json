@@ -2,6 +2,7 @@
   "schema_version": 1,
   "branches": {
     "feature/fe-std-02-business-closure": ".agent/runs/FE-STD-02/run.json",
+    "feature/be-std-02-business-closure": ".agent/runs/BE-STD-02/run.json",
     "feature/fe-std-01c-fixture": ".agent/runs/FE-STD-01C-FIXTURE/run.json",
     "fix/scene-unpublished-menu-1435": ".agent/runs/SCENE-MENU-1435/run.json",
     "fix/scene-bridge-predicate-guard": ".agent/runs/SCENE-PREDICATE-GUARD/run.json",

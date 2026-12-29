@@ -45,10 +45,17 @@ def _product_menu_source():
     return module
 
 
-@lru_cache(maxsize=1)
 def scene_entry_declarations() -> tuple[dict[str, str], ...]:
-    """Return only product-declared scene entries, never ordinary menu pages."""
-    source = _product_menu_source().load_source()
+    """Read the same product declaration after a managed source refresh."""
+    path = _product_menu_source().SOURCE_PATH
+    stat = path.stat()
+    revision = (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return _scene_entry_declarations(path, revision)
+
+
+@lru_cache(maxsize=1)
+def _scene_entry_declarations(path: Path, _source_revision: tuple[int, int, int, int]) -> tuple[dict[str, str], ...]:
+    source = _product_menu_source().load_source(path)
     rows: list[dict[str, str]] = []
     seen_scenes: set[str] = set()
     seen_menus: set[str] = set()
@@ -165,10 +172,9 @@ def project_declarations(env, declarations: Any) -> list[dict]:
 
 
 def navigation_scene_maps(env) -> dict[str, dict]:
-    """Project only explicit product scene identities into reverse indexes."""
+    """Index published scenes by native identity without model/view aliases."""
     menu_scene_map: dict[str, str] = {}
     action_xmlid_scene_map: dict[str, str] = {}
-    model_view_scene_map: dict[tuple[str, str], str] = {}
     for row in scene_entry_declarations():
         scene_key = row["scene_key"]
         menu_xmlid = row["menu_xmlid"]
@@ -182,12 +188,7 @@ def navigation_scene_maps(env) -> dict[str, dict]:
         action_xmlid = _text(target.get("action_xmlid"))
         if action_xmlid:
             action_xmlid_scene_map[action_xmlid] = scene_key
-        model = _text(target.get("model"))
-        view_type = _text(target.get("view_type"))
-        if model and view_type:
-            model_view_scene_map[(model, view_type)] = scene_key
     return {
         "menu_scene_map": menu_scene_map,
         "action_xmlid_scene_map": action_xmlid_scene_map,
-        "model_view_scene_map": model_view_scene_map,
     }

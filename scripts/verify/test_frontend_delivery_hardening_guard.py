@@ -876,6 +876,22 @@ def native_group_graph():
     return group_graph(manifest_group_xml_paths())
 
 
+class SettlementContractRelationDisplayTest(unittest.TestCase):
+    def test_settlement_contract_candidates_use_existing_native_display_name(self):
+        root = ET.parse(MODULE / 'views/core/settlement_views.xml')
+        form = root.find(".//record[@id='view_sc_settlement_order_form']/field[@name='arch']/form")
+        contracts = form.findall(".//field[@name='contract_id']")
+        self.assertEqual(len(contracts), 3)
+        for field in contracts:
+            options = ast.literal_eval(field.get('options'))
+            self.assertEqual(options['relation_entry']['display_field'], 'display_name')
+            domain = field.get('domain')
+            self.assertIn("'project_id'", domain)
+            self.assertIn("'company_id'", domain)
+            if 'parent.project_id' in domain:
+                self.assertTrue(options['no_create'])
+
+
 class SettlementComplianceVisibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

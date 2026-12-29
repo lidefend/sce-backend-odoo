@@ -201,69 +201,107 @@ class TestMenuTargetInterpreterEntryTarget(unittest.TestCase):
         self.assertEqual(row["route"], "/s/finance.workspace")
         self.assertEqual(row["entry_target"]["route"], "/s/finance.workspace")
 
-    def test_custom_action_node_with_model_view_scene_map_exposes_scene_entry_target(self):
-        service = MenuTargetInterpreterService(env=None)
-        nav_fact = {
-            "flat": [
-                {
-                    "menu_id": 31,
-                    "key": "menu:31",
-                    "name": "企业信息",
-                    "has_children": False,
-                    "action_raw": "ir.actions.act_window,246",
-                    "action_type": "ir.actions.act_window",
-                    "action_id": 246,
-                    "action_exists": True,
-                    "action_meta": {
-                        "res_model": "res.company",
-                        "view_mode": "form",
-                    },
-                }
-            ],
-            "tree": [],
+    def test_exact_identity_blocks_model_view_fallback_in_navigation_and_config(self):
+        adapter_class = _load_module(
+            "odoo.addons.smart_core.adapters.odoo_nav_adapter",
+            SMART_CORE_DIR / "adapters" / "odoo_nav_adapter.py",
+        ).OdooNavAdapter
+        service = MenuTargetInterpreterService(env=object())
+        # All window actions have the same model and view, but independent identities.
+        cases = [
+            ("my_work", 81, 181, "my_work.workspace"),
+            ("home", 82, None, "workspace.home"),
+            ("project_list", 83, 183, "entry.project.list"),
+            ("dashboard", 84, 184, "entry.project.dashboard"),
+            ("lifecycle", 85, 185, "entry.project.lifecycle"),
+            ("initiation", 86, 186, "entry.project.initiation"),
+            ("new_native_action", 87, 187, None),
+        ]
+        rows = {name: (menu_id, action_id, scene) for name, menu_id, action_id, scene in cases}
+        xmlid_to_id = {
+            **{f"example.menu_{name}": menu_id for name, menu_id, _, _ in cases},
+            **{f"example.action_{name}": action_id for name, _, action_id, _ in cases if action_id},
         }
+        maps = {
+            "menu_scene_map": {
+                f"example.menu_{name}": scene for name, (_, _, scene) in rows.items()
+                if scene and name != "initiation"
+            },
+            "action_xmlid_scene_map": {
+                "example.action_my_work": "my_work.workspace",
+                "example.action_initiation": "entry.project.initiation",
+            },
+            "model_view_scene_map": {("project.project", "list"): "my_work.workspace"},
+        }
+        with (
+            patch.object(menu_target_interpreter_service, "call_extension_hook_first", return_value=maps),
+            patch.object(service, "_resolve_xmlid_to_res_id", side_effect=lambda xmlid, **_: xmlid_to_id.get(xmlid)),
+            patch.object(service, "_load_scene_registry_entries", return_value=[]),
+        ):
+            for name, menu_id, action_id, scene in cases:
+                with self.subTest(entry=name):
+                    action_meta = {"res_model": "project.project", "view_mode": "tree,form"} if action_id else {}
+                    node = {
+                        "menu_id": menu_id,
+                        "action_id": action_id,
+                        "action_raw": f"ir.actions.act_window,{action_id}" if action_id else "",
+                        "action_type": "ir.actions.act_window" if action_id else "",
+                        "action_exists": bool(action_id),
+                        "action_meta": action_meta,
+                    }
+                    expected_route = f"/s/{scene}" if scene else f"/a/{action_id}?menu_id={menu_id}"
+                    result = service.interpret({"flat": [node]})["flat"][0]
+                    self.assertEqual(result["route"], expected_route)
+                    self.assertEqual(result["scene_key"], scene)
 
-        explained = service.interpret(
-            nav_fact,
-            scene_map={
-                "entries": [
-                    {
-                        "code": "enterprise.company",
-                        "target": {
-                            "route": "/s/enterprise.company",
-                            "model": "res.company",
-                            "view_type": "form",
+                    # Menu configuration backfills via this same public resolver.
+                    config = service.resolve_scene_target(
+                        menu_id=menu_id, action_id=action_id,
+                        model="project.project", view_modes=["tree", "form"],
+                    )
+                    self.assertEqual(config.get("scene_key"), scene)
+                    if scene:
+                        self.assertEqual(config["route"], expected_route)
+                    else:
+                        self.assertEqual(config, {})
+
+                    adapter = adapter_class()
+                    adapter.menu_scene_map.update(maps["menu_scene_map"])
+                    adapter.action_xmlid_scene_map.update(maps["action_xmlid_scene_map"])
+                    adapter.model_view_scene_map.update(maps["model_view_scene_map"])
+                    navigation = {
+                        "menu_id": menu_id,
+                        "xmlid": f"example.menu_{name}",
+                        "meta": {
+                            "action_id": action_id,
+                            "action_xmlid": f"example.action_{name}" if action_id else None,
+                            "model": "project.project",
+                            "view_mode": "tree",
                         },
                     }
-                ]
-            },
-            policy={},
-        )
-        row = explained["flat"][0]
+                    adapter._apply_scene_keys(None, [navigation])
+                    self.assertEqual(navigation.get("scene_key"), scene)
+            fallback = service.resolve_scene_target(model="project.project", view_modes=["tree"])
+            self.assertEqual(fallback["scene_key"], "my_work.workspace")
 
-        self.assertEqual(row["target_type"], "scene")
-        self.assertEqual(row["delivery_mode"], "custom_scene")
-        self.assertEqual(row["scene_key"], "enterprise.company")
-        self.assertEqual(row["native_action_id"], 246)
-        self.assertEqual(row["native_model"], "res.company")
-        self.assertEqual(row["native_view_mode"], "form")
-        self.assertEqual(row["confidence"], "high")
-        self.assertFalse(row["compatibility_used"])
-        self.assertEqual(row["route"], "/s/enterprise.company")
-        self.assertEqual(
-            row["entry_target"],
-            {
-                "type": "scene",
-                "scene_key": "enterprise.company",
-                "route": "/s/enterprise.company",
-                "compatibility_refs": {
-                    "menu_id": 31,
-                    "action_id": 246,
-                    "model": "res.company",
-                    "view_modes": ["form"],
-                },
-            },
-        )
+    def test_native_action_does_not_inherit_model_only_scene(self):
+        service = MenuTargetInterpreterService()
+        nav_fact = {"flat": [{
+            "menu_id": 31,
+            "action_id": 246,
+            "action_raw": "ir.actions.act_window,246",
+            "action_type": "ir.actions.act_window",
+            "action_exists": True,
+            "action_meta": {"res_model": "res.company", "view_mode": "form"},
+        }]}
+        scene_map = {"entries": [{
+            "code": "enterprise.company",
+            "target": {"model": "res.company", "view_type": "form"},
+        }]}
+        row = service.interpret(nav_fact, scene_map=scene_map)["flat"][0]
+        self.assertEqual(row["target_type"], "action")
+        self.assertEqual(row["route"], "/a/246?menu_id=31")
+        self.assertIsNone(row["scene_key"])
 
     def test_scene_node_does_not_leak_source_menu_action_query_identity(self):
         service = MenuTargetInterpreterService(env=None)

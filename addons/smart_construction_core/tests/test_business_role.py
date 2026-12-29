@@ -735,6 +735,27 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(definition["capability_group_xmlids"]),
                 )
 
+    def test_purchase_role_summary_includes_duties_and_workbench_scene(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.Roles.search([
+            ('company_id', '=', self.company.id),
+            ('code', '=', 'purchase_user'),
+        ]).ensure_one()
+        version = role.current_version_id
+        snapshot = version.sudo().authority_snapshot
+        purchase_group = 'smart_construction_core.group_sc_cap_purchase_user'
+        self.assertIn(purchase_group, snapshot['capability_group_xmlids'])
+        self.assertIn('work.my_queue', snapshot['handling_capability_keys'])
+
+        purchase_label = snapshot['capability_group_facts'][purchase_group]['label']
+        workbench_label = snapshot['handling_capability_facts']['work.my_queue']['label']
+        labels = role.current_capabilities_text.splitlines()
+        self.assertIn(purchase_label, labels)
+        self.assertIn(workbench_label, labels)
+        self.assertEqual(len(labels), len(set(labels)))
+
     def test_product_default_role_capability_closure_is_exact(self):
         with self.assertRaisesRegex(
             ValueError,

@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 class _BaseIntentHandler:
@@ -1861,6 +1862,44 @@ class TestMenuConfigurationAudit(unittest.TestCase):
         payment_node = next(child for child in finance_node["children"] if child["menu_id"] == 342)
         self.assertEqual(payment_node["name"], "付款申请明细")
         self.assertEqual(payment_node["sequence"], 25)
+
+    def test_runtime_overlay_preserves_native_action_when_model_view_is_shared(self):
+        module = _load_policy_model()
+        user = _User([])
+        root = _Menu(291, "智慧施工管理平台")
+        work = _Menu(341, "我的工作", parent=root, action="ir.actions.act_window,623")
+        lifecycle = _Menu(342, "项目启停管理", parent=root, action="ir.actions.act_window,624")
+        policy_model = object.__new__(module.UiMenuConfigPolicy)
+        policy_model.env = _Env(
+            {
+                "ir.ui.menu": _MenuModel([root, work, lifecycle], visible_ids=[root.id]),
+                "ir.actions.act_window": _ActionWindowModel([
+                    _ActionWindow(623, "project.project"),
+                    _ActionWindow(624, "project.project"),
+                ]),
+            },
+            company=types.SimpleNamespace(id=7),
+            user=user,
+        )
+        policies = {
+            menu.id: {"active": True, "menu_id": menu.id, "menu_label": menu.name, "visible": True}
+            for menu in (root, work, lifecycle)
+        }
+        policy_model._runtime_menu_config_source_for_user = lambda user=None: (policies, "ui.menu.config.policy")
+        with patch.object(module.MenuTargetInterpreterService, "_build_scene_resolver", return_value={
+            "menu_id": {work.id: "my_work.workspace"},
+            "action_id": {623: "my_work.workspace"},
+            "model_view": {("project.project", "list"): "my_work.workspace"},
+        }):
+            overlaid, _ = policy_model.apply_runtime_overlay(
+                {"tree": [{"menu_id": root.id, "name": root.name, "children": []}], "flat": []},
+                user=user,
+            )
+        entries = {node["menu_id"]: node for node in overlaid["tree"][0]["children"]}
+        self.assertEqual(entries[work.id]["entry_target"]["route"], "/s/my_work.workspace")
+        self.assertEqual(entries[lifecycle.id]["entry_target"]["route"], "/a/624?menu_id=342")
+        self.assertEqual(entries[lifecycle.id]["entry_target"]["compatibility_refs"]["action_id"], 624)
+        self.assertIsNone(entries[lifecycle.id]["scene_key"])
 
     def test_runtime_overlay_materializes_missing_parent_and_child_once(self):
         module = _load_policy_model()
