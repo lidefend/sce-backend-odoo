@@ -54,7 +54,16 @@ def run(env, stage):
     if stage != "prepare":
         raise RuntimeError("unknown approval fixture operation")
     fx._ensure_multi_company_license(env, company)
+    if not env["sc.edition.release.snapshot"].search_count([
+        ("product_key", "=", "construction.standard"), ("state", "=", "released"),
+        ("is_active", "=", True), ("active", "=", True),
+    ]):
+        raise RuntimeError("missing released navigation")
     fx._ensure_business_scenarios(env, company)
+    scene = "business.v1:my_approval.workspace"
+    fx._upsert(env, "sc.scene.company.enablement", "fe_business_scene_%s_my_approval_workspace" % company.id,
+               [("company_id", "=", company.id), ("scene_key", "=", scene)],
+               dict(company_id=company.id, scene_key=scene, provenance=fx.MODULE)).set_enabled(True)
     run_id = str(env["res.users"].with_context(active_test=False).search_count([]))
     data = {"actors": {}, "tasks": {}}
 

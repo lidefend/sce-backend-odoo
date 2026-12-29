@@ -195,7 +195,8 @@
     "commit-r1-a.log": "P4 registration defect: carrier was tested but the dedicated make entry was not referenced. Add dry-run routing assertions for the actual target, exclude full release and purchase paths. No baseline changes.",
     "lanes-r1.log": "75 disposable profile and 77 registration tests passed. R1 code e572c6c24. risk-r1b.json binds the single-review wizard and existing audit extension to this implementation.",
     "iteration22.log": "d3eaa51f3 clean 82 executed, passed. .runtime/frontend-dev-validation/executions/20261229T064239Z-210716-87053216/receipt.json. ORM .runtime/test-baseline/1798527069065304995/receipt.json matched installation and generated contract, cleanup absent. Parallel 1 and 3 four decisions passed. APPPROVAL_SCALE count 735 SQL 283.5ms, todo 1281 SQL 594.7ms, history 179 SQL 104.3ms.",
-    "joint1.log": "Environment defect, sc-fe-local-release had existing volumes. No resource acquired. Use FE-STD-02 disposable purchase resources now free, same existing lifecycle lock and receipt but distinct approval purpose. Only test tooling changed. Carry installed product checks from d3eaa51f3."
+    "joint1.log": "Environment defect, sc-fe-local-release had existing volumes. No resource acquired. Use FE-STD-02 disposable purchase resources now free, same existing lifecycle lock and receipt but distinct approval purpose. Only test tooling changed. Carry installed product checks from d3eaa51f3.",
+    "joint2.log": "P4 fixture: default choice list predates the approval scene. Enable that released scene explicitly, start from the actual login home and report the delivered navigation. Preserve the verified snapshot on compatible retries only."
   },
   "native_reuse": {
     "candidate_digest": "77d6ba8596d8f26ef3e977b24ee26bfe1b6083c2cf11829983591979a2662ee3",

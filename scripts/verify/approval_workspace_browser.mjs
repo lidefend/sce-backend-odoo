@@ -15,7 +15,7 @@ assert.ok(env.SC_ACCEPTANCE_FIXTURE_PASSWORD);
 function fixture(stage) {
   const output = execFileSync('make', ['--no-print-directory', 'acceptance.frontend.fixture'], {
     encoding: 'utf8', env: { ...env, SC_APPROVAL_WORKSPACE_STAGE: stage,
-      SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT: stage === 'prepare' ? '0' : '1' },
+      SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT: stage === 'prepare' ? env.SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT : '1' },
   });
   const rows = output.split('\n').filter(line => line.startsWith('APPROVAL_JOINT='));
   assert.equal(rows.length, 1);
@@ -25,7 +25,6 @@ function fixture(stage) {
 const { actors, tasks } = fixture('prepare');
 const browser = await launchChromium({ headless: true });
 const api = req => req.method() === 'POST' && req.url().includes('/api/v1/intent') && req.postDataJSON();
-const home = 'menu_sc_workspace_home';
 const work = 'menu_sc_my_work';
 const approvals = 'menu_sc_my_approval';
 const log = (stage, value) => console.log('[approval.joint]', stage, JSON.stringify(value));
@@ -55,7 +54,7 @@ async function login(who) {
     await page.locator('[data-navigation-node="canonical"][data-navigation-menu-id="' + target.menu_id + '"]').first().waitFor({ state: 'attached' });
     await navigateEntry(page, target);
   };
-  log('login', who);
+  log('login', { who, menus: entries.map(item => item.menu_xmlid || item.scene_key) });
   return { page, who, state, entry, open };
 }
 
@@ -123,7 +122,7 @@ async function history(actor, task, expected) {
 try {
   const config = await login('config');
   const page = config.page;
-  await config.open(home);
+  await page.waitForURL(url => url.pathname === '/s/workspace.home');
   const tasksAtHome = page.locator('[data-login-home-block="today_actions"] article');
   await tasksAtHome.first().waitFor();
   const before = config.state.counts;

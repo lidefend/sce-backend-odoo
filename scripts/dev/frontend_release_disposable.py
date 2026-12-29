@@ -338,7 +338,8 @@ def main(probe=False, purchase=False, cleanup_only=False, approval=False):
                 owner_path.write_text(json.dumps(owner, indent=2) + '\n')
             command(['make', '--no-print-directory', 'acceptance.runtime.preflight'], env)
             if approval:
-                result = approval_workspace(env)
+                result = approval_workspace(dict(
+                    env, SC_ACCEPTANCE_PRESERVE_RELEASE_SNAPSHOT='1' if owner.get('installed_head') else '0'))
             elif purchase:
                 result = purchase_draft(env, snapshot=bool(owner.get('installed_head')))
             else:
