@@ -24,6 +24,7 @@ _ROLE_SCOPED_MODELS = {
         "construction.contract", "project.cost.ledger", "payment.request",
         "sc.payment.execution", "sc.receipt.income", "sc.settlement.order", "sc.invoice.registration",
         "sc.general.contract", "sc.site.variation", "purchase.order",
+        "sc.income.contract.ledger", "sc.expense.contract.ledger",
     ), ("company_id", "project_id.", None)),
     "payment.request.line": ("request_id.company_id", "request_id.project_id.", "request_id"),
     "sc.settlement.order.line": ("settlement_id.company_id", "settlement_id.project_id.", "settlement_id"),
@@ -35,7 +36,10 @@ _ROLE_SCOPED_MODELS = {
     "project.task": ("project_id.company_id", "project_id.", None),
     "project.progress.entry": ("project_id.company_id", "project_id.", None),
 }
-_COMPANY_LEVEL_ROLE_MODELS = frozenset({"sc.general.contract", "purchase.order", "purchase.order.line"})
+_COMPANY_LEVEL_ROLE_MODELS = frozenset({
+    "sc.general.contract", "purchase.order", "purchase.order.line",
+    "sc.income.contract.ledger", "sc.expense.contract.ledger",
+})
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
@@ -967,6 +971,34 @@ class IrRule(models.Model):
             return [("order_line", "not in", outside_projects)]
         return []
 
+    def _sc_contract_ledger_sources(self, model_name, grants):
+        wrapper = {
+            "sc.income.contract.ledger": "construction.contract.income",
+            "sc.expense.contract.ledger": "construction.contract.expense",
+        }[model_name]
+        native_sources = []
+        grant_sources = {}
+        for target_name, source_name in (
+            (wrapper, "construction.contract"),
+            ("sc.general.contract", "sc.general.contract"),
+        ):
+            target = self.env[target_name].with_context(active_test=False)
+            source = self.env[source_name].with_context(active_test=False)
+            if not target.check_access_rights("read", False) or not source.check_access_rights("read", False):
+                continue
+            native, roles = self._sc_role_record_domains(source_name, grants=grants)
+            source_type = [("source_model", "=", target_name)]
+            for grant, _, role_domain in roles if roles is not None else [(None, (), [])]:
+                ids = source._where_calc(expression.AND([native, role_domain]), active_test=False)
+                if target_name != source_name:
+                    ids = target._search([("contract_id", "in", ids)])
+                domain = source_type + [("source_record_id", "in", ids)]
+                native_sources.append(domain)
+                grant_sources.setdefault(grant, []).append(domain)
+        return expression.OR(native_sources), {
+            grant: expression.OR(domains) for grant, domains in grant_sources.items()
+        }
+
     @api.model
     def _sc_role_record_domains(self, model_name, mode="read", *, grants=None):
         """Pair each effective role's native groups with its native row bounds."""
@@ -980,6 +1012,10 @@ class IrRule(models.Model):
         user = self.env.user
         enforced = grants is not None or user._sc_has_enforced_role_scope()
         grants = list(user._sc_business_role_grants()) if grants is None and enforced else grants
+        ledger_sources = None
+        if model_name in ("sc.income.contract.ledger", "sc.expense.contract.ledger"):
+            sources, ledger_sources = self._sc_contract_ledger_sources(model_name, grants)
+            native_domain = expression.AND([native_domain, sources])
 
         if parent_path:
             relation = self.env[model_name]._fields[parent_path]
@@ -1038,6 +1074,7 @@ class IrRule(models.Model):
             scoped_domains.append((grant, role_groups, expression.AND([
                 expression.OR(anchors),
                 variation_handling_scope_domain(self.env, facts) if model_name == "sc.site.variation" else [],
+                ledger_sources.get(grant, expression.FALSE_DOMAIN) if ledger_sources is not None else [],
                 expression.OR(applicable_rules) if applicable_rules else [],
                 expression.OR([
                     unlinked, [(parent_path, "any", parent_domains.get(grant, expression.FALSE_DOMAIN))],
