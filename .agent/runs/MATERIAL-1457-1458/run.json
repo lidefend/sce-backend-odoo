@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+  "baseline_sha": "7557ba4d67e4d8c62f60d6cdc2955e5eda63adae",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/MATERIAL-1457-1458.yaml",
@@ -13,7 +13,9 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "addons/smart_construction_core/services/product_default_roles.py",
     "docs/engineering_convergence/split_plan_queue.md",
-    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -77,7 +79,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Complete isolated standard publication and material route readback, then synchronize once after the employee cache-version candidate merges.",
+  "next_exact_step": "Freeze and validate the combined v355 candidate via the existing roles scope, then publish one Draft PR.",
   "id": "MATERIAL-1457-1458",
   "branch": "feature/material-1457-1458",
   "status": "verification_pending",
@@ -91,13 +93,19 @@
     "role_surface_after": ".runtime/material-1457-1458/navigation-after.log",
     "initial_candidate_orm": ".runtime/test-baseline/1798553668946796610/odoo.log",
     "initial_candidate_orm_result": "Default role grant converged and user creation passed. Material navigation fixture stopped before delivery because the lean installation template had no bundle release snapshot.",
-    "cache_identity": "role_surface_contract.py affects the assembled contract cache fingerprints. Cache guard log .runtime/material-1457-1458/cache-guard.log reported standalone input SHA-256 81a721f2995e3b95beed3dcc241d838d201a40b65115f10f232224e72dc8f8c1. Coordinate with the separate employee candidate and regenerate from the combined base using the next version.",
+    "cache_identity": "Combined base including #1463 and the material role projection use ui-contract-v2-demand-driven-snapshot-v355 with input SHA-256 8c97d347b181c3b88b68a7df9fee2765292fb709c67ae4a35410f7a44445a575.",
     "product_facts_scope": "Reuses the existing installed roles companion and standard scenario snapshot fixture. Full release preflight in an earlier test attempt was stopped after locating the existing fixture, avoiding unrelated checks and a second database build.",
     "native_parent_reproduction": {
       "log": ".runtime/test-baseline/1798554524606853683/odoo.log",
       "result": "Released role profile includes all required windows. Actual primary route authority misses inbound, outbound and supplier return because their final stock-menu parent only admits project read."
     },
-    "practice_project_manager_drift": "RC29 regular enterprise user creation selecting only default PM returned HTTP 422, trace b35d5f11-edd4-4dd7-b90e-cb199696d830; no account created. Source diff from prior tested base dea353410 adds three PM inheritance edges, while exact Practice version graph remains unavailable."
+    "practice_project_manager_drift": "RC29 regular enterprise user creation selecting only default PM returned HTTP 422, trace b35d5f11-edd4-4dd7-b90e-cb199696d830; no account created. Source diff from prior tested base dea353410 adds three PM inheritance edges, while exact Practice version graph remains unavailable.",
+    "combined_role_and_route_pass": {
+      "head": "2fd3b7037085dc12bbd1719331b7fab1b445c04f",
+      "receipt": ".runtime/test-baseline/1798554799203200800/receipt.json",
+      "log": ".runtime/test-baseline/1798554799203200800/odoo.log",
+      "remaining": "Fresh actual material plan submission, PM construction plan and progress, recovery retry, and original graph-drift migration preview."
+    }
   },
   "native_reuse": {
     "candidate_digest": "357c34e5e0be308ee5454e1ec38b740ca25cb38eb4ac6027b47eb65c3032e6bb",
