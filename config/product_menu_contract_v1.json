@@ -857,11 +857,6 @@
           "release_state": "released"
         },
         {
-          "name": "系统用户",
-          "delivery": "RELEASED_FOUNDATION",
-          "release_state": "released"
-        },
-        {
           "name": "证书管理",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
@@ -896,6 +891,11 @@
       "sequence": 110,
       "native_menu_xmlid": "smart_construction_core.menu_sc_business_config_center",
       "level_two": [
+        {
+          "name": "系统用户",
+          "delivery": "RELEASED_FOUNDATION",
+          "release_state": "released"
+        },
         {
           "name": "企业业务角色",
           "delivery": "RELEASED_FOUNDATION",

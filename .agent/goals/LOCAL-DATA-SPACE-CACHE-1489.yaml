@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: LOCAL-DATA-SPACE-CACHE-1489
+  title: 本地数据空间授权变更后通知正在运行的 Odoo
+  status: verification_pending
+  formal_product_layer: P4
+  layer_target: 本地运维脚本中 Odoo 缓存失效广播
+  module: scripts/dev 和 scripts/ops
+  standard_vs_user_specific: local_operational_delivery
+  objective: 在原有显式授权脚本成功提交后广播 Odoo 缓存失效。
+  why_here: 独立 shell 提交不触发 HTTP 执行器的跨进程通知。
+  blast_radius:
+    - 仅三个本地运维入口向同一数据库的 Odoo 进程广播注册表默认缓存失效。
+  acceptance:
+    - 现有脚本保留数据库和入列校验，成功提交后采用已有 fixture 的原生广播顺序。

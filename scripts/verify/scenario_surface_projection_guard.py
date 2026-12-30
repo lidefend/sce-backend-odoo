@@ -360,7 +360,9 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         )
         rows = assignments["smart_construction_core.menu_sc_runtime_user_management"]
         self.assertEqual([row["location"] for row in rows], ["scenario"])
-        self.assertEqual(rows[0]["scenario_key"], "admin.organization")
+        self.assertEqual(rows[0]["scenario_key"], "config.enterprise_access")
+        self.assertEqual(assignments["smart_construction_core.menu_sc_employee_management"][0]["scenario_key"],
+                         "admin.organization")
 
     def test_scenario_source_does_not_own_center_or_published_counts(self):
         scenario_keys = [s["key"] for s in self.surface["scenarios"]]
@@ -611,7 +613,6 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
             {center["key"] for center in result["tree"]["centers"]},
             {
                 "workspace.home.workbench",
-                "construction.center.administration",
                 "construction.center.product_configuration",
             },
         )

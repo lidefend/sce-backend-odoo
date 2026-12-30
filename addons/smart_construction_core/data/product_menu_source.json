@@ -2484,13 +2484,13 @@
       "name": "企业人员权限配置",
       "owner_center": "construction.center.product_configuration",
       "enablement_scope": "configuration",
-      "objective": "为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。",
+      "objective": "维护企业登录账号，分配业务角色和允许公司范围，并回读授权结果。",
       "roles": [
         "business_config_admin"
       ],
       "prerequisites": [
         "企业管理员权限",
-        "已建立员工档案、用户账号、部门和岗位",
+        "待维护的人员资料",
         "可分配角色和允许公司"
       ],
       "result_objects": [
@@ -2498,8 +2498,15 @@
         "res.groups",
         "res.company"
       ],
-      "result": "形成目标用户的业务角色与公司范围。",
+      "result": "形成目标用户的登录账号、业务角色与公司范围。",
       "pages": [
+        {
+          "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
+          "purpose": "维护登录账号、联系方式、启用状态和归属公司。",
+          "mode": "办理",
+          "declared_intent": "master_data",
+          "direct_kind": "configuration"
+        },
         {
           "menu_xmlid": "smart_construction_core.menu_business_role",
           "purpose": "定义企业业务角色与能力组合，发布后保留原有授权事实。",

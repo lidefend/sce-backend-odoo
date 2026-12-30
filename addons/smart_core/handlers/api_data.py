@@ -77,6 +77,7 @@ from ..utils.localized_display import localized_display_value
 from ..core.field_presentation_usage import selection_display_values
 from ..utils.reason_codes import (
     REASON_BUSINESS_RULE_FAILED,
+    REASON_CONFLICT,
     REASON_CURRENCY_FIELD_MISSING,
     REASON_CURRENCY_FIELD_NOT_READABLE,
     REASON_CURRENCY_SCOPE_UNVERIFIED,
@@ -2829,38 +2830,43 @@ class ApiDataHandler(BaseIntentHandler):
                 if incoming_project_id != int(project_id or 0):
                     return self._record_scope_denied("当前记录上下文不允许创建到其他记录", project_scope_meta)
 
-        try:
-            # The savepoint keeps the whole logical create (record + its
-            # related writes) atomic even when we convert the failure into a
-            # normal business response instead of re-raising.
-            with self._mutation_savepoint():
-                rec = NativeOperationProxy(self.env).create(env_model, safe_vals)
-        except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as e:
-            return self._mutation_exception_response(model, "create", e)
-        except Exception as e:
-            if p.get("op") == "relation_quick_create" and getattr(e, "pgcode", None) in {"40001", "40P01", "55P03"}:
-                raise
-            column = self._extract_not_null_column(e)
-            if column and safe_vals.get(column) in (None, ""):
-                retry_vals = dict(safe_vals)
-                changed = self._fill_not_null_column_fallback(env_model, retry_vals, column)
-                if changed:
-                    try:
-                        with self._mutation_savepoint():
-                            rec = NativeOperationProxy(self.env).create(env_model, retry_vals)
+        # Both the original create and the existing missing-default correction
+        # must classify errors only after their own savepoint has unwound.
+        for attempt in range(2):
+            point = None
+            try:
+                with self._mutation_savepoint() as point:
+                    rec = NativeOperationProxy(self.env).create(env_model, safe_vals)
+                break
+            except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as e:
+                return self._mutation_exception_response(model, "create", e)
+            except Exception as e:
+                sqlstate = getattr(e, "pgcode", None)
+                if p.get("op") == "relation_quick_create" and sqlstate in {"40001", "40P01", "55P03"}:
+                    raise
+                if (
+                    sqlstate == "40001" and model == "res.users" and p.get("op") == "create"
+                    and getattr(point, "closed", False) is True and not sudo and not self.env.su
+                ):
+                    from psycopg2.errors import SerializationFailure
+
+                    if isinstance(e, SerializationFailure):
+                        # A symbolic error code survives HTTP normalization.
+                        return {
+                            "ok": False, "code": 409,
+                            "error": {
+                                "code": REASON_CONFLICT, "reason_code": REASON_CONFLICT,
+                                "message": "账号创建发生并发冲突，本次未保存，请重新保存。",
+                                **failure_meta_for_reason(REASON_CONFLICT),
+                            },
+                        }
+                column = self._extract_not_null_column(e) if not attempt and sqlstate != "40001" else None
+                if column and safe_vals.get(column) in (None, ""):
+                    retry_vals = dict(safe_vals)
+                    if self._fill_not_null_column_fallback(env_model, retry_vals, column):
                         safe_vals = retry_vals
-                    except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as retry_error:
-                        return self._mutation_exception_response(model, "create", retry_error)
-                    except Exception as retry_error:
-                        if p.get("op") == "relation_quick_create" and getattr(retry_error, "pgcode", None) in {"40001", "40P01", "55P03"}:
-                            raise
-                        _logger.exception("create failed on %s (retry column=%s)", model, column)
-                        return self._system_failure("create")
-                else:
-                    _logger.exception("create failed on %s (unresolved column=%s)", model, column)
-                    return self._system_failure("create")
-            else:
-                _logger.exception("create failed on %s", model)
+                        continue
+                _logger.exception("create failed on %s (attempt=%s)", model, attempt + 1)
                 return self._system_failure("create")
 
         data = {"id": rec.id}

@@ -96,7 +96,7 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
     def test_p1_declared_role_pages_use_existing_permission_scenario(self):
         scenario = next(row for row in self.payload['scenarios'] if row['key'] == 'config.enterprise_access')
         expected = {'smart_construction_core.' + name for name in (
-            'menu_business_role', 'menu_user_role_assignment', 'menu_business_role_change', 'menu_business_role_event')}
+            'menu_sc_runtime_user_management', 'menu_business_role', 'menu_user_role_assignment', 'menu_business_role_change', 'menu_business_role_event')}
         pages = [row for row in scenario['pages'] if row['menu_xmlid'] in expected]
         self.assertEqual({row['menu_xmlid'] for row in pages}, expected)
         self.assertTrue(all(row['center_key'] == scenario['owner_center'] for row in pages))
@@ -112,8 +112,12 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             'config.enterprise_initialization', 'config.business_foundation',
             'config.enterprise_access', 'config.approval', 'config.presentation', 'config.system_governance'])
         pages = [page['menu_xmlid'] for row in rows for page in row['pages']]
-        self.assertEqual(len(pages), 17)
-        self.assertEqual(len(set(pages)), 17)
+        self.assertCountEqual(pages, [
+            key for key, page in self.product_pages.items()
+            if page['center_key'] == 'construction.center.product_configuration'
+        ])
+        self.assertEqual(pages.count('smart_construction_core.menu_sc_runtime_user_management'), 1)
+        self.assertNotIn('smart_construction_core.menu_sc_employee_management', pages)
         self.assertEqual(rows[3]['pages'][0]['menu_xmlid'], 'smart_construction_core.menu_sc_approval_scope')
         self.assertEqual(rows[4]['pages'][0]['menu_xmlid'], 'smart_construction_core.menu_sc_product_scenario_business_config')
         with self.assertRaisesRegex(ValueError, 'duplicate'):

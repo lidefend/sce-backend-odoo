@@ -1,0 +1,127 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "scope": [
+    ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/run.json",
+    ".agent/active-runs.json",
+    ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
+    ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/scope.md",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/tests/test_http_result_policy.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit verify.intent_group.authorization.unit",
+      "reason": "Account create failures, HTTP rollback and pre-existing permission boundaries. Check the roles selection and simulate the installed assertion offline. Actual ORM deferred to the coordinated batch."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact head CI after coordinated review and publication."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "create": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/exceptions.py",
+        "addons/smart_core/utils/reason_codes.py",
+        "make/ci.mk"
+      ]
+    },
+    "transaction": {
+      "target": "verify.intent_group.authorization.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/exceptions.py",
+        "addons/smart_core/utils/reason_codes.py",
+        "make/dev_test.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Hand off the frozen fixture for the existing roles regression in verify.product.fact_closure.orm at the coordinated isolated window. No database verification has run locally.",
+  "id": "ACCOUNT-CREATE-CONFLICT-1488",
+  "branch": "fix/account-create-conflict-1488",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
+  "record": ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/scope.md",
+  "evidence": {
+    "red": {
+      "path": ".runtime/account-create-1488/red.log",
+      "sha256": "01ebffa31b238da5f953db47a39bb77ee085c4d7d730638011a5a2e7130d7bc3"
+    },
+    "green": {
+      "path": ".runtime/account-create-1488/green.log",
+      "sha256": "2a2409b388cef351c10370f5a6528c30054c3129c1268cd3f7ea42cf5a8c428c"
+    },
+    "create": {
+      "path": ".runtime/account-create-1488/create.log",
+      "sha256": "a5837d3e8f4d3671c308ee8a65eab237242b3da4f0e1678056d5854b3ef01aa4"
+    },
+    "transaction": {
+      "path": ".runtime/account-create-1488/transaction.log",
+      "sha256": "a52527d9139c42753fb775e99eb670284b2d2018b9a9d47fef5e1cbd29928caa"
+    },
+    "related": {
+      "path": ".runtime/account-create-1488/related.log",
+      "sha256": "f904f0ca4901617516c1fb6e0f107a512affbb5aba02d58b816e10f54ccefcd4"
+    },
+    "role_fixture_old": {
+      "path": ".runtime/account-create-1488/orm/old.log",
+      "sha256": "5b0e3edfec6e09756a10bca804d17065ad0201c0f0d24010ba53891716fc43ed"
+    },
+    "role_fixture_leak": {
+      "path": ".runtime/account-create-1488/orm/leak.log",
+      "sha256": "31c1be064c04c8340ab85644f08159d075bd3848d4076327dbdbe38e3ccbb386"
+    },
+    "role_fixture_candidate": {
+      "path": ".runtime/account-create-1488/orm/candidate.log",
+      "sha256": "7baef541bad7dee7c056b7d1c31c9dcc61509662bd7125e4e4a5f7232371aa38"
+    },
+    "role_fixture_offline": {
+      "path": ".runtime/account-create-1488/orm/offline.log",
+      "sha256": "49db311eb7c2e33527a4c5124e0745889d0e3f85d1024d3937fa4903fcb4e82e"
+    },
+    "role_fixture_classifier": {
+      "path": ".runtime/account-create-1488/orm/classifier.log",
+      "sha256": "21c16e2bf6252c8c13093ed178fa2f0a5f3af830db4691cceb0b817aa30233c5"
+    }
+  }
+}

@@ -241,6 +241,7 @@ for fixture_login, fixture_user in fixture_users.items():
 assignment = assignments[login]
 env.cr.commit()
 env.registry.clear_cache()
+env.registry.signal_changes()
 
 user_id = user.id
 uid = env["res.users"].sudo().authenticate(env.cr.dbname, login, password, {"interactive": True})

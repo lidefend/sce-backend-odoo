@@ -26,7 +26,6 @@ PAYROLL_ACTION_GROUPS = frozenset(
 EXPECTED_RECORD_MENUS = {
     "menu_sc_organization_department": ("部门管理", "10"),
     "menu_sc_employee_management": ("员工档案", "20"),
-    "menu_sc_runtime_user_management": ("系统用户", "30"),
     "menu_sc_certificate_registration": ("证书管理", "40"),
 }
 UNPUBLISHED = {
@@ -168,6 +167,31 @@ def validate() -> list[str]:
         parent = next((field.attrib.get("ref") for field in node.findall("field") if field.attrib.get("name") == "parent_id"), None)
         if (data.get("name"), data.get("sequence"), data.get("active"), parent) != (name, sequence, "True", ADMIN_PARENT):
             errors.append(f"{xmlid} must be an active direct administration-center L2 menu")
+    # The account menu is declared here once, but belongs to product configuration.
+    account_id = "menu_sc_runtime_user_management"
+    account_nodes = []
+    for source in ast.literal_eval(MANIFEST.read_text(encoding="utf-8"))["data"]:
+        if not source.endswith(".xml"):
+            continue
+        path = MANIFEST.parent / source
+        if account_id in path.read_text(encoding="utf-8"):
+            account_nodes.extend(node for node in ET.parse(path).iter()
+                                 if node.tag in {"record", "menuitem"}
+                                 and node.get("id", "").split(".")[-1] == account_id)
+    action_id = "action_sc_runtime_user_management"
+    action = ET.parse(WAVE.parent / "support/runtime_user_management_views.xml").find(f".//record[@id='{action_id}']")
+    if len(account_nodes) != 1 or action is None:
+        errors.append("system users requires exactly one native menu and its original action")
+    else:
+        account = account_nodes[0]
+        refs = {field.get("name"): field.get("ref") for field in account.findall("field")}
+        values = _fields(account)
+        if (values.get("name"), values.get("active"), values.get("sequence")) != ("系统用户", "True", "30") or (
+            refs.get("parent_id") != "smart_construction_core.menu_sc_business_config_center"
+            or refs.get("action") != f"smart_construction_core.{action_id}"
+            or _action_groups(account) != _action_groups(action)
+        ):
+            errors.append("system users must retain its secured action under product configuration")
     payroll_action = records.get("action_sc_payroll_management")
     payroll_menu = menuitems.get("menu_sc_payroll_management")
     if payroll_action is None or payroll_menu is None:

@@ -413,6 +413,31 @@ class TestScenarioDirectInitialization(
                 "employee-role-shortcut-target",
                 internal_group,
             )
+            from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+            accounts = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+            account_action = self.env.ref("smart_construction_core.action_sc_runtime_user_management")
+            self.assertEqual(accounts.parent_id, self.env.ref("smart_construction_core.menu_sc_business_config_center"))
+            self.assertEqual(accounts.action, account_action)
+            self.assertEqual(accounts.groups_id, account_action.groups_id)
+            self.assertTrue(accounts.sc_scenario_exempt)
+            employees = self.env.ref("smart_construction_core.menu_sc_employee_management")
+            self.assertEqual(employees.parent_id, self.env.ref("smart_construction_core.menu_sc_hr_admin_center"))
+            office = create_user(
+                "employee-role-shortcut-office",
+                internal_group | self.env.ref("smart_construction_core.group_sc_cap_office_admin"),
+            )
+            for principal, allowed in ((actor, True), (office, False), (target, False)):
+                env = self.env(user=principal.id, su=False)
+                service = MenuFactService(env)
+                access = service.entry_access(menu_id=accounts.id, action_id=account_action.id)
+                self.assertEqual(access["visible"], allowed, access)
+                self.assertEqual(access["allowed"], allowed, access)
+                direct = service.entry_access(action_id=account_action.id)
+                self.assertEqual(direct["allowed"], allowed, direct)
+                if not allowed:
+                    self.assertEqual(direct["reason_code"], "NATIVE_ACTION_GROUP_DENIED", direct)
+
             from odoo.addons.smart_core.security import tenant_payload_operator as lifecycle
             from odoo.addons.smart_core.tests.test_tenant_payload_operator_lifecycle import (
                 TestTenantPayloadOperatorLifecycle,
@@ -1010,6 +1035,86 @@ class TestScenarioDirectInitialization(
         form_flags = create_form["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]
         self.assertTrue(form_flags["create"])
 
+    def _assert_product_default_role_account_conflict(self, users, role, values):
+        """Fail the real create savepoint at flush, then explicitly resubmit once."""
+        from psycopg2.errors import SerializationFailure
+        from odoo.addons.smart_core.core.http_result_policy import result_http_status
+        from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        env = users.env
+        self.assertFalse(env.su)
+        self.assertTrue(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
+        accounts = users.with_context(active_test=False)
+        login_domain = [("login", "=", values["login"])]
+        self.assertFalse(accounts.search(login_domain))
+        attempted = []
+        sqlstates = []
+
+        def submit():
+            return ApiDataHandler(env).run(payload={
+                "intent": "api.data",
+                "params": {"model": "res.users", "op": "create", "vals": deepcopy(values)},
+            })
+
+        def grant_rows(user):
+            assignment = env["sc.user.role.assignment"].search([
+                ("user_id", "=", user.id), ("role_id", "=", role.id),
+            ]).ensure_one()
+            self.assertEqual(assignment.state, "active")
+            batch = env["sc.business.role.change"].search([
+                ("assignment_ids", "in", assignment.ids), ("operation", "=", "grant"),
+            ]).ensure_one()
+            event = env["sc.business.role.event"].search([
+                ("assignment_id", "=", assignment.id), ("action", "=", "activate"),
+            ]).ensure_one()
+            return user, assignment, batch, event
+
+        def conflict_on_flush():
+            # PostgreSQL supplies both the driver exception and its SQLSTATE.
+            try:
+                env.cr.execute(
+                    "DO $$ BEGIN RAISE SQLSTATE '40001' USING MESSAGE = 'account fixture'; END; $$",
+                    log_exceptions=False,
+                )
+            except SerializationFailure as error:
+                sqlstates.append(error.pgcode)
+                raise
+
+        original = NativeOperationProxy.create
+
+        def create_then_conflict(proxy, model, vals, **kwargs):
+            result = original(proxy, model, vals, **kwargs)
+            if model._name == "res.users" and vals.get("login") == values["login"]:
+                self.assertFalse(model.env.su)
+                self.assertIs(model.env.cr, env.cr)
+                attempted.append(grant_rows(result))
+                env.cr.precommit.add(conflict_on_flush)
+            return result
+
+        with patch.object(NativeOperationProxy, "create", create_then_conflict):
+            rejected = submit()
+        self.assertEqual(sqlstates, ["40001"])
+        self.assertEqual(len(attempted), 1)
+        self.assertIs(rejected["ok"], False)
+        self.assertEqual(result_http_status(rejected), 409, rejected)
+        self.assertEqual(rejected["error"]["code"], "CONFLICT")
+        self.assertEqual(rejected["error"]["reason_code"], "CONFLICT")
+        self.assertNotIn("account fixture", rejected["error"]["message"])
+        self.assertIs(rejected["error"]["retryable"], True)
+        # Check the same transaction before any test teardown or explicit rollback.
+        self.assertFalse(accounts.search(login_domain))
+        for row in attempted[0]:
+            self.assertFalse(row.exists(), row._name)
+
+        accepted = submit()
+        self.assertIsInstance(accepted, tuple, accepted)
+        account = accounts.search(login_domain).ensure_one()
+        self.assertEqual(accepted[0]["id"], account.id)
+        grant_rows(account)
+        print("DEFAULT_ROLE_ACCOUNT_CONFLICT=40001 rollback=verified resubmitted=1", flush=True)
+        return users.browse(account.id)
+
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -1243,7 +1348,7 @@ class TestScenarioDirectInitialization(
         self.assertEqual(finance_grant.version_id, finance_role.current_version_id)
         self.assertTrue(finance.has_group("smart_construction_core.group_sc_cap_finance_user"))
         manager_role = defaults["pm"]
-        manager = Users.create({
+        manager = self._assert_product_default_role_account_conflict(Users, manager_role, {
             "name": "Project manager default role fixture",
             "login": "material-duty-default-project-manager",
             "company_id": company.id,
@@ -5963,7 +6068,7 @@ class TestScenarioDirectInitialization(
         )
         location = index[menu_ids[menu.id]]
         self.assertEqual(location["location"], "scenario")
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
         authority = {
             "primary_actions": [{
                 "menu_id": menu.id,
@@ -6083,7 +6188,7 @@ class TestScenarioDirectInitialization(
         Entry = self.env["sc.product.scenario.entry"].sudo()
         menu_xmlids = (
             "smart_construction_core.menu_sc_my_work",
-            "smart_construction_core.menu_sc_runtime_user_management",
+            "smart_construction_core.menu_sc_employee_management",
             "smart_construction_core.menu_sc_business_config_workbench",
         )
         menus = {
@@ -6169,7 +6274,7 @@ class TestScenarioDirectInitialization(
         ], limit=1)
         admin_entry = Entry.search([
             ("menu_id", "=", menus[
-                "smart_construction_core.menu_sc_runtime_user_management"
+                "smart_construction_core.menu_sc_employee_management"
             ].id),
         ], limit=1)
         filtered = filter_business_authority(
@@ -6441,7 +6546,7 @@ class TestScenarioDirectInitialization(
             ("menu_id", "=", menu.id),
         ], limit=1)
         self.assertTrue(entry)
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
         self.assertTrue(menu.sc_scenario_exempt)
 
     def _assert_boolean_analysis(self):
