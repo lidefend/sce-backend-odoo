@@ -1382,6 +1382,27 @@ def native_configuration_xml(path, text):
     return ElementTree.tostring(tree, encoding='unicode')
 
 
+def _menu_reload_names(domain):
+    if (
+        not isinstance(domain, list) or len(domain) != 4
+        or domain[0] != ('module', '=', CONFIG_MODULE)
+        or domain[2:] != [('model', '=', 'ir.ui.menu'), ('noupdate', '=', True)]
+        or domain[-1][2] is not True
+        or not isinstance(domain[1], tuple) or len(domain[1]) != 3
+        or domain[1][0] != 'name'
+    ):
+        raise ValueError('unsupported native menu XMLID reload')
+    _, operator, value = domain[1]
+    names = [value] if operator == '=' else value if operator == 'in' else None
+    if (
+        not isinstance(names, list) or not names
+        or not all(isinstance(name, str) and re.fullmatch(r'menu_sc_[a-z0-9_]+', name) for name in names)
+        or len(set(names)) != len(names)
+    ):
+        raise ValueError('unsupported native menu XMLID reload')
+    return names
+
+
 def initialization_function_declarations(path, text):
     """Validate and describe the registered installation fact functions."""
     tree = ElementTree.fromstring(text)
@@ -1554,17 +1575,11 @@ def initialization_function_declarations(path, text):
             if (
                 path != f'addons/{CONFIG_MODULE}/views/menu_product_contract_completion_v1.xml'
                 or len(values[0]) != 1
-                or domain != [
-                    ('module', '=', CONFIG_MODULE),
-                    ('name', '=', 'menu_sc_material_center'),
-                    ('model', '=', 'ir.ui.menu'),
-                    ('noupdate', '=', True),
-                ]
-                or domain[-1][2] is not True
                 or changes != {'noupdate': False}
                 or changes['noupdate'] is not False
             ):
                 raise ValueError('unsupported native menu XMLID reload')
+            _menu_reload_names(domain)
         declarations.append({
             'model': model,
             'name': name,
@@ -1789,8 +1804,12 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                     owners.append((owner, node.get('id')))
         return owners[0] if len(owners) == 1 else None
 
-    def configuration(text):
+    def configuration(text, previous_text=None):
         tree = ElementTree.fromstring(text)
+        previous_menus = {
+            node.get('id'): {key: value for key, value in node.attrib.items() if key != 'groups'}
+            for node in ElementTree.fromstring(previous_text or text).iter('menuitem')
+        }
         if tree.tag != 'odoo':
             raise ValueError('not a native configuration document')
         records, deletions, functions, security = [], [], [], []
@@ -1799,22 +1818,39 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 children = list(node)
                 for index, child in enumerate(children):
                     if child.tag == 'function' and child.get('model') == 'ir.model.data':
-                        menu_id = 'menu_sc_material_center'
-                        adjacent = children[index + 1:index + 2]
+                        search = child.find('function/value')
+                        if search is None:
+                            raise ValueError('native menu XMLID reload requires a literal search')
+                        menu_ids = _menu_reload_names(ast.literal_eval(search.get('eval')))
+                        adjacent = children[index + 1:index + 1 + len(menu_ids)]
                         if (
                             (node is not tree and node not in tree.findall('data'))
                             or node.get('noupdate', tree.get('noupdate', '0')).lower()
                             not in ('0', 'false', 'no', 'n', 'f')
-                            or len(adjacent) != 1
-                            or adjacent[0].tag != 'record'
-                            or adjacent[0].attrib != {'id': menu_id, 'model': 'ir.ui.menu'}
-                            or len(adjacent[0]) != 1
-                            or adjacent[0][0].tag != 'field'
-                            or set(adjacent[0][0].attrib) != {'name', 'eval'}
-                            or adjacent[0][0].get('name') != 'groups_id'
-                            or len(tree.findall(f".//record[@id='{menu_id}']")) != 1
+                            or [declaration.get('id') for declaration in adjacent] != menu_ids
                         ):
                             raise ValueError('menu XMLID reload requires its adjacent groups-only declaration')
+                        for menu_id, declaration in zip(menu_ids, adjacent):
+                            groups_only_record = (
+                                declaration.tag == 'record'
+                                and declaration.attrib == {'id': menu_id, 'model': 'ir.ui.menu'}
+                                and len(declaration) == 1 and declaration[0].tag == 'field'
+                                and set(declaration[0].attrib) == {'name', 'eval'}
+                                and declaration[0].get('name') == 'groups_id'
+                            )
+                            unchanged_menu = (
+                                declaration.tag == 'menuitem'
+                                and not len(declaration) and bool(declaration.get('groups'))
+                                and {
+                                    key: value for key, value in declaration.attrib.items() if key != 'groups'
+                                } == previous_menus.get(menu_id)
+                            )
+                            if (
+                                not (groups_only_record or unchanged_menu)
+                                or sum(1 for entry in tree.iter() if entry.tag in ('record', 'menuitem')
+                                       and entry.get('id') == menu_id) != 1
+                            ):
+                                raise ValueError('menu XMLID reload requires its adjacent groups-only declaration')
                     walk(child)
             elif node.tag == 'record' and node.get('model') in NATIVE_MODELS and node.get('id'):
                 records.append((node.get('id'), node.get('model')))
@@ -2025,7 +2061,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 new_deletions,
                 new_functions,
                 new_security,
-            ) = configuration(new_text)
+            ) = configuration(new_text, old_text)
             old_function_identities = Counter(
                 tuple(row['identity']) for row in old_functions
             )
@@ -2040,10 +2076,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 )
             if new_functions:
                 initialization_functions[path] = new_functions
-            reloaded_material_groups = any(
+            reloaded_menu_groups = any(
                 function['model'] == 'ir.model.data' for function in new_functions
             )
-            if reloaded_material_groups or old_security != new_security or (path.endswith('.csv') and old_text != new_text):
+            if reloaded_menu_groups or old_security != new_security or (path.endswith('.csv') and old_text != new_text):
                 authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
             deletions[path] = new_deletions

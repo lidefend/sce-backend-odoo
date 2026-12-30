@@ -1331,29 +1331,41 @@ class ConfigurationFactReconciliationMixin:
                 )
                 checked += 1
             elif model == "ir.model.data" and name == "write":
-                adjacent = node.xpath("following-sibling::*[1]")
-                self.assertEqual(len(adjacent), 1, path)
-                declaration = adjacent[0]
-                identity = declaration.get("id")
-                self.assertEqual(declaration.tag, "record", path)
-                self.assertEqual(declaration.get("model"), "ir.ui.menu", identity)
-                self.assertEqual([field.get("name") for field in declaration], ["groups_id"], identity)
-                xmlid_domain = [
-                    ("module", "=", CONFIGURATION_MODULE),
-                    ("name", "=", identity),
-                    ("model", "=", "ir.ui.menu"),
-                ]
-                self.assertEqual(args[0], xmlid_domain + [("noupdate", "=", True)], identity)
-                self.assertEqual(args[1], {"noupdate": False}, identity)
-                data = self.env["ir.model.data"].sudo().search(xmlid_domain).ensure_one()
-                menu = self.env.ref(f"{CONFIGURATION_MODULE}.{identity}")
-                self.assertEqual(data.res_id, menu.id, identity)
-                self.assertTrue(data.noupdate, (identity, "product menu protection was not reapplied"))
-                self._assert_source_values(
-                    relative, identity, menu,
-                    {"groups_id": etree.tostring(declaration[0], encoding="unicode")},
-                )
-                checked += 1
+                self.assertEqual(len(args[0]), 4, path)
+                module, names_domain, model_domain, noupdate = args[0]
+                self.assertEqual(module, ("module", "=", CONFIGURATION_MODULE), path)
+                self.assertEqual(model_domain, ("model", "=", "ir.ui.menu"), path)
+                self.assertEqual(noupdate[:2], ("noupdate", "="), path)
+                self.assertIs(noupdate[2], True, path)
+                field, operator, selection = names_domain
+                self.assertEqual(field, "name", path)
+                self.assertIn(operator, ("=", "in"), path)
+                identities = [selection] if operator == "=" else selection
+                self.assertIsInstance(identities, list, path)
+                self.assertTrue(identities, path)
+                self.assertEqual(len(set(identities)), len(identities), path)
+                self.assertEqual(args[1], {"noupdate": False}, path)
+                self.assertIs(args[1]["noupdate"], False, path)
+                adjacent = node.xpath("following-sibling::*")[:len(identities)]
+                self.assertEqual([declaration.get("id") for declaration in adjacent], identities, path)
+                for identity, declaration in zip(identities, adjacent):
+                    self.assertRegex(identity, r"^menu_sc_[a-z0-9_]+$", path)
+                    if declaration.tag == "menuitem":
+                        self.assertTrue(declaration.get("groups"), identity)
+                        groups = {"groups": declaration.get("groups")}
+                    else:
+                        self.assertEqual(declaration.tag, "record", path)
+                        self.assertEqual(declaration.get("model"), "ir.ui.menu", identity)
+                        self.assertEqual([field.get("name") for field in declaration], ["groups_id"], identity)
+                        groups = {"groups_id": etree.tostring(declaration[0], encoding="unicode")}
+                    data = self.env["ir.model.data"].sudo().search([
+                        module, ("name", "=", identity), model_domain,
+                    ]).ensure_one()
+                    menu = self.env.ref(f"{CONFIGURATION_MODULE}.{identity}")
+                    self.assertEqual(data.res_id, menu.id, identity)
+                    self.assertTrue(data.noupdate, (identity, "product menu protection was not reapplied"))
+                    self._assert_source_values(relative, identity, menu, groups)
+                    checked += 1
             elif model == "sc.product.scenario" and name == (
                 "initialize_navigation_entry_exemptions"
             ):
