@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "9b841658bde565a0da6acdeea6be2fa8b5f25d84",
+  "baseline_sha": "3289ba92de444e9f32c887f81ae0c77b46b8f9a2",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/AUTH-NAV-ARTIFACT-PD002.yaml",
@@ -66,7 +66,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Hand off the local candidate and redacted guard results for independent review. Await explicit authorization before publication.",
+  "next_exact_step": "Verify the release blocker fix against current main, then publish through the protected PR workflow.",
   "id": "AUTH-NAV-ARTIFACT-PD002",
   "branch": "fix/auth-nav-artifact-pd002",
   "status": "verification_pending",
