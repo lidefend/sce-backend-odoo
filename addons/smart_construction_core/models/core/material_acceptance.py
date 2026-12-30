@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 import json
+import math
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tools.float_utils import float_compare
+from odoo.tools.float_utils import float_compare, float_round
 
 from .equipment_management import (
     _COST_SOURCE_STATE_CONTEXT_KEY,
@@ -151,7 +152,7 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
             raise ValidationError(_("明细品项必须与来源单据的实际采购品项一致。"))
         vals["product_id"] = product.id
 
-    def _sc_apply_line_defaults(self, vals, *, require_supplier=False, require_unit_price=False):
+    def _sc_apply_line_defaults(self, vals, *, require_supplier=False, require_unit_price=False, default_qty=True):
         defaulted_fields = []
         if require_supplier and not vals.get("supplier_id"):
             vals["supplier_id"] = self._sc_default_supplier_id()
@@ -166,7 +167,7 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
         elif not vals.get("product_id") and not vals.get("source_material_plan_line_id"):
             vals["product_id"] = self._sc_default_product_id()
             defaulted_fields.append("product_id")
-        if not vals.get("qty"):
+        if default_qty and not vals.get("qty"):
             vals["qty"] = 1.0
             defaulted_fields.append("qty")
         if require_unit_price and vals.get("unit_price") is None:
@@ -821,16 +822,15 @@ class ScMaterialPurchaseRequest(models.Model):
         return action
 
     def _prepare_acceptance_line_vals(self, line):
-        qty = line.qty or 1.0
         return {
             "purchase_request_line_id": line.id,
             "product_id": line.product_id.id,
             "material_catalog_id": line.material_catalog_id.id,
             "material_spec": line.material_spec,
             "product_uom_id": line.product_uom_id.id,
-            "planned_qty": qty,
-            "received_qty": qty,
-            "accepted_qty": qty,
+            "planned_qty": line.qty,
+            "received_qty": 0.0,
+            "accepted_qty": 0.0,
             "issue_note": line.note,
         }
 
@@ -1075,7 +1075,6 @@ class ScMaterialAcceptance(models.Model):
 
     @api.model
     def _prepare_purchase_order_acceptance_line_vals(self, line):
-        qty = line.product_qty or 1.0
         rfq_line = line.source_material_rfq_line_id
         request_line = line.source_material_purchase_request_line_id
         material_catalog = rfq_line.material_catalog_id if rfq_line else request_line.material_catalog_id
@@ -1086,9 +1085,9 @@ class ScMaterialAcceptance(models.Model):
             "material_catalog_id": material_catalog.id if material_catalog else False,
             "material_spec": material_spec or "",
             "product_uom_id": line.product_uom.id,
-            "planned_qty": qty,
-            "received_qty": qty,
-            "accepted_qty": qty,
+            "planned_qty": line.product_qty,
+            "received_qty": 0.0,
+            "accepted_qty": 0.0,
             "issue_note": line.name,
         }
 
@@ -1134,8 +1133,7 @@ class ScMaterialAcceptance(models.Model):
         self._sc_require_material_user(_("提交材料验收"))
         for record in self:
             record._sc_require_state({"draft", "submitted"}, _("提交材料验收"))
-            if not record.line_ids:
-                raise ValidationError(_("提交前必须维护验收明细。"))
+            record.line_ids._check_actual_quantities()
         snapshots = {record.id: record._sc_material_audit_payload() for record in self}
         self._sc_warn_system_defaults_on_action(_("提交材料验收"))
         self.with_context(skip_validation_check=True)._write_acceptance_state({"state": "submitted"})
@@ -1156,7 +1154,7 @@ class ScMaterialAcceptance(models.Model):
         for record in self:
             self.env["sc.approval.policy"].ensure_handling_ready(record, ("approved",))
             record._sc_require_state({"draft", "approved"}, _("验收通过"))
-            record.line_ids._check_quantities()
+            record.line_ids._check_actual_quantities()
         snapshots = {record.id: record._sc_material_audit_payload() for record in self}
         self._sc_warn_system_defaults_on_action(_("验收通过"))
         self._write_acceptance_state({"state": "accepted", "rejection_reason": False})
@@ -1238,7 +1236,7 @@ class ScMaterialAcceptanceLine(models.Model):
     rejected_qty = fields.Float(string="不合格数量")
     sampled_qty = fields.Float(string="送检数量")
     returned_qty = fields.Float(string="退场数量")
-    result = fields.Selection([("accepted", "合格"), ("partial", "部分合格"), ("rejected", "不合格")], string="验收结果", default="accepted", index=True)
+    result = fields.Selection([("accepted", "合格"), ("partial", "部分合格"), ("rejected", "不合格")], string="验收结果", index=True)
     quality_status = fields.Selection([("unknown", "未判定"), ("qualified", "合格"), ("unqualified", "不合格")], string="质量状态", default="unknown", index=True)
     issue_note = fields.Text(string="问题说明")
 
@@ -1274,17 +1272,12 @@ class ScMaterialAcceptanceLine(models.Model):
                 ):
                     raise ValidationError(_("验收明细必须来自本单同公司、同项目的采购订单行。"))
                 self._sc_apply_receipt_source_product(vals, source.product_id)
-            input_qty = vals.get("qty")
-            self._sc_apply_line_defaults(vals)
+            self._sc_apply_line_defaults(vals, default_qty=False)
             if source:
                 self._sc_apply_receipt_source_product(vals, source.product_id)
-            default_qty = vals.pop("qty", None)
-            if vals.get("received_qty") is None:
-                vals["received_qty"] = input_qty or vals.get("accepted_qty") or default_qty or 1.0
-                self._sc_mark_system_defaults(vals, ["received_qty"])
-            if vals.get("accepted_qty") is None:
-                vals["accepted_qty"] = vals.get("received_qty") or 1.0
-                self._sc_mark_system_defaults(vals, ["accepted_qty"])
+            # Odoo Float treats an unset value as zero. Never infer one observation from another.
+            vals.setdefault("received_qty", 0.0)
+            vals.setdefault("accepted_qty", 0.0)
         return super().create(vals_list)
 
     @api.onchange("product_id")
@@ -1316,12 +1309,48 @@ class ScMaterialAcceptanceLine(models.Model):
     def _check_quantities(self):
         self._sc_validate_material_uom()
         for record in self:
-            if record.received_qty < 0 or record.accepted_qty < 0 or record.rejected_qty < 0 or record.sampled_qty < 0 or record.returned_qty < 0:
-                raise ValidationError(_("材料验收数量不能为负数。"))
-            if record.accepted_qty + record.rejected_qty > record.received_qty:
+            rounding = record._actual_qty_rounding()
+            digits = record.env["decimal.precision"].precision_get("Product Unit of Measure")
+            for qty in (record.received_qty, record.accepted_qty, record.rejected_qty, record.returned_qty):
+                if not math.isfinite(qty) or qty < 0:
+                    raise ValidationError(_("材料验收数量必须是非负数。"))
+                # A balanced total can still contain fractions outside the UoM step.
+                # Allow binary float noise only, never round entered quantities into balance.
+                rounded = float_round(qty, precision_rounding=rounding)
+                product_qty = float_round(qty, precision_digits=digits)
+                if (qty and not rounded) or max(abs(qty - rounded), abs(qty - product_qty)) > 2 * math.ulp(qty):
+                    raise ValidationError(_("到场、合格、不合格和退场数量必须符合材料单位的舍入精度。"))
+            if record.sampled_qty < 0:
+                raise ValidationError(_("送检数量不能为负数。"))
+            if record._compare_actual_quantities() < 0:
                 raise ValidationError(_("合格数量与不合格数量之和不能大于到场数量。"))
-            if record.returned_qty > record.rejected_qty:
+            if float_compare(record.returned_qty, record.rejected_qty, precision_rounding=rounding) > 0:
                 raise ValidationError(_("退场数量不能大于不合格数量。"))
+
+    def _actual_qty_rounding(self):
+        rounding = (self.product_uom_id or self.product_id.uom_id).rounding
+        if not rounding or not math.isfinite(rounding) or rounding <= 0:
+            raise ValidationError(_("请检查材料单位的舍入精度。"))
+        return rounding
+
+    def _compare_actual_quantities(self):
+        return float_compare(
+            self.received_qty, self.accepted_qty + self.rejected_qty,
+            precision_rounding=self._actual_qty_rounding(),
+        )
+
+    def _check_actual_quantities(self):
+        if not self:
+            raise ValidationError(_("请先维护验收明细。"))
+        self._check_quantities()
+        for line in self:
+            if line.received_qty <= 0:
+                raise ValidationError(_("请填写本次实际到场数量。"))
+            if line._compare_actual_quantities() != 0:
+                raise ValidationError(_("合格数量与不合格数量之和必须等于本次到场数量。"))
+            expected = "rejected" if not line.accepted_qty else "partial" if line.rejected_qty else "accepted"
+            if line.result != expected:
+                raise ValidationError(_("请选择与合格、不合格数量一致的验收结果。"))
 
 
 class ScMaterialInbound(models.Model):
@@ -1686,8 +1715,7 @@ class ScMaterialInbound(models.Model):
             record.line_ids = [(5, 0, 0)] + [
                 (0, 0, record._prepare_acceptance_inbound_line_vals(line))
                 for line in acceptance.line_ids
-                if line.result in ("accepted", "partial")
-                and (line.accepted_qty if acceptance.purchase_order_id else line.accepted_qty or line.received_qty)
+                if line.result in ("accepted", "partial") and line.accepted_qty > 0
             ]
 
     def _prepare_acceptance_inbound_line_vals(self, line):
@@ -1723,7 +1751,7 @@ class ScMaterialInbound(models.Model):
             "material_catalog_id": line.material_catalog_id.id,
             "material_spec": line.material_spec,
             "product_uom_id": target_uom.id,
-            "qty": line.accepted_qty if line.purchase_order_line_id else line.accepted_qty or line.received_qty,
+            "qty": line.accepted_qty,
             "unit_price": source_price,
             "note": line.issue_note,
         }
@@ -1935,6 +1963,8 @@ class ScMaterialInbound(models.Model):
         for record in self:
             self.env["sc.approval.policy"].ensure_handling_ready(record, ("approved",))
             record._sc_require_state({"draft", "approved"}, _("确认材料入库"))
+            if not record.line_ids:
+                raise ValidationError(_("确认入库前必须维护入库明细。"))
             record.line_ids._check_qty()
             if record.acceptance_id and record.acceptance_id.state != "accepted":
                 raise ValidationError(_("只有验收通过的材料才能办理入库。"))
@@ -2062,7 +2092,7 @@ class ScMaterialInboundLine(models.Model):
                 ):
                     raise ValidationError(_("采购入库明细必须来自本单同公司、同项目的验收明细。"))
                 self._sc_apply_receipt_source_product(vals, source.product_id)
-            self._sc_apply_line_defaults(vals)
+            self._sc_apply_line_defaults(vals, default_qty=not source)
             if source and source.purchase_order_line_id:
                 self._sc_apply_receipt_source_product(vals, source.product_id)
         return super().create(vals_list)
@@ -2102,12 +2132,19 @@ class ScMaterialInboundLine(models.Model):
                 continue
             record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id", "acceptance_line_id", "inbound_id")
     def _check_qty(self):
         self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("入库数量必须大于0。"))
+            source = record.acceptance_line_id
+            acceptance = record.inbound_id.acceptance_id
+            if acceptance or source:
+                if not source or source.acceptance_id != acceptance or source.product_id != record.product_id:
+                    raise ValidationError(_("入库明细必须对应本单的验收明细和品项。"))
+                if source.result not in ("accepted", "partial") or source.accepted_qty <= 0:
+                    raise ValidationError(_("只能将验收合格的数量办理入库。"))
 
 
 class ScMaterialOutbound(models.Model):
@@ -2118,7 +2155,8 @@ class ScMaterialOutbound(models.Model):
     _sc_readonly_navigation_button_methods = {"action_open_transfer_inbound"}
     _FACT_IMMUTABLE_FIELDS = {
         "outbound_type", "project_id", "outbound_date", "currency_id",
-        "receiver_id", "line_ids",
+        "receiver_id", "receiver_user_id", "keeper_id", "purpose", "line_ids",
+        "warehouse_id", "source_location_id", "dest_warehouse_id", "dest_location_id",
     }
 
     name = fields.Char(string="出库单号", required=True, default="新建", tracking=True)
@@ -2193,6 +2231,9 @@ class ScMaterialOutbound(models.Model):
         tracking=True,
     )
     line_ids = fields.One2many("sc.material.outbound.line", "outbound_id", string="出库明细")
+    project_material_product_ids = fields.Many2many(
+        "product.product", compute="_compute_project_material_products", compute_sudo=False,
+    )
     purpose = fields.Char(string="领用用途")
     reject_reason = fields.Char(string="审批驳回原因", readonly=True, copy=False)
     note = fields.Text(string="出库说明")
@@ -2203,12 +2244,51 @@ class ScMaterialOutbound(models.Model):
     legacy_fact_type = fields.Char(string="来源业务类型", index=True)
 
     _sql_constraints = [
+        ("material_outbound_picking_unique", "unique(stock_picking_id)",
+         "原生库存移动已关联其他材料出库单。"),
         (
             "legacy_material_outbound_unique",
             "unique(legacy_fact_model, legacy_fact_id)",
             "来源通用材料出库记录已迁移为出库单。",
         ),
     ]
+
+    @api.depends("outbound_type", "project_id", "warehouse_id", "source_location_id")
+    @api.depends_context("uid", "company")
+    def _compute_project_material_products(self):
+        product_model = self.env["product.product"]
+        for record in self:
+            record.project_material_product_ids = product_model.browse()
+            if record.outbound_type in ("issue", "transfer"):
+                buckets = record._sc_project_material_source()
+                if buckets:
+                    record.project_material_product_ids = product_model.search([
+                        ("id", "in", sorted({bucket[0] for bucket, available in buckets.items() if available > 0})),
+                        ("type", "=", "product"), ("default_code", "!=", "SC-SYSTEM-DEFAULT-MATERIAL"),
+                        ("company_id", "in", [False, record.project_id.company_id.id]),
+                    ])
+
+    def _sc_project_material_source(self, product_ids=None, *, require_scope=False):
+        self.ensure_one()
+        project, warehouse, location = self.project_id, self.warehouse_id, self.source_location_id
+        if not project or not warehouse or not location or project.company_id != self.env.company:
+            if require_scope:
+                raise ValidationError(_("请先选择当前公司已获授权的项目、仓库和实际出库库位。"))
+            return {}
+        try:
+            project.check_access_rights("read")
+            project.check_access_rule("read")
+            self._check_stock_warehouse_location(warehouse, location)
+        except (AccessError, ValidationError):
+            if require_scope:
+                raise
+            return {}
+        if location.sc_material_storage_state != "protected":
+            if require_scope:
+                raise ValidationError(_("请使用已核对启用项目材料保护的实际仓储库位办理项目领用或调拨。"))
+            return {}
+        buckets, _blocked = self.env["stock.quant"]._sc_project_material_buckets(project, location, product_ids)
+        return buckets
 
     @api.depends("line_ids.amount")
     def _compute_amount_total(self):
@@ -2219,9 +2299,13 @@ class ScMaterialOutbound(models.Model):
     def create(self, vals_list):
         if (
             self.env.context.get(_COST_SOURCE_STATE_CONTEXT_KEY) is not _COST_SOURCE_STATE_TOKEN
-            and any(vals.get("state", "draft") != "draft" for vals in vals_list)
+            and any(
+                vals.get("state", self.env.context.get("default_state", "draft")) != "draft"
+                or vals.get("stock_picking_id", self.env.context.get("default_stock_picking_id"))
+                for vals in vals_list
+            )
         ):
-            raise UserError(_("材料出库状态只能通过受控业务动作推进。"))
+            raise UserError(_("材料出库状态及库存凭证只能通过受控业务动作维护。"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
             self._sc_apply_system_defaults(
@@ -2240,15 +2324,18 @@ class ScMaterialOutbound(models.Model):
 
     def write(self, vals):
         if (
-            "state" in vals
+            {"state", "stock_picking_id"}.intersection(vals)
             and self.env.context.get(_COST_SOURCE_STATE_CONTEXT_KEY) is not _COST_SOURCE_STATE_TOKEN
         ):
-            raise UserError(_("材料出库状态只能通过受控业务动作推进。"))
+            raise UserError(_("材料出库状态及库存凭证只能通过受控业务动作维护。"))
         if self._FACT_IMMUTABLE_FIELDS & set(vals):
             locked = self.filtered(lambda record: record.state in ("submitted", "approved", "issued"))
             if locked:
                 raise UserError(_("已提交或已出库的材料出库事实不可修改；请先通过受控流程退回草稿。"))
-        return super().write(vals)
+        result = super().write(vals)
+        if {"outbound_type", "project_id", "warehouse_id", "source_location_id"} & set(vals):
+            self.filtered(lambda record: record.outbound_type in ("issue", "transfer")).line_ids._check_qty()
+        return result
 
     def _write_cost_source_state(self, vals):
         return self.with_context(
@@ -2290,32 +2377,138 @@ class ScMaterialOutbound(models.Model):
 
     def action_issue(self):
         self._sc_require_material_manager(_("确认材料出库"))
-        for record in self:
-            self.env["sc.approval.policy"].ensure_handling_ready(record, ("approved",))
-            record._sc_require_state({"draft", "approved"}, _("确认材料出库"))
-            record.line_ids._check_qty()
-        return self._complete_issue()
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        if not self:
+            return True
+        with self.env.cr.savepoint():
+            self.env.cr.execute(
+                "SELECT id FROM sc_material_outbound WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+                [self.ids],
+            )
+            self.invalidate_recordset(["state", "stock_picking_id"])
+            pending = self.sorted("id").filtered(
+                lambda record: record.state != "issued" or record.stock_picking_id.state != "done",
+            )
+            locations = self.env["stock.location"]
+            for record in pending:
+                self.env["sc.approval.policy"].ensure_handling_ready(record, ("approved",))
+                record._sc_require_state({"draft", "approved"}, _("确认材料出库"))
+                if not record.line_ids:
+                    raise ValidationError(_("确认出库前必须维护出库明细。"))
+                if record.outbound_type in ("issue", "return", "transfer"):
+                    if record.company_id != record.env.company:
+                        raise ValidationError(_("材料出库必须在项目所属公司办理。"))
+                    record.project_id.check_access_rights("read")
+                    record.project_id.check_access_rule("read")
+                    record._check_stock_warehouse_location(record.warehouse_id, record.source_location_id)
+                    locations |= record.source_location_id
+                if record.outbound_type == "transfer":
+                    destination = record.dest_location_id or record.dest_warehouse_id.lot_stock_id
+                    record._check_stock_warehouse_location(record.dest_warehouse_id, destination)
+                    locations |= destination
+            locations.filtered(lambda location: location.sc_material_storage_state == "protected")._sc_lock_physical_stock()
+            for record in pending:
+                record.line_ids._check_qty()
+                if record.outbound_type in ("issue", "return", "loss"):
+                    self.env["project.cost.ledger"]._lock_generated_source_headers([(record._name, record.id)])
+                record._complete_issue()
+        return True
 
     def _complete_issue(self):
-        self.ensure_one() if len(self) == 1 else None
-        for record in self:
-            record._validate_return_authority(lock=True)
-        snapshots = {record.id: record._sc_material_audit_payload() for record in self}
+        self.ensure_one()
+        if self.outbound_type == "loss" and self.source_location_id.sc_material_storage_state != "ordinary":
+            raise ValidationError(_(
+                "受保护储位的实物损耗须在原生库存盘点登记实际数量、工程来源和差异原因。"
+            ))
+        before = self._sc_material_audit_payload()
         self._sc_warn_system_defaults_on_action(_("确认材料出库"))
-        self.with_context(skip_validation_check=True)._write_cost_source_state(
-            {"state": "issued", "reject_reason": False}
+        self._validate_return_authority(lock=True)
+        values = {"state": "issued", "reject_reason": False}
+        if self.outbound_type in ("issue", "return", "transfer"):
+            values["stock_picking_id"] = self._execute_stock_issue().id
+        self.with_context(skip_validation_check=True)._write_cost_source_state(values)
+        if self.outbound_type in ("issue", "return", "loss"):
+            self._sync_cost_ledger_after_issue()
+        self._sc_audit_material_transition(
+            "material_outbound_issued", before, self._sc_material_audit_payload(), action_name="action_issue",
         )
-        for record in self:
-            record._sc_audit_material_transition(
-                "material_outbound_issued",
-                snapshots[record.id],
-                record._sc_material_audit_payload(),
-                action_name="action_issue",
-            )
-            if record.outbound_type in ("issue", "return", "loss"):
-                record._sync_cost_ledger_after_issue()
-            record._sync_transfer_inbound_after_issue()
         return True
+
+    def _check_stock_warehouse_location(self, warehouse, location):
+        warehouse.check_access_rights("read")
+        warehouse.check_access_rule("read")
+        location.check_access_rights("read")
+        location.check_access_rule("read")
+        if (
+            warehouse.company_id != self.company_id or location.company_id != self.company_id
+            or not location.active or location.usage != "internal"
+            or not location.parent_path.startswith(warehouse.view_location_id.parent_path)
+        ):
+            raise ValidationError(_("所选库位必须属于当前公司和办理仓库的实际内部库位。"))
+
+    def _execute_stock_issue(self):
+        self.ensure_one()
+        if self.company_id != self.env.company or self.currency_id != self.company_id.currency_id:
+            raise ValidationError(_("材料出库必须在项目所属公司以公司本位币办理。"))
+        self.project_id.check_access_rights("read")
+        self.project_id.check_access_rule("read")
+        self._check_stock_warehouse_location(self.warehouse_id, self.source_location_id)
+        source = self.source_location_id
+        picking_type = self.warehouse_id.int_type_id
+        if not picking_type or picking_type.code != "internal" or picking_type.company_id != self.company_id:
+            raise ValidationError(_("办理仓库缺少本公司的原生内部库存移动类型。"))
+        origin_moves = self.env["stock.move"]
+        if self.outbound_type == "return":
+            origins = self.line_ids.origin_issue_line_id.outbound_id
+            origin_moves = origins.stock_picking_id.move_ids
+            destination = source
+            source = origins.stock_picking_id.location_dest_id
+            if (
+                len(source) != 1 or source.sc_consumption_project_id != self.project_id
+                or source.company_id != self.company_id or source.usage != "production"
+            ):
+                raise ValidationError(_("项目退库必须来自原领用库存凭证的项目专用消耗库位。"))
+        elif self.outbound_type == "transfer":
+            destination = self.dest_location_id or self.dest_warehouse_id.lot_stock_id
+            self._check_stock_warehouse_location(self.dest_warehouse_id, destination)
+            if source == destination or destination.parent_path.startswith(source.parent_path):
+                raise ValidationError(_("调入库位不得与调出库位相同或位于其下。"))
+        else:
+            destination = self.env["stock.location"]._sc_material_consumption_location(self.project_id)
+        if (source | destination).filtered(
+            lambda location: location.usage == "internal" and location.sc_material_storage_state != "protected"
+        ):
+            raise ValidationError(_("项目材料调拨和领退料必须使用已核对启用保护的实际仓储库位。"))
+        moves = []
+        for line in self.line_ids:
+            line._sc_check_stock_issue_product(check_source=False)
+            origin = origin_moves.filtered(lambda move: move.sc_material_outbound_line_id == line.origin_issue_line_id)
+            if self.outbound_type == "return" and (
+                len(origin) != 1 or origin.state != "done"
+                or not origin.sudo().stock_valuation_layer_ids.filtered("quantity")
+            ):
+                raise ValidationError(_("原领用明细缺少唯一已完成的原生库存移动或原始估值，不能退料。"))
+            moves.append((0, 0, {
+                "name": line.product_id.display_name,
+                "product_id": line.product_id.id,
+                "product_uom": (line.product_uom_id or line.product_id.uom_id).id,
+                "product_uom_qty": line.qty,
+                "company_id": self.company_id.id,
+                "location_id": source.id,
+                "location_dest_id": destination.id,
+                "sc_material_outbound_line_id": line.id,
+                "origin_returned_move_id": origin.id,
+            }))
+        return self.env["stock.picking"]._sc_create_done_material_outbound({
+            "origin": self.name,
+            "company_id": self.company_id.id,
+            "project_id": self.project_id.id,
+            "picking_type_id": picking_type.id,
+            "location_id": source.id,
+            "location_dest_id": destination.id,
+            "move_ids": moves,
+        })
 
     def _check_state_from_condition(self):
         self.ensure_one()
@@ -2354,69 +2547,9 @@ class ScMaterialOutbound(models.Model):
                 action_name="action_on_tier_rejected",
             )
 
-    def _prepare_transfer_inbound_line_vals(self, line):
-        self.ensure_one()
-        return {
-            "product_id": line.product_id.id,
-            "material_catalog_id": line.material_catalog_id.id,
-            "material_spec": line.material_spec,
-            "product_uom_id": line.product_uom_id.id or line.product_id.uom_id.id,
-            "qty": line.qty,
-            "unit_price": line.unit_price or 0.0,
-            "note": line.note,
-        }
-
-    def _prepare_transfer_inbound_vals(self):
-        self.ensure_one()
-        if self.outbound_type != "transfer":
-            return {}
-        if not self.dest_warehouse_id:
-            raise ValidationError(_("材料调拨必须维护调入仓库。"))
-        dest_location_id = self.dest_location_id.id or self._sc_default_location_id(self.dest_warehouse_id.id)
-        if not dest_location_id:
-            raise ValidationError(_("材料调拨必须维护调入库位。"))
-        return {
-            "project_id": self.project_id.id,
-            "inbound_date": self.outbound_date or fields.Date.context_today(self),
-            "warehouse_id": self.dest_warehouse_id.id,
-            "dest_location_id": dest_location_id,
-            "source_transfer_outbound_id": self.id,
-            "note": _("来源调拨出库单：%s") % (self.name or self.display_name),
-            "line_ids": [
-                (0, 0, self._prepare_transfer_inbound_line_vals(line))
-                for line in self.line_ids
-            ],
-        }
-
-    def _sync_transfer_inbound_after_issue(self):
-        self.ensure_one()
-        if self.outbound_type != "transfer":
-            return False
-        Inbound = self.env["sc.material.inbound"].sudo()
-        inbound = self.transfer_inbound_id or Inbound.search(
-            [("source_transfer_outbound_id", "=", self.id)],
-            limit=1,
-        )
-        if not inbound:
-            inbound = Inbound.create(self._prepare_transfer_inbound_vals())
-        if inbound.state == "draft":
-            inbound.action_submit()
-        # The outbound execution may auto-receive only an unconfigured inbound.
-        # Configured review is a durable, separately handled document chain.
-        if inbound.state == "approved" and not inbound.review_ids:
-            inbound.action_receive()
-        if inbound.state not in ("submitted", "approved", "received"):
-            raise ValidationError(_("调拨入库单必须已提交审批或已入库。"))
-        if self.transfer_inbound_id != inbound:
-            self.sudo().write({"transfer_inbound_id": inbound.id})
-        return inbound
-
     def action_open_transfer_inbound(self):
         self.ensure_one()
-        inbound = self.transfer_inbound_id or self.env["sc.material.inbound"].sudo().search(
-            [("source_transfer_outbound_id", "=", self.id)],
-            limit=1,
-        )
+        inbound = self.env["sc.material.inbound"].search([("source_transfer_outbound_id", "=", self.id)], limit=1)
         if not inbound:
             raise ValidationError(_("当前调拨出库单尚未生成调入入库单。"))
         action = self.env.ref("smart_construction_core.action_sc_material_inbound_handling").sudo().read()[0]
@@ -2430,7 +2563,7 @@ class ScMaterialOutbound(models.Model):
         )
         return action
 
-    def _prepare_cost_ledger_vals(self, line, cost_code):
+    def _prepare_cost_ledger_vals(self, line, cost_code, *, source_amount=None):
         material_name = line.material_catalog_id.display_name or line.product_id.display_name or self.name
         sign = -1 if self.outbound_type == "return" else 1
         authority_line = line.origin_issue_line_id if sign < 0 else line
@@ -2442,7 +2575,7 @@ class ScMaterialOutbound(models.Model):
             "date": self.outbound_date or fields.Date.context_today(self),
             "qty": sign * line.qty,
             "uom_id": line.product_uom_id.id or line.product_id.uom_id.id,
-            "source_amount": sign * line.qty * unit_price,
+            "source_amount": sign * line.qty * unit_price if source_amount is None else source_amount,
             "source_currency_id": source_currency.id,
             "partner_id": self.receiver_id.id,
             "source_model": self._name,
@@ -2464,7 +2597,14 @@ class ScMaterialOutbound(models.Model):
         missing = return_lines.filtered(lambda line: not line.origin_issue_line_id)
         if missing:
             raise ValidationError(_("项目退库明细必须选择原领用出库明细。"))
-        origin_ids = sorted(set(return_lines.mapped("origin_issue_line_id").ids))
+        origins = return_lines.mapped("origin_issue_line_id")
+        origins.check_access_rights("read")
+        origins.check_access_rule("read")
+        for line in return_lines:
+            original = line.origin_issue_line_id.outbound_id
+            if original.project_id != line.outbound_id.project_id or original.company_id != line.outbound_id.company_id:
+                raise ValidationError(_("项目退库与原领用明细必须属于同一公司和项目。"))
+        origin_ids = sorted(origins.ids)
         if lock and origin_ids:
             self.env.cr.execute(
                 "SELECT id FROM sc_material_outbound_line WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
@@ -2478,10 +2618,9 @@ class ScMaterialOutbound(models.Model):
             current_qty[origin_id] = current_qty.get(origin_id, 0.0) + line.qty
         for line in return_lines:
             origin = line.origin_issue_line_id
-            if origin.outbound_id.outbound_type != "issue" or origin.outbound_id.state != "issued":
+            original = origin.outbound_id
+            if original.outbound_type != "issue" or original.state != "issued" or original.stock_picking_id.state != "done":
                 raise ValidationError(_("项目退库只能冲销已确认的领用出库明细。"))
-            if origin.outbound_id.project_id != line.outbound_id.project_id:
-                raise ValidationError(_("项目退库与原领用明细必须属于同一项目。"))
             if origin.product_id != line.product_id or origin.product_uom_id != line.product_uom_id:
                 raise ValidationError(_("项目退库的材料和单位必须与原领用明细一致。"))
             if origin.outbound_id.currency_id != line.outbound_id.currency_id:
@@ -2492,8 +2631,6 @@ class ScMaterialOutbound(models.Model):
                 precision_rounding=origin.product_uom_id.rounding,
             ) > 0:
                 raise ValidationError(_("项目退库累计数量不能超过原领用数量。"))
-            if line.unit_price != origin.unit_price:
-                line.unit_price = origin.unit_price
         if lock and current_qty:
             for origin_id in sorted(current_qty):
                 origin = self.env["sc.material.outbound.line"].browse(origin_id)
@@ -2509,10 +2646,53 @@ class ScMaterialOutbound(models.Model):
     def _sync_cost_ledger_after_issue(self):
         self.ensure_one()
         cost_code = self._sc_get_or_create_material_cost_code()
-        Ledger = self.env["project.cost.ledger"].sudo()
-        return Ledger._upsert_generated_cost_rows(
-            [self._prepare_cost_ledger_vals(line, cost_code) for line in self.line_ids]
-        )
+        ledger = self.env["project.cost.ledger"].sudo()
+        if self.outbound_type == "loss":
+            return ledger._upsert_generated_cost_rows([
+                self._prepare_cost_ledger_vals(line, cost_code) for line in self.line_ids
+            ])
+        currency = self.currency_id
+        moves = {move.sc_material_outbound_line_id: move for move in self.stock_picking_id.move_ids}
+        previous_returns = {}
+        values = []
+        for line in self.line_ids.sorted("id"):
+            if self.outbound_type == "return":
+                if not moves[line].sudo().stock_valuation_layer_ids.filtered("quantity"):
+                    raise ValidationError(_("原生退料没有生成反向库存估值，不能确认项目退库。"))
+                origin = line.origin_issue_line_id
+                original_cost = origin.consumption_cost_id.sudo()
+                if (
+                    not original_cost or original_cost.recognition_state != "active"
+                    or original_cost.source_model != self._name
+                    or original_cost.source_id != origin.outbound_id.id
+                    or original_cost.source_line_id != origin.id
+                    or original_cost.source_currency_id != currency or original_cost.source_amount < 0
+                ):
+                    raise ValidationError(_("原领用明细缺少有效的原项目消耗成本，不能冲减。"))
+                previous = previous_returns.get(origin)
+                if previous is None:
+                    previous = origin.returned_qty - sum(
+                        self.line_ids.filtered(lambda item: item.origin_issue_line_id == origin).mapped("qty")
+                    )
+                cumulative = previous + line.qty
+                source_amount = currency.round(original_cost.source_amount * previous / origin.qty) - currency.round(
+                    original_cost.source_amount * cumulative / origin.qty
+                )
+                previous_returns[origin] = cumulative
+            else:
+                layers = moves[line].sudo().stock_valuation_layer_ids
+                if not layers:
+                    raise ValidationError(_("原生领用没有生成库存估值，不能确认项目材料消耗。"))
+                source_amount = -sum(layers.mapped("value"))
+                if currency.compare_amounts(source_amount, 0) < 0:
+                    raise ValidationError(_("原生领用库存估值方向不正确。"))
+            values.append(self._prepare_cost_ledger_vals(line, cost_code, source_amount=source_amount))
+        rows = ledger._upsert_generated_cost_rows(values)
+        for row in rows:
+            self.line_ids.browse(row.source_line_id).with_context(**{
+                _COST_SOURCE_STATE_CONTEXT_KEY: _COST_SOURCE_STATE_TOKEN,
+            }).write({"consumption_cost_id": row.id, "unit_price": abs(row.source_amount / row.qty)})
+        return rows
 
     def action_cancel(self):
         self._sc_require_material_manager(_("取消材料出库"))
@@ -2550,7 +2730,7 @@ class ScMaterialOutboundLine(models.Model):
     _order = "outbound_id, sequence, id"
     _FACT_IMMUTABLE_FIELDS = {
         "outbound_id", "product_id", "material_catalog_id", "material_spec",
-        "product_uom_id", "qty", "unit_price", "origin_issue_line_id",
+        "product_uom_id", "qty", "unit_price", "origin_issue_line_id", "return_lot_id",
     }
 
     outbound_id = fields.Many2one("sc.material.outbound", string="出库单", required=True, ondelete="cascade", index=True)
@@ -2578,13 +2758,21 @@ class ScMaterialOutboundLine(models.Model):
         copy=False,
         help="已确认退库对本领用行的累计冲销数量，由确认服务在原行锁内维护。",
     )
+    return_lot_id = fields.Many2one("stock.lot", string="退回批次/序列号", index=True, copy=False)
+    consumption_cost_id = fields.Many2one(
+        "project.cost.ledger", string="项目材料消耗成本", readonly=True, index=True, copy=False,
+    )
     amount = fields.Monetary(string="出库金额", currency_field="currency_id", compute="_compute_amount", store=True)
     note = fields.Char(string="备注")
 
     @api.model_create_multi
     def create(self, vals_list):
-        if any(vals.get("returned_qty") for vals in vals_list):
-            raise UserError(_("累计已退数量只能由退库确认服务维护。"))
+        if any(
+            vals.get("returned_qty", self.env.context.get("default_returned_qty"))
+            or vals.get("consumption_cost_id", self.env.context.get("default_consumption_cost_id"))
+            for vals in vals_list
+        ):
+            raise UserError(_("累计已退数量和消耗成本来源只能由受控办理维护。"))
         outbound_ids = {
             int(vals["outbound_id"])
             for vals in vals_list
@@ -2595,13 +2783,37 @@ class ScMaterialOutboundLine(models.Model):
         ):
             raise UserError(_("已提交或已出库的材料出库单不能新增明细。"))
         for vals in vals_list:
+            outbound = self.env["sc.material.outbound"].browse(vals.get("outbound_id"))
+            origin = self.browse(vals.get("origin_issue_line_id"))
+            if outbound.outbound_type == "return" and origin:
+                origin.check_access_rights("read")
+                origin.check_access_rule("read")
+                self._sc_apply_receipt_source_product(vals, origin.product_id)
+                vals.setdefault("product_uom_id", origin.product_uom_id.id)
+            if outbound.outbound_type in ("issue", "return", "transfer"):
+                catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id"))
+                if catalog:
+                    catalog.check_access_rights("read")
+                    catalog.check_access_rule("read")
+                    catalog_product = catalog._get_native_product()
+                    if vals.get("product_id") and vals["product_id"] != catalog_product.id:
+                        raise ValidationError(_("材料档案与实际库存品项不一致。"))
+                    vals["product_id"] = catalog_product.id
+                if not vals.get("product_id"):
+                    raise ValidationError(_("出库明细必须明确选择实际库存品项。"))
+                if not vals.get("qty") or vals["qty"] <= 0:
+                    raise ValidationError(_("出库明细必须填写实际办理数量。"))
+                vals["unit_price"] = origin.unit_price if outbound.outbound_type == "return" and origin else 0
             self._sc_apply_line_defaults(vals)
         return super().create(vals_list)
 
     def write(self, vals):
-        if "returned_qty" in vals:
-            raise UserError(_("累计已退数量只能由退库确认服务维护。"))
-        if self._FACT_IMMUTABLE_FIELDS & set(vals):
+        managed_cost = self.env.context.get(_COST_SOURCE_STATE_CONTEXT_KEY) is _COST_SOURCE_STATE_TOKEN
+        if "returned_qty" in vals or ("consumption_cost_id" in vals and not managed_cost):
+            raise UserError(_("累计已退数量和消耗成本来源只能由受控办理维护。"))
+        if not managed_cost and vals.get("unit_price") and self.filtered(lambda line: line.outbound_id.outbound_type != "loss"):
+            raise UserError(_("项目材料领用和退库单价由原生库存及原消耗成本确定。"))
+        if self._FACT_IMMUTABLE_FIELDS & set(vals) and not (managed_cost and set(vals) <= {"unit_price", "consumption_cost_id"}):
             if self.filtered(lambda line: line.outbound_id.state in ("submitted", "approved", "issued")):
                 raise UserError(_("已提交或已出库的材料出库明细不可修改。"))
         return super().write(vals)
@@ -2611,10 +2823,55 @@ class ScMaterialOutboundLine(models.Model):
             raise UserError(_("已提交或已出库的材料出库明细不可删除。"))
         return super().unlink()
 
-    @api.depends("qty", "unit_price")
+    @api.depends("qty", "unit_price", "consumption_cost_id.source_amount")
     def _compute_amount(self):
         for record in self:
-            record.amount = record.qty * record.unit_price
+            record.amount = abs(record.consumption_cost_id.source_amount) if record.consumption_cost_id else record.qty * record.unit_price
+
+    def _sc_check_stock_issue_product(self, *, check_source=True):
+        self.ensure_one()
+        product = self.product_id
+        product.check_access_rights("read")
+        product.check_access_rule("read")
+        catalog = self.material_catalog_id
+        if catalog:
+            catalog.check_access_rights("read")
+            catalog.check_access_rule("read")
+        if (
+            not product or not product.active or product.type != "product"
+            or product.default_code == "SC-SYSTEM-DEFAULT-MATERIAL"
+            or (product.company_id and product.company_id != self.outbound_id.company_id)
+            or (catalog and catalog._get_native_product() != product)
+            or (self.product_uom_id and self.product_uom_id.category_id != product.uom_id.category_id)
+        ):
+            raise ValidationError(_("材料出库必须使用当前公司可用的真实库存品项，材料档案须与品项一致。"))
+
+        outbound = self.outbound_id
+        if check_source and outbound.outbound_type in ("issue", "transfer"):
+            buckets = outbound._sc_project_material_source([product.id], require_scope=True)
+            if not any(available > 0 for available in buckets.values()):
+                raise ValidationError(_("来源库位没有可辨明的本项目合格材料库存，不能领用或调拨。"))
+
+    def _sc_return_stock_lot(self, original_move):
+        self.ensure_one()
+        original_lines = original_move.move_line_ids
+        original_lots = original_lines.lot_id
+        lot = self.return_lot_id or (original_lots if len(original_lots) == 1 else self.env["stock.lot"])
+        if not lot or lot not in original_lots:
+            raise ValidationError(_("请从原领用库存移动选择实际退回的批次或序列号。"))
+        done_returns = original_move.returned_move_ids.filtered(lambda move: move.state == "done").move_line_ids
+        outbound_qty = sum(original_lines.filtered(lambda detail: detail.lot_id == lot).mapped("quantity_product_uom"))
+        returned_qty = sum(done_returns.filtered(lambda detail: detail.lot_id == lot).mapped("quantity_product_uom"))
+        batch_lines = self.outbound_id.line_ids.filtered(lambda line: (
+            line.origin_issue_line_id == self.origin_issue_line_id
+            and (line.return_lot_id == lot or not line.return_lot_id and len(original_lots) == 1)
+        ))
+        requested_qty = sum((line.product_uom_id or line.product_id.uom_id)._compute_quantity(
+            line.qty, self.product_id.uom_id, round=False,
+        ) for line in batch_lines)
+        if float_compare(returned_qty + requested_qty, outbound_qty, precision_rounding=self.product_id.uom_id.rounding) > 0:
+            raise ValidationError(_("该批次或序列号的累计退料数量超过原领用数量。"))
+        return lot
 
     @api.onchange("product_id")
     def _onchange_product_id(self):
@@ -2642,12 +2899,14 @@ class ScMaterialOutboundLine(models.Model):
                 continue
             record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id", "outbound_id")
     def _check_qty(self):
         self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("出库数量必须大于0。"))
+            if record.outbound_id.outbound_type in ("issue", "return", "transfer"):
+                record._sc_check_stock_issue_product()
 
 
 class ScMaterialRfq(models.Model):

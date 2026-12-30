@@ -701,10 +701,14 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertIn(order.state, ("purchase", "done"))
         acceptance = self.as_role("sc.material.acceptance").create({"purchase_order_id": order.id})
         self.assertEqual(acceptance.line_ids.purchase_order_line_id, order.order_line)
+        with self.assertRaisesRegex(ValidationError, "实际到场"), self.env.cr.savepoint():
+            acceptance.action_submit()
+        self.assertEqual(acceptance.state, "draft")
         for line in acceptance.line_ids:
             source = line.purchase_order_line_id
             self.assertEqual(line.product_id, source.product_id)
             self.assertEqual(line.planned_qty, source.product_qty)
+            self.assertEqual((line.received_qty, line.accepted_qty, line.result), (0, 0, False))
             partial = source.product_qty == 100
             line.write({"result": "partial" if partial else "rejected", "received_qty": 80 if partial else 30,
                         "accepted_qty": 60 if partial else 0, "rejected_qty": 20 if partial else 30})
@@ -824,6 +828,10 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             with form.line_ids.edit(index) as arrival:
                 arrived = arrival.purchase_order_line_id == purchase_line
                 if arrived:
+                    self.assertEqual(arrival.planned_qty, purchase_line.product_qty)
+                    self.assertEqual((arrival.received_qty, arrival.accepted_qty), (0, 0))
+                    self.assertFalse(arrival.result)
+                    arrival.result = "accepted"
                     arrival.received_qty = qty
                     arrival.accepted_qty = qty
             if not arrived:
@@ -850,15 +858,40 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                 for item in order.order_line.product_id
             }
 
+        def eligible_stock():
+            buckets, _ = picking.env["stock.quant"]._sc_project_material_buckets(
+                accepted.project_id, picking.location_dest_id, order.order_line.product_id.ids,
+            )
+            return {bucket[0]: quantity for bucket, quantity in buckets.items()}
+
         expected_stock = dict.fromkeys(order.order_line.product_id.ids, 0)
         expected_stock[accepted.product_id.id] = 60
         self.assertEqual(physical_stock(), expected_stock)
+        self.assertEqual(eligible_stock(), {accepted.product_id.id: 60})
         self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.prepare_inbound(acceptance, "warehouse").action_receive()
         self.assertEqual(physical_stock(), expected_stock)
 
+        # A separate all-rejected delivery may be recorded, but has no receivable quantity.
+        with self.env.cr.savepoint() as fixture:
+            denied = self.prepare_partial_acceptance(order, accepted.purchase_order_line_id, 20)
+            denied.line_ids.write({"accepted_qty": 0, "rejected_qty": 20, "result": "rejected"})
+            denied.action_submit()
+            denied.with_user(self.actors["material_manager"]).action_accept()
+            denied_inbound = self.as_role("sc.material.inbound").create({
+                "acceptance_id": denied.id, "receipt_route": "project",
+            })
+            denied_inbound.action_load_acceptance_lines()
+            self.assertFalse(denied_inbound.line_ids)
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                denied_inbound.action_submit()
+            self.assertEqual(physical_stock(), expected_stock)
+            fixture.rollback()
+
         delivery = self.prepare_partial_acceptance(order, accepted.purchase_order_line_id, 20)
+        self.assertEqual((accepted.received_qty, accepted.accepted_qty, accepted.rejected_qty), (80, 60, 20))
+        self.assertEqual((delivery.line_ids.received_qty, delivery.line_ids.accepted_qty), (20, 20))
         rejected = acceptance.line_ids - accepted
         with self.assertRaisesRegex(ValidationError, "明细品项必须与来源"), self.env.cr.savepoint():
             self.as_role("sc.material.acceptance").create({
@@ -898,6 +931,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(project_receipt.warehouse_id)
         self.assertFalse(project_receipt.dest_location_id)
         self.assertFalse(project_receipt.stock_picking_id)
+        self.assertEqual(eligible_stock(), {accepted.product_id.id: 60})
         self.assertEqual(physical_stock(), expected_stock)
         self.assertEqual(accepted.purchase_order_line_id.qty_received, 60)
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
@@ -947,6 +981,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(warehouse_user.email)
         self.assertEqual(queue.search_count(related_mail), outbox_size)
         self.assertTrue(remaining.backorder_ids)
+        self.assertFalse(eligible_stock(), "done is not the same as accepted into project warehouse stock")
         expected_stock[accepted.product_id.id] = 80
         self.assertEqual(physical_stock(), expected_stock)
         self.assertEqual(accepted.purchase_order_line_id.qty_received, 80)
@@ -959,6 +994,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         final_inbound = self.prepare_inbound(final_delivery, "warehouse")
         final_inbound.action_receive()
         self.assertEqual(final_inbound.stock_picking_id, remaining)
+        self.assertEqual(eligible_stock(), {accepted.product_id.id: 80})
         self.assertEqual(physical_stock(), expected_stock)
 
 
@@ -996,7 +1032,7 @@ class TestPurchaseReceiptConcurrency(TransactionCase):
                 })],
             })
             acceptance = env["sc.material.acceptance"].with_user(manager).create({"purchase_order_id": order.id})
-            acceptance.line_ids.write({"received_qty": 60, "accepted_qty": 60})
+            acceptance.line_ids.write({"received_qty": 60, "accepted_qty": 60, "result": "accepted"})
             acceptance.action_submit()
             acceptance.action_accept()
             inbound_model = env["sc.material.inbound"].with_user(manager)

@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 import json
+from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
+from .material_stock_fixtures import protected_material_storage, receive_project_material
 from odoo.tools.safe_eval import safe_eval
 
 
@@ -591,48 +593,436 @@ class TestCostFactModelV2(BusinessTransactionCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows.source_line_id, order_b.order_line.id)
 
+    def test_native_project_material_warehouse_issue_return_and_cost(self):
+        company = self.env.company
+        central = self.env["stock.warehouse"].search([("company_id", "=", company.id)], limit=1)
+        site = self.env["stock.warehouse"].create({"name": "共享现场仓", "code": "S1496", "company_id": company.id})
+        locations = {warehouse.id: protected_material_storage(self.env, warehouse) for warehouse in (central, site)}
+        category = self.env["product.category"].create({
+            "name": "原生标准成本验收", "property_cost_method": "standard",
+            "property_valuation": "manual_periodic",
+        })
+        product = self.env["product.product"].create({
+            "categ_id": category.id, "name": "无材料档案的原生仓储品项", "type": "product", "company_id": company.id,
+            "standard_price": 15,
+        })
+        self.assertFalse(self.env["sc.material.catalog"].search_count([("product_id", "=", product.id)]))
+        role = self.env.ref("smart_construction_core.group_sc_role_material_manager")
+        manager = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "出库验收物资主管", "login": "material-stock-1496-manager",
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, role.ids)],
+        })
+        manager.partner_id.email = "material-stock-1496-manager@example.invalid"
+        outbound = self.env["sc.material.outbound"].with_user(manager)
+
+        def document(kind, warehouse, qty, *, destination=None, origin=None, item=product, project=None):
+            line = {"product_id": item.id, "product_uom_id": item.uom_id.id, "qty": qty}
+            if origin:
+                line["origin_issue_line_id"] = origin.line_ids.id
+            return outbound.create({
+                "outbound_type": kind, "project_id": (project or self.project).id,
+                "warehouse_id": warehouse.id, "source_location_id": locations[warehouse.id].id,
+                "dest_warehouse_id": destination.id if destination else False,
+                "dest_location_id": locations[destination.id].id if destination else False,
+                "line_ids": [(0, 0, line)],
+            })
+
+        def choices(project, warehouse):
+            form = outbound.new({
+                "outbound_type": "issue", "project_id": project.id, "warehouse_id": warehouse.id,
+                "source_location_id": locations[warehouse.id].id,
+            })
+            return form.project_material_product_ids.ids
+
+        incomplete = outbound.new({"outbound_type": "issue", "project_id": False, "warehouse_id": False})
+        with self.assertRaisesRegex(ValidationError, "请先选择"):
+            incomplete._sc_project_material_source([product.id], require_scope=True)
+
+        inbound = receive_project_material(
+            self.env, self.project, central, product, 60, warehouse_user=manager, location=locations[central.id],
+        )
+        receipt = inbound.stock_picking_id
+        self.assertEqual((inbound.state, receipt.state), ("received", "done"))
+        self.assertTrue(receipt.move_ids.purchase_line_id)
+        self.assertEqual(company.currency_id.compare_amounts(
+            sum(receipt.sudo().move_ids.stock_valuation_layer_ids.mapped("value")), 900,
+        ), 0)
+        self.assertIn(product.id, choices(self.project, central))
+        self.assertNotIn(product.id, choices(self.other_project, central))
+        with self.assertRaisesRegex(ValidationError, "本项目合格材料"), self.env.cr.savepoint():
+            document("issue", central, 1, project=self.other_project)
+
+        def ordinary_receipt(item, *, lot=None, location=None):
+            location = location or central.lot_stock_id
+            supplier_location = self.env.ref("stock.stock_location_suppliers")
+            picking = self.env["stock.picking"].create({
+                "company_id": company.id, "picking_type_id": central.in_type_id.id,
+                "location_id": supplier_location.id, "location_dest_id": location.id,
+                "move_ids": [(0, 0, {
+                    "name": item.name, "product_id": item.id, "product_uom": item.uom_id.id,
+                    "product_uom_qty": 1, "company_id": company.id,
+                    "location_id": supplier_location.id, "location_dest_id": location.id,
+                })],
+            })
+            picking.action_confirm()
+            picking.move_ids.quantity = 1
+            if lot:
+                picking.move_ids.move_line_ids.lot_id = lot
+            picking.move_ids.picked = True
+            picking.button_validate()
+            self.assertEqual(picking.state, "done")
+
+        retail = self.env["product.product"].create({
+            "name": "普通自有销售品", "type": "product", "company_id": company.id,
+            "categ_id": category.id, "standard_price": 15, "sale_ok": True,
+        })
+        ordinary_receipt(retail)
+        self.assertNotIn(retail.id, choices(self.project, central))
+        with self.assertRaisesRegex(ValidationError, "本项目合格材料"), self.env.cr.savepoint():
+            document("issue", central, 1, item=retail)
+        with self.assertRaisesRegex(ValidationError, "缺少同项目实物来源"), self.env.cr.savepoint():
+            ordinary_receipt(product, location=locations[central.id])
+
+        def stocks():
+            return tuple(self.env["stock.quant"]._get_available_quantity(product, locations[warehouse.id], strict=True)
+                         for warehouse in (central, site))
+
+        def project_costs():
+            return self.Ledger.search([
+                ("source_model", "=", "sc.material.outbound"), ("project_id", "=", self.project.id),
+            ])
+
+        self.assertEqual(stocks(), (60, 0))
+        self.assertFalse(project_costs())
+        transfer = document("transfer", central, 40, destination=site)
+        transfer.action_submit()
+        self.assertEqual(stocks(), (60, 0))
+        transfer.action_issue()
+        self.assertEqual(stocks(), (20, 40))
+        self.assertIn(product.id, choices(self.project, site))
+        self.assertTrue(transfer.stock_picking_id.move_ids.sc_project_material_verified)
+        self.assertFalse(transfer.transfer_inbound_id)
+        self.assertFalse(project_costs())
+        original = document("issue", site, 30)
+        original.action_submit()
+        original.action_issue()
+        self.assertEqual(stocks(), (20, 10))
+        self.assertEqual(original.stock_picking_id.location_dest_id.sc_consumption_project_id, self.project)
+        self.assertEqual(company.currency_id.compare_amounts(original.line_ids.amount, 450), 0)
+        central_issue = document("issue", central, 5)
+        central_issue.action_submit()
+        central_issue.action_issue()
+        self.assertEqual(stocks(), (15, 10))
+        initial_picking = central_issue.stock_picking_id
+        central_issue.action_issue()
+        self.assertEqual(central_issue.stock_picking_id, initial_picking)
+        self.assertEqual(stocks(), (15, 10))
+        product.standard_price = 30
+        returned = document("return", site, 5, origin=original)
+        returned.action_submit()
+        returned.action_issue()
+        self.assertEqual(stocks(), (15, 15))
+        self.assertEqual(returned.stock_picking_id.move_ids.origin_returned_move_id, original.stock_picking_id.move_ids)
+        self.assertEqual(original.line_ids.returned_qty, 5)
+        costs = project_costs()
+        self.assertEqual(len(costs), 3)
+        self.assertEqual(sum(costs.mapped("qty")), 30)
+        self.assertEqual(company.currency_id.compare_amounts(sum(costs.mapped("source_amount")), 450), 0)
+        self.assertEqual(company.currency_id.compare_amounts(returned.line_ids.amount, 75), 0)
+        # Odoo standard-cost receipts use the effective standard price. The
+        # project cost reversal above still uses the original issue cost.
+        self.assertEqual(company.currency_id.compare_amounts(
+            sum(returned.stock_picking_id.move_ids.stock_valuation_layer_ids.mapped("value")), 150,
+        ), 0)
+        self.assertEqual(set(costs.mapped("recognition_stage")), {"consumption"})
+
+        surplus = document("transfer", site, 4, destination=central)
+        surplus.action_submit()
+        surplus.action_issue()
+        self.assertEqual(stocks(), (19, 11))
+        self.assertEqual(project_costs(), costs)
+        self.assertFalse(surplus.transfer_inbound_id)
+
+        def physical_stock():
+            quants = self.env["stock.quant"].search([
+                ("product_id", "=", product.id),
+                ("location_id", "in", (locations[central.id] | locations[site.id]
+                                       | original.stock_picking_id.location_dest_id).ids),
+            ], order="id")
+            return [(quant.id, quant.quantity, quant.reserved_quantity) for quant in quants]
+
+        quant_before = physical_stock()
+
+        def assert_issue_rolled_back(outbound_record):
+            self.assertEqual(outbound_record.state, "approved")
+            self.assertFalse(outbound_record.stock_picking_id)
+            self.assertEqual(physical_stock(), quant_before)
+            self.assertEqual(stocks(), (19, 11))
+            self.assertEqual(project_costs(), costs)
+            self.assertFalse(self.env["stock.picking"].search_count([
+                ("company_id", "=", company.id), ("origin", "=", outbound_record.name),
+            ]))
+            self.assertFalse(self.env["stock.valuation.layer"].search_count([
+                ("stock_move_id.sc_material_outbound_line_id.outbound_id", "=", outbound_record.id),
+            ]))
+
+        shortage = document("issue", site, 12)
+        shortage.action_submit()
+        with self.assertRaisesRegex(ValidationError, "可用库存不足"):
+            shortage.action_issue()
+        assert_issue_rolled_back(shortage)
+
+        failed = document("issue", site, 1)
+        failed.action_submit()
+        with patch.object(type(self.env["stock.picking"]), "button_validate", return_value=True):
+            with self.assertRaisesRegex(ValidationError, "未全部完成"):
+                failed.action_issue()
+        assert_issue_rolled_back(failed)
+
+        def reject_cost_after_native_completion():
+            picking = failed.stock_picking_id
+            self.assertEqual(picking.state, "done")
+            self.assertTrue(picking.sudo().move_ids.stock_valuation_layer_ids)
+            self.assertEqual(stocks(), (19, 10))
+            raise ValidationError("期间已关闭")
+
+        with patch.object(type(outbound), "_sync_cost_ledger_after_issue", side_effect=reject_cost_after_native_completion):
+            with self.assertRaisesRegex(ValidationError, "期间已关闭"):
+                failed.action_issue()
+        assert_issue_rolled_back(failed)
+
+        native_moves = (transfer | original | central_issue | returned | surplus).stock_picking_id.move_ids
+        self.assertFalse(self.Ledger.search_count([
+            ("source_model", "=", "stock.move"), ("source_id", "in", native_moves.ids),
+        ]))
+
+        wrong_company = self.env["res.company"].create({"name": "异公司领用反例"})
+        foreign_warehouse = self.env["stock.warehouse"].search([("company_id", "=", wrong_company.id)], limit=1)
+        self.assertTrue(foreign_warehouse)
+        foreign = self.env["sc.material.outbound"].create({
+            "outbound_type": "transfer", "project_id": self.project.id, "warehouse_id": central.id,
+            "source_location_id": locations[central.id].id, "dest_warehouse_id": foreign_warehouse.id,
+            "line_ids": [(0, 0, {"product_id": product.id, "product_uom_id": product.uom_id.id, "qty": 1})],
+        }).with_user(manager)
+        foreign.action_submit()
+        with self.assertRaises(AccessError):
+            foreign.action_issue()
+        self.assertEqual(foreign.state, "approved")
+        self.assertFalse(foreign.stock_picking_id)
+        self.assertEqual(stocks(), (19, 11))
+        self.assertEqual(project_costs(), costs)
+
+        tracked = self.env["product.product"].create({
+            "name": "同商品不同来源批次", "type": "product", "company_id": company.id,
+            "categ_id": category.id, "standard_price": 15, "tracking": "lot",
+        })
+        lot_model = self.env["stock.lot"]
+        retail_lot, project_lot = lot_model.create([
+            {"name": "自有商品批次", "product_id": tracked.id, "company_id": company.id},
+            {"name": "工程验收批次", "product_id": tracked.id, "company_id": company.id},
+        ])
+        ordinary_receipt(tracked, lot=retail_lot)
+        receive_project_material(
+            self.env, self.project, central, tracked, 2, lot=project_lot, warehouse_user=manager,
+            location=locations[central.id],
+        )
+        self.assertIn(tracked.id, choices(self.project, central))
+        tracked_issue = document("issue", central, 1, item=tracked)
+        tracked_issue.action_submit()
+        tracked_issue.action_issue()
+        self.assertEqual(tracked_issue.stock_picking_id.move_ids.move_line_ids.lot_id, project_lot)
+        self.assertEqual(self.env["stock.quant"]._get_available_quantity(
+            tracked, central.lot_stock_id, lot_id=retail_lot, strict=True,
+        ), 1)
+
+
+    def test_protected_material_inventory_count_uses_native_facts(self):
+        company = self.env.company
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", company.id)], limit=1)
+        location = protected_material_storage(self.env, warehouse)
+        role = self.env.ref("smart_construction_core.group_sc_role_material_manager")
+        manager = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "盘点验收物资主管", "login": "material-stock-count-1496-manager",
+            "email": "material-stock-count@example.invalid",
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, role.ids)],
+        })
+        storage_window = warehouse.with_user(manager).action_sc_material_locations()
+        self.assertEqual(storage_window["id"], self.env.ref("stock.action_location_form").id)
+        self.assertEqual(storage_window["res_model"], "stock.location")
+        inventory_window = location.with_user(manager).action_sc_material_storage_inventory()
+        self.assertEqual(inventory_window["id"], self.env.ref(
+            "smart_construction_core.action_sc_material_storage_inventory",
+        ).id)
+        self.assertEqual(inventory_window["res_model"], "stock.quant")
+        native_list = self.env.ref("stock.view_stock_quant_tree_simple")
+        count_form = self.env.ref("smart_construction_core.view_sc_material_storage_count_form")
+        self.assertEqual(inventory_window["views"], [(native_list.id, "tree"), (count_form.id, "form")])
+        self.assertEqual(inventory_window["context"]["default_location_id"], location.id)
+        self.assertTrue(inventory_window["context"]["inventory_mode"])
+        self.assertTrue(inventory_window["context"]["sc_material_storage_count"])
+        quant_arch = self.env["stock.quant"].with_user(manager).get_view(
+            view_id=count_form.id, view_type="form",
+        )["arch"]
+        for declaration in (
+            "sc_material_inventory_origin_id", "inventory_quantity_set", "action_set_inventory_quantity_zero",
+            "action_clear_inventory_quantity", "default_inventory_adjustment_name",
+        ):
+            self.assertIn(declaration, quant_arch)
+        self.assertNotIn("inventory_quantity_auto_apply", quant_arch)
+        self.assertEqual(self.env.ref("stock.action_stock_inventory_adjustement_name").res_model,
+                         "stock.inventory.adjustment.name")
+        category = self.env["product.category"].create({
+            "name": "工程盘点原生标准估值", "property_cost_method": "standard",
+            "property_valuation": "manual_periodic",
+        })
+        product, unidentified = self.env["product.product"].create([
+            {"name": name, "type": "product", "standard_price": 12, "categ_id": category.id,
+             "company_id": company.id}
+            for name in ("已验收盘点材料", "盘点中发现的无来源实物")
+        ])
+        inbound = receive_project_material(
+            self.env, self.project, warehouse, product, 8, location=location, warehouse_user=manager,
+        )
+        origin = inbound.stock_picking_id.move_ids.move_line_ids
+        quant_model = self.env["stock.quant"].with_user(manager).with_context(**inventory_window["context"])
+        self.assertFalse(quant_model.env.su)
+        quant = quant_model.search([("product_id", "=", product.id), ("location_id", "=", location.id)])
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
+        action_record = self.env["ir.actions.act_window"].browse(inventory_window["id"])
+        count_contract = EditionReleaseSnapshotService._project_release_action_view(
+            quant_model.env, action_record, "form", record_id=quant.id, render_profile="edit",
+        )
+        self.assertTrue(count_contract, "inventory count form has no native action V2 contract")
+        count_wire = json.dumps(count_contract, default=str)
+        self.assertIn('"inventory_quantity"', count_wire)
+        self.assertIn('"action_set_inventory_quantity_zero"', count_wire)
+        self.assertIn('"action_clear_inventory_quantity"', count_wire)
+
+        def apply_reason(target, reason):
+            wizard = quant_model.env["stock.inventory.adjustment.name"].create({
+                "quant_ids": [(6, 0, target.ids)], "inventory_adjustment_name": reason,
+            })
+            wizard.action_apply()
+
+        def apply_count(target, quantity, reason, basis=False):
+            target.write({"inventory_quantity": quantity, "sc_material_inventory_origin_id": basis and basis.id})
+            apply_reason(target, reason)
+            self.assertEqual(target.quantity, quantity)
+            self.assertFalse(target.sc_material_inventory_origin_id)
+
+        apply_reason(quant, "未登记的盘点不应生效")
+        self.assertEqual(quant.quantity, 8)
+        self.assertFalse(quant.inventory_quantity_set)
+        quant.write({"inventory_quantity": 7, "sc_material_inventory_origin_id": origin.id})
+        self.assertEqual(quant.quantity, 8)
+        self.assertTrue(quant.inventory_quantity_set)
+        quant.action_clear_inventory_quantity()
+        self.assertEqual(quant.quantity, 8)
+        self.assertFalse(quant.inventory_quantity_set)
+        self.assertFalse(quant.sc_material_inventory_origin_id)
+        self.assertFalse(quant.user_id)
+        with self.assertRaisesRegex(ValidationError, "已选的项目材料保护储位"), self.env.cr.savepoint():
+            quant_model.with_context(_sc_material_count_scope=("client", warehouse.lot_stock_id.id, company.id)).create({
+                "product_id": unidentified.id, "location_id": warehouse.lot_stock_id.id,
+            })
+
+        with self.assertRaisesRegex(ValidationError, "经过验证"), self.env.cr.savepoint():
+            quant.with_context(inventory_mode=False).write({"quantity": 700})
+        with self.assertRaisesRegex(ValidationError, "差异原因"), self.env.cr.savepoint():
+            quant.write({"inventory_quantity": 7})
+            quant.action_apply_inventory()
+
+        apply_count(quant, 7, "雨淋损坏，仓管实查一件")
+        apply_count(quant, 9, "现场复盘，多找到两件与原料相同实物", origin)
+        moves = self.env["stock.move"].search([
+            ("product_id", "=", product.id), ("is_inventory", "=", True), ("state", "=", "done"),
+        ], order="id")
+        self.assertEqual(moves.mapped("quantity"), [1, 2])
+        self.assertEqual(moves.mapped("create_uid"), manager)
+        self.assertEqual(moves[-1].sc_material_inventory_origin_id, origin)
+        self.assertEqual(moves.stock_valuation_layer_ids.mapped("value"), [-12, 24])
+        self.assertFalse(self.Ledger.search_count([
+            ("source_model", "=", "sc.material.outbound"), ("project_id", "=", self.project.id),
+        ]))
+
+        with self.assertRaisesRegex(ValidationError, "盘点保存不会直接更改库存"), self.env.cr.savepoint():
+            quant_model.create({"product_id": unidentified.id, "inventory_quantity_auto_apply": 2})
+        unknown_quant = quant_model.create({"product_id": unidentified.id, "inventory_quantity": 2})
+        self.assertEqual(unknown_quant.location_id, location)
+        self.assertEqual(unknown_quant.quantity, 0)
+        self.assertTrue(unknown_quant.inventory_quantity_set)
+        apply_reason(unknown_quant, "盘点发现两件，暂未能确认工程来源")
+        self.assertEqual(unknown_quant.quantity, 2)
+        self.assertFalse(unknown_quant.inventory_quantity_set)
+        unknown_quant.action_set_inventory_quantity_zero()
+        self.assertTrue(unknown_quant.inventory_quantity_set)
+        self.assertEqual(unknown_quant.inventory_quantity, 0)
+        self.assertEqual(unknown_quant.quantity, 2)
+        source = self.env["sc.material.outbound"].with_user(manager).new({
+            "outbound_type": "issue", "project_id": self.project.id, "warehouse_id": warehouse.id,
+            "source_location_id": location.id,
+        })
+        self.assertIn(product.id, source.project_material_product_ids.ids)
+        self.assertNotIn(unidentified.id, source.project_material_product_ids.ids)
+        self.assertEqual(sum(source._sc_project_material_source([product.id]).values()), 9)
+        apply_reason(unknown_quant, "复盘确认该无来源品项实物为零")
+        self.assertEqual(unknown_quant.quantity, 0)
+        self.assertFalse(unknown_quant.inventory_quantity_set)
+
+        issued = self.env["sc.material.outbound"].with_user(manager).create({
+            "outbound_type": "issue", "project_id": self.project.id, "warehouse_id": warehouse.id,
+            "source_location_id": location.id,
+            "line_ids": [(0, 0, {"product_id": product.id, "product_uom_id": product.uom_id.id, "qty": 1})],
+        })
+        issued.action_submit()
+        issued.action_issue()
+        self.assertEqual((quant.quantity, issued.line_ids.amount), (8, 12))
+
     def test_project_material_return_creates_negative_operational_fact(self):
         product = self.env["product.product"].create(
             {
                 "name": "成本事实退库材料",
-                "type": "consu",
+                "type": "product",
+                "standard_price": 15,
                 "purchase_line_warn": "no-message",
             }
         )
         warehouse = self.env["stock.warehouse"].search(
             [("company_id", "=", self.env.company.id)], limit=1
         )
+        location = protected_material_storage(self.env, warehouse)
+        receive_project_material(self.env, self.project, warehouse, product, 5, location=location)
         issue = self.env["sc.material.outbound"].create(
             {
                 "name": "CFV2-ISSUE",
                 "outbound_type": "issue",
                 "project_id": self.project.id,
                 "warehouse_id": warehouse.id,
-                "source_location_id": warehouse.lot_stock_id.id,
+                "source_location_id": location.id,
                 "currency_id": self.env.company.currency_id.id,
                 "line_ids": [(0, 0, {
                     "product_id": product.id,
                     "product_uom_id": product.uom_id.id,
                     "qty": 5,
-                    "unit_price": 15,
                 })],
             }
         )
         issue.action_submit()
         issue.action_issue()
+        self.assertEqual(issue.line_ids.amount, 75)
+        product.standard_price = 90
         outbound = self.env["sc.material.outbound"].create(
             {
                 "name": "CFV2-RETURN",
                 "outbound_type": "return",
                 "project_id": self.project.id,
                 "warehouse_id": warehouse.id,
-                "source_location_id": warehouse.lot_stock_id.id,
+                "source_location_id": location.id,
                 "currency_id": self.env.company.currency_id.id,
                 "line_ids": [(0, 0, {
                     "product_id": product.id,
                     "product_uom_id": product.uom_id.id,
                     "qty": 3,
-                    "unit_price": 999,
                     "origin_issue_line_id": issue.line_ids.id,
                 })],
             }
@@ -648,7 +1038,7 @@ class TestCostFactModelV2(BusinessTransactionCase):
             "smart_construction_core.view_sc_material_outbound_form"
         ).arch_db
         self.assertIn(
-            'name="material_catalog_id" required="parent.outbound_type != \'return\'"',
+            'name="product_id" string="库存品项"',
             native_arch,
         )
         outbound.action_submit()
@@ -660,6 +1050,8 @@ class TestCostFactModelV2(BusinessTransactionCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows.qty, -3)
         self.assertEqual(rows.source_amount, -45)
+        self.assertEqual(outbound.stock_picking_id.move_ids.origin_returned_move_id, issue.stock_picking_id.move_ids)
+        self.assertEqual(outbound.line_ids.amount, 45)
         self.assertEqual(rows.reporting_treatment, "operational_actual")
         self.assertEqual(issue.line_ids.returned_qty, 3)
         with self.assertRaises(UserError):
@@ -677,22 +1069,20 @@ class TestCostFactModelV2(BusinessTransactionCase):
                 "outbound_type": "return",
                 "project_id": self.project.id,
                 "warehouse_id": warehouse.id,
-                "source_location_id": warehouse.lot_stock_id.id,
+                "source_location_id": location.id,
                 "currency_id": self.env.company.currency_id.id,
                 "line_ids": [
                     (0, 0, {
                         "product_id": product.id,
                         "product_uom_id": product.uom_id.id,
                         "qty": 1.5,
-                        "unit_price": 15,
-                        "origin_issue_line_id": issue.line_ids.id,
+                            "origin_issue_line_id": issue.line_ids.id,
                     }),
                     (0, 0, {
                         "product_id": product.id,
                         "product_uom_id": product.uom_id.id,
                         "qty": 1.5,
-                        "unit_price": 15,
-                        "origin_issue_line_id": issue.line_ids.id,
+                            "origin_issue_line_id": issue.line_ids.id,
                     }),
                 ],
             }

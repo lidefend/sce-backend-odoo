@@ -297,6 +297,7 @@ def _run_material_flow(failures):
             "purchase_request_id": request.id,
         }
     )
+    acceptance.line_ids.write({"received_qty": 10, "accepted_qty": 10, "result": "accepted"})
     acceptance.action_submit()
     _expect_state("material.acceptance_submit", acceptance, "submitted", failures)
     acceptance.action_accept()
@@ -312,6 +313,7 @@ def _run_material_flow(failures):
                     0,
                     0,
                     {
+                        "acceptance_line_id": acceptance.line_ids.id,
                         "product_id": product.id,
                         "product_uom_id": uom.id,
                         "qty": 10.0,

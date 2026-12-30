@@ -5,6 +5,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
+from .material_stock_fixtures import protected_material_storage, receive_project_material
 from .safety_disclosure_project_scope import assert_safety_disclosure_project_scope
 
 from odoo.addons.smart_construction_core.models.support.state_machine import ScStateMachine
@@ -3245,6 +3246,7 @@ class TestP0StateClosure(BusinessTransactionCase):
                 "purchase_request_id": request.id,
             }
         )
+        acceptance.line_ids.write({"received_qty": 10, "accepted_qty": 10, "result": "accepted"})
         acceptance.action_submit()
         acceptance.action_accept()
         self.assertEqual(acceptance.state, "accepted")
@@ -3259,6 +3261,7 @@ class TestP0StateClosure(BusinessTransactionCase):
                         0,
                         0,
                         {
+                            "acceptance_line_id": acceptance.line_ids.id,
                             "product_id": product.id,
                             "product_uom_id": self.uom_unit.id,
                             "qty": 10.0,
@@ -3272,9 +3275,12 @@ class TestP0StateClosure(BusinessTransactionCase):
         inbound.action_receive()
         self.assertEqual(inbound.state, "received")
 
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", project.company_id.id)], limit=1)
+        location = protected_material_storage(self.env, warehouse)
+        receive_project_material(self.env, project, warehouse, product, 10, supplier=supplier, location=location)
         outbound = self.env["sc.material.outbound"].create(
             {
-                "project_id": project.id,
+                "project_id": project.id, "warehouse_id": warehouse.id, "source_location_id": location.id,
                 "receiver_id": supplier.id,
                 "line_ids": [
                     (
@@ -3372,7 +3378,7 @@ class TestP0StateClosure(BusinessTransactionCase):
             {
                 "project_id": project.id,
                 "supplier_id": supplier.id,
-                "line_ids": [(0, 0, {"product_id": product.id, "received_qty": 1.0})],
+                "line_ids": [(0, 0, {"product_id": product.id, "received_qty": 1.0, "accepted_qty": 1.0, "result": "accepted"})],
             }
         )
         acceptance.action_accept()
@@ -3386,8 +3392,11 @@ class TestP0StateClosure(BusinessTransactionCase):
         with self.assertRaises(ValidationError):
             inbound.action_cancel()
 
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", project.company_id.id)], limit=1)
+        location = protected_material_storage(self.env, warehouse)
+        receive_project_material(self.env, project, warehouse, product, 1, supplier=supplier, location=location)
         outbound = self.env["sc.material.outbound"].create(
-            {"project_id": project.id, "line_ids": [(0, 0, line_vals)]}
+            {"project_id": project.id, "warehouse_id": warehouse.id, "source_location_id": location.id, "line_ids": [(0, 0, line_vals)]}
         )
         outbound.action_issue()
         with self.assertRaises(ValidationError):
@@ -3464,7 +3473,7 @@ class TestP0StateClosure(BusinessTransactionCase):
             {
                 "project_id": project.id,
                 "supplier_id": supplier.id,
-                "line_ids": [(0, 0, {"product_id": product.id, "received_qty": 1.0})],
+                "line_ids": [(0, 0, {"product_id": product.id, "received_qty": 1.0, "accepted_qty": 1.0, "result": "accepted"})],
             }
         )
         policies = service.create(

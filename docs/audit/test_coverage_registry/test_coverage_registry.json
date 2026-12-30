@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 253,
     "gated": 5,
-    "on_demand": 123,
-    "unwired": 125,
+    "on_demand": 125,
+    "unwired": 123,
     "odoo_tag_declarations": 508,
     "gated_declarations": 113,
     "uncovered_declarations": 395,
@@ -1195,26 +1195,30 @@
     },
     {
       "group": "cost_fact_concurrency_v2",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_cost_fact_concurrency_v2.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.material.stock_outbound.orm :: /TestCostFactConcurrencyV2 (class selection)"
+      ],
       "disposition": "wire-pending"
     },
     {
       "group": "cost_fact_v2",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_cost_fact_model_v2.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.material.stock_outbound.orm :: /TestCostFactModelV2 (class selection)"
+      ],
       "disposition": "wire-pending"
     },
     {

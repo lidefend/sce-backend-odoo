@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: MATERIAL-STOCK-BATCH-1462-1495-1496
+  title: 材料验收、仓库实收、调拨领退及项目消耗闭环
+  status: active
+  formal_product_layer: P1
+  layer_target: 材料验收和仓库实收、保护储位、原生调拨领退及项目消耗
+  module: smart_construction_core
+  standard_vs_user_specific: construction_standard
+  objective: 贯通按实到验收、集中仓储及现场直送，按项目材料真实来源操作库存，并按实际领用或退料记录项目消耗。
+  why_here: 建筑材料归属、项目实耗和出库流程由行业层承载，库存、估值和盘点沿用 Odoo 原生。
+  blast_radius:
+    - 材料验收，集中仓和项目直送，中央与现场真实储位的调拨、领退及项目成本。
+    - 已有原生字段事实对账和定向验证入口随本批业务事实更新。

@@ -70,20 +70,44 @@ class NativeModelFieldReconciliationMixin:
             self.assertIn(field_name, model._fields)
             field = model._fields[field_name]
             self.assertEqual(field.type, expected_type)
+            added_provider = declaration.get("added_field_provider")
+            if added_provider is not None:
+                self.assertEqual(declaration["change"], "added")
+                self.assertTrue(field_name.startswith("sc_"))
+                definitions = [
+                    declared for klass in reversed(model._model_classes__)
+                    for declared in klass.__dict__.get("_field_definitions", ())
+                    if declared.name == field_name
+                ]
+                self.assertEqual([declared._module for declared in definitions], [added_provider],
+                                 (model_name, field_name))
+                self.assertEqual(field._module, added_provider, (model_name, field_name))
+                self.assertEqual(set(field._modules or ()), {added_provider}, (model_name, field_name))
+                self.assertFalse(field.related or field.inherited or field.manual, (model_name, field_name))
+                self.assertEqual(
+                    model.with_context({}).default_get([field_name]).get(field_name),
+                    properties["default"], (model_name, field_name, "default_get"),
+                )
             metadata = model.fields_get([field_name])[field_name]
             for key, expected in properties.items():
                 if key == "default":
                     # Native setup wraps a literal in a callable. A removed default
                     # must have no provider, even if a provider would return False.
                     if expected is None:
-                        self.assertEqual(field.type, "many2one")
+                        self.assertIn(field.type, ("many2one", "selection"))
                         self.assertIsNone(field.default, (model_name, field_name))
+                        if field.type == "selection":
+                            actual = model.with_context({}).default_get([field_name]).get(field_name)
+                            self.assertTrue(actual is None or actual is False, (model_name, field_name, actual))
                         continue
                     self.assertEqual(field.type, "selection")
                     self.assertIsInstance(expected, str)
                     self.assertIn(expected, dict(metadata["selection"]))
                     self.assertTrue(callable(field.default), (model_name, field_name))
                     actual = field.default(model)
+                elif key == "compute_sudo":
+                    self.assertIs(field.compute_sudo, expected, (model_name, field_name, key))
+                    continue
                 elif key == "relation":
                     actual = field.comodel_name
                 elif key == "selection":

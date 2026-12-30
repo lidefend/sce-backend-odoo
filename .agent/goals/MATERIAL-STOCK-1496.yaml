@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: MATERIAL-STOCK-1496
+  title: 材料领用调拨与退料接续真实库存及项目消耗
+  status: active
+  formal_product_layer: P1
+  layer_target: 正式材料出库与原生库存执行
+  module: smart_construction_core
+  standard_vs_user_specific: construction_standard
+  objective: 原生库存与估值为真实移动权威，行业出库只在原生完成后确认项目消耗。
+  why_here: 项目实耗、共享现场库存和项目退料约束由行业层承载。
+  blast_radius:
+    - 领用出库、退库、调拨，以及各自出库终态和对应成本事实。
+    - 原有采购入库与现场直送保持原生库存和项目实收分流。

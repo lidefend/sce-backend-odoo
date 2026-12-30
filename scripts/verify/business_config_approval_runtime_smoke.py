@@ -2103,7 +2103,7 @@ def _acceptance_approval_checks(project, group, created):
         record = env[model].sudo().create({
             "project_id": project.id,
             "line_ids": [(0, 0, {"product_id": product.id, "product_uom_id": product.uom_id.id,
-                                  "received_qty": 2, "accepted_qty": 2})],
+                                  "received_qty": 2, "accepted_qty": 2, "result": "accepted"})],
         })
         created.append((record._name, record.id))
         return record

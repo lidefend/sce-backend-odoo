@@ -165,6 +165,7 @@ def _create_acceptance_from_order(order, shared):
             "dest_location_id": shared["warehouse"].lot_stock_id.id,
         }
     )
+    acceptance.line_ids.write({"received_qty": 7, "accepted_qty": 7, "result": "accepted"})
     acceptance.action_submit()
     acceptance.action_accept()
     acceptance.invalidate_recordset()

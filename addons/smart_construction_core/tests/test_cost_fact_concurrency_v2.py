@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 import threading
+import time
 import uuid
+from unittest.mock import patch
 
 from psycopg2.errors import SerializationFailure
 
@@ -8,6 +10,9 @@ from odoo import SUPERUSER_ID, api
 from odoo.exceptions import UserError, ValidationError
 from odoo.modules.registry import Registry
 from odoo.tests.common import TransactionCase, tagged
+
+from .business_case import BusinessTransactionCase
+from .material_stock_fixtures import protected_material_storage, receive_project_material
 
 
 @tagged("post_install", "-at_install", "sc_gate", "cost_fact_concurrency_v2")
@@ -352,9 +357,12 @@ class TestCostFactConcurrencyV2(TransactionCase):
             )
             product = setup_env["product.product"].create({
                 "name": "并发项目退库材料 " + uuid.uuid4().hex[:8],
-                "type": "consu",
+                "type": "product",
+                "standard_price": 12,
                 "purchase_line_warn": "no-message",
             })
+
+            location = protected_material_storage(setup_env, warehouse)
 
             def outbound(name, outbound_type, qty, origin_line_id=False):
                 return setup_env["sc.material.outbound"].create({
@@ -362,17 +370,17 @@ class TestCostFactConcurrencyV2(TransactionCase):
                     "outbound_type": outbound_type,
                     "project_id": project.id,
                     "warehouse_id": warehouse.id,
-                    "source_location_id": warehouse.lot_stock_id.id,
+                    "source_location_id": location.id,
                     "currency_id": project.company_id.currency_id.id,
                     "line_ids": [(0, 0, {
                         "product_id": product.id,
                         "product_uom_id": product.uom_id.id,
                         "qty": qty,
-                        "unit_price": 12,
                         "origin_issue_line_id": origin_line_id,
                     })],
                 })
 
+            receive_project_material(setup_env, project, warehouse, product, 5, location=location)
             issue = outbound("并发原领用", "issue", 5)
             issue.action_submit()
             issue.action_issue()
@@ -425,11 +433,251 @@ class TestCostFactConcurrencyV2(TransactionCase):
                 ("source_id", "in", [ids[0], ids[2], ids[3]]),
             ])
             self.assertEqual(set(facts.mapped("source_id")), {ids[0], ids[2]})
-            facts.with_context(sc_cost_generated_service=facts._GENERATED_SERVICE_TOKEN).unlink()
-            documents = cleanup_env["sc.material.outbound"].browse([ids[3], ids[2], ids[0]])
-            documents._write_cost_source_state({"state": "cancel"})
-            documents.unlink()
-            cleanup_env["product.product"].browse(ids[4]).unlink()
-            cleanup_cursor.commit()
+            self.assertEqual(returns[0].stock_picking_id.state, "done")
+            self.assertFalse(returns[1].stock_picking_id)
+            # Committed native stock facts are immutable. These unique fixtures belong
+            # to the disposable managed test database and expire with that database.
         finally:
             cleanup_cursor.close()
+
+    def _material_storage_race_fixture(self, cursor, *, protected):
+        env = api.Environment(cursor, SUPERUSER_ID, {})
+        marker = uuid.uuid4().hex[:10]
+        company = env["res.company"].create({"name": "材料库存并发验收 " + marker})
+        BusinessTransactionCase.register_business_company(company)
+        context = {"allowed_company_ids": company.ids}
+        env = api.Environment(cursor, SUPERUSER_ID, context)
+        project = env["project.project"].create({"name": "材料验收项目 " + marker, "company_id": company.id})
+        warehouse = env["stock.warehouse"].search([("company_id", "=", company.id)], limit=1)
+        location = protected_material_storage(env, warehouse) if protected else warehouse.lot_stock_id
+        actors = env["res.users"].with_context(no_reset_password=True).create([
+            {
+                "name": "材料验收 " + suffix + marker, "login": suffix + "_stock_race_" + marker,
+                "email": "material-race@example.invalid", "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, env.ref(group).ids)],
+            }
+            for suffix, group in (
+                ("industry", "smart_construction_core.group_sc_role_material_manager"),
+                ("native", "stock.group_stock_manager"),
+            )
+        ])
+        category = env["product.category"].create({
+            "name": "材料估值 " + marker, "property_cost_method": "standard",
+            "property_valuation": "manual_periodic",
+        })
+        product = env["product.product"].create({
+            "name": "材料并发样品 " + marker, "type": "product", "company_id": company.id,
+            "categ_id": category.id, "standard_price": 12,
+        })
+        receive_project_material(
+            env, project, warehouse, product, 60, location=location, warehouse_user=actors[0],
+        )
+        supplier = env.ref("stock.stock_location_suppliers")
+        native_receipt = env["stock.picking"].with_user(actors[1]).create({
+            "company_id": company.id, "picking_type_id": warehouse.in_type_id.id,
+            "location_id": supplier.id, "location_dest_id": location.id,
+            "move_ids": [(0, 0, {"name": product.name, "product_id": product.id,
+                                "product_uom": product.uom_id.id, "product_uom_qty": 1,
+                                "location_id": supplier.id, "location_dest_id": location.id})],
+        })
+        native_receipt.action_confirm()
+        native_receipt.move_ids.quantity = 1
+        native_receipt.move_ids.picked = True
+        return env, context, actors, project, warehouse, location, product, native_receipt
+
+    def test_protected_storage_orders_real_native_receipt_and_material_issue(self):
+        registry = Registry(self.env.cr.dbname)
+        for first in ("native", "industry"):
+            with self.subTest(first=first):
+                with registry.cursor() as cursor:
+                    env, context, actors, project, warehouse, location, product, native = (
+                        self._material_storage_race_fixture(cursor, protected=True)
+                    )
+                    issue = env["sc.material.outbound"].with_user(actors[0]).create({
+                        "project_id": project.id, "warehouse_id": warehouse.id, "source_location_id": location.id,
+                        "line_ids": [(0, 0, {"product_id": product.id, "product_uom_id": product.uom_id.id, "qty": 30})],
+                    })
+                    issue.action_submit()
+                    authorized = {
+                        "native": (actors[1].id, "stock.picking", native.id, "button_validate"),
+                        "industry": (actors[0].id, "sc.material.outbound", issue.id, "action_issue"),
+                    }
+                    line_class = type(env["stock.move.line"])
+                    cursor.commit()
+
+                pause, resume = threading.Event(), threading.Event()
+                other_ready = threading.Event()
+                pids, results = {}, {}
+                actual_check = line_class._sc_check_protected_material_movement
+
+                def arrange_order(line, actual_location, bucket, quantity):
+                    if line.env.uid == authorized[first][0] and actual_location.id == location.id and not pause.is_set():
+                        pause.set()
+                        if not resume.wait(12):
+                            raise RuntimeError("stock race observer timed out")
+                    return actual_check(line, actual_location, bucket, quantity)
+
+                def execute(actor):
+                    uid, model, record, action = authorized[actor]
+                    try:
+                        for attempt in range(2):
+                            with registry.cursor() as cursor:
+                                user_env = api.Environment(cursor, uid, context)
+                                self.assertFalse(user_env.su)
+                                cursor.execute("SET LOCAL lock_timeout = '8s'")
+                                cursor.execute("SELECT pg_backend_pid()")
+                                pids[actor] = cursor.fetchone()[0]
+                                if actor != first:
+                                    other_ready.set()
+                                try:
+                                    getattr(user_env[model].browse(record), action)()
+                                    cursor.commit()
+                                    results[actor] = ("committed", attempt)
+                                    return
+                                except SerializationFailure:
+                                    cursor.rollback()
+                                    if attempt:
+                                        raise
+                                except ValidationError as error:
+                                    cursor.rollback()
+                                    results[actor] = (str(error), attempt)
+                                    return
+                    except Exception as error:
+                        results[actor] = (repr(error), -1)
+
+                other = "industry" if first == "native" else "native"
+                one = threading.Thread(target=execute, args=(first,))
+                two = threading.Thread(target=execute, args=(other,))
+                with patch.object(line_class, "_sc_check_protected_material_movement", arrange_order):
+                    one.start()
+                    try:
+                        self.assertTrue(pause.wait(5), results)
+                        two.start()
+                        self.assertTrue(other_ready.wait(5), results)
+                        deadline = time.monotonic() + 4
+                        while True:
+                            with registry.cursor() as cursor:
+                                cursor.execute("SELECT pg_blocking_pids(%s)", [pids[other]])
+                                blockers = cursor.fetchone()[0]
+                            if pids[first] in blockers:
+                                break
+                            self.assertLess(time.monotonic(), deadline, results)
+                            time.sleep(0.05)
+                    finally:
+                        resume.set()
+                        one.join(10)
+                        if two.ident:
+                            two.join(10)
+                self.assertFalse(one.is_alive() or two.is_alive(), results)
+                self.assertEqual(results.get("industry"), ("committed", 0), results)
+                self.assertIn("缺少同项目实物来源", results.get("native", ("", -1))[0], results)
+                if first == "industry":
+                    self.assertEqual(results["native"][1], 1, results)
+                with registry.cursor() as cursor:
+                    env = api.Environment(cursor, SUPERUSER_ID, context)
+                    confirmed = env["sc.material.outbound"].browse(issue.id)
+                    raw = env["stock.picking"].browse(native.id)
+                    quants = env["stock.quant"].search([
+                        ("product_id", "=", product.id), ("location_id", "=", location.id),
+                    ])
+                    self.assertNotEqual(raw.state, "done")
+                    self.assertFalse(raw.move_ids.stock_valuation_layer_ids)
+                    self.assertEqual((sum(quants.mapped("quantity")), sum(quants.mapped("reserved_quantity"))), (30, 0))
+                    self.assertEqual(confirmed.stock_picking_id.state, "done")
+                    self.assertEqual(sum(confirmed.stock_picking_id.move_ids.stock_valuation_layer_ids.mapped("value")), -360)
+                    self.assertEqual(confirmed.line_ids.consumption_cost_id.source_amount, 360)
+
+    def test_material_storage_activation_drains_native_ordinary_snapshot(self):
+        registry = Registry(self.env.cr.dbname)
+        with registry.cursor() as cursor:
+            env, context, actors, _project, _warehouse, location, product, native = (
+                self._material_storage_race_fixture(cursor, protected=False)
+            )
+            manager, native_user = actors.ids
+            cursor.commit()
+
+        with registry.cursor() as stale:
+            native_env = api.Environment(stale, native_user, context)
+            self.assertFalse(native_env.su)
+            self.assertEqual(native_env["stock.location"].browse(location.id).sc_material_storage_state, "ordinary")
+            with registry.cursor() as prepare:
+                storage = api.Environment(prepare, manager, context)["stock.location"].browse(location.id)
+                storage.action_sc_prepare_material_storage()
+                prepare.commit()
+            with registry.cursor() as activate:
+                storage = api.Environment(activate, manager, context)["stock.location"].browse(location.id)
+                with self.assertRaisesRegex(ValidationError, "较早、未可核对或预备中的数据库事务"):
+                    storage.action_sc_activate_material_storage()
+                activate.rollback()
+            native_env["stock.picking"].browse(native.id).button_validate()
+            stale.commit()
+
+        with registry.cursor() as cursor:
+            env = api.Environment(cursor, manager, context)
+            storage = env["stock.location"].browse(location.id)
+            with self.assertRaisesRegex(ValidationError, "存量无法对账"):
+                storage.action_sc_activate_material_storage()
+            cursor.rollback()
+        with registry.cursor() as cursor:
+            env = api.Environment(cursor, manager, context)
+            storage = env["stock.location"].browse(location.id)
+            self.assertEqual(storage.sc_material_storage_state, "pending")
+            self.assertEqual(env["stock.picking"].browse(native.id).state, "done")
+            self.assertEqual(sum(env["stock.quant"].search([
+                ("location_id", "=", location.id), ("product_id", "=", product.id),
+            ]).mapped("quantity")), 61)
+
+        with registry.cursor() as cursor:
+            env, context, actors, _project, warehouse, location, product, _native = (
+                self._material_storage_race_fixture(cursor, protected=False)
+            )
+            manager, native_user = actors.ids
+            outbound_type = warehouse.out_type_id
+            outbound_type.reservation_method = "manual"
+            destination = env.ref("stock.stock_location_customers")
+
+            def make_outbound():
+                picking = env["stock.picking"].with_user(native_user).create({
+                    "company_id": location.company_id.id, "picking_type_id": outbound_type.id,
+                    "location_id": location.id, "location_dest_id": destination.id,
+                    "move_ids": [(0, 0, {
+                        "name": product.name, "product_id": product.id, "product_uom": product.uom_id.id,
+                        "product_uom_qty": 1, "location_id": location.id, "location_dest_id": destination.id,
+                    })],
+                })
+                picking.action_confirm()
+                return picking
+
+            reserved, waiting = make_outbound(), make_outbound()
+            reserved.action_assign()
+            self.assertEqual(reserved.state, "assigned")
+            cursor.commit()
+
+        with registry.cursor() as cursor:
+            storage = api.Environment(cursor, manager, context)["stock.location"].browse(location.id)
+            storage.action_sc_prepare_material_storage()
+            cursor.commit()
+
+        with registry.cursor() as cursor:
+            storage = api.Environment(cursor, manager, context)["stock.location"].browse(location.id)
+            with self.assertRaisesRegex(ValidationError, "还有原生预留"):
+                storage.action_sc_activate_material_storage()
+            cursor.rollback()
+
+        with registry.cursor() as cursor:
+            native_env = api.Environment(cursor, native_user, context)
+            self.assertFalse(native_env.su)
+            with self.assertRaisesRegex(ValidationError, "暂不可新增预留"), cursor.savepoint():
+                native_env["stock.picking"].browse(waiting.id).action_assign()
+            native_env["stock.picking"].browse(reserved.id).action_cancel()
+            cursor.commit()
+
+        with registry.cursor() as cursor:
+            env = api.Environment(cursor, manager, context)
+            storage = env["stock.location"].browse(location.id)
+            storage.action_sc_activate_material_storage()
+            current_stock = env["stock.quant"].search([
+                ("location_id", "=", location.id), ("product_id", "=", product.id),
+            ])
+            self.assertEqual(storage.sc_material_storage_state, "protected")
+            self.assertEqual((sum(current_stock.mapped("quantity")), sum(current_stock.mapped("reserved_quantity"))), (60, 0))
