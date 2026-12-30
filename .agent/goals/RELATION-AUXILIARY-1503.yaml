@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: RELATION-AUXILIARY-1503
+  status: active
+  title: 原生辅助动作复用高级关系查询
+  formal_product_layer: P0 通用原生契约消费
+  objective: 合法的已保存辅助表单在高级关系查询中沿用同一原生动作和记录权限事实。
+  exclusions:
+    - 新的菜单、场景发布或权限配置
+    - 通用关系文本搜索、快捷新建及其他导航机制
+    - 运行库、部署及 PR 推送

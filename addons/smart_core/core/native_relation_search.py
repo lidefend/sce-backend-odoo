@@ -19,7 +19,7 @@ from .native_relation_context import (
 from .native_search_periods import (
     NATIVE_SEARCH_PERIODS, native_default_periods, native_period_domain, valid_search_periods,
 )
-from .relation_action_authority import _entry_source, _relation_fields
+from .relation_action_authority import _entry_source, _relation_fields, positive_relation_id
 
 
 class RelationSearchError(ValueError):
@@ -211,7 +211,50 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         return projected
     try:
         route = _entry_source(contract, action_id, menu_id, parent, published_entries)
-    except AccessError:
+        if route is None and parent and action_id and not menu_id and not any(
+            positive_relation_id(row.get("action_id")) == action_id for row in published_entries
+        ):
+            # A delivered auxiliary window is an Action authority even when it
+            # has no independent entry in published navigation.
+            scene = contract.get("sceneEnvelope") or {}
+            target = scene.get("nativeTarget") or {}
+            native = contract.get("nativeActionContract") or {}
+            identity = native.get("identity") or {}
+            native_scope = native.get("actionScope") or {}
+            env = parent.env
+            company_id = env.company.id
+            if (
+                (scene.get("identity") or {}).get("sourceAuthority") == "scene_shell_final_contract_projection"
+                and target.get("actionId") == action_id and target.get("menuId") == 0
+                and target.get("model") == parent._name and target.get("viewType") == "form"
+                and identity.get("actionId") == action_id and identity.get("model") == parent._name
+                and identity.get("actionType") == "ir.actions.act_window"
+                and (native.get("projectionAvailability") or {}).get("status") == "available"
+                and (contract.get("runtimeContract") or {}).get("actionTarget") == "new"
+                and (native_scope.get("sourceAuthority") or {}).get("kind") == "ir.actions.act_window"
+                and isinstance(native_scope.get("domain"), list)
+            ):
+                from .project_context import apply_business_scope_domain
+                from ..delivery.runtime_route_authority import published_route_authority
+                from ..handlers.ui_contract_v2_authority import scene_native_target_admitted
+
+                authority = published_route_authority(env)
+                if not scene_native_target_admitted(authority, company_id, 0, action_id) or any(
+                    positive_relation_id(row.get("action_id")) == action_id
+                    and row.get("menu_id", 0) == 0
+                    for row in authority.get("denied_actions") or []
+                ):
+                    raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+                # Form delivery checks record access, but not membership in the Action domain.
+                scoped = parent.with_context(allowed_company_ids=[company_id], force_company=False)
+                domain, scope = apply_business_scope_domain(
+                    scoped, native_scope["domain"], {"company_id": company_id}, scoped.env.context,
+                )
+                if not scope.get("project_operation_strategy_mismatch") and scoped.search_count(
+                    AND([domain, [("id", "=", parent.id)]]), limit=1,
+                ):
+                    route = ({"kind": "action", "action_id": action_id, "menu_id": 0}, {})
+    except (AccessError, ValueError, TypeError):
         route = None
     primary = route[0] if route else None
     compiled = {}
