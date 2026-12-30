@@ -389,6 +389,15 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         return record
 
     def test_unregistered_rfq(self):
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.core.http_result_policy import normalize_result_shape
+        from odoo.addons.smart_core.core.native_action_search_view import native_search_items
+        from odoo.addons.smart_core.core.relation_action_authority import _relation_fields
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
         product = self.prepare_item("DN40")
         plan = self.plan([{"material_name": "外购管材", "spec": "DN40", "uom_id": self.unit.id, "quantity": 12}])
         plan.date_plan = self.demand_date()
@@ -401,6 +410,57 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         rfq.line_ids.write({"unit_price": 21, "selected": True, "quote_status": "quoted"})
         rfq.action_submit()
         rfq.action_select()
+        action = rfq.action_create_purchase_order()
+        view_id, _view_type = action["views"][0]
+        api = ApiDataHandler(rfq.env)
+        form = api.execute_intent("ui.contract.v2", payload={"params": {
+            "model": action["res_model"], "action_id": action["id"], "menu_id": 0,
+            "scene_key": native_relation_scene_key(rfq.env, action["id"], 0),
+            "record_id": action["res_id"], "view_id": view_id,
+            "op": "action_open", "render_profile": "readonly", "delivery_profile": "full",
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }})
+        self.assertTrue(form.ok, form.error)
+        scene = form.data["sceneEnvelope"]
+        self.assertEqual(scene["identity"]["sourceAuthority"], "scene_shell_final_contract_projection")
+        self.assertEqual(scene["nativeTarget"]["actionId"], action["id"])
+        self.assertEqual(scene["nativeTarget"]["menuId"], 0)
+        self.assertEqual(scene["nativeTarget"]["viewType"], "")
+        self.assertEqual(form.data["pageInfo"]["viewType"], "form")
+        slot, = [node for node in _relation_fields(form.data) if node.get("name") == "product_id"]
+        info = slot["fieldInfo"]
+        relation = info.get("relation_entry") or info["relationEntry"]
+        search = relation["search_dialog"]["execution"]
+        self.assertTrue(search["available"], search)
+        self.assertEqual(search["source"]["entry"], {"kind": "action", "action_id": action["id"], "menu_id": 0})
+        self.assertEqual(search["source"]["view_id"], view_id)
+        product_search = product.with_env(rfq.env).get_view(view_id=search["view_id"], view_type="search")
+        native_filters = {
+            node.get("name"): occurrence
+            for node, occurrence, _ in native_search_items(etree.fromstring(product_search["arch"]), lambda _node: False)
+            if node.tag == "filter"
+        }
+        available = {row["id"] for row in search["filters"] if row.get("available")}
+        for name, expected_ids in (("filter_to_purchase", product.ids), ("services", [])):
+            with self.subTest(native_filter=name):
+                filter_id = native_filters[name]
+                self.assertIn(filter_id, available)
+                lookup = api.execute_intent("api.data", payload={"params": {
+                    "model": "product.product", "op": "list", "fields": ["id", "name"],
+                    "search_term": product.name,
+                    "relation_search": {
+                        "source": search["source"], "view_token": search["view_token"],
+                        "filters": [{"id": filter_id}],
+                    },
+                }})
+                response = normalize_result_shape(lookup)
+                self.assertTrue(response["ok"], response.get("error"))
+                actual_ids = [row["id"] for row in response["data"]["records"]]
+                self.assertEqual(actual_ids, expected_ids)
+                _logger.info("ITEM1460 auxiliary_rfq_native_filter name=%s result_count=%s", name, len(actual_ids))
+        _logger.info("ITEM1460 auxiliary_rfq_form_advanced_search action=%s form=%s source=%s",
+                     action["id"], view_id, action["res_id"])
         self.confirm_item(rfq, product)
         order = self.reopen("purchase.order", rfq.action_create_purchase_order()["res_id"], "purchase_manager")
         self.assertEqual(order.order_line.plan_line_id, plan.line_ids)

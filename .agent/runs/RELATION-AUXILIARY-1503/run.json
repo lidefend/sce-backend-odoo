@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "id": "RELATION-AUXILIARY-1503",
+  "branch": "fix/relation-auxiliary-1503",
+  "status": "verification_pending",
+  "baseline_sha": "a431f8db58470d77c7413aeb1e17de6e812d96a6",
+  "goal": ".agent/goals/RELATION-AUXILIARY-1503.yaml",
+  "record": ".agent/runs/RELATION-AUXILIARY-1503/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/RELATION-AUXILIARY-1503.yaml",
+    ".agent/runs/RELATION-AUXILIARY-1503/run.json",
+    ".agent/runs/RELATION-AUXILIARY-1503/scope.md",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing static verification and the governed disposable local.test core clone"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify exact native Action admission and advanced relation occurrence replay."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Coordinated existing native auxiliary action or published-entry proof after combining."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No remote publish or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "relation_boundaries": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/security/intent_permission.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze the precise local candidate and review the native auxiliary entry trace with backend and frontend reviewers.",
+  "observations": [
+    "Ordinary buyer evidence on the original product-equivalent run: the RFQ line native Action 1002/form 1453/record 1 produced a final scene shell with HTTP 200, but the relation search did not receive executable source metadata. The text relation remained available.",
+    "The existing publication-row resolver remains unchanged. The new projection uses the published, record-bound native Action contract's status and pre-evaluated domain and the form's native modal target. This adds no publication entry, permission, or action execution path.",
+    "The original relation execution replays native V2 exactly once and still compares server-produced source and its native view token. Readonly source validation, field identity and relation domain remain in that call path.",
+    "Original source replay fails as expected; final API boundary 99/99 and V2 assembler 73/73 passed, with four snapshots valid.",
+    "The separately targeted TestPurchaseItemHandoff.test_unregistered_rfq passed 1/1 at 01eaeaab14749c2167dfc1b94497f4291eea28fb through the final native auxiliary form and the advanced search API. The first native-filter check received both API results but its assertions mistook legacy result tuples for result objects; the final check normalizes the response using the existing HTTP result policy.",
+    "The isolated core template was reused at 43458616489544cd167eedb00824e760ee41c859. The ordinary purchase manager's final native modal delivered the source, the native Can Be Purchased condition returned the target item, the native Services condition excluded it, and the resulting purchase order reopened. Candidate runtime and the RFQ test are unchanged by the final selector-only adjustment.",
+    "R1 browser evidence at backend cbc99191 and frontend b6fb0760: the native action route omitted view_type, yielding an empty Scene target view type and a resolved form page, but relation search remained unavailable (trace 642343e1-4a5e-4efa-89fa-c3deee51ca12). The projection now uses the resolved form type. The RFQ test sends the original request shape and still verifies both native filter results. Browser verification of the corrected candidate remains pending.",
+    "The local incremental selector binds existing API boundary tests to exact paths in the native relation execution chain. The standard remote incremental product selector remains the sole product fact ORM; it does not automatically run the separately targeted RFQ method or the API boundary command. Browser acceptance is outstanding."
+  ],
+  "local_evidence": {
+    "original-replay": {
+      "path": ".runtime/relation-auxiliary-1503/original-replay.log",
+      "sha256": "24a906b5d12c132eeefebfc9a4c27a19eef504932e325e836268110d17c13bfc"
+    },
+    "relation-boundaries": {
+      "path": ".runtime/relation-auxiliary-1503/relation-boundaries.log",
+      "sha256": "2fbfd1fd3d7743597dcd09653e57a6bf01efdb4a3f5feb15817ba5cdfefd992d"
+    },
+    "installed-rfq-source": {
+      "path": ".runtime/test-baseline/1798607491547588765/receipt.json",
+      "sha256": "f9fda2ca913338b61232ca27dc6c6f530d5718f700ace18d62dd040712d076d2"
+    },
+    "installed-rfq-filter-fixture-error": {
+      "path": ".runtime/test-baseline/1798607913950312307/receipt.json",
+      "sha256": "1034400e78b57933fcd98cce0b1ee06f8a76d7975cb0a3765f34302452d088aa"
+    },
+    "installed-rfq-native-filters": {
+      "path": ".runtime/test-baseline/1798608066424524780/receipt.json",
+      "sha256": "a9b8c895a17fe6d20031521f06c55d1b8c86b78f0c4af7ec494f1935e296e718"
+    },
+    "r1-omitted-view-before": {
+      "path": ".runtime/relation-auxiliary-1503/r1-omitted-view-before.log",
+      "sha256": "096e2e9cb0e24e4411f7fd9c613e62dde33b26248a614739ba77b7ce4bac82be"
+    },
+    "cache-guard": {
+      "path": ".runtime/relation-auxiliary-1503/cache-guard.log",
+      "sha256": "ea65d6974014e21c09bd0da59adbf7bb73628f4ec84056b2ef8a4c43f4dd0b2b"
+    }
+  }
+}

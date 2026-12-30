@@ -2618,6 +2618,154 @@ class TestNativeRelationSearch(unittest.TestCase):
         self.assertEqual(spec["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
         target.get_view.assert_not_called()
 
+    def test_native_auxiliary_action_relation_search_replays_final_form_authority(self):
+        from copy import deepcopy
+        from xml.etree.ElementTree import Element
+        from odoo.exceptions import AccessError
+        from odoo.addons.smart_core.core import native_relation_context
+
+        prefix = "odoo.addons.smart_core."
+        action_id = 1002
+        action_xmlid = "x.action_line_item"
+        route = {"kind": "action", "action_id": action_id, "menu_id": 0}
+        reference = {
+            "model": "x.line", "record_id": 7, "view_id": 4,
+            "field": "target_id", "locator": "/form[1]/field[1]",
+        }
+        scene = {"identity": {"sourceAuthority": "scene_shell_final_contract_projection"},
+                 "context": {"companyId": 1},
+                 "nativeTarget": {"actionId": action_id, "menuId": 0, "model": "x.line", "viewType": ""}}
+        native = {"identity": {"actionId": action_id, "actionXmlId": action_xmlid,
+                               "model": "x.line", "actionType": "ir.actions.act_window"},
+                  "projectionAvailability": {"status": "available"},
+                  "actionScope": {"sourceAuthority": {"kind": "ir.actions.act_window"},
+                                  "domain": [["ready", "=", True]],
+                                  "context": {"allowed_company_ids": [2]}}}
+        contract = {
+            "sceneEnvelope": scene, "nativeActionContract": native, "runtimeContract": {"actionTarget": "new"},
+            "pageInfo": {"viewType": "form", "model": "x.line"},
+            "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}},
+            "layoutContract": {"containerTree": [{"type": "field", "fieldInfo": {
+                "relationContext": reference,
+                "relation_entry": {"model": "x.target", "can_read": True, "search_dialog": {},
+                                   "domain": [["eligible", "=", True]]},
+            }}]},
+        }
+        action = Mock(id=action_id, target="new", res_model="x.line", context="{}", domain="[('ready', '=', True)]")
+        action.views = [(4, "form")]
+        env = MagicMock(context={"allowed_company_ids": [1]}, uid=9, company=Mock(id=1))
+        env.__getitem__.side_effect = {
+            "ir.actions.act_window": Mock(**{"sudo.return_value.browse.return_value.exists.return_value": action}),
+            "x.target": self.target,
+        }.__getitem__
+        parent = Mock(_name="x.line", id=7, env=env, _fields={"target_id": Mock(comodel_name="x.target")})
+        parent.with_context.return_value = parent
+        parent.search_count.return_value = 1
+        self.target.with_context.return_value = self.target
+        authority = {"principal_scope": {"company_id": 1}, "denied_actions": []}
+        runtime = types.SimpleNamespace(published_route_authority=Mock(return_value=authority))
+        window = types.SimpleNamespace(
+            scene_native_target_admitted=Mock(
+                side_effect=lambda facts, company, menu, action: (
+                    facts["principal_scope"]["company_id"] == company and (menu, action) == (0, action_id)
+                ),
+            ),
+            native_relation_scene_key=Mock(return_value="entry.x.action_line_item"),
+        )
+        project = types.SimpleNamespace(
+            apply_business_scope_domain=Mock(side_effect=lambda model, domain, params, context: (domain, {})),
+            record_in_business_scope=Mock(return_value=(True, {})),
+        )
+
+        def issued(page=contract, entries=()):
+            result = deepcopy(page)
+            self.search.project_relation_search(result, parent, action_id=action_id, menu_id=0,
+                                                published_entries=entries)
+            return result
+
+        def execution(result):
+            return result["layoutContract"]["containerTree"][0]["fieldInfo"]["relation_entry"]["search_dialog"]["execution"]
+
+        with patch.dict(sys.modules, {
+            prefix + "delivery.runtime_route_authority": runtime,
+            prefix + "handlers.ui_contract_v2_authority": window,
+            prefix + "core.project_context": project,
+        }):
+            for uid in (2, 9):
+                with self.subTest(active_actor=uid):
+                    env.uid = uid
+                    self.assertTrue(execution(issued())["available"])
+                    self.assertEqual(execution(issued())["source"]["entry"], route)
+            self.assertEqual(parent.search_count.call_args.args[0], (
+                "and", [[["ready", "=", True]], [("id", "=", 7)]],
+            ))
+            project.apply_business_scope_domain.assert_called_with(
+                parent, [["ready", "=", True]], {"company_id": 1}, {"allowed_company_ids": [1]},
+            )
+            env.__getitem__.assert_any_call("x.target")
+            self.assertNotIn(("ir.actions.act_window",), [call.args for call in env.__getitem__.call_args_list])
+            list_page = deepcopy(contract)
+            list_page["pageInfo"]["viewType"] = "list"
+            list_page["sceneEnvelope"]["nativeTarget"]["viewType"] = "form"
+            list_field = issued(list_page)["layoutContract"]["containerTree"][0]["fieldInfo"]
+            self.assertNotIn("execution", list_field["relation_entry"]["search_dialog"])
+            denied = {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"}
+            env.uid = 17
+            forbidden = deepcopy(contract)
+            forbidden["nativeActionContract"]["projectionAvailability"] = {"status": "blocked"}
+            self.assertEqual(execution(issued(forbidden)), denied)
+            env.uid = 9
+            parent.search_count.return_value = 0
+            self.assertEqual(execution(issued()), denied)
+            parent.search_count.return_value = 1
+            window.scene_native_target_admitted.side_effect = Mock(return_value=False)
+            self.assertEqual(execution(issued()), denied)
+            window.scene_native_target_admitted.side_effect = (
+                lambda facts, company, menu, action: facts["principal_scope"]["company_id"] == company
+            )
+            authority["denied_actions"] = [{"action_id": action_id, "menu_id": 0,
+                                            "reason_code": "PRODUCT_ENTRY_NOT_RELEASED"}]
+            self.assertEqual(execution(issued()), denied)
+            authority["denied_actions"] = []
+            row = {"action_id": action_id, "menu_id": 0, "model": "x.line", "allowed_operation": "read"}
+            self.assertEqual(execution(issued(entries=[row, row])), denied)
+            self.assertEqual(execution(issued(entries=[{**row, "context_requirements": {"record_model": "x.other"}}])),
+                             denied)
+            wrong_model = deepcopy(contract)
+            wrong_model["nativeActionContract"]["identity"]["model"] = "x.other"
+            self.assertEqual(execution(issued(wrong_model)), denied)
+            env.company.id = 2
+            self.assertEqual(execution(issued()), denied)
+            env.company.id = 1
+
+            spec = execution(issued())
+            handler = Mock(env=env)
+            handler.execute_intent.side_effect = lambda *_args, **_kwargs: {"ok": True, "data": issued()}
+            node = Element("field", {"name": "target_id"})
+            with patch.object(native_relation_context, "candidate_source", return_value=(parent, node)), \
+                    patch.object(self.search, "resolve_candidate_query", return_value=[["company_id", "=", 1]]):
+                _, domain, *_ = self.search.prepare_relation_search(
+                    handler, "x.target", {"source": spec["source"], "view_token": spec["view_token"]}, {}, {},
+                )
+                replayed = handler.execute_intent.call_args.kwargs["payload"]["params"]
+                self.assertEqual((replayed["action_id"], replayed["menu_id"], replayed["record_id"], replayed["view_id"]),
+                                 (action_id, 0, reference["record_id"], reference["view_id"]))
+                self.assertEqual(domain[1][:2], [[["company_id", "=", 1]], [["eligible", "=", True]]])
+                for delta in ({"record_id": 8}, {"view_id": 5}, {"locator": "/form[1]/field[2]"},
+                              {"field": "different_id"}, {"entry": {**route, "action_id": 999}},
+                              {"entry": {**route, "context": {"company_id": 2}}}):
+                    with self.subTest(delta=delta), self.assertRaisesRegex(AccessError, "RELATION_SEARCH_SOURCE_DENIED"):
+                        self.search._load_source(handler, {**spec["source"], **delta}, "x.target", {}, {})
+            with patch.object(native_relation_context, "candidate_source", return_value=(parent, node)):
+                handler.execute_intent.return_value = {"ok": False}
+                handler.execute_intent.side_effect = None
+                with self.assertRaisesRegex(AccessError, "RELATION_SEARCH_SOURCE_DENIED"):
+                    self.search._load_source(handler, spec["source"], "x.target", {}, {})
+                handler.execute_intent.side_effect = lambda *_args, **_kwargs: {"ok": True, "data": issued()}
+                env.company.id = 2
+                with self.assertRaisesRegex(AccessError, "RELATION_SEARCH_SOURCE_DENIED"):
+                    self.search._load_source(handler, spec["source"], "x.target", {}, {})
+
     def test_native_date_period_and_year_intersect(self):
         from datetime import date
         date_bounds = importlib.import_module("odoo.addons.smart_core.core.native_search_periods")._date_bounds
