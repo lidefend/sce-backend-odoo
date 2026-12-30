@@ -17,7 +17,9 @@ def _ensure(Model, domain, values):
 
 def _seed_administration_examples(env, company):
     admin = env.ref("smart_construction_demo.user_wutao_full_product")
-    member = env.ref("smart_construction_demo.user_demo_role_project_a_member")
+    # Revocation history enforces role scope even after the last grant ends.
+    # This test seat never submits contracts, settlements or payments.
+    witness = env.ref("smart_construction_demo.user_sc_project_viewer_test")
     admin_env = env(user=admin.id, su=False)
     role = admin_env["sc.business.role"].search([
         ("company_id", "=", company.id), ("code", "=", "project_member"),
@@ -25,16 +27,17 @@ def _seed_administration_examples(env, company):
     if not role:
         raise ValueError("Demo requires the standard project-member role.")
     Assignment = admin_env["sc.user.role.assignment"]
-    if not Assignment.search_count([("role_id", "=", role.id), ("user_id", "=", member.id)]):
+    assignment = Assignment.search([("role_id", "=", role.id), ("user_id", "=", witness.id)])
+    if not assignment:
         assignment = Assignment.create({
             "role_id": role.id,
-            "user_id": member.id,
+            "user_id": witness.id,
             "note": "演示项目成员临时授权及撤销。",
         })
         assignment.action_activate()
         assignment.action_revoke()
-        if assignment.state != "revoked":
-            raise ValueError("Demo role assignment must finish at revoked.")
+    if assignment.state != "revoked":
+        raise ValueError("Demo role assignment must finish at revoked.")
 
     menu = env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
     Policy = admin_env["ui.menu.config.policy"].with_context(active_test=False)

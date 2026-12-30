@@ -1553,6 +1553,30 @@ payload = {{
 if plan["mode"] == "demo":
     from odoo.addons.smart_construction_demo.tools import scenario_loader as loader
 
+    from odoo.addons.smart_construction_demo.seed.showroom_catalog import SHOWROOM_PROJECT_NAMES
+
+    showroom = env["project.project"].search([("name", "in", list(SHOWROOM_PROJECT_NAMES))])
+    showcased = [("project_id", "in", showroom.ids)]
+    settled = env["sc.settlement.order"].search(showcased).mapped("project_id")
+    late_stages = env["ir.model.data"].search([
+        ("module", "=", "smart_construction_core"), ("model", "=", "project.project.stage"),
+        ("name", "in", ["project_stage_closing", "project_stage_closed", "project_stage_warranty", "project_stage_archived"]),
+    ]).mapped("res_id")
+    payload["demo_showroom"] = dict(
+        declared=len(SHOWROOM_PROJECT_NAMES), projects=len(showroom),
+        ready=len(showroom.filtered("sc_project_showcase_ready")),
+        tasks=env["project.task"].search_count(showcased),
+        contracts=env["construction.contract"].search_count(showcased),
+        stages=len(showroom.mapped("stage_id")),
+        settled_late=len(settled.filtered(lambda p: p.stage_id.id in late_stages)),
+    )
+    submitter = env.ref(loader._DEMO_DOCUMENT_SUBMITTER)
+    witness = env.ref("smart_construction_demo.user_sc_project_viewer_test")
+    Assignment = env["sc.user.role.assignment"]
+    payload["demo_role_history"] = {{
+        key: Assignment.search([("user_id", "=", user.id)]).mapped("state")
+        for key, user in (("submitter", submitter), ("revocation_witness", witness))
+    }}
     policy = env["sc.approval.policy"]
     model = "sc.general.contract"
     actor_facts = {{}}
@@ -1581,7 +1605,7 @@ if plan["mode"] == "demo":
         payload["demo_payment_roles"] = {{}}
         for login in ("wutao", "demo_full"):
             user = env["res.users"].search([("login", "=", login)])
-            assignments = env["sc.user.role.assignment"].search([
+            assignments = Assignment.search([
                 ("user_id", "=", user.id), ("company_id", "=", payment.company_id.id), ("state", "=", "active"),
             ])
             payload["demo_payment_roles"][login] = assignments.mapped("role_id.code")
@@ -1665,6 +1689,7 @@ if plan["mode"] == "demo":
         if document._name == "sc.settlement.order":
             author = env.ref("smart_construction_demo.user_sc_settlement_user_cap")
             facts.update(
+                submitter_can_read=bool(document.with_user(submitter).sudo(False).search_count([("id", "=", document.id)])),
                 created_by_settlement_operator=document.create_uid == author,
                 line_authors_match=all(line.create_uid == author for line in document.line_ids),
                 amount=document.settlement_amount,

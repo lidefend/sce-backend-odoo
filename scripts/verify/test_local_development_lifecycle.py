@@ -969,6 +969,52 @@ class LocalDevelopmentLifecycleTest(unittest.TestCase):
         self.assertNotIn("sc_local_dev_", source)
         self.assertNotIn("sc_local_clean_", source)
 
+    def test_demo_load_profiles_match_audit(self):
+        """Exercise both real shell calls, capturing Compose stdin without a database."""
+        import runpy
+        from scripts.audit.init_data_fact_inventory import _demo_seed_plan
+
+        declaration, program = _demo_seed_plan()
+        registry = runpy.run_path(str(ROOT / "demo_addons/smart_construction_demo/seed/registry.py"))
+        profiles = registry["_PROFILES"]
+        release = ["demo_showroom", "demo_40_contracts", "demo_50_boq_wbs",
+                   "demo_formal_product_surfaces", "demo_60_attachments",
+                   "z_demo_full_my_work", "project_stage_sync"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            common = root / "scripts/common"
+            common.mkdir(parents=True)
+            (common / "env.sh").write_text(
+                "DB_NAME=sc_dev_demo; DB_USER=test; DB_PASSWORD=unused; ODOO_CONF=test; ADDONS_EXTERNAL_MOUNT=test\n"
+            )
+            (common / "guard_prod.sh").write_text("guard_prod_forbid() { :; }\n")
+            (common / "demo_data_guard.sh").symlink_to(ROOT / "scripts/common/demo_data_guard.sh")
+            (common / "compose.sh").write_text(
+                'compose_dev() { echo "$*" >> "$ROOT_DIR/commands"; cat >> "$ROOT_DIR/program"; }\n'
+            )
+            (root / "scripts/dev").mkdir()
+            (root / "scripts/dev/local_dev_demo_authority_verify.sh").write_text("exit 0\n")
+            (root / "scripts/demo").symlink_to(ROOT / "scripts/demo")
+            for entry, profile in (("load_full.sh", declaration["profile"]), ("load_release.sh", "demo_release")):
+                with self.subTest(entry=entry):
+                    for name in ("commands", "program"):
+                        (root / name).write_text("")
+                    subprocess.run(["bash", str(ROOT / "scripts/demo" / entry)], cwd=ROOT, check=True,
+                                   env=dict(os.environ, ROOT_DIR=directory, PYTHONPATH=str(ROOT), SC_ENVIRONMENT="demo",
+                                            SC_ALLOW_DEMO_DATA="1", DEMO_RESTART_AFTER_LOAD="0", STEPS="dictionary",
+                                            PROFILE="other"), capture_output=True, text=True)
+                    commands = (root / "commands").read_text().splitlines()
+                    self.assertEqual(len(commands), 1)
+                    self.assertIn("SC_DEMO_SEED_PROFILE=" + profile, commands[0].split())
+                    self.assertIn("SC_DEMO_SEED_STAGES=" + ",".join(declaration["stages"]), commands[0].split())
+                    self.assertEqual((root / "program").read_text(), program)
+        self.assertEqual(profiles["demo_release"], release)
+        full = profiles["demo_full"]
+        for step in release:
+            self.assertEqual(full.count(step), 1, step)
+        self.assertLess(full.index("demo_showroom"), full.index("demo_20_projects"))
+        self.assertLess(full.index("demo_40_contracts"), full.index("demo_formal_product_surfaces"))
+
     def test_feature_demo_rebuild_bootstraps_infrastructure_before_reset(self):
         source = (ROOT / "scripts/dev/local_dev_demo_rebuild.sh").read_text(
             encoding="utf-8"

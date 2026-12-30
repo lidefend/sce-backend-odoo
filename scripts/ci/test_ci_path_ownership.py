@@ -62,6 +62,15 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertEqual(result.unknown_paths, (neighbour,))
         self.assertFalse(result.backend_runtime_changed)
 
+    def test_demo_loading_selects_local_lifecycle(self):
+        for path in ("scripts/demo/load_full.sh", "scripts/demo/load_release.sh"):
+            with self.subTest(path=path):
+                result = ownership.classify_paths([path])
+                self.assertFalse(result.unknown_paths)
+                self.assertTrue(result.control_plane_changed)
+                self.assertEqual(set(result.local_tool_checks), {"verify.local.development_lifecycle.unit"})
+                self.assertEqual(set(result.tool_checks), set(result.local_tool_checks))
+
     def test_only_opted_in_pure_owners_are_local_targets(self):
         result = ownership.classify_paths([
             "scripts/verify/new_product_browser.mjs",
