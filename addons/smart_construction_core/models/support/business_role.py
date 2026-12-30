@@ -1931,16 +1931,24 @@ class UserRoleAssignment(models.Model):
                     if managed_grant
                     else assignment.role_id.current_version_id
                 )
-                if managed_grant and managed_grant.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER:
+                tenant_owner = managed_grant and managed_grant.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
+                if tenant_owner:
                     managed_grant._assert_tenant_owner(assignment=assignment)
                 else:
                     assignment._check_target(version)
-                assignment.user_id._sc_replace_group_authority_source(assignment._source(version), version._grant_roots())
+                source = assignment._source(version)
+                assignment.user_id._sc_replace_group_authority_source(source, version._grant_roots())
+                if tenant_owner:
+                    assignment.user_id._sc_update_tenant_owner_company_source(
+                        source, managed_grant.tenant_owner_declaration["tenant_key"],
+                    )
                 assignment.user_id._sc_explicit_group_roots()
                 super(UserRoleAssignment, assignment).write({'version_id': version.id, 'state': 'active'})
                 details = {
                     'batch_id': batch.id, 'authority_source': batch.authority_source,
                 } if batch else None
+                if tenant_owner:
+                    details["company_memberships_after"] = sorted(assignment.user_id.sudo().company_ids.ids)
                 assignment.role_id._event('activate', version, assignment, details)
         self.env.registry.clear_cache()
         return True
@@ -1964,12 +1972,19 @@ class UserRoleAssignment(models.Model):
                         raise GroupAuthorityGap('GROUP_AUTHORITY_ASSIGNMENT_SOURCE_MISSING')
                 except GroupAuthorityGap as error:
                     raise UserError(_('授权来源不一致，撤销未执行：%s') % error) from error
-                user._sc_replace_group_authority_source(assignment._source(), [])
+                source = assignment._source()
+                user._sc_replace_group_authority_source(source, [])
+                if tenant_owner_change:
+                    user._sc_update_tenant_owner_company_source(
+                        source, tenant_owner_change.tenant_owner_declaration["tenant_key"], remove=True,
+                    )
                 user._sc_explicit_group_roots()
                 super(UserRoleAssignment, assignment).write({'state': 'revoked'})
                 details = {
                     'batch_id': tenant_owner_change.id, 'authority_source': tenant_owner_change.authority_source,
                 } if tenant_owner_change else None
+                if tenant_owner_change:
+                    details["company_memberships_after"] = sorted(user.sudo().company_ids.ids)
                 assignment.role_id._event('revoke', assignment.version_id, assignment, details)
         self.env.registry.clear_cache()
         return True

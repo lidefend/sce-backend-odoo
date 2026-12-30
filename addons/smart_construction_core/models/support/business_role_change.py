@@ -1168,6 +1168,10 @@ class BusinessRoleChange(models.Model):
             except GroupAuthorityGap as error:
                 raise UserError(_('授权来源未确认，不能预览或执行：%s') % error) from error
             before_snapshot = user._sc_authority_review_snapshot()
+            if tenant_owner:
+                before_snapshot["tenant_owner_company_authority"] = (
+                    user.sudo().sc_tenant_owner_company_authority or None
+                )
             prior_versions = {}
             enforced_before_scope = None
             if historical_users and user.id in historical_users:
@@ -1190,7 +1194,9 @@ class BusinessRoleChange(models.Model):
                 new_sources = replace_source(new_sources, new_key, target_roots)
             after_groups = self._closure(source_union(new_sources))
             after_company_ids = (
-                user._sc_company_ids_after_tenant_owner_change(after_groups)
+                user._sc_company_ids_after_tenant_owner_change(
+                    after_groups, tenant_key=self.tenant_owner_declaration["tenant_key"],
+                )
                 if tenant_owner else None
             )
             scope_overrides = {**prior_versions, assignment.id: target}
@@ -1794,7 +1800,7 @@ class BusinessRoleChange(models.Model):
         self._check_execution_management()
         tenant_owner = self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
         if tenant_owner:
-            _scope, version, _beneficiary, assignment = self._read_tenant_owner_authority(
+            scope, version, _beneficiary, assignment = self._read_tenant_owner_authority(
                 self.sudo().tenant_owner_declaration, tenant_owner_consumption,
             )
             readiness = self.sudo()._tenant_owner_readiness()
@@ -1803,6 +1809,7 @@ class BusinessRoleChange(models.Model):
                 or version != self.sudo().target_version_id or assignment != self.sudo().assignment_ids
             ):
                 raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_REQUIRED")
+            self.env["sc.tenant.company.registration"]._serialize_tenant_keys([scope["tenant_key"]])
         if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT:
             readiness = self._supplement_readiness()
             if (

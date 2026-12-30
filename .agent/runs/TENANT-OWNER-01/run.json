@@ -18,12 +18,17 @@
     "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
     "addons/smart_construction_core/models/support/business_role.py",
     "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
     "addons/smart_construction_core/models/support/res_company.py",
     "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
     "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+    "addons/smart_construction_core/security/sc_capability_groups.xml",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
     "addons/smart_construction_core/security/sc_role_groups.xml",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
     "addons/smart_core/core/project_context.py",
     "addons/smart_core/data/tenant/database_strategy.v1.json",
     "addons/smart_core/models/platform_database_registry.py",
@@ -32,6 +37,7 @@
     "config/frontend/role_surface_exposure_declarations_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
     "make/codex.mk",
     "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
     "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
@@ -127,7 +133,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Finish exact Draft publication preflight, obtain independent approval and all required remote checks, then schedule release separately.",
+  "next_exact_step": "Run the single full permission revalidation on the frozen candidate, including real module upgrade, native release readback and the approved platform grant/revoke vehicle.",
   "native_reuse": {
     "candidate_digest": "19cde0efd167b48cded302611e6fcdef2f78ac05770cdbb72921ed476b9b62d1",
     "decision": "Reuse platform maintenance approval, physical instance binding, native tier validation, role source projection and audit. The new product identity is platform-controlled and does not give enterprise administrators a grant path.",
@@ -191,6 +197,17 @@
       "finding": "The unchanged employee shortcut passed. The new isolated owner scope fixture correctly rejected an account whose native roots did not carry verified origin for the project role.",
       "verification": "Create one-company internal account with traceable native roots and attach the project role as an explicit independent source through the native authority service. Then expand company_ids using the native write path so the automatically maintained multi-company group is recorded as a subsequent native change. Preserve grant, overlapping owner sources and revoke comparisons.",
       "scope": "The fix touches only the installed verification fixture and this run record. No company policy, role source, approval or production XML is changed."
+    },
+    {
+      "kind": "installed_role_configuration_authority_gaps",
+      "finding": "Installed owner role missed the two released entry actions for office assets and social insurance. The acceptance CSV carried stale groups for both and for policy documents. On upgrade, native Odoo also skipped modifications to both protected menu XMLIDs.",
+      "verification": "Keep the historical access, grant the separate owner capability only on the affected native ACL, rule, menus and actions, and upgrade only those two protected permissions. Existing installed role facts compare CSV groups to the actual menu and action, and check model and record access. A targeted transaction loaded the candidate with native Odoo conversion. Full product module upgrade evidence and all-entry validation are pending."
+    },
+    {
+      "kind": "installed_tenant_owner_native_company_projection",
+      "finding": "A license and active registration do not by themselves create native company membership. Existing grants had no source for adding a second company's membership and safely withdrawing it.",
+      "verification": "Targeted native Odoo rollback passed on the existing isolated installation. It verifies A-only membership, automatic B and later C, foreign X refusal, overlapping independent membership and owner sources, explicit plan downgrade, UTC subscription expiry without a write, company registration retirement, inactive-home record access, token version changes and rollback.",
+      "boundary": "The rollback execution uses real installed fixtures with native field initialization and XML conversion. It is not a complete module upgrade or a second signed cross-database grant. The exact full permission revalidation is outstanding."
     }
   ]
 }

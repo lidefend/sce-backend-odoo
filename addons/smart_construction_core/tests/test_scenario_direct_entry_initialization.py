@@ -505,8 +505,12 @@ class TestScenarioDirectInitialization(
             shortcut_fixture.rollback()
 
     def _assert_tenant_owner_company_scope(self):
+        from datetime import timedelta
+
+        from odoo import Command
         from odoo.addons.smart_core.security.group_assignment import verified_sources
         from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
+
         from ..models.support.approval_reviewer_guard import _company_scoped_reviewers
 
         with self.env.cr.savepoint() as fixture:
@@ -515,14 +519,22 @@ class TestScenarioDirectInitialization(
                 for name in (
                     "Tenant owner home fixture",
                     "Tenant owner second company fixture",
+                    "Tenant owner later company fixture",
                     "Tenant owner foreign company fixture",
                 )
             ])
-            home, second, foreign = companies
+            home, second, later, foreign = companies
             tenant_key = "tenant-owner-fact-test"
             params = self.env["ir.config_parameter"].sudo()
             params.set_param("sc.tenant.bound_tenant_key", tenant_key)
             license_multi_company(self.env, home)
+            subscription = self.env["sc.subscription"].search([("company_id", "=", home.id)], limit=1)
+            default = self.env["sc.subscription.plan"].create({
+                "name": "Tenant owner single-company fallback fixture",
+                "code": "tenant-owner-scope-fallback", "multi_company_enabled": False,
+            })
+            params.set_param("sc.subscription.default_plan_code", default.code)
+
             internal_group = self.env.ref("base.group_user")
             ordinary_group = self.env.ref("smart_construction_core.group_sc_role_project_user")
             owner_group = self.env.ref("smart_construction_core.group_sc_role_tenant_owner")
@@ -531,75 +543,227 @@ class TestScenarioDirectInitialization(
                 "login": "tenant-owner-company-scope-fixture",
                 "name": "Tenant owner company scope fixture",
                 "company_id": home.id,
-                "company_ids": [(6, 0, home.ids)],
-                "groups_id": [(6, 0, internal_group.ids)],
+                "company_ids": [Command.set(home.ids)],
+                "groups_id": [Command.set(internal_group.ids)],
             })
             project_source = "fixture:independent_project_member"
             user._sc_replace_group_authority_source(project_source, ordinary_group.ids)
-            user.write({"company_ids": [(6, 0, companies.ids)]})
+            user.write({"company_ids": [Command.link(foreign.id)]})
             self.assertEqual(verified_sources(user.sc_group_authority_state)[project_source], set(ordinary_group.ids))
-            caller = user.with_user(user).with_context(allowed_company_ids=companies.ids)
+            caller = user.with_user(user).with_context(allowed_company_ids=(home | foreign).ids)
             ordinary_groups = set(user.groups_id.ids)
-            self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
+            self.assertEqual(set(caller._sc_authorized_company_ids()), set((home | foreign).ids))
+            self.assertEqual(set(caller.env.companies.ids), set((home | foreign).ids))
             self.assertEqual(caller._sc_tenant_owner_authorized_company_ids(), [])
             self.assertEqual(_company_scoped_reviewers(user, foreign), user)
-            source = "fixture:tenant_owner"
-            user._sc_replace_group_authority_source(source, owner_group.ids)
-            self.assertEqual(caller._sc_authorized_company_ids(), [])
 
-            registrations = self.env["sc.tenant.company.registration"].with_context(
-                sc_tenant_payload_import=True,
-            ).create([
-                {
+            registry = self.env["sc.tenant.company.registration"].with_context(sc_tenant_payload_import=True)
+
+            def register(company, key=tenant_key):
+                return registry.create({
                     "tenant_key": key,
                     "company_id": company.id,
                     "source_module": "customer_owner_scope_test",
                     "source_external_key": company.name,
-                }
-                for company, key in ((home, tenant_key), (second, tenant_key), (foreign, "tenant-owner-foreign-test"))
-            ])
-            self.assertEqual(set(caller._sc_authorized_company_ids()), {home.id, second.id})
-            self.assertEqual(set(caller._sc_data_company_ids()), {home.id, second.id})
-            self.assertEqual(
-                caller._sc_company_ids_after_tenant_owner_change(ordinary_groups | {owner_group.id}),
-                caller._sc_authorized_company_ids(),
+                })
+
+            home_registration = register(home)
+            second_registration = register(second)
+            register(foreign, "tenant-owner-foreign-test")
+            pre_grant_epoch = user.token_version
+            projected = caller._sc_company_ids_after_tenant_owner_change(
+                ordinary_groups | {owner_group.id}, tenant_key=tenant_key,
             )
-            projected_after_last_revoke = caller._sc_company_ids_after_tenant_owner_change(ordinary_groups)
+            self.assertEqual(projected, sorted((home | second).ids))
+            source = "fixture:tenant_owner"
+            user._sc_replace_group_authority_source(source, owner_group.ids)
+            user._sc_update_tenant_owner_company_source(source, tenant_key)
+            self.assertEqual(set(user.company_ids.ids), set((home | second).ids))
+            self.assertGreater(user.token_version, pre_grant_epoch)
+
+            def native_probe(marker, allowed_company_ids=()):
+                return user.with_user(user).with_context(
+                    allowed_company_ids=list(allowed_company_ids), owner_scope_test_request=marker,
+                )
+
+            caller = native_probe("fresh")
+            self.assertEqual(caller._sc_authorized_company_ids(), projected)
+            self.assertEqual(set(caller.env.companies.ids), set((home | second).ids))
+            self.assertEqual(set(caller._sc_data_company_ids()), set((home | second).ids))
             self.assertEqual(_company_scoped_reviewers(user, home), user)
             self.assertEqual(_company_scoped_reviewers(user, second), user)
             self.assertFalse(_company_scoped_reviewers(user, foreign))
             for company in (home, second):
                 profile = company.with_user(user).with_context(allowed_company_ids=company.ids)
                 self.assertEqual(profile.action_sc_open_enterprise_profile()["res_id"], company.id)
-            foreign_profile = foreign.with_user(user).with_context(allowed_company_ids=foreign.ids)
+            self._assert_tenant_owner_office_configuration(user, home, second, foreign)
             with self.assertRaises(AccessError):
-                foreign_profile.action_sc_open_enterprise_profile()
+                native_probe("foreign", foreign.ids).env.companies
             with self.assertRaises(AccessError):
-                foreign_profile.write({"phone": "010-00000000"})
+                foreign.with_user(user).with_context(allowed_company_ids=foreign.ids).write({"phone": "010-00000000"})
+
+            with self.assertRaises(AccessError):
+                user.write({"sc_tenant_owner_company_authority": {"sources": []}})
+            user.write({"company_ids": [Command.set((home | second).ids)]})
+            self.assertEqual(user.sc_tenant_owner_company_authority["independent"], sorted((home | foreign).ids))
+            user.write({"company_ids": [Command.link(second.id)]})
+            self.assertEqual(user.sc_tenant_owner_company_authority["independent"], sorted((home | second | foreign).ids))
             extra_source = "fixture:second_tenant_owner"
             user._sc_replace_group_authority_source(extra_source, owner_group.ids)
+            user._sc_update_tenant_owner_company_source(extra_source, tenant_key)
             user._sc_replace_group_authority_source(source, [])
-            self.assertEqual(set(caller._sc_authorized_company_ids()), {home.id, second.id})
-            params.set_param("sc.tenant.bound_tenant_key", "tenant-owner-foreign-test")
-            self.assertEqual(caller._sc_authorized_company_ids(), [])
-            params.set_param("sc.tenant.bound_tenant_key", tenant_key)
-            registrations[1].write({"active": False})
-            self.assertEqual(caller._sc_authorized_company_ids(), home.ids)
-            registrations[0].write({"active": False})
-            self.assertEqual(caller._sc_authorized_company_ids(), [])
-            params.set_param("sc.tenant.bound_tenant_key", False)
-            self.assertEqual(caller._sc_authorized_company_ids(), [])
+            user._sc_update_tenant_owner_company_source(source, tenant_key, remove=True)
+            self.assertEqual(set(user.company_ids.ids), set((home | second).ids))
 
+            with self.assertRaisesRegex(UserError, "tenant owner registration rollback"), self.env.cr.savepoint():
+                register(later)
+                self.assertIn(later, user.company_ids)
+                raise UserError("tenant owner registration rollback")
+            self.assertNotIn(later, user.company_ids)
+            registration_epoch = user.token_version
+            register(later)
+            self.assertEqual(set(native_probe("later").env.companies.ids), set((home | second | later).ids))
+            self.assertGreater(user.token_version, registration_epoch)
+
+            subscription.plan_id.write({"multi_company_enabled": False})
+            self.assertEqual(native_probe("downgrade").env.companies.ids, home.ids)
+            with self.assertRaises(AccessError):
+                native_probe("downgraded_b", second.ids).env.company
+            subscription.plan_id.write({"multi_company_enabled": True})
+            self.assertEqual(set(native_probe("licensed").env.companies.ids), set((home | second | later).ids))
+            today = fields.Date.context_today(self.env.user.with_context(tz="UTC"))
+            subscription.end_date = today
+            self.assertEqual(set(native_probe("same_day").env.companies.ids), set((home | second | later).ids))
+            with patch.object(fields.Date, "context_today", return_value=today + timedelta(days=1)):
+                self.assertEqual(native_probe("expired_no_context").env.companies.ids, home.ids)
+                with self.assertRaises(AccessError):
+                    native_probe("expired_b", second.ids).env.company
+            subscription.end_date = False
+
+            second_registration.write({"active": False})
+            self.assertNotIn(second, user.company_ids)
+            self.assertNotIn(second.id, native_probe("inactive_b")._sc_authorized_company_ids())
+            self.assertNotIn(second.id, native_probe("inactive_b_default").env.companies.ids)
+            self.assertFalse(_company_scoped_reviewers(user, second))
+            home_asset = self.env["sc.office.asset"].create({
+                "asset_code": "TENANT-OWNER-INACTIVE-COMPANY", "name": "Home suspension fixture",
+                "company_id": home.id,
+            }).with_user(user)
+            home_registration.write({"active": False})
+            self.assertEqual(native_probe("inactive_home")._sc_authorized_company_ids(), [])
+            self.assertEqual(native_probe("inactive_home_default").env.companies.ids, [])
+            self.assertEqual(native_probe("inactive_home_native_fallback").env.company.id, home.id)
+            for mode in ("read", "write"):
+                with self.assertRaises(AccessError):
+                    home_asset.check_access_rule(mode)
+
+            params.set_param("sc.tenant.bound_tenant_key", "tenant-owner-foreign-test")
+            self.assertEqual(native_probe("mismatch")._sc_authorized_company_ids(), [])
+            params.set_param("sc.tenant.bound_tenant_key", False)
+            self.assertEqual(native_probe("unbound")._sc_authorized_company_ids(), [])
             params.set_param("sc.tenant.bound_tenant_key", tenant_key)
+            home_registration.write({"active": True})
+            second_registration.write({"active": True})
+
+            projected_after_revoke = user._sc_company_ids_after_tenant_owner_change(
+                ordinary_groups, tenant_key=tenant_key,
+            )
+            pre_revoke_epoch = user.token_version
             user._sc_replace_group_authority_source(extra_source, [])
+            user._sc_update_tenant_owner_company_source(extra_source, tenant_key, remove=True)
+            self.assertFalse(user.sc_tenant_owner_company_authority)
             self.assertIn(ordinary_group, user.groups_id)
             self.assertNotIn(owner_group, user.groups_id)
+            self.assertGreater(user.token_version, pre_revoke_epoch)
             self.assertEqual(verified_sources(user.sc_group_authority_state)[project_source], set(ordinary_group.ids))
-            self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
-            self.assertEqual(caller._sc_authorized_company_ids(), projected_after_last_revoke)
+            self.assertEqual(set(user.company_ids.ids), set((home | second | foreign).ids))
+            self.assertEqual(native_probe("revoked")._sc_authorized_company_ids(), projected_after_revoke)
             self.assertEqual(_company_scoped_reviewers(user, foreign), user)
             print("TENANT_OWNER_COMPANY_SCOPE=PASS", flush=True)
             fixture.rollback()
+
+    def _assert_tenant_owner_office_configuration(self, user, home, second, foreign):
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        module = "smart_construction_core."
+        inherited = self.env.ref(module + "group_sc_cap_tenant_owner_office_configuration")
+        self.assertIn(inherited, user.groups_id)
+        self.assertFalse(inherited.sc_assignable_user_permission)
+        self.assertFalse(inherited.sc_business_capability_selectable)
+        self.assertNotIn(self.env.ref(module + "group_sc_cap_config_admin"), user.groups_id)
+
+        matrices, _ = ProductCapabilityContractFacts._matrix_rows()
+        self.assertIsNotNone(matrices)
+        entries = {row["menu_xmlid"]: row for row in matrices}
+        subject = user.with_user(user).with_context(allowed_company_ids=(home | second).ids)
+        menu_facts = MenuFactService(subject.env)
+        for name, model in (
+            ("office_asset", "sc.office.asset"),
+            ("social_fund", "sc.hr.payroll.document"),
+            ("policy_document", "sc.document.admin.document"),
+        ):
+            menu_xmlid = module + f"menu_sc_product_{name}_v1"
+            row = entries[menu_xmlid]
+            declared_groups = json.loads(row["role_authority"])
+            menu = self.env.ref(menu_xmlid)
+            action = menu.action
+            self.assertEqual(action, self.env.ref(row["action_xmlid"]))
+            self.assertEqual(action.res_model, model)
+            self.assertEqual(
+                set(menu.groups_id.get_external_id().values()),
+                set(declared_groups["menu_chain"][-1]["groups"]),
+            )
+            self.assertEqual(
+                set(action.groups_id.get_external_id().values()),
+                set(declared_groups["action_groups"]),
+            )
+            for operation in ("read", "create", "write"):
+                self.assertTrue(subject.env[model].check_access_rights(operation, raise_exception=False))
+                self.assertTrue(menu_facts.entry_access(menu_xmlid=menu_xmlid, access_mode=operation)["allowed"])
+            if name == "office_asset":
+                self.assertTrue(subject.env[model].check_access_rights("unlink", raise_exception=False))
+
+        scope_model = self.env["sc.hr.payroll.document"]
+        for company in home | second | foreign:
+            asset = self.env["sc.office.asset"].create({
+                "asset_code": "TENANT-OWNER-OFFICE-AUTHORITY",
+                "name": "Tenant owner asset fixture",
+                "company_id": company.id,
+            }).with_env(subject.env)
+            contribution = scope_model.with_company(company).create({
+                "name": "Tenant owner social fund fixture",
+                "fact_type": "provident_fund_registration",
+                "company_id": company.id,
+                "requester_id": self.env.uid,
+            }).with_env(subject.env)
+            if company == foreign:
+                for fact in (asset, contribution):
+                    for operation in ("read", "write", "unlink"):
+                        with self.assertRaises(AccessError):
+                            fact.check_access_rule(operation)
+                continue
+            for fact in (asset, contribution):
+                fact.check_access_rule("read")
+                self.assertTrue(fact.write({"name": "Tenant owner company readback"}))
+            with self.assertRaises(AccessError):
+                contribution.check_access_rule("unlink")
+            company_actor = subject.with_context(allowed_company_ids=company.ids)
+            created = company_actor.env["sc.office.asset"].create({
+                "asset_code": "TENANT-OWNER-OFFICE-CREATE",
+                "name": "Available asset created from owner authority",
+            })
+            self.assertEqual(created.company_id, company)
+            self.assertTrue(created.unlink())
+
+        action = self.env.ref(module + "action_sc_product_social_fund_v1")
+        self.assertEqual(ast.literal_eval(action.domain), [
+            ("fact_type", "in", [
+                "social_person_registration", "social_registration", "provident_fund_registration",
+            ]),
+        ])
+        print("TENANT_OWNER_OFFICE_CONFIGURATION=PASS", flush=True)
 
     def _assert_product_default_role_materialization(self):
         from ..services.product_default_roles import (

@@ -39,7 +39,8 @@
                 ref('smart_construction_core.group_sc_cap_executive_approver'),
                 ref('smart_construction_core.group_sc_cap_office_admin'),
                 ref('smart_construction_core.group_sc_cap_business_config_admin'),
-                ref('smart_construction_core.group_sc_cap_configuration_approver')
+                ref('smart_construction_core.group_sc_cap_configuration_approver'),
+                ref('smart_construction_core.group_sc_cap_tenant_owner_office_configuration')
             ])]"/>
         </record>
 

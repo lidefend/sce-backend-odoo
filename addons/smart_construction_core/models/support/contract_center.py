@@ -21,6 +21,22 @@ class ScTenantCompanyRegistration(models.Model):
     def _after_tenant_company_registration(self):
         result = super()._after_tenant_company_registration()
         self.env["construction.contract"].sudo()._sc_ensure_contract_tax_seeds(companies=self.company_id)
+        self._sc_refresh_registered_tenant_owner_companies()
+        return result
+
+    def _sc_refresh_registered_tenant_owner_companies(self):
+        users = self.env["res.users"]
+        tenant_key = users._sc_bound_customer_tenant()
+        if tenant_key and self.filtered(lambda registration: (
+            registration.tenant_key == tenant_key and registration.data_purpose == "customer"
+        )):
+            users._sc_refresh_tenant_owner_company_memberships(tenant_key)
+
+    def write(self, vals):
+        result = super().write(vals)
+        if "active" in vals:
+            self._serialize_tenant_keys(self.mapped("tenant_key"))
+            self._sc_refresh_registered_tenant_owner_companies()
         return result
 
 
