@@ -491,6 +491,7 @@
     "fix/verify-system-closeout-01-r2a-clean-20261127": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2A/run.json",
     "fix/verify-system-closeout-01-r2b-20261128": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2B/run.json",
     "fix/verify-system-closeout-01-r2c-archive-20261128": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2C-ARCHIVE/run.json",
+    "fix/workspace-tab-title-1230": ".agent/runs/WORKSPACE-TAB-TITLE-1230/run.json",
     "fix/workspace-home-scenario-convergence-20261130": ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
     "fix/wutao-product-config-blockers-20261201": ".agent/runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/run.json",
     "fix/zero-decimal-currency-contract-20261211": ".agent/runs/ZERO-DECIMAL-CURRENCY-CONTRACT-20261211/run.json",

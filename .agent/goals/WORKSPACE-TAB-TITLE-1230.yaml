@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "WORKSPACE-TAB-TITLE-1230",
+    "title": "命名场景活动页签标题",
+    "status": "verification_pending",
+    "formal_product_layer": "P0 frontend",
+    "objective": "命名场景活动页签沿用正式入口与场景标题，验证切换、返回和刷新，保持页面身份及权限不变。",
+    "blast_radius": {
+      "paths": [
+        ".agent/runs/WORKSPACE-TAB-TITLE-1230/run.json",
+        ".agent/active-runs.json",
+        ".agent/goals/WORKSPACE-TAB-TITLE-1230.yaml",
+        "docs/ops/iterations/workspace_tab_title_1230.md",
+        "frontend/apps/web/src/router/index.ts",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js"
+      ],
+      "product_behavior": "命名场景活动页签沿用正式入口与场景标题，验证切换、返回和刷新，保持页面身份及权限不变。"
+    }
+  }
+}
