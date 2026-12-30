@@ -699,7 +699,7 @@ class TestScenarioDirectInitialization(
             "project_id": another.id, "level_type": "work_package",
         })
         entries = manager_env["project.progress.entry"]
-        entries.create([
+        drafts = entries.create([
             {"project_id": another.id, "wbs_id": another_wbs.id, "qty_done": 1, "progress_rate": amount}
             for amount in (12, 58)
         ])
@@ -726,6 +726,34 @@ class TestScenarioDirectInitialization(
             empty.id: (0, 0),
         })
         print("PROGRESS_ENTRY_COUNT=ordinary_projects_one_multiple_empty_cross_company", flush=True)
+
+        # Both sites and both packages are usable by this manager. A picker
+        # domain alone cannot protect the pairing on create or single-field edits.
+        draft = drafts[0]
+        draft.write({"qty_done": 2})
+        self.assertEqual((draft.project_id.id, draft.wbs_id.id, draft.qty_done), (another.id, another_wbs.id, 2))
+        self.assertEqual(draft.project_id.company_id, project.company_id)
+        mismatches = []
+        for op, vals in (
+            ("create", {"project_id": another.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}),
+            ("write_package", {"wbs_id": wbs.id}),
+            ("write_project", {"project_id": project.id}),
+        ):
+            with self.env.cr.savepoint() as attempt:
+                try:
+                    with self.env.cr.savepoint():
+                        if op == "create":
+                            record = entries.create(vals)
+                        else:
+                            draft.write(vals)
+                            record = draft
+                except ValidationError:
+                    continue
+                record.invalidate_recordset()
+                mismatches.append((op, record.id, record.project_id.id, record.wbs_id.id, record.wbs_id.project_id.id))
+                attempt.rollback()
+        self.assertFalse(mismatches, f"PM {manager_env.uid} accepted cross-project progress: {mismatches}")
+        print("PROGRESS_WORK_PACKAGE=matching_project_on_create_and_edit", flush=True)
 
     def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
