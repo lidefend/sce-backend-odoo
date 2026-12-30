@@ -53,6 +53,8 @@ else:
     receipt = provisioning.enroll_data_space_identities(env, purpose='demo')
     pending = provisioning.data_space_operators_pending_enrollment(env, purpose='demo')
     env.cr.commit()
+    env.registry.clear_cache()
+    env.registry.signal_changes()
     after = readback()
     after['writes'] = True
     after['enrollment'] = receipt

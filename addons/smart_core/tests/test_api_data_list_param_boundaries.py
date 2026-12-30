@@ -81,6 +81,7 @@ def _load_handler():
         call_extension_hook_first=lambda *args, **kwargs: None,
     )
     reason_mod = _install_module("odoo.addons.smart_core.utils.reason_codes")
+    reason_mod.REASON_CONFLICT = "CONFLICT"
     reason_mod.REASON_BUSINESS_RULE_FAILED = "BUSINESS_RULE_FAILED"
     reason_mod.REASON_CURRENCY_FIELD_MISSING = "CURRENCY_FIELD_MISSING"
     reason_mod.REASON_CURRENCY_FIELD_NOT_READABLE = "CURRENCY_FIELD_NOT_READABLE"

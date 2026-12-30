@@ -217,16 +217,17 @@ class TestIntentControllerTransactionOwner(unittest.TestCase):
             make_response=lambda data, *, status: SimpleNamespace(status_code=status, headers={}, data=data),
         )
         policy = _load_policy()
+        exceptions = importlib.import_module("odoo.addons.smart_core.core.exceptions")
         ns = dict(request=request, time=time, Dict=dict, Any=object, _logger=Mock(), API_VERSION="v1",
             get_trace_id=lambda headers: "test", _canon_intent=lambda name: name,
             _is_anon_req=lambda headers: False, RequestContext=SimpleNamespace(from_payload=lambda payload: SimpleNamespace()),
-            check_intent_permission=lambda ctx: None, route_intent_payload=lambda *a, **kw: result,
-            _is_response=lambda row: hasattr(row, "status_code"), _normalize_result_shape=lambda row: row,
+            check_intent_permission=lambda ctx: None, route_intent_payload=lambda *a, **kw: result(cursor) if callable(result) else result,
+            _is_response=lambda row: hasattr(row, "status_code"), _normalize_result_shape=policy.normalize_result_shape,
             normalize_result_ok=policy.normalize_result_ok, _cors_headers=lambda: {},
             result_http_status=policy.result_http_status, result_is_success=policy.result_is_success,
             response_requires_rollback=policy.response_requires_rollback,
-            normalize_error_result=lambda row, *a, **kw: row, map_http_status_to_code=lambda status: "ERROR",
-            build_error_envelope=lambda **kw: {}, _contract_version_for_intent=lambda name: "1",
+            normalize_error_result=policy.normalize_error_result, map_http_status_to_code=exceptions.map_http_status_to_code,
+            build_error_envelope=exceptions.build_error_envelope, _contract_version_for_intent=lambda name: "1",
             _schema_version_for_intent=lambda name: "1", _rollback_request_env=lambda *a: cursor.rollback(),
             _error_response=lambda *a, **kw: error_response, INTERNAL_ERROR="INTERNAL_ERROR")
         for node in ast.walk(method):
@@ -236,6 +237,111 @@ class TestIntentControllerTransactionOwner(unittest.TestCase):
                         ns[symbol.id] = type(symbol.id, (Exception,), {})
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), "exec"), ns)
         return ns["handle_intent"](SimpleNamespace()), cursor
+
+    def test_account_create_conflict_only_after_rollback_and_explicit_resubmit(self):
+        import runpy
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock, Mock, patch
+
+        root = Path(__file__).resolve().parents[1]
+        load = runpy.run_path(str(root / "tests/test_api_data_list_param_boundaries.py"))["_load_handler"]
+        rows, attempts = [], []
+
+        class SerializationFailure(Exception):
+            pgcode = "40001"
+
+        def submit(error=None, *, model="res.users", sudo=False, phase="flush", correct_default=False):
+            def dispatch(cursor):
+                env = MagicMock(cr=cursor, su=False)
+                handler = module.ApiDataHandler(env=env)
+                target = env[model]
+                target.with_context.return_value = target.sudo.return_value = target
+                target._fields = {"note": types.SimpleNamespace(type="char")}
+                handler._check_mutation_policy = Mock(return_value=None)
+                handler._apply_record_scope = Mock(return_value=([], {}))
+
+                @contextmanager
+                def savepoint():
+                    if phase == "open" and (not correct_default or target.create.called):
+                        raise error
+                    point = types.SimpleNamespace(closed=False)
+                    start = len(rows)
+                    try:
+                        yield point
+                        if error:
+                            raise error
+                    except Exception:
+                        del rows[start:]
+                        point.closed = phase != "unconfirmed"
+                        raise
+
+                def create(vals):
+                    attempts.append(model)
+                    rows.extend(["account", "role", "audit"])
+                    if correct_default and "note" not in vals:
+                        raise RuntimeError('null value in column "note"')
+                    if phase == "create":
+                        raise error
+                    return types.SimpleNamespace(id=19)
+
+                cursor.savepoint = savepoint
+                target.create.side_effect = create
+                params = {"op": "create", "vals": {"name": "Fixture"}}
+                return handler._op_create(model, params, {}, sudo)
+
+            response, cursor = self.invoke(dispatch, intent="api.data")
+            cursor.commit.assert_not_called()
+            if error:
+                cursor.rollback.assert_called_once_with()
+                self.assertEqual(rows, [])
+                self.assertFalse(response.data["ok"])
+                self.assertNotIn("digest_digest", str(response.data))
+            else:
+                cursor.rollback.assert_not_called()
+            return response
+
+        with patch.dict(sys.modules, {"psycopg2.errors": types.SimpleNamespace(SerializationFailure=SerializationFailure)}):
+            module = load()
+            module.failure_meta_for_reason = runpy.run_path(str(root / "utils/reason_codes.py"))["failure_meta_for_reason"]
+            module._logger = Mock()
+            failure = SerializationFailure("digest_digest")
+            for phase in ("flush", "create"):
+                attempts.clear()
+                response = submit(failure, phase=phase)
+                self.assertEqual(response.status_code, 409)
+                error = response.data["error"]
+                self.assertEqual((error["code"], error["reason_code"]), ("CONFLICT", "CONFLICT"))
+                self.assertIs(error["retryable"], True)
+                self.assertEqual(attempts, ["res.users"])
+            attempts.clear()
+            self.assertEqual(submit(failure, correct_default=True).status_code, 409)
+            self.assertEqual(attempts, ["res.users", "res.users"])
+
+            for exc, options, status in (
+                (failure, {"phase": "open"}, 500),
+                (failure, {"phase": "open", "correct_default": True}, 500),
+                (failure, {"phase": "unconfirmed"}, 500),
+                (failure, {"model": "res.partner"}, 500),
+                (failure, {"sudo": True}, 500),
+                (module.AccessError("denied"), {"phase": "create"}, 403),
+                (RuntimeError("digest_digest"), {}, 500),
+                *((type("DbFailure", (Exception,), {"pgcode": code})(), {}, 500)
+                  for code in ("40P01", "55P03", "23505", "40001")),
+            ):
+                with self.subTest(exc=exc, options=options):
+                    response = submit(exc, **options)
+                    self.assertEqual(response.status_code, status)
+                    expected = "PERMISSION_DENIED" if status == 403 else "INTERNAL_ERROR"
+                    self.assertEqual(response.data["error"]["code"], expected)
+
+            attempts.clear()
+            self.assertEqual(submit(failure).status_code, 409)
+            self.assertEqual(attempts, ["res.users"])
+            success = submit()
+            self.assertEqual(success.status_code, 200)
+            self.assertEqual(success.data["data"]["id"], 19)
+            self.assertEqual(attempts, ["res.users", "res.users"])
+            self.assertEqual(rows, ["account", "role", "audit"])
 
     def test_successful_mutation_never_commits_before_response_serialization(self):
         response, cursor = self.invoke({"ok": True, "data": {}}, intent="api.data.write")

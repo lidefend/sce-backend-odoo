@@ -3,6 +3,7 @@
 The module under test imports nothing from odoo, so these tests drive it with a
 plain mapping. Real ORM enforcement stays with the registration model tests.
 """
+import ast
 import importlib.util
 import os
 import contextlib
@@ -11,7 +12,7 @@ import runpy
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -638,10 +639,59 @@ class ReadinessGateTest(unittest.TestCase):
         self.assertEqual(violations, ["bootstrap_company_carries_business_data:1:payment.request:3"])
 
 
+class LocalEnrollmentCacheBoundaryTests(unittest.TestCase):
+    DRIVERS = (
+        "scripts/ops/onboard_local_dev_demo_data_space.py",
+        "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
+        "scripts/dev/local_clean_finance_fixture.sh",
+    )
+    TRANSACTION_CALLS = {
+        "env.cr.commit",
+        "env.registry.clear_cache",
+        "env.registry.signal_changes",
+    }
+
+    def _cache_boundary(self, body):
+        return [
+            statement for statement in body
+            if isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Call)
+            and ast.unparse(statement.value.func) in self.TRANSACTION_CALLS
+        ]
+
+    def _driver_transaction(self, relative):
+        source = (ROOT / relative).read_text(encoding="utf-8")
+        if relative.endswith(".sh"):
+            source = source.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        body = ast.parse(source).body
+        if relative.endswith(".py"):
+            confirmation, = (node for node in body if isinstance(node, ast.If))
+            self.assertEqual(self._cache_boundary(confirmation.body), [])
+            body = confirmation.orelse
+        boundary = ast.Module(body=self._cache_boundary(body), type_ignores=[])
+        return compile(boundary, relative, "exec")
+
+    def test_committed_enrollment_notifies_other_odoo_processes(self):
+        for relative in self.DRIVERS:
+            with self.subTest(driver=relative):
+                env = Mock()
+                exec(self._driver_transaction(relative), {"env": env})
+                self.assertEqual(env.mock_calls, [
+                    call.cr.commit(), call.registry.clear_cache(), call.registry.signal_changes(),
+                ])
+
+    def test_failed_enrollment_commit_does_not_notify(self):
+        for relative in self.DRIVERS:
+            with self.subTest(driver=relative):
+                env = Mock()
+                env.cr.commit.side_effect = RuntimeError("synthetic commit failure")
+                with self.assertRaisesRegex(RuntimeError, "synthetic commit failure"):
+                    exec(self._driver_transaction(relative), {"env": env})
+                self.assertEqual(env.mock_calls, [call.cr.commit()])
+
+
 class OwnershipReadinessCommandTests(unittest.TestCase):
     def _run(self, *, passed=True, gate_error=False):
-        from unittest.mock import Mock
-
         industry = types.ModuleType("odoo.addons.smart_construction_core.services")
         industry.business_data_ownership = types.SimpleNamespace(
             ownership_readiness=lambda env: {"passed": passed},

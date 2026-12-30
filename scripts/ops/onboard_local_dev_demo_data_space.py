@@ -71,6 +71,8 @@ else:
     registration = provisioning.onboard_environment_main_company(env, tenant_key=DEMO_TENANT_KEY)
     enrollment = provisioning.enroll_data_space_identities(env, purpose='demo')
     env.cr.commit()
+    env.registry.clear_cache()
+    env.registry.signal_changes()
     after = readback()
     after['writes'] = True
     after['registration_tenant_key'] = registration.tenant_key

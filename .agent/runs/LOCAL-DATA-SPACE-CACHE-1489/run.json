@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "93e011b9a5a4ccf37c712bd7518d154238f309a1",
+  "scope": [
+    "scripts/dev/local_clean_finance_fixture.sh",
+    "scripts/ops/onboard_local_dev_demo_data_space.py",
+    "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-DATA-SPACE-CACHE-1489.yaml",
+    ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/run.json",
+    ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/scope.md",
+    "scripts/verify/test_data_space_provisioning.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "定向离线执行三个本地入口的事务边界，真实跨进程待受管隔离窗口"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.data_space.provisioning.guard",
+      "reason": "Existing onboarding and enrollment assertions plus syntax and diff checks of local scripts."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Owner requested local commit only pending integration with Demo lifecycle."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled current main release CI",
+      "reason": "Scope is a local candidate without release or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "local-data-space": {
+      "target": "verify.data_space.provisioning.guard",
+      "inputs": [
+        "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/ops/onboard_local_dev_demo_data_space.py",
+        "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
+        "scripts/verify/data_space_provisioning_guard.py",
+        "scripts/verify/test_data_space_provisioning.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "待隔离窗口，使用已批准的对应本地入口复验提交后原生序列与常驻 HTTP 规则域。",
+  "id": "LOCAL-DATA-SPACE-CACHE-1489",
+  "branch": "fix/local-data-space-cache-1489",
+  "status": "verification_pending",
+  "goal": ".agent/goals/LOCAL-DATA-SPACE-CACHE-1489.yaml",
+  "record": ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/scope.md",
+  "observations": [
+    "真实练习对照同一项目经理出现 403、入列提交后仍 403、默认缓存广播后 200，来源回执与现候选版本分别记录。企业开户和非客户用途入列保持独立。",
+    "只负责两个本地 Demo 入口和本地财务夹具的原生广播。现有前端 acceptance 和日常 lifecycle 夹具顺序已正确，没有改动。独立 daily runtime 开办器暂不在本轮范围。",
+    "新目标已拒旧三处漏广播样本，当前 52 项通过。提交失败不清理不广播，Demo 只读预览不广播。离线就绪不代表真实 worker 通过。"
+  ],
+  "evidence": {
+    "replay.log": {
+      "path": ".runtime/local-data-space-cache-1489/review-93e/replay.log",
+      "sha256": "f5229c34d48dfeb5488f6903749b468fc2ebfd1b8ad02fff47569e63a4daa172"
+    },
+    "regression-red.log": {
+      "path": ".runtime/local-data-space-cache-1489/review-93e/regression-red.log",
+      "sha256": "1ef7772f1587db37fa2f70e694988dbac02ba40d465a2ac5c99f78462f2b83af"
+    },
+    "guard-with-regression.log": {
+      "path": ".runtime/local-data-space-cache-1489/review-93e/guard-with-regression.log",
+      "sha256": "56c66ce0d70138b370a98573fbe7e41798af926940b4d1fd16a63e3122aefdd4"
+    },
+    "reference-test.log": {
+      "path": ".runtime/local-data-space-cache-1489/review-93e/reference-test.log",
+      "sha256": "893ac7d677b7899d48c145a4662023b6b93a27f34d2d6e30bf9939e3cd67d810"
+    },
+    "worker-validation.md": {
+      "path": ".runtime/local-data-space-cache-1489/review-93e/worker-validation.md",
+      "sha256": "24edb271ca586ee2efe402c529d77716c976111f4d14a3b20f422051ebbac5f5"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ACCOUNT-CREATE-CONFLICT-1488",
+    "title": "开户保存并发冲突的原子失败回执",
+    "status": "verification_pending",
+    "formal_product_layer": "P0",
+    "objective": "普通用户开户保存仅在原生保存点回滚后，对明确的序列化冲突返回可重试失败。",
+    "blast_radius": {
+      "paths": [
+        ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/run.json",
+        ".agent/active-runs.json",
+        ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
+        ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/scope.md",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "product_behavior": "普通用户开户保存仅在原生保存点回滚后，对明确的序列化冲突返回可重试失败。"
+    }
+  }
+}

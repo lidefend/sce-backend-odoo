@@ -1010,6 +1010,86 @@ class TestScenarioDirectInitialization(
         form_flags = create_form["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]
         self.assertTrue(form_flags["create"])
 
+    def _assert_product_default_role_account_conflict(self, users, role, values):
+        """Fail the real create savepoint at flush, then explicitly resubmit once."""
+        from psycopg2.errors import SerializationFailure
+        from odoo.addons.smart_core.core.http_result_policy import result_http_status
+        from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        env = users.env
+        self.assertFalse(env.su)
+        self.assertTrue(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
+        accounts = users.with_context(active_test=False)
+        login_domain = [("login", "=", values["login"])]
+        self.assertFalse(accounts.search(login_domain))
+        attempted = []
+        sqlstates = []
+
+        def submit():
+            return ApiDataHandler(env).run(payload={
+                "intent": "api.data",
+                "params": {"model": "res.users", "op": "create", "vals": deepcopy(values)},
+            })
+
+        def grant_rows(user):
+            assignment = env["sc.user.role.assignment"].search([
+                ("user_id", "=", user.id), ("role_id", "=", role.id),
+            ]).ensure_one()
+            self.assertEqual(assignment.state, "active")
+            batch = env["sc.business.role.change"].search([
+                ("assignment_ids", "in", assignment.ids), ("operation", "=", "grant"),
+            ]).ensure_one()
+            event = env["sc.business.role.event"].search([
+                ("assignment_id", "=", assignment.id), ("action", "=", "activate"),
+            ]).ensure_one()
+            return user, assignment, batch, event
+
+        def conflict_on_flush():
+            # PostgreSQL supplies both the driver exception and its SQLSTATE.
+            try:
+                env.cr.execute(
+                    "DO $$ BEGIN RAISE SQLSTATE '40001' USING MESSAGE = 'account fixture'; END; $$",
+                    log_exceptions=False,
+                )
+            except SerializationFailure as error:
+                sqlstates.append(error.pgcode)
+                raise
+
+        original = NativeOperationProxy.create
+
+        def create_then_conflict(proxy, model, vals, **kwargs):
+            result = original(proxy, model, vals, **kwargs)
+            if model._name == "res.users" and vals.get("login") == values["login"]:
+                self.assertFalse(model.env.su)
+                self.assertIs(model.env.cr, env.cr)
+                attempted.append(grant_rows(result))
+                env.cr.precommit.add(conflict_on_flush)
+            return result
+
+        with patch.object(NativeOperationProxy, "create", create_then_conflict):
+            rejected = submit()
+        self.assertEqual(sqlstates, ["40001"])
+        self.assertEqual(len(attempted), 1)
+        self.assertIs(rejected["ok"], False)
+        self.assertEqual(result_http_status(rejected), 409, rejected)
+        self.assertEqual(rejected["error"]["code"], "CONFLICT")
+        self.assertEqual(rejected["error"]["reason_code"], "CONFLICT")
+        self.assertNotIn("account fixture", rejected["error"]["message"])
+        self.assertIs(rejected["error"]["retryable"], True)
+        # Check the same transaction before any test teardown or explicit rollback.
+        self.assertFalse(accounts.search(login_domain))
+        for row in attempted[0]:
+            self.assertFalse(row.exists(), row._name)
+
+        accepted = submit()
+        self.assertIsInstance(accepted, tuple, accepted)
+        account = accounts.search(login_domain).ensure_one()
+        self.assertEqual(accepted[0]["id"], account.id)
+        grant_rows(account)
+        print("DEFAULT_ROLE_ACCOUNT_CONFLICT=40001 rollback=verified resubmitted=1", flush=True)
+        return users.browse(account.id)
+
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -1243,7 +1323,7 @@ class TestScenarioDirectInitialization(
         self.assertEqual(finance_grant.version_id, finance_role.current_version_id)
         self.assertTrue(finance.has_group("smart_construction_core.group_sc_cap_finance_user"))
         manager_role = defaults["pm"]
-        manager = Users.create({
+        manager = self._assert_product_default_role_account_conflict(Users, manager_role, {
             "name": "Project manager default role fixture",
             "login": "material-duty-default-project-manager",
             "company_id": company.id,

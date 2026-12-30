@@ -1,0 +1,204 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2459c7da42492f17531dcdb1794f1a1a936fb6f3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
+    ".agent/goals/FIRST-USE-1488-1489.yaml",
+    ".agent/goals/LOCAL-DATA-SPACE-CACHE-1489.yaml",
+    ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/run.json",
+    ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/scope.md",
+    ".agent/runs/FIRST-USE-1488-1489/run.json",
+    ".agent/runs/FIRST-USE-1488-1489/scope.md",
+    ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/run.json",
+    ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/scope.md",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/tests/test_http_result_policy.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/dev/local_clean_finance_fixture.sh",
+    "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
+    "scripts/ops/onboard_local_dev_demo_data_space.py",
+    "scripts/verify/test_data_space_provisioning.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit verify.intent_group.authorization.unit verify.data_space.provisioning.guard",
+      "reason": "开户失败回滚、请求错误结构及本地入列提交后通知。其余离线按组合变更选测，roles 安装态等待统一隔离窗口。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact head CI after coordinated review and publication."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "create": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/exceptions.py",
+        "addons/smart_core/utils/reason_codes.py",
+        "make/ci.mk"
+      ]
+    },
+    "transaction": {
+      "target": "verify.intent_group.authorization.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/exceptions.py",
+        "addons/smart_core/utils/reason_codes.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "local-data-space": {
+      "target": "verify.data_space.provisioning.guard",
+      "inputs": [
+        "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/ops/onboard_local_dev_demo_data_space.py",
+        "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
+        "scripts/verify/data_space_provisioning_guard.py",
+        "scripts/verify/test_data_space_provisioning.py",
+        "addons/smart_core/security/data_space_provisioning.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/runs/FIRST-USE-1488-1489/run.json",
+        ".agent/goals/FIRST-USE-1488-1489.yaml",
+        ".agent/runs/FIRST-USE-1488-1489/scope.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    },
+    "vendor": {
+      "target": "verify.frontend.playwright_vendor_coupling.guard",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/verify/playwright_vendor_coupling_guard.py",
+        "scripts/verify/test_playwright_vendor_coupling_guard.py",
+        "make/frontend.mk"
+      ]
+    },
+    "intent": {
+      "target": "verify.intent.execution_boundary.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/handler_registry.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "lifecycle": {
+      "target": "verify.local.development_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_local_dev_product_release_prepare.py",
+        "scripts/verify/test_local_platform_control.py",
+        "make/dev.mk"
+      ]
+    },
+    "navigation": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/scenario_surface_projection_guard.py",
+        "scripts/verify/fact_layer_authority_guard.py",
+        "make/frontend.mk"
+      ]
+    },
+    "projection": {
+      "target": "verify.scenario.center_projection.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/scenario_center_projection_guard.py",
+        "make/frontend.mk"
+      ]
+    },
+    "import": {
+      "target": "verify.smart_core.api_data_import.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_import_mapping.py",
+        "make/ci.mk"
+      ]
+    },
+    "coverage": {
+      "target": "verify.test.coverage.registry",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "make/guards.mk"
+      ]
+    },
+    "roles": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/handlers/api_data.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "待统一隔离窗口执行一次 verify.product.fact_closure.orm 的 roles 分支。客户首办与测试用途通知分别取证。",
+  "id": "FIRST-USE-1488-1489",
+  "branch": "fix/first-use-1488-1489",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FIRST-USE-1488-1489.yaml",
+  "record": ".agent/runs/FIRST-USE-1488-1489/scope.md"
+}
