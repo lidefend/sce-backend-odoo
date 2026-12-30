@@ -115,7 +115,13 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         catalog = self.root / "formal-role-catalog.json"
         catalog.write_text(json.dumps(payload), encoding="utf-8")
 
-        self.assertEqual(added_role["role_code"], guard.expected_role_precedence(catalog)[0])
+        catalog_projection = guard._load(
+            guard.ROOT / "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+            "construction_core_product_role_catalog_projection_test",
+        )
+        runtime_order = catalog_projection.role_catalog_resolution({"payload": payload})["precedence"]
+        self.assertEqual(guard.expected_role_precedence(catalog), runtime_order)
+        self.assertEqual(added_role["role_code"], runtime_order[0])
         self.assertEqual([], guard.role_precedence_errors(
             module.ROLE_PRECEDENCE, module.ROLE_GROUPS_EXPLICIT, catalog,
         ))
