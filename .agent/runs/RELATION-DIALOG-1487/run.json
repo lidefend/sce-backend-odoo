@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "562bb553e9ecae8eecc43050494f04dc00d64e5f",
+  "scope": [
+    ".agent/runs/RELATION-DIALOG-1487/run.json",
+    ".agent/active-runs.json",
+    ".agent/goals/RELATION-DIALOG-1487.yaml",
+    "docs/ops/iterations/relation_dialog_1487.md",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.css",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+    "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.professional_relation_lifecycle.unit verify.frontend.overlay_lifecycle.unit verify.frontend.overlay_lifecycle.browser",
+      "reason": "Relation controls, focus and keyboard handling, viewport bounds on desktop and phone."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Batch candidate checks are owned by the integration branch."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "overlay": {
+      "target": "verify.frontend.overlay_lifecycle.browser",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.css",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+        "frontend/apps/web/src/components/design-system/ScDialog.vue",
+        "frontend/apps/web/src/composables/useModalLifecycle.ts",
+        "frontend/apps/web/src/styles/product-patterns.css",
+        "frontend/packages/ui/src/kits/tdesign/theme.css",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk",
+        "scripts/verify/playwright_runtime.mjs"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Hand off the isolated commit to the frontend batch. Run the combined selection including the planned contract consumer revalidation and exact-head PR checks on that candidate.",
+  "id": "RELATION-DIALOG-1487",
+  "branch": "fix/relation-dialog-1487",
+  "status": "verification_pending",
+  "goal": ".agent/goals/RELATION-DIALOG-1487.yaml",
+  "record": "docs/ops/iterations/relation_dialog_1487.md",
+  "evidence": {
+    "original": "#1487 and comment 8208342310. ux-local-1230-relation-defect/receipt.json SHA256 93e5578b69564fcaa122cd386306e1a80ba08551cabc45b3c53270c2e0303edf",
+    "before": ".runtime/relation-1487/red.log observed 1020px button bottom at 960px viewport. baseline-focus.log and new-focus.log compare unmount behavior.",
+    "local": ".runtime/relation-1487/final.log SHA256 71ee392e4f1ea1e202555dc1fb877b2454c1988a3f6372bfacae954ba368bfc5, six Chromium cases. Screenshots in .runtime/overlay-lifecycle/.",
+    "static": ".runtime/relation-1487/ final-guards.log, check-types.log and lifecycle-base.log. Relation and overlay guards, styles, Playwright coupling, primitive adapter, contract basis, strict typecheck and lint passed.",
+    "not_run": "No installed ORM, live tenant, push, PR or deployment in the isolated frontend task."
+  }
+}

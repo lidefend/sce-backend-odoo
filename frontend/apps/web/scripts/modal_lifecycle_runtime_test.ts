@@ -32,7 +32,7 @@ let frameId = 0;
 const frames = new Map<number, FrameRequestCallback>();
 const savedGlobals = new Map<string, PropertyDescriptor | undefined>();
 for (const [name, value] of Object.entries({
-  HTMLElement: ElementStub, document: documentStub, window: { innerWidth: 1000 },
+  HTMLElement: ElementStub, document: documentStub, window: { innerWidth: 1000, location: { href: 'https://example.test/form' } },
   requestAnimationFrame: (callback: FrameRequestCallback) => { frames.set(++frameId, callback); return frameId; },
 })) {
   savedGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -62,6 +62,7 @@ const renderer = createRenderer<ElementStub, ElementStub>({
     if (index < 0) parent.children.push(node); else parent.children.splice(index, 0, node);
   },
   remove(node) {
+    if (node.contains(documentStub.activeElement)) documentStub.activeElement = documentStub.body;
     for (const removed of [node, ...node.descendants()]) removed.isConnected = false;
     if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1);
     node.parent = null;
@@ -149,6 +150,25 @@ try {
   equal(documentStub.activeElement, outerOpener, 'outer close restores page opener');
   equal(documentStub.body.style, { overflow: 'auto', paddingRight: '7px' }, 'last lock restores initial styles');
   outer.unmount();
+
+  const field = opener(); const parent = mountModal(); await settle(); drainFrames();
+  const parentControl = documentStub.activeElement;
+  const child = mountModal(); await settle(); drainFrames();
+  child.unmount(); await settle(); drainFrames();
+  equal(documentStub.activeElement, parentControl, 'conditional nested removal restores its parent control');
+  equal(documentStub.body.style.overflow, 'hidden', 'conditional nested removal retains the parent lock');
+  parent.unmount(); await settle(); drainFrames();
+  equal(documentStub.activeElement, field, 'conditional outer removal restores its field');
+
+  const persistent = opener(); const leaving = mountModal(); await settle(); drainFrames();
+  const previous = persistent.focusCount;
+  window.location.href = 'https://example.test/next';
+  leaving.unmount(); await settle(); drainFrames();
+  equal(persistent.focusCount, previous, 'navigation does not focus a surviving layout control');
+
+  opener(); const replaced = mountModal(); await settle(); drainFrames();
+  replaced.unmount(); const nextTarget = opener(); await settle(); drainFrames();
+  equal(documentStub.activeElement, nextTarget, 'a replacement focus target takes priority');
 
   opener(); const keyboard = mountModal(); await settle(); drainFrames();
   const keySurface = keyboard.surface.value as unknown as ElementStub;

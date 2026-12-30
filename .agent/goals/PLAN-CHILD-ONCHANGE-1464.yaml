@@ -1,0 +1,11 @@
+schema_version: 1
+goal:
+  id: PLAN-CHILD-ONCHANGE-1464
+  status: active
+  title: 草稿明细初始化遵守原生父子关联
+  formal_product_layer: P4 契约消费
+  objective: 添加首条计划节点时，由原生子联动按已选项目和父草稿解析反向关联。
+  exclusions:
+    - 行业模型、ACL、记录规则及审批
+    - 后端子联动授权放宽
+    - 本次启动运行环境、部署或写入练习库

@@ -218,9 +218,12 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   }, requestIsCurrent: () => boolean = () => true, createControlKey?: string): Promise<One2manyChildInteraction> {
     const model = one2manyRelationModel(name);
     if (!model || !one2manyCanCreate(name)) throw new Error('当前明细未开放新增');
-    const fields = one2manyDataFieldNames(one2manyDataColumns(name));
+    const descriptor = effectiveFieldDescriptor(name);
+    // The native child onchange binds the inverse from the parent draft.
+    const fields = one2manyDataFieldNames(one2manyDataColumns(name))
+      .filter(field => field !== descriptor?.relation_field);
     if (!fields.length) throw new Error('当前明细缺少字段契约');
-    const fieldContext = (effectiveFieldDescriptor(name) as Record<string, unknown> | undefined)?.context;
+    const fieldContext = descriptor?.context;
     if (fieldContext != null && (typeof fieldContext !== 'object' || Array.isArray(fieldContext))) {
       throw new Error('明细默认值上下文尚未解析');
     }
@@ -261,9 +264,12 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   async function loadOne2manyRowChange(name: string, row: { id: number; values: Record<string, unknown>; changed: string[] }, parent: {
     model: string; res_id: number | null; view_id?: unknown; values: Record<string, unknown>;
   }, requestIsCurrent: () => boolean = () => true): Promise<One2manyChildInteraction> {
-    const columns = one2manyDataColumns(name);
-    const fields = one2manyDataFieldNames(columns);
+    const descriptor = effectiveFieldDescriptor(name);
+    const inverse = descriptor?.relation_field;
+    const columns = one2manyDataColumns(name).filter(column => column.name !== inverse);
+    const fields = one2manyDataFieldNames(columns).filter(field => field !== inverse);
     const values = { ...row.values };
+    if (inverse) delete values[inverse];
     for (const column of columns) {
       // Native onchange consumes a foreign key. Keep the label in the draft for display.
       const value = values[column.name];
@@ -278,7 +284,7 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
         values[column.name] = one2manyTagCommandValue(values[column.name]);
       }
     }
-    const fieldContext = (effectiveFieldDescriptor(name) as Record<string, unknown> | undefined)?.context;
+    const fieldContext = descriptor?.context;
     if (fieldContext != null && (typeof fieldContext !== 'object' || Array.isArray(fieldContext))) throw new Error('明细联动上下文尚未解析');
     const response = normalizeOnchangeResponse(await (dependencies.initializeChild || triggerOnchange)(JSON.parse(JSON.stringify({
       ...parent, changed_fields: [], context: { ...resolveContractFormReadContext(v2ContractStore.value),

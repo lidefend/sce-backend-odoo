@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  status: verification_pending
+  id: FRONTEND-PRODUCT-BASELINE
+  title: 自定义前端产品目标与真实任务验收
+  formal_product_layer: P1
+  layer_target: 现有前端产品化设计基线
+  module: frontend/apps/web
+  objective: 用一份现有基线承接岗位工作目标、统一交互、终端边界及实际任务验收。
+  acceptance:
+    - 产品目标、五类工作和五级体验标准有明确验收口径。
+    - 首批使用当前岗位和同源业务跨环节验证，引用现有场景、验收表和问题。
+    - 保持原生事实、审批与授权边界，文档不形成新的运行时配置。

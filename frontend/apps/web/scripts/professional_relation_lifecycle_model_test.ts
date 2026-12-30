@@ -588,6 +588,7 @@ const childInitializationRequests: Array<Record<string, unknown>> = [];
 let childInitializationSideEffects: Record<string, unknown> = {};
 let childInitializationPatch: Record<string, unknown> = { name: 'Native name', internal_note: 'Native computed' };
 const hiddenInputs: Array<Record<string, unknown>> = [];
+let hiddenInverseTree = false;
 const fields = scope.run(() => useRecordRelationshipFields({
   ...guarded, formData, v2ContractStore: store,
   fetchCreateDefaults: async () => ({ record: { name: 'Default name' } }),
@@ -611,7 +612,21 @@ const fields = scope.run(() => useRecordRelationshipFields({
   ensureOne2manyRows: () => rows.value, one2manyFieldRows: () => rows.value,
   mergeHydratedOne2manyRecords: (_name: string, records: unknown) => mergedChildren.push(records),
   nativeFormLayoutNodes: ref([]), findNativeFieldNodeInTree: () => null,
-  nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ fields: { name: { type: 'char' }, internal_note: { type: 'char' } }, tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }, ...hiddenInputs] } }),
+  nativeFieldSubviewFromTree: () => null,
+  selectOne2manySubview: () => ({
+    fields: { name: { type: 'char' }, internal_note: { type: 'char' }, document_id: { type: 'many2one', relation: 'x.parent', relationEntry: { canRead: false } } },
+    tree: {
+      columns: ['name'],
+      ...(hiddenInverseTree ? {
+        columns_schema: [{ name: 'name', type: 'char' }, { name: 'document_id', type: 'many2one' }],
+        column_occurrences: [
+          { name: 'name', field_type: 'char' },
+          { name: 'document_id', field_type: 'many2one', modifiers: { invisible: true } },
+        ],
+      } : {}),
+    },
+    form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }, ...hiddenInputs] },
+  }),
   one2manyColumnsFromSubview: () => [{ name: 'name' }], isWritableFieldVisible: () => true,
 }))!;
 const firstOwnerDescriptor = fields.effectiveFieldDescriptor('owner_id');
@@ -671,6 +686,29 @@ for (const [wire, expected] of [[[7, 'Label'], 7], [7, 7], [false, false]] as co
 }
 await assert.rejects(fields.loadOne2manyRowChange('line_ids',
   { id: 0, values: { owner_id: ['7', 'Invalid'] }, changed: ['owner_id'] }, parentInput), /记录身份/);
+hiddenInputs.length = 0;
+const childRelationDescriptor = store.value.widgetsByFieldCode.get('line_ids')!.fieldDescriptor;
+Object.assign(childRelationDescriptor, { relationField: 'document_id' });
+hiddenInverseTree = true;
+hiddenInputs.push({ type: 'field', name: 'owner_id', fieldInfo: { type: 'many2one', relation: 'x.owner' } });
+const newParent = { model: 'x.parent', res_id: null, view_id: 17, values: { name: 'Draft', line_ids: [] } };
+await fields.loadOne2manyCreateDefaults('line_ids', newParent);
+const firstRowRequest = childInitializationRequests.at(-1)!;
+equal(firstRowRequest.child_initialization,
+  { field: 'line_ids', fields: ['name', 'internal_note', 'owner_id'], values: { name: 'Default name' } },
+  'first child initialization leaves the declared inverse to the native parent binding');
+equal(firstRowRequest.changed_fields, [], 'parent field changes remain empty during child initialization');
+equal(firstRowRequest.values, newParent.values, 'parent draft and empty child relation reach native initialization');
+const hydratedChild = { name: 'Edited', document_id: [9, 'Parent'], owner_id: [7, 'Owner'] };
+await fields.loadOne2manyRowChange('line_ids', { id: 4, values: hydratedChild, changed: ['name'] }, parentInput);
+equal(childInitializationRequests.at(-1)!.child_onchange,
+  { field: 'line_ids', fields: ['name', 'internal_note', 'owner_id'],
+    values: { name: 'Edited', owner_id: 7 }, changed_fields: ['name'], record_id: 4 },
+  'existing child onchange omits its hydrated inverse while retaining other declared relation values');
+equal(hydratedChild.document_id, [9, 'Parent'], 'excluding the inverse does not mutate the hydrated row');
+Reflect.deleteProperty(childRelationDescriptor, 'relationField');
+hiddenInverseTree = false;
+console.log('[child-onchange-native-inverse] PASS first draft and existing row');
 hiddenInputs.length = 0;
 childInitializationSideEffects={warnings:[{message:'Native warning'}],modifiers_patch:{name:{readonly:true}}};
 const changedInteraction = await fields.loadOne2manyRowChange('line_ids',{id:0,values:{name:'Edited'},changed:['name']},

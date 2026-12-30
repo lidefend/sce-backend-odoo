@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "562bb553e9ecae8eecc43050494f04dc00d64e5f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLAN-CHILD-ONCHANGE-1464.yaml",
+    ".agent/runs/PLAN-CHILD-ONCHANGE-1464/run.json",
+    ".agent/runs/PLAN-CHILD-ONCHANGE-1464/scope.md",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the existing native child onchange contract and form lifecycle in Node and Python."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Pending integration and authorization. Runtime acceptance is tracked under issue #1464."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "relation_child_protocol": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "addons/smart_core/core/native_onchange_spec.py",
+        "addons/smart_construction_core/views/core/plan_management_views.xml",
+        "addons/smart_construction_core/models/core/plan_management.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review and integrate the isolated frontend patch. Recheck the actual first draft node and existing plan save/reopen/confirmation in the authorized browser batch.",
+  "id": "PLAN-CHILD-ONCHANGE-1464",
+  "branch": "fix/plan-child-onchange-1464",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PLAN-CHILD-ONCHANGE-1464.yaml",
+  "record": ".agent/runs/PLAN-CHILD-ONCHANGE-1464/scope.md",
+  "observations": [
+    "The local sc_clean receipt was observed at 3bc245fd7956607936a32c578bddf9a1c6ce7448. The native form, child-onchange handler and frontend consumer are byte-identical at the starting main baseline.",
+    "Node regression reproduces declared inverse over-submission before the patch. Real source replay extracts the native inverse and child tree from maintained Odoo declarations and exercises the actual server validator without a database.",
+    "The first-node 422 and the earlier persisted-plan relation policy 409 require separate evidence."
+  ]
+}
