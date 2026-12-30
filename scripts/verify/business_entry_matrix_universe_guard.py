@@ -124,20 +124,6 @@ def validate_documents(scenario, matrix_rows, exposure, policy, fixture_scenario
         for field in ("action_xmlid", "model", "label", "domain", "rendering_path", "query_responsibility"):
             if not str(row.get(field) or "").strip():
                 errors.append(f"{menu}: empty {field}")
-        try:
-            authority = json.loads(str(row.get("role_authority") or ""))
-        except (TypeError, ValueError):
-            errors.append(f"{menu}: role_authority is not valid JSON")
-            continue
-        if not isinstance(authority, dict):
-            errors.append(f"{menu}: role_authority must be an object")
-            continue
-        if authority.get("semantics") != "all_restricted_layers_must_match_one_group":
-            errors.append(f"{menu}: unexpected role authority semantics")
-        if not isinstance(authority.get("menu_chain"), list) or not authority.get("menu_chain"):
-            errors.append(f"{menu}: menu_chain is required")
-        if not isinstance(authority.get("action_groups"), list):
-            errors.append(f"{menu}: action_groups must be a list")
         if str(row.get("acceptance_status") or "") not in {"pending", "passed", "failed"}:
             errors.append(f"{menu}: invalid acceptance_status")
 

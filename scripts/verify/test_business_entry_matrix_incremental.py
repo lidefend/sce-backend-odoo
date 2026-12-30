@@ -57,7 +57,8 @@ class EmitResultsStatusTests(unittest.TestCase):
                 json.dumps({
                     "schema": "business_entry_negative_closures.v1",
                     "base_url": "http://fixture.invalid", "database": "sc_demo",
-                    "acting": {"login": "wutao", "company_id": 1, "role_xmlids": ["base.group_user"]},
+                    "served_revision": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+                    "acting": {"login": "wutao", "company_id": 1, "role_xmlids": ["base.group_user"], "published_targets": {}},
                     "candidates": {},
                 }),
                 encoding="utf-8",
@@ -392,7 +393,11 @@ class EmitUnitsIdentityTests(unittest.TestCase):
         (tmpdir / "overlay.json").write_text(
             json.dumps({"denied_role_candidates": [], "entries": {}, "defaults": {}}), encoding="utf-8"
         )
-        (tmpdir / "closures.json").write_text(json.dumps({"base_url": "http://fixture.invalid", "database": "sc_demo", **closures}), encoding="utf-8")
+        (tmpdir / "closures.json").write_text(json.dumps({
+            "base_url": "http://fixture.invalid", "database": "sc_demo",
+            "served_revision": env_extra.get("SC_ACCEPTANCE_TARGET_SHA", "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"),
+            **closures,
+        }), encoding="utf-8")
         out = tmpdir / "units.json"
         env = dict(os.environ)
         env.update(
@@ -419,9 +424,17 @@ class EmitUnitsIdentityTests(unittest.TestCase):
     def _read_closures(self) -> dict:
         return {
             "schema": "business_entry_negative_closures.v1",
-            "acting": {"login": "wutao", "company_id": 1, "role_xmlids": ["base.group_user"]},
+            "acting": {"login": "wutao", "company_id": 1, "role_xmlids": ["base.group_user"], "published_targets": {}},
             "candidates": {},
         }
+
+    def test_historical_receipt_cannot_plan_current_authority(self):
+        closures = self._read_closures()
+        del closures["acting"]["published_targets"]
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._emit_raw(Path(tmp), closures, {})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("live native authority observations are required", result.stderr)
 
     def _emit(self, tmpdir: Path, env_extra: dict) -> dict:
         result = self._emit_raw(tmpdir, self._read_closures(), env_extra)

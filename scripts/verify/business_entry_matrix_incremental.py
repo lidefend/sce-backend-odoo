@@ -470,6 +470,13 @@ def main(argv: list[str] | None = None) -> int:
     results_path = run_dir / 'results.json'
     ledger = args.ledger or str(ROOT / '.runtime' / 'evidence-scope' / f'{CHECK}.json')
 
+    if not args.record_existing:
+        authority_path = run_dir / 'negative-closures.json'
+        run_checked(
+            ['node', 'scripts/verify/business_entry_negative_closures.mjs'],
+            env=dict(os.environ, SC_ENTRY_MATRIX_CLOSURES_OUT=str(authority_path)),
+        )
+        os.environ['SC_ENTRY_MATRIX_CLOSURES'] = str(authority_path)
     run_checked(['node', SCOPE_ADAPTER, '--emit-units', str(units_path)])
     emitted = load_json(units_path)
     declared = [str(unit['id']) for unit in emitted['units']]

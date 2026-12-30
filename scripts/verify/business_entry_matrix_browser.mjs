@@ -29,6 +29,9 @@ import { launchChromium } from './playwright_runtime.mjs';
 import {
   findReleasedNavigationTargetByMenuXmlid,
   findReleasedNavigationTargetBySceneKey,
+  readEntryAuthorityIntent,
+  readNativeEntryTargets,
+  readPublishedEntryTargets,
 } from './released_navigation_target.mjs';
 import {
   observationBinding,
@@ -37,7 +40,6 @@ import {
   countReleasedNavigationTargets,
   declaredRowSceneNavigation,
   deniedRoleCandidatesFor,
-  declaredEntryGroups,
   ineligibleCandidates,
   loadMatrix,
   loadDeclaredSceneEntries,
@@ -51,7 +53,6 @@ import {
   sceneBehaviour,
   selectEntries,
   summarizeNegativeCoverage,
-  universalCapabilities,
 } from './business_entry_matrix_model.mjs';
 
 const BASE = (process.env.SC_ACCEPTANCE_FRONTEND_URL || process.env.FRONTEND_URL || '').replace(/\/$/, '');
@@ -126,31 +127,6 @@ function parseViewport(raw) {
   return { width: Number(matched[1]), height: Number(matched[2]) };
 }
 
-function loadExposureRegistry() {
-  const body = JSON.parse(fs.readFileSync(EXPOSURE_REGISTRY_PATH, 'utf8'));
-  const declared = new Map();
-  const unauthored = Array.isArray(body.capability_reachable_by_no_role)
-    ? body.capability_reachable_by_no_role : [];
-  for (const key of unauthored) {
-    declared.set(String(key), {
-      kind: 'capability_reachable_by_no_role',
-      reason: String(body.capability_reachable_by_no_role_reason || ''),
-    });
-  }
-  const pending = body.authority_pending_entries && typeof body.authority_pending_entries === 'object'
-    ? body.authority_pending_entries : {};
-  for (const [key, reason] of Object.entries(pending)) {
-    declared.set(String(key), { kind: 'authority_pending', reason: String(reason || '') });
-  }
-  return {
-    source: EXPOSURE_REGISTRY_PATH,
-    policy: String(body.policy || ''),
-    declared,
-    unauthored_count: unauthored.length,
-    pending_count: Object.keys(pending).length,
-  };
-}
-
 function snapshottedNegativeRoles() {
   if (!REUSE_NEGATIVE_CLOSURES || !fs.existsSync(CLOSURES_PATH)) return null;
   try {
@@ -159,11 +135,12 @@ function snapshottedNegativeRoles() {
       body.schema !== 'business_entry_negative_closures.v1'
       || String(body.base_url || '').replace(/\/$/, '') !== BASE
       || String(body.database || '') !== DB
+      || body.served_revision !== EXPECTED_SHA
       || String((body.acting || {}).login || '') !== LOGIN
     ) return null;
     const candidates = body.candidates && typeof body.candidates === 'object' ? body.candidates : {};
     return new Set(Object.entries(candidates)
-      .filter(([, observed]) => observed && !observed.error && Number(observed.nav_targets || 0) > 0)
+      .filter(([, observed]) => observed && !observed.error && Array.isArray(observed.native_targets) && Number(observed.nav_targets || 0) > 0)
       .map(([role]) => String(role)));
   } catch {
     return null;
@@ -926,22 +903,6 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
     || (!row.action_xmlid ? findReleasedNavigationTargetBySceneKey(state.nav, row.scene_key) : null)
     || (!row.action_xmlid ? runtimeRoleSceneTarget(state.roleSurface, row) : null);
   if (!navTarget) {
-    const declaration = state.exposureDeclared.get(entryKey);
-    if (declaration) {
-      // The governed registry declares this entry as existing but not delivered
-      // to any business role (or awaiting runtime authority resolution). The
-      // absence is therefore a registered declaration, not a probe failure; it
-      // is recorded with its registry reason and never counted as a pass.
-      observations.push({
-        entry: entryKey, stage: 'exposure_declaration', status: 'declared',
-        kind: declaration.kind, reason: declaration.reason,
-        source: state.exposureSource,
-      });
-      return {
-        entry: entryKey, label: row.label, status: 'declared',
-        declaration: declaration.kind,
-      };
-    }
     observations.push({
       entry: entryKey,
       stage: 'entry_navigation',
@@ -1419,7 +1380,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function deniedRoleNavigation(deniedRole) {
+async function deniedRoleNavigation(deniedRole, directTargets = []) {
   const context = await browser.newContext({
     locale: 'zh-CN',
     ...(VIEWPORT ? { viewport: VIEWPORT } : {}),
@@ -1436,6 +1397,24 @@ async function deniedRoleNavigation(deniedRole) {
     await page.waitForFunction(() => !location.pathname.includes('/login'), null, { timeout: 30000 });
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline && !state.nav) await sleep(300);
+    if (!state.nav || !state.user || state.actorLogin !== deniedRole) {
+      throw new Error('verified candidate session and navigation are required');
+    }
+    state.nativeTargets = await readNativeEntryTargets(page, DB);
+    state.direct = [];
+    for (const item of directTargets) {
+      const { target } = item;
+      const result = await readEntryAuthorityIntent(page, DB, 'ui.contract.v2', {
+        op: 'action_open', render_profile: 'readonly',
+        client_type: 'web_pc', accepted_contract_versions: ['2.7.x'],
+        menu_id: target.menu_id, action_id: target.action_id, scene_key: target.scene_key,
+      });
+      state.direct.push({
+        menu: item.menu, action: item.action, status: result.status,
+        denied: result.status === 403 && result.ok === false,
+        reason: String(result.error?.reason_code || result.error?.code || ''),
+      });
+    }
     return state;
   } catch (error) {
     return { ...state, error: String(error && error.message) };
@@ -1444,7 +1423,7 @@ async function deniedRoleNavigation(deniedRole) {
   }
 }
 
-async function deniedRoleNavigations(roles) {
+async function deniedRoleNavigations(roles, directTargets = new Map()) {
   const observations = {};
   let cursor = 0;
   async function worker() {
@@ -1452,7 +1431,7 @@ async function deniedRoleNavigations(roles) {
       const index = cursor;
       cursor += 1;
       const role = roles[index];
-      observations[role] = await deniedRoleNavigation(role);
+      observations[role] = await deniedRoleNavigation(role, directTargets.get(role));
     }
   }
   await Promise.all(
@@ -1478,7 +1457,6 @@ async function main() {
 
   const matrix = loadMatrix(CSV_PATH);
   const overlay = loadOverlay(OVERLAY_PATH);
-  const exposure = loadExposureRegistry();
   const selected = selectEntries(matrix, overlay, {
     skipPassed: SKIP_PASSED, keys: KEYS_FILTER, domain: DOMAIN_FILTER,
   });
@@ -1532,7 +1510,6 @@ async function main() {
   const page = await context.newPage();
   const state = {
     user: null, nav: null, roleSurface: null, contracts: [], responseFailures: [], roleXmlids: null,
-    exposureDeclared: exposure.declared, exposureSource: exposure.source,
   };
   attachCapture(page, state);
 
@@ -1628,14 +1605,8 @@ async function main() {
     writeObservation('partial');
   }
 
-  // Negative authority is declared by the runtime, never by a hand-kept map.
-  // The login envelope publishes the acting principal's full capability closure
-  // (`principal.role_xmlids`), so a candidate is a valid negative for an entry
-  // only when that closure is disjoint from the entry's declared groups AND the
-  // runtime actually released it navigation targets: an empty navigation tree
-  // makes "the entry is absent" vacuously true, which would fabricate a denial
-  // that was never exercised. The derivation lives in
-  // business_entry_matrix_model.mjs so planning and execution cannot drift.
+  // Choose negatives from the installed native entry projection independently
+  // of the released navigation and direct contract being checked below.
   const declaredCandidateRoles = deniedRoleCandidatesFor(overlay, ACCEPTANCE_PROFILE);
   const snapshottedRoles = snapshottedNegativeRoles();
   const candidateRoles = snapshottedRoles
@@ -1647,7 +1618,6 @@ async function main() {
     snapshot: Boolean(snapshottedRoles),
   });
   const closures = {};
-  const navByRole = new Map();
   const observedByRole = await deniedRoleNavigations(candidateRoles);
   for (const role of candidateRoles) {
     if (Object.prototype.hasOwnProperty.call(closures, role)) continue;
@@ -1661,8 +1631,9 @@ async function main() {
     closures[role] = {
       role_xmlids: Array.isArray(observed.roleXmlids) ? observed.roleXmlids : [],
       nav_targets: countReleasedNavigationTargets(observed.nav),
+      native_targets: observed.nativeTargets,
+      company: observed.user?.company_id,
     };
-    navByRole.set(role, observed.nav || []);
   }
   const states = candidateStates(candidateRoles, closures);
   for (const candidate of ineligibleCandidates(candidateRoles, states)) {
@@ -1675,28 +1646,13 @@ async function main() {
       reason: 'runtime released no navigation target to the candidate, so a denial cannot be distinguished from a missing navigation',
     });
   }
-  const universalCaps = universalCapabilities(candidateRoles, states);
-  const roleUnreachable = selected.filter(({ row }) => (
-    summary.find((entry) => entry.entry === row.menu_xmlid)?.assertions?.entry_navigation
-      === 'not_reachable_for_acting_role'
-  ));
-  for (const { row } of roleUnreachable) {
-    const record = summary.find((entry) => entry.entry === row.menu_xmlid);
-    if (record?.assertions) record.assertions.navigation_denial = 'not_applicable_role_not_reachable';
-    observations.push({
-      stage: 'authority_negative',
-      entry: row.menu_xmlid,
-      skipped: true,
-      not_applicable: true,
-      kind: 'role_not_reachable',
-      reason: 'The acting role did not receive this entry, so a denial observation for the same identity is not applicable.',
-    });
-  }
-  const negativeSelected = selected.filter(({ row }) => !roleUnreachable.some((item) => item.row.menu_xmlid === row.menu_xmlid));
+  const nativeTargets = readPublishedEntryTargets(state.nav, matrix, sessionCompany);
+  const negativeSelected = selected.filter(({ row }) => Boolean(row.action_xmlid));
   const { byCandidate, undecidable, notApplicable } = negativePlanByCandidate(
     negativeSelected,
     candidateRoles,
     states,
+    nativeTargets,
   );
   for (const item of notApplicable) {
     const record = summary.find((entry) => entry.entry === item.entry);
@@ -1712,23 +1668,39 @@ async function main() {
   }
   for (const item of undecidable) {
     const record = summary.find((entry) => entry.entry === item.entry);
+    if (item.pinned) fail(`${item.entry}: expected denied role ${item.pinned} was not proved (${item.reason})`);
     if (record?.assertions) {
-      record.assertions.navigation_denial = 'not_applicable_no_disjoint_candidate';
+      record.assertions.navigation_denial = 'not_applicable_no_native_candidate';
     }
     observations.push({
       stage: 'authority_negative',
       entry: item.entry,
       skipped: true,
       not_applicable: true,
-      kind: 'no_disjoint_candidate',
-      declared_groups: item.declared_groups,
-      baseline_groups: item.declared_groups.filter((cap) => universalCaps.includes(cap)),
+      kind: 'no_native_candidate',
       reason: item.reason,
     });
   }
+  const directObservations = await deniedRoleNavigations([...byCandidate.keys()], byCandidate);
   let negativeChecked = 0;
   for (const [deniedRole, entries] of byCandidate) {
-    const nav = navByRole.get(deniedRole) || [];
+    const observed = directObservations[deniedRole];
+    if (observed.error || Number(observed.user?.company_id) !== Number(sessionCompany) ||
+        JSON.stringify([...observed.roleXmlids].sort()) !== JSON.stringify([...closures[deniedRole].role_xmlids].sort())) {
+      fail(`authority: ${deniedRole} direct probe lost the original role/company binding`);
+      continue;
+    }
+    const nav = observed.nav;
+    const directByMenu = new Map(observed.direct.map((item) => [item.menu, item]));
+    for (const item of entries) {
+      const direct = directByMenu.get(item.menu);
+      const stillNativeDenied = !observed.nativeTargets.includes(`${item.target.menu_id}:${item.target.action_id}`);
+      const passed = Boolean(direct?.denied && stillNativeDenied);
+      observations.push({ stage: 'authority_negative_direct_access', entry: item.menu, role: deniedRole, status: direct?.status, reason: direct?.reason, passed });
+      if (!passed) fail(`${item.menu}: ${deniedRole} did not prove direct backend denial`);
+      const record = summary.find((entry) => entry.entry === item.menu);
+      if (record?.assertions) record.assertions.direct_access_denial = passed ? 'passed' : 'failed';
+    }
     const leaked = entries
       .filter((item) => findReleasedNavigationTargetByMenuXmlid(nav, item.menu, item.action))
       .map((item) => item.action);
@@ -1742,7 +1714,7 @@ async function main() {
       leaked_entries: leaked,
     });
     if (leaked.length) {
-      fail(`authority: ${deniedRole} capability closure is disjoint from the declared groups yet received ${leaked.join(', ')}`);
+      fail(`authority: ${deniedRole} is missing native access but received ${leaked.join(', ')}`);
     } else {
       for (const item of entries) {
         const record = summary.find((entry) => entry.entry === item.menu);

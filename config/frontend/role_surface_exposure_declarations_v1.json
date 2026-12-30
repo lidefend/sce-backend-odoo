@@ -328,45 +328,14 @@
       "rationale": "角色策略禁止全部导航：组可达的验收入口登记为未交付。",
       "capability_reachable_not_delivered": [
         "smart_construction_core.menu_sc_construction_diary",
-        "smart_construction_core.menu_sc_equipment_plan",
-        "smart_construction_core.menu_sc_equipment_request",
-        "smart_construction_core.menu_sc_equipment_settlement",
-        "smart_construction_core.menu_sc_labor_plan",
-        "smart_construction_core.menu_sc_labor_request",
-        "smart_construction_core.menu_sc_labor_settlement",
         "smart_construction_core.menu_sc_plan",
         "smart_construction_core.menu_sc_plan_report",
-        "smart_construction_core.menu_sc_product_equipment_shift_v1",
-        "smart_construction_core.menu_sc_product_labor_cost_v1",
-        "smart_construction_core.menu_sc_product_labor_deduction_v1",
-        "smart_construction_core.menu_sc_product_labor_realname_v1",
         "smart_construction_core.menu_sc_product_labor_subcontract_report_v1",
         "smart_construction_core.menu_sc_product_message_notification_v1",
-        "smart_construction_core.menu_sc_product_site_variation_v1",
-        "smart_construction_core.menu_sc_product_subcontract_cost_v1",
-        "smart_construction_core.menu_sc_product_subcontract_variation_v1",
         "smart_construction_core.menu_sc_product_tax_report_v1",
-        "smart_construction_core.menu_sc_product_tender_information_v1",
         "smart_construction_core.menu_sc_project_documents",
         "smart_construction_core.menu_sc_project_kanban",
-        "smart_construction_core.menu_sc_project_project",
-        "smart_construction_core.menu_sc_project_tender",
-        "smart_construction_core.menu_sc_quality_issue",
-        "smart_construction_core.menu_sc_quality_recheck",
-        "smart_construction_core.menu_sc_quality_rectification",
-        "smart_construction_core.menu_sc_quality_site_photo_v2",
-        "smart_construction_core.menu_sc_safety_disclosure_v2",
-        "smart_construction_core.menu_sc_safety_hazard_source_v2",
-        "smart_construction_core.menu_sc_safety_issue",
-        "smart_construction_core.menu_sc_safety_patrol_v2",
-        "smart_construction_core.menu_sc_safety_plan_v2",
-        "smart_construction_core.menu_sc_safety_recheck",
-        "smart_construction_core.menu_sc_safety_rectification",
-        "smart_construction_core.menu_sc_safety_risk_library_v2",
-        "smart_construction_core.menu_sc_subcontract_plan",
-        "smart_construction_core.menu_sc_subcontract_request",
-        "smart_construction_core.menu_sc_subcontract_settlement",
-        "smart_construction_core.menu_sc_tender_won"
+        "smart_construction_core.menu_sc_project_project"
       ],
       "delivered_without_declared_capability": [],
       "delivered_without_declared_capability_reason": ""
@@ -638,8 +607,12 @@
   },
   "capability_reachable_by_no_role": [],
   "capability_reachable_by_no_role_reason": "当前全部动作验收入口均至少可由一个仓库内角色身份组到达。",
-  "authority_pending_entries": {},
-  "authority_pending_reason": "当前动作验收入口的角色授权均已解析。",
+  "authority_pending_entries": {
+    "account.menu_action_account_moves_all": "account.menu_action_account_moves_all / account.action_account_moves_all: native source incomplete",
+    "account.menu_action_move_journal_line_form": "account.menu_action_move_journal_line_form / account.action_move_journal_line: native source incomplete",
+    "smart_construction_core.menu_sc_warehouse_settings": "smart_construction_core.menu_sc_warehouse_settings / stock.action_warehouse_form: native source incomplete"
+  },
+  "authority_pending_reason": "3 个动作验收入口缺少可解析的角色授权。",
   "non_action_delivery_entries": {
     "smart_construction_core.menu_sc_my_approval": {
       "scene_key": "my_approval.workspace",
@@ -647,7 +620,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=146; scene_rows=0"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=0"
     },
     "smart_construction_core.menu_sc_my_work": {
       "scene_key": "my_work.workspace",
@@ -655,7 +628,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=146; scene_rows=1"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=1"
     },
     "smart_construction_core.menu_sc_workspace_home": {
       "scene_key": "workspace.home",
@@ -663,7 +636,7 @@
       "entry_target_type": "scene",
       "delivery_bucket": "released_product_policy",
       "reason": "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，因此作为正式场景入口交付。",
-      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=146; scene_rows=2"
+      "evidence": "formal_business_product_menu_policy_v1.json#products.construction.standard; action_rows=143; scene_rows=2"
     }
   },
   "non_action_delivery_reason": "非动作交付入口由正式发布策略中的场景目标 与动作验收入口清单的差集生成。"

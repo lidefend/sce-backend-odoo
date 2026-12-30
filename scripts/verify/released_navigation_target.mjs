@@ -157,3 +157,57 @@ export function applyReleasedNavigationTarget(targets, keys, released) {
     }
   }
 }
+
+// Reuse the live session and the deployed read-only intents. Never return its
+// credential in the acceptance artifacts.
+export async function readEntryAuthorityIntent(page, database, intent, params = {}) {
+  return page.evaluate(async ({ database, intent, params }) => {
+    const token = sessionStorage.getItem(`sc_auth_token:${database}`);
+    if (!token) throw new Error('signed-in authority probe is missing its session');
+    const response = await fetch(`/api/v1/intent?db=${encodeURIComponent(database)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ intent, params }),
+    });
+    const body = await response.json();
+    return {
+      status: response.status,
+      ok: body.ok ?? body.result?.ok,
+      data: body.data || body.result?.data,
+      error: body.error || body.result?.error,
+    };
+  }, { database, intent, params });
+}
+
+export async function readNativeEntryTargets(page, database) {
+  const result = await readEntryAuthorityIntent(page, database, 'capability.matrix');
+  if (result.status !== 200 || result.ok !== true || result.data?.schema_version !== 'capability-matrix-v1' ||
+      !Array.isArray(result.data.sections)) {
+    throw new Error(`native menu authority unavailable (HTTP ${result.status})`);
+  }
+  const sections = [...result.data.sections];
+  const targets = new Set();
+  while (sections.length) {
+    const section = sections.shift();
+    for (const item of section.items || []) {
+      if (item.allowed === true && Number(item.menu_id) > 0 && Number(item.action_id) > 0) {
+        targets.add(`${item.menu_id}:${item.action_id}`);
+      }
+    }
+    sections.push(...(section.sections || []));
+  }
+  return [...targets].sort();
+}
+
+export function readPublishedEntryTargets(navigation, matrix, company) {
+  const targets = {};
+  for (const row of matrix) {
+    if (!row.menu_xmlid || !row.action_xmlid) continue;
+    const target = findReleasedNavigationTargetByMenuXmlid(navigation, row.menu_xmlid, row.action_xmlid);
+    if (!target || !target.action_id || !target.menu_id || !target.scene_key) continue;
+    targets[row.menu_xmlid] = {
+      menu_id: target.menu_id, action_id: target.action_id, scene_key: target.scene_key, company: Number(company),
+    };
+  }
+  return targets;
+}

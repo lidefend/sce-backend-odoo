@@ -706,24 +706,71 @@ class TestScenarioDirectInitialization(
         ):
             menu_xmlid = module + f"menu_sc_product_{name}_v1"
             row = entries[menu_xmlid]
-            declared_groups = json.loads(row["role_authority"])
             menu = self.env.ref(menu_xmlid)
             action = menu.action
             self.assertEqual(action, self.env.ref(row["action_xmlid"]))
             self.assertEqual(action.res_model, model)
-            self.assertEqual(
-                set(menu.groups_id.get_external_id().values()),
-                set(declared_groups["menu_chain"][-1]["groups"]),
-            )
-            self.assertEqual(
-                set(action.groups_id.get_external_id().values()),
-                set(declared_groups["action_groups"]),
-            )
+            self.assertEqual(menu.groups_id, action.groups_id)
             for operation in ("read", "create", "write"):
                 self.assertTrue(subject.env[model].check_access_rights(operation, raise_exception=False))
                 self.assertTrue(menu_facts.entry_access(menu_xmlid=menu_xmlid, access_mode=operation)["allowed"])
             if name == "office_asset":
                 self.assertTrue(subject.env[model].check_access_rights("unlink", raise_exception=False))
+
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_menu_ids,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+
+        # A configured window and leaf cannot bypass the native ancestor or
+        # the final entry gate. The same authorized user serves as a control.
+        asset_entry = self.env.ref(module + "menu_sc_product_office_asset_v1")
+        action = asset_entry.action
+        ancestor = asset_entry.parent_id
+        authority_before = published_route_authority(subject.env)
+        self.assertIn(asset_entry.id, published_menu_ids(authority_before))
+
+        def open_entry(actor, **overrides):
+            result = UiContractV2Handler(
+                env=actor.env,
+                su_env=self.env,
+                context={"allowed_company_ids": [home.id]},
+                payload={"params": {
+                    "op": "action_open", "render_profile": "readonly",
+                    "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                    "menu_id": asset_entry.id, "action_id": action.id,
+                    "scene_key": native_delegate_scene_key(
+                        menu_id=asset_entry.id, action_id=action.id,
+                        menu_xmlid=asset_entry.get_external_id()[asset_entry.id],
+                        action_xmlid=action.get_external_id()[action.id],
+                    ),
+                    **overrides,
+                }},
+            ).handle()
+            return result
+
+        actor = subject.with_context(allowed_company_ids=home.ids)
+        self.assertTrue(open_entry(actor).ok)
+        different_action = self.env.ref(module + "action_sc_product_social_fund_v1")
+        mismatched = open_entry(actor, action_id=different_action.id)
+        self.assertFalse(mismatched.ok)
+        self.assertIn(mismatched.code, (403, 409))
+        with self.env.cr.savepoint() as constrained:
+            ancestor.write({"groups_id": [fields.Command.set([
+                self.env.ref(module + "group_sc_cap_config_admin").id,
+            ])]})
+            self.assertIn(inherited, action.groups_id)
+            denial = MenuFactService(actor.env).entry_access(menu_id=asset_entry.id, action_id=action.id)
+            self.assertFalse(denial["allowed"], denial)
+            self.assertEqual(denial["reason_code"], "NATIVE_MENU_NOT_VISIBLE", denial)
+            self.assertNotIn(asset_entry.id, published_menu_ids(published_route_authority(actor.env)))
+            contract = open_entry(actor)
+            self.assertFalse(contract.ok)
+            self.assertEqual(contract.code, 403)
+            constrained.rollback()
+        print("PRODUCT_ENTRY_AUTHORITY_DIRECT_DENIAL=PASS", flush=True)
 
         scope_model = self.env["sc.hr.payroll.document"]
         for company in home | second | foreign:
@@ -743,6 +790,10 @@ class TestScenarioDirectInitialization(
                     for operation in ("read", "write", "unlink"):
                         with self.assertRaises(AccessError):
                             fact.check_access_rule(operation)
+                    old_name = fact.sudo().name
+                    with self.assertRaises(AccessError), self.env.cr.savepoint():
+                        fact.write({"name": "Must not be written outside the tenant"})
+                    self.assertEqual(fact.sudo().name, old_name)
                 continue
             for fact in (asset, contribution):
                 fact.check_access_rule("read")
