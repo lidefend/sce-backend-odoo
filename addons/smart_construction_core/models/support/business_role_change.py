@@ -1786,7 +1786,7 @@ class BusinessRoleChange(models.Model):
         self._check_execution_management()
         tenant_owner = self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
         if tenant_owner:
-            _, version, _, assignment = self._read_tenant_owner_authority(
+            _scope, version, _beneficiary, assignment = self._read_tenant_owner_authority(
                 self.sudo().tenant_owner_declaration, tenant_owner_consumption,
             )
             readiness = self.sudo()._tenant_owner_readiness()
