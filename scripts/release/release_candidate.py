@@ -16,6 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
+from product_release import publication_is_prerelease
 from release_candidate_report import (
     CandidateReportError,
     atomic_write_json,
@@ -30,7 +31,6 @@ from release_candidate_report import (
 
 ROOT = Path(__file__).resolve().parents[2]
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
-VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$")
 REQUIRED_CHECKS = (
     "public_guard",
     "professional_authorization",
@@ -46,6 +46,7 @@ CONTRACT_FILES = (
     "scripts/release/candidate_scan_contract.py",
     "scripts/release/release_candidate.py",
     "scripts/release/release_candidate_report.py",
+    "scripts/release/product_release.py",
     "schemas/release/release_candidate_report.v1.schema.json",
 )
 BUILD_OUTPUTS = (
@@ -120,8 +121,10 @@ def run_logged(
 
 
 def validate_version(value: str) -> str:
-    if not VERSION.fullmatch(value):
-        raise CandidatePipelineError("VERSION must match X.Y.Z-rc.N")
+    try:
+        publication_is_prerelease(value)
+    except ValueError as exc:
+        raise CandidatePipelineError("VERSION must match X.Y.Z or X.Y.Z-rc.N") from exc
     return value
 
 

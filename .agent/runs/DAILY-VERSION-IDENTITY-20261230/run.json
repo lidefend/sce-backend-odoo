@@ -12,16 +12,31 @@
     ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
     ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
     "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "schemas/release/release_candidate_report.v1.schema.json",
+    "schemas/release/release_publication_plan.v1.schema.json",
+    "schemas/release/release_publication_report.v1.schema.json",
     "scripts/ops/daily_runtime_build_identity.py",
     "scripts/ops/daily_runtime_frontend_build_align.py",
     "scripts/ops/daily_runtime_product_version.py",
     "scripts/ops/daily_runtime_release_orchestration.py",
     "scripts/ops/daily_runtime_source_revision_align.py",
+    "scripts/ops/production_candidate_image_sync.py",
+    "scripts/ops/production_candidate_manifest_sync.py",
+    "scripts/ops/production_release_config_promote.py",
     "scripts/ops/test_daily_runtime_build_identity.py",
     "scripts/ops/test_daily_runtime_frontend_build_align.py",
     "scripts/ops/test_daily_runtime_product_version.py",
     "scripts/ops/test_daily_runtime_release_orchestration.py",
-    "scripts/ops/test_daily_runtime_source_revision_align.py"
+    "scripts/ops/test_daily_runtime_source_revision_align.py",
+    "scripts/ops/test_production_candidate_image_sync.py",
+    "scripts/ops/test_production_candidate_manifest_sync.py",
+    "scripts/ops/test_production_release_config_promote.py",
+    "scripts/release/product_release.py",
+    "scripts/release/release_candidate.py",
+    "scripts/release/release_publication.py",
+    "scripts/release/test_release_candidate.py",
+    "scripts/release/test_release_publication.py"
   ],
   "environment": {
     "kind": "offline",
@@ -30,7 +45,7 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.daily.runtime.product_version.unit verify.daily.runtime.deployment_identity.unit verify.agent.ledger.unit",
+      "entrypoint": "make verify.daily.runtime.product_version.unit verify.daily.runtime.deployment_identity.unit verify.agent.ledger.unit verify.release.tooling verify.production.release_contract",
       "reason": "Exercise exact source version, publication proof, hotfix and resume against served identities."
     },
     "remote_integration": {
@@ -39,9 +54,9 @@
       "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
     },
     "scheduled_release": {
-      "status": "excluded",
-      "entrypoint": "scheduled mainline release qualification",
-      "reason": "This is a daily deployment tooling fix and does not alter the formal product release identity or contract."
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<frozen-main-sha>",
+      "reason": "The final stable source, including publication and daily identity tooling, must qualify on the frozen main."
     }
   },
   "channel_handoff": {
@@ -65,7 +80,8 @@
         "scripts/ops/daily_runtime_product_version.py",
         "scripts/ops/test_daily_runtime_product_version.py",
         "scripts/release/release_candidate_report.py",
-        "scripts/release/release_publication.py"
+        "scripts/release/release_publication.py",
+        "scripts/release/product_release.py"
       ],
       "kind": "offline"
     },
@@ -85,7 +101,8 @@
         "scripts/ops/test_daily_runtime_release_orchestration.py",
         "scripts/ops/test_daily_runtime_source_revision_align.py",
         "scripts/release/release_candidate_report.py",
-        "scripts/release/release_publication.py"
+        "scripts/release/release_publication.py",
+        "scripts/release/product_release.py"
       ],
       "kind": "offline"
     },
@@ -103,5 +120,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Hand off the frozen offline candidate and compare the formal publication reader inputs when the publication branch lands. Deployment stays out of scope."
+  "next_exact_step": "Validate the combined stable publication and daily identity chain, then sync to the historical scan correction on main."
 }

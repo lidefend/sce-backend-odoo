@@ -4,6 +4,8 @@ from __future__ import annotations
 import importlib.util
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 
 SCRIPT = Path(__file__).with_name("production_release_config_promote.py")
@@ -14,6 +16,33 @@ SPEC.loader.exec_module(promote)
 
 
 class ProductionReleaseConfigPromoteTests(unittest.TestCase):
+    def test_promotion_keeps_exact_version_and_digest_inputs(self):
+        args = SimpleNamespace(
+            expected_live_main_sha="a" * 40, current_source_sha="b" * 40,
+            next_source_sha="c" * 40, current_image_digest="sha256:" + "d" * 64,
+            next_image_digest="sha256:" + "e" * 64, next_image_id="sha256:" + "f" * 64,
+            acceptance_package_digest="1" * 64,
+        )
+        environment = {
+            "ENV": "prod", "PROD_DANGER": "1",
+            "CONFIRM_PRODUCTION_RELEASE_CONFIG_PROMOTE": promote.CONFIRMATION,
+        }
+        with mock.patch.dict(promote.os.environ, environment), mock.patch.object(promote, "preflight"):
+            for version in ("2.0.0", "2.0.0-rc.2", "2.0.0-beta.1"):
+                args.version = version
+                with self.subTest(version=version), mock.patch.object(
+                    promote, "run", return_value='{"status":"PASS","source_sha":"' + args.next_source_sha + '"}'
+                ) as run:
+                    if version.endswith("beta.1"):
+                        with self.assertRaises(promote.PromoteError):
+                            promote.promote(args)
+                        run.assert_not_called()
+                        continue
+                    self.assertEqual(promote.promote(args)["status"], "PASS")
+                    remote_args = run.call_args.args[0][-1]
+                    self.assertIn(version, remote_args)
+                    self.assertIn(args.next_image_digest, remote_args)
+
     def test_remote_contract_is_fixed_scope_atomic_and_rollback_capable(self):
         source = promote.REMOTE_PROMOTE
         self.assertIn('/opt/sce/config/sc_production/runtime.env', source)

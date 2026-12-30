@@ -19,6 +19,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from product_release import publication_is_prerelease
 from release_candidate_report import atomic_write_json, atomic_write_text
 
 
@@ -26,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[2]
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 CHECKSUM = re.compile(r"^[0-9a-f]{64}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
-VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$")
 ATTEMPT_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}$")
 REPOSITORY = "lidefend/sce-backend-odoo"
 GITHUB_REMOTE = "origin"
@@ -64,6 +64,7 @@ RESUMABLE_STATES = {
 WORKFLOW_FILES = (
     "make/release.mk",
     "scripts/release/release_publication.py",
+    "scripts/release/product_release.py",
     "schemas/release/release_publication_report.v1.schema.json",
     "schemas/release/release_publication_plan.v1.schema.json",
 )
@@ -112,12 +113,6 @@ def load_json(path: Path, label: str) -> dict:
     if not isinstance(payload, dict):
         raise PublicationError(f"{label} must be a JSON object")
     return payload
-
-
-def validate_version(value: str) -> str:
-    if not VERSION.fullmatch(value):
-        raise PublicationError("VERSION must match X.Y.Z-rc.N")
-    return value
 
 
 def validate_attempt_id(value: str, label: str) -> str:
@@ -643,23 +638,25 @@ class ExternalBackend:
         payload = json.loads(completed.stdout)
         return payload if isinstance(payload, dict) else None
 
-    def create_release(self, tag: str, title: str, notes_path: Path) -> dict:
-        self.run(
-            [
-                "gh",
-                "release",
-                "create",
-                tag,
-                "--repo",
-                REPOSITORY,
-                "--verify-tag",
-                "--title",
-                title,
-                "--notes-file",
-                str(notes_path),
-                "--prerelease",
-            ]
-        )
+    def create_release(
+        self, tag: str, title: str, notes_path: Path, *, prerelease: bool
+    ) -> dict:
+        command = [
+            "gh",
+            "release",
+            "create",
+            tag,
+            "--repo",
+            REPOSITORY,
+            "--verify-tag",
+            "--title",
+            title,
+            "--notes-file",
+            str(notes_path),
+        ]
+        if prerelease:
+            command.append("--prerelease")
+        self.run(command)
         payload = self.release(tag)
         if not payload:
             raise PublicationError("GitHub Release verification failed", stage="release_create")
@@ -679,7 +676,11 @@ class Publication:
         backend: ExternalBackend | None = None,
         root: Path = ROOT,
     ):
-        self.version = validate_version(version)
+        try:
+            self.prerelease = publication_is_prerelease(version)
+        except ValueError as exc:
+            raise PublicationError("VERSION must match X.Y.Z or X.Y.Z-rc.N") from exc
+        self.version = version
         self.candidate_attempt_id = validate_attempt_id(
             candidate_attempt_id, "CANDIDATE_ATTEMPT_ID"
         )
@@ -1311,6 +1312,8 @@ class Publication:
             body = str(release.get("body") or "")
             if (
                 release.get("tagName") != tag
+                or release.get("isDraft") is not False
+                or release.get("isPrerelease") is not self.prerelease
                 or self.expected_source_sha not in body
                 or self.attempt_dir.name not in body
             ):
@@ -1318,6 +1321,29 @@ class Publication:
                     "target GitHub Release identity conflicts after preflight",
                     stage=stage,
                 )
+
+    def verify_release_identity(
+        self,
+        release: dict | None,
+        tag: str,
+        digest: str,
+        frontend_digest: str,
+        *,
+        stage: str,
+    ) -> None:
+        if release is None:
+            raise PublicationError("GitHub Release verification failed", stage=stage)
+        body = str(release.get("body") or "")
+        if (
+            release.get("tagName") != tag
+            or release.get("isDraft") is not False
+            or release.get("isPrerelease") is not self.prerelease
+            or self.expected_source_sha not in body
+            or self.attempt_dir.name not in body
+            or digest not in body
+            or frontend_digest not in body
+        ):
+            raise PublicationError("GitHub Release identity verification failed", stage=stage)
 
     def write_publication_manifest(self, plan: dict) -> dict:
         path = self.attempt_dir / "publication-manifest.json"
@@ -1521,23 +1547,14 @@ class Publication:
                     notes = self.release_notes(
                         plan, registry["digest"], frontend_registry["digest"]
                     )
+                    title = f"{self.version} release candidate" if self.prerelease else self.version
                     release = self.backend.create_release(
-                        tag, f"{self.version} release candidate", notes
+                        tag, title, notes, prerelease=self.prerelease
                     )
-                body = str(release.get("body") or "")
-                if (
-                    release.get("tagName") != tag
-                    or release.get("isDraft") is not False
-                    or release.get("isPrerelease") is not True
-                    or self.expected_source_sha not in body
-                    or self.attempt_dir.name not in body
-                    or str(registry["digest"]) not in body
-                    or str(frontend_registry["digest"]) not in body
-                ):
-                    raise PublicationError(
-                        "GitHub Release identity verification failed",
-                        stage="release_create",
-                    )
+                self.verify_release_identity(
+                    release, tag, registry["digest"], frontend_registry["digest"],
+                    stage="release_create",
+                )
                 external = dict(self.state["external"])
                 external["release"] = {
                     "tag": tag,
@@ -1585,10 +1602,10 @@ class Publication:
                     for remote in (GITHUB_REMOTE, GITEE_REMOTE)
                 ):
                     raise PublicationError("final tag verification failed", stage="complete")
-                if self.backend.release(tag) is None:
-                    raise PublicationError(
-                        "final Release verification failed", stage="complete"
-                    )
+                self.verify_release_identity(
+                    self.backend.release(tag), tag, digest, frontend_registry["digest"],
+                    stage="complete",
+                )
                 self.state["PUBLICATION_COMPLETE"] = True
                 publication_manifest = self.write_publication_manifest(plan)
                 self.transition(
