@@ -65,12 +65,12 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 2617 | DevOps owner | `scripts/ci/test_contract_mechanism_impact.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2564 | Construction backend owner | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2472 | DevOps owner | `scripts/verify/test_frontend_professional_component_registry_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 2461 | DevOps owner | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2454 | DevOps owner | `scripts/ci/contract_mechanism_impact.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2403 | DevOps owner | `scripts/audit/build_scenario_product_organization.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2355 | DevOps owner | `scripts/audit/init_data_fact_inventory.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2351 | DevOps owner | `scripts/verify/frontend_delivery_hardening_browser.mjs` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2342 | DevOps owner | `scripts/verify/backend_business_fact_model_audit.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 2294 | DevOps owner | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2250 | DevOps owner | `scripts/verify/registry.yaml` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2234 | DevOps owner | `scripts/ci/test_backend_suite_plan.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2229 | DevOps owner | `scripts/verify/local_dev_project_profile_write_browser.mjs` | Define owner-specific decomposition plan before adding unrelated behavior. |
@@ -79,8 +79,8 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 2147 | Frontend owner | `frontend/apps/web/src/pages/ListPage.vue` | Assessed Wave3 Round12 (no further split value; component/helper extraction done, max logic block 51 lines). Keep under P2 growth guard. |
 | P2 | 2123 | Construction backend owner | `addons/smart_construction_core/models/core/subcontract_management.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2111 | DevOps owner | `scripts/verify/frontend_professional_component_registry_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 2071 | Construction backend owner | `addons/smart_construction_core/models/support/business_role.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2068 | DevOps owner | `scripts/audit/generate_change_impact_verification_inventory.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 2053 | Construction backend owner | `addons/smart_construction_core/models/support/business_role.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2045 | DevOps owner | `scripts/verify/test_coverage_registry.yaml` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2043 | Construction backend owner | `addons/smart_construction_core/models/core/project_core.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2037 | DevOps owner | `scripts/audit/build_role_authority_matrix.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
@@ -89,6 +89,7 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 1916 | Construction backend owner | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P2 | 1908 | Construction backend owner | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P2 | 1897 | Frontend owner | `frontend/apps/web/src/views/ReleaseOperatorView.vue` | Extract composables, child panels, data adapters, and action handlers; keep the route component as orchestration shell. |
+| P2 | 1880 | Construction backend owner | `addons/smart_construction_core/models/support/business_role_change.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 1859 | Frontend owner | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` | Extract composables, child panels, data adapters, and action handlers; keep the route component as orchestration shell. |
 | P2 | 1843 | Frontend owner | `frontend/apps/web/src/components/template/FormSection.vue` | Extract composables, child panels, data adapters, and action handlers; keep the route component as orchestration shell. |
 | P2 | 1838 | Frontend owner | `frontend/apps/web/src/stores/session.ts` | Define owner-specific decomposition plan before adding unrelated behavior. |
@@ -108,15 +109,14 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 1680 | Frontend owner | `frontend/apps/web/src/layouts/AppShell.vue` | Extract composables, child panels, data adapters, and action handlers; keep the route component as orchestration shell. |
 | P2 | 1654 | DevOps owner | `scripts/audit/test_approval_authority_audit.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1652 | DevOps owner | `scripts/release/release_publication.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 1636 | DevOps owner | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1623 | Construction backend owner | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P2 | 1618 | DevOps owner | `scripts/ops/registry_audit_environment.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 1609 | Construction backend owner | `addons/smart_construction_core/models/support/business_role_change.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 1602 | DevOps owner | `scripts/ci/backend_suite_plan.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1592 | DevOps owner | `scripts/ops/dev_acceptance_release_probe.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1583 | DevOps owner | `scripts/verify/test_acceptance_evolution_binding_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1538 | DevOps owner | `scripts/ops/agent_dispatch_inbox.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 1517 | Construction backend owner | `addons/smart_construction_core/core_extension_policy_maps.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 1507 | DevOps owner | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 1523 | Construction backend owner | `addons/smart_construction_core/core_extension_policy_maps.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1129 | DevOps owner | `.github/workflows/professional_quality_gate.yml` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1102 | DevOps owner | `scripts/dev/frontend_acceptance_runtime.sh` | Move reusable logic into small scripts and keep shell as thin entrypoint. |
 | P2 | 927 | DevOps owner | `.github/workflows/backend_test_suite.yml` | Define owner-specific decomposition plan before adding unrelated behavior. |

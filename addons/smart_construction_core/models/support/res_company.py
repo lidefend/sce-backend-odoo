@@ -66,8 +66,8 @@ class ResCompany(models.Model):
             )
         ):
             raise AccessError(_("只有业务配置管理员可以维护企业信息。"))
-        if self != self.env.company:
-            raise AccessError(_("只能维护当前公司的企业资料，请先切换公司。"))
+        if self != self.env.company or self.id not in self.env.user._sc_authorized_company_ids():
+            raise AccessError(_("只能维护当前且有权限的公司资料，请先切换公司。"))
         self.check_access_rights("read")
         self.check_access_rule("read")
         action = self.env["ir.actions.act_window"]._for_xml_id(
@@ -93,8 +93,11 @@ class ResCompany(models.Model):
         from odoo.addons.smart_core.core.document_layout import company_document_layout
 
         self.ensure_one()
-        if (self != self.env.company or not self.env.user.has_group(
-                "smart_construction_core.group_sc_cap_business_config_admin")):
+        if (
+            self != self.env.company
+            or not self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+            or self.id not in self.env.user._sc_authorized_company_ids()
+        ):
             raise AccessError(_("仅业务配置管理员可设置当前企业的打印样式。"))
         self.check_access_rights("write")
         self.check_access_rule("write")
@@ -108,8 +111,12 @@ class ResCompany(models.Model):
                               "state_id", "city", "street", "street2", "zip"}
             if set(vals) - profile_fields:
                 raise AccessError(_("企业初始化仅允许维护企业基本资料。"))
-            if any(company != self.env.company for company in self):
-                raise AccessError(_("只能维护当前公司的企业资料，请先切换公司。"))
+            if self.env.company.id not in self.env.user._sc_authorized_company_ids() or any(
+                company != self.env.company for company in self
+            ):
+                raise AccessError(_("只能维护当前且有权限的公司资料，请先切换公司。"))
+            self.check_access_rights("write")
+            self.check_access_rule("write")
             # Odoo stores several company profile fields on the company partner.
             # The business-configuration role owns this bounded profile update,
             # but not a general partner-management ACL. Complete the already

@@ -71,6 +71,85 @@ class DataSpacePolicyTest(unittest.TestCase):
         for administrator, test_user in ((True, False), (False, True), (True, True)):
             self.assertEqual(policy.principal_data_purposes(platform_admin=administrator, non_customer_user=test_user), ('demo', 'test'))
 
+    def test_bound_tenant_ceiling_applies_to_company_choices_and_reviewers(self):
+        namespace = {
+            'Any': object,
+            'CUSTOMER_PURPOSE': policy.CUSTOMER_PURPOSE,
+            'registration_scope_domain': policy.registration_scope_domain,
+            '_as_int': int,
+        }
+        for path, name in (
+            ('addons/smart_core/security/platform_company_access.py', 'platform_authorized_company_ids'),
+            ('addons/smart_core/core/project_context.py', '_company_options'),
+            ('addons/smart_construction_core/models/support/approval_reviewer_guard.py', '_company_scoped_reviewers'),
+        ):
+            node = next(
+                n for n in ast.parse((ROOT / path).read_text()).body
+                if isinstance(n, ast.FunctionDef) and n.name == name
+            )
+            exec(compile(ast.Module(body=[node], type_ignores=[]), path, 'exec'), namespace)
+
+        class Records(list):
+            @property
+            def ids(self):
+                return [record.id for record in self]
+
+            def filtered(self, fn):
+                return Records(filter(fn, self))
+
+            def sorted(self, field):
+                return Records(sorted(self, key=lambda record: getattr(record, field)))
+
+        companies = Records(SimpleNamespace(id=i, display_name=f'Company {i}') for i in range(1, 4))
+        registrations = [
+            {
+                'company_id': company.id, 'company_id.is_platform_bootstrap_company': False,
+                'tenant_key': tenant, 'data_purpose': 'customer', 'active': True,
+            }
+            for company, tenant in zip(companies, ('tenant-a', 'tenant-a', 'tenant-x'))
+        ]
+
+        def search(domain):
+            def matches(row):
+                return all(row[field] in value if op == 'in' else row[field] == value
+                           for field, op, value in domain)
+
+            return SimpleNamespace(company_id=SimpleNamespace(
+                ids=[row['company_id'] for row in registrations if matches(row)],
+            ))
+
+        plan = SimpleNamespace(active=True, multi_company_enabled=True)
+        params = {'sc.tenant.bound_tenant_key': 'tenant-a'}
+        metadata = {
+            'ir.config_parameter': SimpleNamespace(get_param=params.get),
+            'sc.tenant.company.registration': SimpleNamespace(search=search),
+            'sc.entitlement': SimpleNamespace(_resolve_plan=lambda home: plan),
+        }
+        for model in metadata.values():
+            model.sudo = lambda model=model: model
+
+        user = SimpleNamespace(
+            id=41, company_id=companies[0], company_ids=companies, env=metadata,
+            active=True, ensure_one=lambda: None,
+        )
+        user.sudo = lambda: user
+        user._sc_authorized_company_ids = lambda: namespace['platform_authorized_company_ids'](user)
+        env = SimpleNamespace(user=user, company=companies[0])
+        self.assertEqual(user._sc_authorized_company_ids(), [1, 2])
+        self.assertEqual([row['company_id'] for row in namespace['_company_options'](env, 1)], [1, 2])
+        for company, expected in zip(companies, ([41], [41], [])):
+            self.assertEqual(namespace['_company_scoped_reviewers'](Records([user]), company).ids, expected)
+
+        plan.multi_company_enabled = False
+        self.assertEqual(user._sc_authorized_company_ids(), [1])
+        plan.multi_company_enabled = True
+        registrations[1]['active'] = False
+        self.assertEqual(user._sc_authorized_company_ids(), [1])
+        registrations[0]['active'] = False
+        self.assertEqual(user._sc_authorized_company_ids(), [])
+        params.clear()
+        self.assertEqual(user._sc_authorized_company_ids(), [1, 2, 3])
+
     def test_production_import_signature_boundary(self):
         # Execute the actual function without importing an Odoo registry. In
         # particular, do not take its registry.in_test_mode() shortcut.

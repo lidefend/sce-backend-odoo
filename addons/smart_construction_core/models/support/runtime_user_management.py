@@ -13,7 +13,7 @@ from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, 
 from odoo.addons.smart_core.security import tenant_payload_operator
 from odoo.addons.smart_construction_core.services.role_surface_contract import variation_handling_scope_domain
 
-from .business_role import MANAGED_GRANT_SOURCES
+from .business_role import MANAGED_GRANT_SOURCES, TENANT_OWNER_GROUP
 
 
 # Company and project anchor paths. A required parent is also an
@@ -330,6 +330,7 @@ class ResUsers(models.Model):
             "smart_construction_core.group_sc_cap_config_admin",
             "smart_core.group_smart_core_admin",
             "smart_core.group_smart_core_tenant_payload_importer",
+            TENANT_OWNER_GROUP,
         )
         return self.env["res.groups"].sudo().browse([
             group.id

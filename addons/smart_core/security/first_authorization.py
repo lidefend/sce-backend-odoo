@@ -14,6 +14,8 @@ import re
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from .database_governance import TENANT_OWNER_GRANT_OPERATION, TENANT_OWNER_REVOKE_OPERATION
+
 
 SCHEMA_VERSION_V1 = "tenant_customer_bootstrap.v1"
 SCHEMA_VERSION_V2 = "tenant_customer_bootstrap.v2"
@@ -149,6 +151,61 @@ def validate_supplement(block, *, now=None, check_window=True):
         _fail("ROLE_SUPPLEMENT_DECLARATION_INVALID")
     return dict(block)
 
+
+
+TENANT_OWNER_SCHEMA = "tenant_owner_authorization.v1"
+TENANT_OWNER_ROLE_CODE = "tenant_owner"
+TENANT_OWNER_TARGET_IDS = {"company_id", "registration_id", "beneficiary_id", "role_id", "role_version_id"}
+TENANT_OWNER_REVOCATION_IDS = {"assignment_id", "grant_event_id"}
+TENANT_OWNER_FIELDS = FIRST_AUTHORIZATION_FIELDS | TENANT_OWNER_TARGET_IDS | {
+    "schema_version", "authorization_id", "operation", "tenant_key", "database", "database_oid",
+}
+
+
+def validate_tenant_owner_authorization(block, *, now=None, check_window=True):
+    """Bind one independently approved action to a published role on one tenant instance."""
+    if not isinstance(block, dict):
+        _fail("TENANT_OWNER_DECLARATION_INVALID")
+    operation = block.get("operation")
+    fields = TENANT_OWNER_FIELDS
+    ids = TENANT_OWNER_TARGET_IDS
+    if operation == TENANT_OWNER_REVOKE_OPERATION:
+        fields = fields | TENANT_OWNER_REVOCATION_IDS
+        ids = ids | TENANT_OWNER_REVOCATION_IDS
+    elif operation != TENANT_OWNER_GRANT_OPERATION:
+        _fail("TENANT_OWNER_OPERATION_INVALID")
+    if set(block) != fields or block["schema_version"] != TENANT_OWNER_SCHEMA:
+        _fail("TENANT_OWNER_DECLARATION_INVALID")
+    if block["role_code"] != TENANT_OWNER_ROLE_CODE:
+        _fail("TENANT_OWNER_ROLE_INVALID")
+    if any(type(block[key]) is not int or block[key] <= 0 for key in ids):
+        _fail("TENANT_OWNER_TARGET_INVALID")
+    for key, pattern in (
+        ("tenant_key", r"[a-z][a-z0-9_]{2,62}"),
+        ("database", r"[a-z][a-z0-9_]{2,62}"),
+        ("database_oid", r"[1-9][0-9]{0,9}"),
+    ):
+        if not isinstance(block[key], str) or not re.fullmatch(pattern, block[key]):
+            _fail("TENANT_OWNER_INSTANCE_INVALID")
+    for key in ("authorization_id", "instance_generation", "database_uuid"):
+        value = block[key]
+        try:
+            if not isinstance(value, str) or str(UUID(value)) != value:
+                _fail("TENANT_OWNER_INSTANCE_INVALID")
+        except ValueError:
+            _fail("TENANT_OWNER_INSTANCE_INVALID")
+    authorization = {key: block[key] for key in FIRST_AUTHORIZATION_FIELDS}
+    if validate_declaration(authorization, now=now, check_window=check_window) != authorization:
+        _fail("TENANT_OWNER_DECLARATION_INVALID")
+    return dict(block)
+
+
+def tenant_owner_subject(declaration):
+    """Bind the exact canonical owner authorization to the platform approval."""
+    validated = validate_tenant_owner_authorization(declaration, check_window=False)
+    return hashlib.sha256(json.dumps(
+        validated, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    ).encode()).hexdigest()
 
 
 def validate_binding(

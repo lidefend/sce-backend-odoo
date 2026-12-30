@@ -9,9 +9,9 @@ PROJECT_MANAGER_GROUP_XMLID = (
 
 
 def _company_scoped_reviewers(users, company):
-    """Keep enabled users who are allowed to operate in the review company."""
+    """Keep enabled users within the same licensed tenant scope as business access."""
     return users.filtered(
-        lambda user: user.active and company in user.company_ids
+        lambda user: user.active and company.id in user._sc_authorized_company_ids()
     )
 
 

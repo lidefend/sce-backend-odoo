@@ -279,7 +279,8 @@ def format_project_option(record) -> dict:
 def _company_options(env, active_company_id: int = 0) -> list[dict[str, Any]]:
     selected_id = _as_int(active_company_id) or _as_int(getattr(env.company, "id", 0))
     try:
-        companies = env.user.company_ids.sorted(key=lambda item: item.id)
+        authorized_ids = set(env.user._sc_authorized_company_ids())
+        companies = env.user.company_ids.filtered(lambda company: company.id in authorized_ids).sorted("id")
     except Exception:
         companies = env["res.company"].browse([])
     return [

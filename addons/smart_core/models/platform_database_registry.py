@@ -29,7 +29,9 @@ from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+from odoo.addons.smart_core.security import first_authorization
 from odoo.addons.smart_core.security.database_governance import (
+    CONTROLLED_ROLE_OPERATIONS,
     DATABASE_DATA_PURPOSE_LABELS,
     DATABASE_LIFECYCLE_INITIAL_STATE,
     DATABASE_LIFECYCLE_STATE_LABELS,
@@ -40,6 +42,7 @@ from odoo.addons.smart_core.security.database_governance import (
     MAINTENANCE_ACCESS_MAX_VALIDITY_HOURS,
     MAINTENANCE_ACCESS_STATE_LABELS,
     ROLE_SUPPLEMENT_OPERATION,
+    TENANT_OWNER_OPERATIONS,
     maintenance_access_grants_business_data_scope,
     resolve_operation_target_state,
     validate_database_governance_principal,
@@ -558,6 +561,8 @@ class ScPlatformMaintenanceAccess(models.Model):
                 raise ValidationError(str(error)) from error
         if ROLE_SUPPLEMENT_OPERATION in declared_operations and capability != "migrate":
             raise ValidationError("ROLE_SUPPLEMENT_MAINTENANCE_CAPABILITY_REQUIRED")
+        if set(declared_operations).intersection(TENANT_OWNER_OPERATIONS) and capability != "migrate":
+            raise ValidationError("TENANT_OWNER_MAINTENANCE_CAPABILITY_REQUIRED")
         registration = self.env["sc.platform.database.registration"]._resolve_entry(db_name)
         record = self.sudo().with_context(sc_platform_database_managed=True).create([{
             "name": "MA-%s-%s" % (registration.db_name, capability),
@@ -825,7 +830,7 @@ class ScPlatformMaintenanceAccess(models.Model):
             ("valid_until", ">=", now),
         ]
         return self.sudo().search(domain).filtered(
-            lambda record: ROLE_SUPPLEMENT_OPERATION not in (record.authorized_operations or [])
+            lambda record: not set(record.authorized_operations or []).intersection(CONTROLLED_ROLE_OPERATIONS)
         )[:1]
 
     def _assert_role_supplement_control(self):
@@ -898,6 +903,107 @@ class ScPlatformMaintenanceAccess(models.Model):
                 "result": {"readiness": readiness},
             })
         return {"status": "consumed", "operation_id": audit.id, "readiness": readiness}
+
+    @api.model
+    def _tenant_owner_platform_scope(self, declaration):
+        if self.env.uid != SUPERUSER_ID or not self.env.su or not is_declared_platform_control_database(
+            self.env.cr.dbname, self.env,
+        ):
+            raise AccessError("TENANT_OWNER_PLATFORM_OPERATOR_REQUIRED")
+        try:
+            scope = first_authorization.validate_tenant_owner_authorization(declaration)
+        except ValueError as error:
+            raise ValidationError(str(error)) from error
+        return scope, first_authorization.tenant_owner_subject(scope)
+
+    @api.model
+    def _tenant_owner_access_matches(self, access, scope, subject):
+        registration = access.registration_id
+        instance = registration.instance_binding or {}
+        operation = scope["operation"]
+        if (
+            registration.db_name != scope["database"] or registration.tenant_key != scope["tenant_key"]
+            or registration.data_purpose != "customer" or registration.environment_role != "customer_production"
+            or registration.lifecycle_state != "active"
+            or instance.get("generation") != scope["instance_generation"]
+            or instance.get("database_uuid") != scope["database_uuid"]
+            or access.capability != "migrate" or access.authorized_operations != [operation]
+            or access.subject_checksum != subject or access.operator_identity_key != scope["executor_identity_key"]
+            or not access.approved_by or access.approved_by == access.requested_by
+        ):
+            raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_SCOPE_MISMATCH")
+        now = fields.Datetime.now()
+        if access.state != "approved" or not access.valid_from <= now < access.valid_until:
+            return False
+        return True
+
+    @api.model
+    def _project_tenant_owner_approval(self, declaration):
+        """Read the current, exact platform approval before opening a tenant batch."""
+        scope, subject = self._tenant_owner_platform_scope(declaration)
+        registration = self.env["sc.platform.database.registration"]._resolve_entry(scope["database"])
+        now = fields.Datetime.now()
+        approvals = self.sudo().search([
+            ("registration_id", "=", registration.id), ("capability", "=", "migrate"),
+            ("state", "=", "approved"), ("valid_from", "<=", now), ("valid_until", ">", now),
+            ("subject_checksum", "=", subject), ("operator_identity_key", "=", scope["executor_identity_key"]),
+        ]).filtered(lambda row: row.authorized_operations == [scope["operation"]])
+        if len(approvals) != 1 or not self._tenant_owner_access_matches(approvals, scope, subject):
+            raise AccessError("TENANT_OWNER_UNIQUE_ACTIVE_PLATFORM_APPROVAL_REQUIRED")
+        return self._projection(approvals)
+
+    @api.model
+    def _consume_tenant_owner_approval(self, declaration, readiness):
+        """Spend one platform approval on the reviewed, exact tenant owner action."""
+        scope, subject = self._tenant_owner_platform_scope(declaration)
+        if (
+            not isinstance(readiness, dict)
+            or set(readiness) != {"approval_id", "batch_id", "assignment_id", "review_state", "review_sha256"}
+            or readiness["review_state"] not in ("validated", "not_required")
+            or any(type(readiness[key]) is not int or readiness[key] <= 0
+                   for key in ("approval_id", "batch_id", "assignment_id"))
+            or not isinstance(readiness["review_sha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", readiness["review_sha256"])
+            or scope.get("assignment_id", readiness["assignment_id"]) != readiness["assignment_id"]
+        ):
+            raise ValidationError("TENANT_OWNER_READINESS_REQUIRED")
+        access = self.sudo().browse(readiness["approval_id"]).exists()
+        if not access:
+            return {"status": "inactive"}
+        # Approval revocation and consumption serialize on the same row.
+        self.env.cr.execute("SELECT id FROM sc_platform_maintenance_access WHERE id = %s FOR UPDATE", (access.id,))
+        access.invalidate_recordset()
+        registration = access.registration_id
+        self.env.cr.execute("SELECT id FROM sc_platform_database_registration WHERE id = %s FOR UPDATE", (registration.id,))
+        registration.invalidate_recordset()
+        if not self._tenant_owner_access_matches(access, scope, subject):
+            return {"status": "inactive"}
+        operation = scope["operation"]
+
+        audit_model = self.env["sc.platform.database.operation"].sudo()
+        audit_operation = f"{operation}_consume"
+        # Serialize the audit lookup and append even if the same declaration
+        # was accidentally approved on two different maintenance access rows.
+        self.env["sc.tenant.company.registration"]._serialize_tenant_keys([scope["tenant_key"]])
+        existing = audit_model.search([
+            ("registration_id", "=", registration.id),
+            ("operation", "in", [f"{action}_consume" for action in TENANT_OWNER_OPERATIONS]),
+        ]).filtered(lambda row: row.result.get("authorization_id") == scope["authorization_id"])
+        evidence = {
+            "authorization_id": scope["authorization_id"], "operation": operation,
+            "subject_sha256": subject, "readiness": readiness,
+        }
+        if existing:
+            if len(existing) != 1 or existing.result != evidence:
+                raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_CONFLICT")
+            audit = existing
+        else:
+            audit = audit_model.create({
+                "registration_id": registration.id, "operation": audit_operation, "actor_id": self.env.uid,
+                "from_state": registration.lifecycle_state, "to_state": registration.lifecycle_state,
+                "result": evidence,
+            })
+        return {"status": "consumed", "operation_id": audit.id, **evidence}
 
     @api.model
     def _approved_access_projection(self, *, db_name, capability):

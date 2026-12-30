@@ -187,7 +187,9 @@
     "operations": [
       "provision",
       "grant",
-      "role_supplement"
+      "role_supplement",
+      "tenant_owner_grant",
+      "tenant_owner_revoke"
     ]
   }
 }

@@ -300,7 +300,7 @@
         "smart_construction_core.group_sc_role_accounting_read",
         "smart_construction_core.group_sc_role_accounting_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_accounting_manager, smart_construction_core.group_sc_role_accounting_read, smart_construction_core.group_sc_role_accounting_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_accounting_manager, smart_construction_core.group_sc_role_accounting_read, smart_construction_core.group_sc_role_accounting_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -312,7 +312,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_experience"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_experience",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_experience",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -324,7 +324,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_general_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_general_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_general_user",
       "rationale": "角色策略禁止全部导航：组可达的验收入口登记为未交付。",
       "capability_reachable_not_delivered": [
         "smart_construction_core.menu_sc_construction_diary",
@@ -377,7 +377,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_project_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_project_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_project_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -389,7 +389,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_business_full"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_business_full",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_business_full",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -401,7 +401,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_business_admin"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_business_admin",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_business_admin",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -413,7 +413,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_owner"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_owner",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_owner",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -425,7 +425,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_project_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_project_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_project_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -437,7 +437,19 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_finance_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_finance_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_finance_manager",
+      "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
+      "capability_reachable_not_delivered": [],
+      "delivered_without_declared_capability": [],
+      "delivered_without_declared_capability_reason": ""
+    },
+    "tenant_owner": {
+      "label": "tenant_owner",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_tenant_owner"
+      ],
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_tenant_owner",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -449,7 +461,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_executive"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_executive",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_executive",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -461,7 +473,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_cost_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_cost_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_cost_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -473,7 +485,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_operation_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_operation_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_operation_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -485,7 +497,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_operation_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_operation_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_operation_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -497,7 +509,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_contract_admin"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_contract_admin",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_contract_admin",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -509,7 +521,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_purchase_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_purchase_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_purchase_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -521,7 +533,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_purchase_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_purchase_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_purchase_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -533,7 +545,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_material_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_material_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_material_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -545,7 +557,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_material_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_material_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_material_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -557,7 +569,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_settlement_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_settlement_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_settlement_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -569,7 +581,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_settlement_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_settlement_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_settlement_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -581,7 +593,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_safety_quality_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_safety_quality_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_safety_quality_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -593,7 +605,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_office_admin"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_office_admin",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_office_admin",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -605,7 +617,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_finance_user"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_finance_user",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_finance_user",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],
@@ -617,7 +629,7 @@
       "identity_groups": [
         "smart_construction_core.group_sc_role_partner_manager"
       ],
-      "identity_evidence": "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_partner_manager",
+      "identity_evidence": "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成：smart_construction_core.group_sc_role_partner_manager",
       "rationale": "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。",
       "capability_reachable_not_delivered": [],
       "delivered_without_declared_capability": [],

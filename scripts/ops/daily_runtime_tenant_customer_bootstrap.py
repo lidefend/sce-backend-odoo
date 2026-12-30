@@ -36,6 +36,9 @@ LEGACY_OPERATIONS = ("reconcile-legacy-plan", "reconcile-legacy")
 SUPPLEMENT_OPERATIONS = ("supplement-role-plan", "supplement-role")
 SUPPLEMENT_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_ROLE_SUPPLEMENT"
 SUPPLEMENT_CONFIRM_VALUE = "SUBMIT_VERIFIED_EXISTING_ROLE_DRAFT"
+TENANT_OWNER_OPERATIONS = ("tenant-owner-grant", "tenant-owner-revoke")
+TENANT_OWNER_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_OWNER"
+TENANT_OWNER_CONFIRM_VALUE = "EXECUTE_VERIFIED_TENANT_OWNER_ACTION"
 RESET_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET"
 RESET_CONFIRM_VALUE = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP"
 RESET_SKIP_RECOVERY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY"
@@ -76,7 +79,7 @@ def first_authorization_policy():
     if not FIRST_AUTHORIZATION_POLICY.is_file():
         raise BootstrapError("first-authorization policy is unavailable")
     spec = importlib.util.spec_from_file_location(
-        "customer_bootstrap_first_authorization_policy",
+        "addons.smart_core.security.customer_bootstrap_first_authorization_policy",
         FIRST_AUTHORIZATION_POLICY,
     )
     if spec is None or spec.loader is None:
@@ -536,12 +539,26 @@ if manifest_schema == "tenant_customer_bootstrap.v2":
     if not executor or executor._name != "res.users" or executor.id == admin.id:
         raise RuntimeError("TCB_FIRST_AUTHORIZATION_EXECUTOR_UNAVAILABLE")
 
-registrations = Registration.search([
+tenant_registration_domain = [
     ("tenant_key", "=", contract["tenant_key"]),
     ("data_purpose", "=", "customer"),
-])
+]
+if Registration.search_count([
+    ("tenant_key", "!=", contract["tenant_key"]),
+    ("data_purpose", "=", "customer"),
+    ("active", "=", True),
+]):
+    raise RuntimeError("TCB_REGISTRATION_TENANT_MISMATCH")
+registrations = Registration.search(tenant_registration_domain + [
+    ("source_module", "=", contract["source_module"]),
+    ("source_external_key", "=", contract["source_external_key"]),
+], limit=2)
 if len(registrations) > 1:
     raise RuntimeError("TCB_REGISTRATION_NOT_UNIQUE")
+if not registrations and Registration.search_count(tenant_registration_domain):
+    raise RuntimeError("TCB_INITIAL_REGISTRATION_MISMATCH")
+if registrations and not registrations.active:
+    raise RuntimeError("TCB_INITIAL_REGISTRATION_INACTIVE")
 
 if operation == "readback" and contract.get("managed_opening") and not registrations:
     print(__MARKER__ + json.dumps({
@@ -559,10 +576,6 @@ if registrations:
     company = registration.company_id
     if company.is_platform_bootstrap_company:
         raise RuntimeError("TCB_REGISTRATION_BINDS_BOOTSTRAP_COMPANY")
-    if registration.source_module != contract["source_module"]:
-        raise RuntimeError("TCB_REGISTRATION_SOURCE_MODULE_MISMATCH")
-    if registration.source_external_key != contract["source_external_key"]:
-        raise RuntimeError("TCB_REGISTRATION_EXTERNAL_KEY_MISMATCH")
     if company.name != contract["company_name"]:
         raise RuntimeError("TCB_COMPANY_NAME_MISMATCH")
 else:
@@ -816,6 +829,13 @@ if admin.company_id != company or set(admin.company_ids.ids) != {company.id}:
     raise RuntimeError("TCB_ADMIN_COMPANY_SCOPE_MISMATCH")
 if registration.company_id != company or not registration.active:
     raise RuntimeError("TCB_REGISTRATION_READBACK_FAILED")
+tenant_companies = Registration.search(
+    tenant_registration_domain + [("active", "=", True)], order="company_id",
+)
+if registration not in tenant_companies or any(
+    item.company_id.is_platform_bootstrap_company for item in tenant_companies
+):
+    raise RuntimeError("TCB_TENANT_COMPANY_READBACK_FAILED")
 
 after_counts = {
     model: env[model].sudo().with_context(active_test=False).search_count([])
@@ -868,6 +888,10 @@ print(__MARKER__ + json.dumps({
         "source_external_key": registration.source_external_key,
         "active": registration.active,
     },
+    "tenant_companies": [
+        {"company_id": item.company_id.id, "registration_id": item.id, "tenant_key": item.tenant_key}
+        for item in tenant_companies
+    ],
     "admin": {
         "id": admin.id,
         "login": admin.login,
@@ -960,6 +984,24 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         or registration.get("active") is not True
     ):
         raise BootstrapError("registration readback is invalid")
+    tenant_companies = payload.get("tenant_companies")
+    if not isinstance(tenant_companies, list) or any(
+        not isinstance(item, dict)
+        or item.get("tenant_key") != contract["tenant_key"]
+        or type(item.get("company_id")) is not int or item["company_id"] <= 0
+        or type(item.get("registration_id")) is not int or item["registration_id"] <= 0
+        for item in tenant_companies
+    ):
+        raise BootstrapError("tenant company readback is invalid")
+    company_ids = {item["company_id"] for item in tenant_companies}
+    registration_ids = {item["registration_id"] for item in tenant_companies}
+    if (
+        len(company_ids) != len(tenant_companies)
+        or len(registration_ids) != len(tenant_companies)
+        or not any(item["company_id"] == company.get("id") and item["registration_id"] == registration.get("id")
+                   for item in tenant_companies)
+    ):
+        raise BootstrapError("initial registration is missing or duplicated in tenant company readback")
     if (
         not isinstance(admin, dict)
         or admin.get("login") != contract["admin_login"]
@@ -1424,6 +1466,93 @@ def execute_role_supplement(host, declaration, duty, signed, *, key_digest, plan
     }
 
 
+def execute_tenant_owner(host, declaration, duty, signed, expected_sha):
+    if signed["tenant_key"] != duty["tenant_key"] or signed["database"] != duty["database"]:
+        raise BootstrapError("tenant owner action belongs to another tenant instance")
+    assert_exact_deployed_duties(host, declaration, duty, expected_sha)
+    approval = opening_control(host, declaration, duty, "tenant_owner_approval", owner_scope=signed)
+    subject = first_authorization_policy().tenant_owner_subject(signed)
+    if (
+        not isinstance(approval, dict) or approval.get("state") != "approved"
+        or approval.get("db_name") != duty["database"] or approval.get("tenant_key") != duty["tenant_key"]
+        or approval.get("authorized_operations") != [signed["operation"]]
+        or approval.get("subject_checksum") != subject
+    ):
+        raise BootstrapError("tenant owner platform approval could not be confirmed")
+
+    result = run_tenant_owner_customer(host, duty, signed, expected_sha, approval)
+    readiness = result.get("readiness")
+    if readiness:
+        consumption = opening_control(
+            host, declaration, duty, "tenant_owner_consume", owner_scope=signed, readiness=readiness,
+        )
+        if consumption == {"status": "inactive"}:
+            return {**result, "status": "PLATFORM_APPROVAL_INACTIVE", "operation": signed["operation"]}
+        if (
+            not isinstance(consumption, dict) or consumption.get("status") != "consumed"
+            or consumption.get("operation") != signed["operation"]
+            or consumption.get("authorization_id") != signed["authorization_id"]
+            or consumption.get("subject_sha256") != subject or consumption.get("readiness") != readiness
+            or type(consumption.get("operation_id")) is not int or consumption["operation_id"] <= 0
+        ):
+            raise BootstrapError("tenant owner platform consumption could not be confirmed")
+        result = run_tenant_owner_customer(host, duty, signed, expected_sha, approval, consumption=consumption)
+        if (
+            result["batch_id"] != readiness["batch_id"]
+            or result["assignment_id"] != readiness["assignment_id"]
+            or (result["batch_state"] == "done" and result["consumption_id"] != consumption["operation_id"])
+        ):
+            raise BootstrapError("tenant owner confirmation belongs to another batch")
+
+    expected_state = "revoked" if signed["operation"] == "tenant_owner_revoke" else "active"
+    if result["batch_state"] == "done" and result["assignment_state"] == expected_state:
+        if any(type(result.get(key)) is not int or result[key] <= 0
+               for key in ("consumption_id", "authority_event_id")):
+            raise BootstrapError("tenant owner final receipt is missing its platform or role audit")
+        status = "PASS"
+    elif result["batch_state"] == "preview" and result["approval_status"] in ("waiting", "pending"):
+        status = "PENDING_AUTHORIZATION"
+    else:
+        status = "NOT_EFFECTIVE"
+    return {
+        **result, "status": status, "operation": signed["operation"], "tenant_key": signed["tenant_key"],
+        "database": signed["database"], "authorization_id": signed["authorization_id"],
+    }
+
+
+def run_tenant_owner_customer(host, duty, signed, expected_sha, approval, *, consumption=None):
+    program = (
+        f"scope, revision, approval, consumption = {(signed, expected_sha, approval, consumption)!r}\n"
+    ) + r"""
+import json
+import os
+
+if env.cr.dbname != scope["database"] or os.environ.get("SC_SOURCE_REVISION") != revision:
+    raise RuntimeError("TENANT_OWNER_DEPLOYED_TARGET_MISMATCH")
+change = env["sc.business.role.change"].with_context(
+    sc_tenant_payload_import=True,
+    sc_tenant_payload_maintenance_capability=os.environ["SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY"],
+)
+if consumption is None:
+    result = change._prepare_tenant_owner(scope, approval)
+else:
+    result = change._finalize_tenant_owner(scope, consumption)
+env.cr.commit()
+env.registry.signal_changes()
+print(__MARKER__ + json.dumps(result))
+""".replace("__MARKER__", repr(MARKER))
+    result = _run_tenant_opening(
+        host, duty, {"maintenance_capability": secrets.token_hex(32)}, program, timeout=90,
+    )
+    if (
+        not isinstance(result, dict)
+        or any(type(result.get(field)) is not int or result[field] <= 0 for field in ("batch_id", "assignment_id"))
+        or result.get("batch_state") not in ("draft", "preview", "done", "failed", "cancelled")
+    ):
+        raise BootstrapError("tenant owner customer batch could not be confirmed")
+    return result
+
+
 def run_supplement_customer(host, duty, signed, approval_query, expected_sha, *, phase, consumption=None):
     capability = "" if phase == "plan" else secrets.token_hex(32)
     program = (
@@ -1512,6 +1641,23 @@ def execute(
     reconcile_instance_evidence: str = "",
     previous_instance_generation: str = "",
 ) -> dict:
+    if operation in TENANT_OWNER_OPERATIONS:
+        if any((opening_claim, publish_platform_proof, reconcile_instance_evidence, previous_instance_generation,
+                existing_admin_password, entry_path, skip_recovery_point, reset_reason)):
+            raise BootstrapError("tenant owner execution accepts only its independently authorized action")
+        if os.environ.get(TENANT_OWNER_CONFIRM_ENV) != TENANT_OWNER_CONFIRM_VALUE:
+            raise BootstrapError("%s must equal %s" % (TENANT_OWNER_CONFIRM_ENV, TENANT_OWNER_CONFIRM_VALUE))
+        signed = first_authorization_policy().validate_tenant_owner_authorization(
+            json.loads(manifest_path.read_text(encoding="utf-8"))
+        )
+        if signed["operation"] != operation.replace("-", "_"):
+            raise BootstrapError("tenant owner action does not match the signed declaration")
+        verify_signature(signed, signature_path, public_key_path)
+        declaration = opening_declaration or duty_identity.load_declaration(
+            declaration_path, instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+        )
+        return execute_tenant_owner(ssh_host, declaration, resolve_duty(declaration, duty_name), signed, expected_sha)
+
     if operation in SUPPLEMENT_OPERATIONS:
         if any((opening_claim, publish_platform_proof, reconcile_instance_evidence, previous_instance_generation,
                 existing_admin_password, entry_path, skip_recovery_point, reset_reason)):
@@ -1837,6 +1983,8 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
         "legacy_reconciliation": "_read_legacy_reconciliation",
         "supplement_approval": "_role_supplement_approval",
         "supplement_consume": "_consume_role_supplement_approval",
+        "tenant_owner_approval": "_project_tenant_owner_approval",
+        "tenant_owner_consume": "_consume_tenant_owner_approval",
         "instance_begin": "_begin_database_instance",
         "instance_bind": "_bind_database_instance",
     }[command_name]
@@ -1870,6 +2018,25 @@ def opening_control(host: str, declaration: dict, duty: dict, command_name: str,
             "env.cr.commit()\n"
             "print(%r + json.dumps(result))\n"
         ) % (database, json.dumps({"db_name": duty["database"], "tenant_key": duty["tenant_key"], **values}), marker)
+    if command_name in ("tenant_owner_approval", "tenant_owner_consume"):
+        owner_scope = values["owner_scope"]
+        if owner_scope["tenant_key"] != duty["tenant_key"] or owner_scope["database"] != duty["database"]:
+            raise BootstrapError("tenant owner control operation names another tenant")
+        read_only = command_name == "tenant_owner_approval"
+        arguments = {"declaration": owner_scope}
+        if not read_only:
+            arguments["readiness"] = values["readiness"]
+        program = (
+            "import json\n"
+            "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+            "%s"
+            "result = env['sc.platform.maintenance.access'].%s(**json.loads(%r))\n"
+            "%s"
+            "print(%r + json.dumps(result))\n"
+        ) % (
+            database, "env.cr.rollback()\nenv.cr.execute('SET TRANSACTION READ ONLY')\n" if read_only else "",
+            method, json.dumps(arguments), "" if read_only else "env.cr.commit()\n", marker,
+        )
     command = shlex.join([
         "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
         "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",
@@ -2151,7 +2318,7 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore", *LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch", "reserve-restore", *LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS, *TENANT_OWNER_OPERATIONS), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--publish-platform-proof", action="store_true")
     parser.add_argument("--reconcile-instance-evidence", default="",
@@ -2208,7 +2375,7 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
-        if options.operation in (*LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS) and batch_mode:
+        if options.operation in (*LEGACY_OPERATIONS, *SUPPLEMENT_OPERATIONS, *TENANT_OWNER_OPERATIONS) and batch_mode:
             raise BootstrapError("legacy reconciliation and role supplement require one explicit tenant")
         if options.operation == "reserve-restore":
             if batch_mode or not options.reconcile_instance_evidence or not options.previous_instance_generation:

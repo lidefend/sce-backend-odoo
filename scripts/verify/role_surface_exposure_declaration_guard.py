@@ -193,7 +193,7 @@ def build_declarations(
     for role, role_policy in policy.items():
         groups = _qualified_groups(role_groups.get(role))
         if not groups:
-            raise ValueError(f"{role}: ROLE_GROUPS_EXPLICIT entry is required")
+            raise ValueError(f"{role}: a product role identity group is required")
         unknown = [group for group in groups if group not in closures]
         if len(unknown) == len(groups):
             excluded_roles[role] = (
@@ -218,7 +218,7 @@ def build_declarations(
             "delivery_mode": mode,
             "identity_groups": groups,
             "identity_evidence": (
-                "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成："
+                "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成："
                 + ", ".join(groups)
             ),
             "rationale": _delivery_rationale(mode),
@@ -441,6 +441,8 @@ def generated_declarations(publication=None) -> dict:
     closures = {group: group_closure(group, graph) for group in graph}
     if publication is None:
         publication = json.loads(PUBLICATION_PATH.read_text(encoding="utf-8"))
+    for row in publication.get("role_catalog", {}).get("default_roles", []):
+        role_groups.setdefault(row["role_code"], row.get("group_xmlids") or ())
     product, = (
         entry for entry in publication["products"]
         if entry.get("product_key") == "construction.standard"

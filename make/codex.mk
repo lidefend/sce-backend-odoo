@@ -1415,7 +1415,7 @@ else
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }; \
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }; \
 	fi
-	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "apply" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reserve-restore" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reconcile-legacy-plan" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reconcile-legacy" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "supplement-role-plan" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "supplement-role" || { echo "invalid customer bootstrap operation" >&2; exit 2; }
+	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "apply" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reserve-restore" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reconcile-legacy-plan" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "reconcile-legacy" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "supplement-role-plan" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "supplement-role" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "tenant-owner-grant" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "tenant-owner-revoke" || { echo "invalid customer bootstrap operation" >&2; exit 2; }
 	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
 	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
 		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
