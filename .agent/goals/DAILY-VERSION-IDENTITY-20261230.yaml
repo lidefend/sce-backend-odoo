@@ -49,6 +49,7 @@
       "scripts/release/release_publication.py",
       "scripts/release/test_customer_package_preflight.py",
       "scripts/release/test_product_release.py",
+      "scripts/release/test_production_release_set.py",
       "scripts/release/test_release_candidate.py",
       "scripts/release/test_release_publication.py",
       "scripts/verify/product_release_version_guard.py",
