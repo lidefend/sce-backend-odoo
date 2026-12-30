@@ -94,7 +94,16 @@ class LocalDevProductReleasePrepareTest(unittest.TestCase):
         service = mock.Mock(spec=["assert_frozen_release_integrity", "freeze_release_surface", "build_policy_draft_contract"])
         service.freeze_release_surface.return_value = {"id": snapshot.id}
         service.assert_frozen_release_integrity.return_value = {"effective_count": 149, "released_count": 149}
+        spec = importlib.util.spec_from_file_location(
+            "odoo.addons.smart_core.utils.product_release", ROOT / "addons/smart_core/utils/product_release.py"
+        )
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        source = mock.patch.dict(os.environ, SC_SOURCE_REVISION="a" * 40)
+        source.start()
+        self.addCleanup(source.stop)
         modules = {
+            spec.name: runtime,
             "odoo.addons.smart_core.delivery.edition_release_snapshot_service":
                 types.SimpleNamespace(EditionReleaseSnapshotService=lambda env: service),
             "odoo.addons.smart_core.delivery.effective_delivery_inputs":
@@ -110,6 +119,19 @@ class LocalDevProductReleasePrepareTest(unittest.TestCase):
     def test_runtime_release_uses_the_same_policy_and_commits_only_after_integrity(self):
         env, snapshot, service, path = self.release_fixture()
         args = dict(source_revision="a" * 40, environment="dev", artifact_path=path)
+        for runtime in (None, "unknown", "a" * 39 + "b"):
+            with self.subTest(runtime=runtime), mock.patch.dict(os.environ, {
+                "PRODUCT_RELEASE_SOURCE_REVISION": args["source_revision"],
+                "PRODUCT_RELEASE_ARTIFACT": str(path),
+                "SC_ENVIRONMENT": "dev",
+            }, clear=True):
+                if runtime is not None:
+                    os.environ["SC_SOURCE_REVISION"] = runtime
+                with self.assertRaisesRegex(RuntimeError, "RUNTIME_REVISION_MISMATCH"):
+                    runpy.run_path(str(SCRIPT_PATH), init_globals={"env": env})
+                service.freeze_release_surface.assert_not_called()
+                env.cr.commit.assert_not_called()
+                self.assertFalse(path.exists())
         service.freeze_release_surface.side_effect = ValueError("RELEASE_PREFLIGHT_BLOCKED")
         with self.assertRaisesRegex(ValueError, "PREFLIGHT_BLOCKED"):
             MODULE.prepare_product_release(env, **args)
@@ -122,6 +144,7 @@ class LocalDevProductReleasePrepareTest(unittest.TestCase):
         service.assert_frozen_release_integrity.side_effect = None
         result = MODULE.prepare_product_release(env, **args)
         env.cr.commit.assert_called_once()
+        self.assertEqual(result["identity"]["runtime_source_revision"], args["source_revision"])
         self.assertNotIn("policy_override", service.freeze_release_surface.call_args.kwargs)
         self.assertEqual(json.loads(path.read_text())["source_policy"], snapshot.snapshot_json["policy"])
         self.assertEqual(result["source_draft"]["scenario_count"], 1)

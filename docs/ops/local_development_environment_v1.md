@@ -188,6 +188,9 @@ Compose 或底层脚本。`down`/`logs` 不隐式创建凭据或资源；`up`/`h
 升级不会发布快照，也不代替发布预检或普通岗位验收。
 
 `local.dev.product_release.prepare` 保留显式确认、完整 HEAD 和写租约。仅在获准发布时执行。
+冻结前，工作树 HEAD、`PRODUCT_RELEASE_SOURCE_REVISION` 和当前 Odoo 容器自身的
+`SC_SOURCE_REVISION` 必须指向同一完整提交。运行版本缺失或不符时停止发布，
+先核对实际运行工作树与容器身份。成功回执的 `identity` 同时提供请求和运行版本。
 两种范围都通过现有发布器在 `sc_dev_demo` 冻结并激活 `construction.standard`，
 从已核验的快照导出带来源、摘要及实际场景和页面数量的发布包。
 

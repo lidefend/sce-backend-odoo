@@ -63,6 +63,7 @@
         "scripts/verify/test_local_development_lifecycle.py",
         "scripts/verify/test_local_test_runner.py",
         "scripts/verify/test_local_platform_control.py",
+        "addons/smart_core/utils/product_release.py",
         "addons/smart_core/delivery/edition_release_snapshot_service.py",
         "addons/smart_core/core/platform_database_contract.py"
       ],

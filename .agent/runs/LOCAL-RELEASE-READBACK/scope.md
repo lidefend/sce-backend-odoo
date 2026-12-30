@@ -30,3 +30,9 @@ TestRunnerNoDependencyMutationTest.test_both_actual_test_entries_preserve_depend
 原发布预检在推送前指出四个工具脚本未归属。同责发布测试此前落入 backend_quality_tooling。五个精确路径沿用 local_platform_control 的高风险、控制面和本地及远端生命周期检查。原验证脚本仍触发就绪及通道覆盖，相邻的 local_dev_product_release_prepare_v2.py 仍未归属。路径归属与工作流契约由既有回归覆盖。
 
 撤回本批在 frontend_dev_incremental.py 上重复的单行映射。选择器直接消费原归属配置。重算后的两份派生报告、选择器均与同步主线一致。前述映射和报告变更仅属前序验证过程。五个实测工具文件保持原始字节。
+
+## R1 运行版本绑定
+
+b04deb28a 的 Make 入口仅对照请求与工作树。现有 Odoo shell 默认在当前服务容器内执行，转发 PRODUCT_*，容器保留自身的 SC_SOURCE_REVISION。发布入口在冻结前通过现有 runtime_product_identity 读取并核对完整提交，沿用数据库、环境、租约和发布预检。
+
+同一请求与工作树、旧容器身份的离线对照中，旧版可调用模拟冻结和提交。R1 对旧版、缺失及 unknown 均在冻结、提交、写文件前拒绝。一致时仍通过原发布器，回执带请求和运行版本。历史联验的运行前后与发布身份均为 3cadeead780eabe91c3a21eb4aa7e3939616e05b。R1 只调整五份实测工具中的 local_dev_product_release_prepare.py，历史原件仅用于身份和未改流程对照，不作为 R1 实库执行证据。

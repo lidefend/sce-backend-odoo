@@ -88,12 +88,21 @@ def activate_runtime_release(env, *, source_revision):
 
 
 def prepare_product_release(env, *, source_revision, environment, artifact_path):
+    from odoo.addons.smart_core.utils.product_release import runtime_product_identity
+
     database = env.cr.dbname
     identity = validate_identity(
         database=database,
         environment=environment,
         source_revision=source_revision,
     )
+    runtime_revision = runtime_product_identity()["source_revision"]
+    if runtime_revision != identity["source_revision"]:
+        raise RuntimeError(
+            "LOCAL_DEV_PRODUCT_RELEASE_RUNTIME_REVISION_MISMATCH:"
+            f"expected={identity['source_revision']},runtime={runtime_revision}"
+        )
+    identity["runtime_source_revision"] = runtime_revision
     release_databases = validate_release_databases(
         catalog_source_db=database,
         platform_release_db=EXPECTED_PLATFORM_CONTROL_DATABASE,
