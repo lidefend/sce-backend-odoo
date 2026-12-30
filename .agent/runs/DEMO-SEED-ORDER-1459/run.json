@@ -1,0 +1,165 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.demo.orm",
+      "reason": "Exercise both shell selections, the repeated revocation case and the shared XML + demo_full program on one isolated Demo."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "在最新主线和精确 Draft HEAD 核对四项必需 CI。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "id": "DEMO-SEED-ORDER-1459",
+  "branch": "fix/demo-seed-order-1459",
+  "baseline_sha": "798c4ce9e930153b8e0655effec8397acec0054e",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-SEED-ORDER-1459.yaml",
+  "record": ".agent/goals/DEMO-SEED-ORDER-1459.yaml",
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered disposable sc_demo_init_audit_* only. No operational writes."
+  },
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-SEED-ORDER-1459.yaml",
+    ".agent/runs/DEMO-SEED-ORDER-1459/run.json",
+    "scripts/demo/load_release.sh",
+    "scripts/demo/load_full.sh",
+    "demo_addons/smart_construction_demo/seed/registry.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+    "scripts/verify/test_local_development_lifecycle.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/test_ci_path_ownership.py"
+  ],
+  "checks": {
+    "local": {
+      "kind": "offline",
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "scripts/demo/load_release.sh",
+        "scripts/demo/load_full.sh",
+        "demo_addons/smart_construction_demo/seed/registry.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/dev/local_dev_demo_rebuild.sh",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/seed/showroom_catalog.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_demo_showroom.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py"
+      ]
+    },
+    "seed": {
+      "kind": "offline",
+      "target": "verify.demo.supplemental.unit",
+      "inputs": [
+        "scripts/demo/load_release.sh",
+        "scripts/demo/load_full.sh",
+        "demo_addons/smart_construction_demo/seed/registry.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/dev/local_dev_demo_rebuild.sh",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/seed/showroom_catalog.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_demo_showroom.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py"
+      ]
+    },
+    "audit": {
+      "kind": "offline",
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/demo/load_release.sh",
+        "scripts/demo/load_full.sh",
+        "demo_addons/smart_construction_demo/seed/registry.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/dev/local_dev_demo_rebuild.sh",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/seed/showroom_catalog.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_demo_showroom.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py"
+      ]
+    },
+    "demo": {
+      "kind": "runtime",
+      "target": "verify.init_data.demo.orm",
+      "inputs": [
+        "scripts/demo/load_release.sh",
+        "scripts/demo/load_full.sh",
+        "demo_addons/smart_construction_demo/seed/registry.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/dev/local_dev_demo_rebuild.sh",
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/seed/showroom_catalog.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_demo_showroom.py",
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py"
+      ]
+    },
+    "paths": {
+      "kind": "offline",
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/demo/load_full.sh",
+        "scripts/demo/load_release.sh"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Compare both shell programs with the declared audit. Check repeated role assignment, the full catalogue and actual isolated readback on the frozen commit.",
+  "evidence": {
+    "diagnosis": "3bc245fd7 local-3bc-demo-rebuild.log lines 61-104. The seven release steps revoked the project submitter before full step 40. The original e8504c5d3 isolation ran XML and the profile only.",
+    "selectors": "LocalDevelopmentLifecycleTest.test_demo_load_profiles_match_audit, SupplementalFlows.test_demo_revocation_keeps_submitter_clean_on_replay and verify.init_data.fact_inventory.unit. Installation via verify.init_data.demo.orm only.",
+    "entry_contrast": "Before: the full wrapper issued 3 Odoo calls and the release wrapper issued 2. The revoked assignment targeted the submitter. Now one shell program per entry and an independent non-operating test witness. See .runtime/issue1459/order/red.log and green.log.",
+    "ownership": "PathOwnershipRegistryTest.test_demo_loading_selects_local_lifecycle covers the two exact shell entries. No wildcard for other scripts."
+  }
+}

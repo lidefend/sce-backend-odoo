@@ -779,6 +779,37 @@ class SupplementalFlows(unittest.TestCase):
                 (step.get("id"), scope_key),
             )
 
+    def test_demo_revocation_keeps_submitter_clean_on_replay(self):
+        from unittest.mock import Mock
+
+        admin, submitter, witness = (SimpleNamespace(id=i) for i in (10, 11, 12))
+        env, assignment = Mock(), Mock(state="draft")
+        env.ref.side_effect = {
+            "smart_construction_demo.user_wutao_full_product": admin,
+            "smart_construction_demo.user_demo_role_project_a_member": submitter,
+            "smart_construction_demo.user_sc_project_viewer_test": witness,
+            "smart_construction_core.menu_sc_workbench_my_todo_fact": SimpleNamespace(id=3),
+        }.__getitem__
+        role, assignments = Mock(), Mock()
+        role.search.return_value = SimpleNamespace(id=6)
+        env.return_value = {"sc.business.role": role, "sc.user.role.assignment": assignments,
+                            "ui.menu.config.policy": Mock()}
+        assignments.search.side_effect = [False, assignment]
+        assignments.create.return_value = assignment
+        assignment.action_activate.side_effect = lambda: setattr(assignment, "state", "active")
+        assignment.action_revoke.side_effect = lambda: setattr(assignment, "state", "revoked")
+        seed = function("step_formal_product_surfaces.py", "_seed_administration_examples")
+        for _ in range(2):
+            seed(env, SimpleNamespace(id=1))
+            self.assertEqual(assignment.state, "revoked")
+            self.assertEqual(assignments.create.call_args.args[0]["user_id"], witness.id)
+            self.assertIn(("user_id", "=", witness.id), assignments.search.call_args.args[0])
+        assignments.create.assert_called_once()
+        assignment.action_activate.assert_called_once()
+        assignment.action_revoke.assert_called_once()
+        self.assertNotIn("user_sc_project_viewer_test", (ROOT / "tools/scenario_loader.py").read_text())
+        self.assertNotIn("user_sc_project_viewer_test", (ROOT / "seed/business_roles.py").read_text())
+
     def test_demo_payment_role_uses_another_admin_and_requires_activation(self):
         from unittest.mock import MagicMock, Mock
 

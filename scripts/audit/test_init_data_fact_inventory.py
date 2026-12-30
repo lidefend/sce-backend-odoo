@@ -318,7 +318,9 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["stdin_text"], audit._demo_seed_plan()[1])
         program = audit._capture_program({"mode": "demo"}, "readback.json")
         compile(program, "<demo_readback>", "exec")
-        for section in ("daily_contracts", "demo_prices", "demo_documents", "demo_downloads", "demo_images"):
+        self.assertIn("document.with_user(submitter).sudo(False).search_count", program)
+        for section in ("daily_contracts", "demo_prices", "demo_documents", "demo_downloads", "demo_images",
+                        "demo_showroom", "demo_role_history"):
             self.assertIn(f'payload["{section}"]', program)
 
     def test_disposable_demo_filestore_spans_install_seed_and_capture_only(self):

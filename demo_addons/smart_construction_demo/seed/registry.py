@@ -13,6 +13,15 @@ class SeedStep:
 
 _REGISTRY: Dict[str, SeedStep] = {}
 _PROFILES: Dict[str, List[str]] = {
+    "demo_release": [
+        "demo_showroom",
+        "demo_40_contracts",
+        "demo_50_boq_wbs",
+        "demo_formal_product_surfaces",
+        "demo_60_attachments",
+        "z_demo_full_my_work",
+        "project_stage_sync",
+    ],
     "demo_full": [
         "demo_company_identity",
         "demo_company_secondary",
@@ -25,6 +34,7 @@ _PROFILES: Dict[str, List[str]] = {
         "demo_accounting_roles",
         "demo_company_membership",
         "demo_user_prefs",
+        "demo_showroom",
         "demo_20_projects",
         "demo_30_tenders",
         "demo_40_contracts",
@@ -37,6 +47,7 @@ _PROFILES: Dict[str, List[str]] = {
         "demo_posted_journal",
         "z_demo_full_my_work",
         "demo_80_finalize_stages",
+        "project_stage_sync",
         "demo_85_passwords",
         "demo_90_verify",
     ],

@@ -1393,6 +1393,8 @@
       "patterns": [
         "config/ops/local_platform_control.v1.json",
         "config/tenant/module_sets.v1.json",
+        "scripts/demo/load_full.sh",
+        "scripts/demo/load_release.sh",
         "scripts/dev/local_platform_control.py",
         "scripts/verify/test_local_platform_control.py"
       ],

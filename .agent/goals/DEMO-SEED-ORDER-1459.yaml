@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-ORDER-1459
+  status: verification_pending
+  title: 统一 Demo 初始化顺序并隔离撤权样例
+  formal_product_layer: P4
+  objective: 本地完整装载与隔离审计共用装载程序。展厅和重叠步骤逐项执行一次，保留独立发布七步和提交席的真实权限。
+  exclusions: [正式业务规则, ACL, 共享环境, 既有授权历史, 部署]
