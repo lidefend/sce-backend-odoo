@@ -75,6 +75,7 @@ class DataSpacePolicyTest(unittest.TestCase):
         owner_xmlid = 'smart_construction_core.group_sc_role_tenant_owner'
         namespace = {
             'Any': object,
+            'api': SimpleNamespace(model=lambda method: method),
             'CUSTOMER_PURPOSE': policy.CUSTOMER_PURPOSE,
             'TENANT_OWNER_GROUP': owner_xmlid,
             'registration_scope_domain': policy.registration_scope_domain,
@@ -107,6 +108,8 @@ class DataSpacePolicyTest(unittest.TestCase):
             and node.name in {
                 '_sc_is_tenant_owner', '_sc_authorized_company_ids',
                 '_sc_tenant_owner_authorized_company_ids', '_sc_company_ids_after_tenant_owner_change',
+                '_sc_bound_customer_tenant', '_sc_registered_tenant_owner_company_ids',
+                '_sc_license_tenant_owner_company_ids',
             }
         ]
         namespace['NativeUser'] = NativeUser
@@ -151,6 +154,7 @@ class DataSpacePolicyTest(unittest.TestCase):
         user.company_ids = companies
         user.env = metadata
         user.active = True
+        user.sc_tenant_owner_company_authority = False
         user.ensure_one = lambda: None
         user.sudo = lambda: user
         user._sc_resolved_group_ids = lambda xmlids: {7} if owner_xmlid in xmlids else set()
@@ -166,20 +170,29 @@ class DataSpacePolicyTest(unittest.TestCase):
         self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [])
         registrations.extend({
             'company_id': company.id, 'company_id.is_platform_bootstrap_company': False,
-            'tenant_key': tenant, 'data_purpose': 'customer', 'active': True,
+            'company_id.active': True, 'tenant_key': tenant,
+            'data_purpose': 'customer', 'active': True,
         } for company, tenant in zip(companies, ('tenant-a', 'tenant-a', 'tenant-x')))
         user.company_id = companies[2]
         self.assertEqual(user._sc_authorized_company_ids(), [1, 2, 3])
         self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [])
         user.company_id = companies[0]
         self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [1, 2])
-        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5, 7}), [1, 2])
+        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5, 7}, tenant_key='tenant-a'), [1, 2])
         groups.add(7)
         self.assertEqual(user._sc_authorized_company_ids(), [1, 2])
-        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5}), [1, 2, 3])
+        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5}, tenant_key='tenant-a'), [1, 2, 3])
         self.assertEqual([row['company_id'] for row in namespace['_company_options'](env, 1)], [1, 2])
         for company, expected in zip(companies, ([41], [41], [])):
             self.assertEqual(reviewers(company), expected)
+
+        registrations[1]['company_id.active'] = False
+        self.assertEqual(user._sc_registered_tenant_owner_company_ids('tenant-a', include_archived=True), [1, 2])
+        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5, 7}, tenant_key='tenant-a'), [1])
+        self.assertEqual(user._sc_authorized_company_ids(), [1])
+        self.assertEqual(reviewers(companies[1]), [])
+        registrations[1]['company_id.active'] = True
+        self.assertEqual(user._sc_authorized_company_ids(), [1, 2])
 
         plan.multi_company_enabled = False
         self.assertEqual(user._sc_authorized_company_ids(), [1])

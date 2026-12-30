@@ -127,7 +127,7 @@ class ResUsers(models.Model):
     def _sc_bound_customer_tenant(self):
         return self.env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
 
-    def _sc_registered_tenant_owner_company_ids(self, tenant_key):
+    def _sc_registered_tenant_owner_company_ids(self, tenant_key, *, include_archived=False):
         self.ensure_one()
         home = self.sudo().company_id
         if not tenant_key or tenant_key != self._sc_bound_customer_tenant() or not home:
@@ -138,8 +138,9 @@ class ResUsers(models.Model):
             ("data_purpose", "=", CUSTOMER_PURPOSE),
             ("active", "=", True),
             ("company_id.is_platform_bootstrap_company", "=", False),
-            ("company_id.active", "=", True),
         ]
+        if not include_archived:
+            domain.append(("company_id.active", "=", True))
         company_ids = registration.search(domain).company_id.ids
         return sorted(company_ids) if home.id in company_ids else []
 
@@ -185,8 +186,11 @@ class ResUsers(models.Model):
         if "projected" in state and current != set(state["projected"]):
             raise AccessError("TENANT_OWNER_COMPANY_PROJECTION_DRIFT")
         active = bool(state["sources"])
+        # Archiving limits live access, while active tenant registration
+        # still owns the underlying membership needed after reactivation.
         desired = set(
-            user._sc_registered_tenant_owner_company_ids(state["tenant_key"]) if active else state["independent"]
+            user._sc_registered_tenant_owner_company_ids(state["tenant_key"], include_archived=True)
+            if active else state["independent"]
         )
         # Native res.users requires its home company to remain a member. An
         # invalid home is still denied by the current tenant and purpose checks.

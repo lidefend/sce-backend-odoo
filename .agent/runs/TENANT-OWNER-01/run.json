@@ -205,7 +205,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run governed Draft push preflight and exact-head CI, then submit for independent review. The e674f722d full installed authority baseline remains frozen; later changes are verification tooling only.",
+  "next_exact_step": "Complete the isolated native company reactivation replay on the new exact head, publish the affected fix to Draft and bind CI and independent re-review to the new head.",
   "native_reuse": {
     "candidate_digest": "c3992261baea7a5f224648ba996736168b6fbead4ed76099d7f1e5c3a9f49484",
     "decision": "Reuse platform maintenance approval, physical instance binding, native tier validation, role source projection and audit. The new product identity is platform-controlled and does not give enterprise administrators a grant path. Reuse the native company membership relation, native company resolver, platform licensing date authority and verified role assignment source. Preserve separate discretionary membership and the native assignment lifecycle.",
@@ -280,6 +280,13 @@
       "finding": "A license and active registration do not by themselves create native company membership. Existing grants had no source for adding a second company's membership and safely withdrawing it.",
       "verification": "Targeted native Odoo rollback passed on the existing isolated installation. It verifies A-only membership, automatic B and later C, foreign X refusal, overlapping independent membership and owner sources, explicit plan downgrade, UTC subscription expiry without a write, company registration retirement, inactive-home record access, token version changes and rollback.",
       "boundary": "The rollback execution uses real installed fixtures with native field initialization and XML conversion. It is not a complete module upgrade or a second signed cross-database grant. The exact full permission revalidation is outstanding."
+    },
+    {
+      "kind": "independent_review_native_company_reactivation",
+      "review_head": "4cf4e07afed55e2e5ede661959937485460ce91a",
+      "finding": "A company archived during an unrelated tenant registration refresh lost its owner membership and remained denied after reactivation. The unchanged runtime reproduced this in Odoo while the company-level and cross-tenant denials remained intact.",
+      "verification": "Replay the same archive, registration refresh and native reactivation transaction. Verify current archived denial, restored access after native reactivation, cross-tenant rejection, reviewer scope and independent grant revocation.",
+      "boundary": "Existing active customer registration owns durable membership. Native company active status continues to gate live access and grant preview. No separate lifecycle hook, new data source or tenant deployment."
     }
   ]
 }

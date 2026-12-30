@@ -623,6 +623,11 @@ class TestScenarioDirectInitialization(
             user._sc_update_tenant_owner_company_source(source, tenant_key, remove=True)
             self.assertEqual(set(user.company_ids.ids), set((home | second).ids))
 
+            second.write({"active": False})
+            self.assertEqual(native_probe("archived_second_default").env.companies.ids, home.ids)
+            with self.assertRaises(AccessError):
+                native_probe("archived_second", second.ids).env.company
+
             with self.assertRaisesRegex(UserError, "tenant owner registration rollback"), self.env.cr.savepoint():
                 register(later)
                 self.assertIn(later, user.company_ids)
@@ -630,8 +635,20 @@ class TestScenarioDirectInitialization(
             self.assertNotIn(later, user.company_ids)
             registration_epoch = user.token_version
             register(later)
-            self.assertEqual(set(native_probe("later").env.companies.ids), set((home | second | later).ids))
+            self.assertEqual(set(native_probe("refreshed_while_second_archived").env.companies.ids), set((home | later).ids))
+            self.assertFalse(_company_scoped_reviewers(user, second))
+            with self.assertRaises(AccessError):
+                native_probe("still_archived_second", second.ids).env.company
+
+            second.write({"active": True})
+            self.assertEqual(set(native_probe("reactivated_second_default").env.companies.ids), set((home | second | later).ids))
+            self.assertEqual(native_probe("reactivated_second", second.ids).env.company, second)
+            self.assertEqual(_company_scoped_reviewers(user, second), user)
+            self.assertFalse(_company_scoped_reviewers(user, foreign))
+            with self.assertRaises(AccessError):
+                native_probe("foreign_after_reactivation", foreign.ids).env.company
             self.assertGreater(user.token_version, registration_epoch)
+            print("TENANT_OWNER_NATIVE_COMPANY_REACTIVATION=PASS", flush=True)
 
             subscription.plan_id.write({"multi_company_enabled": False})
             self.assertEqual(native_probe("downgrade").env.companies.ids, home.ids)
