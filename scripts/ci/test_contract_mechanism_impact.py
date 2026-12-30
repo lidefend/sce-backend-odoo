@@ -1058,6 +1058,22 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             values, reasons = properties(f'Selection({args}, default="store")')
             self.assertEqual(reasons, [])
             self.assertEqual(values["default"], "store")
+            previous = f'Selection({args}, default="store")'
+            self.assertEqual(properties(f'Selection({args})', previous), ({"default": None}, []))
+        current = f'Selection({choices})'
+        previous = f'Selection({choices}, default="store")'
+        for expr, prior in (
+            (current, f'Selection({choices}, default="unknown")'),
+            (current, f'Selection({choices}, default=lambda self: "store")'),
+            (current, f'Selection({choices}, default="store", **opts)'),
+            ('Selection("_modes")', 'Selection("_modes", default="store")'),
+            (current.replace("Site", "Other"), previous),
+            (f'Selection({choices}, selection_add=[("other", "Other")])', previous),
+            (f'Selection({choices}, default=False)', previous),
+        ):
+            with self.subTest(expr=expr, prior=prior):
+                _, reasons = properties(expr, prior)
+                self.assertIn("field semantic mapping required: default", reasons)
         old = 'Many2one("stock.warehouse", default=lambda self: self._warehouse())'
         values, reasons = properties('Many2one("stock.warehouse")', old)
         self.assertEqual(reasons, [])
@@ -1078,8 +1094,126 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         for identity in ('_inherit = "demo.record"', '_name = "demo.record"; _inherit = "demo.record"',
                          '_name = "demo.record"; _inherit = dynamic_parents'):
             with self.subTest(identity=identity):
+                _, reasons = properties(current, previous, identity)
+                self.assertIn("field semantic mapping required: default", reasons)
                 _, reasons = properties('Many2one("stock.warehouse")', old, identity)
                 self.assertIn("field semantic mapping required: default", reasons)
+
+    def test_new_extension_default_requires_a_new_industry_field(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ["git", *args], cwd=root, check=True, text=True, capture_output=True,
+                ).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            path = "addons/smart_construction_core/models/location.py"
+            file = root / path
+            file.parent.mkdir(parents=True)
+            (file.parent.parent / "__manifest__.py").write_text(repr({"depends": ["smart_core"]}))
+            core = root / "addons/smart_core"
+            core.mkdir()
+            (core / "__manifest__.py").write_text(repr({"depends": ["base"]}))
+            header = 'class Location:\n    _inherit = "stock.location"\n'
+            choices = '[("ordinary", "Ordinary"), ("protected", "Protected")]'
+            file.write_text(header + f'    sc_existing = fields.Selection({choices})\n')
+            old_copy = file.parent / "location_legacy.py"
+            old_copy.write_text(header + f'    sc_old_other_file = fields.Selection({choices})\n')
+            git("add", ".")
+            git("commit", "-qm", "field baseline")
+            base = git("rev-parse", "HEAD")
+
+            def scope():
+                return impact.native_model_field_scope([path], root=root, base=base)
+
+            original = file.read_text()
+            file.write_text(original + f'    sc_material_storage_state = fields.Selection({choices}, default="ordinary")\n')
+            ready = scope()
+            self.assertEqual(ready["mapping_status"], "ready", ready["blocked_reasons"])
+            field = ready["modules"][0]["fields"][0]
+            self.assertEqual(field["field"], "sc_material_storage_state")
+            self.assertEqual(field["added_field_provider"], "smart_construction_core")
+            self.assertEqual(field["properties"]["default"], "ordinary")
+
+            for name, value in (
+                ("sc_existing", '"ordinary"'),
+                ("sc_old_other_file", '"ordinary"'),
+                ("storage_state", '"ordinary"'),
+                ("sc_new_dynamic", 'lambda self: "ordinary"'),
+                ("sc_unknown_value", '"unknown"'),
+            ):
+                with self.subTest(field=name, default=value):
+                    source = header if name == "sc_existing" else original
+                    file.write_text(source + f'    {name} = fields.Selection({choices}, default={value})\n')
+                    self.assertEqual(scope()["mapping_status"], "blocked")
+
+    def test_compute_sudo_needs_a_boolean_literal_and_an_explicit_compute(self):
+        def properties(expr, previous=None):
+            def call(declaration):
+                return impact._declared_fields(
+                    f'class Demo:\n    _name = "demo.record"\n    items = fields.{declaration}\n',
+                    "demo.py",
+                )[("Demo", "items")]["call"]
+
+            return impact._field_change_properties(
+                call(previous) if previous else None, call(expr), field_name="items",
+            )[1:]
+
+        for value in (False, True):
+            with self.subTest(compute_sudo=value):
+                values, reasons = properties(f'Many2many("product.product", compute="_compute_items", compute_sudo={value})')
+                self.assertIs(values["compute_sudo"], value)
+                self.assertEqual(reasons, [])
+        for expr, previous in (
+            ('Many2many("product.product", compute_sudo=False)', None),
+            ('Many2many("product.product", related="parent_id.items", compute_sudo=False)', None),
+            ('Many2many("product.product", compute=resolve_compute(), compute_sudo=False)', None),
+            ('Many2many("product.product", compute="_compute_items", compute_sudo=0)', None),
+            ('Many2many("product.product", compute="_compute_items", compute_sudo=do_sudo)', None),
+            ('Many2many("product.product", compute="_compute_items", compute_sudo=False, **options)', None),
+            ('Many2many("product.product", compute="_compute_items")',
+             'Many2many("product.product", compute="_compute_items", compute_sudo=False)'),
+        ):
+            with self.subTest(declaration=expr, previous=previous):
+                values, reasons = properties(expr, previous)
+                self.assertNotIn("compute_sudo", values)
+                self.assertIn("compute_sudo requires a boolean literal on an explicit computed field", reasons)
+
+    def test_check_company_needs_a_many2one_boolean_literal(self):
+        def properties(expr, previous=None):
+            def call(declaration):
+                return impact._declared_fields(
+                    f'class Demo:\n    _inherit = "stock.location"\n    project_id = fields.{declaration}\n',
+                    "demo.py",
+                )[("Demo", "project_id")]["call"]
+
+            return impact._field_change_properties(
+                call(previous) if previous else None, call(expr), field_name="project_id",
+            )[1:]
+
+        for expected in (True, False):
+            with self.subTest(expected=expected):
+                values, reasons = properties(
+                    f'Many2one("project.project", check_company={expected})',
+                    f'Many2one("project.project", check_company={not expected})',
+                )
+                self.assertEqual(values, {"check_company": expected})
+                self.assertEqual(reasons, [])
+        for invalid in (
+            'Many2one("project.project", check_company=needs_company_check)',
+            'Many2one("project.project", check_company=1)',
+            'Many2one("project.project", check_company="True")',
+            'Many2many("project.project", check_company=True)',
+            'Char(check_company=True)',
+        ):
+            with self.subTest(invalid=invalid):
+                values, reasons = properties(invalid)
+                self.assertNotIn("check_company", values)
+                self.assertIn("check_company requires a boolean literal on Many2one", reasons)
 
     def test_native_field_positional_semantics_and_unknowns_block_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:

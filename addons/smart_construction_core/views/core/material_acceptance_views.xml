@@ -1,4 +1,129 @@
 <odoo>
+    <record id="view_warehouse_sc_material_storage" model="ir.ui.view">
+        <field name="name">stock.warehouse.sc.material.storage</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_sc_material_locations" type="object" string="仓库储位"
+                        class="oe_stat_button" icon="fa-map-marker" groups="stock.group_stock_manager" invisible="not id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_location_sc_material_storage" model="ir.ui.view">
+        <field name="name">stock.location.sc.material.storage</field>
+        <field name="model">stock.location</field>
+        <field name="inherit_id" ref="stock.view_location_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='additional_info']" position="after">
+                <group string="项目材料保护" invisible="usage != 'internal' or not company_id or not id"
+                       groups="stock.group_stock_manager">
+                    <field name="sc_material_storage_state" readonly="1"/>
+                    <button name="action_sc_prepare_material_storage" type="object" string="准备保护"
+                            invisible="sc_material_storage_state != 'ordinary'"/>
+                    <button name="action_sc_activate_material_storage" type="object" string="核对存量并启用"
+                            invisible="sc_material_storage_state != 'pending'"/>
+                    <button name="action_sc_disable_material_storage" type="object" string="取消核对或停用"
+                            invisible="sc_material_storage_state == 'ordinary'"/>
+                    <button name="action_sc_material_storage_inventory" type="object" string="库存盘点"
+                            invisible="sc_material_storage_state != 'protected'"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sc_material_storage_count_form" model="ir.ui.view">
+        <field name="name">stock.quant.sc.material.storage.count.form</field>
+        <field name="model">stock.quant</field>
+        <field name="arch" type="xml">
+            <form string="工程材料库存盘点" delete="0" duplicate="0">
+                <header>
+                    <button name="action_set_inventory_quantity_zero" type="object" string="明确盘点为 0"
+                            invisible="not id or inventory_quantity_set"/>
+                    <button name="action_clear_inventory_quantity" type="object" string="清除盘点"
+                            invisible="not id or not inventory_quantity_set"/>
+                    <button name="%(stock.action_stock_inventory_adjustement_name)d" type="action"
+                            string="填写原因并应用" class="btn-primary"
+                            context="{'default_quant_ids': active_ids, 'default_inventory_adjustment_name': False}"
+                            invisible="not id or not inventory_quantity_set"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="实际储位与品项">
+                            <field name="location_id" readonly="1"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="product_id" readonly="id" options="{'no_create': True}"/>
+                            <field name="tracking" invisible="1"/>
+                            <field name="lot_id" groups="stock.group_production_lot"
+                                   domain="[('product_id', '=', product_id)]" readonly="id"
+                                   invisible="tracking not in ['lot', 'serial']" options="{'no_create': True}"/>
+                            <field name="package_id" readonly="id" groups="stock.group_tracking_lot" options="{'no_create': True}"/>
+                            <field name="owner_id" readonly="id" groups="stock.group_tracking_owner" options="{'no_create': True}"/>
+                        </group>
+                        <group string="盘点数量">
+                            <field name="quantity" string="实际在库" readonly="1"/>
+                            <field name="product_uom_id" groups="uom.group_uom" readonly="1"/>
+                            <field name="inventory_quantity_set" string="已登记盘点" readonly="1"/>
+                            <field name="inventory_quantity" string="实盘数量"/>
+                            <field name="inventory_diff_quantity" readonly="1" invisible="not inventory_quantity_set"/>
+                            <field name="sc_material_inventory_origin_id" groups="stock.group_stock_manager" invisible="not id"
+                                   help="确认差异属于现有工程材料时选择同一实际库存来源。"
+                                   options="{'no_create': True}"
+                                   domain="[('company_id', '=', company_id), ('state', '=', 'done'), ('product_id', '=', product_id), ('location_dest_id', '=', location_id)]"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_sc_material_storage_inventory" model="ir.actions.act_window">
+        <field name="name">工程材料库存盘点</field>
+        <field name="res_model">stock.quant</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('sc_material_storage_state', '=', 'protected')]</field>
+        <field name="context">{'inventory_mode': True, 'no_at_date': True, 'sc_material_storage_count': True}</field>
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_manager'))]"/>
+    </record>
+
+    <record id="action_sc_material_storage_inventory_tree" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="stock.view_stock_quant_tree_simple"/>
+        <field name="act_window_id" ref="action_sc_material_storage_inventory"/>
+    </record>
+
+    <record id="action_sc_material_storage_inventory_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sc_material_storage_count_form"/>
+        <field name="act_window_id" ref="action_sc_material_storage_inventory"/>
+    </record>
+
+    <record id="view_quant_inventory_sc_material_storage" model="ir.ui.view">
+        <field name="name">stock.quant.inventory.sc.material.storage</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.view_stock_quant_tree_inventory_editable"/>
+        <field name="arch" type="xml">
+            <field name="inventory_quantity" position="before">
+                <field name="sc_material_storage_state" column_invisible="1"/>
+                <field name="sc_material_inventory_origin_id" groups="stock.group_stock_manager"
+                       help="仅在盘点差异已核实属于现有工程材料时选择。无采购来源的真实盘点仍可办理。"
+                       invisible="sc_material_storage_state != 'protected'" options="{'no_create': True}"
+                       domain="[('company_id', '=', company_id), ('state', '=', 'done'), ('product_id', '=', product_id), ('location_dest_id', '=', location_id)]"/>
+            </field>
+            <xpath expr="//button[@name='action_apply_inventory']" position="attributes">
+                <attribute name="invisible" add="sc_material_storage_state != 'ordinary'" separator=" or "/>
+            </xpath>
+            <xpath expr="//button[@name='action_apply_inventory']" position="after">
+                <button name="%(stock.action_stock_inventory_adjustement_name)d" type="action" string="填写原因并应用"
+                        groups="stock.group_stock_manager" context="{'default_quant_ids': active_ids, 'default_inventory_adjustment_name': False}"
+                        invisible="not inventory_quantity_set or sc_material_storage_state != 'protected'"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="action_sc_material_purchase_request" model="ir.actions.act_window">
         <field name="name">采购申请</field>
         <field name="res_model">sc.material.purchase.request</field>
@@ -693,6 +818,8 @@
                             <field name="name" readonly="not sc_approval_form_editable"/>
                             <field name="outbound_type" readonly="(state != 'draft') or not sc_approval_form_editable"/>
                             <field name="project_id" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="project_material_product_ids" invisible="1"/>
                             <field name="outbound_date" readonly="(state != 'draft') or not sc_approval_form_editable"/>
                             <field name="purpose" readonly="not sc_approval_form_editable"/>
                             <field name="validation_status" readonly="1" invisible="outbound_type != 'loss'"/>
@@ -700,10 +827,10 @@
                             <field name="amount_total" readonly="1"/>
                         </group>
                         <group>
-                            <field name="warehouse_id" readonly="not sc_approval_form_editable"/>
-                            <field name="source_location_id" readonly="not sc_approval_form_editable"/>
-                            <field name="dest_warehouse_id" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
-                            <field name="dest_location_id" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
+                            <field name="warehouse_id" string="办理仓库" domain="[('company_id','=',company_id)]" readonly="not sc_approval_form_editable"/>
+                            <field name="source_location_id" string="办理库位" domain="[('company_id','=',company_id),('usage','=','internal')]" readonly="not sc_approval_form_editable"/>
+                            <field name="dest_warehouse_id" domain="[('company_id','=',company_id)]" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
+                            <field name="dest_location_id" domain="[('company_id','=',company_id),('usage','=','internal')]" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
                             <field name="receiver_id" readonly="(state != 'draft') or not sc_approval_form_editable"/>
                             <field name="receiver_user_id" readonly="not sc_approval_form_editable"/>
                             <field name="keeper_id" readonly="not sc_approval_form_editable"/>
@@ -719,14 +846,18 @@
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="project_id" invisible="1"/>
-                                    <field name="material_catalog_id" required="parent.outbound_type != 'return'" readonly="parent.outbound_type == 'return'"/>
-                                    <field name="product_id" invisible="1"/>
+                                    <field name="product_id" string="库存品项" invisible="parent.outbound_type == 'loss'"
+                                           readonly="parent.outbound_type == 'return'" options="{'no_create': True}"
+                                           domain="[('id','in',parent.project_material_product_ids)]"/>
+                                    <field name="material_catalog_id" required="parent.outbound_type == 'loss'" readonly="parent.outbound_type == 'return'"/>
                                     <field name="material_spec"/>
                                     <field name="product_uom_id"/>
                                     <field name="qty"/>
-                                    <field name="unit_price" readonly="parent.outbound_type == 'return'"/>
+                                    <field name="unit_price" readonly="parent.outbound_type != 'loss'"/>
                                     <field name="amount" sum="出库金额合计"/>
                                     <field name="origin_issue_line_id" invisible="parent.outbound_type != 'return'" required="parent.outbound_type == 'return'"/>
+                                    <field name="return_lot_id" invisible="parent.outbound_type != 'return'" options="{'no_create': True}"
+                                           domain="[('product_id','=',product_id),('company_id','=',parent.company_id)]"/>
                                     <field name="returned_qty" optional="hide" readonly="1"/>
                                     <field name="note"/>
                                     <field name="sc_has_system_default"/>
@@ -742,7 +873,7 @@
                         <page string="来源追溯">
                             <group>
                                 <group string="执行结果">
-                                    <field name="stock_picking_id" readonly="1" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
+                                    <field name="stock_picking_id" string="原生库存凭证" readonly="1" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
                                     <field name="transfer_inbound_id" readonly="1" invisible="outbound_type != 'transfer'"/>
                                 </group>
                                 <group string="来源记录" groups="smart_construction_core.group_sc_cap_config_admin">

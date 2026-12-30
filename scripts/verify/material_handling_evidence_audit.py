@@ -212,6 +212,7 @@ def _acceptance(shared, request=False):
                         _line_vals(shared, qty_field="accepted_qty"),
                         planned_qty=2.0,
                         received_qty=2.0,
+                        result="accepted",
                     ),
                 )
             ],
@@ -248,7 +249,10 @@ def _inbound(shared, acceptance=False):
             "acceptance_id": acceptance.id if acceptance else False,
             "warehouse_id": shared["warehouse"].id,
             "dest_location_id": shared["warehouse"].lot_stock_id.id,
-            "line_ids": [(0, 0, _line_vals(shared, qty_field="qty", price_field="unit_price"))],
+            "line_ids": [(0, 0, dict(
+                _line_vals(shared, qty_field="qty", price_field="unit_price"),
+                acceptance_line_id=acceptance.line_ids.id if acceptance else False,
+            ))],
         }
     )
 

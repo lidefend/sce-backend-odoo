@@ -687,6 +687,9 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                 "purchase_request_id": request.id,
             }
         )
+        line = acceptance.line_ids
+        self.assertEqual((line.received_qty, line.accepted_qty, line.result), (0, 0, False))
+        line.write({"received_qty": 3, "accepted_qty": 3, "result": "accepted"})
         inbound = self.env["sc.material.inbound"].create(
             {
                 "acceptance_id": acceptance.id,
@@ -909,6 +912,9 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertEqual(acceptance.line_ids.product_id, self.product)
         self.assertEqual(acceptance.line_ids.material_spec, "PO-Spec")
         self.assertEqual(acceptance.line_ids.planned_qty, 5)
+        line = acceptance.line_ids
+        self.assertEqual((line.received_qty, line.accepted_qty, line.result), (0, 0, False))
+        line.write({"received_qty": 5, "accepted_qty": 5, "result": "accepted"})
         self.assertEqual(acceptance.line_ids.accepted_qty, 5)
 
     def test_contract_execution_amounts_come_from_business_documents(self):

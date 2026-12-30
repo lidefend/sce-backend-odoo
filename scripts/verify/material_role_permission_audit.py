@@ -287,6 +287,7 @@ def _run_acceptance_stock_roles(users, failures):
                     0,
                     0,
                     {
+                        "acceptance_line_id": acceptance.line_ids.id,
                         "product_id": product.id,
                         "product_uom_id": uom.id,
                         "qty": 2.0,

@@ -715,6 +715,10 @@ def _declared_fields(text, path):
             attrs.get("_name") == model and "_inherits" not in attrs
             and isinstance(parents, (list, tuple)) and model not in parents
         )
+        extends_model = (
+            model is not None and "_name" not in attrs and "_inherits" not in attrs
+            and isinstance(parents, (list, tuple)) and tuple(parents) == (model,)
+        )
         for statement in node.body:
             if not (
                 isinstance(statement, ast.Assign)
@@ -731,6 +735,7 @@ def _declared_fields(text, path):
                 "model": model,
                 "class": node.name,
                 "owns_model": owns_model,
+                "extends_model": extends_model,
             }
     return result
 
@@ -878,11 +883,25 @@ def _declared_default(old_call, new_call, field_type, keywords):
     """Only direct declaration facts with a corresponding installed assertion."""
     if any(k.arg is None for k in new_call.keywords) or {"related", "compute", "company_dependent"} & keywords.keys():
         return _UNRESOLVED
-    if "default" not in keywords:
+    retiring = "default" not in keywords
+    if retiring:
         # The field remains present. The ORM must prove that no default survived.
-        if field_type == "Many2one" and old_call and old_call.func.attr == field_type:
+        if old_call is None or old_call.func.attr != field_type:
+            return _UNRESOLVED
+        if field_type == "Many2one":
             return None
-        return _UNRESOLVED
+        if field_type != "Selection" or "selection_add" in keywords:
+            return _UNRESOLVED
+        previous = {kw.arg: kw.value for kw in old_call.keywords}
+        if "default" not in previous or {None, "related", "compute", "company_dependent", "selection_add"} & previous.keys():
+            return _UNRESOLVED
+        before = old_call.args[0] if old_call.args else previous.get("selection")
+        after = new_call.args[0] if new_call.args else keywords.get("selection")
+        if not before or not after or ast.dump(before) != ast.dump(after):
+            return _UNRESOLVED
+        # The old provider must pass the same literal membership checks as a new default.
+        keywords = previous
+        new_call = old_call
     if field_type != "Selection" or "selection_add" in keywords:
         return _UNRESOLVED
     value = _literal_ast_value(keywords["default"])
@@ -893,10 +912,12 @@ def _declared_default(old_call, new_call, field_type, keywords):
                and all(isinstance(item, str) and item for item in pair) for pair in choices):
         return _UNRESOLVED
     keys = [pair[0] for pair in choices]
-    return value if value in keys and len(set(keys)) == len(keys) else _UNRESOLVED
+    if value not in keys or len(set(keys)) != len(keys):
+        return _UNRESOLVED
+    return None if retiring else value
 
 
-def _field_change_properties(old_call, new_call, *, field_name, owns_model=False):
+def _field_change_properties(old_call, new_call, *, field_name, owns_model=False, adds_extension_field=False):
     call = new_call or old_call
     field_type = call.func.attr
     reasons = []
@@ -978,11 +999,29 @@ def _field_change_properties(old_call, new_call, *, field_name, owns_model=False
         after = ast.dump(new_keywords[name]) if name in new_keywords else ""
         if before == after:
             continue
-        if name == "default" and owns_model:
+        if name == "default" and (owns_model or (adds_extension_field and old_call is None)):
             expected = _declared_default(old_call, new_call, field_type, new_keywords)
             if expected is not _UNRESOLVED:
                 assign_property(name, expected, "keyword:default")
                 continue
+        if name == "check_company":
+            value = _literal_ast_value(new_keywords[name]) if name in new_keywords else _UNRESOLVED
+            if field_type == "Many2one" and type(value) is bool:
+                assign_property(name, value, "keyword:check_company")
+            else:
+                reasons.append("check_company requires a boolean literal on Many2one")
+            continue
+        if name == "compute_sudo":
+            value = _literal_ast_value(new_keywords[name]) if name in new_keywords else _UNRESOLVED
+            compute = _literal_ast_value(new_keywords.get("compute"))
+            if (
+                type(value) is bool and isinstance(compute, str) and compute
+                and "related" not in new_keywords and all(item.arg for item in new_call.keywords)
+            ):
+                assign_property(name, value, "keyword:compute_sudo")
+            else:
+                reasons.append("compute_sudo requires a boolean literal on an explicit computed field")
+            continue
         # Odoo derives the copy default from the field declaration.
         if name in FIELD_UNRESOLVED_KWARGS or (name == "copy" and name not in new_keywords):
             reasons.append(f"field semantic mapping required: {name}")
@@ -1074,6 +1113,23 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
         )
         return bool(result.stdout.strip())
 
+    def baseline_declares(model, field_name):
+        result = subprocess.run(
+            ["git", "grep", "-l", "-z", "-F", field_name, base, "--", "addons", "demo_addons", "customer_addons"],
+            cwd=root, capture_output=True, text=True,
+        )
+        if result.returncode != 1:
+            result.check_returncode()
+        for entry in filter(None, result.stdout.split("\0")):
+            path = entry.partition(":")[2]
+            if re.fullmatch(r"(?:addons|demo_addons|customer_addons)/[a-z0-9_]+/models?/.+\.py", path):
+                if any(
+                    identity[1] == field_name and row["model"] == model
+                    for identity, row in _declared_fields(source(path, base), path).items()
+                ):
+                    return True
+        return False
+
     removals = None
     modules = {}
     blocked = []
@@ -1133,6 +1189,7 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
             continue
         module = path.split("/", 2)[1]
         path_changed_fields = 0
+        prior_model_fields = {(row["model"], identity[1]) for identity, row in old.items()}
         for identity in sorted(set(old) | set(new)):
             old_row = old.get(identity)
             new_row = new.get(identity)
@@ -1152,6 +1209,12 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
             if not model:
                 blocked.append(f"{path}:{identity[1]}: model identity is not static")
                 continue
+            adds_extension_field = (
+                change == "added" and new_row["extends_model"]
+                and identity[1].startswith("sc_") and (model, identity[1]) not in prior_model_fields
+                and any(item.arg == "default" for item in new_row["call"].keywords)
+                and not baseline_declares(model, identity[1])
+            )
             field_type, properties, reasons = _field_change_properties(
                 old_row["call"] if old_row else None,
                 new_row["call"] if new_row else None,
@@ -1159,8 +1222,12 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 owns_model=bool(new_row and new_row["owns_model"] and (
                     not old_row or (old_row["owns_model"] and old_row["model"] == model)
                 )),
+                adds_extension_field=adds_extension_field,
             )
-            result_mapping = {}
+            result_mapping = (
+                {"added_field_provider": module}
+                if adds_extension_field and "default" in properties else {}
+            )
             if change == "removed":
                 if removals is None:
                     removals = (

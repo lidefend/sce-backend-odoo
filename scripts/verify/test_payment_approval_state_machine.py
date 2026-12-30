@@ -7,6 +7,7 @@ import types
 import unittest
 from contextlib import nullcontext
 from unittest.mock import patch
+from contextlib import nullcontext
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -262,6 +263,183 @@ def with_context(self, **values):
 Record.with_context = with_context
 for name in METHODS:
     setattr(Record, name, PRODUCTION[name])
+
+
+class MaterialActualQuantityTests(unittest.TestCase):
+    """Exercise the native preparation, validation and receipt methods without writing an ORM."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = MODEL.with_name("material_acceptance.py")
+        wanted = {
+            "ScMaterialSystemDefaultMixin": {"_sc_apply_line_defaults", "_sc_validate_material_uom"},
+            "ScMaterialAcceptanceLine": {"create", "_check_quantities", "_check_actual_quantities",
+                                         "_compare_actual_quantities", "_actual_qty_rounding"},
+            "ScMaterialAcceptance": {"_prepare_purchase_order_acceptance_line_vals"},
+            "ScMaterialPurchaseRequest": {"_prepare_acceptance_line_vals"},
+            "ScMaterialInbound": {"_onchange_acceptance_id", "_prepare_acceptance_inbound_line_vals"},
+            "ScMaterialInboundLine": {"_check_qty"},
+        }
+
+        class Row:
+            def __iter__(self):
+                yield self
+
+            def ensure_one(self):
+                return self
+
+            def create(self, values):
+                return values
+
+            def _sc_mark_system_defaults(self, values, names):
+                self.defaults = names
+
+        import math
+        from decimal import Decimal, ROUND_HALF_UP
+
+        def round_qty(value, *, precision_rounding=None, precision_digits=None):
+            step = Decimal(str(precision_rounding)) if precision_rounding else Decimal(10) ** -precision_digits
+            return float((Decimal(str(value)) / step).to_integral_value(rounding=ROUND_HALF_UP) * step)
+
+        def compare_qty(left, right, **precision):
+            a, b = round_qty(left, **precision), round_qty(right, **precision)
+            return (a > b) - (a < b)
+
+        scope = {"Row": Row, "ValidationError": ValueError, "_": str, "math": math,
+                 "float_round": round_qty, "float_compare": compare_qty}
+        for node in ast.parse(path.read_text()).body:
+            if not isinstance(node, ast.ClassDef) or node.name not in wanted:
+                continue
+            node.body = [fn for fn in node.body if isinstance(fn, ast.FunctionDef) and fn.name in wanted[node.name]]
+            for fn in node.body:
+                fn.decorator_list = []
+            base = "ScMaterialSystemDefaultMixin" if node.name.endswith("Line") else "Row"
+            node.bases = [ast.Name(id=base, ctx=ast.Load())]
+            block = ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[]))
+            exec(compile(block, str(path), "exec"), scope)
+        cls.models = scope
+
+    def setUp(self):
+        self.unit = types.SimpleNamespace(id=1, rounding=1, category_id=1)
+        self.product = types.SimpleNamespace(id=7, uom_id=self.unit)
+        self.source = types.SimpleNamespace(
+            id=34, product_id=self.product, product_uom=self.unit, product_uom_id=self.unit,
+            material_catalog_id=types.SimpleNamespace(id=False), material_spec="DN20",
+            source_material_rfq_line_id=False, name="pipe", note="", price_unit=19, estimated_unit_price=19,
+        )
+        self.source.source_material_purchase_request_line_id = self.source
+        self.line = self.models["ScMaterialAcceptanceLine"]()
+        self.line.env = {
+            "decimal.precision": types.SimpleNamespace(precision_get={"Product Unit of Measure": 2}.__getitem__),
+            "product.product": types.SimpleNamespace(browse=lambda key: self.product),
+            "purchase.order.line": types.SimpleNamespace(browse=lambda key: False),
+        }
+        class EmptyCatalog:
+            id = False
+
+            def __bool__(self):
+                return False
+
+        self.line.material_catalog_id = EmptyCatalog()
+        self.line.product_uom_id = self.unit
+        self.line.returned_qty = self.line.sampled_qty = 0
+
+    def test_material_actual_source_is_reference_only(self):
+        order = self.models["ScMaterialAcceptance"]()
+        request = self.models["ScMaterialPurchaseRequest"]()
+        for qty, received in ((100, 0), (100, 60), (100, 100), (0, 0)):
+            self.source.product_qty = self.source.qty = qty
+            self.source.qty_received = received
+            for values in (order._prepare_purchase_order_acceptance_line_vals(self.source),
+                           request._prepare_acceptance_line_vals(self.source)):
+                self.assertEqual(values["planned_qty"], qty)
+                self.assertEqual((values["received_qty"], values["accepted_qty"]), (0, 0))
+                self.assertEqual((values["product_id"], values["product_uom_id"]), (7, 1))
+
+    def test_material_actual_create_never_infers_quantity(self):
+        for fields, expected in (
+            ({}, (0, 0)), ({"received_qty": 0}, (0, 0)), ({"received_qty": 80}, (80, 0)),
+            ({"accepted_qty": 60}, (0, 60)), ({"received_qty": 80, "accepted_qty": 0}, (80, 0)),
+        ):
+            vals = dict(fields, product_id=7, product_uom_id=1, material_spec="DN20")
+            saved, = self.line.create([vals])
+            self.assertEqual((saved["received_qty"], saved["accepted_qty"]), expected)
+            self.assertNotIn("qty", saved)
+            self.assertFalse(self.line.defaults)
+        ordinary = {"product_id": 7, "product_uom_id": 1, "material_spec": "DN20"}
+        self.line._sc_apply_line_defaults(ordinary)
+        self.assertEqual(ordinary["qty"], 1)
+
+    def test_material_actual_precision(self):
+        line = self.line
+        line.product_id = self.product
+        for step, arrived, good, bad in (
+            (0.01, 0.3, 0.1, 0.2), (0.01, 0.1 + 0.2, 0.1, 0.2),
+            (0.01, 0.3, 0.1 + 0.2, 0), (0.25, 0.75, 0.5, 0.25),
+        ):
+            self.unit.rounding = step
+            line.received_qty, line.accepted_qty, line.rejected_qty = arrived, good, bad
+            line.result = "partial" if bad else "accepted"
+            line._check_actual_quantities()
+        line.product_uom_id = False
+        self.unit.rounding = 0.01
+        line.received_qty, line.accepted_qty, line.rejected_qty = 0.30, 0.1, 0.19
+        with self.assertRaisesRegex(ValueError, "必须等于"):
+            line._check_actual_quantities()
+        line.rejected_qty = 0.21
+        with self.assertRaisesRegex(ValueError, "不能大于"):
+            line._check_quantities()
+        for step, qty in ((1, 1.1), (0.25, 0.7), (0.01, 0.301), (0.001, 0.301), (0, 1), (-1, 1)):
+            with self.subTest(step=step, qty=qty), self.assertRaisesRegex(ValueError, "舍入精度"):
+                self.unit.rounding = step
+                line.received_qty, line.accepted_qty, line.rejected_qty = qty, qty, 0
+                line._check_quantities()
+
+    def test_material_actual_drafts_and_quality_decisions(self):
+        self.unit.rounding = 0.01
+        line = self.line
+        for arrived, accepted, rejected, result, valid in (
+            (0, 0, 0, False, False), (80, 0, 0, "accepted", False), (80, 60, 0, "partial", False),
+            (80, 60, 20, "accepted", False), (20, 20, 0, False, False), (20, 0, 20, "partial", False),
+            (0.3, 0.1, 0.2, "partial", True), (1.1, 1, 0, "accepted", False),
+            (0.1, 0, 0, "rejected", False), (80, 60, 20, "partial", True), (20, 20, 0, "accepted", True), (20, 0, 20, "rejected", True),
+        ):
+            with self.subTest(arrived=arrived, accepted=accepted, rejected=rejected, result=result):
+                line.received_qty, line.accepted_qty, line.rejected_qty, line.result = arrived, accepted, rejected, result
+                line._check_quantities()
+                if valid:
+                    line._check_actual_quantities()
+                else:
+                    with self.assertRaises(ValueError):
+                        line._check_actual_quantities()
+        line.accepted_qty = 1
+        with self.assertRaises(ValueError):
+            line._check_quantities()
+
+    def test_material_actual_receipts_require_accepted_quantity(self):
+        for order in (True, False):
+            doc = self.models["ScMaterialInbound"]()
+            line = self.line
+            line.id, line.product_id, line.material_spec, line.issue_note = 3, self.product, "DN20", ""
+            line.purchase_order_line_id = self.source if order else False
+            line.purchase_request_line_id = False if order else self.source
+            line.acceptance_id = doc.acceptance_id = types.SimpleNamespace(
+                line_ids=[line], project_id=3, supplier_id=12, purchase_order_id=order,
+            )
+            incoming = self.models["ScMaterialInboundLine"]()
+            incoming.material_catalog_id = False
+            incoming.product_id, incoming.inbound_id, incoming.acceptance_line_id = self.product, doc, line
+            incoming.qty = 1
+            for result, arrived, accepted in (("rejected", 20, 0), ("accepted", 20, 0), ("partial", 80, 60)):
+                line.result, line.received_qty, line.accepted_qty = result, arrived, accepted
+                doc._onchange_acceptance_id()
+                if not accepted:
+                    self.assertEqual(doc.line_ids, [(5, 0, 0)])
+                    with self.assertRaises(ValueError):
+                        incoming._check_qty()
+                else:
+                    self.assertEqual(doc.line_ids[1][2]["qty"], 60)
+                    incoming._check_qty()
 
 
 class PaymentApprovalStateMachineTests(unittest.TestCase):
@@ -1788,7 +1966,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             rec = self.record(required=required, state='draft')
             rec._name, rec.id = 'sc.material.acceptance', 23
             checks = []
-            rec.line_ids = types.SimpleNamespace(_check_quantities=lambda: checks.append('quantities'))
+            rec.line_ids = types.SimpleNamespace(_check_actual_quantities=lambda: checks.append('quantities'))
             rec._sc_require_material_user = rec._sc_require_material_manager = lambda label: None
             def require_state(states, label):
                 if rec.state not in states:
@@ -1802,18 +1980,30 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             for token in (None, True, 'trusted'):
                 with self.assertRaises(ValueError):
                     ns['write'](rec.with_context(sc_acceptance_state_token=token), {'state': 'accepted'})
+            rec.action_submit = types.MethodType(ns["action_submit"], rec)
+            for method in ("action_submit", "action_accept"):
+                if required and method == "action_accept":
+                    continue  # A draft requiring review is blocked by the approval gate first.
+                with patch.object(rec.line_ids, "_check_actual_quantities", side_effect=ValueError("missing actual")):
+                    with self.assertRaisesRegex(ValueError, "missing actual"):
+                        ns[method](rec)
+                self.assertEqual(rec.state, "draft")
             ns['action_submit'](rec)
             self.assertEqual(rec.state, 'submitted' if required else 'approved')
-            self.assertFalse(checks)
+            self.assertEqual(checks, ['quantities'])
             if required:
                 for method in ('action_accept', 'action_reject'):
                     with self.assertRaises(ValueError): ns[method](rec)
                 rec.data['validation_status'] = 'validated'
                 ns['action_on_tier_approved'](rec)
                 self.assertEqual(rec.state, 'approved')
+            with patch.object(rec.line_ids, "_check_actual_quantities", side_effect=ValueError("missing actual")):
+                with self.assertRaisesRegex(ValueError, "missing actual"):
+                    ns["action_accept"](rec)
+            self.assertEqual(rec.state, "approved")
             ns['action_accept'](rec)
             self.assertEqual(rec.state, 'accepted')
-            self.assertEqual(checks, ['quantities'])
+            self.assertEqual(checks, ['quantities', 'quantities'])
             # Test the independent negative quality outcome from an approved
             # document; rejection still requires its own business reason.
             rec.data['state'] = 'approved'
@@ -3217,19 +3407,30 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 methods['write'](rec, {'state': 'approved'})
             self.assertEqual(rec.state, 'draft')
 
-    def test_transfer_preserves_pending_inbound_instead_of_bypassing_review(self):
-        path = MODEL.with_name('material_acceptance.py')
-        cls = next(n for n in ast.parse(path.read_text()).body if isinstance(n, ast.ClassDef) and n.name == 'ScMaterialOutbound')
-        method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == '_sync_transfer_inbound_after_issue')
-        namespace = {'ValidationError': ValueError, '_': lambda text: text}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), namespace)
-        for state, reviews, expected in [('submitted', ['review'], 'submitted'), ('approved', ['review'], 'approved'), ('approved', [], 'received')]:
-            inbound = types.SimpleNamespace(id=9, state=state, review_ids=reviews)
-            inbound.action_receive = lambda: setattr(inbound, 'state', 'received')
-            outbound = types.SimpleNamespace(id=8, outbound_type='transfer', transfer_inbound_id=inbound, ensure_one=lambda: None)
-            outbound.env = {'sc.material.inbound': types.SimpleNamespace(sudo=lambda: None)}
-            self.assertIs(namespace['_sync_transfer_inbound_after_issue'](outbound), inbound)
-            self.assertEqual(inbound.state, expected)
+    def test_material_transfer_uses_one_native_movement_without_consumption(self):
+        complete = material_method('ScMaterialOutbound', '_complete_issue')
+        for kind in ('issue', 'return', 'transfer'):
+            rec = self.record(state='approved')
+            rec.outbound_type = kind
+            calls = []
+            rec._sc_material_audit_payload = lambda: {'state': rec.state}
+            rec._sc_warn_system_defaults_on_action = lambda label: None
+            rec._validate_return_authority = lambda **kw: None
+            rec._write_cost_source_state = lambda values: rec.data.update(values)
+            rec._sc_audit_material_transition = lambda *args, **kw: calls.append('audit')
+            rec._sync_cost_ledger_after_issue = lambda: calls.append('cost')
+            def reject_native_stock():
+                raise ValueError('stock not fully reserved')
+            rec._execute_stock_issue = reject_native_stock
+            with self.assertRaisesRegex(ValueError, 'stock not fully reserved'):
+                complete(rec)
+            self.assertEqual(rec.state, 'approved')
+            self.assertEqual(calls, [])
+            rec._execute_stock_issue = lambda: (calls.append('native') or types.SimpleNamespace(id=73))
+            complete(rec)
+            self.assertEqual(rec.state, 'issued')
+            self.assertEqual(rec.stock_picking_id, 73)
+            self.assertEqual(calls, ['native', 'audit'] if kind == 'transfer' else ['native', 'cost', 'audit'])
 
     def test_outbound_approval_never_executes_stock_or_cost_operations(self):
         path = MODEL.with_name('material_acceptance.py')
@@ -3237,15 +3438,47 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in {'action_submit', 'action_issue', 'action_on_tier_approved', 'action_on_tier_rejected'}]
         namespace = {'ValidationError': ValueError, '_': lambda text: text}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), namespace)
+        class StorageLocations(Reviews):
+            def __or__(self, other):
+                return StorageLocations([*self, other])
+
+            def filtered(self, check):
+                return StorageLocations(filter(check, self))
+
+            def _sc_lock_physical_stock(self):
+                for location in self:
+                    location.locked = True
+
+        class OutboundEnv(Env):
+            cr = types.SimpleNamespace(savepoint=nullcontext, execute=lambda *args: None)
+
+            def __getitem__(self, name):
+                if name == 'stock.location':
+                    return StorageLocations()
+                if name == 'project.cost.ledger':
+                    return types.SimpleNamespace(_lock_generated_source_headers=lambda source_pairs: None)
+                return super().__getitem__(name)
+
         for required in (False, True):
             for kind in ('issue', 'return', 'transfer', 'loss'):
                 rec = self.record(required=required, state='draft')
                 rec._name = 'sc.material.outbound'
                 rec.id = 23
+                rec.ids = [rec.id]
+                rec.env = OutboundEnv(context={}, company=rec.company_id, policy=rec.policy)
+                rec.check_access_rights = rec.check_access_rule = lambda mode: None
+                rec.sorted = lambda order: Reviews([rec])
                 rec.outbound_type = kind
-                rec.dest_warehouse_id = True
+                rec.source_location_id = types.SimpleNamespace(sc_material_storage_state="protected", locked=False)
+                rec.dest_location_id = types.SimpleNamespace(sc_material_storage_state="protected", locked=False)
+                rec.warehouse_id = rec.dest_warehouse_id = True
+                rec._check_stock_warehouse_location = lambda warehouse, location: None
+                rec.project_id = types.SimpleNamespace(
+                    check_access_rights=lambda operation: None, check_access_rule=lambda operation: None,
+                )
                 rec.purpose = 'material use'
-                rec.line_ids = types.SimpleNamespace(_check_qty=lambda: None)
+                rec.line_ids = Reviews([1])
+                rec.line_ids._check_qty = lambda: None
                 rec._sc_require_material_user = lambda label: None
                 rec._sc_require_material_manager = lambda label: None
                 def require_state(states, label):
@@ -3274,6 +3507,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                     self.assertEqual(executed, [])
                 namespace['action_issue'](rec)
                 self.assertEqual(executed, ['issue'])
+                self.assertEqual(rec.source_location_id.locked, kind != "loss")
+                self.assertEqual(rec.dest_location_id.locked, kind == "transfer")
 
     def test_contract_execution_requires_established_approval(self):
         path = MODEL.parents[1] / 'support/contract_center.py'

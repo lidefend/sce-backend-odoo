@@ -928,6 +928,12 @@ verify.payment.work_projection.orm: guard.prod.forbid
 	  MODULE=smart_construction_core \
 	  TEST_TAGS=/smart_construction_core:TestPaymentRequestWorkItemService,/smart_construction_core:TestPaymentRequestAvailableActionsBackend
 
+.PHONY: verify.material.stock_outbound.orm
+verify.material.stock_outbound.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_core $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core LOCAL_TEST_REUSE_DATABASE=1 \
+	  TEST_TAGS=/smart_construction_core:TestCostFactModelV2.test_native_project_material_warehouse_issue_return_and_cost,/smart_construction_core:TestCostFactModelV2.test_project_material_return_creates_negative_operational_fact,/smart_construction_core:TestCostFactConcurrencyV2.test_concurrent_project_returns_conserve_original_issue_quantity,/smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority,/smart_construction_core:TestCostFactModelV2.test_protected_material_inventory_count_uses_native_facts,/smart_construction_core:TestCostFactConcurrencyV2.test_protected_storage_orders_real_native_receipt_and_material_issue,/smart_construction_core:TestCostFactConcurrencyV2.test_material_storage_activation_drains_native_ordinary_snapshot
+
 verify.changed.odoo.tests.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/dev/changed_odoo_tests.py scripts/dev/local_test_inputs.py scripts/dev/run_changed_odoo_tests.py scripts/ci/prepare_local_test_profile.py scripts/verify/test_local_test_runner.py scripts/dev/product_test_template_archive.py scripts/verify/test_product_test_template_archive.py scripts/verify/test_changed_odoo_tests.py scripts/verify/test_local_test_inputs.py scripts/verify/test_run_changed_odoo_tests.py
 	@python3 -m unittest scripts.verify.test_local_test_runner scripts.verify.test_product_test_template_archive scripts.verify.test_changed_odoo_tests scripts.verify.test_local_test_inputs scripts.verify.test_run_changed_odoo_tests

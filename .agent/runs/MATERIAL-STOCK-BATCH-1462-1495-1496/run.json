@@ -1,0 +1,124 @@
+{
+  "schema_version": 2,
+  "id": "MATERIAL-STOCK-BATCH-1462-1495-1496",
+  "branch": "feature/material-stock-batch-1462-1495-1496",
+  "status": "active",
+  "baseline_sha": "2459c7da42492f17531dcdb1794f1a1a936fb6f3",
+  "goal": ".agent/goals/MATERIAL-STOCK-BATCH-1462-1495-1496.yaml",
+  "record": ".agent/runs/MATERIAL-STOCK-BATCH-1462-1495-1496/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-ACTUAL-1495.yaml",
+    ".agent/goals/MATERIAL-STOCK-1496.yaml",
+    ".agent/goals/MATERIAL-STOCK-BATCH-1462-1495-1496.yaml",
+    ".agent/runs/MATERIAL-ACTUAL-1495/run.json",
+    ".agent/runs/MATERIAL-STOCK-1496/run.json",
+    ".agent/runs/MATERIAL-STOCK-1496/scope.md",
+    ".agent/runs/MATERIAL-STOCK-BATCH-1462-1495-1496/run.json",
+    ".agent/runs/MATERIAL-STOCK-BATCH-1462-1495-1496/scope.md",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/support/stock_extend.py",
+    "addons/smart_construction_core/tests/material_stock_fixtures.py",
+    "addons/smart_construction_core/tests/test_cost_fact_concurrency_v2.py",
+    "addons/smart_construction_core/tests/test_cost_fact_model_v2.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_core/tests/native_model_field_reconciliation.py",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/codex_execution_allowlist.md",
+    "make/dev.mk",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/verify/business_config_approval_runtime_smoke.py",
+    "scripts/verify/business_flow_closure_audit.py",
+    "scripts/verify/material_cross_document_traceability_audit.py",
+    "scripts/verify/material_handling_evidence_audit.py",
+    "scripts/verify/material_purchase_request_downstream_strategy_audit.py",
+    "scripts/verify/material_role_permission_audit.py",
+    "scripts/verify/test_payment_approval_state_machine.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "材料合成只静态；精确16fc独占ORM原件复用相关输入。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration + affected existing targets",
+      "reason": "验证合成差异、已有码源证据输入及本批字段对账。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "校验最新主线下精确候选和唯一产品事实 ORM。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release",
+      "reason": "候选阶段尚未纳入发布。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "产品契约共享验证须读取同一生产输入的受管后端回执。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "material-approval": {
+      "target": "verify.payment.approval_state_machine.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
+    },
+    "native-field-scope": {
+      "target": "verify.contract.mechanism_impact.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
+      ]
+    },
+    "material-stock-orm": {
+      "target": "verify.material.stock_outbound.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/support/stock_extend.py",
+        "addons/smart_construction_core/tests/material_stock_fixtures.py",
+        "addons/smart_construction_core/tests/test_cost_fact_concurrency_v2.py",
+        "addons/smart_construction_core/tests/test_cost_fact_model_v2.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "make/dev.mk"
+      ]
+    }
+  },
+  "blockers": [
+    "正式浏览器的真实仓管盘点、原60五步及现场储位需最终组合 UAT。",
+    "本合成候选必须取得精确远端四项 CI、唯一产品事实和独立终审。"
+  ],
+  "next_exact_step": "核对净差和旧回执影响输入，提交独立候选终审，获准后交远端精确 CI，正式部署后完成浏览器业务闭环。",
+  "validation_trace": "源16fc本地精确7/7，attempt 1798617163299158501。仅引用实际原始结果，合成候选不继承旧远端 CI。",
+  "native_reuse": {
+    "candidate_digest": "507f95347b37fbb22c3c64dd476574c8db43c3ff174f180ce12164cddf6b09a6",
+    "decision": "P1 材料业务闭环沿用原生库存、移动、估值、盘点和实际收货。P4 通过既有定向字段事实对账。",
+    "upstream": "原生 stock.location、stock.quant、stock.move、stock.move.line、stock.picking、原单退货、原因向导与 stock valuation layers。",
+    "gap": "普通原生库存不能说明同实物桶属于哪个项目。需要由既有材料采购验收及实收来源建立可验证资格。",
+    "extension": "已授权的真实储位承担保护和原生实物写入的并发边界，材料出库引用原单真实移动。确认、原生估值和项目消耗保留单一事务。原生回单及盘点的原因动作均使用实际记录。仅静态条件符合的字段通过现有 installed 对账。",
+    "verification": "16fc 精确隔离7/7（1798617163299158501），真实角色仓库实收和直送、保护启用与预留、同实物桶竞争两序、原生盘点及V2、领退料库存与成本。最新合成静态及精确计划、正式远端和真实浏览器按各自实际证据判定。"
+  }
+}

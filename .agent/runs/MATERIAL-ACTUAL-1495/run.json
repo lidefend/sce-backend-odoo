@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "分离进场验收计划与实绩，草稿留零，提交和确认校验实到与合格/拒收数量，入库仅承接合格实绩。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "MATERIAL-ACTUAL-1495",
+  "branch": "fix/material-actual-1495",
+  "status": "active",
+  "goal": ".agent/goals/MATERIAL-ACTUAL-1495.yaml",
+  "record": ".agent/goals/MATERIAL-ACTUAL-1495.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-ACTUAL-1495.yaml",
+    ".agent/runs/MATERIAL-ACTUAL-1495/run.json",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/business_config_approval_runtime_smoke.py",
+    "scripts/verify/material_handling_evidence_audit.py",
+    "scripts/verify/material_role_permission_audit.py",
+    "scripts/verify/business_flow_closure_audit.py",
+    "scripts/verify/material_cross_document_traceability_audit.py",
+    "scripts/verify/material_purchase_request_downstream_strategy_audit.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_core/tests/native_model_field_reconciliation.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "backend"
+  },
+  "baseline_sha": "98d89401fea45334d704c2fe37a8b28ddd7268c2",
+  "checks": {
+    "material": {
+      "kind": "offline",
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_core/tests/test_p0_state_closure.py",
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "scripts/verify/business_config_approval_runtime_smoke.py",
+        "scripts/verify/material_handling_evidence_audit.py",
+        "scripts/verify/material_role_permission_audit.py",
+        "scripts/verify/business_flow_closure_audit.py",
+        "scripts/verify/material_cross_document_traceability_audit.py",
+        "scripts/verify/material_purchase_request_downstream_strategy_audit.py"
+      ]
+    },
+    "defaults": {
+      "kind": "offline",
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
+      ]
+    }
+  },
+  "validation_trace": "verify.payment.approval_state_machine.unit",
+  "evidence": {},
+  "blockers": [],
+  "next_exact_step": "独立离线验证两种来源、分批、零值、全拒、审批和入库，不接运行库。"
+}

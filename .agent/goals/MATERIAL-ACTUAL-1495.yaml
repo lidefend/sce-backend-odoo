@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MATERIAL-ACTUAL-1495",
+    "status": "active",
+    "title": "进场验收数量按实登记",
+    "objective": "分离进场验收计划与实绩，草稿留零，提交和确认校验实到与合格/拒收数量，入库仅承接合格实绩。 核验自有静态选项不变时撤销默认值的选测与安装事实。",
+    "formal_product_layer": "P1 smart_construction_core",
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_core/tests/test_p0_state_closure.py",
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "scripts/verify/business_config_approval_runtime_smoke.py",
+        "scripts/verify/material_handling_evidence_audit.py",
+        "scripts/verify/material_role_permission_audit.py",
+        "scripts/verify/business_flow_closure_audit.py",
+        "scripts/verify/material_cross_document_traceability_audit.py",
+        "scripts/verify/material_purchase_request_downstream_strategy_audit.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
+      ],
+      "product_behavior": "分离进场验收计划与实绩，草稿留零，提交和确认校验实到与合格/拒收数量，入库仅承接合格实绩。"
+    }
+  }
+}
