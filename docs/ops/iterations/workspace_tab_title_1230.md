@@ -29,3 +29,9 @@
 ## 同步选测
 
 在 `9fe7fce20` 补正任务基线与本记录后，`frontend_dev_incremental.py --plan-branch` 选择 7 个文件对应的 8 项离线目标，后端目标为零。登记、严格类型、源码 lint、组件清单、前端静态收敛、页头、路由权威共 7 项执行通过。`make agent.run.resume` 判定 `verify.frontend.page_identity` 原 128 项断言可复用。原始输出在本工作树 `.runtime/workspace-tab/sync-27a8033de/` 下的 `plan.log`、`offline.log`、`targets.log`、`resolved.log` 和 `receipt-comparison-v2.log`。这组结果仅用于本地增量核查。
+
+## 已发布分支再次同步
+
+`cfe055c58` 保留原候选 `326149017`，合入主线 `93e011b9a5a4ccf37c712bd7518d154238f309a1`。任务比较基线随第二父提交更新，避免将已经合入主线的角色和菜单变更计入本次选测。537 项分支登记合并完整。唯一冲突由原组件清单生成器解决，只有 inputDigest 变化。路由与生命周期断言字节未改。
+
+新前端树为 `82c1e258b836973fce785616b5d344575441a750`。与先前浏览器输入相比，主线改动包含表单映射器、生成的语义注册表以及两个浏览器脚本。原件 258 项校验通过，先前两种尺寸和 Delete 结果仅作为历史证据。本轮限离线与远端检查，联合前端的财务经办实机复验另行调度。原始日志目录为本工作树 `.runtime/workspace-tab/sync-93e011b9a/`。

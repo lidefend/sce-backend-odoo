@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "baseline_sha": "93e011b9a5a4ccf37c712bd7518d154238f309a1",
   "scope": [
     ".agent/runs/WORKSPACE-TAB-TITLE-1230/run.json",
     ".agent/active-runs.json",
@@ -62,7 +62,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Await the coordinated base and publishing window. Recheck input changes and complete outstanding selected checks before PR integration.",
+  "next_exact_step": "Verify the seven-path delta against the merged main parent and update the existing Draft. A fresh ordinary finance browser check on the combined frontend is pending scheduling.",
   "id": "WORKSPACE-TAB-TITLE-1230",
   "branch": "fix/workspace-tab-title-1230",
   "status": "verification_pending",
