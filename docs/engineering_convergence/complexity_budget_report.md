@@ -267,6 +267,7 @@ Generated from repository source files. This report is informational during the 
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
+| 875 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
@@ -279,7 +280,6 @@ Generated from repository source files. This report is informational during the 
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
-| 853 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 852 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 849 | Python source | `scripts/verify/guard_registry_audit.py` |
 | 849 | Python source | `scripts/verify/test_system_performance_baseline.py` |

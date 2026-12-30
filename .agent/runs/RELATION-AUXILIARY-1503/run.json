@@ -20,8 +20,8 @@
     "docs/engineering_convergence/split_plan_queue.md"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "existing governed local verification; no runtime or database access"
+    "kind": "runtime",
+    "authority": "existing static verification and the governed disposable local.test core clone"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -67,7 +67,8 @@
     "Ordinary buyer evidence on the original product-equivalent run: the RFQ line native Action 1002/form 1453/record 1 produced a final scene shell with HTTP 200, but the relation search did not receive executable source metadata. The text relation remained available.",
     "The existing publication-row resolver remains unchanged. The new projection uses the published, record-bound native Action contract's status and pre-evaluated domain and the form's native modal target. This adds no publication entry, permission, or action execution path.",
     "The original relation execution replays native V2 exactly once and still compares server-produced source and its native view token. Readonly source validation, field identity and relation domain remain in that call path.",
-    "Original source replay fails as expected; final API boundary 99/99 and V2 assembler 73/73 passed, with four snapshots valid. The unchanged auxiliary purchase item acceptance test now exercises the actual API route. Installed state and browser acceptance were not executed."
+    "Original source replay fails as expected; final API boundary 99/99 and V2 assembler 73/73 passed, with four snapshots valid.",
+    "The separately targeted TestPurchaseItemHandoff.test_unregistered_rfq passed 1/1 at 01eaeaab14749c2167dfc1b94497f4291eea28fb through the final native auxiliary form and the advanced search API. The subsequent test-only change checks the native Can Be Purchased and Services filters in the same isolated core template. The RFQ method remains affected-scenario evidence apart from the standard product fact selector; browser acceptance is outstanding."
   ],
   "local_evidence": {
     "original-replay": {
@@ -77,6 +78,10 @@
     "relation-boundaries": {
       "path": ".runtime/relation-auxiliary-1503/relation-boundaries.log",
       "sha256": "2fbfd1fd3d7743597dcd09653e57a6bf01efdb4a3f5feb15817ba5cdfefd992d"
+    },
+    "installed-rfq-source": {
+      "path": ".runtime/test-baseline/1798607491547588765/receipt.json",
+      "sha256": "f9fda2ca913338b61232ca27dc6c6f530d5718f700ace18d62dd040712d076d2"
     },
     "cache-guard": {
       "path": ".runtime/relation-auxiliary-1503/cache-guard.log",
