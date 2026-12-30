@@ -54,7 +54,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             self.assertFalse(model.check_access_rights('create', raise_exception=False))
         self.assertFalse(self.manager.has_group('base.group_system'))
 
-    def test_workflow_runtime_relations_readable_without_definition_write(self):
+    def test_business_config_admin_cannot_access_legacy_workflow_definitions(self):
         other = self.env['res.company'].create({'name': 'Synthetic workflow other company'})
         self.register_business_company(other)
         for company in (self.env.company, other):
@@ -68,12 +68,9 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             })
             for record in (definition, node):
                 managed = record.with_user(self.manager)
-                if company == self.env.company:
-                    self.assertEqual(managed.read(['display_name'])[0]['id'], record.id)
-                else:
-                    with self.assertRaises(AccessError):
-                        managed.read(['display_name'])
-                for operation in ('create', 'write', 'unlink'):
+                with self.assertRaises(AccessError):
+                    managed.read(['display_name'])
+                for operation in ('read', 'create', 'write', 'unlink'):
                     self.assertFalse(managed.check_access_rights(operation, raise_exception=False))
                 with self.assertRaises(AccessError):
                     managed.write({'name': 'Not permitted'})
