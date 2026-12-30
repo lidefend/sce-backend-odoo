@@ -3283,6 +3283,7 @@ RULES = (
         "addons/smart_construction_core/data/product_menu_source.json",
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",

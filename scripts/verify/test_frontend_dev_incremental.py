@@ -4538,6 +4538,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_role_catalog_inputs_select_construction_policy_maps_guard(self) -> None:
         inputs = (
+            "addons/smart_construction_core/services/locked_menu_policy_contract.py",
             "addons/smart_construction_core/core_extension_policy_maps.py",
             "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
             "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
