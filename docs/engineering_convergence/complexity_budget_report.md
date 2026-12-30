@@ -16,12 +16,12 @@ Generated from repository source files. This report is informational during the 
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8012 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7968 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7587 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7598 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7303 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
-| 5068 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 5115 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4979 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4925 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
@@ -218,10 +218,10 @@ Generated from repository source files. This report is informational during the 
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
 | 1067 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
+| 1065 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
-| 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1033 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
@@ -265,8 +265,8 @@ Generated from repository source files. This report is informational during the 
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
 | 896 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |
 | 896 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
+| 893 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 893 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
-| 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 892 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
@@ -336,12 +336,12 @@ Generated from repository source files. This report is informational during the 
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8012 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7968 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7587 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7598 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7303 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
-| 5068 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 5115 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4979 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4925 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |

@@ -3452,6 +3452,58 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             ["legacy_visible_02", "legacy_visible_01", "legacy_visible_03"],
         )
 
+    def test_low_level_menu_contract_uses_the_published_native_target(self):
+        action = types.SimpleNamespace(res_model="x.authorized", view_ids=[], view_mode="tree,form")
+        menu = types.SimpleNamespace(action=types.SimpleNamespace(id=71))
+        models = {"ir.actions.act_window": Mock(), "ir.ui.menu": Mock()}
+        models["ir.actions.act_window"].sudo().browse().exists.return_value = action
+        models["ir.ui.menu"].sudo().browse().exists.return_value = menu
+        handler = self.module.UiContractV2Handler(env=models)
+        declaration = {"code": "entry.fixture.menu", "target": {"menu_id": 61, "action_id": 71}}
+        authority = {"primary_actions": [{
+            "scene_key": declaration["code"], "menu_id": 61, "action_id": 71,
+        }]}
+        request = {
+            "op": "model", "model": "x.unrelated", "menuId": 61,
+            "actionId": 72, "action_xmlid": "fixture.unrelated", "view_type": "form",
+            "record_id": 201, "context": {"active_action_id": 72, "active_menu_id": 62},
+        }
+        dispatch = handler._handle_contract
+        canonical = types.SimpleNamespace(ok=True, code=200, meta={})
+
+        def read_native(params, *, scene_native_request=False):
+            if scene_native_request:
+                self.assertEqual((params["menu_id"], params["action_id"], params["model"]), (61, 71, "x.authorized"))
+                self.assertEqual((params["op"], params["view_type"], params["record_id"]), ("model", "form", 201))
+                self.assertEqual(params["context"], {"active_menu_id": 61, "active_action_id": 71})
+                self.assertFalse({"menuId", "actionId", "action_xmlid"} & params.keys())
+                return canonical
+            return dispatch(params)
+
+        with patch.object(handler, "_scene_declaration", return_value=declaration), patch.object(
+            self.module, "published_route_authority", return_value=authority,
+        ), patch.object(handler, "_handle_contract", side_effect=read_native):
+            self.assertIs(handler._handle_contract(request), canonical)
+            invalid = handler._handle_contract({**request, "menuId": 62, "scene_key": declaration["code"]})
+        self.assertEqual(invalid.code, 403)
+        self.assertEqual(invalid.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+
+    def test_boolean_compile_context_does_not_skip_menu_binding(self):
+        env = types.SimpleNamespace(context={self.module.BUSINESS_CONFIG_COMPILE_CONTEXT: True})
+        handler = self.module.UiContractV2Handler(env=env)
+        params = {"op": "model", "model": "x.authorized", "menu_id": 61, "max_containers": "invalid"}
+        with patch.object(self.module, "published_route_authority", return_value={}) as authority:
+            denied = handler._handle_contract(params)
+            authority.assert_called_once_with(env)
+            env.context[self.module.BUSINESS_CONFIG_COMPILE_CONTEXT] = self.module.BUSINESS_CONFIG_COMPILE_AUTHORITY
+            internal = handler._handle_contract(params)
+            authority.assert_called_once_with(env)
+
+        self.assertEqual(denied.code, 403)
+        self.assertEqual(denied.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+        self.assertEqual(internal.code, 400)
+        self.assertIn("max_containers", internal.error["message"])
+
     def test_scene_contract_distinguishes_no_admission_from_a_malformed_declaration(self):
         handler = self.module.UiContractV2Handler(env=object())
         params = {"scene_key": "entry.smart_construction_core.menu_sc_project_project"}

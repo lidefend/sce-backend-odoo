@@ -756,9 +756,20 @@ class TestScenarioDirectInitialization(
         actor = subject.with_context(allowed_company_ids=home.ids)
         self.assertTrue(open_entry(actor).ok)
         different_action = self.env.ref(module + "action_sc_product_social_fund_v1")
-        mismatched = open_entry(actor, action_id=different_action.id)
-        self.assertFalse(mismatched.ok)
-        self.assertIn(mismatched.code, (403, 409))
+        for overrides in (
+            {"action_id": different_action.id, "model": different_action.res_model},
+            {"source_type": "scene_contract"},
+        ):
+            contract = open_entry(actor, **overrides)
+            self.assertTrue(contract.ok, contract.error)
+            target = contract.data["sceneEnvelope"]["nativeTarget"]
+            self.assertEqual(
+                (target["menuId"], target["actionId"], target["model"]),
+                (asset_entry.id, action.id, action.res_model),
+            )
+            identity = contract.data["nativeActionContract"]["identity"]
+            self.assertEqual((identity["actionId"], identity["model"]), (action.id, action.res_model))
+            self.assertEqual(contract.data["pageInfo"]["model"], action.res_model)
         with self.env.cr.savepoint() as constrained:
             ancestor.write({"groups_id": [fields.Command.set([
                 self.env.ref(module + "group_sc_cap_config_admin").id,

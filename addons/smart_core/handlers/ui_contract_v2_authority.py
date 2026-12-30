@@ -605,6 +605,14 @@ def resolve_scene_native_request(
     if declared_view_id > 0:
         native_params["view_id"] = declared_view_id
 
+    request_context = native_params.get("context")
+    if menu_id and isinstance(request_context, dict):
+        native_params["context"] = {
+            **request_context,
+            "active_menu_id": menu_id,
+            "active_action_id": action_id,
+        }
+
     record_id_from = str(
         target.get("record_id_from") or target.get("recordIdFrom") or ""
     ).strip()
