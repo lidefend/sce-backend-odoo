@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "baseline_sha": "2459c7da42492f17531dcdb1794f1a1a936fb6f3",
   "scope": [
     ".agent/active-runs.json",
     ".agent/runs/PROJECT-PROGRESS-1498/run.json",
@@ -67,7 +67,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "离线验证组合差异和受影响范围，待统一安装验证。",
+  "next_exact_step": "核对施工净差及离线发布预检，原 739f85e64 隔离回执保留为分项证据，按新基线受影响输入验证。",
   "id": "PROJECT-PROGRESS-1498",
   "branch": "fix/project-progress-1498",
   "status": "active",
