@@ -4825,6 +4825,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "addons/smart_core/models/platform_tenant_management.py": [
                 "verify.local.development_lifecycle.unit",
+                "verify.platform.database.governance.guard",
                 "verify.platform.database.rehearsal.unit",
                 "verify.platform.duty.contract.unit",
                 "verify.platform.multi_company.orm",
@@ -4851,6 +4852,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "scripts/verify/platform_database_governance_guard.py": [
                 "verify.platform.database.governance.guard",
+            ],
+            "scripts/ops/platform_database_rehearsal_runtime.py": [
+                "verify.platform.database.governance.guard",
+                "verify.platform.database.rehearsal.unit",
+                "verify.platform.duty.contract.unit",
+                "verify.platform.namespace.enrollment.evidence.unit",
+                "verify.platform.namespace.register.unit",
             ],
             "scripts/verify/test_platform_database_governance.py": [
                 "verify.platform.database.governance.guard",
