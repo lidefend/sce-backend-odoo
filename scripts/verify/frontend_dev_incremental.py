@@ -4960,8 +4960,10 @@ FORBIDDEN_DEVELOPMENT_TARGET_PARTS = ("quick", "build", "browser", "release", "f
 DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     # Offline tests of release tooling, not release/browser execution.
     "verify.frontend.release_tools.unit",
+    "verify.product.release.version",
     "verify.product_menu_release_gate.contract.unit",
     "verify.release.business_completion.unit",
+    "verify.release.tooling",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
     # Synthetic local import receipts in a loopback browser.
