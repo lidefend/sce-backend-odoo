@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3b1bc1b57b12a0b6270f28d928df5a446f9dd36a",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
+    ".agent/runs/V2-NATIVE-APPROVAL-PROOF/run.json",
+    ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing isolated Release L3 method selectors on the frozen release source."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Assert native approval identity, runtime permission and actual execution through the existing release business completion entry."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "REPLACE_INTEGRATION_SCOPE_AGAINST_CURRENT_TARGET_BASE"
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.release.business_completion.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "config/ci/release_business_completion_v1.json",
+        "scripts/ci/release_business_completion.py",
+        "scripts/ci/test_release_business_completion.py",
+        "make/dev.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run Release L3 on the isolated test carrier, then verify exact PR gates before changing the frozen release.",
+  "id": "V2-NATIVE-APPROVAL-PROOF",
+  "branch": "fix/v2-native-approval-proof",
+  "status": "active",
+  "goal": ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
+  "record": ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md"
+}
