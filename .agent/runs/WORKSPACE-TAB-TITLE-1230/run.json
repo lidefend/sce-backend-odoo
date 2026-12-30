@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "1c983e363e2f00d6ef1b52b469b47c00a28c5f0a",
+  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
   "scope": [
     ".agent/runs/WORKSPACE-TAB-TITLE-1230/run.json",
     ".agent/active-runs.json",
@@ -62,7 +62,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Hand off the local candidate for batch review and verify the live desktop and narrow-screen labels after integration.",
+  "next_exact_step": "Await the coordinated base and publishing window. Recheck input changes and complete outstanding selected checks before PR integration.",
   "id": "WORKSPACE-TAB-TITLE-1230",
   "branch": "fix/workspace-tab-title-1230",
   "status": "verification_pending",
@@ -70,10 +70,11 @@
   "record": "docs/ops/iterations/workspace_tab_title_1230.md",
   "evidence": {
     "original": "#1502 ux-local-1230-approval-tab/receipt.json SHA256 c0533bc85422ac7867b9ac3eb40608cec23034f14550b98c4d65f6fca9899a85",
-    "not_run": "Offline only. No live tenant, ORM, push, PR or deployment.",
+    "not_run": "No new runtime, ORM, PR or deployment during sync. The earlier browser window had an empty approval queue. Selected-record restoration and screen reader use remain unverified.",
     "history-red": ".runtime/workspace-tab/history-red.log SHA256 5af2a3848b974835816cf2f09d653b89acd9b7aae9ef728ac2fb5cb5630661f6",
     "final": ".runtime/workspace-tab/final.log SHA256 6856858db7d2c578af352947953b6019aa34263fe1990fb0c3ff2d99522b8758",
     "tab-state": ".runtime/workspace-tab/tab-state.log SHA256 6f624b947a8d2e9ba7108ca19d54ec234b227ccec33361c6f43a445b1cc335b1",
-    "types": ".runtime/workspace-tab/types.log SHA256 a4093f9e2ee2c7cbfcccb2546bad1361653f9c62b6146645153fadafb67e781a"
+    "types": ".runtime/workspace-tab/types.log SHA256 a4093f9e2ee2c7cbfcccb2546bad1361653f9c62b6146645153fadafb67e781a",
+    "browser_comparison": "fe-window-1502/summary.json SHA256 aa86291f78a63c3b16307eccaa045f72b5fec6f77e94d81df561e118c917128c, frontend c75f2f26f35a2a59f4bdb59b32c795c866e1ffeb. Historical journey only, not a new run."
   }
 }
