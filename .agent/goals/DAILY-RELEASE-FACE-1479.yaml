@@ -17,7 +17,7 @@ goal:
       - Verify the declared active internal principal for each pending published face in the read-only duty plan.
       - Bind resumed release steps to the target revision and completed receipts.
     exclusions:
-      - Product authorization, tenant writes, deployment, package installation, and PR publication
+      - Product authorization, tenant writes, deployment, package installation, and PR merge
   acceptance:
     - Missing, blank, and mismatched identities fail before the sync runner.
     - Distinct demo and customer duties receive their own verified principals.

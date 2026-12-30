@@ -11,9 +11,11 @@
     ".agent/goals/DAILY-RELEASE-FACE-1479.yaml",
     ".agent/runs/DAILY-RELEASE-FACE-1479/run.json",
     ".agent/runs/DAILY-RELEASE-FACE-1479/scope.md",
+    "config/ci/path_ownership_v1.json",
     "config/ops/daily_runtime_database_duties.v1.json",
     "docs/ops/daily_dev_runtime_repo_policy_v1.md",
     "make/codex.mk",
+    "scripts/ci/test_ci_path_ownership.py",
     "scripts/ops/daily_runtime_database_duty.py",
     "scripts/ops/daily_runtime_published_face_converge.py",
     "scripts/ops/daily_runtime_release_orchestration.py",
@@ -44,5 +46,5 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Independent review of the local candidate and tenant declaration binding."
+  "next_exact_step": "Publish one Draft on the verified candidate and collect its four required CI results."
 }
