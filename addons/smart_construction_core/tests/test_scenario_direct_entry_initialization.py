@@ -1862,11 +1862,44 @@ class TestScenarioDirectInitialization(
             (True, True, True, False),
         )
 
+    def _native_lifecycle_actor(self, role_code):
+        from ..services.product_default_roles import product_default_role, resolve_product_default_groups
+        from .business_case import BusinessTransactionCase
+
+        tenant_key = f"native-lifecycle-{role_code.replace('_', '-')}"
+        company = self.env["res.company"].create({"name": f"Lifecycle fixture {role_code}"})
+        BusinessTransactionCase.register_business_company(company, tenant_key=tenant_key)
+        user = self.env["res.users"].with_context(no_reset_password=True).create({
+            "login": tenant_key,
+            "name": tenant_key,
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "groups_id": [fields.Command.set(self.env.ref("base.group_user").ids)],
+        })
+        source = f"fixture:native_lifecycle:{role_code}"
+        role = product_default_role(role_code, self.env)
+        groups = resolve_product_default_groups(self.env, role)
+        user._sc_replace_group_authority_source(source, groups.ids)
+        if role_code == "tenant_owner":
+            self.env["ir.config_parameter"].sudo().set_param("sc.tenant.bound_tenant_key", tenant_key)
+            user._sc_update_tenant_owner_company_source(source, tenant_key)
+        return user.with_user(user).with_context(allowed_company_ids=company.ids).env
+
     def _assert_workbench_native_lifecycle(self):
         menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
-        model = self.env["sc.workbench.item"]
         with self.env.cr.savepoint() as workbench_fixture:
-            values = {"name": "工作台事项生命周期验证", "fact_type": "my_todo"}
+            actor = self._native_lifecycle_actor("pm")
+            model = actor["sc.workbench.item"]
+            project = actor["project.project"].create({
+                "name": "工作台事项验证项目",
+                "company_id": actor.company.id,
+                "user_id": actor.uid,
+            })
+            values = {
+                "name": "工作台事项生命周期验证",
+                "fact_type": "my_todo",
+                "project_id": project.id,
+            }
             with self.assertRaisesRegex(UserError, "必须从草稿开始"):
                 model.with_context(default_state="done").create(values.copy())
             item = model.create(values)
@@ -1887,7 +1920,7 @@ class TestScenarioDirectInitialization(
                     item.invalidate_recordset(["state"])
                     self.assertEqual(item.state, state)
 
-                self._assert_native_fact_lifecycle_form(item, menu, state, editable_field="name")
+                self._assert_native_fact_lifecycle_form(item, menu, state, editable_field="name", user=actor.user)
                 if state == "cancel":
                     with self.assertRaisesRegex(UserError, "须重置为草稿"), self.env.cr.savepoint():
                         item.write({"name": "不能修改"})
@@ -1905,7 +1938,7 @@ class TestScenarioDirectInitialization(
                 self.assertEqual(item.state, "done")
                 self.assertEqual(item.name, "工作台事项生命周期验证")
 
-            alternate = model.create({"name": "工作台事项合法转换验证", "fact_type": "my_todo"})
+            alternate = model.create({**values, "name": "工作台事项合法转换验证"})
             for transition, state in (
                 (alternate.action_cancel, "cancel"), (alternate.action_reset_draft, "draft"),
                 (alternate.action_submit, "in_progress"), (alternate.action_reset_draft, "draft"),
@@ -1918,8 +1951,9 @@ class TestScenarioDirectInitialization(
         self.assertFalse((item | alternate).exists())
 
     def _assert_document_admin_native_lifecycle(self):
-        model = self.env["sc.document.admin.document"]
         with self.env.cr.savepoint() as document_fixture:
+            actor = self._native_lifecycle_actor("tenant_owner")
+            model = actor["sc.document.admin.document"]
             records = model.browse()
             for menu_xmlid, editable_field, facts in (
                 ("menu_sc_certificate_registration", "certificate_no", {
@@ -1937,7 +1971,7 @@ class TestScenarioDirectInitialization(
                 with self.assertRaisesRegex(UserError, "必须从草稿开始"):
                     model.create({"name": "不能直接完成的资料证照", **facts, "state": "done"})
                 item = model.create({"name": "资料证照原生办理验证", **facts})
-                self.assertEqual(item.company_id, self.env.company)
+                self.assertEqual(item.company_id, actor.company)
                 records |= item
                 for operation, state in (
                     (None, "draft"), (item.action_submit, "in_progress"),
@@ -1948,7 +1982,9 @@ class TestScenarioDirectInitialization(
                         operation()
                     item.invalidate_recordset(["state"])
                     self.assertEqual(item.state, state)
-                    self._assert_native_fact_lifecycle_form(item, menu, state, editable_field=editable_field)
+                    self._assert_native_fact_lifecycle_form(
+                        item, menu, state, editable_field=editable_field, user=actor.user,
+                    )
                     if state == "cancel":
                         with self.assertRaisesRegex(UserError, "不能修改内容"), self.env.cr.savepoint():
                             item.write({"state": "draft", editable_field: "不能同时修改"})
