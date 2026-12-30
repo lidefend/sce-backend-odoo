@@ -281,6 +281,20 @@ class ProductReleaseTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload), encoding="utf-8")
 
+    def test_stable_snapshot_can_share_number_with_protocol_but_has_one_product_identity(self):
+        version = "7.8.9"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = {
+                "ui_contract_raw": {"product_version": version},
+                "protocol": {"contract_version": version, "schema_version": version},
+            }
+            self.write_derived_version_snapshot(root, payload)
+            self.assertEqual(version_guard.validate_derived_version_observations(root, version), [])
+            payload["protocol"]["product_version"] = version
+            self.write_derived_version_snapshot(root, payload)
+            self.assertTrue(version_guard.validate_derived_version_observations(root, version))
+
     def historical_identity(self):
         relative = next(iter(version_guard.HISTORICAL_IDENTITY_OBSERVATIONS))
         content = (ROOT / relative).read_bytes().decode("utf-8")

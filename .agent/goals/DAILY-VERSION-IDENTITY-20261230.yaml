@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal": {
     "id": "DAILY-VERSION-IDENTITY-20261230",
-    "title": "日常部署与受管发布沿用同一源版本",
+    "title": "正式发布与日常部署统一版本身份",
     "status": "active",
     "kind": "governed_delivery",
     "baseline_sha": "9b841658bde565a0da6acdeea6be2fa8b5f25d84",
@@ -21,6 +21,8 @@
       ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
       ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
       ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+      "VERSION",
+      "docs/contract/snapshots/system_init_intent_admin.json",
       "docs/engineering_convergence/complexity_budget_report.md",
       "docs/engineering_convergence/split_plan_queue.md",
       "schemas/release/release_candidate_report.v1.schema.json",
@@ -45,8 +47,12 @@
       "scripts/release/product_release.py",
       "scripts/release/release_candidate.py",
       "scripts/release/release_publication.py",
+      "scripts/release/test_customer_package_preflight.py",
+      "scripts/release/test_product_release.py",
       "scripts/release/test_release_candidate.py",
-      "scripts/release/test_release_publication.py"
+      "scripts/release/test_release_publication.py",
+      "scripts/verify/product_release_version_guard.py",
+      "scripts/verify/test_product_release_version_guard.py"
     ],
     "exclusions": [
       "Odoo product code, contracts, frontend source or business data",

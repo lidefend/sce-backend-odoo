@@ -11,6 +11,8 @@
     ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
     ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
     ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+    "VERSION",
+    "docs/contract/snapshots/system_init_intent_admin.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "schemas/release/release_candidate_report.v1.schema.json",
@@ -35,8 +37,12 @@
     "scripts/release/product_release.py",
     "scripts/release/release_candidate.py",
     "scripts/release/release_publication.py",
+    "scripts/release/test_customer_package_preflight.py",
+    "scripts/release/test_product_release.py",
     "scripts/release/test_release_candidate.py",
-    "scripts/release/test_release_publication.py"
+    "scripts/release/test_release_publication.py",
+    "scripts/verify/product_release_version_guard.py",
+    "scripts/verify/test_product_release_version_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -45,7 +51,7 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.daily.runtime.product_version.unit verify.daily.runtime.deployment_identity.unit verify.agent.ledger.unit verify.release.tooling verify.production.release_contract",
+      "entrypoint": "make verify.daily.runtime.product_version.unit verify.daily.runtime.deployment_identity.unit verify.agent.ledger.unit verify.release.tooling verify.production.release_contract verify.product.release.version",
       "reason": "Exercise exact source version, publication proof, hotfix and resume against served identities."
     },
     "remote_integration": {
@@ -117,8 +123,25 @@
         "scripts/verify/test_agent_ledger_consistency_guard.py"
       ],
       "kind": "offline"
+    },
+    "stable_product_identity": {
+      "target": "verify.product.release.version",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "docs/contract/snapshots/system_init_intent_admin.json",
+        "make/tenant_boundary.mk",
+        "release/product-release.yaml",
+        "scripts/ops/test_production_candidate_manifest_sync.py",
+        "scripts/release/customer_package_preflight.py",
+        "scripts/release/product_release.py",
+        "scripts/release/test_customer_package_preflight.py",
+        "scripts/release/test_product_release.py",
+        "scripts/verify/product_release_version_guard.py",
+        "scripts/verify/test_product_release_version_guard.py"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate the combined stable publication and daily identity chain, then sync to the historical scan correction on main."
+  "next_exact_step": "Sync to current main after the historical-scan PR, then verify and publish the exact stable source candidate."
 }

@@ -64,19 +64,20 @@ class CustomerPackagePreflightTests(unittest.TestCase):
         modules: list[str] | None = None,
         archive_sha: str | None = None,
         minimum_product_version: str | None = None,
-        maximum_product_version_exclusive: str = "2.0.0",
+        maximum_product_version_exclusive: str | None = None,
         required_contracts: list[str] | None = None,
     ) -> None:
         release = json.loads(subprocess.check_output(
             [sys.executable, str(PRODUCT_RELEASE), "--json"], cwd=ROOT, text=True
         ))
+        next_major = int(release["product_version"].split(".", 1)[0]) + 1
         payload = {
             "schema_version": "sce.tenant_customer_addon_package.v1",
             "package_kind": "tenant_customer_addon",
             "tenant_id": tenant_id,
             "modules": modules or ["sce_customer_sample"],
             "minimum_product_version": minimum_product_version or release["product_version"],
-            "maximum_product_version_exclusive": maximum_product_version_exclusive,
+            "maximum_product_version_exclusive": maximum_product_version_exclusive or f"{next_major}.0.0",
             "required_contracts": required_contracts or list(release["contracts"].values()),
             "archive_sha256": archive_sha or self.archive_sha,
             "signature": {"algorithm": "hmac-sha256", "key_id": "test-package-key", "value": ""},
@@ -228,9 +229,10 @@ class CustomerPackagePreflightTests(unittest.TestCase):
         self.assertFalse((self.root / "prepared").exists())
 
     def test_incompatible_product_version_fails_before_preparation(self) -> None:
+        next_major = int((ROOT / "VERSION").read_text().split(".", 1)[0]) + 1
         self.write_package_manifest(
-            minimum_product_version="2.0.0",
-            maximum_product_version_exclusive="3.0.0",
+            minimum_product_version=f"{next_major}.0.0",
+            maximum_product_version_exclusive=f"{next_major + 1}.0.0",
         )
         result = self.run_preflight()
         self.assertNotEqual(0, result.returncode)

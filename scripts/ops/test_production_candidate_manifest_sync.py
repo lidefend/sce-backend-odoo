@@ -31,13 +31,14 @@ class CandidateManifestSyncTests(unittest.TestCase):
         source_sha = "a" * 40
         digest = "sha256:" + "b" * 64
         repository = "ghcr.io/lidefend/sce-product"
+        version = "7.8.9"
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
-            image = {"source_sha": source_sha, "image_digest": digest, "product_version": "2.0.0"}
+            image = {"source_sha": source_sha, "image_digest": digest, "product_version": version}
             release = {
                 "source_sha": source_sha,
                 "image_digest": digest,
-                "release_version": "2.0.0",
+                "release_version": version,
                 "registry_repository": repository,
                 "registry_refs": [f"{repository}@{digest}"] * 2,
             }
@@ -48,8 +49,8 @@ class CandidateManifestSyncTests(unittest.TestCase):
                 f"{sync.sha256(manifest)}  product-release-manifest.json\n"
             )
             with mock.patch.object(sync, "SECURE_ROOT", directory):
-                self.assertEqual(set(sync.validate(directory, source_sha, digest, "2.0.0")), set(sync.FILES))
-                for wrong_digest, wrong_version in ((digest, "2.0.0-rc.2"), ("sha256:" + "c" * 64, "2.0.0")):
+                self.assertEqual(set(sync.validate(directory, source_sha, digest, version)), set(sync.FILES))
+                for wrong_digest, wrong_version in ((digest, f"{version}-rc.2"), ("sha256:" + "c" * 64, version)):
                     with self.subTest(version=wrong_version, digest=wrong_digest), self.assertRaises(sync.SyncError):
                         sync.validate(directory, source_sha, wrong_digest, wrong_version)
 
