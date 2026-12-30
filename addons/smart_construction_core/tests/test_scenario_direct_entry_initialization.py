@@ -3731,6 +3731,10 @@ class TestScenarioDirectInitialization(
         from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import _ui_data_source_extra_params
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
+        from odoo.addons.smart_core.handlers.chatter_followers import (
+            ChatterFollowersListHandler,
+            ChatterFollowersUpdateHandler,
+        )
         from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
         from .business_case import BusinessTransactionCase
@@ -3990,6 +3994,17 @@ class TestScenarioDirectInitialization(
             self.assertEqual(admin.sc_business_role_authorization_state, "none")
 
             target = managed_users.browse(ordinary.id)
+            follower_params = {"model": "res.users", "res_id": ordinary.id}
+            company_scope = {"company_id": company.id}
+
+            def read_followers(context):
+                self.assertFalse(actor_env.su)
+                return ChatterFollowersListHandler(
+                    actor_env, context=context, payload={"params": follower_params},
+                ).handle()
+
+            active_followers = read_followers(company_scope)
+            self.assertIsInstance(active_followers, tuple, active_followers)
             with self.env.cr.savepoint() as inactive_fixture:
                 ordinary.write({"active": False})
                 # Use the actual employee action and the same non-sudo actor for both reads.
@@ -4020,6 +4035,18 @@ class TestScenarioDirectInitialization(
                     actor_env, context={"company_id": self.env.company.id}, payload=request,
                 ).handle()
                 self.assertEqual(denied["code"], 404)
+                inactive_followers = read_followers(company_scope)
+                self.assertIsInstance(inactive_followers, tuple, inactive_followers)
+                self.assertEqual(inactive_followers[0]["items"], active_followers[0]["items"])
+                self.assertFalse(inactive_followers[0]["can_follow"])
+                self.assertFalse(inactive_followers[0]["can_unfollow"])
+                denied_followers = read_followers({"company_id": self.env.company.id})
+                self.assertEqual(denied_followers["error"]["code"], "PROJECT_SCOPE_DENIED")
+                denied_update = ChatterFollowersUpdateHandler(
+                    actor_env, context=company_scope, payload={"params": {**follower_params, "action": "follow"}},
+                ).handle()
+                self.assertEqual(denied_update["error"]["code"], "PROJECT_SCOPE_DENIED")
+                print("ARCHIVED_RECORD_FOLLOWERS=active_archived_read_company_and_update_denied", flush=True)
                 request_context = _ui_data_source_extra_params({
                     "context": {"default_user_id": ordinary.id},
                     "context_raw": repr({"default_user_id": ordinary.id}),

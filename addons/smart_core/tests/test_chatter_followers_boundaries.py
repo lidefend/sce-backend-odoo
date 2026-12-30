@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
+import ast
 import importlib.util
 import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock
 
 
 class _BaseIntentHandler:
@@ -89,10 +91,107 @@ class TestChatterFollowerBoundaries(unittest.TestCase):
         self.assertTrue(write_contract["write_proxy"])
         self.assertIn("mail.followers", write_contract["authorities"])
 
+    @staticmethod
+    def _follower_target():
+        Model = MagicMock()
+        record = Model.browse.return_value.exists.return_value
+        record.id = 9
+        record._name = "x.model"
+        record._fields = {"message_follower_ids": object()}
+        env = MagicMock()
+        env.__contains__.return_value = True
+        env.__getitem__.return_value = Model
+        env.user.partner_id.id = 4
+        return env, Model, record
+
+    def test_scope_allows_archived_follower_reads_without_advertising_updates(self):
+        module = _load_handler()
+        env, Model, record = self._follower_target()
+        read_scope_model = Model.with_context.return_value
+        partners = record.message_partner_ids.exists.return_value
+        partners.__iter__.return_value = iter(())
+        context = {"company_id": 7}
+
+        def check_scope(model, record_id, params, request_context):
+            self.assertEqual((record_id, request_context), (9, context))
+            return model is read_scope_model, {"applied": True}
+
+        module.record_in_business_scope = check_scope
+        params = {"model": "x.model", "res_id": 9}
+        result = module.ChatterFollowersListHandler(env, params, context).handle()
+        self.assertIsInstance(result, tuple, result)
+        self.assertEqual(result[0]["items"], [])
+        self.assertFalse(result[0]["can_follow"])
+        self.assertFalse(result[0]["can_unfollow"])
+        Model.with_context.assert_called_once_with(active_test=False)
+        record.check_access_rule.assert_called_once_with("read")
+        partners.check_access_rule.assert_called_once_with("read")
+
+        Model.with_context.reset_mock()
+        update = module.ChatterFollowersUpdateHandler(
+            env, {**params, "action": "follow"}, context,
+        ).handle()
+        self.assertEqual(update["code"], 403)
+        Model.with_context.assert_not_called()
+        record.message_subscribe.assert_not_called()
+
+    def test_active_target_preserves_follower_projection_and_update(self):
+        module = _load_handler()
+        env, Model, record = self._follower_target()
+        partner = types.SimpleNamespace(id=5, display_name="Synthetic follower", email="fixture@example.test")
+        record.message_partner_ids.exists.return_value.__iter__.return_value = [partner]
+        params = {"model": "x.model", "res_id": 9}
+
+        result, _meta = module.ChatterFollowersListHandler(env, params).handle()
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["items"][0]["partner_id"], partner.id)
+        self.assertTrue(result["can_follow"])
+        self.assertFalse(result["can_unfollow"])
+        result, _meta = module.ChatterFollowersUpdateHandler(
+            env, {**params, "action": "follow"},
+        ).handle()
+        self.assertTrue(result["result"]["is_following"])
+        record.message_subscribe.assert_called_once_with(partner_ids=[4])
+        Model.with_context.assert_not_called()
+
+    def test_archived_follower_lookup_preserves_company_and_native_read_boundary(self):
+        module = _load_handler()
+        params = {"model": "x.model", "res_id": 9}
+        for denial in ("company_scope", "read_acl", "read_rule", "partner_rule"):
+            with self.subTest(denial=denial):
+                env, Model, record = self._follower_target()
+                context = {"company_id": 7}
+                module.record_in_business_scope = lambda model, *_: (
+                    denial != "company_scope" and model is Model.with_context.return_value,
+                    {"applied": True},
+                )
+                if denial == "read_acl":
+                    Model.check_access_rights.side_effect = module.AccessError("read ACL")
+                elif denial == "read_rule":
+                    record.check_access_rule.side_effect = module.AccessError("read rule")
+                elif denial == "partner_rule":
+                    record.message_partner_ids.exists.return_value.check_access_rule.side_effect = module.AccessError(
+                        "partner rule",
+                    )
+                result = module.ChatterFollowersListHandler(env, params, context).handle()
+                self.assertEqual(result["code"], 403)
+                if denial in {"company_scope", "read_acl", "read_rule"}:
+                    record.message_partner_ids.exists.assert_not_called()
+
     def test_normalized_contract_carrier_preserves_follower_capability(self):
         root = Path(__file__).resolve().parents[1]
         assembler = (root / "core" / "unified_page_contract_v2_assembler.py").read_text(encoding="utf-8")
-        self.assertIn('(\"chatter\", \"attachments\", \"followers\", \"timeline\", \"sourceAuthority\")', assembler)
+        validator = next(
+            node for node in ast.parse(assembler).body
+            if isinstance(node, ast.FunctionDef) and node.name == "_validate_collaboration_contract"
+        )
+        follower_validations = [
+            node for node in ast.walk(validator)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "_validate_collaboration_followers"
+        ]
+        self.assertEqual(len(follower_validations), 1)
+        self.assertEqual(ast.unparse(follower_validations[0].args[0]), "collaboration.get('followers')")
 
 
 if __name__ == "__main__":
