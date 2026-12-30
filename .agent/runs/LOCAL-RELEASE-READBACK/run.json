@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "86c376b3e4dd19f27ab41427fd477c114d31df81",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-RELEASE-READBACK.yaml",
+    ".agent/runs/LOCAL-RELEASE-READBACK/run.json",
+    ".agent/runs/LOCAL-RELEASE-READBACK/scope.md",
+    "docs/ops/local_development_environment_v1.md",
+    "make/dev.mk",
+    "scripts/dev/local_dev_demo_authority_verify.sh",
+    "scripts/dev/local_dev_demo_authority_preflight.py",
+    "scripts/dev/local_dev_product_release_prepare.py",
+    "scripts/dev/local_platform_release_apply.py",
+    "scripts/verify/test_local_dev_product_release_prepare.py",
+    "scripts/verify/test_local_environment_readiness.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/test_ci_path_ownership.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.local.development_lifecycle.unit verify.local.env.readiness.unit verify.baseline.iteration.execution.policy verify.agent.ledger.unit audit.verification.lane_coverage.check verify.frontend.dev.incremental.unit verify.ci.path_ownership.unit verify.ci.workflow.contract",
+      "reason": "Exercise scoped orchestration, draft readback and non-commit on invalid projection offline."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Only on publication of a new candidate against the current target."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_dev_demo_authority_preflight.py",
+        "scripts/dev/local_dev_product_release_prepare.py",
+        "scripts/dev/local_platform_release_apply.py",
+        "scripts/verify/test_local_dev_product_release_prepare.py",
+        "scripts/dev/local_dev_demo_authority_verify.sh",
+        "scripts/dev/local_dev_write_lease.sh",
+        "scripts/dev/local_platform_control.py",
+        "scripts/verify/test_local_development_lifecycle.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_local_platform_control.py",
+        "addons/smart_core/utils/product_release.py",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/core/platform_database_contract.py"
+      ],
+      "kind": "offline"
+    },
+    "readiness": {
+      "target": "verify.local.env.readiness.unit",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/verify/test_local_environment_readiness.py",
+        "scripts/dev/local_environment_readiness.py",
+        "scripts/dev/local_dev_demo_authority_verify.sh",
+        "scripts/test/test.sh",
+        "scripts/test/test_safe.sh"
+      ],
+      "kind": "offline"
+    },
+    "mapping": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the scoped tool changes as a draft after validation and follow exact-head CI. No runtime changes.",
+  "id": "LOCAL-RELEASE-READBACK",
+  "branch": "refactor/local-release-readback",
+  "status": "verification_pending",
+  "goal": ".agent/goals/LOCAL-RELEASE-READBACK.yaml",
+  "record": ".agent/runs/LOCAL-RELEASE-READBACK/scope.md"
+}
