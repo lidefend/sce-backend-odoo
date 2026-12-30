@@ -514,7 +514,11 @@ class TestScenarioDirectInitialization(
 
         from ..models.support.approval_reviewer_guard import _company_scoped_reviewers
 
-        with self.env.cr.savepoint() as fixture:
+        capability = token_hex(32)
+        with (
+            patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": capability}),
+            self.env.cr.savepoint() as fixture,
+        ):
             companies = self.env["res.company"].create([
                 {"name": name, "is_platform_bootstrap_company": False}
                 for name in (
@@ -558,20 +562,18 @@ class TestScenarioDirectInitialization(
             self.assertEqual(caller._sc_tenant_owner_authorized_company_ids(), [])
             self.assertEqual(_company_scoped_reviewers(user, foreign), user)
 
-            capability = token_hex(32)
             registry = self.env["sc.tenant.company.registration"].with_context(
                 sc_tenant_payload_import=True,
                 sc_tenant_payload_maintenance_capability=capability,
             )
 
             def register(company, key=tenant_key):
-                with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": capability}):
-                    return registry.create({
-                        "tenant_key": key,
-                        "company_id": company.id,
-                        "source_module": "customer_owner_scope_test",
-                        "source_external_key": company.name,
-                    })
+                return registry.create({
+                    "tenant_key": key,
+                    "company_id": company.id,
+                    "source_module": "customer_owner_scope_test",
+                    "source_external_key": company.name,
+                })
 
             home_registration = register(home)
             second_registration = register(second)
