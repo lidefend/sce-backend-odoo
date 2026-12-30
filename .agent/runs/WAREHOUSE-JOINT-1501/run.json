@@ -34,6 +34,7 @@
     "config/product_scenario_organization_v1.json",
     "contracts/generated/contract_structure_fingerprint.json",
     "contracts/registry/semantic.yaml",
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
@@ -45,6 +46,7 @@
     "frontend/apps/web/src/components/template/formSection.mapper.ts",
     "scripts/ci/contract_mechanism_impact.py",
     "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/contract/generate_semantic_registry.py",
     "scripts/ops/test_promote_product_ten_center_policy.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
@@ -131,7 +133,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "完成联验新基线下精准验证，提交独立 Draft 供复核。",
+  "next_exact_step": "保留 R1 唯一 ORM 原始证据，受管更新现有 Draft，核对新候选四项必需 CI。",
   "id": "WAREHOUSE-JOINT-1501",
   "branch": "feature/native-warehouse-relation-1501",
   "status": "verification_pending",
@@ -142,7 +144,8 @@
     "仓库专业维持原生 stock 动作和视图。未初始化多仓时，原生设置权限阻断普通主管触发首次环境升级；经有权设置席位初始化后，普通物资主管在隔离安装态维护补货来源，逐项读取回验。",
     "初次同步及更换交付分支时，后端 ORM 对应运行输入与仓库专项方法同字节。#1499 交互变化由独立 Chromium 夹具定向复验。标准单库真实回执为按已有角色的只读验证。",
     "整改分支的历史审查确认两条仓库菜单记录和 P0 原生集合辅助逻辑属于新增职责。用户已授权两项独立功能，按 feature 主题保留已审提交和现有门禁，改动仅限候选登记。",
-    "PR #1506 初次远端前端与 owned-logic 都在既有导航消费测试失败。替换 XML 来源时，外部动作解析误用临时 XML 路径寻找模块 manifest。R1 从真实行业模块目录确定依赖与仓内模块边界，已复核规范入口、权限及生成输出逐项一致；新精确候选的产品事实 ORM 待远端执行。"
+    "PR #1506 初次远端前端与 owned-logic 都在既有导航消费测试失败。替换 XML 来源时，外部动作解析误用临时 XML 路径寻找模块 manifest。R1 从真实行业模块目录确定依赖与仓内模块边界，已复核规范入口、权限及生成输出逐项一致；新精确候选的产品事实 ORM 待远端执行。",
+    "R1 远端已越过导航消费检查。前端 P0 Field Descriptor 检查随后发现独立静态 schema 控件枚举与注册表漂移。R2 用既有语义生成器从 native_widgets 派生原 schema 唯一枚举，保留其他校验。未改变产品、权限、发布配置、运行契约或安装态输入。"
   ],
   "local_evidence": {
     "static.log": {
@@ -188,6 +191,38 @@
     "pr-1506-remote/r1-before-required-checks.json": {
       "path": ".runtime/warehouse-mechanism-1501/pr-1506-remote/r1-before-required-checks.json",
       "sha256": "267e9291aafa00d70c3594ac64de667dfe6446a5e0220ab330c75f1734e33a95"
+    },
+    "r2-stale-schema.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-stale-schema.log",
+      "sha256": "9bdb0f49f7ddef0fc074db865795444f8cc9499b702fbcaf640bf0ab399593a2"
+    },
+    "r2-generated-check.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-generated-check.log",
+      "sha256": "845a33239ec9bb4139d703c78be7fb6a90aef5459113bcde8f8d4ee05638ee98"
+    },
+    "r2-schema-authority.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-schema-authority.log",
+      "sha256": "feec41a986bfc2c0219ad38148a4f02763108f5fa1574e7de6805f5339fbcc33"
+    },
+    "r2-p0a.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-p0a.log",
+      "sha256": "0147bc1a8005154b0055caa754ef5284f38c32287267ed4994bbad1b2d201c76"
+    },
+    "r2-semantic-registry.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-semantic-registry.log",
+      "sha256": "f34b1dd2031d7d8bbf59c84f38e862f66140eabc5ef80ec8c49f93f790e4300e"
+    },
+    "pr-1506-r1-remote/frontend-failure.log": {
+      "path": ".runtime/warehouse-mechanism-1501/pr-1506-r1-remote/frontend-failure.log",
+      "sha256": "b9dfee9fb0ec481c3e175979e017dab2134ccf2c8af74dc8a1ce978de0011bd1"
+    },
+    "r2-frontend-following.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-frontend-following.log",
+      "sha256": "ecdc7b62267f47a41ec5925edd149a2b97fd8be7ed5c048c95f823bfdd71e95d"
+    },
+    "r2-assigned-static.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-assigned-static.log",
+      "sha256": "78293122fd01a50a619417525aa6da5934cb38ec481f80419c704e27bfcaba0d"
     }
   }
 }

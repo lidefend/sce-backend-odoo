@@ -19,6 +19,9 @@ The Python carrier contains no component implementation facts. The TypeScript
 carriers join semantic applicability from the semantic specification with
 frontend-owned renderer choices from the implementation registry.
 
+The static Field Descriptor schema derives its widget vocabulary from the same
+native widget declarations. Its other structural rules are owned by the schema.
+
 ``--check`` re-renders in memory and compares with the committed carriers, so a
 declaration edit without regeneration is a lint failure instead of silent drift.
 """
@@ -45,6 +48,9 @@ IMPLEMENTATION_REL = Path(
     "frontend/apps/web/src/app/presentation/implementation_registry.yaml"
 )
 REGISTRY_REL = Path("contracts/registry.yaml")
+FIELD_DESCRIPTOR_SCHEMA_REL = Path(
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json"
+)
 CARRIER_REL = Path("addons/smart_core/core/contract_runtime/semantic_registry_generated.py")
 FRONTEND_REL = Path(
     "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts"
@@ -794,6 +800,13 @@ def render_domain_field_semantics(root: Path = ROOT) -> str:
     return body
 
 
+def render_field_descriptor_schema(root: Path = ROOT) -> str:
+    schema = json.loads((root / FIELD_DESCRIPTOR_SCHEMA_REL).read_text(encoding="utf-8"))
+    native_widgets = load(root / SEMANTIC_REL)["native_widgets"]
+    schema["properties"]["widgetType"]["enum"] = list(native_widgets)
+    return json.dumps(schema, ensure_ascii=False, indent=2) + "\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the carrier is in sync")
@@ -811,6 +824,7 @@ def main() -> int:
         (FRONTEND_REL, render_frontend_repository()),
         (INDUSTRY_FRONTEND_REL, render_industry_repository()),
         (DOMAIN_SEMANTICS_REL, render_domain_field_semantics()),
+        (FIELD_DESCRIPTOR_SCHEMA_REL, render_field_descriptor_schema()),
     )
     if args.check:
         for rel, rendered in artifacts:
