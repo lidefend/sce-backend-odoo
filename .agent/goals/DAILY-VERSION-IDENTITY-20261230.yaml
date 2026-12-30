@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-VERSION-IDENTITY-20261230",
+    "title": "日常部署与受管发布沿用同一源版本",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "9b841658bde565a0da6acdeea6be2fa8b5f25d84",
+    "formal_product_layer": "P4",
+    "layer_target": "Daily runtime source and publication identity",
+    "module": "ops deployment tooling",
+    "standard_vs_user_specific": "platform generic daily operations",
+    "why_here": "The daily deployment chain binds the exact Git revision to the version shared by the frontend and duties.",
+    "why_not_elsewhere": "Product source, runtime environment files and business data must not be edited to compensate for release-tool version planning.",
+    "blast_radius": [
+      "Daily RC and published stable identity",
+      "Daily resume, build and duty verification"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
+      ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
+      ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+      "docs/engineering_convergence/complexity_budget_report.md",
+      "scripts/ops/daily_runtime_build_identity.py",
+      "scripts/ops/daily_runtime_frontend_build_align.py",
+      "scripts/ops/daily_runtime_product_version.py",
+      "scripts/ops/daily_runtime_release_orchestration.py",
+      "scripts/ops/daily_runtime_source_revision_align.py",
+      "scripts/ops/test_daily_runtime_build_identity.py",
+      "scripts/ops/test_daily_runtime_frontend_build_align.py",
+      "scripts/ops/test_daily_runtime_product_version.py",
+      "scripts/ops/test_daily_runtime_release_orchestration.py",
+      "scripts/ops/test_daily_runtime_source_revision_align.py"
+    ],
+    "exclusions": [
+      "Odoo product code, contracts, frontend source or business data",
+      "downgrade to an older product-version line",
+      "production deployment or release publication"
+    ],
+    "verification": [
+      "Offline RC, publication and version mismatch tests",
+      "Exact candidate checks before integration"
+    ],
+    "rollback": "Revert the daily identity tooling change. Keep archived receipts immutable and use governed recovery for any later deployment."
+  }
+}

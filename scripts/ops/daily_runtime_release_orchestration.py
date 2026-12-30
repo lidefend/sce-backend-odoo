@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,9 @@ from typing import Callable, Sequence
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+import daily_runtime_product_version as product_version  # noqa: E402
+
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 FULL_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 ALLOWED_BRANCH = re.compile(r"^(feature|fix|refactor|audit|release|codex)/.+$")
@@ -90,6 +94,7 @@ class Identity:
     expected_sha: str
     expected_old_sha: str
     expected_candidate_sha: str
+    product_version: str
     frontend_hotfix_paths: tuple[str, ...] = ()
 
 
@@ -189,7 +194,12 @@ def validate_identity(
             args.expected_old_sha,
             args.expected_sha,
         )
+    try:
+        version = product_version.source_version(repository, args.expected_sha)
+    except product_version.ProductVersionError as exc:
+        raise ReleaseError(str(exc)) from exc
     return Identity(
+        product_version=version,
         mode=args.mode,
         branch=branch,
         head=head,
@@ -573,9 +583,7 @@ def plan_steps(
             variables={
                 **common,
                 "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_PRODUCT_VERSION_BASE": (
-                    repository / "VERSION"
-                ).read_text(encoding="utf-8").strip(),
+                "DAILY_RUNTIME_PRODUCT_VERSION_BASE": identity.product_version,
                 "DAILY_RUNTIME_PRODUCT_VERSION_REPORT": str(version_report),
             },
             environment={
@@ -853,7 +861,7 @@ def resume_steps(steps: Sequence[Step], resume_from: str) -> list[Step]:
 
 def resume_revision(identity: Identity, completed: Sequence[Step]) -> tuple[str, dict[str, str]]:
     """Verify the revision and build chain before omitting completed release work."""
-    prepared_version = ""
+    prepared_version = identity.product_version
     build_facts = {}
     completed_faces = {}
     for step in completed:
@@ -910,11 +918,22 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> tuple[str,
         ):
             raise ReleaseError(f"resume cannot prove {step.key} for this release")
         if step.key == "version-prepare":
-            base_version = step.variables["DAILY_RUNTIME_PRODUCT_VERSION_BASE"].partition("-rc.")[0]
+            rc = prepared_version.partition("-rc.")[2]
             number = receipt.get("rc_number")
-            prepared_version = receipt.get("product_version")
-            if type(number) is not int or number < 1 or prepared_version != f"{base_version}-rc.{number}":
-                raise ReleaseError("resume requires the prepared RC version for this release")
+            if (step.variables["DAILY_RUNTIME_PRODUCT_VERSION_BASE"] != prepared_version
+                    or receipt.get("product_version") != prepared_version
+                    or (rc and (type(number) is not int or str(number) != rc))
+                    or (not rc and number is not None)):
+                raise ReleaseError("resume requires the exact source version for this release")
+        elif step.key.startswith("align-"):
+            served = receipt.get("served")
+            if (not isinstance(served, dict)
+                    or served.get("source_revision") != identity.expected_sha
+                    or served.get("git_sha") != identity.expected_sha
+                    or served.get("product_version") != prepared_version
+                    or served.get("environment") != DEPLOYMENT_ENVIRONMENT
+                    or receipt.get("rolled_back") is not False):
+                raise ReleaseError(f"resume cannot prove served version for {step.key}")
         elif step.key == "frontend-build":
             info = receipt.get("build_info")
             fingerprint = receipt.get("fingerprint")
@@ -926,7 +945,7 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> tuple[str,
                 or info.get("environment") != DEPLOYMENT_ENVIRONMENT
                 or not isinstance(info.get("version"), str)
                 or not info["version"].strip()
-                or (prepared_version and info["version"] != prepared_version)
+                or info["version"] != prepared_version
                 or receipt.get("served_build_info") != info
                 or not isinstance(fingerprint, str)
                 or not FULL_DIGEST.fullmatch(fingerprint)
@@ -940,14 +959,15 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> tuple[str,
                 "SC_PRODUCT_VERSION": info["version"],
                 "SC_SOURCE_REVISION": identity.expected_sha,
             }
-        elif step.key == "duty-refresh":
+        elif step.key in ("duty-refresh", "duty-upgrade"):
             duties = set(step.variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"].split())
             observations = (receipt.get("observation") or {}).get("duties", [])
             refreshed = {
                 row.get("duty") for row in observations
                 if (row.get("runtime_identity") or {}).get("declared") == build_facts
             }
-            if not build_facts or set((receipt.get("plan") or {}).get("selected") or ()) != duties or refreshed != duties:
+            if (not build_facts or set((receipt.get("plan") or {}).get("selected") or ()) != duties
+                    or len(observations) != len(duties) or refreshed != duties):
                 raise ReleaseError("resume cannot prove that every refreshed duty used the release build")
         if step.target == PUBLISHED_FACE_TARGET:
             duty = step.variables["DAILY_RUNTIME_DUTY"]

@@ -41,10 +41,14 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+import daily_runtime_product_version as product_version  # noqa: E402
+
 REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
 DEFAULT_ENV_NAME = "dev"
 DEFAULT_ENV_FILE = ".env.dev"
@@ -332,7 +336,10 @@ with lock_path.open("a+b") as lock:
     state["served_build_info"] = served_build_info_before
 
     declared = env_single("FRONTEND_BUILD_SHA256")
-    product_version = env_single("SC_PRODUCT_VERSION") or ""
+    version = git("show", expected_sha + ":VERSION")
+    product_version = version.stdout.strip()
+    if version.returncode or not product_version or env_single("SC_PRODUCT_VERSION") != product_version:
+        blocked("build environment differs from the expected commit VERSION")
     disk_fp = ""
     disk_fp_path = dist_dir / ".build-sha256"
     if disk_fp_path.is_file():
@@ -568,6 +575,7 @@ def align(
             "the served database must be a declared duty database name; this "
             "entry no longer ships a bare default"
         )
+    expected_version = product_version.source_version(ROOT, expected_sha)
     command = [
         "ssh",
         "-o",
@@ -617,6 +625,8 @@ def align(
         or evidence.get("platform_admin_database") != platform_admin_database
         or evidence.get("deployment_environment") != deployment_environment
         or not isinstance(evidence.get("build_info"), dict)
+        or evidence["build_info"].get("sha") != expected_sha
+        or evidence["build_info"].get("version") != expected_version
         or evidence.get("served_build_info") != evidence.get("build_info")
         or evidence.get("physical_db_sweep") != "NO_PHYSICAL_DB_NAME"
         or evidence.get("physical_db_bakes") != []
@@ -655,7 +665,7 @@ def main() -> int:
             args.entry_prefix,
             args.deployment_environment,
         )
-    except BuildError as exc:
+    except (BuildError, product_version.ProductVersionError) as exc:
         raise SystemExit(f"[daily.runtime.frontend.build] BLOCKED: {exc}") from exc
     report = Path(args.report)
     report.parent.mkdir(parents=True, exist_ok=True)

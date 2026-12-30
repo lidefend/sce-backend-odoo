@@ -17,11 +17,15 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+import daily_runtime_product_version as product_version  # noqa: E402
+
 REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
 REMOTE_RECEIPT = REMOTE_ROOT + "/.deployed.json"
 ENTRY_DECLARATION = Path("config/ops/daily_runtime_entry.v1.json")
@@ -45,6 +49,7 @@ def identity_mismatches(
     runtime_versions: object,
     git_head: str,
     receipt: object,
+    expected_product_version: str,
 ) -> list[dict[str, object]]:
     """Return every disagreement among the four identity carriers.
 
@@ -62,7 +67,6 @@ def identity_mismatches(
         else {}
     )
     expected_frontend = build.get("frontend_build_sha256", "")
-    expected_product_version = build.get("version", "")
     expected_demo_build = demo.get("frontend_build_sha256", "")
     expected_platform_build = platform.get("frontend_build_sha256", "")
     checks = (
@@ -70,11 +74,13 @@ def identity_mismatches(
         ("build_info.sha", build.get("sha"), expected_sha),
         ("build_info.environment", build.get("environment"), deployment_environment),
         ("build_info.built_at", bool(str(build.get("built_at") or "").strip()), True),
-        ("build_info.version", bool(str(build.get("version") or "").strip()), True),
+        ("build_info.version", build.get("version"), expected_product_version),
         ("runtime_demo.git_sha", demo.get("git_sha"), expected_sha),
+        ("runtime_demo.source_revision", demo.get("source_revision"), expected_sha),
         ("runtime_demo.environment", demo.get("environment"), deployment_environment),
         ("runtime_demo.product_version", demo.get("product_version"), expected_product_version),
         ("runtime_platform.git_sha", platform.get("git_sha"), expected_sha),
+        ("runtime_platform.source_revision", platform.get("source_revision"), expected_sha),
         (
             "runtime_platform.environment",
             platform.get("environment"),
@@ -327,10 +333,13 @@ def write_receipt(receipt):
             os.unlink(temporary)
 
 
+source_version = subprocess.check_output(
+    ["git", "-C", str(root), "show", expected_sha + ":VERSION"], text=True,
+).strip()
 if mode == "record":
     receipt, runtimes, build_info, head = snapshot()
     mismatches = identity_mismatches(
-        expected_sha, deployment_environment, build_info, runtimes, head, receipt
+        expected_sha, deployment_environment, build_info, runtimes, head, receipt, source_version
     )
     if mismatches:
         print("DAILY_BUILD_IDENTITY=" + json.dumps({
@@ -342,7 +351,7 @@ if mode == "record":
     write_receipt(receipt)
     readback = file_json(receipt_file)
     readback_mismatches = identity_mismatches(
-        expected_sha, deployment_environment, build_info, runtimes, head, readback
+        expected_sha, deployment_environment, build_info, runtimes, head, readback, source_version
     )
     payload = {
         "status": "PASS" if not readback_mismatches else "FAIL",
@@ -355,7 +364,7 @@ elif mode == "verify":
     receipt, runtimes, build_info, head = snapshot()
     stored = file_json(receipt_file)
     mismatches = identity_mismatches(
-        expected_sha, deployment_environment, build_info, runtimes, head, stored
+        expected_sha, deployment_environment, build_info, runtimes, head, stored, source_version
     )
     payload = {
         "status": "PASS" if not mismatches else "FAIL",
@@ -436,6 +445,7 @@ def run_remote(
     operator: str,
 ) -> dict:
     preflight(expected_sha, ssh_host, deployment_environment, operator)
+    product_version.source_version(repository, expected_sha)
     entry = _load_declaration(repository, ENTRY_DECLARATION)
     duties = _load_declaration(repository, DUTY_DECLARATION)
     result = subprocess.run(
@@ -603,7 +613,7 @@ def main() -> int:
                 args.ssh_host,
                 args.deployment_environment,
             )
-    except BuildIdentityError as exc:
+    except (BuildIdentityError, product_version.ProductVersionError) as exc:
         raise SystemExit(f"[daily.runtime.build_identity] BLOCKED: {exc}") from exc
     report = Path(args.report)
     if not report.is_absolute():

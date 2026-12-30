@@ -67,6 +67,7 @@
     "feature/daily-deployment-rc-version-20261129": ".agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json",
     "feature/daily-duty-database-lifecycle-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json",
     "feature/daily-runtime-namespace-control-20261205": ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json",
+    "feature/daily-version-identity": ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
     "feature/demo-iteration-line-20261020": ".agent/runs/DEMO-USAGE-FOUNDATION-20261020/run.json",
     "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
     "feature/enterprise-center-onboarding-20261123": ".agent/runs/ENTERPRISE-CENTER-ONBOARDING-20261123/run.json",
@@ -161,6 +162,7 @@
     "fix/acceptance-fixture-readiness-evidence": ".agent/runs/ACCEPTANCE-READINESS-EVIDENCE-20261107/run.json",
     "fix/acceptance-module-upgrade-lifecycle-20261106": ".agent/runs/ACCEPTANCE-MODULE-UPGRADE-20261106/run.json",
     "fix/account-chart-acceptance-identity-20261211": ".agent/runs/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211/run.json",
+    "fix/account-create-conflict-1488": ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/run.json",
     "fix/action-only-scene-authority-20261130": ".agent/runs/ACTION-ONLY-SCENE-AUTHORITY-01/run.json",
     "fix/action-route-scene-query-consumption-20261208": ".agent/runs/ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208/run.json",
     "fix/admin-workbench-navigation-enablement-20261124": ".agent/runs/ADMIN-WORKBENCH-NAV-ENABLEMENT-20261124/run.json",
@@ -171,6 +173,7 @@
     "fix/architecture-fact-source-guards-20261106": ".agent/runs/ARCHITECTURE-FACT-GUARDS-20261106/run.json",
     "fix/attachment-delete-parent-receipt-20261211": ".agent/runs/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211/run.json",
     "fix/attachment-timeline-pagination-20261211": ".agent/runs/ATTACHMENT-TIMELINE-PAGINATION-20261211/run.json",
+    "fix/auth-nav-artifact-pd002": ".agent/runs/AUTH-NAV-ARTIFACT-PD002/run.json",
     "fix/authorized-related-field-projection-20261211": ".agent/runs/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211/run.json",
     "fix/backend-contract-action-authority-20261206": ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
     "fix/backend-form-write-contract-20261211": ".agent/runs/BACKEND-FORM-WRITE-CONTRACT-01-20261211/run.json",
@@ -313,6 +316,7 @@
     "fix/fepc-11-relation-empty-titles": ".agent/runs/FEPC-11/run.json",
     "fix/fepc-12-follower-density": ".agent/runs/FEPC-12/run.json",
     "fix/finance-role-data-read-default-20261128": ".agent/runs/FINANCE-ROLE-DATA-READ-DEFAULT-20261128/run.json",
+    "fix/first-use-1488-1489": ".agent/runs/FIRST-USE-1488-1489/run.json",
     "fix/form-01-password-projection": ".agent/runs/FORM-01/run.json",
     "fix/form-onchange-effective-authorization-20261211": ".agent/runs/FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211/run.json",
     "fix/form-page-auth-effective-profile-20261209": ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
@@ -346,6 +350,7 @@
     "fix/intent-runtime-01-onchange-20261217": ".agent/runs/INTENT-RUNTIME-01-20261217/run.json",
     "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
     "fix/list-filter-domain-composition": ".agent/runs/LIST-FILTER-DOMAIN-COMPOSITION/run.json",
+    "fix/local-data-space-cache-1489": ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/run.json",
     "fix/local-development-environment-closeout-20261016": ".agent/runs/LOCAL-DEVELOPMENT-ENVIRONMENT-CLOSEOUT-20261016/run.json",
     "fix/main-frontend-rendering-evidence": ".agent/runs/MAIN-FRONTEND-RENDERING-EVIDENCE/run.json",
     "fix/main-full-release-dispatch-20261124": ".agent/runs/MAIN-FULL-RELEASE-DISPATCH-20261124/run.json",
@@ -542,10 +547,6 @@
     "release/daily-main-mode-20261124": ".agent/runs/USER-BARRIERLESS-CLOSURE-20261125/run.json",
     "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
-    "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
-    "fix/account-create-conflict-1488": ".agent/runs/ACCOUNT-CREATE-CONFLICT-1488/run.json",
-    "fix/local-data-space-cache-1489": ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/run.json",
-    "fix/first-use-1488-1489": ".agent/runs/FIRST-USE-1488-1489/run.json",
-    "fix/auth-nav-artifact-pd002": ".agent/runs/AUTH-NAV-ARTIFACT-PD002/run.json"
+    "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json"
   }
 }

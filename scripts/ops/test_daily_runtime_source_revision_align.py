@@ -39,6 +39,7 @@ def evidence(**overrides: object) -> bytes:
         "served": {
             "git_sha": SHA,
             "source_revision": SHA,
+            "product_version": "9.8.7-rc.20",
             "database": "sc_demo",
             "environment": "daily",
             "runtime_environment": "demo",
@@ -51,6 +52,11 @@ def evidence(**overrides: object) -> bytes:
 
 
 class DailyRuntimeSourceRevisionAlignTests(unittest.TestCase):
+    def setUp(self):
+        source = mock.patch.object(align_module.product_version, "source_version", return_value="9.8.7-rc.20")
+        source.start()
+        self.addCleanup(source.stop)
+
     def test_preflight_requires_confirmation(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(align_module.AlignError, "confirmation"):
@@ -98,6 +104,17 @@ class DailyRuntimeSourceRevisionAlignTests(unittest.TestCase):
     def test_remote_declaration_writes_source_and_deployment_environment(self) -> None:
         for token in ("SC_SOURCE_REVISION", "SC_DEPLOY_ENV", "deployment_environment"):
             self.assertIn(token, align_module.REMOTE_ALIGN)
+
+    def test_each_duty_must_serve_the_commit_version_and_revision(self):
+        for key, value in (("product_version", "9.8.7-rc.21"), ("source_revision", OLD_SHA)):
+            served = {**json.loads(evidence())["served"], key: value}
+            result = mock.Mock(returncode=0, stdout=evidence(served=served))
+            with self.subTest(key=key), mock.patch.dict(os.environ, {
+                "CONFIRM_DAILY_RUNTIME_SOURCE_REVISION_ALIGN": align_module.CONFIRMATION,
+            }), mock.patch.object(align_module, "run", return_value=result), self.assertRaisesRegex(
+                align_module.AlignError, "evidence differs"
+            ):
+                align_module.align(SHA, "sc-root", "demo", "http://127.0.0.1:18081", "daily")
 
     def test_align_accepts_matching_evidence(self) -> None:
         completed = mock.Mock(returncode=0, stdout=evidence(), stderr=b"")

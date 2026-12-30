@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Allocate one retry-safe RC number for each daily runtime deployment."""
+"""Bind daily deployment to the selected commit and its published version."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
-RC_VERSION = re.compile(r"^(\d+\.\d+\.\d+)-rc\.(\d+)$")
+VERSION = re.compile(r"^((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})(?:-rc\.([1-9][0-9]*))?$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 CONFIRMATION = "PREPARE_NEXT_DAILY_RUNTIME_RC"
 REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
@@ -25,89 +26,151 @@ class ProductVersionError(RuntimeError):
     pass
 
 
-def parse_rc(value: str) -> tuple[str, int]:
-    match = RC_VERSION.fullmatch(str(value or "").strip())
-    if not match:
+def _verify_publication(repository: Path, version: str, revision: str, tree: str) -> None:
+    # Only the publisher's completed attempt links a local manifest to both
+    # annotated tags and the externally published GitHub Release.
+    sys.path.insert(0, str(ROOT / "scripts" / "release"))
+    try:
+        import release_publication as publisher
+    except ImportError as exc:
+        raise ProductVersionError("DAILY_PUBLICATION_READER_UNAVAILABLE") from exc
+    finally:
+        sys.path.pop(0)
+
+    attempts = repository / "artifacts" / "release" / "candidates" / version / "publications"
+    if attempts.resolve() != attempts:
+        raise ProductVersionError("DAILY_PUBLICATION_PATH_INVALID")
+    try:
+        completed = []
+        for path in attempts.glob("*/publication-report.json"):
+            if path.parent.is_symlink() or not publisher.ATTEMPT_ID.fullmatch(path.parent.name):
+                raise ProductVersionError("DAILY_PUBLICATION_PATH_INVALID")
+            report = publisher.load_json(path, "publication report")
+            if report.get("state") == "PUBLICATION_COMPLETE":
+                completed.append((path.parent, report))
+        if len(completed) != 1:
+            raise ProductVersionError("DAILY_PUBLICATION_COMPLETE_REQUIRED")
+        attempt, report = completed[0]
+        manifest_path = attempt / "publication-manifest.json"
+        manifest = publisher.load_json(manifest_path, "publication manifest")
+        tag = "v" + version
+        identity = report["identity"]
+        external = report["external"]
+        if (
+            report["schema_version"] != "release_publication_report.v1"
+            or report["PUBLICATION_COMPLETE"] is not True
+            or report["publication_attempt_id"] != attempt.name
+            or report["publication_manifest"] != {
+                "path": manifest_path.name, "sha256": publisher.sha256_file(manifest_path),
+            }
+            or manifest["schema_version"] != "release_publication_manifest.v1"
+            or manifest["publication_attempt_id"] != attempt.name
+            or not publisher.ATTEMPT_ID.fullmatch(manifest["candidate_attempt_id"])
+            or manifest["candidate_attempt_id"] != identity["candidate_attempt_id"]
+            or not (manifest["version"] == identity["version"] == version)
+            or not (manifest["source_sha"] == identity["candidate_source_sha"] == revision)
+            or not (manifest["source_tree"] == identity["candidate_source_tree"] == tree)
+            or not (manifest["release_tag"] == external["release"]["tag"] == tag)
+            or external["tags"] != {"github": revision, "gitee": revision}
+            or manifest["github_tag_commit"] != revision or manifest["gitee_tag_commit"] != revision
+        ):
+            raise ProductVersionError("DAILY_PUBLICATION_IDENTITY_MISMATCH")
+        digests = set()
+        evidence = [revision, tree, attempt.name, manifest["candidate_attempt_id"]]
+        for key in ("manifest", "report", "archive", "sbom", "frontend_archive", "frontend_sbom"):
+            field = "candidate_" + key + "_sha256"
+            if not publisher.CHECKSUM.fullmatch(manifest[field]) or manifest[field] != identity[field]:
+                raise ProductVersionError("DAILY_PUBLICATION_ARTIFACT_MISMATCH")
+            if key != "manifest":
+                evidence.append(manifest[field])
+        for group, registry in (("registry", publisher.REGISTRY_REPOSITORY),
+                                ("frontend_registry", publisher.FRONTEND_REGISTRY_REPOSITORY)):
+            digest = manifest[group + "_digest"]
+            tags = [f"{registry}:{version}", f"{registry}:sha-{revision[:12]}"]
+            if (not publisher.DIGEST.fullmatch(digest) or digest in digests
+                    or manifest[group + "_repository"] != registry
+                    or manifest[group + "_tags"] != tags or external[group]["tags"] != tags
+                    or external[group]["digest"] != digest):
+                raise ProductVersionError("DAILY_PUBLICATION_ARTIFACT_MISMATCH")
+            digests.add(digest)
+            evidence.append(f"{registry}@{digest}")
+        backend = publisher.ExternalBackend()
+        if any(backend.tag_commit(remote, tag) != revision
+               for remote in (publisher.GITHUB_REMOTE, publisher.GITEE_REMOTE)):
+            raise ProductVersionError("DAILY_PUBLICATION_TAG_MISMATCH")
+        release = backend.release(tag)
+        if (not release or release["tagName"] != tag or release["isDraft"] is not False
+                or release["isPrerelease"] is not False or not release["url"]
+                or not (release["url"] == manifest["release_url"] == external["release"]["url"])
+                or not all(value in release["body"] for value in evidence)):
+            raise ProductVersionError("DAILY_PUBLICATION_RELEASE_MISMATCH")
+    except (publisher.PublicationError, KeyError, TypeError, OSError) as exc:
+        raise ProductVersionError("DAILY_PUBLICATION_EVIDENCE_INVALID") from exc
+
+
+def source_version(repository: Path, expected_sha: str) -> str:
+    if not FULL_SHA.fullmatch(expected_sha):
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_EXPECTED_SHA_INVALID")
+    try:
+        version = subprocess.check_output(
+            ["git", "show", expected_sha + ":VERSION"], cwd=repository, text=True,
+        ).strip()
+        match = VERSION.fullmatch(version)
+        if not match:
+            raise ProductVersionError("DAILY_PRODUCT_VERSION_INVALID")
+        if not match.group(2):
+            tree = subprocess.check_output(
+                ["git", "rev-parse", expected_sha + "^{tree}"], cwd=repository, text=True,
+            ).strip()
+            _verify_publication(repository, version, expected_sha, tree)
+        return version
+    except (subprocess.CalledProcessError, OSError) as exc:
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_SOURCE_UNAVAILABLE") from exc
+
+
+def version_plan(records: list[dict], *, base_version: str, expected_sha: str) -> dict:
+    """Persist the proven version. Server values only inform drift and repair."""
+    target = VERSION.fullmatch(base_version)
+    if not target or not records:
         raise ProductVersionError("DAILY_PRODUCT_VERSION_INVALID")
-    return match.group(1), int(match.group(2))
-
-
-def version_plan(
-    records: list[dict],
-    *,
-    base_version: str,
-    expected_sha: str,
-) -> dict:
-    """Choose the next RC without advancing twice for one source revision."""
-    base_core, base_rc = parse_rc(base_version)
-    base_core_key = tuple(int(part) for part in base_core.split("."))
-    parsed = []
+    core = tuple(map(int, target[1].split(".")))
+    assigned = set()
     for row in records:
-        value = str(row.get("product_version") or "").strip()
+        value = row.get("product_version")
         if not value:
-            parsed.append((row, "", 0, None))
             continue
-        core, rc = parse_rc(value)
-        parsed.append((row, value, rc, core))
-    if any(
-        core and tuple(int(part) for part in core.split(".")) > base_core_key
-        for _row, _value, _rc, core in parsed
-    ):
-        raise ProductVersionError("DAILY_PRODUCT_VERSION_BASE_DRIFT")
-    versions = [
-        rc for _row, _value, rc, core in parsed if rc and core == base_core
-    ]
-    targets = [(row, value, rc, core) for row, value, rc, core in parsed
-               if str(row.get("deployment_sha") or "") == expected_sha and rc]
-    if targets:
-        target_values = {value for _row, value, _rc, _core in targets}
-        target_cores = {core for _row, _value, _rc, core in targets}
-        if len(target_values) != 1 or target_cores != {base_core}:
-            raise ProductVersionError("DAILY_PRODUCT_VERSION_TARGET_DRIFT")
-        selected = next(iter(target_values))
-        _core, selected_rc = parse_rc(selected)
-        if selected_rc < base_rc:
-            raise ProductVersionError("DAILY_PRODUCT_VERSION_REGRESSION")
-        if versions and max(versions) > selected_rc:
-            raise ProductVersionError("DAILY_PRODUCT_VERSION_REGRESSION")
-        # The deployment SHA is recorded in the build environment. Duty
-        # environments intentionally carry only the selected product version;
-        # requiring every duty to repeat the SHA would make an ordinary refresh
-        # look like a partial write and rewrite identical files on every retry.
-        action = (
-            "reuse"
-            if all(value == selected for _row, value, _rc, _core in parsed)
-            else "repair"
-        )
-        return {
-            "action": action,
-            "product_version": selected,
-            "rc_number": selected_rc,
-            "previous_rc_number": max(versions) if versions else base_rc,
-        }
-    next_rc = max([base_rc, *versions]) + 1
+        old = VERSION.fullmatch(value)
+        if not old:
+            raise ProductVersionError("DAILY_PRODUCT_VERSION_INVALID")
+        old_core = tuple(map(int, old[1].split(".")))
+        if old_core > core or (old_core == core and not old[2] and target[2]):
+            raise ProductVersionError("DAILY_PRODUCT_VERSION_BASE_DRIFT")
+        if row.get("deployment_sha") == expected_sha:
+            assigned.add(value)
+    if len(assigned) > 1:
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_TARGET_DRIFT")
+    # Duty refresh may omit secondary deployment SHAs. The build env must
+    # always carry the full SHA and every supplied duty SHA must match it.
+    aligned = records[0].get("deployment_sha") == expected_sha and all(
+        row.get("product_version") == base_version
+        and row.get("deployment_sha") in (None, "", expected_sha) for row in records
+    )
     return {
-        "action": "allocate",
-        "product_version": f"{base_core}-rc.{next_rc}",
-        "rc_number": next_rc,
-        "previous_rc_number": max(versions) if versions else base_rc,
+        "action": "reuse" if aligned else "repair" if assigned else "align",
+        "product_version": base_version,
+        "rc_number": int(target[2]) if target[2] else None,
     }
 
 
 VERSION_PLAN_SOURCE = (
-    "class ProductVersionError(RuntimeError):\n"
-    "    pass\n\n"
-    "def parse_rc(value):\n"
-    "    match = RC_VERSION.fullmatch(str(value or '').strip())\n"
-    "    if not match:\n"
-    "        raise RuntimeError('DAILY_PRODUCT_VERSION_INVALID')\n"
-    "    return match.group(1), int(match.group(2))\n\n"
+    "class ProductVersionError(RuntimeError): pass\n"
+    + f"VERSION = re.compile({VERSION.pattern!r})\n"
     + inspect.getsource(version_plan)
 )
 
 
 REMOTE_PROGRAM = r'''
-import fcntl, json, os, re, shutil, sys, tempfile
+import fcntl, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 (expected_sha, duties_arg, base_version, build_env_path, remote_root) = sys.argv[1:6]
@@ -116,8 +179,6 @@ if str(root) != "/opt/projects/repos/sce-product-odoo" or not root.is_dir():
     raise SystemExit("DAILY_PRODUCT_VERSION_REMOTE_ROOT_INVALID")
 if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
     raise SystemExit("DAILY_PRODUCT_VERSION_EXPECTED_SHA_INVALID")
-RC_VERSION = re.compile(r"^(\d+\.\d+\.\d+)-rc\.(\d+)$")
-
 __VERSION_PLAN_SOURCE__
 
 sys.path.insert(0, str(root / "scripts" / "ops"))
@@ -157,6 +218,10 @@ for name in duties_arg.split():
 
 lock = open("/run/lock/sc_daily-runtime-product-version.lock", "a+")
 fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+
+if (subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != expected_sha
+        or subprocess.check_output(["git", "show", expected_sha + ":VERSION"], cwd=root, text=True).strip() != base_version):
+    raise RuntimeError("DAILY_PRODUCT_VERSION_SOURCE_DRIFT")
 
 records = []
 contents = {}
@@ -295,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssh-host", default="sc-root")
     parser.add_argument("--expected-sha", required=True)
     parser.add_argument("--duties", nargs="+", default=["demo", "platform_control"])
-    parser.add_argument("--base-version", default=(ROOT / "VERSION").read_text(encoding="utf-8").strip())
+    parser.add_argument("--base-version", default="")
     parser.add_argument("--build-env", default="/opt/projects/repos/sce-product-odoo/.env.dev")
     parser.add_argument("--report", required=True)
     args = parser.parse_args(argv)
@@ -305,14 +370,18 @@ def main(argv: list[str] | None = None) -> int:
         raise ProductVersionError("expected source revision must be a full lowercase SHA")
     if not SSH_HOST.fullmatch(args.ssh_host or ""):
         raise ProductVersionError("ssh host is invalid")
-    parse_rc(args.base_version)
+    version = source_version(ROOT, args.expected_sha)
+    if args.base_version and args.base_version != version:
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_SOURCE_DRIFT")
     payload = run_remote(
         args.ssh_host,
         args.expected_sha,
         args.duties,
-        args.base_version,
+        version,
         args.build_env,
     )
+    if payload.get("expected_sha") != args.expected_sha or payload.get("product_version") != version:
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_RECEIPT_DRIFT")
     report = Path(args.report)
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",

@@ -48,6 +48,7 @@ def identity(mode: str = "candidate") -> orchestration.Identity:
         mode=mode,
         branch="main" if mode == "main" else "fix/release-orchestration",
         head=HEAD,
+        product_version="9.8.7-rc.10",
         expected_sha=HEAD,
         expected_old_sha=OLD,
         expected_candidate_sha=CANDIDATE if mode == "main" else "",
@@ -643,6 +644,32 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             self.assertEqual(steps[0].variables["DAILY_RUNTIME_PUBLISHED_FACE_LOGIN"], "alpha_full")
             self.assertTrue(all(step.key != "duty-upgrade" for step in steps))
 
+    def test_source_version_follows_the_selected_commit_even_in_plan_mode(self):
+        args = arguments()
+        with mock.patch.object(orchestration.product_version, "source_version", return_value="9.8.7") as authority:
+            selected = orchestration.validate_identity(ROOT, args, require_workspace=False)
+        authority.assert_called_once_with(ROOT, HEAD)
+        self.assertEqual(orchestration.plan_steps(ROOT, args, selected)[1].variables[
+            "DAILY_RUNTIME_PRODUCT_VERSION_BASE"], "9.8.7")
+
+    def test_stable_resume_accepts_only_the_verified_source(self):
+        from dataclasses import replace
+        stable = replace(identity(), product_version="9.8.7")
+        with tempfile.TemporaryDirectory() as tmp:
+            args = arguments()
+            args.report_root = tmp
+            step = orchestration.plan_steps(ROOT, args, stable)[1]
+            path = Path(step.variables["DAILY_RUNTIME_PRODUCT_VERSION_REPORT"])
+            path.parent.mkdir(parents=True)
+            receipt = {"status": "PASS", "schema": "daily.runtime.product_version.v1",
+                       "expected_sha": HEAD, "product_version": stable.product_version, "rc_number": None}
+            path.write_text(json.dumps(receipt))
+            self.assertEqual(orchestration.resume_revision(stable, [step]), (HEAD, {}))
+            for change in ({"expected_sha": OLD}, {"rc_number": 2}, {"product_version": "9.8.7-rc.2"}):
+                path.write_text(json.dumps({**receipt, **change}))
+                with self.assertRaises(orchestration.ReleaseError):
+                    orchestration.resume_revision(stable, [step])
+
     def test_resume_after_upgrade_checks_target_revision_and_recovery(self):
         args = arguments()
         with tempfile.TemporaryDirectory() as tmp:
@@ -655,7 +682,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             (directory / "bundle-sync.json").write_text(json.dumps({
                 "status": "PASS", "source_sha": HEAD, "old_sha": OLD,
             }))
-            version = (ROOT / "VERSION").read_text().strip().partition("-rc.")[0] + "-rc.10"
+            version = identity().product_version
             prepared = {
                 "schema": "daily.runtime.product_version.v1", "status": "PASS",
                 "expected_sha": HEAD, "rc_number": 10, "product_version": version,
@@ -698,7 +725,8 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                 "expected_sha": HEAD, "remote_head": HEAD,
                 "plan": {"selected": ["demo", "platform_control"]},
                 "observation": {"duties": [
-                    {"duty": name, "recovery_point": {"verified": True}, "upgrade": {"returncode": 0}}
+                    {"duty": name, "runtime_identity": runtime_identity,
+                     "recovery_point": {"verified": True}, "upgrade": {"returncode": 0}}
                     for name in ("demo", "platform_control")
                 ]},
             }
@@ -706,6 +734,10 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             for path, duty in (("source-revision-demo.json", "demo"), ("source-revision-platform.json", "platform_control")):
                 (directory / path).write_text(json.dumps({
                     "status": "PASS", "expected_sha": HEAD, "head": HEAD, "duty": duty,
+                    "rolled_back": False, "served": {
+                        "git_sha": HEAD, "source_revision": HEAD,
+                        "product_version": version, "environment": "daily",
+                    },
                 }))
             revision, completed_faces = orchestration.resume_revision(identity(), prefix)
             self.assertEqual(revision, HEAD)
@@ -744,10 +776,35 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                     with self.assertRaisesRegex(orchestration.ReleaseError, f"cannot prove {key}"):
                         orchestration.resume_revision(identity(), prefix)
                     path.write_text(json.dumps(receipt))
+            path = directory / "duty-upgrade.json"
+            stale = json.loads(path.read_text())
+            stale["observation"]["duties"][1]["runtime_identity"]["declared"]["SC_PRODUCT_VERSION"] = "9.8.7-rc.31"
+            path.write_text(json.dumps(stale))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "refreshed duty"):
+                orchestration.resume_revision(identity(), prefix)
+            path.write_text(json.dumps(upgrade))
+            old_version = {**prepared, "rc_number": 31, "product_version": "9.8.7-rc.31"}
+            path = directory / "product-version.json"
+            path.write_text(json.dumps(old_version))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "exact source version"):
+                orchestration.resume_revision(identity(), prefix)
+            self.assertEqual(json.loads(path.read_text()), old_version)
+            path.write_text(json.dumps(prepared))
+            for name in ("demo", "platform"):
+                path = directory / f"source-revision-{name}.json"
+                original = path.read_text()
+                stale = json.loads(original)
+                stale["served"]["product_version"] = "9.8.7-rc.31"
+                path.write_text(json.dumps(stale))
+                with self.assertRaisesRegex(orchestration.ReleaseError, "served version"):
+                    orchestration.resume_revision(identity(), prefix)
+                path.write_text(original)
             wrong_build = {**build_info, "version": "1.0.0-rc.1"}
             (directory / "frontend-build.json").write_text(json.dumps({
                 **build, "build_info": wrong_build, "served_build_info": wrong_build,
             }))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "cannot prove the published frontend build"):
+                orchestration.resume_revision(identity("frontend_hotfix"), [prefix[2]])
             with self.assertRaisesRegex(orchestration.ReleaseError, "cannot prove the published frontend build"):
                 orchestration.resume_revision(identity(), prefix)
             (directory / "frontend-build.json").write_text(json.dumps(build))
