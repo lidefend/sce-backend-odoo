@@ -16,9 +16,8 @@ import json
 import re
 from pathlib import Path
 
-SOURCE_PATH = (
-    Path(__file__).resolve().parents[1] / "data/product_policy_menu_sync.xml"
-)
+MODULE_ROOT = Path(__file__).resolve().parents[1]
+SOURCE_PATH = MODULE_ROOT / "data/product_policy_menu_sync.xml"
 GENERATED_SOURCE_PATH = SOURCE_PATH.with_name("product_menu_source.json")
 CENTER_BASELINE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -260,7 +259,7 @@ def load_published_menu_release_states(env):
 
 def native_facts(module_root=None, _visiting=None, _loaded=None, _facts=None):
     """Resolve shipped Odoo XML in manifest order; never infer from labels."""
-    root = Path(module_root) if module_root else SOURCE_PATH.parents[1]
+    root = Path(module_root) if module_root else MODULE_ROOT
     manifest = ast.literal_eval((root / "__manifest__.py").read_text(encoding="utf-8"))
     loaded = _loaded if _loaded is not None else set()
     facts = _facts if _facts is not None else {}
@@ -361,7 +360,7 @@ def resolve_native_source(raw, facts=None):
             raise ValueError(f"external action model requires a native action menu: {xmlid}")
         if external:
             module = xmlid.split(".", 1)[0]
-            module_source = SOURCE_PATH.parents[2] / module / "__manifest__.py"
+            module_source = MODULE_ROOT.parent / module / "__manifest__.py"
             if xmlid in facts or module_source.is_file():
                 raise ValueError("external presentation cannot override a module-owned native menu")
             if external.get("source_module") != module or not str(external.get("integration_reason") or "").strip():
@@ -396,9 +395,9 @@ def resolve_native_source(raw, facts=None):
                 # Product policy sync checks both identifiers against the installed menu.action.
                 module, _, name = action_id.partition(".")
                 model = entry["external_action_model"]
-                manifest = ast.literal_eval((SOURCE_PATH.parents[1] / "__manifest__.py").read_text(encoding="utf-8"))
+                manifest = ast.literal_eval((MODULE_ROOT / "__manifest__.py").read_text(encoding="utf-8"))
                 if (action_id in facts or not name or module not in manifest["depends"]
-                        or (SOURCE_PATH.parents[2] / module / "__manifest__.py").is_file()
+                        or (MODULE_ROOT.parent / module / "__manifest__.py").is_file()
                         or not isinstance(model, str) or not re.fullmatch(r"[a-z][a-z0-9_]*(?:[.][a-z][a-z0-9_]*)+", model)):
                     raise ValueError(f"invalid external action model mapping: {xmlid}")
                 binding.update(action_xmlid=action_id, model=model)
