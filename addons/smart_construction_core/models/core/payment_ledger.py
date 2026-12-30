@@ -654,14 +654,10 @@ class PaymentLedger(models.Model):
             "smart_construction_core.group_sc_cap_finance_manager"
         ):
             raise AccessError(_("只有财务经理可以纠正资金计划分配。"))
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("分配实际付款至资金计划"),
-            "res_model": "payment.ledger.funding.allocation.wizard",
-            "view_mode": "form",
-            "target": "new",
-            "context": {"default_ledger_id": self.id, "default_mode": mode},
-        }
+        action = self.env["ir.actions.actions"]._for_xml_id(
+            "smart_construction_core.action_payment_ledger_funding_allocation_wizard"
+        )
+        return dict(action, context={"default_ledger_id": self.id, "default_mode": mode})
 
     def action_allocate_funding(self, lines, operation_key):
         """Append idempotent authoritative allocation facts for one posted ledger.

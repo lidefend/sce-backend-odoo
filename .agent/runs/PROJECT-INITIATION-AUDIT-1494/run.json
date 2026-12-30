@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1c983e363e2f00d6ef1b52b469b47c00a28c5f0a",
+  "scope": [
+    "addons/smart_construction_core/models/core/project_initiation_approval.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-INITIATION-AUDIT-1494.yaml",
+    ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
+    ".agent/runs/PROJECT-INITIATION-AUDIT-1494/scope.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing static verification; project integration owns any install or browser retest"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.payment.approval_state_machine.unit",
+      "reason": "Reuses the existing project-specific offline lifecycle scenario."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This branch is local only; integration and remote CI follow on the project batch."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled current main release CI",
+      "reason": "The current local candidate does not include release or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "project-initiation-audit": {
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/project_initiation_approval.py",
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "addons/smart_construction_core/models/support/approval_policy.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "The existing offline suite has two same-baseline safety-disclosure fixture errors outside #1494. The project-specific regression is fixed; the suite exit status remains nonzero pending the owning workline."
+  ],
+  "next_exact_step": "Carry the local commit into the project batch and recheck #1494 with a normal mailbox-free PM. Rerun the existing approval state-machine target after the safety-disclosure fixture issues are repaired.",
+  "id": "PROJECT-INITIATION-AUDIT-1494",
+  "branch": "fix/project-initiation-audit-1494",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-INITIATION-AUDIT-1494.yaml",
+  "record": ".agent/runs/PROJECT-INITIATION-AUDIT-1494/scope.md"
+}

@@ -174,6 +174,70 @@ class FormStructureAuthorityUnificationTest(unittest.TestCase):
         self.assertTrue({"sc_bank_account", "sc_default_tax_rate", "sc_default_tax_rate_text"}.issubset(groups["customer-finance"]))
         self.assertEqual(groups["customer-bank-accounts"], {"bank_ids"})
 
+    def test_material_request_native_tree_and_inbound_configured_slots(self):
+        import ast
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        core_tests = ROOT / "addons/smart_core/tests"
+        product = ROOT / "addons/smart_construction_core"
+
+        def node(element):
+            return {"type": element.tag, "name": element.get("name"), "children": [node(c) for c in element]}
+
+        with patch.dict(sys.modules), patch.object(sys, "path", [str(core_tests), *sys.path]):
+            import test_view_orchestrator as views
+            import test_ui_contract_v2_boundaries as v2
+            orchestrator = views._load_orchestrator()
+            handler = v2._load_handler().UiContractV2Handler(env={})
+            from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
+                _project_form_structure_to_layout, normalize_form_structure_contract_roles,
+            )
+            from odoo.addons.smart_core.core.unified_page_contract_v2_runtime import find_form_structure_contract_issues
+
+            forms = ET.parse(product / "views/core/material_acceptance_views.xml")
+            for model, expected in (("sc.material.purchase.request", "container_tree"),
+                                    ("sc.material.inbound", "task_sections")):
+                with self.subTest(model=model):
+                    xmlid = "view_" + model.replace(".", "_") + "_form"
+                    form = forms.find(f".//record[@id='{xmlid}']/field[@name='arch']/form")
+                    layout = [node(child) for child in form]
+                    configs = []
+                    for filename in ("view_orchestration_form_section_contract_data.xml",
+                                     "remaining_p3_form_productization_contract.xml"):
+                        for row in ET.parse(product / "data" / filename).findall(".//record"):
+                            if row.findtext("field[@name='model']") != model:
+                                continue
+                            payload = ast.literal_eval(row.find("field[@name='contract_json']").get("eval"))
+                            config = views._Config(payload)
+                            config.id, config.name = len(configs) + 1, row.get("id")
+                            configs.append(config)
+                    names = orchestrator({})._layout_field_names(layout)
+                    fields = {name: {"string": name, "type": "char"} for name in names}
+                    env = {
+                        model: SimpleNamespace(_fields=fields, fields_get=lambda: fields),
+                        "ui.business.config.contract": SimpleNamespace(
+                            _effective_view_orchestration_contracts=lambda *a, **kw: configs),
+                    }
+                    out = orchestrator(env).compose({"layout": layout}, model_name=model, view_type="form", view_id=1)
+                    projection = out["governance"]["view_orchestration"]["form_structure_projection"]
+                    contract = handler._build_form_structure_contract(
+                        model=model, profile={"common_fields": sorted(names)}, field_type=lambda name: "char",
+                        unique=lambda items: list(dict.fromkeys(items)), field_label=str, governance=projection,
+                    )
+                    normalize_form_structure_contract_roles(contract)
+                    contract = _project_form_structure_to_layout(contract, out["layout"], names)
+                    self.assertEqual(contract["structureAuthority"], expected)
+                    self.assertEqual(find_form_structure_contract_issues({"formStructureContract": contract}), [])
+                    if expected == "container_tree":
+                        self.assertEqual(out["layout"], layout)
+                        self.assertTrue({"line_ids", "supplier_id", "source_material_plan_id"} <= names)
+                        self.assertFalse(contract["slots"])
+                    else:
+                        self.assertTrue(contract["slots"])
+                        self.assertIn("line_ids", contract["fieldRoles"])
+
     def test_uc1_contract_native_declarations_and_semantic_opt_in(self):
         import ast
         data = ROOT / "addons/smart_construction_core/data"

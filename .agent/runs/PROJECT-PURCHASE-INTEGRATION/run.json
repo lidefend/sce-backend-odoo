@@ -1,0 +1,344 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.form_structure_authority_unification.unit verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.runtime verify.execute_button.authority.unit verify.contract.mechanism_impact.unit verify.payment.approval_state_machine.unit verify.smart_core.api_data_list_boundaries.unit verify.business_config.formal_list.unit verify.backend.navigation_delivery.unit",
+      "reason": "Validate combined form structure, native action boundaries, company-scoped item domains, progress percentage points and assembled cache identity without starting a runtime."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "After batch freeze, bind the exact PR head to the four required checks and selected installed facts. No shared runtime or deployment."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "id": "PROJECT-PURCHASE-INTEGRATION",
+  "branch": "feature/project-purchase-integration",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-PURCHASE-INTEGRATION.yaml",
+  "record": ".agent/goals/PROJECT-PURCHASE-INTEGRATION.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FORM-STRUCTURE-1484.yaml",
+    ".agent/goals/PROGRESS-RATE-1490.yaml",
+    ".agent/goals/PROJECT-INITIATION-AUDIT-1494.yaml",
+    ".agent/goals/PROJECT-PURCHASE-INTEGRATION.yaml",
+    ".agent/goals/RELATION-DOMAIN-1491.yaml",
+    ".agent/goals/SAFETY-DISCLOSURE-FIXTURES-1496.yaml",
+    ".agent/runs/FORM-STRUCTURE-1484/run.json",
+    ".agent/runs/PROGRESS-RATE-1490/run.json",
+    ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
+    ".agent/runs/PROJECT-INITIATION-AUDIT-1494/scope.md",
+    ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
+    ".agent/runs/RELATION-DOMAIN-1491/run.json",
+    ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
+    ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/scope.md",
+    "addons/smart_construction_core/models/core/funding_baseline.py",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/core/payment_ledger.py",
+    "addons/smart_construction_core/models/core/project_initiation_approval.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_construction_core/wizard/funding_authority_wizard_views.xml",
+    "addons/smart_core/core/navigation_entry_target.py",
+    "addons/smart_core/core/view_orchestrator.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "addons/smart_core/tests/test_navigation_entry_target.py",
+    "addons/smart_core/tests/test_view_orchestrator.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/progress_rate_1490.md",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/verify/test_form_structure_authority_unification.py",
+    "scripts/verify/test_formal_list_configuration_baseline.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "baseline_sha": "1c983e363e2f00d6ef1b52b469b47c00a28c5f0a",
+  "checks": {
+    "structure": {
+      "kind": "offline",
+      "target": "verify.form_structure_authority_unification.unit",
+      "inputs": [
+        "addons/smart_core/core/view_orchestrator.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "scripts/verify/test_form_structure_authority_unification.py"
+      ]
+    },
+    "assembler": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "runtime": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/core/view_orchestrator.py"
+      ]
+    },
+    "button": {
+      "kind": "offline",
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "impact": {
+      "kind": "offline",
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/funding_baseline.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/payment_ledger.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/wizard/funding_authority_wizard_views.xml",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    },
+    "approval": {
+      "kind": "offline",
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/ledger_summary_guarantee_native_contract.xml",
+        "addons/smart_construction_core/models/core/funding_baseline.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/payment_ledger.py",
+        "addons/smart_construction_core/models/core/project_initiation_approval.py",
+        "addons/smart_construction_core/models/core/safety_management.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/funding_baseline_views.xml",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/views/core/payment_ledger_views.xml",
+        "addons/smart_construction_core/wizard/funding_authority_wizard_views.xml",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "make/ci.mk",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
+    },
+    "api": {
+      "kind": "offline",
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
+    },
+    "rate": {
+      "target": "verify.business_config.formal_list.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/menu.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+        "addons/smart_core/core/native_widget_profile.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/core/view_orchestrator.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "make/runtime_ops.mk",
+        "scripts/verify/test_formal_list_configuration_baseline.py"
+      ]
+    },
+    "navigation": {
+      "kind": "offline",
+      "target": "verify.backend.navigation_delivery.unit",
+      "inputs": [
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py",
+        "addons/smart_core/handlers/execute_button.py"
+      ]
+    }
+  },
+  "evidence": {
+    "first_head": "7a4ef0d6fda50585f7ada1907eab81860140c64c",
+    "first_head_only": {
+      "local_targeted": {
+        "status": "passed",
+        "counts_by_make_target": {
+          "verify.form_structure_authority_unification.unit": 287,
+          "verify.unified_page_contract.v2.assembler": 73,
+          "verify.unified_page_contract.v2.runtime": 195,
+          "verify.execute_button.authority.unit": 53,
+          "verify.contract.mechanism_impact.unit": 42,
+          "verify.smart_core.api_data_list_boundaries.unit": 98,
+          "verify.business_config.formal_list.unit": 330,
+          "verify.payment.approval_state_machine.unit": 196
+        },
+        "note": "Counts are per target and may overlap. All three source deltas are preserved in the 196-test approval suite."
+      },
+      "cache": "v360 / f7e13503d9c9fe12b97955f6572f283b438656466cec9ccb841bdb0bc732e6c4, all 97 inputs identical to 98d89401f.",
+      "integration": "Pending exact-head remote product installation and affected contracts. Local project 3 processing, note author and absence of outgoing notifications, and warehouse staff on-site handling remain separate."
+    },
+    "pending": "R1 exact remote facts, cross-company purchase candidate searches, request create and draft browser edits, RFQ, approval notification and warehouse field checks.",
+    "r1_offline": {
+      "window": "55 passed. ID-only and foreign-menu windows, both direct and notification, reproduced four 409s and now pass the real scene envelope. Navigation delivery 236 passed.",
+      "funding": "197 approval tests and 42 selection tests passed. Published menu bindings checked offline for both wizard actions.",
+      "cache": "ui-contract-v2-demand-driven-snapshot-v361 cd3e8b89ab7f8292d85f444d5c3c1e2bcbea699c44d789bcda09c737ea1ad889 97",
+      "configuration": "Assembler 73, runtime 195, formal list 330. Installed facts pending exact remote verification."
+    },
+    "reuse_limits": "Prior authorized PM direct approval (internal note by submitter, no outbound) and prior request P00020 apply to their original inputs. Launch was separate. Do not equate an ORM Form with browser use."
+  },
+  "blockers": [],
+  "next_exact_step": "Reconcile the exact Draft receipts, then confirm only the affected project and purchasing operations with the coordinated environment.",
+  "native_reuse": {
+    "decision": "复用原生表单、窗口动作、关联字段和百分数普通数值输入。",
+    "upstream": "Odoo 原生列表与表单、ir.actions.act_window、related 和 domain。",
+    "gap": "标题不提供字段归属，视图标识不等于办理入口，辅助窗口缺少来源公司，进度百分数不应二次缩放。",
+    "extension": "P0 仅解释结构并检查对应窗口交付，P1 声明两组动作与来源公司事实，进度沿用 0–100。",
+    "verification": "按 checks 进行离线选测；安装、契约及办理回读以正式组合验证为准。",
+    "items": [
+      {
+        "issue": 1484,
+        "layer": "P0",
+        "owner": "ViewOrchestrator._titles_only_on_native_body",
+        "reuse": "复用原生表单分组和字段归属。",
+        "need": "仅有语义标题时没有字段成员关系，不能替换已有原生表单结构。",
+        "impact": "只影响无布局覆盖、无字段分组和冲突的原生表单。"
+      },
+      {
+        "issue": 1486,
+        "layer": "P0",
+        "owner": "ExecuteButtonHandler._authorized_window_scene",
+        "reuse": "复用原生 act_window、已绑定场景和既有失败回执。",
+        "need": "只有视图标识无法证明辅助办理入口有效，禁止将窗口缺失反馈为成功。",
+        "impact": "仅拒绝未解析出场景的 target=new 窗口，其他动作保留原行为。"
+      },
+      {
+        "issue": 1486,
+        "layer": "P1",
+        "owner": "action_sc_material_purchase_request_line_item",
+        "reuse": "复用 ir.actions.act_window 与现有采购申请明细表单。",
+        "need": "明确目标模型、视图、使用组及窗口，提供稳定动作标识。",
+        "impact": "仅在通过行写权限后绑定 sc.material.purchase.request.line 的实际记录。"
+      },
+      {
+        "issue": 1491,
+        "layer": "P1",
+        "owner": "sc.material.purchase.request.line.source_company_id",
+        "reuse": "只读 related 到 request_id.company_id，复用原生关系域。",
+        "need": "辅助窗须按已授权的采购申请来源公司取值，当前公司或客户端上下文均不能代替。",
+        "impact": "候选仅含共享和同公司可采购品项，缺少来源公司则为空。保留服务端校验。"
+      },
+      {
+        "issue": 1486,
+        "layer": "P1",
+        "owner": "action_sc_material_rfq_line_item",
+        "reuse": "复用 ir.actions.act_window 与现有询价明细表单。",
+        "need": "明确目标模型、视图、使用组及窗口，提供稳定动作标识。",
+        "impact": "仅在通过行写权限后绑定 sc.material.rfq.line 的实际记录。"
+      },
+      {
+        "issue": 1491,
+        "layer": "P1",
+        "owner": "sc.material.rfq.line.source_company_id",
+        "reuse": "只读 related 到 rfq_id.company_id，复用原生关系域。",
+        "need": "辅助窗须按已授权的询价来源公司取值，当前公司或客户端上下文均不能代替。",
+        "impact": "候选仅含共享和同公司可采购品项，缺少来源公司则为空。保留服务端校验。"
+      },
+      {
+        "issue": 1494,
+        "layer": "P1",
+        "owner": "ProjectInitiationApproval._complete_initiation_approval",
+        "reuse": "复用 mail.thread._message_log 与原有 message_post。",
+        "need": "无规则直接生效后记录内部审计，不依赖提交人邮箱。",
+        "impact": "仅在立项检查通过、无适用审批规则且状态成功写入后使用内部注记。正式分级审批通过路径继续原通知；普通账号的实际作者与无外发待项目办理验收。"
+      },
+      {
+        "issue": 1490,
+        "owner": "view_project_progress_entry_form.progress_rate",
+        "layer": "P1",
+        "reuse": "沿用原生 Float 字段与普通数值输入。",
+        "need": "模型已按 0–100 保存，避免百分比控件再缩放。",
+        "impact": "进度表单新建、保存、提交、重开和项目汇总。保留非草稿只读。"
+      },
+      {
+        "owner": "normalize_odoo_action_result / ExecuteButtonHandler",
+        "layer": "P0",
+        "reuse": "复用原生动作、场景身份生成与现有请求失败回滚。",
+        "need": "冲突动作的身份不应延续至最终目标。",
+        "impact": "顶层窗口与通知续办使用相同判据；保留原单刷新。"
+      },
+      {
+        "owner": "action_project_funding_baseline_transition_wizard",
+        "layer": "P1",
+        "reuse": "复用汇总页基线表单与现有修订、关闭向导。",
+        "need": "原生按钮需要稳定的辅助窗口身份。",
+        "impact": "财务经理按原状态办理，不增加申报菜单。"
+      },
+      {
+        "owner": "action_payment_ledger_funding_allocation_wizard",
+        "layer": "P1",
+        "reuse": "复用台账表单与现有分配、纠正向导。",
+        "need": "只读台账的办理窗口需要原生动作身份。",
+        "impact": "分配限财务经办或经理，纠正限经理。"
+      }
+    ]
+  }
+}

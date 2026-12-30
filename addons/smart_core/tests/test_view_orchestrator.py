@@ -194,6 +194,32 @@ class TestViewOrchestrator(unittest.TestCase):
         self.assertIn("one2many_list", str(result["layout"]))
         self.assertEqual(env["ui.form.field.policy"].calls, [{"allow_layout_append": False}])
 
+    def test_title_only_entry_uses_native_body_without_inventing_field_groups(self):
+        body = [{"type": "sheet", "children": [{"type": "field", "name": "name"}]}]
+        title = {"title": "Overview"}
+        for layout, section, authority in (
+            (body, title, "native_authority"),
+            ([], title, "entry_semantic_surface"),
+            ([{"type": "header", "children": body}], title, "entry_semantic_surface"),
+            (body, {"title": " "}, "entry_semantic_surface"),
+            (body, dict(title, fields=[]), "entry_semantic_surface"),
+            (body, dict(title, fields=["unknown"]), "entry_semantic_surface"),
+            (body, dict(title, fields=["name"]), "entry_semantic_surface"),
+        ):
+            with self.subTest(layout=layout, section=section):
+                spec = {"composition_mode": "entry_semantic_surface", "sections": [section]}
+                result, _ = self._compose({"view_orchestration": {"views": {"form": spec}}},
+                                          {"layout": layout}, "form")
+                meta = result["governance"]["view_orchestration"]
+                resolved = meta["form_structure_projection"]
+                for carrier in (meta, resolved, result["source_trace"]["view_orchestration"]):
+                    self.assertEqual(carrier["form_structure_authority"], authority)
+                if authority == "native_authority":
+                    self.assertEqual(result["layout"], body)
+                    self.assertEqual(resolved["section_titles"], ["Overview"])
+                    self.assertEqual(resolved["field_groups"], {})
+                    self.assertEqual(resolved["form_presentation_mode"], "task")
+
     def test_native_semantic_surface_keeps_native_tree_as_task_structure_authority(self):
         payload = {
             "view_orchestration": {

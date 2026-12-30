@@ -282,10 +282,38 @@ class ViewOrchestrator:
                 # as a second structural projection.
                 resolved.update(form_structure_authority="native_authority", configured_sections=[],
                                 section_titles=[], field_groups={}, group_columns={}, form_columns=0)
+            elif (semantic_entry_surface_applied and not form_layout_overlay_applied
+                  and not structure_conflicts and not resolved["field_groups"]
+                  and self._titles_only_on_native_body(configs, out.get("layout"))):
+                # Titles annotate the task. Only explicit membership owns its sections.
+                # Keep titles for provenance without creating a second field layout.
+                for carrier in (governance["view_orchestration"], source_trace["view_orchestration"], resolved):
+                    carrier["form_structure_authority"] = "native_authority"
             source_trace["view_orchestration"].update(authenticated_role_key=role_key, role_authority="identity_resolver")
             governance["view_orchestration"]["form_structure_projection"] = resolved
             governance["view_orchestration"]["structure_conflicts"] = structure_conflicts
         return out
+
+    def _titles_only_on_native_body(self, configs, layout) -> bool:
+        # Inspect original declarations before field filtering. An explicit empty
+        # or unresolved field list must still fail task-section validation.
+        if not configs or not isinstance(layout, list):
+            return False
+        for config in configs:
+            spec = self._view_spec(config.contract_json, "form")
+            if not isinstance(spec, dict) or not self._is_entry_semantic_surface(spec):
+                return False
+            if set(spec) - {"composition_mode", "compositionMode", "sections"}:
+                return False
+            sections = spec.get("sections")
+            if not isinstance(sections, list) or not sections or not all(
+                isinstance(row, dict) and set(row) == {"title"}
+                and isinstance(row["title"], str) and row["title"].strip() for row in sections
+            ):
+                return False
+        return bool(self._layout_field_names([
+            node for node in layout if isinstance(node, dict) and node.get("type") == "sheet"
+        ]))
 
     def _apply_business_config_contract(
         self,

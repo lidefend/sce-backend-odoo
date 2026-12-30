@@ -126,12 +126,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(plan.line_ids.material_catalog_id)
         self.assertFalse(plan.line_ids.product_id)
         self.assertEqual(plan.material_name_summary, "外购管材")
-        request = self.as_role("sc.material.purchase.request").browse(plan.action_create_purchase_request()["res_id"])
-        wizard = self.as_role("material.plan.to.rfq.wizard").with_context(
-            active_model=plan._name, active_ids=plan.ids,
-        ).create({"partner_id": self.vendor.id})
-        rfq = self.as_role("sc.material.rfq").search(wizard.action_generate_rfq()["domain"])
-        rfq.ensure_one()
+        request, rfq = self._purchase_sources(plan)
         for line in (request.line_ids, rfq.line_ids):
             line.invalidate_recordset()
             self.assertEqual(line.source_material_plan_line_id, plan.line_ids)
@@ -145,6 +140,15 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             _logger.info("ITEM1461 plan_line=%s model=%s id=%s name=%s qty=%s spec=%s date=%s product=%s",
                          plan.line_ids.id, line._name, line.id, line.demand_name, line.qty, line.material_spec,
                          line.demand_date, line.product_id.id)
+
+    def _purchase_sources(self, plan):
+        request = self.as_role("sc.material.purchase.request").browse(plan.action_create_purchase_request()["res_id"])
+        wizard = self.as_role("material.plan.to.rfq.wizard").with_context(
+            active_model=plan._name, active_ids=plan.ids,
+        ).create({"partner_id": self.vendor.id})
+        rfq = self.as_role("sc.material.rfq").search(wizard.action_generate_rfq()["domain"])
+        rfq.ensure_one()
+        return request, rfq
 
     def prepare_item(self, spec):
         manager = self.actors["purchase_manager"]
@@ -245,6 +249,29 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             self.assertEqual(initial["values"]["company_id"][0], current.id)
             _logger.info("ITEM1460 company=%s native_form_and_create_initialization=matched", current.id)
 
+        # Both companies are allowed. Keep the current one different from
+        # the persisted source, so a record rule cannot mask a wrong domain.
+        demand = self.plan([{"material_name": "外购管材", "spec": "DN20", "uom_id": self.unit.id, "quantity": 12}])
+        demand.date_plan = self.demand_date()
+        demand.action_submit()
+        source, shared, current_only = self.env["product.product"].create([
+            {"name": label, "company_id": company_id, "purchase_ok": True}
+            for label, company_id in (("来源公司品项", home.id), ("共享品项", False), ("当前公司品项", other.id))
+        ])
+        for document in self._purchase_sources(demand):
+            with self.subTest(model=document._name):
+                parent = document.with_user(manager).with_context(allowed_company_ids=[other.id, home.id])
+                self.assertFalse(parent.env.su)
+                self.assertEqual(parent.env.company, other)
+                self.assertEqual(parent.company_id, home)
+                line = parent.line_ids.ensure_one()
+                view = self.env.ref("smart_construction_core.view_" + line._name.replace(".", "_") + "_item")
+                domain = self._check_purchase_item_candidates(line, parent, view, source)
+                products = line.env["product.product"]
+                pool = [("id", "in", [source.id, shared.id, current_only.id])]
+                self.assertEqual(products.search_count(pool), 3)
+                self.assertEqual(set(products.search(pool + domain).ids), {source.id, shared.id})
+
         foreign = self.env.ref("base.main_company")
         self.assertNotIn(foreign.id, manager._sc_authorized_company_ids())
         with self.assertRaises(AccessError):
@@ -271,11 +298,42 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                      order.id, product.id, order.order_line.product_uom.id, order.order_line.price_unit,
                      order.date_order, order.order_line.date_planned)
 
+    def _check_purchase_item_candidates(self, line, document, view, product):
+        from odoo.addons.smart_core.core.native_relation_context import resolve_candidate_query
+        from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
+
+        self.assertEqual(line.source_company_id, document.company_id)
+        arch = etree.fromstring(line.get_view(view_id=view.id, view_type="form")["arch"])
+        node, = arch.xpath("//field[@name='product_id']")
+        raw = node.get("domain")
+        self.assertEqual(compile_relation_domain(raw)["dependencies"], ["source_company_id"])
+        native = safe_eval(raw, {"source_company_id": document.company_id.id})
+        domain = resolve_candidate_query(line, node, "product_id", {}, None, [])
+        self.assertEqual(domain, [list(term) for term in native])
+        self.assertIn(["company_id", "in", [False, document.company_id.id]], domain)
+        self.assertTrue(line.env["product.product"].search_count(domain + [("id", "=", product.id)]))
+        return domain
+
     def confirm_item(self, document, product):
+        with self.assertRaisesRegex(ValidationError, "没有生成采购订单的权限"), self.env.cr.savepoint():
+            document.with_user(self.actors["purchase_user"]).action_create_purchase_order()
         action = document.action_create_purchase_order()
         line = document.line_ids.browse(action["res_id"])
+        self.assertIn(line, document.line_ids)
+        key = line._name.replace(".", "_") + "_item"
+        native = self.env.ref("smart_construction_core.action_" + key)
+        view = self.env.ref("smart_construction_core.view_" + key)
+        self.assertEqual(action["id"], native.id)
+        self.assertEqual(action["xml_id"], "smart_construction_core.action_" + key)
+        self.assertEqual(action["views"], [(view.id, "form")])
+        self.assertEqual(action["target"], "new")
+        self.assertEqual(action["entry_intent"], "handling")
+        self.assertEqual(view.model, line._name)
+        self.assertEqual(native.groups_id, self.env.ref("smart_construction_core.group_sc_cap_purchase_manager")
+                         | self.env.ref("smart_construction_core.group_sc_cap_material_manager"))
         self.assertEqual(action["res_model"], line._name)
         self.assertEqual(action["res_id"], line.id)
+        self._check_purchase_item_candidates(line, document, view, product)
         self.assertFalse(line.product_id)
         with self.assertRaises(UserError), self.env.cr.savepoint():
             line.with_user(self.actors["material_user"]).write({"product_id": product.id})
@@ -293,6 +351,8 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             with self.assertRaisesRegex(ValidationError, "不可改写"), self.env.cr.savepoint():
                 line.write({"source_material_plan_line_id": alternate.id})
         foreign = self.env["res.company"].create({"name": "异公司品项%s-%s" % (line._name, line.id)})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            document.with_context(allowed_company_ids=[foreign.id]).action_create_purchase_order()
         foreign_product = self.env["product.product"].create({
             "name": "外公司管材", "company_id": foreign.id, "purchase_ok": True,
         })

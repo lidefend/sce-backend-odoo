@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-STRUCTURE-1484",
+    "status": "active",
+    "title": "原生表单与语义标题结构归属及原生辅助窗口交接 #1486",
+    "objective": "仅含语义标题且已有原生布局的表单使用原生结构，保留显式配置章节和既有校验。无菜单辅助窗口使用原生 Action 绑定 Form 和来源记录，空引用不生成场景。保留父单授权、公司与品项校验。",
+    "formal_product_layer": "P0 smart_core / P1 smart_construction_core",
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_core/core/view_orchestrator.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "scripts/verify/test_form_structure_authority_unification.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "product_behavior": "仅含语义标题且已有原生布局的表单使用原生结构，保留显式配置章节和既有校验。无菜单辅助窗口使用原生 Action 绑定 Form 和来源记录，空引用不生成场景。保留父单授权、公司与品项校验。"
+    }
+  }
+}

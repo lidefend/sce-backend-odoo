@@ -615,14 +615,46 @@ class TestScenarioDirectInitialization(
         self.assertEqual(line.name, "Complete work package")
         print("PROJECT_MANAGER_ACCEPTANCE=confirmed_node_create_write_unlink_denied", flush=True)
 
+        menu = self.env["ir.ui.menu"].browse(progress_entry["menu_id"])
+        self.assertEqual(menu.action, self.env.ref("smart_construction_core.menu_sc_project_progress").action)
+        matrix = ProductCapabilityContractFacts
+        create_form = matrix._contract_for(
+            self, manager_env, menu.action, menu, "form", render_profile="create",
+        )
+        matrix._assert_contract_record_identity(
+            create_form, model="project.progress.entry", record_id=0, render_profile="create",
+        )
+
+        def check_rate(form, *, readonly):
+            widget, = (
+                widget for node in matrix._contract_layout_nodes(form)
+                for widget in node.get("widgetList", [])
+                if widget.get("fieldCode") == "progress_rate"
+            )
+            descriptor = widget["fieldDescriptor"]
+            self.assertEqual((descriptor["fieldType"], descriptor["semanticType"]), ("float", "number"))
+            self.assertIn("%", descriptor["label"])
+            status, = (row for row in form["statusContract"]["widgetStatus"]
+                       if row["widgetId"] == widget["widgetId"])
+            self.assertTrue(status["visible"])
+            self.assertIs(status["readonly"], readonly)
+
+        check_rate(create_form, readonly=False)
         progress = manager_env["project.progress.entry"].create({
-            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 30,
+            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35,
         })
-        _, submitted = execute_native(progress, progress_entry, "action_submit_progress", "submitted")
-        self.assertEqual(submitted["dataContract"]["mainData"]["state"], "submitted")
+        progress.invalidate_recordset()
+        self.assertEqual(progress.progress_rate, 35.0)
+        saved, submitted = execute_native(progress, progress_entry, "action_submit_progress", "submitted")
+        for form, state in ((saved, "draft"), (submitted, "submitted")):
+            check_rate(form, readonly=state == "submitted")
+            data = form["dataContract"]["mainData"]
+            self.assertEqual((data["id"], data["state"], data["progress_rate"]), (progress.id, state, 35.0))
         self.assertEqual(progress.project_id, plan.project_id)
         self.assertEqual(progress.wbs_id, line.wbs_id)
-        self.assertEqual((progress.qty_done, progress.progress_rate), (2.0, 30.0))
+        self.assertEqual((progress.qty_done, progress.progress_rate), (2.0, 35.0))
+        self.assertEqual(progress.project_id.progress_rate_latest, 35.0)
+        print("PROJECT_MANAGER_ACCEPTANCE=progress_rate_35_saved_submitted_reopened", flush=True)
         print("PROJECT_MANAGER_ACCEPTANCE=construction_plan_confirmed_progress_submitted_reopened", flush=True)
 
     def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):

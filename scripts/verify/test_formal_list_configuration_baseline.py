@@ -143,6 +143,39 @@ class FormalListConfigurationTest(unittest.TestCase):
             apply_source_content(env, source, declaration)
         self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_POLICY_GAP')
 
+    def test_progress_entry_keeps_percentage_points_as_native_numbers(self):
+        from xml.etree import ElementTree
+        from core.unified_page_contract_v2_assembler import _field_widget, _strict_field_descriptor
+
+        module = ROOT / 'addons/smart_construction_core'
+        views = module / 'views'
+        for filename, menu in (('menu.xml', 'menu_sc_project_progress'),
+                               ('menu_business_taxonomy.xml', 'menu_sc_construction_progress')):
+            entry = ElementTree.parse(views / filename).find(f".//menuitem[@id='{menu}']")
+            self.assertEqual(entry.attrib['action'].removeprefix('smart_construction_core.'),
+                             'action_project_progress_entry')
+        xml = ElementTree.parse(views / 'core/cost_domain_views.xml')
+        action = xml.find(".//record[@id='action_project_progress_entry']")
+        self.assertEqual(action.findtext("field[@name='res_model']"), 'project.progress.entry')
+        model = ast.parse((module / 'models/core/progress_entry.py').read_text())
+        rate, = (node.value for node in ast.walk(model) if isinstance(node, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == 'progress_rate' for t in node.targets))
+        self.assertEqual(rate.func.attr, 'Float')
+        for kind in ('tree', 'form'):
+            view = xml.find(f".//record[@id='view_project_progress_entry_{kind}']")
+            self.assertEqual(view.findtext("field[@name='model']"), 'project.progress.entry')
+            field, = view.findall(".//field[@name='progress_rate']")
+            info = {'name': field.attrib['name'], 'type': 'float', 'native_widget': field.get('widget'),
+                    'string': field.get('string', ast.literal_eval(rate.args[0]))}
+            widget = _field_widget(info, layout_type='table' if kind == 'tree' else 'form')
+            descriptor = _strict_field_descriptor(widget, model_name='project.progress.entry')
+            self.assertEqual(descriptor['semanticType'], 'number', kind)
+            self.assertIn('%', descriptor['label'])
+            self.assertNotIn('unit', descriptor)
+            if kind == 'form':
+                self.assertEqual(field.get('readonly'), "state != 'draft'")
+                self.assertIn('35%', field.attrib['help'])
+
     def test_plan_canonical_subview_reaches_the_assembled_occurrence(self):
         from core.unified_page_contract_v2_assembler import _normalize_native_layout_nodes
 

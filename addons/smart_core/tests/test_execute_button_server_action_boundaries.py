@@ -73,6 +73,7 @@ class _ActionModel:
 
 
 class _WindowAction:
+    res_model = "x.share.wizard"
     _name = "ir.actions.act_window"
     id = 338
 
@@ -1010,6 +1011,150 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(target["record_entry"]["record_id"], 3)
         self.assertEqual(target["record_entry"]["entry_intent"], "explicit_edit")
         self.assertEqual(target["compatibility_refs"]["action_id"], 42)
+
+        recordset.action_reload = lambda: {
+            "type": "ir.actions.client", "tag": "display_notification",
+            "params": {"message": "Done", "next": {
+                "type": "ir.actions.act_window", "res_model": "x.line", "target": "new",
+            }},
+        }
+        with patch.object(handler, "_maybe_create_followup") as followup:
+            denied = handler.handle()
+            followup.assert_not_called()
+        self.assertFalse(denied["ok"])
+        self.assertEqual(denied["code"], 422)
+        self.assertEqual(denied["data"]["effect"]["type"], "toast")
+        self.assertNotIn("Done", str(denied))
+
+    def test_auxiliary_record_window_requires_a_real_delegate(self):
+        module = _load_handler()
+        action = {"type": "ir.actions.act_window", "res_model": "x.line", "res_id": 2,
+                  "target": "new", "view_mode": "form", "views": [(1452, "form")]}
+        server = _Action(model="x.parent", result=action)
+        window = _WindowAction()
+        window.res_model = "x.line"
+        env = _Env({"ir.actions.server": _ActionModel(server),
+                    "ir.actions.act_window": _WindowActionModel(window)})
+        env.ref = lambda key, **kw: window if key == "sample.action_line" else None
+        window.get_external_id = lambda: {338: "sample.action_line"}
+        env["ir.actions.act_window"].sudo = lambda: env["ir.actions.act_window"]
+        handler = module.ExecuteButtonHandler(env=env, context={})
+
+        def run():
+            return handler._run_server_action({"server_action_id": 7}, model="x.parent", res_ids=[2])
+
+        self.assertEqual(module._native_action_scene_key(action), "")
+        self.assertEqual(module._native_action_scene_key(dict(action, menu_id=0, id=0)), "")
+        missing = run()
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["data"]["result"]["status"], "failure")
+        self.assertNotIn("entry.runtime.menu_0_action_0", str(missing))
+        action.update(id=338, xml_id="sample.action_line")
+        result = run()
+        self.assertTrue(result["ok"])
+        target = result["data"]["effect"]["target"]["entry_target"]
+        self.assertEqual(target["scene_key"], "entry.sample.action_line")
+        self.assertEqual(target["compatibility_refs"]["view_id"], 1452)
+        self.assertEqual(target["record_entry"]["model"], "x.line")
+        self.assertEqual(target["record_entry"]["record_id"], 2)
+        self.assertEqual(target["record_entry"]["action_id"], 338)
+        self.assertEqual(result["data"]["result"]["res_model"], "x.parent")
+
+    def test_final_auxiliary_window_and_transaction_outcome(self):
+        module = _load_handler()
+        from odoo.addons.smart_core.core.http_result_policy import execution_result_succeeded
+
+        server = _Action("x.parent")
+        window = _WindowAction()
+        env = _Env({"ir.actions.server": _ActionModel(server),
+                    "ir.actions.act_window": _WindowActionModel(window)})
+        env.ref = lambda key, **kw: window if key == "sample.share" else None
+        window.get_external_id = lambda: {338: "sample.share"}
+        env["ir.actions.act_window"].sudo = lambda: env["ir.actions.act_window"]
+        handler = module.ExecuteButtonHandler(env=env, context={})
+
+        def run(action, notice):
+            server.result = ({"type": "ir.actions.client", "tag": "display_notification",
+                              "params": {"message": "Continue", "next": action}}
+                             if notice else action)
+            return handler._run_server_action({"server_action_id": 7}, model="x.parent", res_ids=[2])
+
+        base = {"type": "ir.actions.act_window", "target": "new",
+                "res_model": "x.share.wizard", "view_mode": "form"}
+        valid = dict(base, id=338, xml_id="sample.share")
+        explicit = {"type": "scene", "scene_key": "entry.sample.share",
+                    "compatibility_refs": {"action_id": 338}}
+        for notice in (False, True):
+            for bad in (base, dict(base, menu_id=50), dict(base, entry_target=explicit),
+                        dict(valid, res_model="x.other"), dict(valid, id=913), dict(base, id=913),
+                        dict(base, xml_id="missing.action"), dict(valid, action_id=913),
+                        dict(valid, res_model="x.other", entry_target=explicit)):
+                with self.subTest(notice=notice, action=bad):
+                    result = run(bad, notice)
+                    self.assertFalse(execution_result_succeeded(result))
+                    self.assertFalse(result["ok"])
+                    self.assertEqual(result["code"], 422)
+                    self.assertEqual(result["error"]["code"], "NATIVE_WINDOW_TARGET_MISSING")
+                    self.assertFalse(result["data"]["result"]["success"])
+                    self.assertNotIn("raw_action", result["data"]["result"])
+                    self.assertEqual(result["data"]["effect"]["type"], "toast")
+            with self.subTest(notice=notice, valid=True):
+                result = run(valid, notice)
+                self.assertTrue(execution_result_succeeded(result))
+                payload = result["data"]["result"]
+                self.assertEqual(payload["entry_target"]["scene_key"], "entry.sample.share")
+                if notice:
+                    self.assertEqual(payload["raw_action"]["params"]["next"]["entry_target"],
+                                     payload["entry_target"])
+        nested = run(dict(valid, entry_target={"type": "scene", "scene_key": "entry.wrong",
+                                                "route": "/s/entry.wrong"}), True)
+        self.assertTrue(nested["ok"])
+        self.assertNotIn("entry.wrong", str(nested))
+        window.groups_id = {12}
+        self.assertFalse(execution_result_succeeded(run(valid, True)))
+        env.user = types.SimpleNamespace(groups_id={12})
+        self.assertTrue(execution_result_succeeded(run(valid, True)))
+        reload = {"type": "ir.actions.client", "tag": "reload"}
+        result = run(reload, True)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["result"]["raw_action"]["params"]["next"], reload)
+        self.assertEqual(result["data"]["effect"]["type"], "reload_record")
+
+    def test_auxiliary_action_identity_survives_the_final_scene_envelope(self):
+        module = _load_handler()
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import resolve_scene_delivery_envelope
+
+        window = _WindowAction()
+        window.get_external_id = lambda: {338: "sample.share"}
+        windows = _WindowActionModel(window)
+        windows.sudo = lambda: windows  # metadata lookup in the real envelope
+        server = _Action("x.parent")
+        env = _Env({"ir.actions.act_window": windows, "ir.actions.server": _ActionModel(server)})
+        handler = module.ExecuteButtonHandler(env=env, context={})
+        for menu in ({}, {"menu_id": 809, "menuXmlId": "sample.foreign", "menu_xmlid": "sample.foreign"}):
+            for notice in (False, True):
+                with self.subTest(menu=menu, notice=notice):
+                    raw = dict(window.read()[0], res_id=71, **menu)
+                    server.result = ({"type": "ir.actions.client", "tag": "display_notification",
+                                      "params": {"message": "Continue", "next": raw}}
+                                     if notice else raw)
+                    result = handler._run_server_action({"server_action_id": 7}, model="x.parent", res_ids=[2])
+                    self.assertTrue(result["ok"])
+                    action = result["data"]["result"]["raw_action"]
+                    final = action["params"]["next"] if notice else action
+                    target = final["entry_target"]
+                    refs = target["compatibility_refs"]
+                    envelope, error = resolve_scene_delivery_envelope(
+                        env, [], {"scene_key": target["scene_key"]}, lambda code, message: (code, message),
+                        action_id=refs["action_id"], menu_id=refs.get("menu_id", 0),
+                        model=refs["model"], view_type="form",
+                    )
+                    self.assertIsNone(error)
+                    self.assertEqual(envelope["admission"]["reasonCode"], "NATIVE_DELEGATE_VALID")
+                    self.assertEqual(target["scene_key"], "entry.sample.share")
+                    self.assertEqual(result["data"]["effect"]["target"]["entry_target"], target)
+                    for carrier in (final, refs, target["record_entry"]):
+                        self.assertFalse(set(carrier) & {"menu_id", "menuId", "menu_xmlid", "menuXmlId"})
 
     def test_server_action_navigation_result_has_entry_target(self):
         module = _load_handler()

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PROGRESS-RATE-1490",
+    "title": "施工进度原生数值输入",
+    "status": "verification_pending",
+    "formal_product_layer": "P1 smart_construction_core",
+    "objective": "进度计量使用普通数值输入，保持 0–100 口径、只读条件和项目汇总。",
+    "blast_radius": {
+      "paths": [
+        ".agent/runs/PROGRESS-RATE-1490/run.json",
+        ".agent/active-runs.json",
+        ".agent/goals/PROGRESS-RATE-1490.yaml",
+        "docs/ops/iterations/progress_rate_1490.md",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "scripts/verify/test_formal_list_configuration_baseline.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "进度计量使用普通数值输入，保持 0–100 口径、只读条件和项目汇总。"
+    }
+  }
+}

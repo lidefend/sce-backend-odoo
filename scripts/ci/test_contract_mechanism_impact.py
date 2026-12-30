@@ -123,11 +123,11 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 for suffix in children:
                     view_id = "view_sc_material_" + suffix
                     sources = [(view_id, "ir.ui.view")]
-                    if suffix.endswith("_form"):
-                        window = "action_sc_material_" + suffix.removesuffix("_form")
-                        binding, = views.findall(f"record[@id='{window}']/field[@name='view_id']")
-                        self.assertEqual(binding.get("ref"), view_id)
-                        sources.append((window, "ir.actions.act_window"))
+                    window = "action_sc_material_" + suffix.removesuffix("_form")
+                    binding, = views.findall(f"record[@id='{window}']/field[@name='view_id']")
+                    self.assertEqual(binding.get("ref"), view_id)
+                    self.assertEqual(records[prefix + window].res_model, records[prefix + view_id].model)
+                    sources.append((window, "ir.actions.act_window"))
                     rule = mapping[records[prefix + view_id].model]
                     for identity, model in sources:
                         with self.subTest(source=identity):
@@ -138,6 +138,24 @@ class ContractMechanismImpactTests(unittest.TestCase):
                             with patch.dict(rule, parent_action=prefix + "action_sc_material_" + wrong):
                                 with self.assertRaisesRegex(AssertionError, identity):
                                     selected(identity, model)
+
+            source = "wizard/funding_authority_wizard_views.xml"
+            wizards = ElementTree.parse(module / source)
+            ledger = ElementTree.parse(module / "views/core/payment_ledger_views.xml")
+            for parent, menu_id, window in (
+                (menus, "menu_sc_funding_plan_summary", "action_project_funding_baseline_transition_wizard"),
+                (ledger, "menu_payment_ledger", "action_payment_ledger_funding_allocation_wizard"),
+            ):
+                menu, = parent.findall(f".//menuitem[@id='{menu_id}']")
+                action_id = prefix + menu.get("action").removeprefix(prefix)
+                records[action_id] = SimpleNamespace(id=action_id)
+                records[prefix + menu_id] = SimpleNamespace(action=records[action_id])
+                node, = wizards.findall(f"record[@id='{window}']")
+                model = node.findtext("field[@name='res_model']")
+                records[prefix + window] = SimpleNamespace(id=window, res_model=model)
+                self.assertEqual(selected(window, "ir.actions.act_window"), [(prefix + menu_id, action_id)])
+                with patch.dict(mapping[model], sources=()), self.assertRaisesRegex(AssertionError, window):
+                    selected(window, "ir.actions.act_window")
 
     def test_large_configuration_scope_survives_real_child_process(self):
         from scripts.test.product_fact_scope_transport import encode_scope
