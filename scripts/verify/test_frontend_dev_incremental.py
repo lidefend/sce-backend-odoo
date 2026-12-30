@@ -3874,6 +3874,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                             "verify.frontend.product_language.guard",
                             "verify.node_component_validation.unit",
                             "verify.scene.declaration.ownership.unit",
+                            "verify.smart_core.api_data_list_boundaries.unit",
                             "verify.unified_page_contract.v2.assembler",
                             "verify.unified_page_contract.v2.stable_projection",
                         ],
