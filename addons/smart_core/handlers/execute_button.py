@@ -608,6 +608,9 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     source_record_id=res_ids[0] if res_ids else None,
                     scene_key=_native_action_scene_key(result),
                 ) or result
+                failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+                if failure:
+                    return failure
                 source_record_id = res_ids[0] if res_ids else None
                 target_record_id = _positive_int(normalized_action.get("res_id"))
                 entry_target = normalized_action.get("entry_target") or {}
@@ -727,6 +730,9 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 source_record_id=res_ids[0] if res_ids else None,
                 scene_key=_native_action_scene_key(result),
             ) or result
+            failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+            if failure:
+                return failure
             _enrich_payload_with_action_navigation(payload, normalized_action)
             payload["raw_action"] = normalized_action
             entry_target = normalized_action.get("entry_target") if isinstance(normalized_action.get("entry_target"), dict) else {}
@@ -805,6 +811,9 @@ class ExecuteButtonHandler(BaseIntentHandler):
             source_record_id=res_ids[0] if res_ids else None,
             scene_key=_native_action_scene_key(raw_action),
         ) or raw_action
+        failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+        if failure:
+            return failure
         payload = {
             "type": "refresh",
             "status": "success",
@@ -987,11 +996,28 @@ def _positive_int(value) -> int:
 
 def _native_action_scene_key(action: dict) -> str:
     row = action if isinstance(action, dict) else {}
-    return native_delegate_scene_key(
+    refs = dict(
         menu_id=_positive_int(row.get("menu_id")),
         action_id=_positive_int(row.get("id") or row.get("action_id")),
         menu_xmlid=str(row.get("menu_xmlid") or "").strip(),
         action_xmlid=str(row.get("xml_id") or row.get("action_xmlid") or "").strip(),
+    )
+    return native_delegate_scene_key(**refs) if any(refs.values()) else ""
+
+
+def _unbound_window_failure(action, model, res_ids, context):
+    # An auxiliary form is a continuation. A view ID by itself cannot authorize
+    # a Scene, and the parent operation must not report a completed handoff.
+    if action.get("type") != "ir.actions.act_window" or action.get("target") != "new":
+        return None
+    target = action.get("entry_target") or {}
+    if isinstance(target, dict) and str(target.get("scene_key") or "").strip():
+        return None
+    return _failure_result(
+        model=model, res_id=res_ids[0] if res_ids else None,
+        reason_code="NATIVE_WINDOW_TARGET_MISSING", status_code=422,
+        message="无法打开后续办理窗口，缺少有效的入口配置。请保留当前单据并联系管理员。",
+        trace_id=context.get("trace_id", "") if isinstance(context, dict) else "",
     )
 
 

@@ -74,13 +74,15 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
         "reason": "入库单的部分收货打开原生欠单向导，保留待收后返回原入库单。",
     },
     "sc.material.purchase.request.line": {
-        "sources": ("smart_construction_core.view_sc_material_purchase_request_line_item",),
+        "sources": ("smart_construction_core.view_sc_material_purchase_request_line_item",
+                    "smart_construction_core.action_sc_material_purchase_request_line_item"),
         "parent_menu": "smart_construction_core.menu_sc_material_purchase_request",
         "parent_action": "smart_construction_core.action_sc_material_purchase_request",
         "reason": "采购申请生成采购订单时打开来源申请行确认品项。",
     },
     "sc.material.rfq.line": {
-        "sources": ("smart_construction_core.view_sc_material_rfq_line_item",),
+        "sources": ("smart_construction_core.view_sc_material_rfq_line_item",
+                    "smart_construction_core.action_sc_material_rfq_line_item"),
         "parent_menu": "smart_construction_core.menu_sc_material_rfq",
         "parent_action": "smart_construction_core.action_sc_material_rfq",
         "reason": "询比价生成采购订单时打开来源询价行确认品项。",
@@ -407,6 +409,19 @@ class ConfigurationFactReconciliationMixin:
                     matches = [page for page, installed in installed_pages if installed == action]
                     if not action or action.res_model not in self.env:
                         native_problem = "unresolved_window_action"
+                    elif not matches and xmlid in CONFIGURATION_AUXILIARY_CONSUMERS.get(
+                        action.res_model, {}
+                    ).get("sources", ()):
+                        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS[action.res_model]
+                        self.assertIn(action.view_id.get_external_id().get(action.view_id.id), auxiliary["sources"])
+                        self.assertEqual(action.view_id.model, action.res_model)
+                        native_actions = [action]
+                        matches = [
+                            page for page, installed in installed_pages
+                            if page.get("menu_xmlid") == auxiliary["parent_menu"]
+                            and installed == self.env.ref(auxiliary["parent_action"])
+                        ]
+                        self.assertTrue(matches, xmlid)
                     elif not matches and self.env[action.res_model]._transient:
                         native_actions = [action]
                         auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(action.res_model, {})

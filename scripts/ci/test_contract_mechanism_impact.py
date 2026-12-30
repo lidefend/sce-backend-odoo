@@ -123,11 +123,11 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 for suffix in children:
                     view_id = "view_sc_material_" + suffix
                     sources = [(view_id, "ir.ui.view")]
-                    if suffix.endswith("_form"):
-                        window = "action_sc_material_" + suffix.removesuffix("_form")
-                        binding, = views.findall(f"record[@id='{window}']/field[@name='view_id']")
-                        self.assertEqual(binding.get("ref"), view_id)
-                        sources.append((window, "ir.actions.act_window"))
+                    window = "action_sc_material_" + suffix.removesuffix("_form")
+                    binding, = views.findall(f"record[@id='{window}']/field[@name='view_id']")
+                    self.assertEqual(binding.get("ref"), view_id)
+                    self.assertEqual(records[prefix + window].res_model, records[prefix + view_id].model)
+                    sources.append((window, "ir.actions.act_window"))
                     rule = mapping[records[prefix + view_id].model]
                     for identity, model in sources:
                         with self.subTest(source=identity):

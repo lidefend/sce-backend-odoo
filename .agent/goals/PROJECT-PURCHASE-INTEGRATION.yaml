@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PROJECT-PURCHASE-INTEGRATION",
+    "status": "active",
+    "title": "项目与采购后端批次集成",
+    "objective": "保留原生表单结构、采购辅助窗口与公司范围、进度百分数输入和原登记。仅在批次冻结后进入远端集成。 无适用审批规则的项目立项成功写入后仅记内部注记，保留正式审批路径的通知。 安全交底仅对齐离线测试替身，不修改正式审批。",
+    "formal_product_layer": "P0 smart_core / P1 smart_construction_core",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/FORM-STRUCTURE-1484.yaml",
+        ".agent/goals/PROGRESS-RATE-1490.yaml",
+        ".agent/goals/PROJECT-INITIATION-AUDIT-1494.yaml",
+        ".agent/goals/PROJECT-PURCHASE-INTEGRATION.yaml",
+        ".agent/goals/RELATION-DOMAIN-1491.yaml",
+        ".agent/goals/SAFETY-DISCLOSURE-FIXTURES-1496.yaml",
+        ".agent/runs/FORM-STRUCTURE-1484/run.json",
+        ".agent/runs/PROGRESS-RATE-1490/run.json",
+        ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
+        ".agent/runs/PROJECT-INITIATION-AUDIT-1494/scope.md",
+        ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
+        ".agent/runs/RELATION-DOMAIN-1491/run.json",
+        ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
+        ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/scope.md",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/project_initiation_approval.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_core/core/view_orchestrator.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_view_orchestrator.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/ops/iterations/progress_rate_1490.md",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/verify/test_form_structure_authority_unification.py",
+        "scripts/verify/test_formal_list_configuration_baseline.py",
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "native_reuse": {
+      "record": ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
+      "scope": [
+        "ViewOrchestrator._titles_only_on_native_body",
+        "execute_button._unbound_window_failure",
+        "action_sc_material_purchase_request_line_item",
+        "sc.material.purchase.request.line.source_company_id",
+        "action_sc_material_rfq_line_item",
+        "sc.material.rfq.line.source_company_id",
+        "ProjectInitiationApproval._complete_initiation_approval",
+        "view_project_progress_entry_form.progress_rate"
+      ]
+    },
+    "sources": [
+      {
+        "base": "562bb553e9ecae8eecc43050494f04dc00d64e5f",
+        "head": "98d89401fea45334d704c2fe37a8b28ddd7268c2",
+        "issues": [
+          1484,
+          1486,
+          1491
+        ]
+      },
+      {
+        "base": "562bb553e9ecae8eecc43050494f04dc00d64e5f",
+        "head": "253b0e2388f1484c1828e4bd9bf909f9c84b0a6c",
+        "issues": [
+          1490
+        ]
+      },
+      {
+        "base": "1c983e363e2f00d6ef1b52b469b47c00a28c5f0a",
+        "head": "6c6613dc060098f5765394f64a0cf4d915cc2585",
+        "issues": [
+          1494
+        ]
+      },
+      {
+        "base": "1c983e363e2f00d6ef1b52b469b47c00a28c5f0a",
+        "head": "c577a9c69dfe3f7306bd9268ac65eed048928c03",
+        "contribution": "安全交底测试夹具"
+      }
+    ]
+  }
+}

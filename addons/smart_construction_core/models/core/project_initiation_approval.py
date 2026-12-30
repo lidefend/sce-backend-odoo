@@ -80,13 +80,17 @@ class ProjectInitiationApproval(models.Model):
         for project in self:
             project._check_initiation_ready()
             if not self.env["sc.approval.policy"]._start_submission_review(project):
-                project._complete_initiation_approval()
+                project._complete_initiation_approval(internal_audit=True)
         return True
 
-    def _complete_initiation_approval(self):
+    def _complete_initiation_approval(self, *, internal_audit=False):
         self.ensure_one()
         self.with_context(skip_validation_check=True, sc_initiation_approval_token=_INITIATION_APPROVAL_TOKEN).write({"sc_approval_state": "approved", "reject_reason": False})
-        self.message_post(body="项目立项已通过，尚未启动。")
+        message = "项目立项已通过，尚未启动。"
+        if internal_audit:
+            self._message_log(body=message)
+        else:
+            self.message_post(body=message)
 
     def action_on_tier_approved(self):
         for project in self:

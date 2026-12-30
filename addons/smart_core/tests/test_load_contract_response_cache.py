@@ -1314,6 +1314,15 @@ class TestAssembledCacheIdentityInvalidation(unittest.TestCase):
 
         self.assertNotEqual(first, second)
 
+    def test_company_switch_with_same_allowed_set_changes_the_cache_key(self):
+        first = self._key_env([11], company_id=1)
+        second = self._key_env([11], company_id=2)
+        first.context["allowed_company_ids"] = [1, 2]
+        second.context["allowed_company_ids"] = [2, 1]
+        keys = [self._projection_key(env, context=env.context) for env in (first, second)]
+        self.assertTrue(all(keys))
+        self.assertNotEqual(*keys)
+
     def test_transport_only_params_do_not_churn_the_key(self):
         env = self._key_env([11])
         first = self._projection_key(env, {"model": "project.project", "request_id": "a"})

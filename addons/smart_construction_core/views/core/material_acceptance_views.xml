@@ -1058,13 +1058,14 @@
             <form string="确认采购品项" create="0" delete="0">
                 <group>
                     <field name="project_id" readonly="1"/>
+                    <field name="source_company_id" invisible="1"/>
                     <field name="demand_name" readonly="1"/>
                     <field name="material_spec" readonly="1"/>
                     <field name="product_uom_id" readonly="1"/>
                     <field name="qty" readonly="1"/>
                     <field name="demand_date" readonly="1"/>
                     <field name="product_id" required="1" options="{'no_create': True}"
-                           domain="[('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL'),('company_id','in',[False,allowed_company_ids[0]])]"/>
+                           domain="source_company_id and [('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL'),('company_id','in',[False,source_company_id])] or [('id','=',False)]"/>
                 </group>
                 <p>保存后返回来源单据，再次点击“生成采购订单”。</p>
             </form>
@@ -1078,16 +1079,33 @@
             <form string="确认采购品项" create="0" delete="0">
                 <group>
                     <field name="project_id" readonly="1"/>
+                    <field name="source_company_id" invisible="1"/>
                     <field name="demand_name" readonly="1"/>
                     <field name="material_spec" readonly="1"/>
                     <field name="product_uom_id" readonly="1"/>
                     <field name="qty" readonly="1"/>
                     <field name="demand_date" readonly="1"/>
                     <field name="product_id" required="1" options="{'no_create': True}"
-                           domain="[('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL'),('company_id','in',[False,allowed_company_ids[0]])]"/>
+                           domain="source_company_id and [('purchase_ok','=',True),('default_code','!=','SC-SYSTEM-DEFAULT-MATERIAL'),('company_id','in',[False,source_company_id])] or [('id','=',False)]"/>
                 </group>
                 <p>保存后返回来源单据，再次点击“生成采购订单”。</p>
             </form>
         </field>
+    </record>
+    <record id="action_sc_material_purchase_request_line_item" model="ir.actions.act_window">
+        <field name="name">确认采购品项</field>
+        <field name="res_model">sc.material.purchase.request.line</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sc_material_purchase_request_line_item"/>
+        <field name="target">new</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_purchase_manager'), ref('smart_construction_core.group_sc_cap_material_manager')])]"/>
+    </record>
+    <record id="action_sc_material_rfq_line_item" model="ir.actions.act_window">
+        <field name="name">确认采购品项</field>
+        <field name="res_model">sc.material.rfq.line</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sc_material_rfq_line_item"/>
+        <field name="target">new</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_purchase_manager'), ref('smart_construction_core.group_sc_cap_material_manager')])]"/>
     </record>
 </odoo>

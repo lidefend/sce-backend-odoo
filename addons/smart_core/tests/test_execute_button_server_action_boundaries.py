@@ -1011,6 +1011,33 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(target["record_entry"]["entry_intent"], "explicit_edit")
         self.assertEqual(target["compatibility_refs"]["action_id"], 42)
 
+    def test_auxiliary_record_window_requires_a_real_delegate(self):
+        module = _load_handler()
+        action = {"type": "ir.actions.act_window", "res_model": "x.line", "res_id": 2,
+                  "target": "new", "view_mode": "form", "views": [(1452, "form")]}
+        server = _Action(model="x.parent", result=action)
+        handler = module.ExecuteButtonHandler(env=_Env({"ir.actions.server": _ActionModel(server)}), context={})
+
+        def run():
+            return handler._run_server_action({"server_action_id": 7}, model="x.parent", res_ids=[2])
+
+        self.assertEqual(module._native_action_scene_key(action), "")
+        self.assertEqual(module._native_action_scene_key(dict(action, menu_id=0, id=0)), "")
+        missing = run()
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["data"]["result"]["status"], "failure")
+        self.assertNotIn("entry.runtime.menu_0_action_0", str(missing))
+        action.update(id=338, xml_id="sample.action_line")
+        result = run()
+        self.assertTrue(result["ok"])
+        target = result["data"]["effect"]["target"]["entry_target"]
+        self.assertEqual(target["scene_key"], "entry.sample.action_line")
+        self.assertEqual(target["compatibility_refs"]["view_id"], 1452)
+        self.assertEqual(target["record_entry"]["model"], "x.line")
+        self.assertEqual(target["record_entry"]["record_id"], 2)
+        self.assertEqual(target["record_entry"]["action_id"], 338)
+        self.assertEqual(result["data"]["result"]["res_model"], "x.parent")
+
     def test_server_action_navigation_result_has_entry_target(self):
         module = _load_handler()
         action = _Action(

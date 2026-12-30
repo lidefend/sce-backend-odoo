@@ -320,14 +320,18 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
         for line in lines:
             if line.product_id:
                 continue
+            self.check_access_rights("read")
+            self.check_access_rule("read")
+            if self.company_id not in self.env.companies or line not in self.line_ids:
+                raise AccessError(_("只能确认当前公司范围内来源单据的明细。"))
             line.check_access_rights("write")
             line.check_access_rule("write")
-            view = self.env.ref("smart_construction_core.view_" + line._name.replace(".", "_") + "_item")
-            return {
-                "type": "ir.actions.act_window", "name": _("确认采购品项"),
-                "res_model": line._name, "res_id": line.id, "target": "new",
-                "views": [(view.id, "form")], "view_mode": "form",
-            }
+            action = self.env["ir.actions.actions"]._for_xml_id(
+                "smart_construction_core.action_" + line._name.replace(".", "_") + "_item"
+            )
+            if action.get("res_model") != line._name:
+                raise ValidationError(_("采购品项确认窗口与来源明细不匹配。"))
+            return dict(action, res_id=line.id, entry_intent="handling")
         return False
 
     def _sc_purchase_line_values(self, line):
@@ -841,6 +845,7 @@ class ScMaterialPurchaseRequestLine(models.Model):
     sequence = fields.Integer(default=10)
     source_material_plan_line_id = fields.Many2one("project.material.plan.line", string="来源计划明细", index=True)
     project_id = fields.Many2one("project.project", string="项目", related="request_id.project_id", store=True, index=True)
+    source_company_id = fields.Many2one("res.company", string="来源公司", related="request_id.company_id", readonly=True)
     demand_name = fields.Char(string="需求材料", related="source_material_plan_line_id.material_name")
     demand_date = fields.Date(string="需用日期", related="source_material_plan_line_id.plan_id.date_plan")
     product_id = fields.Many2one("product.product", string="采购品项", index=True)
@@ -2893,6 +2898,7 @@ class ScMaterialRfqLine(models.Model):
     rfq_id = fields.Many2one("sc.material.rfq", string="询价单", required=True, ondelete="cascade", index=True)
     sequence = fields.Integer(default=10)
     project_id = fields.Many2one("project.project", string="项目", related="rfq_id.project_id", store=True, index=True)
+    source_company_id = fields.Many2one("res.company", string="来源公司", related="rfq_id.company_id", readonly=True)
     source_material_plan_line_id = fields.Many2one("project.material.plan.line", string="来源计划明细", index=True)
     source_material_purchase_request_line_id = fields.Many2one(
         "sc.material.purchase.request.line",

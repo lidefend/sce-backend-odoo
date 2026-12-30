@@ -521,6 +521,12 @@
     "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
     "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
-    "fix/demo-seed-order-1459": ".agent/runs/DEMO-SEED-ORDER-1459/run.json"
+    "fix/demo-seed-order-1459": ".agent/runs/DEMO-SEED-ORDER-1459/run.json",
+    "fix/native-domain-1491": ".agent/runs/RELATION-DOMAIN-1491/run.json",
+    "fix/native-window-pair-1486": ".agent/runs/FORM-STRUCTURE-1484/run.json",
+    "fix/progress-rate-1490": ".agent/runs/PROGRESS-RATE-1490/run.json",
+    "feature/project-purchase-integration": ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
+    "fix/project-initiation-audit-1494": ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
+    "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json"
   }
 }
