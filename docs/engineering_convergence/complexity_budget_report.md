@@ -115,7 +115,7 @@ Generated from repository source files. This report is informational during the 
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1552 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
-| 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
+| 1524 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1511 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1129 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |

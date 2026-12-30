@@ -977,6 +977,7 @@ ROLE_PRECEDENCE = (
     "experience",
     "business_config_admin",
     "business_full",
+    "tenant_owner",
     "executive",
     "owner",
     "pm",
