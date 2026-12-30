@@ -219,7 +219,7 @@ Generated from repository source files. This report is informational during the 
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
 | 1057 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
-| 1041 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
+| 1045 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |

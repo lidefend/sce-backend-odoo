@@ -156,7 +156,11 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         action = warehouses.env.ref("stock.action_warehouse_form")
         self.assertEqual(menu.action, action)
         self.assertEqual(action.res_model, warehouses._name)
-        form_id, = [view_id for view_id, kind in action.views if kind == "form"]
+        # Read the web action as the operator, without directly browsing ir.ui.view metadata.
+        window = warehouses.env["ir.actions.actions"]._for_xml_id("stock.action_warehouse_form")
+        self.assertEqual(window["id"], menu.action.id)
+        self.assertEqual(window["res_model"], warehouses._name)
+        form_id, = [view_id for view_id, kind in window["views"] if kind == "form"]
         view = warehouses.get_view(view_id=form_id or None, view_type="form")
         self.assertEqual(view["id"], self.env.ref("stock.view_warehouse").id)
         (locator, field), = [
