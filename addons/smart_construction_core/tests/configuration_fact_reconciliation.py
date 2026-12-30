@@ -44,6 +44,9 @@ INITIALIZATION_FUNCTIONS = {
     "ir.ui.menu": {
         "write": ("search", "literal"),
     },
+    "ir.model.data": {
+        "write": ("search", "literal"),
+    },
     "sc.product.scenario": {
         "initialize_navigation_entry_exemptions": 1,
         "import_scenario_product_surface": 1,
@@ -1137,6 +1140,30 @@ class ConfigurationFactReconciliationMixin:
                     args[1],
                     {"name": "成本科目"},
                     (path, model, name, "menu correction fields differ"),
+                )
+                checked += 1
+            elif model == "ir.model.data" and name == "write":
+                adjacent = node.xpath("following-sibling::*[1]")
+                self.assertEqual(len(adjacent), 1, path)
+                declaration = adjacent[0]
+                identity = declaration.get("id")
+                self.assertEqual(declaration.tag, "record", path)
+                self.assertEqual(declaration.get("model"), "ir.ui.menu", identity)
+                self.assertEqual([field.get("name") for field in declaration], ["groups_id"], identity)
+                xmlid_domain = [
+                    ("module", "=", CONFIGURATION_MODULE),
+                    ("name", "=", identity),
+                    ("model", "=", "ir.ui.menu"),
+                ]
+                self.assertEqual(args[0], xmlid_domain + [("noupdate", "=", True)], identity)
+                self.assertEqual(args[1], {"noupdate": False}, identity)
+                data = self.env["ir.model.data"].sudo().search(xmlid_domain).ensure_one()
+                menu = self.env.ref(f"{CONFIGURATION_MODULE}.{identity}")
+                self.assertEqual(data.res_id, menu.id, identity)
+                self.assertTrue(data.noupdate, (identity, "product menu protection was not reapplied"))
+                self._assert_source_values(
+                    relative, identity, menu,
+                    {"groups_id": etree.tostring(declaration[0], encoding="unicode")},
                 )
                 checked += 1
             elif model == "sc.product.scenario" and name == (

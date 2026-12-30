@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "MATERIAL-ENTRY-RC30",
+  "branch": "fix/material-entry-rc30-r1",
+  "status": "active",
+  "baseline_sha": "b1965877c7d555de973654c9455e51715d5b644e",
+  "goal": ".agent/goals/MATERIAL-ENTRY-RC30.yaml",
+  "record": ".agent/runs/MATERIAL-ENTRY-RC30/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-ENTRY-RC30.yaml",
+    ".agent/runs/MATERIAL-ENTRY-RC30/run.json",
+    ".agent/runs/MATERIAL-ENTRY-RC30/scope.md",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing guarded local iteration and the single product fact ORM."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "One exact combined candidate for two native entry facts and ordinary role regressions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Existing independent integration gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Existing scheduled release workflow",
+      "reason": "No release or shared tenant configuration mutation in this candidate."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Verify the reused handling list and protected-menu reload together with the existing install selector."
+}

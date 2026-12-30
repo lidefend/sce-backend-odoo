@@ -1,0 +1,23 @@
+schema_version: 1
+goal:
+  id: MATERIAL-ENTRY-RC30
+  title: 恢复项目首需办理和库存正式导航
+  status: active
+  formal_product_layer: P1 产品原生配置与 P4 安装事实验收
+  layer_target: 材料计划办理视图及材料收发父菜单
+  module: smart_construction_core
+  standard_vs_user_specific: standard_product
+  objective: 使明确授予物资办理职责的普通用户能发起项目首需并收到已授权的库存入口。
+  why_here: 正式 Action、原生树和菜单父关系属于行业配置。安装验收读取这些唯一声明。
+  why_not_elsewhere:
+    - 保留前端契约消费、记录规则、金额权限及业务账号原生权限。
+  blast_radius:
+    behavior:
+      - 物资计划正式办理 Action 使用明确绑定的原生列表和表单。
+      - 既有产品父菜单权限按同一原生声明加载，两叶保持实际资格检查。
+    exclusions:
+      - 直接修改练习租户资源、清库、扩大数据权限、全量发布。
+  acceptance:
+    - 单职责普通经办可新建无档案首需、提交和重开。只读身份仍拒绝创建。
+    - 已授权原生入库和出库通过父菜单可见性。未授权、跨公司与停用继续拒绝。
+  rollback: 回退本批原生声明及其对应精准配置验收。

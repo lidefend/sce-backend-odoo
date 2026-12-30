@@ -1766,6 +1766,79 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 )
             )
 
+    def test_existing_material_menu_reloads_only_its_adjacent_permission_fact(self):
+        path = f'addons/{impact.CONFIG_MODULE}/views/menu_product_contract_completion_v1.xml'
+        menu_id = 'menu_sc_material_center'
+        sources = ast.literal_eval(
+            (impact.ROOT / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').read_text()
+        )['data']
+        self.assertLess(
+            sources.index(path.split('/', 2)[2]),
+            sources.index('data/product_policy_menu_sync.xml'),
+        )
+        tree = ElementTree.parse(impact.ROOT / path)
+        declaration = tree.find(f".//record[@id='{menu_id}']")
+        function = tree.find(".//function[@model='ir.model.data']")
+        record = ElementTree.tostring(declaration, encoding='unicode').strip()
+        unlock = ElementTree.tostring(function, encoding='unicode').strip()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+
+            target = root / path
+            target.parent.mkdir(parents=True)
+            alternate = target.with_name('other_menu.xml')
+            baseline = f'<odoo><data>{record}</data></odoo>'
+            for candidate in (target, alternate):
+                candidate.write_text(baseline)
+            (root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').write_text(repr({
+                'data': [path.split('/', 2)[2], 'views/other_menu.xml'],
+            }))
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            git('add', '.')
+            git('commit', '-qm', 'baseline')
+            base = git('rev-parse', 'HEAD')
+
+            candidate = f'<odoo><data>{unlock}{record}</data></odoo>'
+            target.write_text(candidate)
+            plan = impact.product_fact_closure_scope([path], root=root, base=base)
+            self.assertEqual(plan['selectors'], [impact.CONFIG_TEST_SELECTOR])
+            scope = plan['configuration_fact_scope']
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(scope['authorization_paths'], [path])
+            self.assertEqual(
+                scope['initialization_functions'][path][0]['identity'], ['ir.model.data', 'write'],
+            )
+            self.assertEqual(scope['changed_values'][path][menu_id], {})
+
+            invalid = {
+                'wrong XMLID': candidate.replace("('name', '=', 'menu_sc_material_center')",
+                                                 "('name', 'like', 'menu_sc_%')"),
+                'arbitrary write': candidate.replace("{'noupdate': False}", "{'noupdate': False, 'res_id': 7}"),
+                'metadata value': candidate.replace("{'noupdate': False}", "{'noupdate': 0}"),
+                'missing adjacent carrier': f'<odoo><data>{record}{unlock}</data></odoo>',
+                'adjacent structure write': candidate.replace(
+                    '</record>', '<field name="sequence" eval="2"/></record>', 1,
+                ),
+                'disabled by loader mode': candidate.replace('<data>', '<data noupdate="1">'),
+            }
+            for label, source in invalid.items():
+                with self.subTest(label=label):
+                    self.assertNotEqual(source, candidate)
+                    target.write_text(source)
+                    rejected = impact.native_configuration_scope([path], root=root, base=base)
+                    self.assertIn('unresolved_fact_scope', rejected)
+            alternate.write_text(candidate)
+            rejected = impact.native_configuration_scope(
+                ['addons/smart_construction_core/views/other_menu.xml'], root=root, base=base,
+            )
+            self.assertIn('unsupported native menu XMLID reload', rejected['unresolved_fact_scope'])
+
     def test_initialization_function_identity_preserves_key_and_count(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

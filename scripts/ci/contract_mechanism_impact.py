@@ -56,6 +56,9 @@ INITIALIZATION_FUNCTIONS = {
     'ir.ui.menu': {
         'write': ('search', 'literal'),
     },
+    'ir.model.data': {
+        'write': ('search', 'literal'),
+    },
     'sc.product.scenario': {
         'initialize_navigation_entry_exemptions': 1,
         'import_scenario_product_surface': 1,
@@ -1478,6 +1481,23 @@ def initialization_function_declarations(path, text):
                     arguments.append('eval:' + argument.get('eval'))
                 else:
                     arguments.append('text:' + argument.text)
+        if model == 'ir.model.data':
+            domain = ast.literal_eval(values[0][0].get('eval'))
+            changes = ast.literal_eval(values[1].get('eval'))
+            if (
+                path != f'addons/{CONFIG_MODULE}/views/menu_product_contract_completion_v1.xml'
+                or len(values[0]) != 1
+                or domain != [
+                    ('module', '=', CONFIG_MODULE),
+                    ('name', '=', 'menu_sc_material_center'),
+                    ('model', '=', 'ir.ui.menu'),
+                    ('noupdate', '=', True),
+                ]
+                or domain[-1][2] is not True
+                or changes != {'noupdate': False}
+                or changes['noupdate'] is not False
+            ):
+                raise ValueError('unsupported native menu XMLID reload')
         declarations.append({
             'model': model,
             'name': name,
@@ -1703,7 +1723,25 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         records, deletions, functions, security = [], [], [], []
         def walk(node):
             if node.tag in ('odoo', 'data'):
-                for child in node:
+                children = list(node)
+                for index, child in enumerate(children):
+                    if child.tag == 'function' and child.get('model') == 'ir.model.data':
+                        menu_id = 'menu_sc_material_center'
+                        adjacent = children[index + 1:index + 2]
+                        if (
+                            (node is not tree and node not in tree.findall('data'))
+                            or node.get('noupdate', tree.get('noupdate', '0')).lower()
+                            not in ('0', 'false', 'no', 'n', 'f')
+                            or len(adjacent) != 1
+                            or adjacent[0].tag != 'record'
+                            or adjacent[0].attrib != {'id': menu_id, 'model': 'ir.ui.menu'}
+                            or len(adjacent[0]) != 1
+                            or adjacent[0][0].tag != 'field'
+                            or set(adjacent[0][0].attrib) != {'name', 'eval'}
+                            or adjacent[0][0].get('name') != 'groups_id'
+                            or len(tree.findall(f".//record[@id='{menu_id}']")) != 1
+                        ):
+                            raise ValueError('menu XMLID reload requires its adjacent groups-only declaration')
                     walk(child)
             elif node.tag == 'record' and node.get('model') in NATIVE_MODELS and node.get('id'):
                 records.append((node.get('id'), node.get('model')))
@@ -1929,7 +1967,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 )
             if new_functions:
                 initialization_functions[path] = new_functions
-            if old_security != new_security or (path.endswith('.csv') and old_text != new_text):
+            reloaded_material_groups = any(
+                function['model'] == 'ir.model.data' for function in new_functions
+            )
+            if reloaded_material_groups or old_security != new_security or (path.endswith('.csv') and old_text != new_text):
                 authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
             deletions[path] = new_deletions
