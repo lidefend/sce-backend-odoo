@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "从获授权来源行读取申请或询价单所属公司，原生域统一限定共享与同公司品项，保持单位类别和计划归属校验。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "候选对当前主线的现有四项集成检查"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "id": "RELATION-DOMAIN-1491",
+  "branch": "fix/native-domain-1491",
+  "status": "active",
+  "goal": ".agent/goals/RELATION-DOMAIN-1491.yaml",
+  "record": ".agent/goals/RELATION-DOMAIN-1491.yaml",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/RELATION-DOMAIN-1491.yaml",
+    ".agent/runs/RELATION-DOMAIN-1491/run.json",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "backend"
+  },
+  "baseline_sha": "bfdcc42c59cd426c8128e77a33ba2964ffd3eabc",
+  "checks": {
+    "material": {
+      "kind": "offline",
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
+    },
+    "api": {
+      "kind": "offline",
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "scripts/verify/test_payment_approval_state_machine.py"
+      ]
+    }
+  },
+  "validation_trace": "verify.payment.approval_state_machine.unit verify.smart_core.api_data_list_boundaries.unit",
+  "evidence": {},
+  "blockers": [],
+  "next_exact_step": "以原件和原生域检查公司切换、恶意覆盖、候选与缓存隔离。"
+}

@@ -428,17 +428,11 @@ class ProjectFundingBaseline(models.Model):
         allowed_states = {"close": ("active",), "revision": ("active", "closed")}
         if operation not in allowed_states or self.state not in allowed_states[operation]:
             raise UserError(_("当前资金基线状态不允许执行该生命周期操作。"))
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("关闭资金基线") if operation == "close" else _("创建资金基线修订"),
-            "res_model": "project.funding.baseline.transition.wizard",
-            "view_mode": "form",
-            "target": "new",
-            "context": {
-                "default_baseline_id": self.id,
-                "default_operation": operation,
-            },
-        }
+        action = self.env["ir.actions.actions"]._for_xml_id(
+            "smart_construction_core.action_project_funding_baseline_transition_wizard"
+        )
+        action["name"] = _("关闭资金基线") if operation == "close" else _("创建资金基线修订")
+        return dict(action, context={"default_baseline_id": self.id, "default_operation": operation})
 
     def action_cancel(self):
         self._assert_manager()

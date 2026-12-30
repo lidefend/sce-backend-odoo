@@ -603,7 +603,7 @@
                     <group name="project_progress_entry_measure" data-sc-anchor="project_progress_entry_measure" string="计量数据">
                         <field name="qty_done" readonly="state != 'draft'"/>
                         <field name="qty_cum" readonly="state != 'draft'"/>
-                        <field name="progress_rate" placeholder="0-100（%）" widget="percentage" help="累计完成比例（0–100）。例如 35 表示 35%。"  readonly="state != 'draft'"/>
+                        <field name="progress_rate" placeholder="0-100（%）" help="累计完成比例（0–100）。例如 35 表示 35%。" readonly="state != 'draft'"/>
                     </group>
                     <group name="project_progress_entry_note_attachment" data-sc-anchor="project_progress_entry_note_attachment" string="备注与附件">
                         <field name="note" readonly="state != 'draft'"/>

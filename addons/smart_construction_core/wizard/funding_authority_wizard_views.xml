@@ -57,4 +57,22 @@
             </form>
         </field>
     </record>
+
+    <record id="action_project_funding_baseline_transition_wizard" model="ir.actions.act_window">
+        <field name="name">资金基线生命周期操作</field>
+        <field name="res_model">project.funding.baseline.transition.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_project_funding_baseline_transition_wizard"/>
+        <field name="target">new</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_manager')])]"/>
+    </record>
+
+    <record id="action_payment_ledger_funding_allocation_wizard" model="ir.actions.act_window">
+        <field name="name">分配实际付款至资金计划</field>
+        <field name="res_model">payment.ledger.funding.allocation.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_payment_ledger_funding_allocation_wizard"/>
+        <field name="target">new</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_user'), ref('smart_construction_core.group_sc_cap_finance_manager')])]"/>
+    </record>
 </odoo>

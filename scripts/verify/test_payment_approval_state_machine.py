@@ -5,6 +5,7 @@ import copy
 import sys
 import types
 import unittest
+from contextlib import nullcontext
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -512,6 +513,67 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         call()
 
+    def test_released_funding_windows_keep_roles_and_native_context(self):
+        core = MODEL.parents[2]
+        wizards = ET.parse(core / 'wizard/funding_authority_wizard_views.xml')
+        manager = 'smart_construction_core.group_sc_cap_finance_manager'
+        operator = 'smart_construction_core.group_sc_cap_finance_user'
+        for filename, method, label, option, mode, groups in (
+            ('funding_baseline', 'action_open_transition_wizard', '创建修订', 'funding_baseline_operation', 'revision', [manager]),
+            ('funding_baseline', 'action_open_transition_wizard', '关闭', 'funding_baseline_operation', 'close', [manager]),
+            ('payment_ledger', 'action_open_funding_allocation_wizard', '资金计划分配', 'funding_allocation_mode', 'allocate', [operator, manager]),
+            ('payment_ledger', 'action_open_funding_allocation_wizard', '纠正资金分配', 'funding_allocation_mode', 'correct', [manager]),
+        ):
+            with self.subTest(operation=mode):
+                transition = filename == 'funding_baseline'
+                source = 'project.funding.baseline' if transition else 'payment.ledger'
+                wizard = source + ('.transition.wizard' if transition else '.funding.allocation.wizard')
+                key = wizard.replace('.', '_')
+                views = ET.parse(core / ('views/core/' + filename + '_views.xml'))
+                form_id = 'view_' + source.replace('.', '_') + '_form'
+                action_id = 'action_project_funding_baseline_summary' if transition else 'action_payment_ledger'
+                parent = views.find(f".//record[@id='{action_id}']")
+                self.assertEqual(parent.findtext("field[@name='res_model']"), source)
+                self.assertIn('form', parent.findtext("field[@name='view_mode']").split(','))
+                button, = views.findall(f".//record[@id='{form_id}']//header/button[@name='{method}'][@string='{label}']")
+                self.assertEqual(button.get('groups').split(','), groups)
+                context = ast.literal_eval(button.get('context', '{}'))
+                self.assertEqual(context.get(option, 'allocate'), mode)
+                action = wizards.find(f"record[@id='action_{key}'][@model='ir.actions.act_window']")
+                self.assertIsNotNone(action)
+                self.assertEqual(action.findtext("field[@name='res_model']"), wizard)
+                self.assertEqual(action.findtext("field[@name='target']"), 'new')
+                self.assertEqual(action.find("field[@name='view_id']").get('ref'), 'view_' + key)
+                self.assertIn(manager, action.find("field[@name='groups_id']").get('eval'))
+                self.assertEqual(operator in action.find("field[@name='groups_id']").get('eval'), not transition)
+                path = MODEL.with_name(filename + '.py')
+                fn, = [f for f in ast.walk(ast.parse(path.read_text())) if isinstance(f, ast.FunctionDef) and f.name == method]
+                namespace = {'UserError': ValueError, 'AccessError': PermissionError, '_': lambda text: text}
+                exec(compile(ast.Module(body=[fn], type_ignores=[]), str(path), 'exec'), namespace)
+                def lookup(xmlid):
+                    self.assertEqual(xmlid, 'smart_construction_core.action_' + key)
+                    return {'id': 77, 'xml_id': xmlid, 'res_model': wizard, 'target': 'new'}
+                class Env(dict):
+                    su = False
+                env = Env({'ir.actions.actions': types.SimpleNamespace(_for_xml_id=lookup)})
+                env.context = context
+                env.user = types.SimpleNamespace(has_group=groups.__contains__)
+                row = types.SimpleNamespace(id=9, env=env, ensure_one=lambda: None, _assert_manager=lambda: None,
+                    state='active' if transition else 'posted', normalization_state='normalized',
+                    payment_request_id=types.SimpleNamespace(funding_baseline_id=types.SimpleNamespace(normalization_state='normalized')))
+                row._caller_visible_funding_ledger = lambda: row
+                result = namespace[method](row)
+                self.assertEqual(result['id'], 77)
+                expected = {'default_baseline_id': 9, 'default_operation': mode} if transition else {'default_ledger_id': 9, 'default_mode': mode}
+                self.assertEqual(result['context'], expected)
+                if mode == 'correct':
+                    env.user.has_group = lambda group: group == operator
+                    with self.assertRaises(PermissionError):
+                        namespace[method](row)
+                row.state = 'draft'
+                with self.assertRaises(ValueError):
+                    namespace[method](row)
+
     def test_project_approval_does_not_start_lifecycle(self):
         path = MODEL.parent / 'project_initiation_approval.py'
         names = {'action_sc_submit', '_has_initiation_submit_access', '_check_initiation_ready',
@@ -529,23 +591,39 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             def ensure_one(self): pass
             def with_context(self, **kw): return self
             def write(self, values): self.__dict__.update(values)
-            def message_post(self, **kw): self.messages.append(kw)
+            def message_post(self, **kw):
+                if not self.has_sender_email:
+                    raise ValueError('Missing sender email')
+                self.messages.append(kw)
+            def _message_log(self, **kw):
+                self.notes.append((self.sc_approval_state, kw))
             def _sc_lifecycle_advisories(self, target): return []
             def action_set_lifecycle_state(self, target): self.lifecycle_state = target
         for name in names: setattr(Project, name, namespace[name])
         for configured in (True, False):
             project = Project()
             project.lifecycle_state, project.sc_approval_state = 'draft', 'draft'
-            project.review_ids, project.validation_status, project.messages = [], 'no', []
+            project.review_ids, project.validation_status = [], 'no'
+            project.messages, project.notes = [], []
+            project.has_sender_email = configured
             project._state_field = 'sc_approval_state'
             project.env = Env({'sc.approval.policy': types.SimpleNamespace(
                 _start_submission_review=lambda rec: configured,
                 _assert_submission_approved=lambda rec, states: PRODUCTION['_assert_submission_approved'](None, rec, states))})
             with self.assertRaises(ValueError): project.action_sc_start()
+            if not configured:
+                with patch.object(project, 'write', side_effect=PermissionError('Write denied')):
+                    with self.assertRaises(PermissionError):
+                        project.action_sc_submit()
+                self.assertEqual(project.sc_approval_state, 'draft')
+                self.assertEqual(project.notes, [])
+                self.assertEqual(project.messages, [])
             project.action_sc_submit()
             self.assertEqual(project.lifecycle_state, 'draft')
             self.assertEqual(project.sc_approval_state, 'draft' if configured else 'approved')
             if configured:
+                self.assertEqual(project.notes, [])
+                self.assertEqual(project.messages, [])
                 project.review_ids, project.validation_status = [1], 'pending'
                 with self.assertRaises(ValueError): project.action_sc_start()
                 project.action_on_tier_approved()
@@ -554,7 +632,9 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 project.action_on_tier_approved()
             self.assertEqual(project.lifecycle_state, 'draft')
             self.assertEqual(project.sc_approval_state, 'approved')
-            self.assertEqual(len(project.messages), 1)
+            message = {'body': '项目立项已通过，尚未启动。'}
+            self.assertEqual(project.messages, [message] if configured else [])
+            self.assertEqual(project.notes, [] if configured else [('approved', message)])
             project.action_sc_start()
             self.assertEqual(project.lifecycle_state, 'in_progress')
             with self.assertRaises(ValueError): project.action_sc_submit()
@@ -1776,6 +1856,107 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             self.assertEqual(rec.state, 'selected')
             self.assertEqual(rec.selected_supplier_id, 9)
 
+    def test_purchase_item_domain_uses_only_the_source_document_company(self):
+        from importlib import import_module
+
+        # Load the data-only compiler and resolver without booting an Odoo registry.
+        core = types.ModuleType("item_domain_core")
+        core.__path__ = [str(ROOT / "addons/smart_core/core")]
+        with patch.dict(sys.modules, {core.__name__: core}):
+            compile_domain = import_module(".native_relation_domain", core.__name__).compile_relation_domain
+            native = import_module(".native_relation_context", core.__name__)
+
+        path = MODEL.with_name("material_acceptance.py")
+        classes = {n.name: n for n in ast.parse(path.read_text()).body if isinstance(n, ast.ClassDef)}
+        views = ET.parse(ROOT / "addons/smart_construction_core/views/core/material_acceptance_views.xml")
+        for key, model, owner in (
+            ("purchase_request", "ScMaterialPurchaseRequestLine", "request_id"),
+            ("rfq", "ScMaterialRfqLine", "rfq_id"),
+        ):
+            with self.subTest(source=key):
+                form = views.find(f"record[@id='view_sc_material_{key}_line_item']//form")
+                self.assertIsNotNone(form.find(".//field[@name='source_company_id']"))
+                field = next(n.value for n in classes[model].body if isinstance(n, ast.Assign)
+                             and n.targets[0].id == "source_company_id")
+                options = {kw.arg: ast.literal_eval(kw.value) for kw in field.keywords}
+                self.assertEqual(options["related"], owner + ".company_id")
+                self.assertIs(options["readonly"], True)
+                node = form.find(".//field[@name='product_id']")
+                self.assertEqual(compile_domain(node.get("domain"))["dependencies"], ["source_company_id"])
+                for company in (1, 2, False):
+                    line = types.SimpleNamespace(
+                        id=42, _name=model, _fields={"source_company_id": types.SimpleNamespace(type="many2one")},
+                        env=types.SimpleNamespace(uid=7, context={"allowed_company_ids": [2, 1], "source_company_id": 99}),
+                        check_field_access_rights=self._check_source_field_read,
+                        read=lambda names: [{"source_company_id": [company, "来源公司"] if company else False}],
+                    )
+                    domain = native.resolve_candidate_query(line, node, "product_id", {}, None, [])
+                    if company:
+                        self.assertCountEqual(domain, [
+                            ["purchase_ok", "=", True], ["default_code", "!=", "SC-SYSTEM-DEFAULT-MATERIAL"],
+                            ["company_id", "in", [False, company]],
+                        ])
+                    else:
+                        self.assertEqual(domain, [["id", "=", False]])
+                    with self.assertRaises(native.NativeRelationDraftContextRequired):
+                        native.resolve_relation_business_domain(
+                            line, "product_id", {"source_company_id": 99}, set(), {}, {}, None,
+                        )
+
+    def _check_source_field_read(self, operation, names):
+        self.assertEqual((operation, names), ("read", ["source_company_id"]))
+
+    def test_pending_purchase_item_keeps_manager_source_and_native_window(self):
+        path = MODEL.with_name("material_acceptance.py")
+        methods = {"_sc_require_any_group", "_sc_require_purchase_manager", "_sc_pending_purchase_item"}
+        cls = next(n for n in ast.parse(path.read_text()).body if isinstance(n, ast.ClassDef)
+                   and n.name == "ScMaterialSystemDefaultMixin")
+        ns = {"AccessError": PermissionError, "ValidationError": ValueError, "_": lambda text: text}
+        exec(compile(ast.Module(body=[m for m in cls.body if isinstance(m, ast.FunctionDef) and m.name in methods],
+                                type_ignores=[]), str(path), "exec"), ns)
+        views = ET.parse(ROOT / "addons/smart_construction_core/views/core/material_acceptance_views.xml")
+
+        class Env(dict):
+            companies = [1]
+
+        def window(xmlid):
+            row = views.find(f"record[@id='{xmlid.split('.')[1]}']")
+            return {field.get("name"): field.text or field.get("ref") for field in row.findall("field")}
+
+        env = Env({"ir.actions.actions": types.SimpleNamespace(_for_xml_id=window)})
+        env.user = types.SimpleNamespace(has_group=lambda group: group == role)
+        for parent in ("purchase_request", "rfq"):
+            key = "sc_material_" + parent
+            role = "smart_construction_core.group_sc_cap_purchase_user"
+            calls = []
+            line = types.SimpleNamespace(id=42, _name="sc.material." + parent.replace("_", ".") + ".line",
+                                         product_id=False, check_access_rights=calls.append, check_access_rule=calls.append)
+            record = types.SimpleNamespace(company_id=1, line_ids=[line], env=env, ensure_one=lambda: None,
+                                           check_access_rights=calls.append, check_access_rule=calls.append)
+            record._sc_require_any_group = types.MethodType(ns["_sc_require_any_group"], record)
+            with self.assertRaises(ValueError):
+                ns["_sc_require_purchase_manager"](record, "生成采购订单")
+            button = views.find(f"record[@id='view_{key}_form']//button[@name='action_create_purchase_order']")
+            groups = views.find(f"record[@id='action_{key}_line_item']/field[@name='groups_id']")
+            declared = {node.args[0].value for node in ast.walk(ast.parse(groups.get("eval")))
+                        if isinstance(node, ast.Call)}
+            self.assertEqual(declared, set(button.get("groups").split(",")))
+            self.assertNotIn(role, declared)
+            for role in declared:
+                ns["_sc_require_purchase_manager"](record, "生成采购订单")
+            result = ns["_sc_pending_purchase_item"](record, [line])
+            self.assertEqual(calls, ["read", "read", "write", "write"])
+            self.assertEqual(result["res_id"], line.id)
+            self.assertEqual(result["res_model"], line._name)
+            self.assertEqual(result["view_id"], "view_" + key + "_line_item")
+            self.assertEqual((result["target"], result["view_mode"]), ("new", "form"))
+            record.company_id = 2
+            with self.assertRaises(PermissionError):
+                ns["_sc_pending_purchase_item"](record, [line])
+            record.company_id, record.line_ids = 1, []
+            with self.assertRaises(PermissionError):
+                ns["_sc_pending_purchase_item"](record, [line])
+
     def test_rfq_order_generation_requires_selection_and_review_facts(self):
         path = MODEL.with_name('material_acceptance.py')
         cls = next(n for n in ast.parse(path.read_text()).body if isinstance(n, ast.ClassDef) and n.name == 'ScMaterialRfq')
@@ -1938,6 +2119,10 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 rec.line_ids = types.SimpleNamespace(_check_values=lambda: None)
                 rec._check_business_anchor = lambda: None
                 rec._write_approval_state = lambda values: rec.data.update(values)
+                if model == 'sc.safety.disclosure':
+                    rec.participant_note = 'Crew'
+                    rec.content = 'Edge protection'
+                    rec.safety_plan_id = False
                 for token in (None, True, 'trusted'):
                     with self.assertRaises(ValueError):
                         ns['write'](rec.with_context(**{('sc_rental_approval_state_token' if model == 'sc.material.rental.plan' else 'sc_labor_approval_state_token'): token}), {'state': 'approved'})
@@ -4489,8 +4674,17 @@ class NativeCreateDefaultStateGuardTests(unittest.TestCase):
                         _apply_purchase_order_defaults=lambda *args: None)
                     if cls.name in ('ScMaterialPurchaseRequest', 'ScMaterialRfq'):
                         row._sc_check_origin_create = types.MethodType(check_origin, row)
+                    if cls.name == 'ScSafetyDisclosure':
+                        row.env.cr = types.SimpleNamespace(savepoint=nullcontext)
+
+                    def native_create(vals):
+                        effects.append(('create', copy.deepcopy(vals)))
+                        if cls.name == 'ScSafetyDisclosure':
+                            return types.SimpleNamespace(_check_business_anchor=lambda: None)
+                        return vals
+
                     ns = {'UserError': ValueError, 'ValidationError': ValueError, '_': lambda text: text,
-                          'super': lambda: types.SimpleNamespace(create=lambda vals: effects.append(('create', copy.deepcopy(vals))) or vals)}
+                          'super': lambda: types.SimpleNamespace(create=native_create)}
                     exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
                     with self.subTest(model=cls.name):
                         if cls.name in ('ScMaterialPurchaseRequest', 'ScMaterialRfq'):

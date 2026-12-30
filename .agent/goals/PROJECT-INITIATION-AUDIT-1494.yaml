@@ -1,0 +1,17 @@
+schema_version: 1
+goal:
+  id: PROJECT-INITIATION-AUDIT-1494
+  title: 项目立项自动生效记录使用原生内部审计注记
+  status: active
+  formal_product_layer: P1
+  layer_target: 项目立项无适用审批规则的生效分支
+  module: smart_construction_core
+  standard_vs_user_specific: 施工行业标准业务行为
+  objective: 允许没有邮箱的合法项目经理完成直接生效，同时记下原操作人和业务结果。
+  why_here: 项目立项动作拥有完成状态和该次状态变更的审计内容。
+  blast_radius:
+    - 只将自动生效后的内部注记交给 Odoo 原生日志。
+    - 审批请求、审批人处理通知和其他业务入口沿原逻辑。
+  acceptance:
+    - 无规则且合法写入时记录内部审计并生效。
+    - 写入拒绝时不留下审计注记，有审批时沿原分支。

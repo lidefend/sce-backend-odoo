@@ -1,0 +1,10 @@
+schema_version: 1
+goal:
+  id: SAFETY-DISCLOSURE-FIXTURES-1496
+  status: active
+  title: 恢复安全交底审批静态回归
+  formal_product_layer: P4 验证工具
+  objective: 让已有状态断言使用符合原生记录集与事务接口的测试替身。
+  exclusions:
+    - 运行源码、原生权限和真实数据库
+    - 推送、部署和关单
