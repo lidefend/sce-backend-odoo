@@ -153,6 +153,7 @@
     "feature/settlement-native-contract-candidates": ".agent/runs/BE-SETTLEMENT-RELATION-01/run.json",
     "feature/standard-operations-roles-20261222": ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
     "feature/system-product-release-bootstrap-20261124": ".agent/runs/SYSTEM-PRODUCT-RELEASE-BOOTSTRAP-20261124/run.json",
+    "feature/tenant-owner-main": ".agent/runs/TENANT-OWNER-01/run.json",
     "feature/user-permission-surface-split-20261019": ".agent/runs/P1-USER-PERMISSION-SURFACE-SPLIT-20261019/run.json",
     "feature/verification-lane-routing-20261124": ".agent/runs/VERIFICATION-LANE-ROUTING-20261124/run.json",
     "fix/1360-enterprise-role-control": ".agent/runs/ENTERPRISE-ROLE-CONTROL-01/run.json",
