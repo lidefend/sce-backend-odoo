@@ -71,26 +71,23 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
                         '    return original_entries() + [{"code": "my_work.workspace", "target": {"route": "/my-work"}}]\n')
         self.assertTrue(any("exactly one route" in error for error in self.errors()))
 
-    def test_mainline_role_precedence_is_locked(self):
+    def test_bootstrap_role_precedence_preserves_catalog_order(self):
         module = guard._load(
             guard.POLICY_MAPS, "construction_core_policy_maps_precedence_test"
         )
         precedence = module.ROLE_PRECEDENCE
-        self.assertEqual(
-            guard.expected_role_precedence(),
-            precedence,
-        )
-        self.assertEqual([], guard.role_precedence_errors(precedence))
+        groups = module.ROLE_GROUPS_EXPLICIT
+        self.assertEqual([], guard.role_precedence_errors(precedence, groups))
         missing_manager = tuple(role for role in precedence if role != "purchase_manager")
         self.assertEqual(
             ["policy maps must preserve role precedence"],
-            guard.role_precedence_errors(missing_manager),
+            guard.role_precedence_errors(missing_manager, groups),
         )
         index = precedence.index("purchase_user")
         reordered = precedence[:index] + tuple(reversed(precedence[index:index + 2])) + precedence[index + 2:]
         self.assertEqual(
             ["policy maps must preserve role precedence"],
-            guard.role_precedence_errors(reordered),
+            guard.role_precedence_errors(reordered, groups),
         )
 
     def test_role_precedence_is_projected_from_formal_catalog(self):
@@ -106,6 +103,25 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
             "system_admin",
             guard.expected_role_precedence(catalog)[-1],
         )
+
+    def test_catalog_only_role_does_not_require_a_second_precedence_entry(self):
+        module = guard._load(
+            guard.POLICY_MAPS, "construction_core_policy_maps_catalog_extension_test"
+        )
+        payload = json.loads(guard.FORMAL_ROLE_CATALOG.read_text(encoding="utf-8"))
+        rows = payload["role_catalog"]["default_roles"]
+        added_role = dict(rows[0], role_code="catalog_only_test_role", precedence=-1)
+        rows.append(added_role)
+        catalog = self.root / "formal-role-catalog.json"
+        catalog.write_text(json.dumps(payload), encoding="utf-8")
+
+        self.assertEqual(added_role["role_code"], guard.expected_role_precedence(catalog)[0])
+        self.assertEqual([], guard.role_precedence_errors(
+            module.ROLE_PRECEDENCE, module.ROLE_GROUPS_EXPLICIT, catalog,
+        ))
+        self.assertEqual(["policy maps must preserve role precedence"], guard.role_precedence_errors(
+            (added_role["role_code"], *module.ROLE_PRECEDENCE), module.ROLE_GROUPS_EXPLICIT, catalog,
+        ))
 
     def test_finance_payment_entry_uses_active_native_menu(self):
         module = guard._load(
