@@ -413,6 +413,31 @@ class TestScenarioDirectInitialization(
                 "employee-role-shortcut-target",
                 internal_group,
             )
+            from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+            accounts = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+            account_action = self.env.ref("smart_construction_core.action_sc_runtime_user_management")
+            self.assertEqual(accounts.parent_id, self.env.ref("smart_construction_core.menu_sc_business_config_center"))
+            self.assertEqual(accounts.action, account_action)
+            self.assertEqual(accounts.groups_id, account_action.groups_id)
+            self.assertTrue(accounts.sc_scenario_exempt)
+            employees = self.env.ref("smart_construction_core.menu_sc_employee_management")
+            self.assertEqual(employees.parent_id, self.env.ref("smart_construction_core.menu_sc_hr_admin_center"))
+            office = create_user(
+                "employee-role-shortcut-office",
+                internal_group | self.env.ref("smart_construction_core.group_sc_cap_office_admin"),
+            )
+            for principal, allowed in ((actor, True), (office, False), (target, False)):
+                env = self.env(user=principal.id, su=False)
+                service = MenuFactService(env)
+                access = service.entry_access(menu_id=accounts.id, action_id=account_action.id)
+                self.assertEqual(access["visible"], allowed, access)
+                self.assertEqual(access["allowed"], allowed, access)
+                direct = service.entry_access(action_id=account_action.id)
+                self.assertEqual(direct["allowed"], allowed, direct)
+                if not allowed:
+                    self.assertEqual(direct["reason_code"], "NATIVE_ACTION_GROUP_DENIED", direct)
+
             from odoo.addons.smart_core.security import tenant_payload_operator as lifecycle
             from odoo.addons.smart_core.tests.test_tenant_payload_operator_lifecycle import (
                 TestTenantPayloadOperatorLifecycle,
@@ -6043,7 +6068,7 @@ class TestScenarioDirectInitialization(
         )
         location = index[menu_ids[menu.id]]
         self.assertEqual(location["location"], "scenario")
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
         authority = {
             "primary_actions": [{
                 "menu_id": menu.id,
@@ -6163,7 +6188,7 @@ class TestScenarioDirectInitialization(
         Entry = self.env["sc.product.scenario.entry"].sudo()
         menu_xmlids = (
             "smart_construction_core.menu_sc_my_work",
-            "smart_construction_core.menu_sc_runtime_user_management",
+            "smart_construction_core.menu_sc_employee_management",
             "smart_construction_core.menu_sc_business_config_workbench",
         )
         menus = {
@@ -6249,7 +6274,7 @@ class TestScenarioDirectInitialization(
         ], limit=1)
         admin_entry = Entry.search([
             ("menu_id", "=", menus[
-                "smart_construction_core.menu_sc_runtime_user_management"
+                "smart_construction_core.menu_sc_employee_management"
             ].id),
         ], limit=1)
         filtered = filter_business_authority(
@@ -6521,7 +6546,7 @@ class TestScenarioDirectInitialization(
             ("menu_id", "=", menu.id),
         ], limit=1)
         self.assertTrue(entry)
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
         self.assertTrue(menu.sc_scenario_exempt)
 
     def _assert_boolean_analysis(self):

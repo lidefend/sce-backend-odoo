@@ -12,15 +12,34 @@
     ".agent/runs/FIRST-USE-1488-1489/scope.md",
     ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/run.json",
     ".agent/runs/LOCAL-DATA-SPACE-CACHE-1489/scope.md",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "addons/smart_core/handlers/api_data.py",
     "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
     "addons/smart_core/tests/test_http_result_policy.py",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
     "scripts/dev/local_clean_finance_fixture.sh",
     "scripts/ops/enroll_local_dev_demo_data_space_identities.py",
     "scripts/ops/onboard_local_dev_demo_data_space.py",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/product_administration_center_wave1_guard.py",
+    "scripts/verify/scenario_center_projection_guard.py",
+    "scripts/verify/scenario_surface_projection_guard.py",
     "scripts/verify/test_data_space_provisioning.py"
   ],
   "environment": {
@@ -31,7 +50,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit verify.intent_group.authorization.unit verify.data_space.provisioning.guard",
-      "reason": "开户失败回滚、请求错误结构及本地入列提交后通知。按组合输入复用或复测离线目标。安装态由远端唯一产品事实入口核验。"
+      "reason": "开户失败回滚、请求错误结构及本地入列提交后通知。按组合输入复用或复测离线目标。安装态由远端唯一产品事实入口核验。 原生菜单、权限、场景和发布清单使用现有专项。"
     },
     "remote_integration": {
       "status": "required",
@@ -151,7 +170,11 @@
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "scripts/verify/scenario_surface_projection_guard.py",
         "scripts/verify/fact_layer_authority_guard.py",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml"
       ]
     },
     "projection": {
@@ -190,7 +213,35 @@
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_core/handlers/api_data.py",
         "scripts/ci/product_fact_closure_evidence.py",
-        "scripts/ci/contract_mechanism_impact.py"
+        "scripts/ci/contract_mechanism_impact.py",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
+      ]
+    },
+    "semantic": {
+      "kind": "offline",
+      "target": "verify.semantic.registry.lint",
+      "inputs": [
+        "scripts/verify/semantic_registry_lint.py",
+        "scripts/contract/generate_semantic_registry.py",
+        "make/contract.mk",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml"
+      ]
+    },
+    "stable": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.stable_projection",
+      "inputs": [
+        "scripts/verify/ui_contract_v2_contract_boundary_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/test_frontend_v2_policy_projection_guard.py",
+        "make/ci.mk",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml"
       ]
     }
   },

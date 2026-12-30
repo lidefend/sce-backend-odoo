@@ -688,7 +688,18 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         for menu in ("purchase_order", "purchase_item", "purchase_supplier_price"):
             self.assertIn(("smart_construction_core.menu_sc_" + menu, "supply.procurement"), business_menu_pairs)
-        self.assertEqual(len(direct_business_menus), 9)
+        self.assertCountEqual(
+            [xmlid for xmlid, _ in direct_business_menus],
+            [xmlid for xmlid, kind in direct_kinds.items() if kind != "configuration"],
+        )
+        self.assertIn(("smart_construction_core.menu_sc_employee_management", "admin.organization"), direct_business_menus)
+        accounts = "smart_construction_core.menu_sc_runtime_user_management"
+        self.assertEqual(direct_kinds[accounts], "configuration")
+        self.assertEqual(
+            [scene["key"] for scene in surface["scenarios"]
+             for binding in scene["bindings"] if binding["menu_key"] == accounts],
+            ["config.enterprise_access"],
+        )
         self.assertIn(("smart_construction_core.menu_sc_my_approval", "my_approval.workspace"), direct_business_menus)
         with patch.object(
             scenario_surface,

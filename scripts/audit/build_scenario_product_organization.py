@@ -44,7 +44,6 @@ DIRECT_PLATFORM_PAGES = (
     ("smart_construction_core.menu_sc_product_system_parameter_v1", "platform_initialization"),
     ("smart_construction_core.menu_sc_product_numbering_rule_v1", "platform_initialization"),
     ("smart_construction_core.menu_sc_employee_management", "platform_initialization"),
-    ("smart_construction_core.menu_sc_runtime_user_management", "platform_initialization"),
 )
 APPROVAL_STATUS = "APPROVED_FOR_IMPLEMENTATION"
 APPROVAL_DATE = "2026-11-20"
@@ -53,7 +52,6 @@ MASTER_DATA_MENU_XMLIDS = frozenset({
     "smart_construction_core.menu_sc_organization_department",
     "smart_construction_core.menu_sc_product_job_management_v1",
     "smart_construction_core.menu_sc_employee_management",
-    "smart_construction_core.menu_sc_runtime_user_management",
     "smart_construction_core.menu_sc_business_config_workbench",
     "smart_construction_core.menu_sc_approval_policy",
     "smart_construction_core.menu_ui_form_field_policy_business_config",
@@ -877,18 +875,17 @@ SCENARIOS = [
         "admin.organization",
         "组织、岗位与人员",
         "construction.center.administration",
-        "建立企业部门、岗位和员工档案，并为员工配置独立登录账号。",
+        "建立企业部门、岗位和员工档案。",
         ["business_config_admin"],
         ["当前企业", "合法上级部门", "岗位和员工资料"],
         ["hr.department", "hr.job", "hr.employee", "res.users"],
-        "形成部门、岗位、员工档案及员工账号关联。",
+        "形成部门、岗位和员工档案。",
         [
             page("smart_construction_core.menu_sc_organization_department", "维护部门和上下级关系。", "先办"),
             page("smart_construction_core.menu_sc_product_job_management_v1", "维护岗位并关联所属部门。", "并列"),
             page("smart_construction_core.menu_sc_employee_management", "维护员工关联、部门、岗位、在职状态和人员档案附件。", "办理"),
-            page("smart_construction_core.menu_sc_runtime_user_management", "维护登录账号、联系方式、启用状态和归属公司。", "办理"),
         ],
-        next_steps=["人员进入：config.enterprise_access 配置角色和公司范围。"],
+        next_steps=["人员进入：config.enterprise_access 维护登录账号、角色和公司范围。"],
         context="当前企业；从行政中心或企业初始化进入，完成后返回原上下文",
     ),
     scenario(
