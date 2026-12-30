@@ -101,12 +101,42 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function loadMatrix(csvPath) {
+const FORMAL_RELEASE_POLICY = new URL('./baselines/formal_business_product_menu_policy_v1.json', import.meta.url);
+
+function releasePresentation(policyPath = process.env.SC_ENTRY_MATRIX_RELEASE_POLICY || FORMAL_RELEASE_POLICY) {
+  const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8'));
+  const products = (policy.products || []).filter((product) => product.product_key === 'construction.standard');
+  if (products.length !== 1) throw new Error('expected one construction.standard release');
+  const entries = new Map();
+  for (const group of products[0].menu_groups || []) {
+    for (const entry of group.menus || []) {
+      if (!entry.menu_xmlid || entries.has(entry.menu_xmlid)) throw new Error('invalid released menu identity');
+      entries.set(entry.menu_xmlid, {
+        label: String(entry.label || '').trim(),
+        domain: String(entry.group_label || group.group_label || '').trim(),
+      });
+    }
+  }
+  return entries;
+}
+
+function entryPresentation(entries, menuXmlid) {
+  const entry = entries.get(menuXmlid);
+  if (!entry?.label || !entry.domain) throw new Error(`${menuXmlid}: released menu presentation is missing`);
+  return entry;
+}
+
+export function loadMatrix(csvPath, policyPath) {
   const table = parseCsv(fs.readFileSync(csvPath, 'utf8'));
   const header = table.shift();
+  const presentation = releasePresentation(policyPath);
   return table
     .filter((cols) => cols.some((value) => String(value).trim() !== ''))
-    .map((cols) => Object.fromEntries(header.map((name, index) => [name, cols[index] === undefined ? '' : cols[index]])));
+    .map((cols) => {
+      const row = Object.fromEntries(header.map((name, index) => [name, cols[index] === undefined ? '' : cols[index]]));
+      // Acceptance assertions come from the CSV. Display metadata comes from the release.
+      return { ...row, ...entryPresentation(presentation, row.menu_xmlid) };
+    });
 }
 
 export function loadOverlay(overlayPath) {
@@ -291,7 +321,8 @@ export function matrixSucceeded({ completeness, problems, entries }) {
     && !entries.some((record) => recordedEntryStatus(record) === 'exception');
 }
 
-export function loadDeclaredSceneEntries(registryPath) {
+export function loadDeclaredSceneEntries(registryPath, policyPath) {
+  const presentation = releasePresentation(policyPath);
   const body = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
   const rows = body.non_action_delivery_entries && typeof body.non_action_delivery_entries === 'object'
     ? body.non_action_delivery_entries
@@ -300,8 +331,7 @@ export function loadDeclaredSceneEntries(registryPath) {
     const entry = declaration && typeof declaration === 'object' ? declaration : {};
     return {
       menu_xmlid: String(menuXmlid),
-      label: String(entry.label || entry.scene_key || menuXmlid),
-      domain: String(entry.delivery_bucket || 'scene'),
+      ...entryPresentation(presentation, menuXmlid),
       model: '',
       scope_disposition: 'scene',
       batch: 'scene_delivery',

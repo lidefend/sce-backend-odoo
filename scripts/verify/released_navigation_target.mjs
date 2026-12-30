@@ -15,6 +15,7 @@ function navigationTarget(node) {
   const canonical = node.canonical_navigation && typeof node.canonical_navigation === 'object'
     ? node.canonical_navigation
     : {};
+  const label = String(node.label || node.name || meta.label || '').trim();
   return {
     action_id: Number(node.action_id || node.actionId || node.action || meta.action_id || meta.actionId || 0),
     menu_id: Number(node.menu_id || node.menuId || meta.menu_id || meta.menuId || 0),
@@ -30,6 +31,7 @@ function navigationTarget(node) {
     entry_target_type: String(entryTarget.type || '').trim(),
     action_xmlid: String(node.action_xmlid || meta.action_xmlid || '').trim(),
     menu_xmlid: String(node.menu_xmlid || node.xmlid || meta.menu_xmlid || '').trim(),
+    ...(label ? { label } : {}),
   };
 }
 

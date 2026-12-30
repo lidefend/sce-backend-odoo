@@ -90,7 +90,7 @@ Generated from repository source files. This report is informational during the 
 | 1833 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
-| 1773 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
+| 1774 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
@@ -410,7 +410,7 @@ Generated from repository source files. This report is informational during the 
 | 1833 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
-| 1773 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
+| 1774 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 
 ## Interpretation

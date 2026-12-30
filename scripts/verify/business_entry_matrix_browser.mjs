@@ -902,6 +902,7 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
   const navTarget = findReleasedNavigationTargetByMenuXmlid(state.nav, row.menu_xmlid, row.action_xmlid)
     || (!row.action_xmlid ? findReleasedNavigationTargetBySceneKey(state.nav, row.scene_key) : null)
     || (!row.action_xmlid ? runtimeRoleSceneTarget(state.roleSurface, row) : null);
+  const label = navTarget?.label || row.label;
   if (!navTarget) {
     observations.push({
       entry: entryKey,
@@ -912,7 +913,7 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
       reason: 'The acting role did not publish this entry; this is a role coverage gap, not a global release assertion.',
     });
     return {
-      entry: entryKey, label: row.label, status: 'unreachable',
+      entry: entryKey, label, status: 'unreachable',
       assertions: {
         entry_navigation: 'not_reachable_for_acting_role',
         presentation: 'not_run',
@@ -957,7 +958,7 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
     assertions.presentation = 'error';
     fail(`${entryKey}: the scene surface rendered its declared error state: ${message}`);
     return {
-      entry: entryKey, label: row.label, menu_id: navTarget.menu_id, action_id: navTarget.action_id,
+      entry: entryKey, label, menu_id: navTarget.menu_id, action_id: navTarget.action_id,
       route: navTarget.route, scene_key: navTarget.scene_key,
       entry_target_type: navTarget.entry_target_type, status: 'scene-error', assertions,
       surface_failure: await visibleSurfaceFailure(page),
@@ -969,7 +970,7 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
   if (!presentation) {
     fail(`${entryKey}: the runtime declared no recognised presentation surface (declared by ${detected.declaredBy || 'nothing'})`);
     return {
-      entry: entryKey, label: row.label, menu_id: navTarget.menu_id, action_id: navTarget.action_id,
+      entry: entryKey, label, menu_id: navTarget.menu_id, action_id: navTarget.action_id,
       route: navTarget.route, scene_key: navTarget.scene_key,
       entry_target_type: navTarget.entry_target_type,
       status: 'unknown-presentation', assertions,
@@ -1005,7 +1006,7 @@ export async function runEntry(page, state, row, behaviour, sessionCompany) {
   const status = await awaitPresentation(page, presentation);
   trace('entry-presentation-ready', { entry: entryKey, presentation, status });
   const record = {
-    entry: entryKey, label: row.label, menu_id: navTarget.menu_id,
+    entry: entryKey, label, menu_id: navTarget.menu_id,
     action_id: navTarget.action_id, route: navTarget.route, scene_key: navTarget.scene_key,
     entry_target_type: navTarget.entry_target_type, presentation, list_status: status,
     assertions,
@@ -1463,7 +1464,7 @@ async function main() {
   const sceneRows = loadDeclaredSceneEntries(EXPOSURE_REGISTRY_PATH).filter((row) => {
     if (matrix.some((entry) => entry.menu_xmlid === row.menu_xmlid)) return false;
     if (KEYS_FILTER.length) return KEYS_FILTER.includes(row.menu_xmlid);
-    return !DOMAIN_FILTER;
+    return !DOMAIN_FILTER || row.domain === DOMAIN_FILTER;
   });
   for (const row of sceneRows) {
     selected.push({

@@ -35,6 +35,25 @@ _CSV = (
 )
 
 
+def _release_fixture(tmpdir: Path) -> dict[str, str]:
+    policy = tmpdir / "release.json"
+    policy.write_text(json.dumps({
+        "products": [{
+            "product_key": "construction.standard",
+            "menu_groups": [{"group_label": "core", "menus": [
+                {"menu_xmlid": "menu.a", "label": "A"},
+                {"menu_xmlid": "menu.b", "label": "B"},
+            ]}],
+        }],
+    }), encoding="utf-8")
+    exposure = tmpdir / "exposure.json"
+    exposure.write_text(json.dumps({"non_action_delivery_entries": {}}), encoding="utf-8")
+    return {
+        "SC_ENTRY_MATRIX_RELEASE_POLICY": str(policy),
+        "SC_ENTRY_MATRIX_EXPOSURE_REGISTRY": str(exposure),
+    }
+
+
 class EmitResultsStatusTests(unittest.TestCase):
     """A surface verdict must never rewrite a sibling entry's own outcome.
 
@@ -74,6 +93,7 @@ class EmitResultsStatusTests(unittest.TestCase):
                     "SC_ACCEPTANCE_DATABASE": "sc_demo",
                     "SC_ACCEPTANCE_TARGET_SHA": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
                     "SC_ENTRY_MATRIX_CSV": str(tmpdir / "matrix.csv"),
+                    **_release_fixture(tmpdir),
                     "SC_ENTRY_MATRIX_OVERLAY": str(tmpdir / "overlay.json"),
                     "SC_ENTRY_MATRIX_CLOSURES": str(tmpdir / "closures.json"),
                     "ACCEPTANCE_LOGIN": "wutao",
@@ -406,6 +426,7 @@ class EmitUnitsIdentityTests(unittest.TestCase):
                 "SC_ACCEPTANCE_DATABASE": "sc_demo",
                 "SC_ACCEPTANCE_TARGET_SHA": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
                 "SC_ENTRY_MATRIX_CSV": str(tmpdir / "matrix.csv"),
+                **_release_fixture(tmpdir),
                 "SC_ENTRY_MATRIX_OVERLAY": str(tmpdir / "overlay.json"),
                 "SC_ENTRY_MATRIX_CLOSURES": str(tmpdir / "closures.json"),
                 "ACCEPTANCE_LOGIN": "wutao",

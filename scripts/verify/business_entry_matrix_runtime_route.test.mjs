@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { declaredPresentations, detectPresentation, readScenarioCatalog } from './business_entry_matrix_browser.mjs';
 
 import {
@@ -423,6 +426,43 @@ assert.notEqual(
   'a changed scene overlay assertion invalidates its unit',
 );
 cases += 1;
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'business-entry-presentation-'));
+try {
+  const csvPath = path.join(directory, 'acceptance.csv');
+  const policyPath = path.join(directory, 'release.json');
+  const registryPath = path.join(directory, 'scene.json');
+  const unchangedCsv = 'menu_xmlid,action_xmlid,model,label,domain,rendering_path,acceptance_status\n'
+    + 'demo.users,demo.manage_users,res.users,Old title,Administration,tree:table,pending\n';
+  fs.writeFileSync(csvPath, unchangedCsv, 'utf8');
+  fs.writeFileSync(registryPath, JSON.stringify({
+    non_action_delivery_entries: { 'demo.home': { scene_key: 'workspace.home', route: '/s/workspace.home' } },
+  }), 'utf8');
+  fs.writeFileSync(policyPath, JSON.stringify({
+    products: [{ product_key: 'construction.standard', menu_groups: [{
+      group_label: 'Product configuration',
+      menus: [
+        { menu_xmlid: 'demo.users', label: 'System accounts', group_label: 'Product configuration' },
+        { menu_xmlid: 'demo.home', label: 'Personal workspace' },
+      ],
+    }] }],
+  }), 'utf8');
+  const rows = loadMatrix(csvPath, policyPath);
+  check(selectEntries(rows, overlay, { domain: 'Administration' }).length, 0,
+    'a released relocation excludes the old CSV category from selection');
+  check(selectEntries(rows, overlay, { domain: 'Product configuration' })[0].row, {
+    menu_xmlid: 'demo.users', action_xmlid: 'demo.manage_users', model: 'res.users',
+    label: 'System accounts', domain: 'Product configuration', rendering_path: 'tree:table',
+    acceptance_status: 'pending',
+  }, 'scope and label follow the release while the independent target/model assertions remain');
+  const [home] = loadDeclaredSceneEntries(registryPath, policyPath);
+  check([home.label, home.domain, home.scene_key, home.route],
+    ['Personal workspace', 'Product configuration', 'workspace.home', '/s/workspace.home'],
+    'a native actionless scene shares the release presentation without deriving its route from display text');
+  check(fs.readFileSync(csvPath, 'utf8'), unchangedCsv, 'the projection does not rewrite the acceptance CSV');
+} finally {
+  fs.rmSync(directory, { recursive: true, force: true });
+}
 
 const matrix = loadMatrix('docs/product/frontend_business_entry_acceptance_v1.csv');
 for (const skipPassed of [true, false]) {
