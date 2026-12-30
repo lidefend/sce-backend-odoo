@@ -61,27 +61,14 @@ def validate_release_databases(*, catalog_source_db, platform_release_db):
     }
 
 
-def _stable_sha256(value):
-    payload = json.dumps(
-        value,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-        default=str,
-    )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-def activate_runtime_release(env, *, source_policy, source_revision):
+def activate_runtime_release(env, *, source_revision):
+    """Use the same maintained-policy draft and promotion as a formal release."""
     from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
         EditionReleaseSnapshotService,
     )
 
-    database = str(getattr(getattr(env, "cr", None), "dbname", "") or "").strip()
-    if database != EXPECTED_DATABASE:
-        raise RuntimeError(
-            f"LOCAL_DEV_RUNTIME_RELEASE_DATABASE_DENIED:{database}"
-        )
+    if env.cr.dbname != EXPECTED_DATABASE:
+        raise RuntimeError(f"LOCAL_DEV_RUNTIME_RELEASE_DATABASE_DENIED:{env.cr.dbname}")
     version = release_version(source_revision)
     service = EditionReleaseSnapshotService(env)
     result = service.freeze_release_surface(
@@ -89,32 +76,19 @@ def activate_runtime_release(env, *, source_policy, source_revision):
         version=version,
         note="local.dev tenant runtime projection of the approved product release",
         replace_active=True,
-        policy_override=source_policy,
     )
-    snapshot = env["sc.edition.release.snapshot"].sudo().browse(
-        int(result.get("id") or 0)
-    )
+    snapshot = env["sc.edition.release.snapshot"].sudo().browse(int(result["id"]))
     if not snapshot.exists():
         raise RuntimeError("LOCAL_DEV_RUNTIME_RELEASE_SNAPSHOT_NOT_FOUND")
-    if snapshot.state != "released" or not snapshot.is_active or not snapshot.active:
+    if (snapshot.state != "released" or not snapshot.is_active or not snapshot.active
+            or snapshot.product_key != PRODUCT_KEY or snapshot.version != version):
         raise RuntimeError("LOCAL_DEV_RUNTIME_RELEASE_SNAPSHOT_NOT_EFFECTIVE")
     integrity = service.assert_frozen_release_integrity(snapshot)
-    env.cr.commit()
-    return {
-        "database": database,
-        "snapshot_id": int(snapshot.id),
-        "version": str(snapshot.version or ""),
-        "state": str(snapshot.state or ""),
-        "is_active": bool(snapshot.is_active),
-        "active": bool(snapshot.active),
-        "effective_page_count": int(integrity.get("effective_count") or 0),
-        "released_page_count": int(integrity.get("released_count") or 0),
-        "policy_source_sha256": _stable_sha256(source_policy),
-    }
+    return snapshot, integrity
 
 
 def prepare_product_release(env, *, source_revision, environment, artifact_path):
-    database = str(getattr(getattr(env, "cr", None), "dbname", "") or "").strip()
+    database = env.cr.dbname
     identity = validate_identity(
         database=database,
         environment=environment,
@@ -124,78 +98,27 @@ def prepare_product_release(env, *, source_revision, environment, artifact_path)
         catalog_source_db=database,
         platform_release_db=EXPECTED_PLATFORM_CONTROL_DATABASE,
     )
-    from odoo import api
-    from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
-        EditionReleaseSnapshotService,
-    )
-    from odoo.addons.smart_core.delivery.product_policy_service import (
-        ProductPolicyService,
-    )
-    from odoo.addons.smart_core.delivery.product_scene_composition import (
-        compose_product_policy,
-    )
-
-    source_policy = ProductPolicyService(env).get_policy(
-        product_key=PRODUCT_KEY,
-        enforce_release=True,
-        enforce_access=True,
-        use_published_policy=False,
-    )
-    source_policy = compose_product_policy(env, source_policy)
-    composition = source_policy.get("business_scene_composition")
-    if not isinstance(composition, dict):
+    snapshot, integrity = activate_runtime_release(env, source_revision=identity["source_revision"])
+    frozen = snapshot.snapshot_json
+    draft = snapshot.meta_json["release_draft"]
+    summary = frozen["release_draft"]
+    if (summary["fingerprint"] != draft["fingerprint"]
+            or summary["policy_sha256"] != draft["policy_sha256"]):
+        raise RuntimeError("LOCAL_DEV_RUNTIME_RELEASE_SNAPSHOT_DRAFT_MISMATCH")
+    source_policy = frozen["policy"]
+    scenarios = (source_policy.get("business_scene_composition") or {}).get("scenarios")
+    if not isinstance(scenarios, list):
         raise RuntimeError("LOCAL_DEV_PRODUCT_RELEASE_SCENE_COMPOSITION_MISSING")
-    scenarios = composition.get("scenarios")
-    if not isinstance(scenarios, list) or len(scenarios) != 46:
-        raise RuntimeError(
-            "LOCAL_DEV_PRODUCT_RELEASE_SCENE_COUNT_MISMATCH:"
-            f"{len(scenarios) if isinstance(scenarios, list) else 'invalid'}"
-        )
-    source_env = api.Environment(
-        env.cr,
-        env.uid,
-        {
-            **env.context,
-            "sc_release_catalog_source_db": database,
-        },
-    )
-    draft = EditionReleaseSnapshotService(source_env).build_policy_draft_contract(
-        product_key=PRODUCT_KEY,
-        policy_override=source_policy,
-    )
-    blocking = [
-        row
-        for row in (draft.get("preflight_checks") or [])
-        if isinstance(row, dict) and row.get("blocking")
-    ]
-    if blocking:
-        raise RuntimeError(
-            "LOCAL_DEV_PRODUCT_RELEASE_PREFLIGHT_BLOCKED:"
-            + json.dumps(
-                blocking,
-                ensure_ascii=False,
-                sort_keys=True,
-                default=str,
-            )
-        )
-    if int(draft.get("page_count") or 0) != 132:
-        raise RuntimeError(
-            f"LOCAL_DEV_PRODUCT_RELEASE_PAGE_COUNT_MISMATCH:{draft.get('page_count')}"
-        )
     artifact = {
         "schema": ARTIFACT_SCHEMA,
         "source_revision": identity["source_revision"],
-        "catalog_source_db": release_databases["catalog_source_db"],
-        "platform_release_db": release_databases["platform_release_db"],
+        **release_databases,
         "product_key": PRODUCT_KEY,
-        "release_version": release_version(identity["source_revision"]),
+        "release_version": snapshot.version,
         "source_policy": source_policy,
-        "source_policy_sha256": _stable_sha256(source_policy),
+        "source_policy_sha256": frozen["policy_sha256"],
         "source_draft": {
-            "fingerprint": str(draft.get("fingerprint") or ""),
-            "policy_sha256": str(draft.get("policy_sha256") or ""),
-            "page_count": int(draft.get("page_count") or 0),
-            "total_page_count": int(draft.get("total_page_count") or 0),
+            **summary,
             "scenario_count": len(scenarios),
         },
     }
@@ -207,11 +130,19 @@ def prepare_product_release(env, *, source_revision, environment, artifact_path)
         encoding="utf-8",
     )
     temporary.replace(path)
-    runtime_release = activate_runtime_release(
-        source_env,
-        source_policy=source_policy,
-        source_revision=identity["source_revision"],
-    )
+    runtime_release = {
+        "database": database,
+        "snapshot_id": snapshot.id,
+        "version": snapshot.version,
+        "state": snapshot.state,
+        "is_active": snapshot.is_active,
+        "active": snapshot.active,
+        "effective_page_count": integrity["effective_count"],
+        "released_page_count": integrity["released_count"],
+        "policy_source_sha256": frozen["policy_sha256"],
+        "diff_from_active": draft["diff_from_active"],
+    }
+    env.cr.commit()
     return {
         "status": "PASS",
         "identity": identity,

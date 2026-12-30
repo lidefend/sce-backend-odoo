@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "LOCAL-RELEASE-READBACK",
+    "status": "active",
+    "title": "本地升级读回与单库发布职责收敛",
+    "objective": "只读对账当前草稿和有效快照，按明确范围复用原生发布器。保留跨库默认行为。",
+    "formal_product_layer": "P4",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/LOCAL-RELEASE-READBACK.yaml",
+        ".agent/runs/LOCAL-RELEASE-READBACK/run.json",
+        ".agent/runs/LOCAL-RELEASE-READBACK/scope.md",
+        "docs/ops/local_development_environment_v1.md",
+        "make/dev.mk",
+        "scripts/dev/local_dev_demo_authority_verify.sh",
+        "scripts/dev/local_dev_demo_authority_preflight.py",
+        "scripts/dev/local_dev_product_release_prepare.py",
+        "scripts/dev/local_platform_release_apply.py",
+        "scripts/verify/test_local_dev_product_release_prepare.py",
+        "scripts/verify/test_local_environment_readiness.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    "native_reuse": "EditionReleaseSnapshotService 负责发布、预检、摘要和差项，P4 仅接线到现有升级与发布回执。"
+  }
+}

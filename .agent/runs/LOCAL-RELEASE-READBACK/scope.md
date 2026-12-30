@@ -1,0 +1,20 @@
+# 本地发布读回
+
+P4 标准本地开发工具。基线 a431f8db58470d77c7413aeb1e17de6e812d96a6，原树干净。
+本地升级缺少草稿与有效快照的差异反馈。复用原发布服务、原租约和两库身份。范围仅由现有 Make 编排选择，默认保留平台同步。排除 P0/P1、配置、权限、日常发布及运行库写入。
+
+沿用 make verify.local.development_lifecycle.unit 的 scripts.verify.test_local_dev_product_release_prepare.LocalDevProductReleasePrepareTest。
+test_upgrade_release_readback 验证相等、增量、同数变化及无快照。test_release_scope 验证默认跨库、显式单库及非法范围。test_runtime_release_uses_the_same_policy_and_commits_only_after_integrity 验证正式冻结、完整性和提交顺序。test_platform_release 验证平台消费同一来源。回滚限本批工具提交。
+
+升级读回脚本由 focused 直接绑定 test_upgrade_release_readback。原 Make 编排和租约由 test_release_scope 及 test_make_entry_acquires_write_lease_and_binds_exact_database 覆盖。
+就绪读回由 verify.local.env.readiness.unit 执行，Make 和任务登记由 verify.baseline.iteration.execution.policy、verify.agent.ledger.unit 和 audit.verification.lane_coverage.check 检查。
+仅执行实际路径选择，不附加面向契约生成/消费和已安装环境的整组基线，不排除路径命中项。
+
+TestRunnerNoDependencyMutationTest.test_both_actual_test_entries_preserve_dependencies 仅对齐 test.sh 显式隔离文件选项，test_safe.sh 保持原断言。verify.frontend.dev.incremental.unit 与 verify.frontend.dev.incremental.plan 核对 local_dev_demo_authority_preflight.py 选择原生命周期目标，没有新增门禁。
+
+## 本地结果
+
+原件保留在本树 .runtime/agent-runs/LOCAL-RELEASE-READBACK/。生命周期首轮三项夹具初始化异常，明确 mock 接口后通过。最终 lifecycle-03.log 102 项、readiness-02.log 15 项、mapping-01.log 391 项、registry.log 20 项通过。scoped-01.log 中基线策略 23 项、登记 18 项和 lane coverage 通过。该轮就绪失败已在父版本同树 9eedda15db2742471abb5d7c79867053db376a3f 复现，原件 readiness-parent-tree.log。只改该测试的固定隔离文件前缀，未改运行命令。
+选测 selection-03.log 覆盖 13 个原始路径、7 个原有目标、0 未映射，无产品 ORM。升级样本 149/148、相同数量不同摘要、外部平台、无快照与无摘要均为离线夹具。跨库正例允许两库指纹不同。未访问运行库，未验证真实升级、快照发布或普通岗办理。待独立复核，远端 CI、主线、部署和用户验收均未执行。
+
+受管生成器为选测文件新增一行刷新两份派生报告，未改变阈值或职责。

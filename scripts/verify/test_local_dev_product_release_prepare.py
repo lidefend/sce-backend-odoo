@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import re
+import runpy
+import subprocess
+import tempfile
 import sys
 import types
 import unittest
@@ -68,77 +73,161 @@ class LocalDevProductReleasePrepareTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "SOURCE_REVISION_REQUIRED"):
             MODULE.release_version("fab3415")
 
-    def test_runtime_release_uses_the_same_policy_and_commits_only_after_integrity(self):
-        revision = "a" * 40
-        policy = {
-            "product_key": "construction.standard",
-            "business_scene_composition": {"scenarios": []},
+    def release_fixture(self):
+        from scripts.dev import local_platform_release_apply as platform
+
+        env = mock.MagicMock()
+        env.cr.dbname = MODULE.EXPECTED_DATABASE
+        records = env["sc.edition.release.snapshot"].sudo()
+        records.with_context.return_value.search_count.return_value = 1
+        snapshot = records.browse.return_value
+        snapshot.id, snapshot.state = 17, "released"
+        snapshot.product_key = MODULE.PRODUCT_KEY
+        snapshot.version = MODULE.release_version("a" * 40)
+        snapshot.active = snapshot.is_active = True
+        policy = {"product_key": MODULE.PRODUCT_KEY,
+                  "business_scene_composition": {"scenarios": [{"key": "fixture"}]}}
+        summary = dict(fingerprint="local", policy_sha256="draft", page_count=149, total_page_count=151)
+        snapshot.snapshot_json = dict(policy=policy, policy_sha256=platform._stable_sha256(policy),
+                                      release_draft=summary, business_scene_composition=policy["business_scene_composition"])
+        snapshot.meta_json = {"release_draft": dict(summary, diff_from_active={"base_snapshot_id": 10})}
+        service = mock.Mock(spec=["assert_frozen_release_integrity", "freeze_release_surface", "build_policy_draft_contract"])
+        service.freeze_release_surface.return_value = {"id": snapshot.id}
+        service.assert_frozen_release_integrity.return_value = {"effective_count": 149, "released_count": 149}
+        modules = {
+            "odoo.addons.smart_core.delivery.edition_release_snapshot_service":
+                types.SimpleNamespace(EditionReleaseSnapshotService=lambda env: service),
+            "odoo.addons.smart_core.delivery.effective_delivery_inputs":
+                types.SimpleNamespace(_load_platform_release_gate=lambda *a, **kw: dict(applied=True, snapshot_id=17)),
         }
+        patch = mock.patch.dict(sys.modules, modules)
+        patch.start()
+        self.addCleanup(patch.stop)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return env, snapshot, service, Path(tmp.name) / "source.json"
 
-        class Cursor:
-            dbname = "sc_dev_demo"
+    def test_runtime_release_uses_the_same_policy_and_commits_only_after_integrity(self):
+        env, snapshot, service, path = self.release_fixture()
+        args = dict(source_revision="a" * 40, environment="dev", artifact_path=path)
+        service.freeze_release_surface.side_effect = ValueError("RELEASE_PREFLIGHT_BLOCKED")
+        with self.assertRaisesRegex(ValueError, "PREFLIGHT_BLOCKED"):
+            MODULE.prepare_product_release(env, **args)
+        service.freeze_release_surface.side_effect = None
+        service.assert_frozen_release_integrity.side_effect = ValueError("bad snapshot")
+        with self.assertRaisesRegex(ValueError, "bad snapshot"):
+            MODULE.prepare_product_release(env, **args)
+        env.cr.commit.assert_not_called()
+        self.assertFalse(path.exists())
+        service.assert_frozen_release_integrity.side_effect = None
+        result = MODULE.prepare_product_release(env, **args)
+        env.cr.commit.assert_called_once()
+        self.assertNotIn("policy_override", service.freeze_release_surface.call_args.kwargs)
+        self.assertEqual(json.loads(path.read_text())["source_policy"], snapshot.snapshot_json["policy"])
+        self.assertEqual(result["source_draft"]["scenario_count"], 1)
+        self.assertEqual(result["source_draft"]["fingerprint"], "local")
+        self.assertEqual(result["runtime_release"]["effective_page_count"], 149)
+        self.assertEqual(result["runtime_release"]["diff_from_active"]["base_snapshot_id"], 10)
 
-            def __init__(self):
-                self.commits = 0
+    def test_platform_release(self):
+        from scripts.dev import local_platform_release_apply as platform
 
-            def commit(self):
-                self.commits += 1
+        env, snapshot, service, path = self.release_fixture()
+        MODULE.prepare_product_release(env, source_revision="a" * 40, environment="dev", artifact_path=path)
+        env.cr.dbname = platform.EXPECTED_DATABASE
+        env.cr.commit.reset_mock()
+        snapshot.snapshot_json["release_draft"]["fingerprint"] = "platform"
+        with self.assertRaisesRegex(RuntimeError, "SNAPSHOT_DRAFT_MISMATCH"):
+            platform.apply_release(env, artifact_path=path)
+        env.cr.commit.assert_not_called()
+        snapshot.meta_json["release_draft"]["fingerprint"] = "platform"
+        result = platform.apply_release(env, artifact_path=path)
+        env.cr.commit.assert_called_once()
+        self.assertEqual(result["release_draft"]["fingerprint"], "platform")
+        self.assertEqual(result["source_draft"]["fingerprint"], "local")
+        self.assertEqual(service.freeze_release_surface.call_args.kwargs["policy_override"],
+                         snapshot.snapshot_json["policy"])
+        data = json.loads(path.read_text())
+        data["source_policy"]["product_key"] = "changed"
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(RuntimeError, "POLICY_DIGEST_MISMATCH"):
+            platform.apply_release(env, artifact_path=path)
+        env.cr.commit.assert_called_once()
 
-        class Snapshot:
-            id = 17
-            version = MODULE.release_version(revision)
-            state = "released"
-            is_active = True
-            active = True
+    def test_upgrade_release_readback(self):
+        env, snapshot, service, _ = self.release_fixture()
+        env["ir.module.module"].sudo().search.return_value.state = "installed"
+        group = mock.Mock(_name="res.groups")
+        user = mock.Mock(_name="res.users", login="demo_role_finance", groups_id=[group])
+        company = mock.Mock()
+        here = mock.Mock()
+        modules = {
+            "odoo.exceptions": types.SimpleNamespace(UserError=ValueError),
+            "odoo.addons.smart_core.core.platform_database_contract":
+                types.SimpleNamespace(resolve_platform_database=here),
+        }
+        active = snapshot.snapshot_json["release_draft"]
+        active["page_count"] = 148
+        for change, status in [
+            ({}, "CURRENT"),
+            ({"page_count": 149, "fingerprint": "new"}, "PENDING_PUBLICATION"),
+            ({"fingerprint": "same-count"}, "PENDING_PUBLICATION"),
+            ({"policy_sha256": "changed"}, "PENDING_PUBLICATION"),
+            ({"diff_from_active": {"base_snapshot_id": 0}}, "NO_ACTIVE_SNAPSHOT"),
+            ({}, "SNAPSHOT_DRAFT_UNAVAILABLE"),
+        ]:
+            with self.subTest(change=change, status=status), mock.patch.dict(sys.modules, modules), \
+                    mock.patch.dict(os.environ, PRODUCT_RELEASE_SOURCE_REVISION="a" * 40):
+                here.return_value = "sc_platform_control" if change.get("page_count") == 149 else env.cr.dbname
+                if status == "SNAPSHOT_DRAFT_UNAVAILABLE":
+                    snapshot.snapshot_json = {}
+                env.ref.side_effect = [user, group, company, company.currency_id]
+                delta = {"base_snapshot_id": snapshot.id, "sample_added_pages": ["warehouse"] if change else []}
+                draft = dict(active, diff_from_active=delta)
+                draft.update(change)
+                service.build_policy_draft_contract.return_value = draft
+                with mock.patch("builtins.print") as output:
+                    runpy.run_path(str(SCRIPT_PATH.with_name("local_dev_demo_authority_preflight.py")),
+                                   init_globals={"env": env})
+                line = output.call_args_list[0].args[0]
+                result = json.loads(line.removeprefix("LOCAL_DEV_PRODUCT_RELEASE_READBACK="))
+                self.assertEqual(result["source_revision"], "a" * 40)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["diff_from_active"], draft["diff_from_active"])
+                if change.get("page_count") == 149:
+                    self.assertEqual(result["platform_readback"], "EXTERNAL_NOT_CHECKED")
+                    self.assertEqual(result["current_draft"]["page_count"], 149)
+                    self.assertEqual(result["effective_snapshot"]["page_count"], 148)
+                if status == "PENDING_PUBLICATION":
+                    self.assertEqual(result["effective_snapshot"]["snapshot_id"], snapshot.id)
+                    self.assertIn("待发布", output.call_args_list[1].args[0])
+                elif status == "SNAPSHOT_DRAFT_UNAVAILABLE":
+                    self.assertIn("无法对账", output.call_args_list[1].args[0])
+        service.freeze_release_surface.assert_not_called()
+        env.cr.commit.assert_not_called()
 
-            def exists(self):
-                return True
-
-        class SnapshotModel:
-            def sudo(self):
-                return self
-
-            def browse(self, record_id):
-                self.record_id = record_id
-                return Snapshot()
-
-        class Service:
-            def __init__(self, env):
-                self.env = env
-                self.policy = None
-
-            def freeze_release_surface(self, **kwargs):
-                self.policy = kwargs["policy_override"]
-                return {"id": 17}
-
-            def assert_frozen_release_integrity(self, snapshot):
-                if self.env.cr.commits:
-                    raise AssertionError("integrity must be checked before commit")
-                return {"effective_count": 132, "released_count": 120}
-
-        cursor = Cursor()
-        env = type(
-            "Env",
-            (dict,),
-            {"cr": cursor},
-        )({"sc.edition.release.snapshot": SnapshotModel()})
-        service_module = types.ModuleType(
-            "odoo.addons.smart_core.delivery.edition_release_snapshot_service"
-        )
-        service_module.EditionReleaseSnapshotService = lambda current_env: Service(current_env)
-        with mock.patch.dict(
-            sys.modules,
-            {service_module.__name__: service_module},
-        ):
-            result = MODULE.activate_runtime_release(
-                env,
-                source_policy=policy,
-                source_revision=revision,
-            )
-        self.assertEqual(cursor.commits, 1)
-        self.assertEqual(result["snapshot_id"], 17)
-        self.assertEqual(result["effective_page_count"], 132)
-        self.assertEqual(result["policy_source_sha256"], MODULE._stable_sha256(policy))
+    def test_release_scope(self):
+        # Evaluate the real recipe in isolation with inert shell/Make commands.
+        text = (ROOT / "make/dev.mk").read_text()
+        rules = text[text.index("PRODUCT_RELEASE_SCOPE ?="):text.index("local.dev.contract_snapshot:")]
+        rules += "\nguard.prod.forbid local.dev.ready local.dev.write_lease.require: ;\n"
+        for scope in (None, "with-platform", "local", "other"):
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as directory:
+                args = ["make", "--no-print-directory", "-f", "-", "local.dev.product_release.prepare.shell",
+                        "RUN_ENV=echo", "MAKE=echo", "LOCAL_PLATFORM_RELEASE_ARTIFACT=out/source.json"]
+                if scope is not None:
+                    args.append("PRODUCT_RELEASE_SCOPE=" + scope)
+                if scope != "other":
+                    args.append("-n")
+                result = subprocess.run(args, input=rules, text=True, cwd=directory,
+                                        capture_output=True, env={"PATH": "/usr/bin:/bin"})
+                if scope == "other":
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("PRODUCT_RELEASE_SCOPE must be", result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.count("< scripts/dev/local_dev_product_release_prepare.py"), 1)
+                    self.assertEqual("local.platform LOCAL_PLATFORM_ACTION=shell" in result.stdout, scope != "local")
 
     def test_catalog_source_and_platform_release_database_are_separate(self):
         self.assertEqual(
