@@ -3347,6 +3347,8 @@ class TestScenarioDirectInitialization(
         if (configuration_scope is not None and not configuration_scope.get("widget_only")
                 and not (configuration_scope.get("regression_only") and not configuration_scope.get("paths"))):
             with scoped_work("configuration"):
+                if not (release or selected):
+                    self._ensure_published_scenario_fixture()
                 stage_views = (
                     row[0]
                     for records in configuration_scope.get("record_identities", {}).values()
