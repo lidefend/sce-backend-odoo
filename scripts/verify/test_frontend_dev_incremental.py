@@ -2944,6 +2944,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertLessEqual(expected, set(select_targets([path])))
 
+    def test_native_relation_search_selects_existing_api_boundaries(self) -> None:
+        target = "verify.smart_core.api_data_list_boundaries.unit"
+        for path in (
+            "addons/smart_core/core/native_relation_context.py",
+            "addons/smart_core/core/native_relation_search.py",
+            "addons/smart_core/core/relation_action_authority.py",
+            "addons/smart_core/handlers/api_data.py",
+            "addons/smart_core/handlers/ui_contract_v2.py",
+            "addons/smart_core/handlers/ui_contract_v2_authority.py",
+            "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
+        self.assertNotIn(target, select_targets(["frontend/apps/web/src/components/action/HierarchicalWorksheet.vue"]))
+
     def test_native_action_contract_paths_select_atomic_backend_and_frontend_l2(self) -> None:
         backend_expected = {
             "verify.native_action.contract.unit",
@@ -3859,6 +3874,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                             "verify.frontend.product_language.guard",
                             "verify.node_component_validation.unit",
                             "verify.scene.declaration.ownership.unit",
+                            "verify.smart_core.api_data_list_boundaries.unit",
                             "verify.unified_page_contract.v2.assembler",
                             "verify.unified_page_contract.v2.stable_projection",
                         ],

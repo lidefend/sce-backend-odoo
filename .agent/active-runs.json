@@ -531,6 +531,7 @@
     "fix/progress-rate-1490": ".agent/runs/PROGRESS-RATE-1490/run.json",
     "feature/project-purchase-integration": ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
     "fix/project-initiation-audit-1494": ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
-    "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json"
+    "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
+    "fix/relation-auxiliary-1503": ".agent/runs/RELATION-AUXILIARY-1503/run.json"
   }
 }

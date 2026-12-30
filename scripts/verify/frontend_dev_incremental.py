@@ -590,6 +590,13 @@ RULES = (
         "addons/smart_core/core/native_relation_domain.py",
         "scripts/verify/test_native_subview_descriptors.py",
     ), ("verify.unified_page_contract.v2.assembler", "verify.frontend.professional_detail_collection.unit", "verify.contract.embedded_projection.orm", "verify.contract.native_context.orm")),
+    Rule((
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    ), ("verify.smart_core.api_data_list_boundaries.unit",), exact_paths=True),
     Rule(("config/ci/contract_generation_mechanisms_v1.json",),
          ("verify.baseline.iteration.execution.policy",)),
     # Every handler declaration participates in the installed registry contract.
@@ -4762,6 +4769,7 @@ RULES = (
         "verify.frontend.product_language.guard",
         "verify.node_component_validation.unit",
         "verify.scene.declaration.ownership.unit",
+        "verify.smart_core.api_data_list_boundaries.unit",
         "verify.unified_page_contract.v2.assembler",
         "verify.unified_page_contract.v2.stable_projection",
     ), exact_paths=True, override=True),
