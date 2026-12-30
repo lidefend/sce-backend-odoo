@@ -425,6 +425,14 @@
     <record id="menu_sc_project_partner_group_wave1" model="ir.ui.menu"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/></record>
     <record id="menu_sc_tender_management_group" model="ir.ui.menu"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]"/></record>
     <record id="menu_sc_construction_management_center" model="ir.ui.menu"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/></record>
+    <!-- Reload only this product-owned permission, keeping the maintained menu structure.
+         The product policy loader re-protects the native XMLID after this declaration. -->
+    <function model="ir.model.data" name="write">
+        <function model="ir.model.data" name="search">
+            <value eval="[('module', '=', 'smart_construction_core'), ('name', '=', 'menu_sc_material_center'), ('model', '=', 'ir.ui.menu'), ('noupdate', '=', True)]"/>
+        </function>
+        <value eval="{'noupdate': False}"/>
+    </function>
     <record id="menu_sc_material_center" model="ir.ui.menu">
         <field name="groups_id" eval="[(6, 0, [
             ref('smart_construction_core.group_sc_cap_project_read'),

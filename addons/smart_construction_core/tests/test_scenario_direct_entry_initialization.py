@@ -745,6 +745,41 @@ class TestScenarioDirectInitialization(
             request.read(["plan_id"])
         print("EQUIPMENT_DUTY_ACCEPTANCE=approved_plan_selected_application_saved_submitted_reopened_scoped_disabled_revoked", flush=True)
 
+    def _assert_employee_role_material_plan_entry(self, actor_env, menu, contract):
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        tree = self.env.ref("smart_construction_core.view_project_material_plan_user_confirmed_tree")
+        form = self.env.ref("smart_construction_core.view_project_material_plan_form")
+        self.assertEqual(menu.action.views, [(tree.id, "tree"), (form.id, "form")])
+        arch = tree._get_combined_arch()
+        self.assertEqual(arch.xpath("field/@name"), [
+            "state", "name", "date_plan", "material_name_summary", "material_spec_summary",
+            "material_uom_summary", "total_plan_qty", "line_note_summary", "attachment_ids",
+            "project_id", "create_uid", "create_date",
+        ])
+        self.assertEqual(arch.get("default_order"), "date_plan desc, id desc")
+        self.assertIsNone(arch.get("create"))
+        self.assertEqual((arch.get("edit"), arch.get("delete")), ("false", "false"))
+
+        plan_model = menu.action.res_model
+        flags = contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]
+        self.assertTrue(flags["read"] and flags["create"])
+        self.assertFalse(flags["write"] or flags["unlink"])
+        create, = (
+            rule for rule in contract["actionContract"]["actionRuleList"]
+            if rule["actionKey"] == "list.create"
+        )
+        self.assertTrue(create["allowed"] and create["authorizationAllowed"], create)
+        self.assertEqual(create["target"], {"type": "record_create", "model": plan_model})
+        create_form = ProductCapabilityContractFacts._contract_for(
+            self, actor_env, menu.action, menu, "form", render_profile="create",
+        )
+        ProductCapabilityContractFacts._assert_contract_record_identity(
+            create_form, model=plan_model, record_id=0, render_profile="create",
+        )
+        form_flags = create_form["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]
+        self.assertTrue(form_flags["create"])
+
     def _assert_default_role_issuance_and_business_delivery(self):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -753,6 +788,7 @@ class TestScenarioDirectInitialization(
             published_menu_ids,
             published_route_authority,
         )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
         from odoo.addons.smart_construction_scene.handlers.scenario_activation import ScenarioActivationSetHandler
         from ..core_extension import smart_core_identity_profile
@@ -852,6 +888,10 @@ class TestScenarioDirectInitialization(
             "smart_construction_core.menu_sc_material_inbound": "sc.material.inbound",
             "smart_construction_core.menu_sc_material_outbound": "sc.material.outbound",
         }
+        plan_menu_xmlid = "smart_construction_core.menu_project_material_plan"
+        plan_menu = self.env.ref(plan_menu_xmlid)
+        plan_model = plan_menu.action.res_model
+        self.assertEqual(plan_model, "project.material.plan")
         for case_name, role in (("default", defaults["material_user"]), ("custom", custom_role)):
             principal = Users.create({
                 "name": "Material duty " + case_name,
@@ -882,10 +922,7 @@ class TestScenarioDirectInitialization(
                     "name": "Material duty project", "company_id": company.id, "user_id": principal.id,
                 })
                 unit = self.env.ref("uom.product_uom_unit")
-                catalog = self.env["sc.material.catalog"].with_context(**company_context).create({
-                    "name": "Material duty catalog sample", "company_id": company.id,
-                    "project_id": project.id, "uom_id": unit.id, "uom_po_id": unit.id,
-                })
+                self.assertFalse(self.env["sc.material.catalog"].search_count([("project_id", "=", project.id)]))
                 for xmlid, model in menus.items():
                     menu = self.env.ref(xmlid)
                     contract = ProductCapabilityContractFacts._contract_for(
@@ -893,28 +930,63 @@ class TestScenarioDirectInitialization(
                     )
                     self.assertEqual(contract["pageInfo"]["model"], model)
                     values = {"name": "Material duty " + model, "project_id": project.id}
-                    if model == "project.material.plan":
-                        values.update(date_plan=fields.Date.add(fields.Date.today(), days=7), line_ids=[
+                    if model == plan_model:
+                        self._assert_employee_role_material_plan_entry(actor_env, menu, contract)
+                        demand_date = fields.Date.add(fields.Date.context_today(actor_env.user), days=7)
+                        values.update(date_plan=fields.Date.to_string(demand_date), line_ids=[
                             fields.Command.create({
-                                "material_catalog_id": catalog.id, "product_id": catalog.product_id.id,
+                                "material_name": "现场首次材料需求", "spec": "DN20",
                                 "quantity": 3, "uom_id": unit.id,
                             }),
                         ])
-                    record = actor_env[model].create(values)
+                        result = ApiDataHandler(actor_env).handle(params={
+                            "op": "create", "model": plan_model, "vals": values,
+                        })
+                        self.assertIsInstance(result, tuple, result)
+                        record = actor_env[model].browse(result[0]["id"])
+                    else:
+                        record = actor_env[model].create(values)
                     self.assertEqual(record.read(["state", "project_id"])[0]["state"], "draft")
                     self.assertEqual(record.project_id.id, project.id)
-                    if model == "project.material.plan":
+                    if model == plan_model:
                         execute_native(record, primary[xmlid], "action_submit", "approved")
-                        self.assertEqual(record.line_ids.material_catalog_id.id, catalog.id)
-                        self.assertEqual(record.total_plan_qty, 3.0)
+                        self.assertFalse(record.line_ids.material_catalog_id)
+                        self.assertFalse(record.line_ids.product_id)
+                        self.assertEqual((record.line_ids.material_name, record.line_ids.spec), ("现场首次材料需求", "DN20"))
+                        self.assertEqual((record.total_plan_qty, record.line_ids.uom_id, record.date_plan), (3.0, unit, demand_date))
                         self.assertEqual(record.submitted_by.id, principal.id)
                         print("MATERIAL_ROLE_ACCEPTANCE=plan_saved_submitted_reopened", flush=True)
+                        print("MATERIAL_PLAN_ENTRY_ACCEPTANCE=v2_create_saved_submitted_reopened_without_catalog", flush=True)
             assignment.action_revoke()
             self.assertEqual(assignment.state, "revoked")
             self.assertFalse(set(menus) & set(smart_core_identity_profile(actor_env)["principal_primary_menu_xmlids"]))
             if case_name == "custom":
                 revoked_ids = {self.env.ref(xmlid).id for xmlid in menus}
                 self.assertFalse(revoked_ids & published_menu_ids(published_route_authority(actor_env)))
+
+        material_reader = self.env.ref("smart_construction_core.group_sc_cap_material_read")
+        readonly_role = Roles.create({
+            "name": "Material entry reader",
+            "code": "material_entry_reader",
+            "company_id": company.id,
+            "initial_capability_group_ids": [fields.Command.set(material_reader.ids)],
+        })
+        reader = Users.create({
+            "name": "Material entry reader",
+            "login": "material-entry-reader",
+            "company_id": company.id,
+            "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(readonly_role.ids)],
+        })
+        reader_env = self.env(user=reader.id, context=company_context, su=False)
+        self.assertTrue(reader_env[plan_model].check_access_rights("read", raise_exception=False))
+        self.assertFalse(reader_env[plan_model].check_access_rights("create", raise_exception=False))
+        self.assertNotIn(plan_menu.id, published_menu_ids(published_route_authority(reader_env)))
+        denied = ApiDataHandler(reader_env).handle(params={
+            "op": "create", "model": plan_model, "vals": {"project_id": project.id},
+        })
+        self.assertEqual(denied["error"]["code"], 403, denied)
+        print("MATERIAL_PLAN_ENTRY_ACCEPTANCE=read_only_role_has_no_entry_or_create", flush=True)
 
         self._assert_employee_role_equipment_duty_delivery(company, Roles, Users, execute_native)
 

@@ -517,6 +517,7 @@
     "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     "feature/business-capability-lookup-1469": ".agent/runs/BUSINESS-CAPABILITY-LOOKUP-1469/run.json",
     "refactor/g1-acceptance-evidence-drift": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/run.json",
-    "fix/demo-seed-1459-r1": ".agent/runs/DEMO-SEED-1459/run.json"
+    "fix/demo-seed-1459-r1": ".agent/runs/DEMO-SEED-1459/run.json",
+    "fix/material-entry-rc30-r1": ".agent/runs/MATERIAL-ENTRY-RC30/run.json"
   }
 }
