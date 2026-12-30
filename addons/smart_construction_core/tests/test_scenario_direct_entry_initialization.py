@@ -695,7 +695,6 @@ class TestScenarioDirectInitialization(
 
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
 
-        self._ensure_published_scenario_fixture()
         module = "smart_construction_core."
         inherited = self.env.ref(module + "group_sc_cap_tenant_owner_office_configuration")
         self.assertIn(inherited, user.groups_id)
@@ -3205,6 +3204,7 @@ class TestScenarioDirectInitialization(
         from .contract_settlement_authority import assert_contract_settlement_authority
         from .test_user_feedback_business_views import assert_supplier_business_fields
 
+        self._ensure_published_scenario_fixture()
         release = self._release_verification_mode() == "release"
         verified_views = set()
         completed = []
