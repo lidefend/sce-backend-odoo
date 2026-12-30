@@ -699,10 +699,11 @@ class TestScenarioDirectInitialization(
         entries = {row["menu_xmlid"]: row for row in matrices}
         subject = user.with_user(user).with_context(allowed_company_ids=(home | second).ids)
         menu_facts = MenuFactService(subject.env)
-        for name, model in (
-            ("office_asset", "sc.office.asset"),
-            ("social_fund", "sc.hr.payroll.document"),
-            ("policy_document", "sc.document.admin.document"),
+        office = self.env.ref(module + "group_sc_cap_office_admin")
+        for name, model, group in (
+            ("office_asset", "sc.office.asset", inherited),
+            ("social_fund", "sc.hr.payroll.document", inherited),
+            ("policy_document", "sc.document.admin.document", office),
         ):
             menu_xmlid = module + f"menu_sc_product_{name}_v1"
             row = entries[menu_xmlid]
@@ -710,7 +711,8 @@ class TestScenarioDirectInitialization(
             action = menu.action
             self.assertEqual(action, self.env.ref(row["action_xmlid"]))
             self.assertEqual(action.res_model, model)
-            self.assertEqual(menu.groups_id, action.groups_id)
+            self.assertIn(group, menu.groups_id, menu_xmlid)
+            self.assertIn(group, action.groups_id, row["action_xmlid"])
             for operation in ("read", "create", "write"):
                 self.assertTrue(subject.env[model].check_access_rights(operation, raise_exception=False))
                 self.assertTrue(menu_facts.entry_access(menu_xmlid=menu_xmlid, access_mode=operation)["allowed"])
@@ -723,8 +725,8 @@ class TestScenarioDirectInitialization(
         )
         from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
 
-        # A configured window and leaf cannot bypass the native ancestor or
-        # the final entry gate. The same authorized user serves as a control.
+        # An explicit menu binding must pass its own navigation boundary.
+        # A native action's entitlement is checked separately.
         asset_entry = self.env.ref(module + "menu_sc_product_office_asset_v1")
         action = asset_entry.action
         ancestor = asset_entry.parent_id
@@ -761,8 +763,9 @@ class TestScenarioDirectInitialization(
             ancestor.write({"groups_id": [fields.Command.set([
                 self.env.ref(module + "group_sc_cap_config_admin").id,
             ])]})
-            self.assertIn(inherited, action.groups_id)
-            denial = MenuFactService(actor.env).entry_access(menu_id=asset_entry.id, action_id=action.id)
+            native = MenuFactService(actor.env)
+            self.assertTrue(native.entry_access(action_id=action.id)["allowed"])
+            denial = native.entry_access(menu_id=asset_entry.id, action_id=action.id)
             self.assertFalse(denial["allowed"], denial)
             self.assertEqual(denial["reason_code"], "NATIVE_MENU_NOT_VISIBLE", denial)
             self.assertNotIn(asset_entry.id, published_menu_ids(published_route_authority(actor.env)))

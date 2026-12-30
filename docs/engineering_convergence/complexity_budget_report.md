@@ -16,7 +16,7 @@ Generated from repository source files. This report is informational during the 
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8012 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7968 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7584 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7587 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -204,6 +204,7 @@ Generated from repository source files. This report is informational during the 
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1121 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
+| 1116 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
@@ -213,7 +214,6 @@ Generated from repository source files. This report is informational during the 
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
 | 1088 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 1082 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
-| 1081 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
@@ -336,7 +336,7 @@ Generated from repository source files. This report is informational during the 
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8012 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7968 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7584 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7587 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
