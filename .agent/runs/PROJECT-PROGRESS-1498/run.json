@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/PROJECT-PROGRESS-1498/run.json",
+    ".agent/goals/PROJECT-PROGRESS-1498.yaml",
+    "addons/smart_construction_core/views/core/project_overview_views.xml",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/verify/test_product_project_center_wave1_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/models/core/progress_entry.py",
+    "addons/smart_construction_core/models/core/project_core.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "通过项目台账原生工作包维护与进度计量提交，按项目读取进度汇总。状态和汇总归属行业模型，不在前端计算，不改变授权。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "PR 统一核对项目正式入口、普通经理实际办理和项目隔离。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.project_center.wave1.guard",
+      "inputs": [
+        "addons/smart_construction_core/views/core/project_overview_views.xml",
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/test_product_project_center_wave1_guard.py",
+        "addons/smart_construction_core/actions/project_native_action_overrides.xml",
+        "addons/smart_construction_core/models/support/work_breakdown.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/models/core/project_core.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "离线验证组合差异和受影响范围，待统一安装验证。",
+  "id": "PROJECT-PROGRESS-1498",
+  "branch": "fix/project-progress-1498",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-PROGRESS-1498.yaml",
+  "record": ".agent/goals/PROJECT-PROGRESS-1498.yaml"
+}

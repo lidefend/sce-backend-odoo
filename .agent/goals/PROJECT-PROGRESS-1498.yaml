@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PROJECT-PROGRESS-1498",
+    "status": "active",
+    "title": "项目经理维护工作包、提交进度和查询汇总",
+    "objective": "通过项目台账原生工作包维护与进度计量提交，按项目读取进度汇总。状态和汇总归属行业模型，不在前端计算，不改变授权。",
+    "formal_product_layer": "P1 smart_construction_core",
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/views/core/project_overview_views.xml",
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/test_product_project_center_wave1_guard.py",
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/models/core/project_core.py"
+      ],
+      "product_behavior": "通过项目台账原生工作包维护与进度计量提交，按项目读取进度汇总。状态和汇总归属行业模型，不在前端计算，不改变授权。"
+    }
+  }
+}

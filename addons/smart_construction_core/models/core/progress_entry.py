@@ -22,6 +22,7 @@ class ProjectProgressEntry(models.Model):
         ],
         string="状态",
         default="draft",
+        readonly=True,
         required=True,
         index=True,
         tracking=True,
