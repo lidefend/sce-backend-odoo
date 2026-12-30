@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "2459c7da42492f17531dcdb1794f1a1a936fb6f3",
+  "baseline_sha": "8f7ddca0fd54fc71012938dc2bd7a63a41580eda",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
@@ -31,7 +31,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make verify.smart_core.api_data_list_boundaries.unit verify.intent_group.authorization.unit verify.data_space.provisioning.guard",
-      "reason": "开户失败回滚、请求错误结构及本地入列提交后通知。其余离线按组合变更选测，roles 安装态等待统一隔离窗口。"
+      "reason": "开户失败回滚、请求错误结构及本地入列提交后通知。按组合输入复用或复测离线目标。安装态由远端唯一产品事实入口核验。"
     },
     "remote_integration": {
       "status": "required",
@@ -195,7 +195,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "待统一隔离窗口执行一次 verify.product.fact_closure.orm 的 roles 分支。客户首办与测试用途通知分别取证。",
+  "next_exact_step": "待发布窗口。按最终源与目标的远端必需检查核验唯一 roles ORM 回执。客户首办和本地测试通知分别验收。",
   "id": "FIRST-USE-1488-1489",
   "branch": "fix/first-use-1488-1489",
   "status": "verification_pending",
