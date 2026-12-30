@@ -22,6 +22,7 @@
       ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
       ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
       "VERSION",
+      "config/ci/path_ownership_v1.json",
       "docs/contract/snapshots/system_init_intent_admin.json",
       "docs/engineering_convergence/complexity_budget_report.md",
       "docs/engineering_convergence/split_plan_queue.md",
