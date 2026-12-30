@@ -25,8 +25,12 @@ import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/ap
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
 import { buildCanonicalNativeFormBridge } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts'))};
 import { decodeContractV2Snapshot } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/app/contracts/v2/schema.ts'))};
-import { createContractV2Store } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/app/contracts/v2/store.ts'))};
+import { createContractV2Store, toContractV2FormFieldDescriptor } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/app/contracts/v2/store.ts'))};
 import { presentContractV2Form } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/app/presentation/contractFormPresenter.ts'))};
+
+import FormSection from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/FormSection.vue'))};
+import { buildFormSectionFieldSchemas } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/formSection.mapper.ts'))};
+import { relationCreateMode, relationInlineCreate } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/relationDescriptor.ts'))};
 
 const producer = ${JSON.stringify(fixture)};
 const supported = structuredClone(producer);
@@ -150,6 +154,50 @@ createApp({
     },
   }),
 }).mount('#native-color-relation');
+
+const multiselectHost = document.createElement('div');
+document.body.appendChild(multiselectHost);
+const collectionFields = [
+  ['members', 'x.person', 'relation_collection'],
+  ['sites', 'x.site', 'relation_collection'],
+  ['labels', 'x.label', 'tag_collection', false, true],
+  ['locked', 'x.site', 'relation_collection', true],
+  ['files', 'ir.attachment', 'relation_collection', true],
+].map(([name, relation, semanticType, readonly = false, create = false]) => {
+  const descriptor = toContractV2FormFieldDescriptor({
+    fieldCode: name, label: name, fieldType: 'many2many', semanticType, relation, readonly,
+    relationEntry: {
+      model: relation, can_read: true, can_create: create, create_mode: create ? 'quick' : 'disabled',
+      inline_create: create ? { enabled: true, name_field: 'name', match: 'exact_then_single_contains' } : { enabled: false },
+    },
+  });
+  return { name, key: 'field.' + name, label: name, descriptor, readonly };
+});
+const schemas = buildFormSectionFieldSchemas(collectionFields, {
+  resolveFieldType: field => field.type, resolveRequired: () => false, resolveSpan: () => 24,
+  resolveRawValue: () => [7], resolveInputValue: () => '', resolveInputPlaceholder: () => '',
+  resolveSelectionOptions: () => [], resolveRelationOptions: () => [],
+  resolveRelationCreateMode: (_, field) => relationCreateMode(field),
+  resolveRelationInlineCreate: (_, field) => relationInlineCreate(field),
+});
+const choices = [{ id: 7, label: '原选择' }, { id: 8, label: '第二项' }];
+const selected = ref(Object.fromEntries(schemas.map(field => [field.name, [7]])));
+const keywords = ref({});
+const collectionAdapter = {
+  busy: false, relationIds: name => selected.value[name],
+  selectedRelationOptions: name => choices.filter(item => selected.value[name].includes(item.id)),
+  relationOptionsForField: () => choices,
+  setRelationIds: (name, ids) => { selected.value[name] = ids; },
+  relationKeyword: name => keywords.value[name],
+  setRelationKeyword: (name, value) => { keywords.value[name] = value; },
+  closeRelationCandidatePanel: name => { keywords.value[name] = ''; },
+  canInlineCreateRelation: (_, key) => schemas.find(field => field.key === key)?.relationInlineCreate?.enabled,
+  quickCreateRelationMany: (name, value, key) => { window.created = [name, value, key]; },
+};
+window.selected = () => selected.value;
+createApp({ render: () => h(FormSection, {
+  title: '', columns: 1, fields: schemas, relationAdapter: collectionAdapter,
+}) }).mount(multiselectHost);
 
 const sectionAdapter = {
   busy: false,
@@ -346,6 +394,43 @@ try {
     const stage = await page.evaluate(() => document.documentElement.dataset.stage || '');
     console.error(JSON.stringify({ stage, pageErrors, consoleErrors }, null, 2));
     throw error;
+  }
+
+  for (const name of ['members', 'sites', 'locked', 'labels', 'files']) {
+    const field = page.locator('[data-field-key="field.' + name + '"]');
+    const tag = name === 'labels';
+    assert.equal(await field.getAttribute('data-component-key'), tag ? 'sc.select.tags' : 'sc.relation.many2many', name);
+    assert.equal(await field.getAttribute('data-widget-type'), null, 'do not synthesize an Odoo widget');
+    if (name === 'files') {
+      assert.equal(await field.locator('[data-semantic-component="RelationAttachmentEditor"]').count(), 1);
+      assert.equal(await field.locator('.professional-m2m-select').count(), 0);
+      continue;
+    }
+    const select = field.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
+    assert.equal(await select.count(), 1);
+    if (name === 'locked') {
+      assert.equal(await select.locator('input').count(), 0);
+      assert.match(await select.innerText(), /原选择/);
+      continue;
+    }
+    const input = select.locator('input');
+    await input.click();
+    await input.fill('新名称');
+    const create = page.getByText('创建「新名称」', { exact: true });
+    if (tag) {
+      await create.click();
+      assert.deepEqual(await page.evaluate(() => window.created), ['labels', '新名称', 'field.labels']);
+    } else {
+      assert.equal(await create.count(), 0);
+      await input.fill('');
+      await page.getByText('第二项', { exact: true }).filter({ visible: true }).last().click();
+      assert.deepEqual(await page.evaluate(key => window.selected()[key], name), [7, 8]);
+      await input.press('Backspace');
+      await input.press('Backspace');
+      assert.deepEqual(await page.evaluate(key => window.selected()[key], name), []);
+      assert.equal(await page.evaluate(() => window.created), undefined);
+    }
+    await input.press('Escape');
   }
 
   const nativeRibbons = page.locator('#native [data-native-widget="web_ribbon"]');

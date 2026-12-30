@@ -674,6 +674,44 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assertEqual(entry.get("reason_code"), "PAGE_ENTRY_READONLY")
         self.assertFalse((entry.get("inline_create") or {}).get("enabled"))
 
+    def test_native_existing_selection_wins_after_extension_policy(self):
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
+            _tighten_relation_entry_authority,
+        )
+        module = sys.modules[type(self.assembler).__module__]
+        descriptor = {"type": "many2many", "relation": "x.target"}
+        base = {"model": "x.target", "can_read": True, "can_create": True}
+        with patch.object(module, "call_extension_hook_first", return_value={
+            "can_create": True, "can_open": True, "quick_create": True,
+        }), patch.object(self.assembler, "_build_relation_inline_create_contract", return_value={
+            "enabled": True, "create_on_no_match": True, "name_field": "name",
+        }):
+            entry = self.assembler._build_relation_entry_for_field(
+                "target_ids", descriptor, base, include_search_dialog=False,
+            )
+        self.assertTrue(entry["can_create"])
+        def occurrence(token):
+            return {
+                "type": "field", "name": "target_ids",
+                "fieldInfo": {**descriptor, "widget": token, "relation_entry": entry},
+                "componentConfig": {"nativeWidget": token, "relationEntry": entry},
+                "widgetList": [{"fieldDescriptor": {"relationEntry": entry}}],
+            }
+
+        selected, sibling = map(occurrence, ("many2many_checkboxes", "many2many_tags"))
+        _tighten_relation_entry_authority([selected, sibling])
+        final = selected["fieldInfo"]["relation_entry"]
+        self.assertEqual(final, selected["componentConfig"]["relationEntry"])
+        self.assertEqual(final, selected["widgetList"][0]["fieldDescriptor"]["relationEntry"])
+        self.assertTrue(final["can_read"])
+        self.assertFalse(final["can_create"])
+        self.assertFalse(final["can_open"])
+        self.assertEqual(final["create_mode"], "disabled")
+        self.assertFalse(final["inline_create"]["enabled"])
+        self.assertFalse(final["inline_create"]["create_on_no_match"])
+        self.assertEqual(final["options_limit"], 100)
+        self.assertTrue(sibling["fieldInfo"]["relation_entry"]["can_create"])
+
     def test_one_readonly_occurrence_does_not_poison_another_field_occurrence(self):
         self.assembler.include_relation_search_dialogs = False
         self.assembler._build_relation_entry_map = lambda models: {

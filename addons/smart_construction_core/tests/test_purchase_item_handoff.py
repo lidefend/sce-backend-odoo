@@ -59,6 +59,126 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(records.env.su)
         return records
 
+    def test_native_warehouse_settings(self):
+        from ..services.locked_menu_policy_contract import LockedMenuPolicyContractError
+
+        row = dict(menu_xmlid="smart_construction_core.menu_sc_warehouse_settings",
+                   action_xmlid="stock.action_warehouse_form", res_model="stock.warehouse")
+        normalize = self.env["sc.product.policy"]._normalize_locked_menu_row
+        for wrong in ({"res_model": "stock.location"}, {"action_xmlid": "stock.action_location_form"}):
+            with self.assertRaisesRegex(LockedMenuPolicyContractError, "action (model|identity) mismatch"):
+                normalize("construction.standard", {**row, **wrong})
+
+        warehouses = self.as_role("stock.warehouse", "material_manager")
+        form = Form(warehouses, view="stock.view_warehouse")
+        form.name = "共享现场仓 1501"
+        form.code = "W1501"
+        warehouse = form.save()
+        warehouse.invalidate_recordset()
+        self.assertEqual(warehouse.company_id, warehouses.env.company)
+        self.assertEqual(warehouse.lot_stock_id.usage, "internal")
+        self.assertEqual(warehouse.lot_stock_id.company_id, warehouse.company_id)
+        self.assertEqual(warehouse.lot_stock_id.location_id, warehouse.view_location_id)
+        self.assertEqual(warehouse.in_type_id.default_location_dest_id, warehouse.lot_stock_id)
+        for actor in (self.config_admin, self.actors["material_user"]):
+            reader = warehouse.with_user(actor)
+            self.assertEqual(reader.read(["name"])[0]["name"], warehouse.name)
+            with self.assertRaises(AccessError):
+                reader.check_access_rights("create")
+            with self.assertRaises(AccessError):
+                reader.check_access_rights("write")
+        other = self.env["res.company"].create({"name": "Other warehouse company 1501"})
+        foreign = self.env["stock.warehouse"].search([("company_id", "=", other.id)], limit=1)
+        self.assertTrue(foreign)
+        with self.assertRaises(AccessError):
+            foreign.with_user(self.actors["material_manager"]).read(["name"])
+
+    def test_warehouse_resupply_selection(self):
+        warehouses = self.as_role("stock.warehouse", "material_manager")
+        company = warehouses.env.company
+        sources = warehouses.search([("company_id", "=", company.id)], limit=1)
+        self.assertTrue(sources)
+        for name, code in (("补货来源 1501", "R1501"), ("现场仓 1501", "T1501")):
+            form = Form(warehouses, view="stock.view_warehouse")
+            form.name = name
+            form.code = code
+            warehouse = form.save()
+            if code == "R1501":
+                sources |= warehouse
+
+        from odoo.addons.smart_core.core.native_relation_context import relation_fields
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        self.assertTrue(warehouses.env.user.has_group("stock.group_stock_multi_warehouses"))
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
+        menu = warehouses.env.ref("smart_construction_core.menu_sc_warehouse_settings")
+        action = warehouses.env.ref("stock.action_warehouse_form")
+        self.assertEqual(menu.action, action)
+        self.assertEqual(action.res_model, warehouses._name)
+        form_id, = [view_id for view_id, kind in action.views if kind == "form"]
+        view = warehouses.get_view(view_id=form_id or None, view_type="form")
+        self.assertEqual(view["id"], self.env.ref("stock.view_warehouse").id)
+        (locator, field), = [
+            (path, node) for path, node in relation_fields(etree.fromstring(view["arch"].encode()))
+            if node.get("name") == "resupply_wh_ids"
+        ]
+        self.assertEqual(field.get("widget"), "many2many_checkboxes")
+        self.assertFalse(self.env.ref(
+            "smart_construction_core.view_warehouse_resupply_tags", raise_if_not_found=False,
+        ))
+        domain = safe_eval(field.get("domain"), {"id": warehouse.id, "company_id": company.id})
+        self.assertIn(("company_id", "=", company.id), domain)
+        self.assertIn(("id", "!=", warehouse.id), domain)
+        other = self.env["res.company"].create({"name": "Other resupply company 1501"})
+        foreign = self.env["stock.warehouse"].search([("company_id", "=", other.id)], limit=1)
+        self.assertTrue(foreign)
+        candidates = warehouses.search(domain)
+        context = safe_eval(field.get("context") or "{}", {"id": warehouse.id, "company_id": company.id})
+        names = warehouses.with_context(**context).name_search("", args=domain)
+        page = ProductCapabilityContractFacts._contract_for(
+            self, warehouses.env, action, menu, "form", record_id=warehouse.id, render_profile="edit",
+        )
+        occurrence, = [
+            row for row in ProductCapabilityContractFacts._contract_layout_nodes(page)
+            if row.get("type") == "field" and row.get("nativeLocator") == locator
+        ]
+        self.assertEqual(occurrence["semanticType"], "relation_collection")
+        info = occurrence["fieldInfo"]
+        entry = info["relation_entry"]
+        self.assertTrue(entry["can_read"])
+        self.assertFalse(entry["can_create"])
+        self.assertFalse(entry["inline_create"]["enabled"])
+        self.assertNotIn("relationQuickCreate", info)
+        self.assertEqual(info["relationContext"], {
+            "model": action.res_model, "record_id": warehouse.id, "view_id": view["id"],
+            "field": field.get("name"), "locator": locator,
+        })
+        result, _ = ApiDataHandler(warehouses.env).handle(params={
+            "op": "list", "model": action.res_model, "fields": ["id", "display_name"],
+            "limit": entry["options_limit"], "order": "id desc", "relation_context": info["relationContext"],
+        })
+        self.assertEqual([(row["id"], row["display_name"]) for row in result["records"]], names)
+        self.assertNotIn(foreign.id, dict(names))
+        self.assertNotIn(warehouse.id, dict(names))
+        self.assertTrue(set(sources.ids) <= set(dict(names)))
+        self.assertTrue(all(row.company_id == company for row in candidates))
+        self.assertNotIn(warehouse, candidates)
+        self.assertTrue(sources <= candidates)
+
+        with Form(warehouse, view="stock.view_warehouse") as edit:
+            for source in sources:
+                edit.resupply_wh_ids.add(source)
+        warehouse.invalidate_recordset()
+        self.assertEqual(set(warehouse.resupply_wh_ids.ids), set(sources.ids))
+        self.assertEqual(set(warehouse.resupply_route_ids.supplier_wh_id.ids), set(sources.ids))
+        with Form(warehouse, view="stock.view_warehouse") as reopened:
+            reopened.resupply_wh_ids.remove(id=sources[0].id)
+        warehouse.invalidate_recordset()
+        self.assertEqual(warehouse.resupply_wh_ids, sources[1:])
+        self.assertEqual(warehouse.resupply_route_ids.supplier_wh_id, sources[1:])
+
     def test_native_sources(self):
         for xmlid in ("purchase.menu_procurement_partner_contact_form",
                       "purchase.menu_product_pricelist_action2_purchase"):

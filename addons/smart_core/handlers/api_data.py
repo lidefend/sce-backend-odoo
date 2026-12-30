@@ -2223,6 +2223,7 @@ class ApiDataHandler(BaseIntentHandler):
         relation_context = self._dig(p, "relation_context")
         facets = []
         draft_candidate_domain = []
+        native_collection_limit = None
         if relation_search is not None:
             from odoo.osv.expression import AND
             from ..core.native_relation_context import (
@@ -2246,6 +2247,7 @@ class ApiDataHandler(BaseIntentHandler):
             group_by = group
             order = ""
         elif relation_context is not None:
+            from ..core.contract_runtime.native_widget_contract import NATIVE_NAME_SEARCH_LIMIT, selects_existing_records
             from ..core.native_relation_context import (
                 RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
                 candidate_source, record_context, resolve_candidate_query,
@@ -2258,6 +2260,10 @@ class ApiDataHandler(BaseIntentHandler):
                 parent, node = candidate_source(
                     self.env, relation_context, model, p, ctx, record_in_business_scope,
                 )
+                if selects_existing_records(node.get("widget")):
+                    if parent._fields[relation_context["field"]].type != "many2many":
+                        raise NativeRelationContextError("invalid native selection field")
+                    native_collection_limit = NATIVE_NAME_SEARCH_LIMIT
                 field_context = record_context(parent, parent.id if parent else 0, node.get("context") or "{}")
                 draft_candidate_domain = resolve_candidate_query(
                     parent, node, relation_context["field"], p, record_in_business_scope, domain,
@@ -2341,7 +2347,7 @@ class ApiDataHandler(BaseIntentHandler):
         )
         order = self._translate_semantic_order(order, field_semantics)
         search_mode = self._dig(p, "search_mode")
-        if search_mode == "native_name":
+        if native_collection_limit or search_mode == "native_name":
             from odoo.osv.expression import AND
 
             if (sudo or group_by is not None or offset
@@ -2349,12 +2355,12 @@ class ApiDataHandler(BaseIntentHandler):
                     or self._get_bool(p, "need_aggregates", False)):
                 return self._err(400, "关系名称查找参数无效")
             search_term = self._read_search_term_param(p)
-            if not search_term:
+            if not search_term and not native_collection_limit:
                 return self._err(400, "关系名称查找需要搜索词")
             domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
             try:
                 matches = env_model.name_search(
-                    name=search_term, args=domain, operator="ilike", limit=min(limit, 80),
+                    name=search_term, args=domain, operator="ilike", limit=min(limit, native_collection_limit or 80),
                 )
             except AccessError:
                 return self._err(403, "关系名称查找超出访问范围")
@@ -2376,6 +2382,17 @@ class ApiDataHandler(BaseIntentHandler):
                 return order_error
         except AccessError:
             return self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
+
+        if native_collection_limit:
+            # Preserve native order and labels, never reintroduce filtered records.
+            visible = {row["id"]: row for row in rows}
+            rows = []
+            for record_id, label in matches:
+                row = visible.pop(record_id, None)
+                if row is not None:
+                    if "display_name" in row:
+                        row["display_name"] = label
+                    rows.append(row)
 
         self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=fields_safe)
 
