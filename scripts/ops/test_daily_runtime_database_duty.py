@@ -201,6 +201,11 @@ class DeclarationTests(unittest.TestCase):
             duty_entry.published_face_principals([demo, customer], ["demo", "customer_tenant_alpha"]),
             {"demo": "demo_full", "customer_tenant_alpha": "alpha_full"},
         )
+        customer["edition"]["acceptance_login"] = "demo_full"
+        self.assertEqual(
+            duty_entry.published_face_principals([demo, customer], ["demo", "customer_tenant_alpha"]),
+            {"demo": "demo_full", "customer_tenant_alpha": "demo_full"},
+        )
         for login in ("", "  ", None, "unusable'login"):
             with self.subTest(login=login):
                 customer["edition"]["acceptance_login"] = login

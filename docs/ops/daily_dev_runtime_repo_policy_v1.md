@@ -146,7 +146,10 @@ re-proves the released face with
 contract, the product policy, the active snapshot, the gate and the gated
 navigation disagree, so a stale published face cannot be deployed silently. The
 refresh step alone is also available as
-`make daily.runtime.published_face.converge`. Releasing the two faces through
+`make daily.runtime.published_face.converge`. The standalone entry also requires
+the selected duty's declared acceptance login before it can upgrade or publish.
+On resume, the orchestrator rechecks every duty login and compares it with the
+login in each skipped published-face receipt. Releasing the two faces through
 separate manual lanes is not an accepted daily procedure.
 
 After owner acceptance, open or update the PR and merge through protected

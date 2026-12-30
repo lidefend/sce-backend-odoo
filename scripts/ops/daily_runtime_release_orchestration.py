@@ -839,7 +839,7 @@ def derive_digests(
         or set(logins) != set(published_face_duties)
         or any(not isinstance(value, str) or not value.strip() for value in logins.values())
     ):
-        raise ReleaseError("the governed duty plan did not verify all pending published-face identities")
+        raise ReleaseError("the governed duty plan did not verify all declared published-face identities")
     return declaration_digest, entry_digest, logins
 
 
@@ -851,10 +851,11 @@ def resume_steps(steps: Sequence[Step], resume_from: str) -> list[Step]:
     return [step for step in steps if keys.index(step.key) >= keys.index(resume_from)]
 
 
-def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
+def resume_revision(identity: Identity, completed: Sequence[Step]) -> tuple[str, dict[str, str]]:
     """Verify the revision and build chain before omitting completed release work."""
     prepared_version = ""
     build_facts = {}
+    completed_faces = {}
     for step in completed:
         if step.key == "sync":
             variable = (
@@ -948,11 +949,18 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
             }
             if not build_facts or set((receipt.get("plan") or {}).get("selected") or ()) != duties or refreshed != duties:
                 raise ReleaseError("resume cannot prove that every refreshed duty used the release build")
-        if step.target == PUBLISHED_FACE_TARGET and (
-            (receipt.get("database_binding") or {}).get("duty") != step.variables["DAILY_RUNTIME_DUTY"]
-            or not receipt.get("login")
-        ):
-            raise ReleaseError(f"resume cannot prove the duty identity for {step.key}")
+        if step.target == PUBLISHED_FACE_TARGET:
+            duty = step.variables["DAILY_RUNTIME_DUTY"]
+            binding = receipt.get("database_binding")
+            login = receipt.get("login")
+            if (
+                not isinstance(binding, dict)
+                or binding.get("duty") != duty
+                or not isinstance(login, str)
+                or not login.strip()
+            ):
+                raise ReleaseError(f"resume cannot prove the duty identity for {step.key}")
+            completed_faces[duty] = login
         if step.key == "duty-upgrade":
             duties = set(step.variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"].split())
             verified = {
@@ -962,7 +970,7 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
             }
             if set((receipt.get("plan") or {}).get("selected") or ()) != duties or verified != duties:
                 raise ReleaseError("resume lacks verified upgrade and recovery receipts for all release duties")
-    return identity.expected_sha if completed else ""
+    return (identity.expected_sha if completed else ""), completed_faces
 
 Runner = Callable[[Sequence[str], Path, dict[str, str]], tuple[int, str, str]]
 
@@ -1054,10 +1062,12 @@ def main(argv: list[str] | None = None) -> int:
             args.entry_digest = route_digest
         steps = plan_steps(repository, args, identity)
         pending = resume_steps(steps, args.resume_from) if args.resume_from else steps
-        resumed_revision = resume_revision(identity, steps[:len(steps) - len(pending)])
+        resumed_revision, completed_faces = resume_revision(
+            identity, steps[:len(steps) - len(pending)]
+        )
         face_duties = [
             step.variables["DAILY_RUNTIME_DUTY"]
-            for step in pending if step.target == PUBLISHED_FACE_TARGET
+            for step in steps if step.target == PUBLISHED_FACE_TARGET
         ]
         duties = namespace_duties(load_entry(repository, entry_path))
         declaration_digest, entry_digest, face_logins = derive_digests(
@@ -1073,6 +1083,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ReleaseError("operator declaration digest disagrees with the governed plan")
         if args.entry_digest and args.entry_digest != entry_digest:
             raise ReleaseError("operator entry digest disagrees with the governed plan")
+        if any(face_logins.get(duty) != login for duty, login in completed_faces.items()):
+            raise ReleaseError("resume published-face receipts disagree with the verified duty principals")
         if args.published_face_login and any(
             login != args.published_face_login for login in face_logins.values()
         ):

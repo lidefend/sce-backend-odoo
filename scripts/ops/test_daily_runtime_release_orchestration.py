@@ -579,7 +579,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                     ):
                         self.assertEqual(orchestration.main(argv + flags), 2)
                         execute.assert_not_called()
-                self.assertIn("did not verify all pending published-face identities", output.getvalue())
+                self.assertIn("did not verify all declared published-face identities", output.getvalue())
 
     def test_release_plan_and_execution_use_the_verified_duty_identities(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -614,6 +614,34 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                 execute.reset_mock()
                 self.assertEqual(orchestration.main(argv + ["--published-face-login", "demo_full"]), 2)
                 execute.assert_not_called()
+
+    def test_resume_requires_skipped_faces_to_match_current_duty_principals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = generated_entry(Path(tmp) / "entry.json")
+            logins = {"demo": "demo_full", "customer_tenant_alpha": "alpha_full"}
+            argv = [
+                "--mode", "candidate", "--expected-sha", HEAD,
+                "--expected-old-sha", OLD, "--source-branch", "fix/release-orchestration",
+                "--entry-declaration", str(entry),
+                "--resume-from", "published-face-customer_tenant_alpha",
+            ]
+            with (
+                mock.patch.object(orchestration, "validate_identity", return_value=identity()),
+                mock.patch.object(orchestration, "derive_digests", return_value=("d" * 64, "e" * 64, logins)) as probe,
+                mock.patch.object(orchestration, "resume_revision", return_value=(HEAD, {"demo": "alpha_full"})) as resume,
+                mock.patch.object(orchestration, "execute", return_value={"status": "PASS"}) as execute,
+                mock.patch.dict(os.environ, {"CONFIRM_DAILY_RUNTIME_RELEASE": orchestration.CONFIRMATION}, clear=True),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(orchestration.main(argv), 2)
+                execute.assert_not_called()
+                resume.return_value = (HEAD, {"demo": "demo_full"})
+                self.assertEqual(orchestration.main(argv), 0)
+            self.assertEqual(probe.call_args.kwargs["published_face_duties"], list(logins))
+            steps = execute.call_args.args[1]
+            self.assertEqual(steps[0].key, "published-face-customer_tenant_alpha")
+            self.assertEqual(steps[0].variables["DAILY_RUNTIME_PUBLISHED_FACE_LOGIN"], "alpha_full")
+            self.assertTrue(all(step.key != "duty-upgrade" for step in steps))
 
     def test_resume_after_upgrade_checks_target_revision_and_recovery(self):
         args = arguments()
@@ -679,9 +707,24 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                 (directory / path).write_text(json.dumps({
                     "status": "PASS", "expected_sha": HEAD, "head": HEAD, "duty": duty,
                 }))
-            revision = orchestration.resume_revision(identity(), prefix)
+            revision, completed_faces = orchestration.resume_revision(identity(), prefix)
             self.assertEqual(revision, HEAD)
+            self.assertEqual(completed_faces, {})
             self.assertNotIn("duty-upgrade", [step.key for step in pending])
+            face_path = directory / "published-face.json"
+            face_receipt = {
+                "status": "PASS", "expected_sha": HEAD, "guard_status": "PASS",
+                "database_binding": {"duty": "demo"}, "login": "demo_full",
+            }
+            face_path.write_text(json.dumps(face_receipt))
+            self.assertEqual(
+                orchestration.resume_revision(identity(), [*prefix, pending[0]]),
+                (HEAD, {"demo": "demo_full"}),
+            )
+            face_receipt["database_binding"] = {"duty": "customer_tenant_alpha"}
+            face_path.write_text(json.dumps(face_receipt))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "cannot prove the duty identity"):
+                orchestration.resume_revision(identity(), [*prefix, pending[0]])
             path = Path(tmp) / "preflight.json"
             write_duty_plan(path, HEAD, faces={"demo": "demo_full"})
             with (

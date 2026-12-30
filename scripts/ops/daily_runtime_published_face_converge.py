@@ -167,6 +167,13 @@ if not resolved_database or not carrier or not role:
 if resolved_database != database:
     refuse("DUTY_DATABASE_MISMATCH", duty=duty_name, resolved=resolved_database, asked=database)
 
+if not any(
+    entry.get("duty") == duty_name
+    and (entry.get("edition") or {}).get("acceptance_login") == login
+    for entry in declaration["duties"]
+):
+    refuse("DUTY_ACCEPTANCE_PRINCIPAL_MISMATCH", duty=duty_name)
+
 declared_product_keys = list(resolved_duty["edition"]["allowed_product_keys"])
 if product_keys:
     try:
@@ -727,6 +734,9 @@ def declared_duty_modules(options, *, instances_reader=None) -> list[str]:
         raise ConvergeError(str(error))
     for entry in declaration.get("duties") or []:
         if str(entry.get("duty") or "") == str(getattr(options, "duty", "")):
+            edition = entry.get("edition") or {}
+            if options.login != edition.get("acceptance_login"):
+                raise ConvergeError("the published-face principal is not declared for the selected duty")
             return [str(item) for item in ((entry.get("stack") or {}).get("modules") or [])]
     raise ConvergeError("the declared duty carries no module set: %s" % (getattr(options, "duty", ""),))
 
