@@ -4,7 +4,7 @@
     "id": "WAREHOUSE-JOINT-1501",
     "status": "verification_pending",
     "title": "仓库设置原生关系与控件精准验收",
-    "objective": "复用 stock 原生仓库设置与关系候选，按原生视图控件投影通用契约，并在唯一产品事实 ORM 中精准验证新增模块和正式入口。",
+    "objective": "交付已授权的独立功能专题：P0 原生关系集合语义及正式契约，P1 仓库设置入口复用 stock 行为，P4 沿用既有新增模块选测。",
     "formal_product_layer": "P0 + P1 + frontend verification",
     "blast_radius": {
       "paths": [

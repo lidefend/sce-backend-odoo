@@ -534,7 +534,7 @@
     "fix/project-initiation-audit-1494": ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
     "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
     "fix/relation-auxiliary-1503": ".agent/runs/RELATION-AUXILIARY-1503/run.json",
-    "fix/warehouse-mechanism-1501": ".agent/runs/WAREHOUSE-JOINT-1501/run.json",
+    "feature/native-warehouse-relation-1501": ".agent/runs/WAREHOUSE-JOINT-1501/run.json",
     "fix/warehouse-settings-1501": ".agent/runs/WAREHOUSE-SETTINGS-1501/run.json"
   }
 }
