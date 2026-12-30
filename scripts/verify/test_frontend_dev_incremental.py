@@ -2338,10 +2338,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/ops/odoo_shell_exec.sh",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.platform.capability_explorer.unit"] if path == "addons/smart_core/handlers/platform_capability_explorer.py" else ["verify.platform.capability_explorer.unit"],
-                )
+                expected = {"verify.platform.capability_explorer.unit"}
+                if path == "addons/smart_core/handlers/platform_capability_explorer.py":
+                    expected.update({"verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"})
+                if path == "addons/smart_core/data/platform_capability_scenarios_v1.json":
+                    expected.add("verify.extension.consumers.unit")
+                self.assertEqual(select_targets([path]), sorted(expected))
+
+    def test_intent_router_purity_guard_selects_extension_consumers(self) -> None:
+        self.assertIn(
+            "verify.extension.consumers.unit",
+            select_targets(["scripts/verify/intent_router_purity_guard.py"]),
+        )
 
     def test_v2_source_side_contract_carriers_select_assembler_chain(self) -> None:
         expected = [

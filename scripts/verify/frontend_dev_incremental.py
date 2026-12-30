@@ -1063,6 +1063,8 @@ RULES = (
         "scripts/contract/snapshot_export.py",
         "scripts/verify/smart_core_boundary_guard.py",
         "scripts/verify/test_smart_core_boundary_guard.py",
+        "scripts/verify/intent_router_purity_guard.py",
+        "addons/smart_core/data/platform_capability_scenarios_v1.json",
     ), (
         "verify.extension.consumers.unit",
     )),
