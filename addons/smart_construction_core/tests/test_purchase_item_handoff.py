@@ -315,7 +315,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         return domain
 
     def confirm_item(self, document, product):
-        with self.assertRaises((AccessError, ValidationError)), self.env.cr.savepoint():
+        with self.assertRaisesRegex(ValidationError, "没有生成采购订单的权限"), self.env.cr.savepoint():
             document.with_user(self.actors["purchase_user"]).action_create_purchase_order()
         action = document.action_create_purchase_order()
         line = document.line_ids.browse(action["res_id"])
