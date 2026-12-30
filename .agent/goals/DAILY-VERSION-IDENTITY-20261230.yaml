@@ -53,6 +53,7 @@
       "scripts/release/test_production_release_set.py",
       "scripts/release/test_release_candidate.py",
       "scripts/release/test_release_publication.py",
+      "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_release_version_guard.py",
       "scripts/verify/test_product_release_version_guard.py"
     ],

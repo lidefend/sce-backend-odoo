@@ -43,6 +43,7 @@
     "scripts/release/test_production_release_set.py",
     "scripts/release/test_release_candidate.py",
     "scripts/release/test_release_publication.py",
+    "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/product_release_version_guard.py",
     "scripts/verify/test_product_release_version_guard.py"
   ],
@@ -141,6 +142,39 @@
         "scripts/release/test_product_release.py",
         "scripts/verify/product_release_version_guard.py",
         "scripts/verify/test_product_release_version_guard.py"
+      ]
+    },
+    "publication_tooling": {
+      "target": "verify.release.tooling",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "make/release.mk",
+        "scripts/release/product_release.py",
+        "scripts/release/release_candidate.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/test_release_candidate.py",
+        "scripts/release/test_release_publication.py",
+        "scripts/release/test_product_release.py",
+        "scripts/release/test_production_release_set.py",
+        "schemas/release/release_candidate_report.v1.schema.json",
+        "schemas/release/release_publication_plan.v1.schema.json",
+        "schemas/release/release_publication_report.v1.schema.json"
+      ]
+    },
+    "publication_consumer": {
+      "target": "verify.production.backup_restore_contract",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "make/release.mk",
+        "scripts/release/product_release.py",
+        "scripts/ops/production_candidate_image_sync.py",
+        "scripts/ops/production_candidate_manifest_sync.py",
+        "scripts/ops/production_release_config_promote.py",
+        "scripts/ops/test_production_candidate_image_sync.py",
+        "scripts/ops/test_production_candidate_manifest_sync.py",
+        "scripts/ops/test_production_release_config_promote.py"
       ]
     }
   },
