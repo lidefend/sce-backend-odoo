@@ -9,6 +9,7 @@ from odoo.models import fix_import_export_id_paths
 from odoo.osv import expression
 from odoo.tools import email_normalize, file_open
 from odoo.tools.safe_eval import safe_eval
+from odoo.addons.smart_core.security.data_space import CUSTOMER_PURPOSE, registration_scope_domain
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 from odoo.addons.smart_core.security import tenant_payload_operator
 from odoo.addons.smart_construction_core.services.role_surface_contract import variation_handling_scope_domain
@@ -85,6 +86,35 @@ class ResGroups(models.Model):
 
 class ResUsers(models.Model):
     _inherit = "res.users"
+
+    def _sc_is_tenant_owner(self):
+        self.ensure_one()
+        group_ids = self._sc_resolved_group_ids((TENANT_OWNER_GROUP,))
+        return bool(self._sc_current_group_ids(group_ids))
+
+    def _sc_authorized_company_ids(self):
+        if self._sc_is_tenant_owner():
+            return self._sc_tenant_owner_authorized_company_ids()
+        return super()._sc_authorized_company_ids()
+
+    def _sc_tenant_owner_authorized_company_ids(self):
+        company_ids = super()._sc_authorized_company_ids()
+        if not company_ids:
+            return []
+        tenant_key = self.env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
+        if not tenant_key:
+            return []
+        registrations = self.env["sc.tenant.company.registration"].sudo().search(
+            registration_scope_domain(company_ids, (CUSTOMER_PURPOSE,))
+            + [("tenant_key", "=", tenant_key)]
+        )
+        registered_ids = registrations.company_id.ids
+        return sorted(registered_ids) if self.sudo().company_id.id in registered_ids else []
+
+    def _sc_company_ids_after_tenant_owner_change(self, projected_group_ids):
+        if self._sc_resolved_group_ids((TENANT_OWNER_GROUP,)) & projected_group_ids:
+            return self._sc_tenant_owner_authorized_company_ids()
+        return super()._sc_authorized_company_ids()
 
     @api.model
     def get_import_templates(self):
@@ -204,9 +234,11 @@ class ResUsers(models.Model):
             return self.sudo().has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
         return bool(set(group_ids) & self._sc_resolved_group_ids((_BUSINESS_CONFIG_ADMIN_GROUP,)))
 
-    def _sc_business_role_grants(self, version_overrides=None):
+    def _sc_business_role_grants(self, version_overrides=None, *, licensed_company_ids=None):
         """Pair each published ACL with that same assignment's company and strategy."""
-        licensed_companies = set(self._sc_authorized_company_ids())
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
+        licensed_companies = set(licensed_company_ids)
         for assignment, version in self._sc_business_role_scope_rows(version_overrides):
             if (assignment.role_id.source_key or assignment.role_id.code) == "business_config_admin":
                 continue
@@ -223,15 +255,19 @@ class ResUsers(models.Model):
                     facts = version.sudo()._resolve_authority()
                 yield sorted(companies), strategies, facts
 
-    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None):
+    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None, licensed_company_ids=None):
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
         scopes = {}
-        for companies, strategies, _facts in self._sc_business_role_grants(version_overrides):
+        for companies, strategies, _facts in self._sc_business_role_grants(
+            version_overrides, licensed_company_ids=licensed_company_ids,
+        ):
             for company_id in companies:
                 scopes.setdefault(company_id, set()).update(strategies)
         if enforced is None:
             enforced = bool(version_overrides) or self._sc_has_enforced_role_scope()
         if not scopes and not enforced:
-            return {company_id: set(_OPERATION_STRATEGIES) for company_id in self._sc_authorized_company_ids()}
+            return {company_id: set(_OPERATION_STRATEGIES) for company_id in licensed_company_ids}
         return scopes
 
     def _sc_business_role_company_ids(self, company_id=0, version_overrides=None):
@@ -263,12 +299,18 @@ class ResUsers(models.Model):
             if row.model_id.model != "project.task" or row.group_id != internal_group
         }
 
-    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None):
+    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None, licensed_company_ids=None):
         self.ensure_one()
-        scopes = self._sc_business_role_scope_by_company(version_overrides, enforced=enforced)
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
+        scopes = self._sc_business_role_scope_by_company(
+            version_overrides, enforced=enforced, licensed_company_ids=licensed_company_ids,
+        )
         role_operations = {}
         native_acls = self._sc_role_scope_native_acls()
-        for companies, strategies, facts in self._sc_business_role_grants(version_overrides):
+        for companies, strategies, facts in self._sc_business_role_grants(
+            version_overrides, licensed_company_ids=licensed_company_ids,
+        ):
             acl_rows = [(model_name, permissions, native_acls[(acl_id, model_name, group_id)])
                         for acl_id, model_name, group_id, *permissions in facts.get("acl", ())
                         if (acl_id, model_name, group_id) in native_acls]

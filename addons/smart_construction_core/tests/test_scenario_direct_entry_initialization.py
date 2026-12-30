@@ -504,6 +504,96 @@ class TestScenarioDirectInitialization(
             self.assertIs(action["context"]["sc_runtime_user_management"], True)
             shortcut_fixture.rollback()
 
+    def _assert_tenant_owner_company_scope(self):
+        from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
+        from ..models.support.approval_reviewer_guard import _company_scoped_reviewers
+
+        with self.env.cr.savepoint() as fixture:
+            companies = self.env["res.company"].create([
+                {"name": name, "is_platform_bootstrap_company": False}
+                for name in (
+                    "Tenant owner home fixture",
+                    "Tenant owner second company fixture",
+                    "Tenant owner foreign company fixture",
+                )
+            ])
+            home, second, foreign = companies
+            tenant_key = "tenant-owner-fact-test"
+            params = self.env["ir.config_parameter"].sudo()
+            params.set_param("sc.tenant.bound_tenant_key", tenant_key)
+            license_multi_company(self.env, home)
+            ordinary_group = self.env.ref("smart_construction_core.group_sc_role_project_user")
+            owner_group = self.env.ref("smart_construction_core.group_sc_role_tenant_owner")
+            self.assertFalse(owner_group.sc_assignable_user_permission)
+            user = self.env["res.users"].with_context(no_reset_password=True).create({
+                "login": "tenant-owner-company-scope-fixture",
+                "name": "Tenant owner company scope fixture",
+                "company_id": home.id,
+                "company_ids": [(6, 0, companies.ids)],
+                "groups_id": [(6, 0, ordinary_group.ids)],
+            })
+            caller = user.with_user(user).with_context(allowed_company_ids=companies.ids)
+            ordinary_groups = set(user.groups_id.ids)
+            self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
+            self.assertEqual(caller._sc_tenant_owner_authorized_company_ids(), [])
+            self.assertEqual(_company_scoped_reviewers(user, foreign), user)
+            source = "fixture:tenant_owner"
+            user._sc_replace_group_authority_source(source, owner_group.ids)
+            self.assertEqual(caller._sc_authorized_company_ids(), [])
+
+            registrations = self.env["sc.tenant.company.registration"].with_context(
+                sc_tenant_payload_import=True,
+            ).create([
+                {
+                    "tenant_key": key,
+                    "company_id": company.id,
+                    "source_module": "customer_owner_scope_test",
+                    "source_external_key": company.name,
+                }
+                for company, key in ((home, tenant_key), (second, tenant_key), (foreign, "tenant-owner-foreign-test"))
+            ])
+            self.assertEqual(set(caller._sc_authorized_company_ids()), {home.id, second.id})
+            self.assertEqual(set(caller._sc_data_company_ids()), {home.id, second.id})
+            self.assertEqual(
+                caller._sc_company_ids_after_tenant_owner_change(ordinary_groups | {owner_group.id}),
+                caller._sc_authorized_company_ids(),
+            )
+            projected_after_last_revoke = caller._sc_company_ids_after_tenant_owner_change(ordinary_groups)
+            self.assertEqual(_company_scoped_reviewers(user, home), user)
+            self.assertEqual(_company_scoped_reviewers(user, second), user)
+            self.assertFalse(_company_scoped_reviewers(user, foreign))
+            for company in (home, second):
+                profile = company.with_user(user).with_context(allowed_company_ids=company.ids)
+                self.assertEqual(profile.action_sc_open_enterprise_profile()["res_id"], company.id)
+            foreign_profile = foreign.with_user(user).with_context(allowed_company_ids=foreign.ids)
+            with self.assertRaises(AccessError):
+                foreign_profile.action_sc_open_enterprise_profile()
+            with self.assertRaises(AccessError):
+                foreign_profile.write({"phone": "010-00000000"})
+            extra_source = "fixture:second_tenant_owner"
+            user._sc_replace_group_authority_source(extra_source, owner_group.ids)
+            user._sc_replace_group_authority_source(source, [])
+            self.assertEqual(set(caller._sc_authorized_company_ids()), {home.id, second.id})
+            params.set_param("sc.tenant.bound_tenant_key", "tenant-owner-foreign-test")
+            self.assertEqual(caller._sc_authorized_company_ids(), [])
+            params.set_param("sc.tenant.bound_tenant_key", tenant_key)
+            registrations[1].write({"active": False})
+            self.assertEqual(caller._sc_authorized_company_ids(), home.ids)
+            registrations[0].write({"active": False})
+            self.assertEqual(caller._sc_authorized_company_ids(), [])
+            params.set_param("sc.tenant.bound_tenant_key", False)
+            self.assertEqual(caller._sc_authorized_company_ids(), [])
+
+            params.set_param("sc.tenant.bound_tenant_key", tenant_key)
+            user._sc_replace_group_authority_source(extra_source, [])
+            self.assertIn(ordinary_group, user.groups_id)
+            self.assertNotIn(owner_group, user.groups_id)
+            self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
+            self.assertEqual(caller._sc_authorized_company_ids(), projected_after_last_revoke)
+            self.assertEqual(_company_scoped_reviewers(user, foreign), user)
+            print("TENANT_OWNER_COMPANY_SCOPE=PASS", flush=True)
+            fixture.rollback()
+
     def _assert_product_default_role_materialization(self):
         from ..services.product_default_roles import (
             _native_authority_digest,
@@ -2890,6 +2980,7 @@ class TestScenarioDirectInitialization(
             self.assertIn("office_admin", definitions)
         if release or "roles" in selected:
             self._assert_employee_role_shortcut_action_identity()
+            self._assert_tenant_owner_company_scope()
             self._assert_configurable_role_amount_access()
             self._assert_office_admin_document_scope()
             with self.env.cr.savepoint() as fixture:

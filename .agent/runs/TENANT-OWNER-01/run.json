@@ -23,13 +23,12 @@
     "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
     "addons/smart_construction_core/security/sc_role_groups.xml",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/core/project_context.py",
     "addons/smart_core/data/tenant/database_strategy.v1.json",
     "addons/smart_core/models/platform_database_registry.py",
     "addons/smart_core/security/database_governance.py",
     "addons/smart_core/security/first_authorization.py",
-    "addons/smart_core/security/platform_company_access.py",
-    "addons/smart_core/tests/test_platform_multi_company.py",
     "config/frontend/role_surface_exposure_declarations_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
@@ -80,6 +79,10 @@
       "inputs": [
         "addons/smart_core/security/data_space.py",
         "addons/smart_core/security/platform_company_access.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/res_company.py",
         "scripts/verify/test_data_space_policy.py",
         "make/dev_test.mk"
       ]
@@ -105,7 +108,11 @@
         "addons/smart_construction_core/security/sc_role_groups.xml",
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/models/support/business_role_change.py",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml"
       ]
     },
     "native_assignment_declaration": {
@@ -122,12 +129,12 @@
   "blockers": [],
   "next_exact_step": "Finish exact Draft publication preflight, obtain independent approval and all required remote checks, then schedule release separately.",
   "native_reuse": {
-    "candidate_digest": "113285a526d405972cef582af5621f034b2ea8c6079b68bca287e454e8ff3606",
+    "candidate_digest": "19cde0efd167b48cded302611e6fcdef2f78ac05770cdbb72921ed476b9b62d1",
     "decision": "Reuse platform maintenance approval, physical instance binding, native tier validation, role source projection and audit. The new product identity is platform-controlled and does not give enterprise administrators a grant path.",
     "upstream": "sc.platform.maintenance.access, sc.platform.database.registration, sc.business.role.change, sc.user.role.assignment, existing native role groups, company licensing, active tenant registrations and the governed signed bootstrap command.",
     "gap": "The existing signed first-user and executive supplement paths cannot express audited grant and same-source revocation of a tenant-wide business-and-configuration role.",
-    "extension": "Bind one signed action to the approved tenant, physical database, recipient and role version. Consume the unique independent platform decision only after native review, then apply or remove that assignment source with native audits. Existing company/license rules intersect active registrations for the bound tenant.",
-    "verification": "Exact dual-database grant/revoke with platform and native independent approval, ordinary role activation, A/B configuration and document submission, foreign X and platform restrictions, and narrow unit checks."
+    "extension": "Bind one signed action to the approved tenant, physical database, recipient and role version. Consume the unique independent platform decision only after native review, then apply or remove that assignment source with native audits. The additional active registration ceiling attaches only to current persisted tenant-owner membership in the industry model. Ordinary company licensing and reviewer rules retain the mainline semantics. The same tenant-owner company ceiling rejects an ineligible proposed beneficiary before assigning groups. Native role preview uses the already computed future group closure so grant and revoke predict the same scope as readback, including when another owner authorization source remains.",
+    "verification": "Dual-database signed grant/revoke and independent permission-source evidence on 19a2cfed5; R2 scope changes are verified by targeted policy tests and the existing installed product roles closure."
   },
   "isolated_acceptance": {
     "head": "19a2cfed5ec5d7c428dfdf8244ef500de547c3a0",
@@ -163,6 +170,19 @@
       "finding": "The formal native assignment declaration was missing for the new platform-controlled role. The CI assertion formerly required true for every native business role.",
       "verification": "The role now explicitly declares false, the same value as its existing native Boolean default. All prior business role assignments are still checked with the prior expected value. Existing publication consumers pass both the precise ownership path and the affirmative/negative declaration controls.",
       "evidence_reuse": "The signed operation, tenant/registration/company authority, native role graph and source-specific grant/revoke are unchanged. The two-database evidence remains bound to 19a2cfed5. Installed assignment metadata and formal ORM remain for the new remote candidate."
+    },
+    {
+      "kind": "installed_scope_regression",
+      "review_head": "503ee9695a89e8d298bf09bd77eb01f90c46be66",
+      "failure_archive_sha256": "209c7377d2c68992ac8aa94d63281f536321e36db3c464785f4ff14fd307506c",
+      "finding": "The global registration filter denied the existing ordinary employee-shortcut actor after its unchanged fixture bound the importer instance key. That actor retains its licensed native primary company before a matching customer registration under mainline behavior.",
+      "verification": "Restore the unchanged P0 licence algorithm and apply the strict registration ceiling to current owner membership in P1. Keep the existing employee assertion and add owner/ordinary company, company-profile, reviewer, wrong and inactive registration, missing binding and source revocation assertions to the same roles selector.",
+      "evidence_reuse": "The approved carrier, independent human approvals, role grant and role revoke source audit from 19a2cfed5 remain relevant. R2 changes the scope consumer and requires new installed verification; the old dual-database scope result is not represented as an R2 result."
+    },
+    {
+      "kind": "isolated_batch_function_replay",
+      "verification": "Replay the unpushed R2 intermediate and the corrected batch methods. A mismatched home company is refused before role validation. A/B/X membership forecasts A/B on grant, restores A/B/X only when the last owner source is removed, and retains the independent assignment source. Keeping a second owner source retains A/B. Stored source and execution changes from the prior dual-database case remain unchanged.",
+      "boundary": "Offline replay of the real qualification and planning methods using synthetic authority inputs. The final installed R2 assertions remain with the existing product-facts roles selector."
     }
   ]
 }

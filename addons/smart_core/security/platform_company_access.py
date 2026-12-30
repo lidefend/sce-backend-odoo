@@ -7,11 +7,9 @@ from typing import Any
 
 from odoo import fields
 
-from .data_space import CUSTOMER_PURPOSE, registration_scope_domain
-
 
 def platform_authorized_company_ids(user):
-    """Intersect native grants, the home subscription and the bound tenant.
+    """Intersect native grants with the home company's platform subscription.
 
     Company selection in request context must never select the licensing plan.
     Read the plan on each resolution so expiry/revocation also affects sessions
@@ -22,15 +20,6 @@ def platform_authorized_company_ids(user):
     granted = set(user.sudo().company_ids.ids)
     if not home or home.id not in granted:
         return []
-    tenant_key = user.env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
-    if tenant_key:
-        registrations = user.env["sc.tenant.company.registration"].sudo().search(
-            registration_scope_domain(sorted(granted), (CUSTOMER_PURPOSE,))
-            + [("tenant_key", "=", tenant_key)]
-        )
-        granted &= set(registrations.company_id.ids)
-        if home.id not in granted:
-            return []
     plan = user.env['sc.entitlement'].sudo()._resolve_plan(home)
     if plan and plan.active and plan.multi_company_enabled:
         return sorted(granted)

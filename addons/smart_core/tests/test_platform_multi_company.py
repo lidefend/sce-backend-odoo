@@ -46,35 +46,6 @@ class TestPlatformMultiCompany(TransactionCase):
         self.assertEqual(set(self.principal().allowed_company_ids), {self.a.id, self.b.id})
         self.assertNotIn(self.c.id, self.principal().allowed_company_ids)
 
-    def test_bound_tenant_excludes_foreign_membership_from_all_company_grants(self):
-        self.plan.multi_company_enabled = True
-        self.user.write({'company_ids': [Command.link(self.c.id)]})
-        Registration = self.env['sc.tenant.company.registration'].with_context(
-            sc_tenant_payload_import=True,
-        )
-        primary, second, foreign = Registration.create([
-            {
-                'tenant_key': tenant_key,
-                'company_id': company.id,
-                'source_module': 'customer_auth02_test',
-                'source_external_key': company.name,
-            }
-            for tenant_key, company in (
-                ('auth02-bound', self.a), ('auth02-bound', self.b), ('auth02-foreign', self.c)
-            )
-        ])
-        self.env['ir.config_parameter'].set_param('sc.tenant.bound_tenant_key', primary.tenant_key)
-
-        self.assertEqual(set(self.user.company_ids.ids), {self.a.id, self.b.id, foreign.company_id.id})
-        self.assertEqual(set(self.principal().allowed_company_ids), {self.a.id, self.b.id})
-        caller = self.user.with_user(self.user).with_context(allowed_company_ids=self.user.company_ids.ids)
-        self.assertEqual(set(caller._sc_data_company_ids()), {self.a.id, self.b.id})
-
-        second.write({'active': False})
-        self.assertEqual(self.principal().allowed_company_ids, (self.a.id,))
-        primary.write({'active': False})
-        self.assertEqual(self.user._sc_authorized_company_ids(), [])
-
     def test_context_cannot_select_a_more_permissive_plan(self):
         other = self.plan.copy({'code': 'auth02-other-plan', 'multi_company_enabled': True})
         self.env['sc.subscription'].create({'company_id': self.b.id, 'plan_id': other.id, 'state': 'active'})

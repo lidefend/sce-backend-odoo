@@ -71,10 +71,12 @@ class DataSpacePolicyTest(unittest.TestCase):
         for administrator, test_user in ((True, False), (False, True), (True, True)):
             self.assertEqual(policy.principal_data_purposes(platform_admin=administrator, non_customer_user=test_user), ('demo', 'test'))
 
-    def test_bound_tenant_ceiling_applies_to_company_choices_and_reviewers(self):
+    def test_bound_tenant_ceiling_applies_only_to_tenant_owners(self):
+        owner_xmlid = 'smart_construction_core.group_sc_role_tenant_owner'
         namespace = {
             'Any': object,
             'CUSTOMER_PURPOSE': policy.CUSTOMER_PURPOSE,
+            'TENANT_OWNER_GROUP': owner_xmlid,
             'registration_scope_domain': policy.registration_scope_domain,
             '_as_int': int,
         }
@@ -84,10 +86,31 @@ class DataSpacePolicyTest(unittest.TestCase):
             ('addons/smart_construction_core/models/support/approval_reviewer_guard.py', '_company_scoped_reviewers'),
         ):
             node = next(
-                n for n in ast.parse((ROOT / path).read_text()).body
-                if isinstance(n, ast.FunctionDef) and n.name == name
+                node for node in ast.parse((ROOT / path).read_text()).body
+                if isinstance(node, ast.FunctionDef) and node.name == name
             )
             exec(compile(ast.Module(body=[node], type_ignores=[]), path, 'exec'), namespace)
+
+        class NativeUser:
+            def _sc_authorized_company_ids(self):
+                return namespace['platform_authorized_company_ids'](self)
+
+        path = 'addons/smart_construction_core/models/support/runtime_user_management.py'
+        user_model = next(
+            node for node in ast.parse((ROOT / path).read_text()).body
+            if isinstance(node, ast.ClassDef) and node.name == 'ResUsers'
+        )
+        overlay = ast.parse('class TenantUser(NativeUser): pass')
+        overlay.body[0].body = [
+            node for node in user_model.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name in {
+                '_sc_is_tenant_owner', '_sc_authorized_company_ids',
+                '_sc_tenant_owner_authorized_company_ids', '_sc_company_ids_after_tenant_owner_change',
+            }
+        ]
+        namespace['NativeUser'] = NativeUser
+        exec(compile(overlay, path, 'exec'), namespace)
 
         class Records(list):
             @property
@@ -101,13 +124,7 @@ class DataSpacePolicyTest(unittest.TestCase):
                 return Records(sorted(self, key=lambda record: getattr(record, field)))
 
         companies = Records(SimpleNamespace(id=i, display_name=f'Company {i}') for i in range(1, 4))
-        registrations = [
-            {
-                'company_id': company.id, 'company_id.is_platform_bootstrap_company': False,
-                'tenant_key': tenant, 'data_purpose': 'customer', 'active': True,
-            }
-            for company, tenant in zip(companies, ('tenant-a', 'tenant-a', 'tenant-x'))
-        ]
+        registrations = []
 
         def search(domain):
             def matches(row):
@@ -118,7 +135,7 @@ class DataSpacePolicyTest(unittest.TestCase):
                 ids=[row['company_id'] for row in registrations if matches(row)],
             ))
 
-        plan = SimpleNamespace(active=True, multi_company_enabled=True)
+        plan = SimpleNamespace(active=True, multi_company_enabled=False)
         params = {'sc.tenant.bound_tenant_key': 'tenant-a'}
         metadata = {
             'ir.config_parameter': SimpleNamespace(get_param=params.get),
@@ -128,27 +145,61 @@ class DataSpacePolicyTest(unittest.TestCase):
         for model in metadata.values():
             model.sudo = lambda model=model: model
 
-        user = SimpleNamespace(
-            id=41, company_id=companies[0], company_ids=companies, env=metadata,
-            active=True, ensure_one=lambda: None,
-        )
+        user = namespace['TenantUser']()
+        user.id = 41
+        user.company_id = companies[0]
+        user.company_ids = companies
+        user.env = metadata
+        user.active = True
+        user.ensure_one = lambda: None
         user.sudo = lambda: user
-        user._sc_authorized_company_ids = lambda: namespace['platform_authorized_company_ids'](user)
+        user._sc_resolved_group_ids = lambda xmlids: {7} if owner_xmlid in xmlids else set()
+        groups = {5}
+        user._sc_current_group_ids = groups.intersection
         env = SimpleNamespace(user=user, company=companies[0])
+        reviewers = lambda company: namespace['_company_scoped_reviewers'](Records([user]), company).ids
+
+        self.assertEqual(user._sc_authorized_company_ids(), [1])
+        self.assertEqual(reviewers(companies[1]), [41])
+        plan.multi_company_enabled = True
+        self.assertEqual(user._sc_authorized_company_ids(), [1, 2, 3])
+        self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [])
+        registrations.extend({
+            'company_id': company.id, 'company_id.is_platform_bootstrap_company': False,
+            'tenant_key': tenant, 'data_purpose': 'customer', 'active': True,
+        } for company, tenant in zip(companies, ('tenant-a', 'tenant-a', 'tenant-x')))
+        user.company_id = companies[2]
+        self.assertEqual(user._sc_authorized_company_ids(), [1, 2, 3])
+        self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [])
+        user.company_id = companies[0]
+        self.assertEqual(user._sc_tenant_owner_authorized_company_ids(), [1, 2])
+        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5, 7}), [1, 2])
+        groups.add(7)
         self.assertEqual(user._sc_authorized_company_ids(), [1, 2])
+        self.assertEqual(user._sc_company_ids_after_tenant_owner_change({5}), [1, 2, 3])
         self.assertEqual([row['company_id'] for row in namespace['_company_options'](env, 1)], [1, 2])
         for company, expected in zip(companies, ([41], [41], [])):
-            self.assertEqual(namespace['_company_scoped_reviewers'](Records([user]), company).ids, expected)
+            self.assertEqual(reviewers(company), expected)
 
         plan.multi_company_enabled = False
         self.assertEqual(user._sc_authorized_company_ids(), [1])
+        self.assertEqual(reviewers(companies[1]), [])
         plan.multi_company_enabled = True
         registrations[1]['active'] = False
         self.assertEqual(user._sc_authorized_company_ids(), [1])
+        registrations[0]['tenant_key'] = 'tenant-x'
+        self.assertEqual(user._sc_authorized_company_ids(), [])
+        registrations[0]['tenant_key'] = 'tenant-a'
         registrations[0]['active'] = False
         self.assertEqual(user._sc_authorized_company_ids(), [])
         params.clear()
+        self.assertEqual(user._sc_authorized_company_ids(), [])
+
+        params['sc.tenant.bound_tenant_key'] = 'tenant-a'
+        groups.remove(7)
+        self.assertEqual(groups, {5})
         self.assertEqual(user._sc_authorized_company_ids(), [1, 2, 3])
+        self.assertEqual(reviewers(companies[2]), [41])
 
     def test_production_import_signature_boundary(self):
         # Execute the actual function without importing an Odoo registry. In

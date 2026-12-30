@@ -543,7 +543,8 @@ class BusinessRoleChange(models.Model):
         if not beneficiary or beneficiary.id == SUPERUSER_ID or beneficiary.share:
             raise AccessError("TENANT_OWNER_BENEFICIARY_INVALID")
         if not revoking and (
-            not beneficiary.active or scope["company_id"] not in beneficiary._sc_authorized_company_ids()
+            not beneficiary.active
+            or scope["company_id"] not in beneficiary._sc_tenant_owner_authorized_company_ids()
         ):
             raise AccessError("TENANT_OWNER_BENEFICIARY_INVALID")
         version = self.env["sc.business.role.version"].sudo().browse(scope["role_version_id"]).exists()
@@ -1187,11 +1188,18 @@ class BusinessRoleChange(models.Model):
             if target:
                 new_key = assignment._source(target)
                 new_sources = replace_source(new_sources, new_key, target_roots)
+            after_groups = self._closure(source_union(new_sources))
+            after_company_ids = (
+                user._sc_company_ids_after_tenant_owner_change(after_groups)
+                if tenant_owner else None
+            )
             scope_overrides = {**prior_versions, assignment.id: target}
             before_scope = user._sc_business_role_effective_scope(
                 prior_versions, enforced=enforced_before_scope,
             )
-            after_scope = user._sc_business_role_effective_scope(scope_overrides)
+            after_scope = user._sc_business_role_effective_scope(
+                scope_overrides, licensed_company_ids=after_company_ids,
+            )
             before_company_strategies = before_scope['company_operation_strategies']
             after_company_strategies = after_scope['company_operation_strategies']
             def model_scope_pairs(scope):
@@ -1250,7 +1258,7 @@ class BusinessRoleChange(models.Model):
             )
             amount_delta = self._amount_access_delta(before_version_snapshot, target_snapshot)
             before = self._model_permissions(self._closure(roots))
-            after = self._model_permissions(self._closure(source_union(new_sources)))
+            after = self._model_permissions(after_groups)
             delta = []
             for model in sorted(set(before) | set(after)):
                 added = sorted(set(after.get(model, [])) - set(before.get(model, [])))
