@@ -158,7 +158,13 @@ class TestApprovalContractClosure(BusinessTransactionCase):
             self.assertIs(row.get("enabled"), True, row)
             self.assertIs(row.get("disabled"), False, row)
             self.assertIs(row.get("entitlementEvaluated"), True, row)
-            self.assertEqual((row.get("actionSemantics") or {}).get("purpose"), purpose, row)
+            if purpose is None:
+                self.assertEqual(row.get("sourceChannel"), "native_form_header", row)
+                self.assertEqual(row.get("presentationAuthority"), "native_contract", row)
+                self.assertEqual(row.get("dispatchMode"), "server", row)
+                self.assertEqual((row.get("button") or {}).get("name"), method, row)
+            else:
+                self.assertEqual((row.get("actionSemantics") or {}).get("purpose"), purpose, row)
             statuses = self._button_status(contract, row)
             self.assertEqual(len(statuses), 1, (method, statuses))
             self.assertIs(statuses[0].get("visible"), True, statuses[0])
@@ -322,7 +328,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         self.assertEqual(contract_data["dataContract"]["mainData"]["id"], contract.id)
         actions = self._assert_decision_rows(
             contract_data,
-            {"validate_tier": "approve", "reject_tier": "reject"},
+            {"validate_tier": None, "reject_tier": None},
         )
 
         result = self._execute_contract_action(

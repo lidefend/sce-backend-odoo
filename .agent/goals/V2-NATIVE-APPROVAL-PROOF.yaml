@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "V2-NATIVE-APPROVAL-PROOF",
+    "title": "按原生合同审批契约复核稳定版",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "3b1bc1b57b12a0b6270f28d928df5a446f9dd36a",
+    "formal_product_layer": "P4",
+    "layer_target": "Release L3 authority evidence",
+    "module": "approval contract verification",
+    "standard_vs_user_specific": "generic release acceptance",
+    "why_here": "Native contract buttons carry execution identity and permissions. The test must check that authority and the actual result.",
+    "why_not_elsewhere": "Do not restore a workflow profile or introduce extra runtime business semantics for a native button.",
+    "blast_radius": [
+      "One release acceptance test method and its shared assertion"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
+      ".agent/runs/V2-NATIVE-APPROVAL-PROOF/run.json",
+      ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md",
+      "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+    ],
+    "exclusions": [
+      "Product code",
+      "Business data",
+      "Release publication",
+      "Production environment"
+    ],
+    "verification": [
+      "verify.release.business_completion.unit",
+      "verify.release.business_completion.orm"
+    ],
+    "rollback": "Revert the test change and keep release publication blocked."
+  }
+}

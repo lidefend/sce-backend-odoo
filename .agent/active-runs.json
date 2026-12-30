@@ -504,6 +504,7 @@
     "fix/tenant-namespace-projection-20261205": ".agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json",
     "fix/test-integration-preflight-mainline": ".agent/runs/TEST-INTEGRATION-PREFLIGHT-MAINLINE/run.json",
     "fix/user-delivery-acceptance-20261025": ".agent/runs/USER-DELIVERY-ACCEPTANCE-20261025/run.json",
+    "fix/v2-native-approval-proof": ".agent/runs/V2-NATIVE-APPROVAL-PROOF/run.json",
     "fix/validation-r3-final-20261206": ".agent/runs/VALIDATION-R3-FINAL-20261206/run.json",
     "fix/verification-efficiency-01": ".agent/runs/VERIFY-EFFICIENCY-01/run.json",
     "fix/verify-correctness-escape-01-20261125": ".agent/runs/VERIFY-CORRECTNESS-01/run.json",
