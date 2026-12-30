@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-RELEASE-FACE-1479",
+  "branch": "refactor/daily-release-face-1479",
+  "status": "verification_pending",
+  "baseline_sha": "9949faaf949e49419ebb3a7430cdcb2cc1f9795a",
+  "goal": ".agent/goals/DAILY-RELEASE-FACE-1479.yaml",
+  "record": ".agent/runs/DAILY-RELEASE-FACE-1479/scope.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RELEASE-FACE-1479.yaml",
+    ".agent/runs/DAILY-RELEASE-FACE-1479/run.json",
+    ".agent/runs/DAILY-RELEASE-FACE-1479/scope.md",
+    "config/ci/path_ownership_v1.json",
+    "config/ops/daily_runtime_database_duties.v1.json",
+    "docs/ops/daily_dev_runtime_repo_policy_v1.md",
+    "make/codex.mk",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_published_face_converge.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_published_face_converge.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing guarded Make unit suites and existing exact release receipts."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.release_orchestration.unit verify.daily.runtime.database.duty verify.daily.runtime.published_face.converge",
+      "reason": "Verify the release plan, per-duty identity readback, and safe resumption without server mutations."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "Existing required CI on an authorized candidate",
+      "reason": "Run the existing governed integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "Existing scheduled release workflow",
+      "reason": "No release is authorized for this task."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Publish one Draft on the verified candidate and collect its four required CI results."
+}

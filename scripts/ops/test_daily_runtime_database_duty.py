@@ -188,6 +188,32 @@ def declared_gap_duty(declaration):
 
 
 class DeclarationTests(unittest.TestCase):
+    def test_published_face_principals_follow_selected_edition_carriers(self):
+        demo = {
+            "duty": "demo", "data_purpose": "demo",
+            "edition": {"carrier": "effective_release_snapshot", "acceptance_login": "demo_full"},
+        }
+        customer = {
+            "duty": "customer_tenant_alpha", "data_purpose": "customer",
+            "edition": {"carrier": "effective_release_snapshot", "acceptance_login": "alpha_full"},
+        }
+        self.assertEqual(
+            duty_entry.published_face_principals([demo, customer], ["demo", "customer_tenant_alpha"]),
+            {"demo": "demo_full", "customer_tenant_alpha": "alpha_full"},
+        )
+        customer["edition"]["acceptance_login"] = "demo_full"
+        self.assertEqual(
+            duty_entry.published_face_principals([demo, customer], ["demo", "customer_tenant_alpha"]),
+            {"demo": "demo_full", "customer_tenant_alpha": "demo_full"},
+        )
+        for login in ("", "  ", None, "unusable'login"):
+            with self.subTest(login=login):
+                customer["edition"]["acceptance_login"] = login
+                with self.assertRaisesRegex(duty_entry.DutyError, "customer_tenant_alpha.*acceptance_login"):
+                    duty_entry.published_face_principals([demo, customer], ["demo", "customer_tenant_alpha"])
+        with self.assertRaisesRegex(duty_entry.DutyError, "platform_control"):
+            duty_entry.published_face_principals([demo], ["platform_control"])
+
     def test_shipped_declaration_is_valid(self):
         declaration = shipped()
         self.assertEqual(declaration["schema"], duty_entry.SCHEMA)
@@ -985,6 +1011,25 @@ class DeclarationTests(unittest.TestCase):
 
 
 class RemoteProgramTests(unittest.TestCase):
+    def test_published_face_user_probe_is_read_only_and_bound_to_the_duty(self):
+        program = ast.parse(duty_entry.render_remote_program({}))
+        function = next(node for node in program.body
+                        if isinstance(node, ast.FunctionDef) and node.name == "published_face_principal_readback")
+        run = mock.Mock(return_value=FakeResult(stdout="1\n"))
+        namespace = {"run": run, "PSQL_READBACK": ["psql"]}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "<published-face-user>", "exec"), namespace)
+        probe = namespace["published_face_principal_readback"]
+        duty = {"cluster": {"container": "customer-db", "maintenance_role": "maintenance"},
+                "database": "sc_tenant_alpha_dev"}
+        self.assertEqual(probe(duty, "alpha_full"), {"login": "alpha_full", "verified": True})
+        command = run.call_args.args[0]
+        self.assertIn("PGOPTIONS=-c default_transaction_read_only=on", command)
+        self.assertEqual(command[command.index("-d") + 1], duty["database"])
+        self.assertIn("active IS TRUE AND share IS FALSE AND login = 'alpha_full'", command[-1])
+        for output in ("0", "2"):
+            run.return_value = FakeResult(stdout=output)
+            self.assertFalse(probe(duty, "alpha_full")["verified"])
+
     def test_a_different_valid_signed_manifest_cannot_resume_the_reset(self):
         from scripts.ops.test_daily_runtime_tenant_customer_bootstrap import TenantCustomerBootstrapTests, manifest
 

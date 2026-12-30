@@ -53,6 +53,15 @@ class PathOwnershipRegistryTest(unittest.TestCase):
                 self.assertFalse(result.backend_runtime_changed)
                 self.assertFalse(result.unknown_paths)
 
+    def test_daily_runtime_duty_declaration_uses_deployment_checks(self):
+        path = "config/ops/daily_runtime_database_duties.v1.json"
+        neighbour = "config/ops/daily_runtime_database_duties.v2.json"
+        result = ownership.classify_paths([path, neighbour])
+        self.assertEqual(result.category_for(path).id, "daily_runtime_deployment")
+        self.assertIn("verify.daily.runtime.database.duty", result.local_tool_checks)
+        self.assertEqual(result.unknown_paths, (neighbour,))
+        self.assertFalse(result.backend_runtime_changed)
+
     def test_only_opted_in_pure_owners_are_local_targets(self):
         result = ownership.classify_paths([
             "scripts/verify/new_product_browser.mjs",

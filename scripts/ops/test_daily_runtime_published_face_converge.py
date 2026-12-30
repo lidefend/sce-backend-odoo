@@ -111,6 +111,7 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 )
             sample = json.loads(SYNTHETIC_INSTANCES.read_text(encoding="utf-8"))
             customer = sample["duties"][0]
+            customer["edition"]["acceptance_login"] = "fixture_release_operator"
             declaration = {
                 "schema": "daily.runtime.database_duties.v1",
                 "ops_root": str(root / "ops"),
@@ -212,7 +213,7 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 check=False,
             )
-            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             evidence = json.loads(completed.stdout.splitlines()[-1])
             self.assertEqual(evidence["status"], "PASS")
             self.assertEqual(
@@ -220,6 +221,20 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 ["construction.standard"],
             )
             captured = json.loads(capture.read_text(encoding="utf-8"))
+            capture.unlink()
+            wrong_principal = [
+                "demo_full" if arg == "fixture_release_operator" else arg
+                for arg in command
+            ]
+            rejected = subprocess.run(
+                wrong_principal, cwd=root, env=environment, text=True, capture_output=True,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertEqual(
+                json.loads(rejected.stdout.splitlines()[-1])["reason"],
+                "DUTY_ACCEPTANCE_PRINCIPAL_MISMATCH",
+            )
+            self.assertFalse(capture.exists())
             self.assertEqual(
                 captured["env"]["PRODUCT_MENU_CATALOG_PRODUCT_KEYS"],
                 "construction.standard",
@@ -713,6 +728,43 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 self.assertEqual(module.main(), 0)
             self.assertEqual(captured["reuse"], {})
 
+    def test_invalid_principal_cannot_start_standalone_upgrade(self) -> None:
+        argv = [
+            "daily_runtime_published_face_converge",
+            "--expected-sha", SHA, "--ssh-host", "sc-root", "--login", " ",
+            "--upgrade-modules", "smart_core", "--report", "not-written.json",
+        ]
+        with (
+            mock.patch.dict(os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}),
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(module, "bind_target") as bind,
+            mock.patch.object(module, "run_governed_duty_upgrade") as upgrade,
+        ):
+            with self.assertRaisesRegex(module.ConvergeError, "must be a plain login"):
+                module.main()
+            bind.assert_not_called()
+            upgrade.assert_not_called()
+
+    def test_other_duty_principal_cannot_start_standalone_upgrade(self) -> None:
+        argv = [
+            "daily_runtime_published_face_converge",
+            "--expected-sha", SHA, "--ssh-host", "sc-root", "--login", "other_full",
+            "--duty", "demo", "--upgrade-modules", "smart_core", "--report", "not-written.json",
+        ]
+        with (
+            mock.patch.dict(os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}),
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(module, "bind_target", return_value={"duty": "demo"}),
+            mock.patch.object(module, "module_tree_ids", return_value={}),
+            mock.patch.object(module.duty_identity, "ssh_instances_reader", return_value=synthetic_instances),
+            mock.patch.object(module, "run_governed_duty_upgrade") as upgrade,
+            mock.patch.object(module, "converge") as converge,
+        ):
+            with self.assertRaisesRegex(module.ConvergeError, "not declared for the selected duty"):
+                module.main()
+            upgrade.assert_not_called()
+            converge.assert_not_called()
+
     def test_main_lets_the_remote_duty_declaration_own_product_scope(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"
@@ -1020,7 +1072,10 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
             "daily.runtime.entry.verify",
         ]
         positions = [
-            plan_source.index(f'target="{target}"') for target in ordered_targets
+            plan_source.index(
+                "target=PUBLISHED_FACE_TARGET" if target == FACE_TARGET.rstrip(":") else f'target="{target}"'
+            )
+            for target in ordered_targets
         ]
         self.assertEqual(positions, sorted(positions))
 

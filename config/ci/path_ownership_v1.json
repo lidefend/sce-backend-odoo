@@ -1442,6 +1442,7 @@
     {
       "id": "daily_runtime_deployment",
       "patterns": [
+        "config/ops/daily_runtime_database_duties.v1.json",
         "config/ops/daily_runtime_entry.v1.json",
         "config/ops/daily_runtime_duty_stack.yml",
         "config/ops/daily_runtime_duty_stack.env",
