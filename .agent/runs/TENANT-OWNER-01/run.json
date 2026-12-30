@@ -59,11 +59,15 @@
     "scripts/verify/business_entry_matrix_scope.mjs",
     "scripts/verify/business_entry_matrix_universe_guard.py",
     "scripts/verify/business_entry_negative_closures.mjs",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/released_navigation_target.mjs",
     "scripts/verify/role_surface_exposure_declaration_guard.py",
     "scripts/verify/test_business_entry_matrix_incremental.py",
     "scripts/verify/test_business_entry_matrix_universe_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/test_data_space_policy.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_platform_database_governance.py",
     "scripts/verify/test_role_surface_exposure_declaration_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
@@ -170,10 +174,31 @@
         "scripts/verify/test_business_entry_matrix_incremental.py",
         "scripts/verify/test_business_entry_matrix_universe_guard.py"
       ]
+    },
+    "catalog_role_precedence": {
+      "kind": "offline",
+      "target": "verify.construction.policy_maps.unit",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "make/guards.mk"
+      ]
+    },
+    "catalog_projection_selection": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the full native permission and business execution revalidation using the actual standard and preview release contracts. Permanent and temporary action bindings are tested independently.",
+  "next_exact_step": "Run governed Draft push preflight and exact-head CI, then submit for independent review. The e674f722d full installed authority baseline remains frozen; later changes are verification tooling only.",
   "native_reuse": {
     "candidate_digest": "c3992261baea7a5f224648ba996736168b6fbead4ed76099d7f1e5c3a9f49484",
     "decision": "Reuse platform maintenance approval, physical instance binding, native tier validation, role source projection and audit. The new product identity is platform-controlled and does not give enterprise administrators a grant path. Reuse the native company membership relation, native company resolver, platform licensing date authority and verified role assignment source. Preserve separate discretionary membership and the native assignment lifecycle.",
