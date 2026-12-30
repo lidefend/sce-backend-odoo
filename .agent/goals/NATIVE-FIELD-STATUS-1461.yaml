@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: NATIVE-FIELD-STATUS-1461
+  title: 收敛原生表单字段出现位置的状态投影
+  status: active
+  formal_product_layer: P0 通用契约状态与 P4 精准验证
+  layer_target: Contract V2 原生字段状态和组装缓存
+  module: smart_core
+  standard_vs_user_specific: standard_platform
+  objective: 保留静态字段描述符约束，使合法创建表单能够正常渲染。
+  why_here: HTTP 原始合同已有失配，约束由平台组装器统一生成。
+  why_not_elsewhere:
+    - 原生视图、审批、字段授权和前端一致性校验已有权威事实。
+  blast_radius:
+    behavior:
+      - 动态状态求值只能在静态描述符约束内调整该出现位置。
+    exclusions:
+      - 不改行业模型、业务原生视图、审批规则、授权或共用运行库。
+  acceptance:
+    - 同字段的可见状态条和隐藏出现位置保持各自描述符与状态一致。
+    - 无静态只读限制的合法动态字段可在状态变化后恢复编辑。
+  rollback: 受保护回退本补丁及缓存版本绑定。

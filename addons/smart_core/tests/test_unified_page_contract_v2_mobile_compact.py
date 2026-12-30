@@ -4162,6 +4162,49 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(status["auth"], "edit")
         self.assertNotIn("reasonCode", status)
 
+    def test_final_layout_modifier_hydration_preserves_occurrence_descriptor_constraints(self):
+        def field(occurrence, widget, descriptor, modifiers):
+            widget_id = f"field.phase.occ.{occurrence}"
+            return {
+                "type": "field", "name": "phase", "widgetId": widget_id, "modifiers": modifiers,
+                "widgetList": [{
+                    "widgetId": widget_id, "widgetType": widget,
+                    "fieldDescriptor": {"fieldType": "selection", **descriptor},
+                }],
+            }
+
+        readonly_when_locked = {"kind": "not", "expr": {"kind": "field_truthy", "field": "editable"}}
+        nodes = [
+            field("header", "statusbar", {"readonly": True}, {"readonly": True}),
+            field("hidden", "select", {"invisible": True, "readonly": True}, {
+                "invisible": True, "readonly": readonly_when_locked,
+            }),
+            field("body", "select", {}, {"readonly": readonly_when_locked}),
+            field("locked", "select", {"readonly": True, "required": True}, {
+                "readonly": readonly_when_locked, "required": False,
+            }),
+            field("excluded", "select", {"invisible": True}, {"invisible": False}),
+        ]
+        rows = [{"widgetId": node["widgetId"]} for node in nodes]
+        contract = {
+            "layoutContract": {"containerTree": nodes},
+            "statusContract": {"widgetStatus": rows},
+            "dataContract": {"mainData": {"editable": True}},
+        }
+
+        for editable in (True, False, True):
+            with self.subTest(editable=editable):
+                contract["dataContract"]["mainData"]["editable"] = editable
+                assembler.hydrate_final_layout_modifier_status(contract)
+
+                header, hidden, body, locked, excluded = rows
+                self.assertEqual((header["visible"], header["readonly"], header["auth"]), (True, True, "read"))
+                self.assertEqual((hidden["visible"], hidden["readonly"], hidden["auth"]), (False, True, "none"))
+                self.assertEqual((body["visible"], body["readonly"], body["auth"]),
+                                 (True, not editable, "edit" if editable else "read"))
+                self.assertEqual((locked["readonly"], locked["required"], locked["auth"]), (True, True, "read"))
+                self.assertEqual((excluded["visible"], excluded["auth"]), (False, "none"))
+
     def test_final_layout_modifier_hydration_fails_closed_for_malformed_comparisons(self):
         for modifier in (
             {"kind": "field_compare", "field": "amount", "operator": "unsupported", "value": 10},

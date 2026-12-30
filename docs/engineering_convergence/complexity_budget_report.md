@@ -13,10 +13,10 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8306 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8310 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7996 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7960 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7253 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7296 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6925 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
@@ -329,10 +329,10 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8306 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8310 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7996 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7960 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7253 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7296 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6925 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |

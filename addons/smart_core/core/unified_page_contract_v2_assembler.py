@@ -7024,9 +7024,8 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
             widget_id = _text(value.get("widgetId") or f"field.{_text(value.get('name'))}")
             status = widget_by_id.get(widget_id)
             if isinstance(status, dict):
-                readonly_properties = _text(
-                    _dict(descriptor_by_widget_id.get(widget_id)).get("fieldType")
-                ).lower() == "properties"
+                descriptor = _dict(descriptor_by_widget_id.get(widget_id))
+                readonly_properties = _text(descriptor.get("fieldType")).lower() == "properties"
                 if ".occ." not in widget_id:
                     present, constraint = _field_modifier_constraint(value, "invisible")
                     if present:
@@ -7050,9 +7049,14 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
                 _, readonly = _field_modifier_verdict(value, "readonly", record)
                 _, required = _field_modifier_verdict(value, "required", record)
                 unresolved = any(item is None for item in (invisible, column_invisible, readonly, required))
-                status["visible"] = invisible is False and column_invisible is False
-                status["readonly"] = readonly_properties or readonly is not False
-                status["required"] = required is not False
+                # Re-evaluate dynamic modifiers without discarding fixed field constraints.
+                status["visible"] = (
+                    descriptor.get("invisible") is not True and invisible is False and column_invisible is False
+                )
+                status["readonly"] = (
+                    descriptor.get("readonly") is True or readonly_properties or readonly is not False
+                )
+                status["required"] = descriptor.get("required") is True or required is not False
                 status["disabled"] = unresolved
                 status["auth"] = "none" if not status["visible"] else "read" if status["readonly"] or unresolved else "edit"
                 if unresolved:
