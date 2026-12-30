@@ -18,8 +18,8 @@ Generated from repository source files. This report is informational during the 
 | 7968 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7166 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7009 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5068 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -69,7 +69,7 @@ Generated from repository source files. This report is informational during the 
 | 2053 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
-| 2042 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2043 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
@@ -104,11 +104,11 @@ Generated from repository source files. This report is informational during the 
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1651 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1623 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1609 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
-| 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1564 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
@@ -335,8 +335,8 @@ Generated from repository source files. This report is informational during the 
 | 7968 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7166 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7009 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5068 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -386,7 +386,7 @@ Generated from repository source files. This report is informational during the 
 | 2053 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2045 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
-| 2042 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2043 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |

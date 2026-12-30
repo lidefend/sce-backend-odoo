@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 from ..support.role_scope import check_role_scope_after_write
 
@@ -22,6 +23,7 @@ class ProjectProgressEntry(models.Model):
         ],
         string="状态",
         default="draft",
+        readonly=True,
         required=True,
         index=True,
         tracking=True,
@@ -54,6 +56,12 @@ class ProjectProgressEntry(models.Model):
         "attachment_id",
         string="附件",
     )
+
+    @api.constrains("project_id", "wbs_id")
+    def _check_wbs_project(self):
+        for rec in self:
+            if rec.wbs_id and rec.wbs_id.project_id != rec.project_id:
+                raise ValidationError(_("进度计量的工程结构必须属于当前项目。"))
 
     def _sc_can_save_form(self):
         self.ensure_one()

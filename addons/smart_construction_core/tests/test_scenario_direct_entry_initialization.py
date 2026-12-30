@@ -17,7 +17,7 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import Form, TransactionCase, tagged
 from lxml import etree
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
@@ -565,10 +565,37 @@ class TestScenarioDirectInitialization(
             "name": "Project planning responsibility", "company_id": manager_env.company.id,
             "user_id": manager_env.uid,
         })
-        wbs = self.env["construction.work.breakdown"].with_context(manager_env.context).create({
-            "name": "Planning work package", "code": "role-planning", "project_id": project.id,
-            "level_type": "work_package",
-        })
+        project = project.with_env(manager_env)
+        ledger = self.env.ref("smart_construction_core.menu_sc_project_project")
+        view = ledger.action.view_ids.filtered(lambda row: row.view_mode == "form").ensure_one().view_id
+        self.assertEqual(view, self.env.ref("smart_construction_core.view_project_overview_form"))
+        contract = ProductCapabilityContractFacts._contract_for(
+            self, manager_env, ledger.action, ledger, "form", record_id=project.id, render_profile="edit",
+        )
+        self.assertTrue(contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["write"])
+        subview, = (
+            node["fieldInfo"]["subview"] for node in ProductCapabilityContractFacts._contract_layout_nodes(contract)
+            if node.get("type") == "field" and node.get("name") == "work_ids"
+        )
+        self.assertTrue(subview["policies"]["can_create"])
+        columns = set(ProductCapabilityContractFacts._subview_field_names(subview))
+        self.assertTrue({"name", "code", "level_type", "parent_id"} <= columns)
+        self.assertNotIn("boq_amount_total", columns)
+        self.assertFalse(project.work_ids)
+        with Form(project, view=view.with_env(manager_env)) as form:
+            with form.work_ids.new() as package:
+                package.name = "Planning work package"
+                package.code = "role-planning"
+                package.level_type = "work_package"
+        project.invalidate_recordset()
+        wbs = project.work_ids.ensure_one()
+        self.assertEqual(wbs.create_uid.id, manager_env.uid)
+        self.assertEqual(wbs.plan_id.project_id, project)
+        self.assertEqual(wbs.project_id, project)
+        self.assertEqual(wbs.level_type, "work_package")
+        with Form(project, view=view.with_env(manager_env)).work_ids.edit(0) as saved:
+            self.assertEqual((saved.name, saved.code), ("Planning work package", "role-planning"))
+        print("PROJECT_MANAGER_ACCEPTANCE=ledger_work_package_saved_reopened", flush=True)
         start = fields.Date.today()
         finish = fields.Date.add(start, days=14)
         node_values = {
@@ -640,9 +667,13 @@ class TestScenarioDirectInitialization(
             self.assertIs(status["readonly"], readonly)
 
         check_rate(create_form, readonly=False)
-        progress = manager_env["project.progress.entry"].create({
-            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35,
-        })
+        progress_view = manager_env.ref("smart_construction_core.view_project_progress_entry_form")
+        progress_form = Form(manager_env["project.progress.entry"], view=progress_view)
+        progress_form.project_id = project
+        progress_form.wbs_id = wbs
+        progress_form.qty_done = 2
+        progress_form.progress_rate = 35
+        progress = progress_form.save()
         progress.invalidate_recordset()
         self.assertEqual(progress.progress_rate, 35.0)
         saved, submitted = execute_native(progress, progress_entry, "action_submit_progress", "submitted")
@@ -656,6 +687,131 @@ class TestScenarioDirectInitialization(
         self.assertEqual(progress.project_id.progress_rate_latest, 35.0)
         print("PROJECT_MANAGER_ACCEPTANCE=progress_rate_35_saved_submitted_reopened", flush=True)
         print("PROJECT_MANAGER_ACCEPTANCE=construction_plan_confirmed_progress_submitted_reopened", flush=True)
+
+        progress_fields = ["progress_entry_count", "progress_rate_latest"]
+        local_projects = self.env["project.project"].with_context(manager_env.context)
+        another, empty = local_projects.create([
+            {"name": name, "company_id": manager_env.company.id, "user_id": manager_env.uid}
+            for name in ("Project with independent progress", "Project with no progress")
+        ])
+        another_wbs = self.env["construction.work.breakdown"].create({
+            "name": "Independent work package", "code": "progress-rollup-second",
+            "project_id": another.id, "level_type": "work_package",
+        })
+        entries = manager_env["project.progress.entry"]
+        drafts = entries.create([
+            {"project_id": another.id, "wbs_id": another_wbs.id, "qty_done": 1, "progress_rate": amount}
+            for amount in (12, 58)
+        ])
+
+        foreign_company = self.env["res.company"].create({"name": "Foreign progress rollup"})
+        foreign = self.env["project.project"].with_company(foreign_company).create({
+            "name": "Cross-company progress", "company_id": foreign_company.id,
+        })
+        foreign_wbs = self.env["construction.work.breakdown"].with_company(foreign_company).create({
+            "name": "Foreign work package", "code": "progress-rollup-foreign",
+            "project_id": foreign.id, "level_type": "work_package",
+        })
+        foreign_entry = self.env["project.progress.entry"].with_company(foreign_company).create({
+            "project_id": foreign.id, "wbs_id": foreign_wbs.id, "qty_done": 1, "progress_rate": 99,
+        })
+        self.assertFalse(entries.search([("id", "=", foreign_entry.id)]))
+        projects = manager_env["project.project"].search([
+            ("id", "in", (project | another | empty | foreign).ids),
+        ])
+        self.assertEqual({row["id"]: tuple(row[field] for field in progress_fields)
+                          for row in projects.read(progress_fields)}, {
+            project.id: (1, progress.progress_rate),
+            another.id: (2, 58),
+            empty.id: (0, 0),
+        })
+        print("PROGRESS_ENTRY_COUNT=ordinary_projects_one_multiple_empty_cross_company", flush=True)
+
+        # Both sites and both packages are usable by this manager. A picker
+        # domain alone cannot protect the pairing on create or single-field edits.
+        draft = drafts[0]
+        draft.write({"qty_done": 2})
+        self.assertEqual((draft.project_id.id, draft.wbs_id.id, draft.qty_done), (another.id, another_wbs.id, 2))
+        self.assertEqual(draft.project_id.company_id, project.company_id)
+        mismatches = []
+        for op, vals in (
+            ("create", {"project_id": another.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}),
+            ("write_package", {"wbs_id": wbs.id}),
+            ("write_project", {"project_id": project.id}),
+        ):
+            with self.env.cr.savepoint() as attempt:
+                try:
+                    with self.env.cr.savepoint():
+                        if op == "create":
+                            record = entries.create(vals)
+                        else:
+                            draft.write(vals)
+                            record = draft
+                except ValidationError:
+                    continue
+                record.invalidate_recordset()
+                mismatches.append((op, record.id, record.project_id.id, record.wbs_id.id, record.wbs_id.project_id.id))
+                attempt.rollback()
+        self.assertFalse(mismatches, f"PM {manager_env.uid} accepted cross-project progress: {mismatches}")
+        print("PROGRESS_WORK_PACKAGE=matching_project_on_create_and_edit", flush=True)
+
+        with self.env.cr.savepoint() as fixture:
+            self._assert_product_default_role_progress_api(entries, project, wbs, menu.action, progress_view.id)
+            fixture.rollback()
+
+    def _assert_product_default_role_progress_api(self, progress_model, project, wbs, action, view_id):
+        from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        self.assertFalse(progress_model.env.su)
+        for source in (project, wbs):
+            self.assertEqual(progress_model.env[source._name].search([("id", "=", source.id)]).ids, source.ids)
+        api = ApiDataHandler(progress_model.env)
+        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}
+        self._assert_native_draft_creation(progress_model, values, "submitted")
+        request = {"op": "create", "model": progress_model._name}
+        for state, rejection in (
+            ("draft", "PROGRESS_GUARD_DIRECT_STATE_WRITE"),
+            ("submitted", "必须从草稿开始"),
+        ):
+            refused = api.handle(params={**request, "vals": {**values, "state": state}})
+            self.assertIn(rejection, refused["error"]["message"])
+        reply = api.handle(params={**request, "vals": values})
+        self.assertIsInstance(reply, tuple, reply)
+        data, _meta = reply
+        progress = progress_model.search([("id", "=", data["id"])])
+        self.assertEqual((progress.state, progress.qty_done, progress.progress_rate), ("draft", 2, 35))
+        self.assertEqual(progress.wbs_id.id, wbs.id)
+
+        def buttons():
+            view = ProductCapabilityContractFacts._native_view(
+                progress.env, action, "form", record_id=progress.id,
+            )
+            self.assertEqual(view.id, view_id)
+            return {
+                row["name"] for row in ProductCapabilityContractFacts._native_buttons(
+                    view, actor=progress.env, record=progress,
+                )
+            }
+
+        self.assertEqual(buttons(), {"action_submit_progress"})
+        record_request = {"model": progress._name, "ids": progress.ids}
+        found, _meta = api.handle(params={
+            **record_request, "op": "read", "fields": ["state", TOKEN_FIELD],
+        })
+        self.assertEqual(found["records"][0]["state"], "draft")
+        for state in ("draft", "submitted"):
+            refused = api.handle(params={
+                **record_request, "op": "write", "vals": {"state": state},
+                "if_match": found["records"][0][TOKEN_FIELD], "return_fields": ["state"],
+            })
+            self.assertIn("PROGRESS_GUARD_DIRECT_STATE_WRITE", refused["error"]["message"])
+        progress.action_submit_progress()
+        self.assertEqual(progress.state, "submitted")
+        self.assertFalse(progress._sc_can_save_form())
+        self.assertEqual(buttons(), set())
+        print("PROGRESS_DRAFT_CREATION=ordinary_api_default_and_transition_guards_verified", flush=True)
 
     def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
@@ -1109,6 +1265,7 @@ class TestScenarioDirectInitialization(
         progress_menu = "smart_construction_core.menu_sc_construction_progress"
         primary = {row.get("menu_xmlid"): row for row in
                    published_route_authority(manager_env)["primary_actions"]}
+        self.assertIn("smart_construction_core.menu_sc_project_project", primary)
         self.assertIn(plan_menu, primary)
         self.assertIn(progress_menu, primary)
         self.assertTrue(manager.has_group("smart_construction_core.group_sc_cap_cost_user"))

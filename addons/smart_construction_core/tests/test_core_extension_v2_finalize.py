@@ -2,6 +2,7 @@
 from copy import deepcopy
 
 from lxml import etree
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools.safe_eval import safe_eval
@@ -342,7 +343,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             [
                 "办理前检查", "项目身份", "业务主体与项目属性", "联系信息与合同关联",
                 "项目安排日期", "计划开竣工日期", "责任信息", "责任矩阵",
-                "项目说明", "协作资料", "系统追溯",
+                "工程结构与工作包", "项目说明", "协作资料", "系统追溯",
             ],
         )
         groups = {
@@ -408,8 +409,11 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "1",
         )
 
+        work, = groups["project-work-packages"].xpath("./field[@name='work_ids']")
+        self.assertEqual(work.xpath("./tree/@editable"), ["bottom"])
+        self.assertEqual(work.xpath("./tree/field/@name"), ["name", "code", "level_type", "parent_id"])
         excluded_cross_business_fields = {
-            "task_ids", "tender_bid_ids", "wbs_ids", "boq_line_ids", "work_ids",
+            "task_ids", "tender_bid_ids", "wbs_ids", "boq_line_ids",
             "contract_ids", "document_ids", "budget_active_id", "progress_entry_count",
         }
         top_level_fields = set(
@@ -737,6 +741,35 @@ class TestCoreExtensionV2Finalize(TransactionCase):
                 "write", raise_exception=False
             )
         )
+
+        self.assertFalse(user_arch.xpath("//field[@name='work_ids']"))
+        self.assertEqual(len(manager_arch.xpath("//field[@name='work_ids']/tree[@editable='bottom']")), 1)
+        work = self.env["construction.work.breakdown"].with_user(project_user)
+        self.assertFalse(work.env.su)
+        self.assertTrue(work.check_access_rights("read", raise_exception=False))
+        for operation in ("create", "write", "unlink"):
+            self.assertFalse(work.check_access_rights(operation, raise_exception=False))
+        project = self.env["project.project"].create({"name": "Work package permissions", "user_id": project_user.id})
+        manager_work = self.env["construction.work.breakdown"].with_user(project_manager)
+        package = manager_work.create({"name": "Site preparation", "project_id": project.id})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            work.create({"name": "Unauthorized package", "project_id": project.id, "plan_id": package.plan_id.id})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            package.with_user(project_user).write({"name": "Unauthorized edit"})
+        other = self.env["project.project"].create({"name": "Separate site", "user_id": project_manager.id})
+        foreign = manager_work.create({"name": "Other site", "project_id": other.id})
+        parent_field, = manager_arch.xpath("//field[@name='work_ids']/tree/field[@name='parent_id']")
+        domain = safe_eval(parent_field.get("domain"), {"parent": project.with_user(project_manager)})
+        self.assertNotIn(foreign, manager_work.search(domain))
+        with self.assertRaisesRegex(ValidationError, "同一项目"), self.env.cr.savepoint():
+            package.write({"parent_id": foreign.id})
+        version = self.env["construction.wbs.plan"].with_user(project_manager).create({
+            "name": "Alternative", "project_id": project.id, "version_code": "V2.0",
+        })
+        alternate = manager_work.create({"name": "Alternative phase", "project_id": project.id, "plan_id": version.id})
+        with self.assertRaisesRegex(ValidationError, "同一 WBS 版本"), self.env.cr.savepoint():
+            package.write({"parent_id": alternate.id})
+        self.assertFalse(package.parent_id)
 
     def test_project_cross_business_entries_remain_role_reachable(self):
         expected_entries = (
