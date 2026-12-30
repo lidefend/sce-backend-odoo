@@ -1,7 +1,7 @@
 # 本地发布读回
 
-P4 标准本地开发工具。基线 a431f8db58470d77c7413aeb1e17de6e812d96a6，原树干净。
-本地升级缺少草稿与有效快照的差异反馈。复用原发布服务、原租约和两库身份。范围仅由现有 Make 编排选择，默认保留平台同步。排除 P0/P1、配置、权限、日常发布及运行库写入。
+P4 标准本地开发工具。原基线 a431f8db58470d77c7413aeb1e17de6e812d96a6，原树干净。
+本地升级缺少草稿与有效快照的差异反馈。复用原发布服务、原租约和两库身份。范围仅由现有 Make 编排选择，默认保留平台同步。候选代码不改 P0/P1、配置事实、权限或日常发布。
 
 沿用 make verify.local.development_lifecycle.unit 的 scripts.verify.test_local_dev_product_release_prepare.LocalDevProductReleasePrepareTest。
 test_upgrade_release_readback 验证相等、增量、同数变化及无快照。test_release_scope 验证默认跨库、显式单库及非法范围。test_runtime_release_uses_the_same_policy_and_commits_only_after_integrity 验证正式冻结、完整性和提交顺序。test_platform_release 验证平台消费同一来源。回滚限本批工具提交。
@@ -15,6 +15,12 @@ TestRunnerNoDependencyMutationTest.test_both_actual_test_entries_preserve_depend
 ## 本地结果
 
 原件保留在本树 .runtime/agent-runs/LOCAL-RELEASE-READBACK/。生命周期首轮三项夹具初始化异常，明确 mock 接口后通过。最终 lifecycle-03.log 102 项、readiness-02.log 15 项、mapping-01.log 391 项、registry.log 20 项通过。scoped-01.log 中基线策略 23 项、登记 18 项和 lane coverage 通过。该轮就绪失败已在父版本同树 9eedda15db2742471abb5d7c79867053db376a3f 复现，原件 readiness-parent-tree.log。只改该测试的固定隔离文件前缀，未改运行命令。
-选测 selection-03.log 覆盖 13 个原始路径、7 个原有目标、0 未映射，无产品 ORM。升级样本 149/148、相同数量不同摘要、外部平台、无快照与无摘要均为离线夹具。跨库正例允许两库指纹不同。未访问运行库，未验证真实升级、快照发布或普通岗办理。待独立复核，远端 CI、主线、部署和用户验收均未执行。
+选测 selection-03.log 覆盖 13 个原始路径、7 个原有目标、0 未映射，无产品 ORM。升级样本 149/148、相同数量不同摘要、外部平台、无快照与无摘要均为离线夹具。跨库正例允许两库指纹不同。本次离线检查未访问运行库。待独立复核，远端 CI、主线、部署和用户验收均未执行。
 
 受管生成器为选测文件新增一行刷新两份派生报告，未改变阈值或职责。
+
+## 同步与专项实证
+
+#1499 合入后经受管入口同步至 27a8033de21de0ede73174c2363e72e11c1b3cb7。保留双方登记和选测规则，按原生成器重算两份报告。原生命周期、就绪检查按登记输入与原始日志复用，选测脚本按组合差异复验。
+
+另行授权的本地联验使用运行源码 3cadeead780e 与工具 eb79f5e91。五个实际工具文件和当前候选逐字一致。原升级后的标准策略含 149 个正式入口，原有效快照含 148 个，差集仅仓库设置。显式 local 范围仅执行一次标准发布，有效快照 #4 与当前草稿对齐，菜单双向差集均空，预览及库存未变，平台导入为零。工具覆盖已恢复。本地原件保存在同一运行目录 18081-restored，跨库路径仅有离线验证。候选未附运行制品，不据此声明新头已执行库操作或真实跨库验收。

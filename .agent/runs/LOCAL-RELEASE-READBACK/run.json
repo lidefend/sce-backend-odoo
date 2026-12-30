@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "a431f8db58470d77c7413aeb1e17de6e812d96a6",
+  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/LOCAL-RELEASE-READBACK.yaml",
@@ -90,7 +90,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the scoped local commit and the two release scopes without applying or publishing.",
+  "next_exact_step": "Publish the scoped tool changes as a draft after validation and follow exact-head CI. No runtime changes.",
   "id": "LOCAL-RELEASE-READBACK",
   "branch": "refactor/local-release-readback",
   "status": "verification_pending",
