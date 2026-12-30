@@ -199,11 +199,12 @@ async function verifyNavigationPublication() {
     'only successful navigation publishes action metadata, activity and page identity in order');
 }
 
-function verifyActivityTargetScope() {
+async function verifyActivityTargetScope() {
   const { routeAuthorityEntries } = loadTs('routeAuthority');
   const routerFile = path.join(APP_DIR, '../router/index.ts');
   const source = ts.createSourceFile(routerFile, fs.readFileSync(routerFile, 'utf8'), ts.ScriptTarget.ESNext, true);
-  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity', 'resolveActivityRoute', 'buildActivityQuery']);
+  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity', 'resolveActivityRoute', 'buildActivityQuery',
+    'resolveActivityTitle', 'routeTitle', 'routeQueryText', 'positiveInteger']);
   const declarations = source.statements.filter((statement) =>
     ts.isFunctionDeclaration(statement) && names.has(statement.name?.text),
   );
@@ -213,7 +214,7 @@ function verifyActivityTargetScope() {
   }).outputText;
   const registered = [];
   const session = {
-    token: 'test', isReady: true,
+    token: 'test', isReady: true, scenes: [{ key: 'declared', label: '项目资料' }],
     currentAction: { action_id: 777, menu_id: 888, model: 'previous.model' },
     routeAuthority: {
       primary_actions: [{ scene_key: 'declared', route_kind: 'PRIMARY_NAV', action_id: 41, menu_id: 31, model: 'declared.model' }],
@@ -232,11 +233,12 @@ function verifyActivityTargetScope() {
     {
       useSessionStore: () => session,
       routeAuthorityEntries,
-      routeQueryText: (value) => String(value ?? ''),
-      positiveInteger: (value) => Number(value) || 0,
-      resolveActivityRouteKey: ({ params }) => `scene:${params.sceneKey}`,
+      ...loadTs('activityPageCacheIdentity'),
+      ...loadTs('activityPageTitle'),
+      ...loadTs('pageIdentityRoute'),
+      getSceneByKey: () => null,
+      ROUTE_STATE_TITLE_FALLBACKS: {},
       URLSearchParams,
-      resolveActivityTitle: (route) => route.params.sceneKey,
     },
   );
   for (const sceneKey of ['declared', 'unbound', 'denied']) {
@@ -249,6 +251,57 @@ function verifyActivityTargetScope() {
     ['denied', null, null, null],
   ], 'activity targets come only from the current Scene projection');
   equal(registered[0].route, '/p/declared#records', 'activity registration persists the route fragment');
+  equal(registered[0].title, '项目资料', 'dynamic page keeps its runtime scene title');
+
+  const { createMemoryHistory, createRouter } = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const sceneKey = 'my_approval.workspace';
+  const entry = { scene_key: sceneKey, route: '/s/my_approval.workspace', label: '我的审批' };
+  session.scenarioSurface = { centers: [{ entries: [], scenarios: [{ entries: [entry] }] }] };
+  const routerSetup = source.statements.filter(ts.isVariableStatement)
+    .flatMap(statement => statement.declarationList.declarations)
+    .find(declaration => declaration.name.getText(source) === 'router');
+  const sceneRoute = routerSetup.initializer.arguments[0].properties
+    .find(property => property.name.getText(source) === 'routes').initializer.elements
+    .find(row => row.getText(source).includes(entry.route));
+  const routes = [
+    { ...vm.runInNewContext('(' + sceneRoute.getText(source) + ')'), component: {} },
+    { path: '/s/other', name: 'scene-other', meta: { sceneKey: 'other' }, component: {} },
+    { path: '/p/:sceneKey', name: 'page', component: {} },
+  ];
+  const router = createRouter({ history: createMemoryHistory(), routes });
+  session.scenes.push({ code: 'other', label: '其他事项' });
+  registered.length = 0;
+  router.afterEach((to, _from, failure) => {
+    if (!failure) registerRouteActivity(to, { actionMeta: null, settling: false });
+  });
+  await router.push(entry.route);
+  await router.push('/s/other');
+  const returned = new Promise(resolve => {
+    const unsubscribe = router.afterEach(() => { unsubscribe(); resolve(); });
+  });
+  router.back();
+  await returned;
+  await router.push('/p/my_approval.workspace?activity_scope=other&activity_title=wrong');
+  equal(registered.map(page => page.title), ['我的审批', '其他事项', '我的审批', '我的审批'],
+    'named scene uses the published entry on open, tab switch, return and alias');
+  equal(registered[0].key, registered[2].key, 'return keeps the activity identity');
+  equal(registered[0].key, registered[3].key, 'alias keeps the activity identity');
+  entry.label = '审批办理';
+  const refreshed = createRouter({ history: createMemoryHistory(), routes });
+  await refreshed.push(registered[0].route);
+  registerRouteActivity(refreshed.currentRoute.value, { actionMeta: null, settling: false });
+  equal(registered.at(-1).title, '审批办理', 'refresh reads the current authorized label');
+  session.scenarioSurface.centers = [{ entries: [
+    { ...entry, scene_key: 'unrelated', label: '其他入口' },
+    { ...entry, scene_key: '', label: '中心直达' },
+  ], scenarios: [] }];
+  registerRouteActivity(router.resolve('/p/my_approval.workspace'), { actionMeta: null, settling: false });
+  equal(registered.at(-1).title, '中心直达', 'alias matches a direct entry by canonical path without borrowing another scene');
+  session.scenarioSurface.centers = [];
+  registerRouteActivity(router.resolve(entry.route), { actionMeta: null, settling: false });
+  equal(registered.at(-1).title, '业务场景', 'an absent entry cannot reuse the previous label or a technical key');
+  registerRouteActivity(router.resolve('/p/declared?activity_scope=record&activity_title=Scoped'), { actionMeta: null, settling: false });
+  equal(registered.at(-1).title, 'Scoped', 'scoped dynamic pages retain their explicit title');
 }
 
 async function verifyActivityTransition() {
@@ -516,7 +569,7 @@ async function main() {
   clearPageIdentity();
 
   await verifyNavigationPublication();
-  verifyActivityTargetScope();
+  await verifyActivityTargetScope();
   await verifyActivityTransition();
   await verifyContractActivityOwner();
   verifyCollectionContextNavigation();

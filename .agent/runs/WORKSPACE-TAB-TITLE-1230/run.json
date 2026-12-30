@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "93e011b9a5a4ccf37c712bd7518d154238f309a1",
+  "scope": [
+    ".agent/runs/WORKSPACE-TAB-TITLE-1230/run.json",
+    ".agent/active-runs.json",
+    ".agent/goals/WORKSPACE-TAB-TITLE-1230.yaml",
+    "docs/ops/iterations/workspace_tab_title_1230.md",
+    "frontend/apps/web/src/router/index.ts",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.page_identity verify.frontend.state_dashboard.unit verify.frontend.typecheck.strict verify.frontend.lint.src",
+      "reason": "Scene tab labels, retained activity identity, route authority and type safety."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Batch candidate checks are owned by the integration branch."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "identity": {
+      "kind": "offline",
+      "target": "verify.frontend.page_identity",
+      "inputs": [
+        "frontend/apps/web/src/router/index.ts",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "make/frontend.mk",
+        "scripts/verify/frontend_page_identity_smoke.js",
+        "scripts/verify/frontend_page_identity_guard.py",
+        "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+        "frontend/apps/web/src/app/activityPageTitle.ts",
+        "frontend/apps/web/src/app/pageIdentity.ts",
+        "frontend/apps/web/src/app/pageIdentityRoute.ts",
+        "frontend/apps/web/src/app/routeAuthority.ts",
+        "frontend/apps/web/src/app/scenarioSurface.ts",
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the seven-path delta against the merged main parent and update the existing Draft. A fresh ordinary finance browser check on the combined frontend is pending scheduling.",
+  "id": "WORKSPACE-TAB-TITLE-1230",
+  "branch": "fix/workspace-tab-title-1230",
+  "status": "verification_pending",
+  "goal": ".agent/goals/WORKSPACE-TAB-TITLE-1230.yaml",
+  "record": "docs/ops/iterations/workspace_tab_title_1230.md",
+  "evidence": {
+    "original": "#1502 ux-local-1230-approval-tab/receipt.json SHA256 c0533bc85422ac7867b9ac3eb40608cec23034f14550b98c4d65f6fca9899a85",
+    "not_run": "No new runtime, ORM, PR or deployment during sync. The earlier browser window had an empty approval queue. Selected-record restoration and screen reader use remain unverified.",
+    "history-red": ".runtime/workspace-tab/history-red.log SHA256 5af2a3848b974835816cf2f09d653b89acd9b7aae9ef728ac2fb5cb5630661f6",
+    "final": ".runtime/workspace-tab/final.log SHA256 6856858db7d2c578af352947953b6019aa34263fe1990fb0c3ff2d99522b8758",
+    "tab-state": ".runtime/workspace-tab/tab-state.log SHA256 6f624b947a8d2e9ba7108ca19d54ec234b227ccec33361c6f43a445b1cc335b1",
+    "types": ".runtime/workspace-tab/types.log SHA256 a4093f9e2ee2c7cbfcccb2546bad1361653f9c62b6146645153fadafb67e781a",
+    "browser_comparison": "fe-window-1502/summary.json SHA256 aa86291f78a63c3b16307eccaa045f72b5fec6f77e94d81df561e118c917128c, frontend c75f2f26f35a2a59f4bdb59b32c795c866e1ffeb. Historical journey only, not a new run."
+  }
+}

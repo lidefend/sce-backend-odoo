@@ -155,10 +155,16 @@ function resolvePageRouteActionMeta(
 function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>): string {
   if (to.name === 'home' || to.name === 'scene-home') return '角色首页';
   if (to.name === 'my-work' || to.name === 'scene-my-work') return '我的工作';
-  if (to.name === 'page') {
-    const scopedTitle = scopedActivityTitle(to.query);
+  const namedSceneKey = String(to.name || '').startsWith('scene-') ? routeQueryText(to.meta?.sceneKey) : '';
+  if (to.name === 'page' || namedSceneKey) {
+    const scopedTitle = to.name === 'page' ? scopedActivityTitle(to.query) : '';
     if (scopedTitle) return scopedTitle;
-    const sceneKey = routeQueryText(to.params.sceneKey);
+    const sceneKey = routeQueryText(to.params.sceneKey) || namedSceneKey;
+    // Named scenes can be published directly in navigation without a dynamic page contract.
+    const entries = namedSceneKey ? session.scenarioSurface?.centers.flatMap(center =>
+      [...center.entries, ...center.scenarios.flatMap(scenario => scenario.entries)]) : undefined;
+    const entry = entries?.find(row => row.scene_key === sceneKey)
+      || entries?.find(row => !row.scene_key && row.route === (to.matched.at(-1)?.aliasOf?.path || to.path));
     const registeredScene = sceneKey ? getSceneByKey(sceneKey) : null;
     const runtimeScene = sceneKey
       ? session.scenes.find((item) => (
@@ -168,7 +174,7 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
       : null;
     return resolveSceneActivityTitle({
       sceneKey,
-      runtimeLabel: runtimeScene?.label,
+      runtimeLabel: entry?.label || runtimeScene?.label,
       registeredLabel: registeredScene?.label,
     });
   }
