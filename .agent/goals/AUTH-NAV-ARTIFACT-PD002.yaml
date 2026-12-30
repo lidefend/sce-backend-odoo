@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTH-NAV-ARTIFACT-PD002",
+    "status": "active",
+    "title": "历史集成回执的 Actions 制品编号误报",
+    "objective": "仅登记经核实的历史制品编号误报，验证 PD002 与 RH018 继续拒绝不匹配的历史版本。",
+    "formal_product_layer": "P4",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/AUTH-NAV-ARTIFACT-PD002.yaml",
+        ".agent/runs/AUTH-NAV-ARTIFACT-PD002/run.json",
+        ".agent/runs/AUTH-NAV-ARTIFACT-PD002/scope.md",
+        "scripts/ci/personal_data_false_positives.json"
+      ]
+    },
+    "native_reuse": "两项检查共用原有精确误报登记，不改守卫或扫描范围。"
+  }
+}

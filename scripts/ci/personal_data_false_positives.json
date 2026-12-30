@@ -1022,6 +1022,13 @@
       "blob_id": "34f89cca96018c12ef3dcd994ec8c6bf57818a28",
       "classification": "MOBILE_PHONE_PATTERN",
       "reason": "verified_github_actions_product_fact_archive_sha256_e20b494ec6d207bab08d00d03dc117793b616cc0c8451e9bbde1f950b2d2496e"
+    },
+    {
+      "rule_id": "PD002",
+      "path": ".agent/runs/AUTH-NAV-01D-02/run.json",
+      "blob_id": "8ff8a928e42967392b93a1def3ce530749b08140",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "Verified GitHub Actions artifact ID for PR #1424 professional_quality_gate, ID SHA-256 c7e80c4d538b1b540d23aae6b040795ce916f65ff3184548f0976e7afef99d7f"
     }
   ]
 }
