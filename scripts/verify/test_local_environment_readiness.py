@@ -172,7 +172,8 @@ class TestRunnerNoDependencyMutationTest(unittest.TestCase):
                 result = subprocess.run(['bash', str(script)], env={**os.environ, 'ROOT_DIR':str(root), 'TRACE':str(trace)}, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 args = trace.read_text().splitlines()
-                self.assertEqual(args[:2], ['run', '--no-deps'])
+                prefix = ['-f', str(root / 'docker-compose.test-isolation.yml')] if name == 'test.sh' else []
+                self.assertEqual(args[:len(prefix) + 2], [*prefix, 'run', '--no-deps'])
                 self.assertNotIn('up', args)
 
 

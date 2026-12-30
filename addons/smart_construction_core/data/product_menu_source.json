@@ -298,6 +298,13 @@
       "release_state": "released"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_warehouse_settings",
+      "delivery": "RELEASED_FOUNDATION",
+      "source_kind": "p1_locked_menu_surface_projection",
+      "external_action_model": "stock.warehouse",
+      "release_state": "released"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_product_equipment_shift_v1",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
@@ -2380,6 +2387,13 @@
       "purpose": "维护适用品项的供应商、采购价格、起订量与交货周期。",
       "mode": "办理",
       "intent": "handle"
+    },
+    {
+      "scenario_key": "supply.inventory",
+      "menu_xmlid": "smart_construction_core.menu_sc_warehouse_settings",
+      "purpose": "按需维护本公司仓库，保存后核对原生生成的库存库位，现场仓可供同公司多个项目共用。",
+      "mode": "辅助办理",
+      "intent": "master_data"
     }
   ],
   "scenario_definitions": [

@@ -182,16 +182,22 @@ Compose 或底层脚本。`down`/`logs` 不隐式创建凭据或资源；`up`/`h
 身份调用既有 `contract.export_all`，用于功能迭代后的契约快照刷新。禁止通过通用
 `codex.snapshot` 手工覆盖 Compose project、数据库或凭据来替代该入口。
 
-`local.dev.product_release.prepare` 使用两段式跨库发布，不再让 demo 兼任平台库：
+模块升级后，`local.dev.verify_authority` 在原只读会话中输出 `LOCAL_DEV_PRODUCT_RELEASE_READBACK`。
+它并列显示当前工作树 HEAD、本库草稿、有效快照、策略摘要、指纹和 `diff_from_active`。同数量也可能待发布。
+`CURRENT` 仅表示草稿与本库有效快照声明一致。无快照、缺少摘要和待发布分别标记。独立平台未核验单列，不影响本库对账。
+升级不会发布快照，也不代替发布预检或普通岗位验收。
 
-1. `sc_dev_demo` 生成并校验 `construction.standard` 场景组合，写出绑定源码 SHA、来源库、
-   平台库、策略摘要、46 场景和 132 页面事实的发布包；
-2. `sc_platform_control` 校验发布包摘要后调用既有 `EditionReleaseSnapshotService`
-   冻结并激活唯一快照。
+`local.dev.product_release.prepare` 保留显式确认、完整 HEAD 和写租约。仅在获准发布时执行。
+冻结前，工作树 HEAD、`PRODUCT_RELEASE_SOURCE_REVISION` 和当前 Odoo 容器自身的
+`SC_SOURCE_REVISION` 必须指向同一完整提交。运行版本缺失或不符时停止发布，
+先核对实际运行工作树与容器身份。成功回执的 `identity` 同时提供请求和运行版本。
+两种范围都通过现有发布器在 `sc_dev_demo` 冻结并激活 `construction.standard`，
+从已核验的快照导出带来源、摘要及实际场景和页面数量的发布包。
 
-该入口要求完整源码 SHA 和显式确认，使用写租约，并在提交前回读唯一活动快照及发布门禁。
-`catalog_source_db=sc_dev_demo` 与 `platform_release_db=sc_platform_control` 必须不同；
-相同即拒绝。该入口只准备企业场景启停所需的已发布产品事实，不代表部署、发布验收或用户权限授予。
+- 指定 `PRODUCT_RELEASE_SCOPE=local` 仅发布本库，不调用平台导入。
+- 默认 `PRODUCT_RELEASE_SCOPE=with-platform` 继续调用 `sc_platform_control` 导入。
+  独立平台核对源策略摘要、场景结构和来源草稿，在提交前回读唯一有效快照及门禁。
+  若该步失败，需分别核对两个库的回执，本库提交已完成。
 
 `local.dev.frontend.watch` 是受管的 Vite HMR 入口。它固定复用 `.env.dev` 的
 `sc_dev_demo` 与 `ODOO_PORT` 身份，在 `127.0.0.1:5174` 上启动开发服务器，并统一

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-WIDGET-INCREMENTAL",
+    "status": "active",
+    "title": "新增模块沿正式入口增量选测原生控件",
+    "objective": "从真实 Git 新模块和已有安装态绑定自动定位目标，沿原生控件注册和发布预检报告缺口。",
+    "formal_product_layer": "P4",
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-WIDGET-INCREMENTAL.yaml",
+        ".agent/runs/NATIVE-WIDGET-INCREMENTAL/run.json",
+        ".agent/runs/NATIVE-WIDGET-INCREMENTAL/scope.md",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    "native_reuse": "沿已有产品事实唯一选择器和发布器的原生有效视图投影，无独立配置或入口。"
+  }
+}

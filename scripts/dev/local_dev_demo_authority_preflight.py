@@ -1,6 +1,11 @@
 """Fail-closed semantic readiness check for a governed demo database."""
 
+import json
+import os
+
 from odoo.exceptions import UserError
+from odoo.addons.smart_core.core.platform_database_contract import resolve_platform_database
+from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
 
 
 def require(condition, message):
@@ -59,6 +64,43 @@ sale_tax = (
     )
 )
 require(sale_tax, "DEMO_AUTHORITY_SALE_TAX_9_MISSING")
+
+# Identity readback only. Widget validation belongs to the explicit freeze.
+product_key = "construction.standard"
+service = EditionReleaseSnapshotService(env)  # noqa: F821
+draft = service.build_policy_draft_contract(product_key=product_key, _deferred_widget_targets=[])
+delta = draft["diff_from_active"]
+fields = ("fingerprint", "policy_sha256", "page_count", "total_page_count")
+current = {key: draft[key] for key in fields}
+platform_db = resolve_platform_database(env)  # noqa: F821
+receipt = {
+    "source_revision": os.environ["PRODUCT_RELEASE_SOURCE_REVISION"],
+    "database": env.cr.dbname,  # noqa: F821
+    "platform_db": platform_db,
+    "platform_readback": "COLOCATED" if platform_db == env.cr.dbname else "EXTERNAL_NOT_CHECKED",  # noqa: F821
+    "product_key": product_key,
+    "current_draft": current,
+    "diff_from_active": delta,
+    "effective_snapshot": None,
+}
+if not delta["base_snapshot_id"]:
+    receipt["status"] = "NO_ACTIVE_SNAPSHOT"
+else:
+    snapshot = env["sc.edition.release.snapshot"].sudo().browse(delta["base_snapshot_id"])  # noqa: F821
+    frozen = (snapshot.snapshot_json or {}).get("release_draft")
+    if not isinstance(frozen, dict):
+        frozen = {}
+    published = {key: frozen.get(key) for key in fields}
+    receipt["effective_snapshot"] = {"snapshot_id": snapshot.id, "version": snapshot.version, **published}
+    if not published["fingerprint"] or not published["policy_sha256"]:
+        receipt["status"] = "SNAPSHOT_DRAFT_UNAVAILABLE"
+    else:
+        receipt["status"] = "CURRENT" if current == published else "PENDING_PUBLICATION"
+print("LOCAL_DEV_PRODUCT_RELEASE_READBACK=" + json.dumps(receipt, ensure_ascii=False, sort_keys=True))
+if receipt["status"] == "SNAPSHOT_DRAFT_UNAVAILABLE":
+    print("[local.dev] 本库有效快照缺少草稿摘要，无法对账。模块升级未发布快照。")
+elif receipt["status"] in {"NO_ACTIVE_SNAPSHOT", "PENDING_PUBLICATION"}:
+    print("[local.dev] 产品配置待发布，模块升级未发布快照。单库发布入口为 local.dev.product_release.prepare PRODUCT_RELEASE_SCOPE=local")
 
 print(
     "[local.dev.demo.authority] PASS "

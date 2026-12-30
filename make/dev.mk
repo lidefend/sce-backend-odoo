@@ -281,6 +281,7 @@ local.dev.snapshot: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  bash scripts/dev/local_dev_snapshot.sh persistent
 
+PRODUCT_RELEASE_SCOPE ?= with-platform
 .PHONY: local.dev.product_release.prepare local.dev.product_release.prepare.run local.dev.product_release.prepare.shell
 local.dev.product_release.prepare: guard.prod.forbid
 	@test -n "$(PRODUCT_RELEASE_SOURCE_REVISION)" || (echo "PRODUCT_RELEASE_SOURCE_REVISION is required" >&2; exit 2)
@@ -295,18 +296,24 @@ local.dev.product_release.prepare.run: guard.prod.forbid local.dev.ready local.d
 	  local.dev.product_release.prepare.shell
 
 local.dev.product_release.prepare.shell: guard.prod.forbid local.dev.ready local.dev.write_lease.require
-	@python3 -m py_compile scripts/dev/local_dev_product_release_prepare.py scripts/dev/local_platform_release_apply.py
+	@case "$(PRODUCT_RELEASE_SCOPE)" in local|with-platform) ;; *) echo "PRODUCT_RELEASE_SCOPE must be local or with-platform" >&2; exit 2 ;; esac
+	@test "$(PRODUCT_RELEASE_SOURCE_REVISION)" = "$$(git rev-parse HEAD)" || { echo "PRODUCT_RELEASE_SOURCE_REVISION must match HEAD" >&2; exit 2; }
+	@python3 -m py_compile scripts/dev/local_dev_product_release_prepare.py $(if $(filter with-platform,$(PRODUCT_RELEASE_SCOPE)),scripts/dev/local_platform_release_apply.py)
 	@install -d -m 1777 "$(dir $(LOCAL_PLATFORM_RELEASE_ARTIFACT))"
 	@$(RUN_ENV) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  DB_NAME=sc_dev_demo SC_ENVIRONMENT=dev \
 	  PRODUCT_RELEASE_SOURCE_REVISION="$(PRODUCT_RELEASE_SOURCE_REVISION)" \
 	  PRODUCT_RELEASE_ARTIFACT="/mnt/artifacts/local-platform-release/construction-standard.json" \
 	  bash scripts/ops/odoo_shell_exec.sh < scripts/dev/local_dev_product_release_prepare.py
+ifeq ($(PRODUCT_RELEASE_SCOPE),with-platform)
 	@PRODUCT_RELEASE_ARTIFACT="/mnt/artifacts/local-platform-release/construction-standard.json" \
 	  PLATFORM_SHELL_SCRIPT="/mnt/scripts/dev/local_platform_release_apply.py" \
 	  $(MAKE) --no-print-directory \
 	  ENV=dev ENV_FILE="$(LOCAL_PLATFORM_ENV_FILE)" \
 	  local.platform LOCAL_PLATFORM_ACTION=shell
+else
+	@echo "[local.dev.product_release] scope=local platform_import=not_requested"
+endif
 
 local.dev.contract_snapshot: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \

@@ -6902,6 +6902,38 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             },
         }
 
+    def test_existing_relation_authority_reaches_parent_owned_widget(self):
+        source = self._native_form_projection_source()
+        projection = source["nativeFormProjection"]
+        for fields in (projection["fieldDescriptors"], source["fields"]):
+            fields["name"].update(
+                type="many2many", relation="x.target", relation_entry={
+                    "can_read": True, "can_create": True, "create_mode": "quick",
+                    "inline_create": {"enabled": True, "create_on_no_match": True},
+                },
+            )
+        for view in (projection, source["views"]["form"]):
+            child, = view["layout"]
+            child.update(attributes={"widget": "many2many_checkboxes"}, span=12)
+            sibling = dict(child, attributes={"widget": "many2many_tags"}, occurrence_index=2,
+                           source_position=1, native_locator="/form[1]/group[1]/field[2]")
+            view["layout"] = [{"type": "group", "name": "main", "span": 24, "children": [child, sibling]}]
+        page = assembler.assemble_unified_page_contract_v2(source, source_type="native_form_projection")
+        group, = page["layoutContract"]["containerTree"]
+        widget, sibling = group["widgetList"]
+        occurrence, other = group["children"]
+        self.assertNotEqual(widget["widgetId"], sibling["widgetId"])
+        other_entry = other["fieldInfo"]["relation_entry"]
+        self.assertTrue(other_entry["can_create"])
+        self.assertEqual(sibling["fieldDescriptor"]["relationEntry"], other_entry)
+        self.assertEqual(sibling["componentConfig"]["relationEntry"], other_entry)
+        entry = occurrence["fieldInfo"]["relation_entry"]
+        self.assertEqual(widget["widgetType"], "table")
+        self.assertEqual(widget["fieldDescriptor"]["semanticType"], "relation_collection")
+        self.assertFalse(entry["can_create"])
+        self.assertEqual(widget["componentConfig"]["relationEntry"], entry)
+        self.assertEqual(widget["fieldDescriptor"]["relationEntry"], entry)
+
     def test_native_form_projection_rejects_layout_field_without_descriptor(self):
         """A layout reference without an authoritative field descriptor must fail."""
         source = self._native_form_projection_source()

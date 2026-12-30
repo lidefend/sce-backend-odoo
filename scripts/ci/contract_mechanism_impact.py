@@ -1542,7 +1542,13 @@ def native_widget_impact(configuration_scope, selected, *, root=ROOT, base="", h
     def ordered_data(path, revision):
         if not SHA.fullmatch(revision or "") and revision != "WORKTREE":
             raise ValueError("installation baseline is unavailable")
+        # Only a successful baseline tree lookup can establish a new manifest.
+        if (revision == base and path in paths and revision != "WORKTREE"
+                and not _git(root, "ls-tree", "-z", revision, "--", path)):
+            return ()
         result = ast.literal_eval(read(path, revision)).get("data", ())
+        if not isinstance(result, (list, tuple)) or not all(isinstance(item, str) for item in result):
+            raise ValueError("invalid installation data")
         if len(set(result)) != len(result):
             raise ValueError("ambiguous installation load order")
         return result

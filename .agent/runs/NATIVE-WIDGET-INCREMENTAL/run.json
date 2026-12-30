@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a431f8db58470d77c7413aeb1e17de6e812d96a6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-WIDGET-INCREMENTAL.yaml",
+    ".agent/runs/NATIVE-WIDGET-INCREMENTAL/run.json",
+    ".agent/runs/NATIVE-WIDGET-INCREMENTAL/scope.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.contract.mechanism_impact.unit verify.daily.published_face.target.unit",
+      "reason": "Real Git changes and effective view boundary in the existing offline checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Only when published, bind the selected installed facts to the precise candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py",
+        "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+        "make/ci.mk",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "kind": "offline"
+    },
+    "preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "kind": "offline",
+      "inputs": [
+        "make/guards.mk",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py",
+        "addons/smart_core/core/contract_runtime/semantic_resolver.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Frozen offline verification for independent review. Keep installed product facts pending the authorized exact-head integration, without a local cold install.",
+  "id": "NATIVE-WIDGET-INCREMENTAL",
+  "branch": "refactor/native-widget-incremental",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-WIDGET-INCREMENTAL.yaml",
+  "record": ".agent/runs/NATIVE-WIDGET-INCREMENTAL/scope.md"
+}

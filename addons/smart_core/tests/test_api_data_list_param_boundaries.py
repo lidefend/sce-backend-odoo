@@ -1559,6 +1559,46 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             "正式",
         )
 
+    def test_existing_relation_queries_native_names_in_authorized_order(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context as native
+        model = MagicMock(_name="x.target", _fields={
+            "id": types.SimpleNamespace(type="integer"), "display_name": types.SimpleNamespace(type="char"),
+        })
+        model.with_context.return_value = model
+        model.name_search.return_value = [(2, "甲"), (7, "乙")]
+        self.handler.env = type("Env", (dict,), {"context": {}, "lang": "zh_CN"})({"x.target": model})
+        parent = MagicMock(id=5, _fields={"target_ids": types.SimpleNamespace(type="many2many")})
+        node = ElementTree.Element("field", {"widget": "many2many_checkboxes"})
+        params = {"fields": ["id", "display_name"], "limit": 100, "order": "id desc",
+                  "relation_context": {"field": "target_ids"}}
+        domain = [("id", "!=", 5), ("company_id", "=", 1)]
+        with patch.object(native, "candidate_source", return_value=(parent, node)), \
+                patch.object(native, "record_context", return_value={"lang": "zh_CN"}), \
+                patch.object(native, "resolve_candidate_query", return_value=domain), \
+                patch.object(self.handler, "_apply_record_scope", side_effect=lambda m, d, p, c: (d, {})), \
+                patch.object(self.handler, "_search_read_with_order", return_value=(
+                    [{"id": 7, "display_name": "B"}, {"id": 2, "display_name": "A"}], None, False,
+                )) as read:
+            result = self.handler._op_list("x.target", params, {}, False)
+            model.name_search.assert_called_once_with(name="", args=domain, operator="ilike", limit=100)
+            self.assertIn(("id", "in", [2, 7]), read.call_args.args[1])
+            self.assertEqual(result[0]["records"], [{"id": 2, "display_name": "甲"}, {"id": 7, "display_name": "乙"}])
+            model.name_search.reset_mock()
+            model.name_search.return_value = [(i, str(i)) for i in range(10, 110)]
+            read.return_value = ([{"id": i} for i in range(109, 9, -1)], None, False)
+            rows, _ = self.handler._op_list("x.target", {**params, "limit": 101}, {}, False)
+            self.assertEqual([row["id"] for row in rows["records"]], list(range(10, 110)))
+            model.name_search.assert_called_once_with(name="", args=domain, operator="ilike", limit=100)
+            model.name_search.reset_mock()
+            read.return_value = ([{"id": 12}], None, False)
+            rows, _ = self.handler._op_list("x.target", {**params, "search_term": "1"}, {}, False)
+            self.assertEqual(rows["records"], [{"id": 12}])
+            model.name_search.assert_called_once_with(name="1", args=domain, operator="ilike", limit=100)
+            node.set("widget", "many2many_tags")
+            self.handler._op_list("x.target", params, {}, False)
+            model.name_search.assert_called_once()
+
     def test_list_applies_search_term_alias_to_domain(self):
         field = lambda field_type, store=True, groups="", string="": types.SimpleNamespace(
             type=field_type,

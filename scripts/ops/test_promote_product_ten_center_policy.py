@@ -5,6 +5,7 @@ import copy
 import json
 import unittest
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from scripts.ops.promote_product_ten_center_policy import (
@@ -18,6 +19,49 @@ from scripts.ops.promote_product_ten_center_policy import (
 class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
     def setUp(self):
         self.payload = json.loads(BASELINE.read_text(encoding="utf-8"))
+
+    def test_warehouse_uses_only_native_stock_action_and_manager_group(self):
+        key = "smart_construction_core.menu_sc_warehouse_settings"
+        action = "stock.action_warehouse_form"
+        menu = native_facts()[key]
+        self.assertEqual(menu["parent_id"], "smart_construction_core.menu_sc_warehouse_management_group")
+        self.assertEqual(menu["action"], action)
+        path = Path(__file__).resolve().parents[2] / "addons/smart_construction_core/views/menu_product_project_wave1.xml"
+        tree = ET.parse(path)
+        parent = tree.find(".//menuitem[@id='menu_sc_warehouse_management_group']")
+        self.assertEqual(parent.get("groups"), "stock.group_stock_manager")
+        self.assertEqual(parent.get("parent"), "smart_construction_core.menu_sc_supply_chain_center")
+        self.assertIsNone(parent.get("action"))
+        anchors = tree.findall(".//menuitem[@action='stock.action_warehouse_form']")
+        self.assertEqual([(node.get("id"), node.get("groups")) for node in anchors],
+                         [("menu_sc_warehouse_settings", None)])
+        for product in self.payload["products"]:
+            targets = [(row["menu_xmlid"], row.get("action_xmlid"), row.get("res_model"))
+                       for group in product["menu_groups"] for row in group["menus"]
+                       if row["menu_xmlid"] == key or row.get("action_xmlid") == action
+                       or row.get("res_model") == "stock.warehouse"]
+            self.assertEqual(targets, [(key, action, "stock.warehouse")])
+
+    def test_external_model_mapping_cannot_supply_or_override_action(self):
+        key = "smart_construction_core.menu_sc_warehouse_settings"
+        raw = load_raw_source()
+        entry = next(row for row in raw["entries"] if row["menu_xmlid"] == key)
+        facts = native_facts()
+        model = entry.pop("external_action_model")
+        with self.assertRaises(KeyError):
+            resolve_native_source(raw, facts)
+        for invalid in (None, "", "stock warehouse"):
+            entry["external_action_model"] = invalid
+            with self.assertRaisesRegex(ValueError, "invalid external action"):
+                resolve_native_source(raw, facts)
+        entry["external_action_model"] = model
+        for action in ("uninstalled.missing", facts["smart_construction_core.menu_sc_purchase_item"]["action"]):
+            changed = dict(facts, **{key: dict(facts[key], action=action)})
+            with self.assertRaisesRegex(ValueError, "invalid external action"):
+                resolve_native_source(raw, changed)
+        entry["action_xmlid"] = "stock.action_warehouse_form"
+        with self.assertRaisesRegex(ValueError, "cannot redefine native facts"):
+            resolve_native_source(raw, facts)
 
     def test_promotion_is_idempotent_and_preserves_unique_identity(self):
         first = promote(copy.deepcopy(self.payload))

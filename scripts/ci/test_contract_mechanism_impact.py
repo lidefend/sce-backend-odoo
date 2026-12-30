@@ -260,7 +260,123 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             self.assertEqual(scope["configuration_fact_scope"]["native_widget_impact"]["expand"],
                              "unmapped_native_configuration")
 
-    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+    def test_new_module_native_widget_scope_uses_only_installed_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.email=ci@example.invalid",
+                                                "-c", "user.name=CI", *args], cwd=root, text=True).strip()
+
+            git("init", "-q")
+            git("commit", "--allow-empty", "-qm", "before addon")
+            base = git("rev-parse", "HEAD")
+            module = root / "addons/partner_extra"
+            module.mkdir(parents=True)
+            manifest = module / "__manifest__.py"
+            manifest.write_text(repr({"depends": ["base"], "data": ["views.xml"]}))
+            (module / "views.xml").write_text("""<odoo>
+                <menuitem id="contacts" action="base.action_partner_form"/>
+                <record id="view_tags" model="ir.ui.view">
+                    <field name="model">res.partner</field>
+                    <field name="inherit_id" ref="base.view_partner_form"/>
+                    <field name="arch" type="xml">
+                        <field name="name" position="after"><field name="category_id" widget="many2many_tags"/></field>
+                    </field>
+                </record>
+            </odoo>""")
+            (module / "unused.xml").write_text('<odoo><menuitem id="unused"/></odoo>')
+            git("add", ".")
+            git("commit", "-qm", "install partner extension")
+            paths = git("diff", "--name-only", base, "HEAD").splitlines()
+            for head in ("WORKTREE", git("rev-parse", "HEAD")):
+                plan = impact.product_fact_closure_scope(paths, root=root, base=base, head=head)
+                self.assertEqual(plan["selectors"], [impact.CONFIG_TEST_SELECTOR])
+                self.assertEqual(plan["configuration_fact_scope"]["native_widget_impact"], {
+                    "records": [["partner_extra.contacts", "ir.ui.menu"], ["partner_extra.view_tags", "ir.ui.view"]],
+                })
+            for baseline, data in (("f" * 40, ["views.xml"]), (base, "views.xml")):
+                manifest.write_text(repr({"data": data}))
+                scope = impact.native_widget_impact(None, paths, root=root, base=baseline)
+                self.assertEqual(scope["native_widget_impact"]["expand"], "unmapped_native_configuration")
+
+    def test_composed_scene_checks_external_window_effective_view(self):
+        selector = self._widget_selector()
+        menu = "partner_extra.contacts"
+        view = "partner_extra.view_tags"
+        scope = {"native_widget_impact": {"records": [[menu, "ir.ui.menu"], [view, "ir.ui.view"]]}}
+        action = SimpleNamespace(id=9, type="ir.actions.act_window", _name="ir.actions.act_window",
+                                 res_model="res.partner", views=[(False, "form")], exists=lambda: True,
+                                 get_external_id=lambda: {9: "base.action_partner_form"})
+        records = {
+            menu: SimpleNamespace(id=7, _name="ir.ui.menu", action=action, exists=lambda: True),
+            view: SimpleNamespace(_name="ir.ui.view", model="res.partner", exists=lambda: True),
+            "base.action_partner_form": action,
+        }
+        env = MagicMock()
+        env.ref.side_effect = lambda key, **kw: records.get(key, False)
+        partner = SimpleNamespace(_fields={}, _transient=False, get_view=Mock())
+        env.registry.models = {"res.partner": partner}
+        actions = Mock()
+        actions.sudo.return_value.browse.return_value = action
+        policy = MagicMock()
+        policy.__len__.return_value = 1
+        policy.to_runtime_dict.return_value = {"product_key": "construction.standard", "menu_groups": [
+            {"menus": [{"menu_key": "unrelated", "menu_xmlid": "other.unrelated"}]},
+        ]}
+        policies = Mock()
+        policies.search.return_value = policy
+        models = {"sc.product.policy": policies, "ir.actions.actions": actions,
+                  "ir.actions.act_window": actions, "res.partner": partner}
+        env.__getitem__.side_effect = models.__getitem__
+        env.__contains__.side_effect = models.__contains__
+        probe = SimpleNamespace(env=env, assertEqual=self.assertEqual, assertTrue=self.assertTrue,
+                                assertFalse=self.assertFalse)
+        composition = {"scenarios": [{"key": "directory", "bindings": [{"menu_key": menu}]}]}
+        # Only substitute installed inputs. Use the release service's real selection and registry.
+        with patch.dict(sys.modules):
+            bridge = runpy.run_path(str(impact.ROOT / "addons/smart_core/tests/test_release_preflight_target_validation.py"))
+            hooks = bridge["COMPOSITION"]
+            service = bridge["TARGET"].EditionReleaseSnapshotService
+            with patch.object(hooks, "normalize_product_policy_for_env", side_effect=lambda env, row: row), \
+                    patch.object(hooks, "call_extension_hook_first", return_value=composition), \
+                    patch.object(service, "_project_release_action_view", return_value=None) as projection:
+                partner.get_view.return_value = {"id": 77, "arch": '<form><field name="name"/></form>'}
+                result = selector(probe, scope)
+                self.assertEqual((result["mode"], result["menus"], result["total"]), ("incremental", [menu], 2))
+                partner.get_view.assert_called_once_with(view_id=False, view_type="form", action_id=9)
+                for widget, error in (("many2many_tags", "SOURCE_ACTION_CONTRACT_UNRESOLVED"),
+                                      ("unknown_partner_widget", "SOURCE_ACTION_WIDGET_UNSUPPORTED")):
+                    partner.get_view.return_value = {
+                        "id": 77, "arch": f'<form><field name="category_id" widget="{widget}"/></form>',
+                    }
+                    with self.assertRaisesRegex(AssertionError, error):
+                        selector(probe, scope)
+                projection.assert_called_once_with(env, action, "form")
+                receipt = json.loads(selector.__globals__["print"].call_args.args[0].split("=", 1)[1])
+                self.assertEqual(receipt["source_modules"], ["partner_extra"])
+                issue, = receipt["issues"]
+                self.assertTrue(issue["blocking"])
+                self.assertIn("res.partner / form(77)", issue["message"])
+                self.assertIn("category_id unknown_partner_widget", issue["message"])
+                self.assertEqual(issue["menu_xmlid"], menu)
+                self.assertEqual(issue["action_xmlid"], "base.action_partner_form")
+                self.assertEqual(issue["scene_keys"], ["directory"])
+                partner.get_view.side_effect = LookupError()
+                with self.assertRaisesRegex(AssertionError, "SOURCE_ACTION_VIEW_UNRESOLVED"):
+                    selector(probe, scope)
+                partner.get_view.side_effect = None
+                del records[view]
+                with self.assertRaisesRegex(AssertionError, "unresolved_installed_record"):
+                    selector(probe, scope)
+
+                partner.get_view.reset_mock()
+                del records[menu]
+                with self.assertRaisesRegex(AssertionError, "unresolved_installed_record"):
+                    selector(probe, {"native_widget_impact": {"records": [[menu, "ir.ui.menu"]]}})
+                partner.get_view.assert_not_called()
+
+    def _widget_selector(self):
         # Run the installed selector with an in-memory recordset boundary; no new
         # ORM selector is needed to exercise the scope decision.
         path = impact.ROOT / "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
@@ -273,6 +389,10 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                  "CONFIGURATION_AUXILIARY_CONSUMERS": {},
                  "print": Mock()}
         exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
+        return scope[entry.name]
+
+    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+        selector = self._widget_selector()
         purchase = "fixture.purchase"
         home = "fixture.home"
         unknown = "fixture.missing"
@@ -320,17 +440,17 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 with self.subTest(inputs=inputs, records=records):
                     probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
                                             assertTrue=self.assertTrue, assertFalse=self.assertFalse)
-                    result = scope[entry.name](probe, {"native_widget_impact": {"menus": inputs, "records": records}})
+                    result = selector(probe, {"native_widget_impact": {"menus": inputs, "records": records}})
                     self.assertEqual((result["mode"], result["entries"]), expected)
                     self.assertEqual(result["standalone_actions"], standalone)
             action_model.search.return_value = []
             with self.assertRaisesRegex(AssertionError, "unresolved_wizard_action"):
-                scope[entry.name](probe, {"native_widget_impact": {
+                selector(probe, {"native_widget_impact": {
                     "menus": [purchase], "records": [[wizard_view, "ir.ui.view"]],
                 }})
             menus.pop(wizard_action)
             with self.assertRaisesRegex(AssertionError, f"{wizard_action}.*unresolved_installed_record"):
-                scope[entry.name](probe, {"native_widget_impact": {
+                selector(probe, {"native_widget_impact": {
                     "menus": [purchase], "records": [[wizard_action, "ir.actions.act_window"]],
                 }})
 

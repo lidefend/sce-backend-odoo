@@ -131,6 +131,7 @@ NATIVE_WIDGET_STATUS = {
     'many2many': {'status': 'ready', 'reasonCode': ''},
     'many2many_avatar_user': {'status': 'fallback', 'reasonCode': 'NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK'},
     'many2many_binary': {'status': 'ready', 'reasonCode': ''},
+    'many2many_checkboxes': {'status': 'ready', 'reasonCode': ''},
     'many2many_tags': {'status': 'ready', 'reasonCode': ''},
     'many2one': {'status': 'ready', 'reasonCode': ''},
     'many2one_avatar_employee': {'status': 'ready', 'reasonCode': ''},

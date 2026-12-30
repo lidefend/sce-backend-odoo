@@ -51,7 +51,7 @@ def apply_release(env, *, artifact_path):
     scenarios = (
         source_policy.get("business_scene_composition") or {}
     ).get("scenarios")
-    if not isinstance(scenarios, list) or len(scenarios) != 46:
+    if not isinstance(scenarios, list) or len(scenarios) != artifact["source_draft"]["scenario_count"]:
         raise RuntimeError(
             "LOCAL_PLATFORM_RELEASE_SCENE_COUNT_MISMATCH:"
             f"{len(scenarios) if isinstance(scenarios, list) else 'invalid'}"
@@ -68,25 +68,6 @@ def apply_release(env, *, artifact_path):
     params.set_param(CATALOG_SOURCE_DB_PARAM, EXPECTED_CATALOG_SOURCE_DATABASE)
     params.set_param(PLATFORM_RELEASE_DB_PARAM, EXPECTED_DATABASE)
     service = EditionReleaseSnapshotService(env)
-    draft = service.build_policy_draft_contract(
-        product_key=PRODUCT_KEY,
-        policy_override=source_policy,
-    )
-    blocking = [
-        row
-        for row in (draft.get("preflight_checks") or [])
-        if isinstance(row, dict) and row.get("blocking")
-    ]
-    if blocking:
-        raise RuntimeError(
-            "LOCAL_PLATFORM_RELEASE_PREFLIGHT_BLOCKED:"
-            + json.dumps(
-                blocking,
-                ensure_ascii=False,
-                sort_keys=True,
-                default=str,
-            )
-        )
     result = service.freeze_release_surface(
         product_key=PRODUCT_KEY,
         version=str(artifact["release_version"]),
@@ -101,6 +82,14 @@ def apply_release(env, *, artifact_path):
         raise RuntimeError("LOCAL_PLATFORM_RELEASE_SNAPSHOT_NOT_FOUND")
     if snapshot.state != "released" or not snapshot.is_active or not snapshot.active:
         raise RuntimeError("LOCAL_PLATFORM_RELEASE_SNAPSHOT_NOT_EFFECTIVE")
+    # Native record IDs in a draft fingerprint belong to this database.
+    draft = snapshot.meta_json["release_draft"]
+    frozen = snapshot.snapshot_json["release_draft"]
+    if (snapshot.version != artifact["release_version"]
+            or snapshot.product_key != PRODUCT_KEY
+            or frozen["fingerprint"] != draft["fingerprint"]
+            or frozen["policy_sha256"] != draft["policy_sha256"]):
+        raise RuntimeError("LOCAL_PLATFORM_RELEASE_SNAPSHOT_DRAFT_MISMATCH")
     active_count = (
         env["sc.edition.release.snapshot"]
         .sudo()
@@ -142,6 +131,10 @@ def apply_release(env, *, artifact_path):
             params.get_param(PLATFORM_RELEASE_DB_PARAM, "") or ""
         ),
         "source_revision": artifact["source_revision"],
+        "source_policy_sha256": artifact["source_policy_sha256"],
+        "source_draft": artifact["source_draft"],
+        "release_draft": frozen,
+        "diff_from_active": draft["diff_from_active"],
         "artifact_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "snapshot_id": int(snapshot.id),
         "snapshot_version": str(snapshot.version or ""),

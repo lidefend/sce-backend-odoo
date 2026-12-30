@@ -915,6 +915,9 @@
           "smart_construction_core.menu_sc_material_transfer",
           "smart_construction_core.menu_sc_product_material_return_v1",
           "smart_construction_core.menu_sc_material_loss"
+        ],
+        "master_data": [
+          "smart_construction_core.menu_sc_warehouse_settings"
         ]
       },
       "bindings": [
@@ -954,6 +957,14 @@
           "menu_key": "smart_construction_core.menu_sc_material_loss",
           "intent": "handle",
           "sequence": 5,
+          "center_key": "construction.center.supply_chain",
+          "center_name": "供应链与资源中心",
+          "center_sequence": 50
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_warehouse_settings",
+          "intent": "master_data",
+          "sequence": 6,
           "center_key": "construction.center.supply_chain",
           "center_name": "供应链与资源中心",
           "center_sequence": 50
@@ -2235,8 +2246,8 @@
   ],
   "validation": {
     "scenario_count": 50,
-    "binding_count": 148,
-    "unique_menu_count": 148,
+    "binding_count": 149,
+    "unique_menu_count": 149,
     "direct_platform_count": 26
   }
 }

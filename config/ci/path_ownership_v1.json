@@ -1395,6 +1395,11 @@
         "config/tenant/module_sets.v1.json",
         "scripts/demo/load_full.sh",
         "scripts/demo/load_release.sh",
+        "scripts/dev/local_dev_demo_authority_preflight.py",
+        "scripts/dev/local_dev_demo_authority_verify.sh",
+        "scripts/dev/local_dev_product_release_prepare.py",
+        "scripts/dev/local_platform_release_apply.py",
+        "scripts/verify/test_local_dev_product_release_prepare.py",
         "scripts/dev/local_platform_control.py",
         "scripts/verify/test_local_platform_control.py"
       ],

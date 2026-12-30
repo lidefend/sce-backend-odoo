@@ -1,4 +1,5 @@
 import type { FieldDescriptor } from '@sc/schema';
+import { resolveSemanticRegistration } from '../../app/presentation/professionalComponentRegistry';
 import type { FormSectionFieldSchema, TemplateSelectOption } from './formSection.types';
 import {
   normalizeDeclaredDigits,
@@ -140,10 +141,7 @@ export function buildFormSectionFieldSchemas(
     const relationDisplayText = relationDisplayValue && relationDisplayValue !== 'false'
       ? String(relationOptions.find((item) => String(item.value) === relationDisplayValue)?.label || '').trim()
       : '';
-    const relationModel = String(descriptor.relation || '').trim();
-    const isAttachmentRelation = relationModel.toLowerCase() === 'ir.attachment';
-    const isMany2manyTagField = type === 'many2many' && !isAttachmentRelation;
-    const effectiveWidget = isMany2manyTagField && !widget ? 'many2many_tags' : widget;
+    const collection = type === 'many2many' ? resolveSemanticRegistration(semanticType) : null;
     const many2oneCapabilities = type === 'many2one'
       ? projectMany2oneCapabilities({
         fieldName: field.name,
@@ -161,10 +159,10 @@ export function buildFormSectionFieldSchemas(
         many2oneOpenToken: options.many2oneOpenToken,
       })
       : { relationCreateMode: 'none' as const };
-    const many2manyCapabilities = isMany2manyTagField
+    const many2manyCapabilities = collection?.supportedFieldTypes.includes(type)
       ? {
-          componentRenderer: 'ProfessionalRelationFieldControl' as const,
-          componentKey: 'sc.select.tags',
+          componentRenderer: collection.renderer,
+          componentKey: collection.componentKey,
           relationCreateMode: options.resolveRelationCreateMode(field.name, field.descriptor, field.key),
           relationInlineCreate: options.resolveRelationInlineCreate(field.name, field.descriptor, field.key),
         }
@@ -174,7 +172,7 @@ export function buildFormSectionFieldSchemas(
       name: field.name,
       label: field.label,
       type,
-      widget: effectiveWidget,
+      widget,
       widgetSemantics: semantics,
       readonlyEmptyText: readonlyEmptyText || undefined,
       digits,

@@ -507,6 +507,7 @@
     "refactor/fe-std-01b-03": ".agent/runs/FE-STD-01B-03/run.json",
     "refactor/frontend-runtime-execution-efficiency-20261203": ".agent/runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/run.json",
     "refactor/g1-acceptance-evidence-drift": ".agent/runs/G1-ACCEPTANCE-FINGERPRINT/run.json",
+    "refactor/local-release-readback": ".agent/runs/LOCAL-RELEASE-READBACK/run.json",
     "refactor/native-field-02": ".agent/runs/NATIVE-FIELD-02/run.json",
     "refactor/native-field-03-clean": ".agent/runs/NATIVE-FIELD-03/run.json",
     "refactor/native-field-04": ".agent/runs/NATIVE-FIELD-04/run.json",
@@ -515,6 +516,7 @@
     "refactor/native-partner-01": ".agent/runs/NATIVE-PARTNER-01/run.json",
     "refactor/native-user-01": ".agent/runs/NATIVE-USER-01/run.json",
     "refactor/native-user-02": ".agent/runs/NATIVE-USER-02/run.json",
+    "refactor/native-widget-incremental": ".agent/runs/NATIVE-WIDGET-INCREMENTAL/run.json",
     "refactor/odoo-test-tooling-r2-20261226": ".agent/runs/ODOO-TEST-TOOLING-R2-20261226/run.json",
     "refactor/owned-logic-validation-governance-20261206": ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
     "refactor/p4-delivery-efficiency-20261229": ".agent/runs/P4-DELIVERY-EFFICIENCY-20261229/run.json",
@@ -533,6 +535,8 @@
     "feature/project-purchase-integration": ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
     "fix/project-initiation-audit-1494": ".agent/runs/PROJECT-INITIATION-AUDIT-1494/run.json",
     "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
-    "fix/relation-auxiliary-1503": ".agent/runs/RELATION-AUXILIARY-1503/run.json"
+    "fix/relation-auxiliary-1503": ".agent/runs/RELATION-AUXILIARY-1503/run.json",
+    "feature/native-warehouse-relation-1501": ".agent/runs/WAREHOUSE-JOINT-1501/run.json",
+    "fix/warehouse-settings-1501": ".agent/runs/WAREHOUSE-SETTINGS-1501/run.json"
   }
 }
