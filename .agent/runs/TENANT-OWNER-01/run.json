@@ -183,6 +183,14 @@
       "kind": "isolated_batch_function_replay",
       "verification": "Replay the unpushed R2 intermediate and the corrected batch methods. A mismatched home company is refused before role validation. A/B/X membership forecasts A/B on grant, restores A/B/X only when the last owner source is removed, and retains the independent assignment source. Keeping a second owner source retains A/B. Stored source and execution changes from the prior dual-database case remain unchanged.",
       "boundary": "Offline replay of the real qualification and planning methods using synthetic authority inputs. The final installed R2 assertions remain with the existing product-facts roles selector."
+    },
+    {
+      "kind": "installed_fixture_origin_regression",
+      "review_head": "b1553a8cb66caf18a8079e3680a5e909692671ff",
+      "failure_archive_sha256": "5d755a6d856acba209b4c2c96c6bb6ad2309cb97c15bbc7f8b434df5dace9db5",
+      "finding": "The unchanged employee shortcut passed. The new isolated owner scope fixture correctly rejected an account whose native roots did not carry verified origin for the project role.",
+      "verification": "Create one-company internal account with traceable native roots and attach the project role as an explicit independent source through the native authority service. Then expand company_ids using the native write path so the automatically maintained multi-company group is recorded as a subsequent native change. Preserve grant, overlapping owner sources and revoke comparisons.",
+      "scope": "The fix touches only the installed verification fixture and this run record. No company policy, role source, approval or production XML is changed."
     }
   ]
 }

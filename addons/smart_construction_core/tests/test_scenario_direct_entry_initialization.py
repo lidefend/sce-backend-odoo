@@ -505,6 +505,7 @@ class TestScenarioDirectInitialization(
             shortcut_fixture.rollback()
 
     def _assert_tenant_owner_company_scope(self):
+        from odoo.addons.smart_core.security.group_assignment import verified_sources
         from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
         from ..models.support.approval_reviewer_guard import _company_scoped_reviewers
 
@@ -522,6 +523,7 @@ class TestScenarioDirectInitialization(
             params = self.env["ir.config_parameter"].sudo()
             params.set_param("sc.tenant.bound_tenant_key", tenant_key)
             license_multi_company(self.env, home)
+            internal_group = self.env.ref("base.group_user")
             ordinary_group = self.env.ref("smart_construction_core.group_sc_role_project_user")
             owner_group = self.env.ref("smart_construction_core.group_sc_role_tenant_owner")
             self.assertFalse(owner_group.sc_assignable_user_permission)
@@ -529,9 +531,13 @@ class TestScenarioDirectInitialization(
                 "login": "tenant-owner-company-scope-fixture",
                 "name": "Tenant owner company scope fixture",
                 "company_id": home.id,
-                "company_ids": [(6, 0, companies.ids)],
-                "groups_id": [(6, 0, ordinary_group.ids)],
+                "company_ids": [(6, 0, home.ids)],
+                "groups_id": [(6, 0, internal_group.ids)],
             })
+            project_source = "fixture:independent_project_member"
+            user._sc_replace_group_authority_source(project_source, ordinary_group.ids)
+            user.write({"company_ids": [(6, 0, companies.ids)]})
+            self.assertEqual(verified_sources(user.sc_group_authority_state)[project_source], set(ordinary_group.ids))
             caller = user.with_user(user).with_context(allowed_company_ids=companies.ids)
             ordinary_groups = set(user.groups_id.ids)
             self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
@@ -588,6 +594,7 @@ class TestScenarioDirectInitialization(
             user._sc_replace_group_authority_source(extra_source, [])
             self.assertIn(ordinary_group, user.groups_id)
             self.assertNotIn(owner_group, user.groups_id)
+            self.assertEqual(verified_sources(user.sc_group_authority_state)[project_source], set(ordinary_group.ids))
             self.assertEqual(set(caller._sc_authorized_company_ids()), set(companies.ids))
             self.assertEqual(caller._sc_authorized_company_ids(), projected_after_last_revoke)
             self.assertEqual(_company_scoped_reviewers(user, foreign), user)
