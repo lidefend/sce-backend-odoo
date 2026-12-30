@@ -1201,7 +1201,8 @@ class ProjectProject(models.Model):
             progress_read = self.env['project.progress.entry'].read_group(
                 [('project_id', 'in', self.ids)],
                 ['progress_rate:max'],
-                ['project_id']
+                ['project_id'],
+                lazy=False,
             )
             for rec in progress_read:
                 project_id = rec['project_id'][0]

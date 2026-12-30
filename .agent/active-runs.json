@@ -537,6 +537,7 @@
     "fix/safety-disclosure-fixtures-1496": ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
     "fix/relation-auxiliary-1503": ".agent/runs/RELATION-AUXILIARY-1503/run.json",
     "feature/native-warehouse-relation-1501": ".agent/runs/WAREHOUSE-JOINT-1501/run.json",
-    "fix/warehouse-settings-1501": ".agent/runs/WAREHOUSE-SETTINGS-1501/run.json"
+    "fix/warehouse-settings-1501": ".agent/runs/WAREHOUSE-SETTINGS-1501/run.json",
+    "feature/project-progress-1498": ".agent/runs/PROJECT-PROGRESS-1498/run.json"
   }
 }
