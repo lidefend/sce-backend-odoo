@@ -16,7 +16,9 @@
     "scripts/verify/test_local_environment_readiness.py",
     "scripts/verify/frontend_dev_incremental.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/test_ci_path_ownership.py"
   ],
   "environment": {
     "kind": "offline",
@@ -25,7 +27,7 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.local.development_lifecycle.unit verify.local.env.readiness.unit verify.baseline.iteration.execution.policy verify.agent.ledger.unit audit.verification.lane_coverage.check verify.frontend.dev.incremental.unit",
+      "entrypoint": "make verify.local.development_lifecycle.unit verify.local.env.readiness.unit verify.baseline.iteration.execution.policy verify.agent.ledger.unit audit.verification.lane_coverage.check verify.frontend.dev.incremental.unit verify.ci.path_ownership.unit verify.ci.workflow.contract",
       "reason": "Exercise scoped orchestration, draft readback and non-commit on invalid projection offline."
     },
     "remote_integration": {

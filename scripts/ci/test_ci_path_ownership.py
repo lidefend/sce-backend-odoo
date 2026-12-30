@@ -63,13 +63,27 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertFalse(result.backend_runtime_changed)
 
     def test_demo_loading_selects_local_lifecycle(self):
-        for path in ("scripts/demo/load_full.sh", "scripts/demo/load_release.sh"):
+        for path in (
+            "scripts/demo/load_full.sh",
+            "scripts/demo/load_release.sh",
+            "scripts/dev/local_dev_demo_authority_preflight.py",
+            "scripts/dev/local_dev_demo_authority_verify.sh",
+            "scripts/dev/local_dev_product_release_prepare.py",
+            "scripts/dev/local_platform_release_apply.py",
+            "scripts/verify/test_local_dev_product_release_prepare.py",
+        ):
             with self.subTest(path=path):
                 result = ownership.classify_paths([path])
                 self.assertFalse(result.unknown_paths)
+                self.assertEqual(result.category_for(path).id, "local_platform_control")
+                self.assertEqual(result.category_for(path).risk, "high")
+                self.assertFalse(result.backend_runtime_changed)
                 self.assertTrue(result.control_plane_changed)
                 self.assertEqual(set(result.local_tool_checks), {"verify.local.development_lifecycle.unit"})
                 self.assertEqual(set(result.tool_checks), set(result.local_tool_checks))
+
+        neighbour = "scripts/dev/local_dev_product_release_prepare_v2.py"
+        self.assertEqual(ownership.classify_paths([neighbour]).unknown_paths, (neighbour,))
 
     def test_only_opted_in_pure_owners_are_local_targets(self):
         result = ownership.classify_paths([
