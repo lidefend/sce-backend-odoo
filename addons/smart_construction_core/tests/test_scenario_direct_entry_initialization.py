@@ -2286,15 +2286,20 @@ class TestScenarioDirectInitialization(
         with self.assertRaisesRegex(UserError, "不能修改业务内容"):
             patrol.write({"pass_rate": 99})
 
-        groups = self.env.ref("base.group_user") | self.env.ref(
-            "smart_construction_core.group_sc_role_project_manager",
-        )
+        role = self.env["sc.business.role"].search([
+            ("company_id", "=", project.company_id.id), ("source_kind", "=", "product_default"),
+            ("code", "=", "pm"),
+        ]).ensure_one()
         manager = self.env["res.users"].with_context(no_reset_password=True).create({
             "name": "进度计量项目经理", "login": "product-fact-progress-entry-project-manager",
             "company_id": project.company_id.id,
             "company_ids": [fields.Command.set(project.company_id.ids)],
-            "groups_id": [fields.Command.set(groups.ids)], "notification_type": "inbox",
+            "sc_business_role_selection_ids": [fields.Command.set(role.ids)],
+            "notification_type": "inbox",
         })
+        assignment = role.assignment_ids.filtered(lambda row: row.user_id == manager).ensure_one()
+        self.assertEqual(assignment.state, "active")
+        self.assertEqual(assignment.version_id, role.current_version_id)
         project.write({"user_id": manager.id, "manager_id": manager.id})
         wbs = self.env["construction.work.breakdown"].create({
             "name": "进度计量验证结构", "code": "native-progress", "project_id": project.id,
@@ -2304,6 +2309,8 @@ class TestScenarioDirectInitialization(
             allowed_company_ids=project.company_id.ids,
         )
         self.assertFalse(progress_model.env.su)
+        for source in (project, wbs):
+            self.assertEqual(progress_model.env[source._name].search([("id", "=", source.id)]).ids, source.ids)
         api = ApiDataHandler(progress_model.env)
         values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}
         self._assert_native_draft_creation(progress_model, values, "submitted")
