@@ -70,14 +70,16 @@ def write_docker_archive(path: Path, tags: list[str], config_digest: str) -> Non
         handle.addfile(member, io.BytesIO(payload))
 
 
-def write_candidate(root: Path) -> None:
+def write_candidate(root: Path, *, version: str = VERSION) -> None:
+    backend_tags = [f"ghcr.io/lidefend/sce-product:{version}", BACKEND_TAGS[1]]
+    frontend_tags = [f"ghcr.io/lidefend/sce-frontend:{version}", FRONTEND_TAGS[1]]
     (root / "candidate-contract.sha256").write_text(CONTRACT + "\n", encoding="utf-8")
     archive = root / "candidate-image.tar"
     config_digest = "e" * 64
-    write_docker_archive(archive, BACKEND_TAGS, config_digest)
+    write_docker_archive(archive, backend_tags, config_digest)
     frontend_archive = root / "candidate-frontend-image.tar"
     frontend_config_digest = "9" * 64
-    write_docker_archive(frontend_archive, FRONTEND_TAGS, frontend_config_digest)
+    write_docker_archive(frontend_archive, frontend_tags, frontend_config_digest)
     frontend = "d" * 64
     (root / "frontend-build.sha256").write_text(frontend + "\n", encoding="utf-8")
     (root / "reloaded-image-id.txt").write_text(IMAGE_ID + "\n", encoding="utf-8")
@@ -90,11 +92,11 @@ def write_candidate(root: Path) -> None:
         "oci_revision": SHA,
         "container_source_revision": SHA,
         "source_tree_sha": TREE,
-        "product_version": VERSION,
-        "image": f"ghcr.io/lidefend/sce-product:{VERSION}",
-        "image_tags": list(BACKEND_TAGS),
-        "frontend_image": f"ghcr.io/lidefend/sce-frontend:{VERSION}",
-        "frontend_image_tags": list(FRONTEND_TAGS),
+        "product_version": version,
+        "image": f"ghcr.io/lidefend/sce-product:{version}",
+        "image_tags": backend_tags,
+        "frontend_image": f"ghcr.io/lidefend/sce-frontend:{version}",
+        "frontend_image_tags": frontend_tags,
         "registry_repository": "ghcr.io/lidefend/sce-product",
         "frontend_registry_repository": "ghcr.io/lidefend/sce-frontend",
         "local_image_id": IMAGE_ID,
@@ -210,6 +212,21 @@ class ReleaseCandidateReportTests(unittest.TestCase):
             self.assertIn("sbom.cyclonedx.json", payload["artifacts"]["sha256"])
             self.assertIn("candidate-contract.sha256", payload["artifacts"]["sha256"])
 
+    def test_ready_report_accepts_stable_but_rejects_mismatched_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_candidate(root, version="2.0.0")
+            with self.assertRaisesRegex(report.CandidateReportError, "version"):
+                self.build(root, expected_version="2.0.0-rc.2")
+            payload = self.build(root, expected_version="2.0.0")
+            self.assertEqual(payload["source"]["product_version"], "2.0.0")
+            schema = json.loads(
+                (ROOT / "schemas/release/release_candidate_report.v1.schema.json").read_text()
+            )
+            Draft202012Validator(schema).validate(payload)
+            self.assertFalse(payload["external_effects"]["registry_push"])
+            self.assertFalse(payload["external_effects"]["deployment"])
+
     def test_report_fails_closed_on_remote_scan_or_architecture_drift(self):
         cases = (
             {"remote_main": {"github": SHA, "gitee": "e" * 40}},
@@ -295,10 +312,13 @@ class ReleaseCandidateReportTests(unittest.TestCase):
         Draft202012Validator(schema).validate(payload)
 
     def test_version_and_artifact_path_are_deterministic(self):
-        self.assertEqual(pipeline.validate_version(VERSION), VERSION)
-        self.assertEqual(pipeline.artifact_directory(VERSION).name, VERSION)
-        with self.assertRaises(pipeline.CandidatePipelineError):
-            pipeline.validate_version("rc.5")
+        for version in (VERSION, "2.0.0", "2.0.0-rc.2"):
+            with self.subTest(version=version):
+                self.assertEqual(pipeline.validate_version(version), version)
+                self.assertEqual(pipeline.artifact_directory(version).name, version)
+        for version in ("rc.5", "02.0.0", "2.0.0-beta.1", "2.0.0-rc.02", "2.0.0 "):
+            with self.subTest(version=version), self.assertRaises(pipeline.CandidatePipelineError):
+                pipeline.validate_version(version)
 
     def test_merge_main_uses_preserved_pr_head_for_required_checks(self):
         pr_head = "f" * 40

@@ -43,12 +43,14 @@ def carriers() -> tuple[dict, dict, str, dict]:
     runtime = {
         "demo": {
             "git_sha": SHA,
+            "source_revision": SHA,
             "environment": "daily",
             "product_version": "9.8.7-rc.20",
             "frontend_build_sha256": FINGERPRINT,
         },
         "platform_control": {
             "git_sha": SHA,
+            "source_revision": SHA,
             "environment": "daily",
             "product_version": "9.8.7-rc.20",
             "frontend_build_sha256": FINGERPRINT,
@@ -60,15 +62,28 @@ def carriers() -> tuple[dict, dict, str, dict]:
 class DailyRuntimeBuildIdentityTest(unittest.TestCase):
     def assert_mismatch(self, key: str, carriers_value: tuple[dict, dict, str, dict]):
         mismatches = identity.identity_mismatches(
-            SHA, "daily", *carriers_value
+            SHA, "daily", *carriers_value, "9.8.7-rc.20"
         )
         self.assertIn(key, {row["key"] for row in mismatches})
 
     def test_all_four_identity_carriers_agree(self):
         self.assertEqual(
-            identity.identity_mismatches(SHA, "daily", *carriers()),
+            identity.identity_mismatches(SHA, "daily", *carriers(), "9.8.7-rc.20"),
             [],
         )
+
+    def test_matching_carriers_do_not_override_the_source_version(self):
+        errors = identity.identity_mismatches(SHA, "daily", *carriers(), "9.8.7-rc.2")
+        self.assertEqual({item["key"] for item in errors}, {
+            "build_info.version", "runtime_demo.product_version",
+            "runtime_platform.product_version", "receipt.product_version",
+        })
+
+    def test_correct_git_sha_cannot_hide_stale_served_revision(self):
+        for key, label in (("demo", "demo"), ("platform_control", "platform")):
+            build, runtime, head, receipt = carriers()
+            runtime[key]["source_revision"] = OTHER
+            self.assert_mismatch(f"runtime_{label}.source_revision", (build, runtime, head, receipt))
 
     def test_each_identity_carrier_is_a_negative_case(self):
         build, runtime, head, receipt = carriers()
@@ -122,7 +137,7 @@ class DailyRuntimeBuildIdentityTest(unittest.TestCase):
             receipt.pop(key)
             with self.subTest(key=key):
                 self.assertTrue(
-                    identity.identity_mismatches(SHA, "daily", build, runtime, head, receipt)
+                    identity.identity_mismatches(SHA, "daily", build, runtime, head, receipt, "9.8.7-rc.20")
                 )
 
     def test_retention_keeps_newest_thirty_timestamp_directories(self):

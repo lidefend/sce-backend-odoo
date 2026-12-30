@@ -22,10 +22,14 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+import daily_runtime_product_version as product_version  # noqa: E402
+
 REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
 CONFIRMATION = "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -147,6 +151,12 @@ with lock_path.open("a+b") as lock:
     def rows_for(key):
         return [i for i, row in enumerate(rows) if row.startswith(key + "=")]
 
+    version = git("show", expected_sha + ":VERSION")
+    source_version = version.stdout.strip()
+    version_rows = rows_for("SC_PRODUCT_VERSION")
+    if (version.returncode or not source_version or len(version_rows) != 1
+            or rows[version_rows[0]].split("=", 1)[1].strip() != source_version):
+        raise SystemExit(tag + " BLOCKED duty does not declare the source VERSION")
     source_rows = rows_for(SOURCE_KEY)
     if len(source_rows) != 1:
         raise SystemExit(tag + " BLOCKED duty env file must declare exactly one " + SOURCE_KEY)
@@ -192,23 +202,21 @@ with lock_path.open("a+b") as lock:
             restart(duty, env_path)
             raise SystemExit(tag + " BLOCKED governed duty restart failed; env restored")
 
+    def matches(served):
+        return (served and served.get("git_sha") == expected_sha
+                and served.get("source_revision") == expected_sha
+                and served.get("product_version") == source_version
+                and served.get("environment") == deployment_env)
+
     deadline = time.time() + 180
     served = None
     while time.time() < deadline:
         served = readback()
-        if (
-            served
-            and served.get("git_sha") == expected_sha
-            and served.get("environment") == deployment_env
-        ):
+        if matches(served):
             break
         time.sleep(6)
 
-    ok = bool(
-        served
-        and served.get("git_sha") == expected_sha
-        and served.get("environment") == deployment_env
-    )
+    ok = bool(matches(served))
     if not ok and changed:
         shutil.copy2(backup_path, env_path)
         restart(duty, env_path)
@@ -290,6 +298,7 @@ def align(
     deployment_environment: str = "daily",
 ) -> dict[str, object]:
     preflight(expected_sha, ssh_host, duty, deployment_environment)
+    expected_version = product_version.source_version(ROOT, expected_sha)
     command = [
         "ssh",
         "-o",
@@ -325,6 +334,8 @@ def align(
         or evidence.get("rolled_back") is not False
         or not isinstance(served, dict)
         or served.get("git_sha") != expected_sha
+        or served.get("source_revision") != expected_sha
+        or served.get("product_version") != expected_version
         or served.get("environment") != deployment_environment
     ):
         raise AlignError("remote source-revision alignment evidence differs")
@@ -348,7 +359,7 @@ def main() -> int:
             args.base_url,
             args.deployment_environment,
         )
-    except AlignError as exc:
+    except (AlignError, product_version.ProductVersionError) as exc:
         raise SystemExit(f"[daily.runtime.source_revision.align] BLOCKED: {exc}") from exc
     report = Path(args.report)
     report.parent.mkdir(parents=True, exist_ok=True)

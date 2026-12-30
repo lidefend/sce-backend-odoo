@@ -18,6 +18,8 @@ import production_customer_package as customer_package
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLE_CUSTOMER_MODULE = ROOT / "customer_addons" / "sce_customer_sample"
+VERSION = (ROOT / "VERSION").read_text().strip()
+NEXT_MAJOR = int(VERSION.split(".", 1)[0]) + 1
 
 
 class ReleaseSetTest(unittest.TestCase):
@@ -36,7 +38,7 @@ class ReleaseSetTest(unittest.TestCase):
         }))
         data = {
             "schema_version": "sce.production_release_set.v5",
-            "release_version": (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip(),
+            "release_version": VERSION,
             "product_sha": "a" * 40,
             "product_tree": "b" * 40,
             "product_image": "ghcr.io/lidefend/sce-product@sha256:" + "c" * 64,
@@ -53,7 +55,7 @@ class ReleaseSetTest(unittest.TestCase):
             "customer_package_schema_version": "sce.tenant_customer_addon_package.v2",
             "customer_package_build_product_sha": "f" * 40,
             "customer_package_minimum_product_version": "1.0.0-rc.6",
-            "customer_package_maximum_product_version_exclusive": "2.0.0",
+            "customer_package_maximum_product_version_exclusive": f"{NEXT_MAJOR}.0.0",
             "customer_package_product_key": "sce-product",
             "customer_package_signature_key_id": "release-key",
             "customer_modules": ["sce_customer_sample"],
@@ -354,7 +356,7 @@ class ReleaseSetTest(unittest.TestCase):
             lock_path, data = self.fixture(Path(temporary))
             manifest_path = Path(data["customer_package_manifest"])
             manifest = json.loads(manifest_path.read_text())
-            manifest["maximum_product_version_exclusive"] = "3.0.0"
+            manifest["maximum_product_version_exclusive"] = f"{NEXT_MAJOR + 1}.0.0"
             manifest_path.write_text(json.dumps(manifest))
             with self.assertRaisesRegex(
                 target.ReleaseSetError, "CUSTOMER_MANIFEST_DIGEST_MISMATCH"
@@ -364,8 +366,8 @@ class ReleaseSetTest(unittest.TestCase):
     def test_out_of_range_target_version_and_old_lock_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             lock_path, data = self.fixture(Path(temporary))
-            data["customer_package_minimum_product_version"] = "2.0.0"
-            data["customer_package_maximum_product_version_exclusive"] = "3.0.0"
+            data["customer_package_minimum_product_version"] = f"{NEXT_MAJOR}.0.0"
+            data["customer_package_maximum_product_version_exclusive"] = f"{NEXT_MAJOR + 1}.0.0"
             lock_path.write_text(json.dumps(data))
             with self.assertRaisesRegex(target.ReleaseSetError, "TARGET_INCOMPATIBLE"):
                 target.load_lock(lock_path)

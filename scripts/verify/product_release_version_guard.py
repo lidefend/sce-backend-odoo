@@ -67,6 +67,17 @@ def has_release_version_duplicate(relative: Path, content: str, version: str) ->
     if is_registered_historical_identity(relative, content):
         return False
     token = version_token_pattern(version)
+    if "-" not in version:
+        # Stable product versions can coincide with protocol and dependency
+        # versions. Match explicit product and release identity declarations.
+        key = (
+            r"(?:SC_PRODUCT_VERSION|PRODUCT_VERSION|product_version|productVersion"
+            r"|release_version|page_version|org\.opencontainers\.image\.version)"
+        )
+        token = re.compile(
+            rf"""(?<![\w.])["']?{key}["']?(?:\s*[:=]\s*|[ \t]+)["'`]?"""
+            rf"{re.escape(version)}(?![0-9A-Za-z.-])"
+        )
     for line in content.splitlines():
         if relative == HISTORICAL_VERSION_REPORT and HISTORICAL_VERSION_LINE.fullmatch(line):
             continue
@@ -134,6 +145,16 @@ def validate_derived_version_observations(root: Path, version: str) -> list[str]
                 f"derived product-version observation does not match VERSION: {relative}:{'.'.join(expected_path)}"
             )
         matching_paths = scalar_paths(payload, version)
+        if "-" not in version:
+            protocol_keys = {"contract_version", "schema_version"}
+            matching_paths = [path for path in matching_paths if path[-1] not in protocol_keys]
+            # Exclude only known protocol fields. Count the remaining raw
+            # tokens as well to catch duplicate JSON keys lost by parsing.
+            content = re.sub(
+                rf'"(?:contract_version|schema_version)"\s*:\s*"{re.escape(version)}"',
+                "",
+                content,
+            )
         if matching_paths != [expected_path] or len(token.findall(content)) != 1:
             errors.append(
                 f"derived product-version observation is not unique: {relative}"

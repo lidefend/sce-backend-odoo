@@ -1614,6 +1614,9 @@
       "id": "release_security_control_plane",
       "patterns": [
         ".github/workflows/**",
+        "schemas/release/release_candidate_report.v1.schema.json",
+        "schemas/release/release_publication_plan.v1.schema.json",
+        "schemas/release/release_publication_report.v1.schema.json",
         "scripts/release/**",
         "scripts/ops/**",
         "scripts/retired/**",

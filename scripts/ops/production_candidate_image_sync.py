@@ -11,21 +11,23 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "release"))
+
+from product_release import publication_is_prerelease
 CANDIDATE_ROOT = ROOT / "artifacts/release/candidates"
 SSH_TARGET = "sc-prod"
 CONFIRMATION = "YES_SYNC_VERIFIED_CANDIDATE_IMAGE"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 CHECKSUM = re.compile(r"^[0-9a-f]{64}$")
 CONTENT_ID = re.compile(r"^sha256:[0-9a-f]{64}$")
-IMAGE_REF = re.compile(
-    r"^ghcr\.io/lidefend/sce-product:(?:[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+|sha-[0-9a-f]{12})$"
-)
+SOURCE_TAG = re.compile(r"^sha-[0-9a-f]{12}$")
 OCI_BLOB = re.compile(r"^blobs/sha256/([0-9a-f]{64})$")
 OCI_METADATA = frozenset({"index.json", "manifest.json", "oci-layout"})
 REMOTE_CACHE_ROOT = "/data/backups/sc_candidate_image_blob_cache"
@@ -117,8 +119,16 @@ def validate_archive(path: Path, expected_digest: str) -> tuple[Path, str]:
 
 
 def validate_image_identity(image_ref: str, expected_content_id: str) -> None:
-    if not IMAGE_REF.fullmatch(image_ref):
+    repository, _, tag = image_ref.rpartition(":")
+    if repository != "ghcr.io/lidefend/sce-product":
         raise SyncError("candidate image reference is outside the governed product namespace")
+    if not SOURCE_TAG.fullmatch(tag):
+        try:
+            publication_is_prerelease(tag)
+        except ValueError as exc:
+            raise SyncError(
+                "candidate image reference is outside the governed product namespace"
+            ) from exc
     if not CONTENT_ID.fullmatch(expected_content_id):
         raise SyncError("candidate image content ID is invalid")
     observed = run(["docker", "image", "inspect", image_ref, "--format", "{{.Id}}"])

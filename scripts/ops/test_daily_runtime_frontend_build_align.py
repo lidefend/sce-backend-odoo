@@ -116,6 +116,11 @@ def call_align(**overrides: object):
 
 
 class DailyRuntimeFrontendBuildAlignTests(unittest.TestCase):
+    def setUp(self):
+        source = mock.patch.object(build_module.product_version, "source_version", return_value="9.8.7-rc.20")
+        source.start()
+        self.addCleanup(source.stop)
+
     def test_preflight_requires_confirmation(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(build_module.BuildError, "confirmation"):
@@ -218,6 +223,15 @@ class DailyRuntimeFrontendBuildAlignTests(unittest.TestCase):
             self.assertEqual(build_module.reuse_hint(write_receipt(directory, status="BLOCKED"), SHA), ("", ""))
             self.assertEqual(build_module.reuse_hint(write_receipt(directory, fingerprint="nope"), SHA), ("", ""))
             self.assertEqual(build_module.reuse_hint(write_receipt(directory, entry_asset="../evil.js"), SHA), ("", ""))
+
+    def test_both_build_reports_must_match_frozen_version_and_sha(self):
+        for key, value in (("version", "9.8.7-rc.31"), ("sha", OLD_SHA)):
+            info = {**json.loads(evidence())["build_info"], key: value}
+            result = mock.Mock(returncode=0, stdout=evidence(build_info=info, served_build_info=info))
+            with self.subTest(key=key), mock.patch.dict(os.environ, CONFIRM), mock.patch.object(
+                build_module, "run", return_value=result
+            ), self.assertRaisesRegex(build_module.BuildError, "evidence differs"):
+                call_align()
 
     def test_align_accepts_matching_evidence(self) -> None:
         completed = mock.Mock(returncode=0, stdout=evidence(), stderr=b"")

@@ -20,6 +20,20 @@ SPEC.loader.exec_module(sync)
 
 
 class CandidateImageSyncTests(unittest.TestCase):
+    def test_version_and_source_tag_use_the_same_content_validation(self):
+        repository = "ghcr.io/lidefend/sce-product"
+        content = "sha256:" + "a" * 64
+        for tag in ("2.0.0", "2.0.0-rc.2", "sha-" + "b" * 12):
+            with self.subTest(tag=tag), mock.patch.object(sync, "run", return_value=content) as run:
+                ref = f"{repository}:{tag}"
+                sync.validate_image_identity(ref, content)
+                run.assert_called_once_with(["docker", "image", "inspect", ref, "--format", "{{.Id}}"])
+        for ref in (f"{repository}:2.0.0-beta.1", f"{repository}:latest", "elsewhere:2.0.0"):
+            with self.subTest(ref=ref), mock.patch.object(sync, "run") as run:
+                with self.assertRaises(sync.SyncError):
+                    sync.validate_image_identity(ref, content)
+                run.assert_not_called()
+
     def test_archive_must_be_inside_candidate_root_and_match_digest(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(
             sync, "CANDIDATE_ROOT", Path(temporary)

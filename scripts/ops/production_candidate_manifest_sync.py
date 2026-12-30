@@ -11,18 +11,21 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "release"))
+
+from product_release import publication_is_prerelease
 SECURE_ROOT = ROOT.parent / ".secure"
 SSH_TARGET = "sc-prod"
 CONFIRMATION = "YES_SYNC_VERIFIED_CANDIDATE_MANIFESTS"
 FILES = ("image-manifest.json", "product-release-manifest.json", "product-release-manifest.sha256")
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
-VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$")
 
 
 class SyncError(RuntimeError):
@@ -129,8 +132,12 @@ def preflight(expected_main_sha: str) -> None:
 
 
 def validate(directory: Path, source_sha: str, image_digest: str, version: str) -> dict[str, str]:
-    if not FULL_SHA.fullmatch(source_sha) or not DIGEST.fullmatch(image_digest) or not VERSION.fullmatch(version):
+    if not FULL_SHA.fullmatch(source_sha) or not DIGEST.fullmatch(image_digest):
         raise SyncError("candidate identity is invalid")
+    try:
+        publication_is_prerelease(version)
+    except ValueError as exc:
+        raise SyncError("candidate identity is invalid") from exc
     if directory.is_symlink() or not directory.is_dir():
         raise SyncError("candidate manifest directory is missing or unsafe")
     resolved = directory.resolve()

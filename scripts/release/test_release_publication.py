@@ -53,10 +53,11 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_fixture(root: Path, *, ready: bool = True) -> Path:
+def write_fixture(root: Path, *, ready: bool = True, version: str = VERSION) -> Path:
     for relative in (
         "make/release.mk",
         "scripts/release/release_publication.py",
+        "scripts/release/product_release.py",
     ):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +77,7 @@ def write_fixture(root: Path, *, ready: bool = True) -> Path:
         / "artifacts"
         / "release"
         / "candidates"
-        / VERSION
+        / version
         / "attempts"
         / CANDIDATE_ATTEMPT
     )
@@ -94,14 +95,14 @@ def write_fixture(root: Path, *, ready: bool = True) -> Path:
         "schema_version": 3,
         "source_sha": SOURCE,
         "source_tree_sha": TREE,
-        "product_version": VERSION,
+        "product_version": version,
         "publish_status": "not_published",
         "image_digest": None,
         "frontend_image_digest": None,
         "registry_repository": publication.REGISTRY_REPOSITORY,
         "frontend_registry_repository": publication.FRONTEND_REGISTRY_REPOSITORY,
-        "image_tags": list(BACKEND_TAGS),
-        "frontend_image_tags": list(FRONTEND_TAGS),
+        "image_tags": [f"{publication.REGISTRY_REPOSITORY}:{version}", BACKEND_TAGS[1]],
+        "frontend_image_tags": [f"{publication.FRONTEND_REGISTRY_REPOSITORY}:{version}", FRONTEND_TAGS[1]],
         "local_image_id": IMAGE_ID,
         "frontend_local_image_id": FRONTEND_IMAGE_ID,
     }
@@ -128,7 +129,7 @@ def write_fixture(root: Path, *, ready: bool = True) -> Path:
         "source": {
             "commit_sha": SOURCE,
             "tree_sha": TREE,
-            "product_version": VERSION,
+            "product_version": version,
             "pipeline_contract_sha256": TOOL_CONTRACT,
             "remote_main": {"github": SOURCE, "gitee": SOURCE},
             "required_checks": {
@@ -292,12 +293,12 @@ class FakeBackend:
     def release(self, tag):
         return self.release_payload
 
-    def create_release(self, tag, title, notes_path):
+    def create_release(self, tag, title, notes_path, *, prerelease):
         self.events.append("release_create")
         self.release_payload = {
             "tagName": tag,
             "isDraft": False,
-            "isPrerelease": True,
+            "isPrerelease": prerelease,
             "url": "https://example.invalid/release",
             "targetCommitish": SOURCE,
             "body": notes_path.read_text(encoding="utf-8"),
@@ -311,6 +312,81 @@ class FakeBackend:
 
 
 class PublicationContractTests(unittest.TestCase):
+    def test_stable_and_rc_create_the_correct_github_release_type(self):
+        backend = publication.ExternalBackend()
+        for version, prerelease in (("2.0.0", False), ("2.0.0-rc.2", True)):
+            with self.subTest(version=version):
+                tag = f"v{version}"
+                with mock.patch.object(backend, "run") as run, mock.patch.object(
+                    backend, "release", return_value={"tagName": tag}
+                ):
+                    backend.create_release(tag, version, Path("notes"), prerelease=prerelease)
+                command = run.call_args.args[0]
+                self.assertEqual(command[:4], ["gh", "release", "create", tag])
+                self.assertIn("--verify-tag", command)
+                self.assertEqual("--prerelease" in command, prerelease)
+
+    def test_stable_and_rc_resume_only_with_matching_release_type_and_tag(self):
+        for version, prerelease in (("2.0.0", False), ("2.0.0-rc.2", True)):
+            with self.subTest(version=version):
+                root = self.root / ("resume-stable" if not prerelease else "resume-rc")
+                candidate = write_fixture(root, version=version)
+                backend = FakeBackend()
+                backend.fail_release_once = True
+                pipe = self.pipeline(root=root, version=version, backend=backend)
+                with self.assertRaises(publication.PublicationError):
+                    pipe.execute()
+                original_release = dict(backend.release_payload)
+                self.assertEqual(original_release["tagName"], f"v{version}")
+                self.assertIs(original_release["isPrerelease"], prerelease)
+                self.assertEqual(backend.tags, {"origin": SOURCE, "gitee-mirror": SOURCE})
+                self.assertEqual(
+                    {ref for ref in backend.registry if ":candidate-" not in ref},
+                    {
+                        f"{publication.REGISTRY_REPOSITORY}:{version}",
+                        BACKEND_TAGS[1],
+                        f"{publication.FRONTEND_REGISTRY_REPOSITORY}:{version}",
+                        FRONTEND_TAGS[1],
+                    },
+                )
+                overrides = dict(
+                    root=root, version=version, backend=backend,
+                    requested_publication_attempt_id=pipe.attempt_dir.name,
+                )
+                external_writes = list(backend.events)
+                for wrong in ({"isPrerelease": not prerelease}, {"tagName": "v9.0.0"}):
+                    backend.release_payload = original_release | wrong
+                    with self.assertRaisesRegex(publication.PublicationError, "Release identity"):
+                        self.pipeline(**overrides).execute()
+                    self.assertEqual(backend.events, external_writes)
+                backend.release_payload = original_release
+                result = self.pipeline(**overrides).execute()
+                self.assertTrue(result["PUBLICATION_COMPLETE"])
+                self.assertEqual(backend.events, external_writes)
+                self.assertEqual(candidate.parent.parent.name, version)
+
+    def test_stable_release_recovery_rechecks_published_status_before_completion(self):
+        version = "2.0.0"
+        root = self.root / "recovery-stable"
+        write_fixture(root, version=version)
+        backend = FakeBackend()
+        pipe = self.pipeline(root=root, version=version, backend=backend)
+        with mock.patch.object(pipe, "write_publication_manifest", side_effect=RuntimeError("stop")):
+            with self.assertRaisesRegex(RuntimeError, "stop"):
+                pipe.execute()
+        self.assertEqual(pipe.state["state"], "RELEASE_PUBLISHED")
+        overrides = dict(
+            root=root, version=version, backend=backend,
+            requested_publication_attempt_id=pipe.attempt_dir.name,
+        )
+        backend.release_payload["isPrerelease"] = True
+        external_writes = list(backend.events)
+        with self.assertRaisesRegex(publication.PublicationError, "Release identity"):
+            self.pipeline(**overrides).execute()
+        self.assertEqual(backend.events, external_writes)
+        backend.release_payload["isPrerelease"] = False
+        self.assertTrue(self.pipeline(**overrides).execute()["PUBLICATION_COMPLETE"])
+
     def test_registry_digest_reads_oci_index_identity(self):
         digest = "sha256:" + "d" * 64
         completed = mock.Mock(
@@ -870,7 +946,7 @@ class PublicationContractTests(unittest.TestCase):
             )
             notes = pipe.release_notes(plan, digest, frontend_digest)
             release = self.backend.create_release(
-                f"v{VERSION}", f"{VERSION} release candidate", notes
+                f"v{VERSION}", f"{VERSION} release candidate", notes, prerelease=pipe.prerelease
             )
             pipe.transition(
                 "RELEASE_PUBLISHED",
@@ -922,7 +998,7 @@ class PublicationContractTests(unittest.TestCase):
             )
             notes = pipe.release_notes(plan, digest, frontend_digest)
             release = self.backend.create_release(
-                f"v{VERSION}", f"{VERSION} release candidate", notes
+                f"v{VERSION}", f"{VERSION} release candidate", notes, prerelease=pipe.prerelease
             )
             pipe.transition(
                 "RELEASE_PUBLISHED",
@@ -1039,6 +1115,9 @@ class PublicationContractTests(unittest.TestCase):
     def test_version_attempt_sha_and_symlink_inputs_are_rejected(self):
         invalid = (
             {"version": "../rc.5"},
+            {"version": "2.0.0-beta.1"},
+            {"version": "2.0.0-rc.02"},
+            {"version": " 2.0.0"},
             {"version": f"{VERSION};touch /tmp/x"},
             {"candidate_attempt_id": "../../escape"},
             {"expected_source_sha": "a" * 39},

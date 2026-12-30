@@ -1,0 +1,183 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-VERSION-IDENTITY-20261230",
+  "goal": ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
+  "record": ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+  "branch": "feature/daily-version-identity",
+  "baseline_sha": "d34eb4c18c1c047e8d4e1dae2332f48dc15073dc",
+  "status": "active",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
+    ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
+    ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+    "VERSION",
+    "config/ci/path_ownership_v1.json",
+    "docs/contract/snapshots/system_init_intent_admin.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "schemas/release/release_candidate_report.v1.schema.json",
+    "schemas/release/release_publication_plan.v1.schema.json",
+    "schemas/release/release_publication_report.v1.schema.json",
+    "scripts/ops/daily_runtime_build_identity.py",
+    "scripts/ops/daily_runtime_frontend_build_align.py",
+    "scripts/ops/daily_runtime_product_version.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/daily_runtime_source_revision_align.py",
+    "scripts/ops/production_candidate_image_sync.py",
+    "scripts/ops/production_candidate_manifest_sync.py",
+    "scripts/ops/production_release_config_promote.py",
+    "scripts/ops/test_daily_runtime_build_identity.py",
+    "scripts/ops/test_daily_runtime_frontend_build_align.py",
+    "scripts/ops/test_daily_runtime_product_version.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py",
+    "scripts/ops/test_daily_runtime_source_revision_align.py",
+    "scripts/ops/test_production_candidate_image_sync.py",
+    "scripts/ops/test_production_candidate_manifest_sync.py",
+    "scripts/ops/test_production_release_config_promote.py",
+    "scripts/release/product_release.py",
+    "scripts/release/release_candidate.py",
+    "scripts/release/release_publication.py",
+    "scripts/release/test_customer_package_preflight.py",
+    "scripts/release/test_product_release.py",
+    "scripts/release/test_production_release_set.py",
+    "scripts/release/test_release_candidate.py",
+    "scripts/release/test_release_publication.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/product_release_version_guard.py",
+    "scripts/verify/test_product_release_version_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing daily release tests with isolated inputs, no runtime."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.product_version.unit verify.daily.runtime.deployment_identity.unit verify.agent.ledger.unit verify.release.tooling verify.production.release_contract verify.product.release.version",
+      "reason": "Exercise exact source version, publication proof, hotfix and resume against served identities."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<frozen-main-sha>",
+      "reason": "The final stable source, including publication and daily identity tooling, must qualify on the frozen main."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "P4 release identity only. No shared product contract changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
+  "checks": {
+    "daily_product_version": {
+      "target": "verify.daily.runtime.product_version.unit",
+      "inputs": [
+        "VERSION",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py",
+        "scripts/release/release_candidate_report.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/product_release.py"
+      ],
+      "kind": "offline"
+    },
+    "daily_deployment_identity": {
+      "target": "verify.daily.runtime.deployment_identity.unit",
+      "inputs": [
+        "VERSION",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_build_identity.py",
+        "scripts/ops/daily_runtime_frontend_build_align.py",
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/daily_runtime_source_revision_align.py",
+        "scripts/ops/test_daily_runtime_build_identity.py",
+        "scripts/ops/test_daily_runtime_frontend_build_align.py",
+        "scripts/ops/test_daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_source_revision_align.py",
+        "scripts/release/release_candidate_report.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/product_release.py"
+      ],
+      "kind": "offline"
+    },
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
+        ".agent/runs/DAILY-VERSION-IDENTITY-20261230/run.json",
+        ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "stable_product_identity": {
+      "target": "verify.product.release.version",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "docs/contract/snapshots/system_init_intent_admin.json",
+        "make/tenant_boundary.mk",
+        "release/product-release.yaml",
+        "scripts/ops/test_production_candidate_manifest_sync.py",
+        "scripts/release/customer_package_preflight.py",
+        "scripts/release/product_release.py",
+        "scripts/release/test_customer_package_preflight.py",
+        "scripts/release/test_product_release.py",
+        "scripts/verify/product_release_version_guard.py",
+        "scripts/verify/test_product_release_version_guard.py"
+      ]
+    },
+    "publication_tooling": {
+      "target": "verify.release.tooling",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "make/release.mk",
+        "scripts/release/product_release.py",
+        "scripts/release/release_candidate.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/test_release_candidate.py",
+        "scripts/release/test_release_publication.py",
+        "scripts/release/test_product_release.py",
+        "scripts/release/test_production_release_set.py",
+        "schemas/release/release_candidate_report.v1.schema.json",
+        "schemas/release/release_publication_plan.v1.schema.json",
+        "schemas/release/release_publication_report.v1.schema.json"
+      ]
+    },
+    "publication_consumer": {
+      "target": "verify.production.backup_restore_contract",
+      "kind": "offline",
+      "inputs": [
+        "VERSION",
+        "make/release.mk",
+        "scripts/release/product_release.py",
+        "scripts/ops/production_candidate_image_sync.py",
+        "scripts/ops/production_candidate_manifest_sync.py",
+        "scripts/ops/production_release_config_promote.py",
+        "scripts/ops/test_production_candidate_image_sync.py",
+        "scripts/ops/test_production_candidate_manifest_sync.py",
+        "scripts/ops/test_production_release_config_promote.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Sync to current main after the historical-scan PR, then verify and publish the exact stable source candidate."
+}

@@ -39,6 +39,23 @@ def parse_version(value: str) -> tuple[tuple[int, int, int], tuple[tuple[int, in
     return (int(match.group(1)), int(match.group(2)), int(match.group(3))), parsed_prerelease
 
 
+def publication_is_prerelease(version: str) -> bool:
+    """Validate the canonical stable or RC spelling and derive Release status."""
+    core, prerelease = parse_version(version)
+    canonical_core = ".".join(map(str, core))
+    if prerelease is None and version == canonical_core:
+        return False
+    if (
+        prerelease
+        and len(prerelease) == 2
+        and prerelease[0] == (1, "rc")
+        and prerelease[1][0] == 0
+        and version == f"{canonical_core}-rc.{prerelease[1][1]}"
+    ):
+        return True
+    raise ValueError("VERSION must match X.Y.Z or X.Y.Z-rc.N")
+
+
 def compare_versions(left: str, right: str) -> int:
     left_release, left_pre = parse_version(left)
     right_release, right_pre = parse_version(right)

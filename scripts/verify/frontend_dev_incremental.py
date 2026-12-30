@@ -4608,6 +4608,37 @@ RULES = (
     # set to its offline behavior lock; the live candidate target remains a
     # separate deployment step.
     Rule((
+        "VERSION",
+        "scripts/verify/product_release_version_guard.py",
+        "scripts/verify/test_product_release_version_guard.py",
+    ), (
+        "verify.product.release.version",
+    )),
+    Rule((
+        "schemas/release/release_candidate_report.v1.schema.json",
+        "schemas/release/release_publication_plan.v1.schema.json",
+        "schemas/release/release_publication_report.v1.schema.json",
+        "scripts/release/product_release.py",
+        "scripts/release/release_candidate.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/test_product_release.py",
+        "scripts/release/test_production_release_set.py",
+        "scripts/release/test_release_candidate.py",
+        "scripts/release/test_release_publication.py",
+    ), (
+        "verify.release.tooling",
+    )),
+    Rule((
+        "scripts/ops/production_candidate_image_sync.py",
+        "scripts/ops/production_candidate_manifest_sync.py",
+        "scripts/ops/production_release_config_promote.py",
+        "scripts/ops/test_production_candidate_image_sync.py",
+        "scripts/ops/test_production_candidate_manifest_sync.py",
+        "scripts/ops/test_production_release_config_promote.py",
+    ), (
+        "verify.production.backup_restore_contract",
+    )),
+    Rule((
         "scripts/ops/daily_runtime_product_version.py",
         "scripts/ops/test_daily_runtime_product_version.py",
     ), (
@@ -4929,8 +4960,10 @@ FORBIDDEN_DEVELOPMENT_TARGET_PARTS = ("quick", "build", "browser", "release", "f
 DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     # Offline tests of release tooling, not release/browser execution.
     "verify.frontend.release_tools.unit",
+    "verify.product.release.version",
     "verify.product_menu_release_gate.contract.unit",
     "verify.release.business_completion.unit",
+    "verify.release.tooling",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
     # Synthetic local import receipts in a loopback browser.

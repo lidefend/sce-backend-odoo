@@ -9,16 +9,19 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "release"))
+
+from product_release import publication_is_prerelease
 SSH_TARGET = "sc-prod"
 CONFIRMATION = "YES_PROMOTE_VERIFIED_PRODUCTION_RELEASE_CONFIG"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 HASH = re.compile(r"^[0-9a-f]{64}$")
-VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$")
 
 
 class PromoteError(RuntimeError):
@@ -267,8 +270,10 @@ def promote(args: argparse.Namespace) -> dict:
         raise PromoteError("release image identity is invalid")
     if not HASH.fullmatch(args.acceptance_package_digest):
         raise PromoteError("acceptance package identity is invalid")
-    if not VERSION.fullmatch(args.version):
-        raise PromoteError("release version is invalid")
+    try:
+        publication_is_prerelease(args.version)
+    except ValueError as exc:
+        raise PromoteError("release version is invalid") from exc
     remote = " ".join(shlex.quote(item) for item in (
         "python3", "-c", REMOTE_PROMOTE, args.current_source_sha,
         args.current_image_digest, args.next_source_sha, args.next_image_digest,
