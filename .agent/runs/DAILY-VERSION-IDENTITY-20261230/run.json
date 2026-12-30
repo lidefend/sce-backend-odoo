@@ -4,7 +4,7 @@
   "goal": ".agent/goals/DAILY-VERSION-IDENTITY-20261230.yaml",
   "record": ".agent/runs/DAILY-VERSION-IDENTITY-20261230/scope.md",
   "branch": "feature/daily-version-identity",
-  "baseline_sha": "9b841658bde565a0da6acdeea6be2fa8b5f25d84",
+  "baseline_sha": "d34eb4c18c1c047e8d4e1dae2332f48dc15073dc",
   "status": "active",
   "scope": [
     ".agent/active-runs.json",

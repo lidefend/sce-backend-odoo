@@ -5,7 +5,7 @@
     "title": "正式发布与日常部署统一版本身份",
     "status": "active",
     "kind": "governed_delivery",
-    "baseline_sha": "9b841658bde565a0da6acdeea6be2fa8b5f25d84",
+    "baseline_sha": "d34eb4c18c1c047e8d4e1dae2332f48dc15073dc",
     "formal_product_layer": "P4",
     "layer_target": "Formal release and daily runtime publication identity",
     "module": "ops deployment tooling",
