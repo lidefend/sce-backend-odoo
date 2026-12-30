@@ -118,5 +118,11 @@
         <record id="menu_sc_material_outbound" model="ir.ui.menu">
             <field name="name">材料出库</field><field name="parent_id" ref="smart_construction_core.menu_sc_material_center"/><field name="sequence">20</field><field name="active">True</field>
         </record>
+        <!-- Native stock gates its configuration branch. The action itself has no groups. -->
+        <menuitem id="menu_sc_warehouse_management_group" name="仓储管理" sequence="35"
+                  parent="smart_construction_core.menu_sc_supply_chain_center" groups="stock.group_stock_manager"/>
+        <menuitem id="menu_sc_warehouse_settings" name="仓库设置" sequence="10"
+                  parent="smart_construction_core.menu_sc_warehouse_management_group"
+                  action="stock.action_warehouse_form"/>
     </data>
 </odoo>

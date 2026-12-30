@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "baseline_sha": "86c376b3e4dd19f27ab41427fd477c114d31df81",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/LOCAL-RELEASE-READBACK.yaml",

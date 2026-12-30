@@ -64,6 +64,15 @@ def _text(value: Any) -> str:
     return str(value if value is not None else "").strip()
 
 
+# Odoo name_search default for an unfiltered native collection.
+NATIVE_NAME_SEARCH_LIMIT = 100
+
+
+def selects_existing_records(native_widget: str) -> bool:
+    """Native collection occurrence with no target creation or opening action."""
+    return _text(native_widget).lower() == "many2many_checkboxes"
+
+
 def project_native_field_widget_contract(
     *,
     field_type: str,
@@ -86,6 +95,11 @@ def project_native_field_widget_contract(
         normalized_field_type,
         _text(fallback_widget_type).lower(),
     )
+    if selects_existing_records(native):
+        if normalized_field_type != "many2many":
+            raise ValueError(f"CONTRACT_SEMANTIC_FIELD_TYPE_MISMATCH: {native}: {normalized_field_type}")
+        # Derive from the authoritative field type even without a legacy descriptor.
+        legacy = {**legacy, "ttype": normalized_field_type}
     unsupported = bool(native and resolve_native_widget(native)["status"] == "unsupported")
     widget_type = canonical if unsupported else native or canonical
 

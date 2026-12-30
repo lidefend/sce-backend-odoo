@@ -31,6 +31,7 @@ native_widgets:
   display: {status: ready}
   binary: {status: ready}
   many2many_tags: {status: ready}
+  many2many_checkboxes: {status: ready}
   autosave_many2many_tags:
     status: fallback
     reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION

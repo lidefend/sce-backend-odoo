@@ -532,6 +532,16 @@
           ]
         },
         {
+          "name": "仓储管理",
+          "children": [
+            {
+              "name": "仓库设置",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            }
+          ]
+        },
+        {
           "name": "劳务管理",
           "children": [
             {

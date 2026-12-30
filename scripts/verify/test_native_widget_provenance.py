@@ -23,6 +23,30 @@ from core.native_widget_profile import (  # noqa: E402
 
 
 class NativeWidgetProvenanceTest(unittest.TestCase):
+    def test_native_existing_collection_semantics(self):
+        from core.contract_runtime.native_widget_contract import project_native_field_widget_contract
+        from core.unified_page_contract_v2_assembler import _field_widget
+        token = "many2many_checkboxes"
+        field = dict(name="target_ids", type="many2many", relation="x.target",
+                     widget=token, widget_source="native_explicit")
+        widget = _field_widget(field, layout_type="form")
+        self.assertEqual(widget["widgetType"], "table")
+        self.assertEqual(widget["componentConfig"]["nativeWidget"], token)
+        self.assertEqual(widget["semanticType"], "relation_collection")
+        self.assertEqual(project_native_field_widget_contract(
+            field_type="many2many", native_widget_type=token,
+        )["semanticType"], "relation_collection")
+
+        def project(native, kind="many2many"):
+            return project_native_field_widget_contract(
+                field_type=kind, native_widget_type=native, legacy_descriptor={**field, "type": kind},
+            )
+        self.assertEqual(project(token)["semanticType"], "relation_collection")
+        self.assertEqual(project(token)["nativeWidgetType"], token)
+        self.assertEqual(project(token + "_other")["semanticType"], "unsupported_native_widget")
+        with self.assertRaisesRegex(ValueError, "FIELD_TYPE_MISMATCH"):
+            project(token, "many2one")
+
     def test_bare_widget_metadata_never_becomes_native_fact(self):
         source, native, declared = widget_source_and_value({
             "widget": "input",
