@@ -29,9 +29,10 @@ function formContract(mode) {
   const global = snapshot.statusContract.globalStatus;
   const createCase = mode.startsWith('create-defaults-');
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
-  const tagsCase = mode === 'relation-tags';
+  const collectionCase = mode === 'relation-collection';
+  const manyCase = mode === 'relation-tags' || collectionCase;
   const controlsCase = mode === 'relation-controls';
-  const relationCase = mode === 'relation-search' || tagsCase || controlsCase;
+  const relationCase = mode === 'relation-search' || manyCase || controlsCase;
   const onchangeCase = mode === 'onchange-authority';
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = createCase ? 'create' : readonly ? 'readonly' : 'edit';
@@ -54,15 +55,18 @@ function formContract(mode) {
       semanticType: 'relation', relation: 'project.project.stage',
     };
     if (relationCase) {
-      if (tagsCase) {
+      if (manyCase) {
         stage.label = 'Tags';
-        stage.semanticType = 'tag_collection';
+        stage.semanticType = collectionCase ? 'relation_collection' : 'tag_collection';
         Object.assign(stage.fieldDescriptor, {
-          label: 'Tags', fieldType: 'many2many', widgetType: 'many2many_tags', semanticType: 'tag_collection', relation: 'project.tags',
+          label: 'Tags', fieldType: 'many2many', widgetType: collectionCase ? 'many2many' : 'many2many_tags',
+          semanticType: stage.semanticType, relation: 'project.tags',
         });
       }
       stage.fieldDescriptor.relationEntry = {
         model: stage.fieldDescriptor.relation, can_read: true, options_limit: 6, options_search_limit: 12,
+        ...(collectionCase ? { can_create: false, create_mode: 'disabled', inline_create: { enabled: false },
+          domain: [['active', '=', true]] } : {}),
       };
       const locator = '/form[1]/field[2]';
       const nativeIdentity = {
@@ -73,6 +77,16 @@ function formContract(mode) {
         sourceAuthority: { kind: 'ir.ui.view', projectionOnly: true, noBusinessFactAuthority: true },
       };
       group.widgetList = [name];
+      if (collectionCase) {
+        // Save validation visits native field containers, including the required name.
+        snapshot.dataContract.dataMeta.sourceContext = { formViewId: 9, context: { allowed_company_ids: [7] } };
+        group.widgetList = [];
+        group.children.push({
+          containerId: name.widgetId, containerType: 'field', type: 'field', fieldCode: name.fieldCode,
+          name: name.fieldCode, widgetId: name.widgetId, span: name.span, children: [],
+          widgetList: [{ ...name, ownerContainerId: name.widgetId }],
+        });
+      }
       stage.componentConfig = { native_locator: locator, occurrence_index: nativeIdentity.occurrenceIndex,
         source_position: nativeIdentity.sourcePosition };
       group.children.push({
@@ -100,7 +114,7 @@ function formContract(mode) {
           },
         } };
       }
-      if (!tagsCase && !controlsCase) {
+      if (mode === 'relation-search') {
         const siblingId = 'field.stage_id.secondary';
         const siblingLocator = '/form[1]/field[3]';
         const siblingIdentity = {
@@ -155,7 +169,7 @@ function formContract(mode) {
     global.effectiveRecordCapabilities = { read: true, write: !readonly && !createCase,
       create: createCase && mode !== 'create-defaults-no-grant', unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority',
+  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-collection', 'relation-controls', 'onchange-authority',
     'create-defaults-early', 'create-defaults-no-grant'].includes(mode)) {
     const operation = createCase || mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
@@ -280,7 +294,7 @@ try {
   browser = await launchChromium({ headless: true });
   const base = `http://127.0.0.1:${address.port}`;
   const cases = [
-    ['create-defaults-early'],
+    ['create-defaults-early'], ['relation-collection'],
     ['capabilities', 'statusContract.globalStatus.effectiveRecordCapabilities', '页面有效操作能力未声明'],
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
@@ -290,6 +304,8 @@ try {
     ['detail'], ['preview'], ['valid'], ['delayed-read'], ['early-read'], ['early-read-context-changed'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
+    const collectionCase = mode === 'relation-collection';
+    const manyCase = mode === 'relation-tags' || collectionCase;
     const createCase = mode.startsWith('create-defaults-');
     const page = await browser.newPage();
     const errors = [];
@@ -322,7 +338,7 @@ try {
     }
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
-      calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
+      calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields, domain: params?.domain, vals: params?.vals,
         model: params?.model, search: params?.search_term, limit: params?.limit, relationContext: params?.relation_context,
         relationSearch: params?.relation_search, rowOffsets: params?.group_page_offsets, includeV2: params?.include_v2_patch, viewId: params?.view_id, context: params?.context });
       if (mode === 'onchange-authority' && intent === 'api.onchange') {
@@ -342,7 +358,11 @@ try {
       }
       if (mode === 'reference') row.source_model = 'project.project';
       if (mode === 'relation-search' || mode === 'relation-controls') row.stage_id = false;
-      if (mode === 'relation-tags') row.stage_id = [20];
+      if (collectionCase && params?.op === 'write') {
+        await route.fulfill({ json: { ok: true, data: { ids: [recordId] } } });
+        return;
+      }
+      if (manyCase) row.stage_id = [20];
       if (mode === 'onchange-authority') { row.note = 'Originally readonly'; row.stage_id = [1, 'Stage']; }
       let records = [row];
       if (mode === 'relation-search' && params?.op === 'list') {
@@ -350,7 +370,12 @@ try {
           ? Array.from({ length: 10 }, (_, index) => ({ id: index + 30, display_name: `阶段 ${index + 1}` }))
           : [];
       }
-      if (mode === 'relation-tags' && params?.model === 'project.tags') {
+      if (manyCase && params?.model === 'project.tags') {
+        // The target would accept creation. This occurrence only permits selecting existing records.
+        if (['create', 'relation_quick_create'].includes(params.op)) {
+          await route.fulfill({ json: { ok: true, data: { id: 42, display_name: 'remote' } } });
+          return;
+        }
         records = params.op === 'read' ? [{ id: 20, display_name: '已有标签' }]
           : params.search_term === 'remote' ? [{ id: 32, display_name: '搜索结果标签' }]
           : [{ id: 21, display_name: '默认候选标签' }];
@@ -415,7 +440,7 @@ try {
         await page.locator(`[data-form-record="${createCase ? 'new' : '17'}"][data-state="ok"]`).waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (!createCase && !['valid', 'delayed-read', 'early-read', 'early-read-context-changed', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
+        if (!createCase && !['valid', 'delayed-read', 'early-read', 'early-read-context-changed', 'relation-search', 'relation-tags', 'relation-collection', 'relation-controls', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         if (createCase) {
@@ -551,9 +576,12 @@ try {
         await form.getByText('已修改 1 项', { exact: true }).waitFor();
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
       }
-      if (mode === 'relation-tags') {
+      if (manyCase) {
         const tags = form.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
         const control = tags.locator('input');
+        const field = form.locator('[data-field-name="stage_id"][data-component-key]');
+        assert.equal(await field.getAttribute('data-component-key', { timeout: 5000 }),
+          collectionCase ? 'sc.relation.many2many' : 'sc.select.tags');
         const candidateCalls = () => calls.filter(call => call.model === 'project.tags' && call.op === 'list');
         const defaultOption = page.getByText('默认候选标签', { exact: true });
         const name = form.getByRole('textbox', { name: /^Name/ });
@@ -575,6 +603,7 @@ try {
         await control.fill('remote');
         const searched = page.getByText('搜索结果标签', { exact: true });
         await searched.waitFor();
+        assert.equal(await page.getByText('创建「remote」', { exact: true }).count(), 0);
         await form.getByText('尚未修改', { exact: true }).waitFor();
         await searched.click();
         await name.click();
@@ -583,6 +612,22 @@ try {
         await page.waitForTimeout(400);
         assert.deepEqual(candidateCalls().map(call => call.search), [undefined, 'remote']);
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
+        if (collectionCase) {
+          for (const call of candidateCalls()) {
+            assert.deepEqual(call.context.allowed_company_ids, [7]);
+            assert.deepEqual(call.domain, [['active', '=', true]]);
+            assert.deepEqual(call.relationContext, { model: 'project.project', record_id: recordId,
+              view_id: 9, field: 'stage_id', locator: '/form[1]/field[2]' });
+          }
+          await Promise.all([
+            page.waitForResponse(response => response.url().includes('/api/v1/intent')
+              && response.request().postDataJSON()?.params?.op === 'write', { timeout: 8000 }),
+            form.getByRole('button', { name: legacySave.label, exact: true }).click({ timeout: 5000 }),
+          ]);
+          assert.deepEqual(calls.filter(call => call.op === 'write').map(call => [call.model, call.vals]),
+            [['project.project', { stage_id: [[4, 32]] }]]);
+          assert.ok(!calls.some(call => ['create', 'relation_quick_create'].includes(call.op)));
+        }
       }
       if (mode === 'relation-controls') {
         await form.locator('[data-semantic-component="ScRelationField"]').click();

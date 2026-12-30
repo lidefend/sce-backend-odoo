@@ -19,6 +19,8 @@ from .native_widget_profile import resolve_widget_contract, widget_source_and_va
 from .contract_runtime.native_widget_contract import (
     project_native_embedded_widget_contract as _project_native_embedded_widget_contract,
     project_native_field_widget_contract as _project_native_field_widget_contract,
+    NATIVE_NAME_SEARCH_LIMIT,
+    selects_existing_records,
 )
 from .native_modifier_comparison import compare_python_modifier
 from .native_modifier_context import evaluate_context_modifier, native_modifier_values, native_field_value
@@ -769,13 +771,19 @@ def _relation_entry_owners(node: dict[str, Any]) -> list[tuple[dict[str, Any], s
     return owners
 
 
-def _tighten_relation_entry_authority(nodes: list[Any]) -> None:
+def _tighten_relation_entry_authority(
+    nodes: list[Any], bound_widgets: dict[str, dict[str, Any]] | None = None,
+) -> None:
     for node in nodes if isinstance(nodes, list) else []:
         if not isinstance(node, dict):
             continue
         if _text(node.get("type") or node.get("kind")).lower() == "field":
             field_info = _dict(node.get("fieldInfo"))
-            owners = _relation_entry_owners(node)
+            # Nested fields carry their descriptor on the parent container.
+            # Use the already validated occurrence identity, never the field name.
+            widget = (bound_widgets or {}).get(_text(node.get("widgetId")))
+            occurrence = node if not widget else {**node, "widgetList": [widget]}
+            owners = _relation_entry_owners(occurrence)
             if owners:
                 fingerprints = {
                     json.dumps(entry, sort_keys=True, separators=(",", ":"), default=str)
@@ -807,21 +815,29 @@ def _tighten_relation_entry_authority(nodes: list[Any]) -> None:
                         for value in _dict(field_info.get("subviews")).values()
                     )
                 )
-                if (
-                    entry.get("can_create") is True
-                    and (parent_readonly or subview_readonly)
-                ):
+                # Enforce the effective occurrence after target ACLs and policy hooks.
+                # A sibling occurrence may still allow creating the same target.
+                existing_only = selects_existing_records(_dict(node.get("componentConfig")).get("nativeWidget"))
+                if existing_only:
+                    entry["can_open"] = False
+                    entry["options_limit"] = NATIVE_NAME_SEARCH_LIMIT
+                if existing_only or (entry.get("can_create") is True and (parent_readonly or subview_readonly)):
                     entry["can_create"] = False
                     entry["create_mode"] = "disabled"
                     entry["reason_code"] = (
-                        "RELATION_ENTRY_READONLY_AUTHORITY"
-                        if parent_readonly
-                        else "RELATION_ENTRY_CREATE_DENIED_BY_SUBVIEW"
+                        "RELATION_ENTRY_READONLY_AUTHORITY" if parent_readonly
+                        else "RELATION_ENTRY_CREATE_DENIED_BY_SUBVIEW" if subview_readonly
+                        else "FIELD_CREATE_DISABLED"
                     )
+                    if isinstance(entry.get("inline_create"), dict):
+                        entry["inline_create"].update(
+                            enabled=False, create_on_no_match=False, name_field="",
+                            reason_code="RELATION_CREATE_FORBIDDEN",
+                        )
                     for source, key, _original in owners:
                         source[key] = deepcopy(entry)
-        _tighten_relation_entry_authority(node.get("children"))
-        _tighten_relation_entry_authority(node.get("widgetList"))
+        _tighten_relation_entry_authority(node.get("children"), bound_widgets)
+        _tighten_relation_entry_authority(node.get("widgetList"), bound_widgets)
 
 
 def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
@@ -830,7 +846,7 @@ def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
     if not isinstance(roots, list):
         raise ValueError("layoutContract.containerTree must be an array")
     container_ids: set[str] = set()
-    widget_owners: dict[str, str] = {}
+    bound_widgets: dict[str, dict[str, Any]] = {}
 
     def normalize(nodes: list[Any], path: str, inherited_zone: str = CONTAINER_ZONE_DEFAULT) -> None:
         for index, node in enumerate(nodes):
@@ -897,9 +913,9 @@ def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
                 existing_owner = _text(widget.get("ownerContainerId"))
                 if existing_owner and existing_owner != owner_id:
                     raise ValueError(f"widget {widget_id} owner conflicts: {existing_owner} != {owner_id}")
-                if widget_id in widget_owners:
+                if widget_id in bound_widgets:
                     raise ValueError(f"duplicate layout widgetId: {widget_id}")
-                widget_owners[widget_id] = owner_id
+                bound_widgets[widget_id] = widget
                 widget["ownerContainerId"] = owner_id
                 for source_name in (
                     "nativeLocator", "occurrenceIndex", "sourcePosition", "formStructureRole",
@@ -910,7 +926,7 @@ def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
 
     normalize(roots, "layoutContract.containerTree")
     bind_owners(roots, "layoutContract.containerTree")
-    _tighten_relation_entry_authority(roots)
+    _tighten_relation_entry_authority(roots, bound_widgets)
     layout["containerTree"] = roots
     contract["layoutContract"] = layout
 

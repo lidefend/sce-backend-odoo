@@ -1,0 +1,228 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "27a8033de21de0ede73174c2363e72e11c1b3cb7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-WIDGET-INCREMENTAL.yaml",
+    ".agent/goals/WAREHOUSE-JOINT-1501.yaml",
+    ".agent/goals/WAREHOUSE-SETTINGS-1501.yaml",
+    ".agent/runs/NATIVE-WIDGET-INCREMENTAL/run.json",
+    ".agent/runs/NATIVE-WIDGET-INCREMENTAL/scope.md",
+    ".agent/runs/WAREHOUSE-JOINT-1501/run.json",
+    ".agent/runs/WAREHOUSE-SETTINGS-1501/run.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/services/product_menu_source.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/menu_product_project_wave1.xml",
+    "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+    "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/tests/test_relation_entry_contract.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "contracts/registry/semantic.yaml",
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "docs/product/product_scenario_organization_v1.md",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "frontend/apps/web/scripts/native_embedded_widget_browser_check.mjs",
+    "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+    "frontend/apps/web/src/components/template/formSection.mapper.ts",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/contract/generate_semantic_registry.py",
+    "scripts/ops/test_promote_product_ten_center_policy.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/test_native_widget_provenance.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "定向静态及独立 Chromium 夹具，已归档的隔离测试数据库与标准单库只读回执"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证原生字段到 V2、关系查询、语义消费、仓库原生动作发布及新增模块选测。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "以精确候选核对四项必需 CI 和既有唯一产品事实 ORM。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.menu.release_manifest_v2.guard",
+      "inputs": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/menu_product_project_wave1.xml",
+        "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/tests/test_relation_entry_contract.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "contracts/generated/contract_structure_fingerprint.json",
+        "contracts/registry/semantic.yaml",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/scripts/native_embedded_widget_browser_check.mjs",
+        "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+        "frontend/apps/web/src/components/template/formSection.mapper.ts",
+        "scripts/ops/test_promote_product_ten_center_policy.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_native_widget_provenance.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "保留 R1 唯一 ORM 原始证据，受管更新现有 Draft，核对新候选四项必需 CI。",
+  "id": "WAREHOUSE-JOINT-1501",
+  "branch": "feature/native-warehouse-relation-1501",
+  "status": "verification_pending",
+  "goal": ".agent/goals/WAREHOUSE-JOINT-1501.yaml",
+  "record": ".agent/goals/WAREHOUSE-JOINT-1501.yaml",
+  "observations": [
+    "受管同步用 #1505 已合并的等价树覆盖旧组合前缀，只回放三条仓库净提交，并按 #1499 合并后的主线重新生成前端驱动清单。",
+    "仓库专业维持原生 stock 动作和视图。未初始化多仓时，原生设置权限阻断普通主管触发首次环境升级；经有权设置席位初始化后，普通物资主管在隔离安装态维护补货来源，逐项读取回验。",
+    "初次同步及更换交付分支时，后端 ORM 对应运行输入与仓库专项方法同字节。#1499 交互变化由独立 Chromium 夹具定向复验。标准单库真实回执为按已有角色的只读验证。",
+    "整改分支的历史审查确认两条仓库菜单记录和 P0 原生集合辅助逻辑属于新增职责。用户已授权两项独立功能，按 feature 主题保留已审提交和现有门禁，改动仅限候选登记。",
+    "PR #1506 初次远端前端与 owned-logic 都在既有导航消费测试失败。替换 XML 来源时，外部动作解析误用临时 XML 路径寻找模块 manifest。R1 从真实行业模块目录确定依赖与仓内模块边界，已复核规范入口、权限及生成输出逐项一致；新精确候选的产品事实 ORM 待远端执行。",
+    "R1 远端已越过导航消费检查。前端 P0 Field Descriptor 检查随后发现独立静态 schema 控件枚举与注册表漂移。R2 用既有语义生成器从 native_widgets 派生原 schema 唯一枚举，保留其他校验。未改变产品、权限、发布配置、运行契约或安装态输入。"
+  ],
+  "local_evidence": {
+    "static.log": {
+      "path": ".runtime/warehouse-mechanism-1501/static.log",
+      "sha256": "410864a446ee1d63f2f012928158ae0b3a4106060db35eb4aaf0d22c87e5802e"
+    },
+    "browser.log": {
+      "path": ".runtime/warehouse-mechanism-1501/browser.log",
+      "sha256": "c645429aa535dfed50935ed8b11f038933a8db0d3bc06a8da1a82be1dd3a844f"
+    },
+    "types.log": {
+      "path": ".runtime/warehouse-mechanism-1501/types.log",
+      "sha256": "cc7f57a7ab5075d1dcd1a02cd9a323ca9e171ca81c6f0d9e8f2181ffa2a513ea"
+    },
+    "fix-remediation-review.json": {
+      "path": ".runtime/warehouse-mechanism-1501/fix-remediation-review.json",
+      "sha256": "42d92175aace2631ec5a5706ed7ab332fa88e42b87f1eb18554322a9798fb2c7"
+    },
+    "r1-navigation-before.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r1-navigation-before.log",
+      "sha256": "97407e0d2e221ef130d3443d0180f8b032d4570a24230e5e0e0ca9df85ee740b"
+    },
+    "r1-navigation-final.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r1-navigation-final.log",
+      "sha256": "873563ed3179e186fbc8ba2008a51b260aa05877aac5317cb57be4c04335f28b"
+    },
+    "r1-source-final.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r1-source-final.log",
+      "sha256": "762e80a47ec107f28a7fd8988578b24d06b8e9b1e6a2361fe5bb0daed0ae6383"
+    },
+    "r1-canonical-equality.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r1-canonical-equality.log",
+      "sha256": "2e2f17a58ec8e3fe2d59c6fdf0cb039f3bec94eefd39db2089571094323f6910"
+    },
+    "pr-1506-remote/frontend.log": {
+      "path": ".runtime/warehouse-mechanism-1501/pr-1506-remote/frontend.log",
+      "sha256": "6fda49185bf95486b33d1593c628a209cec0da56cd76135161b316ac9d5e9501"
+    },
+    "pr-1506-remote/owned-full.log": {
+      "path": ".runtime/warehouse-mechanism-1501/pr-1506-remote/owned-full.log",
+      "sha256": "c82016de881cdbc07da1b4c96efe9e3b6d919410da17e29f99770544240f9e76"
+    },
+    "pr-1506-remote/r1-before-required-checks.json": {
+      "path": ".runtime/warehouse-mechanism-1501/pr-1506-remote/r1-before-required-checks.json",
+      "sha256": "267e9291aafa00d70c3594ac64de667dfe6446a5e0220ab330c75f1734e33a95"
+    },
+    "r2-stale-schema.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-stale-schema.log",
+      "sha256": "9bdb0f49f7ddef0fc074db865795444f8cc9499b702fbcaf640bf0ab399593a2"
+    },
+    "r2-generated-check.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-generated-check.log",
+      "sha256": "845a33239ec9bb4139d703c78be7fb6a90aef5459113bcde8f8d4ee05638ee98"
+    },
+    "r2-schema-authority.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-schema-authority.log",
+      "sha256": "feec41a986bfc2c0219ad38148a4f02763108f5fa1574e7de6805f5339fbcc33"
+    },
+    "r2-p0a.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-p0a.log",
+      "sha256": "0147bc1a8005154b0055caa754ef5284f38c32287267ed4994bbad1b2d201c76"
+    },
+    "r2-semantic-registry.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-semantic-registry.log",
+      "sha256": "f34b1dd2031d7d8bbf59c84f38e862f66140eabc5ef80ec8c49f93f790e4300e"
+    },
+    "pr-1506-r1-remote/frontend-failure.log": {
+      "path": ".runtime/warehouse-mechanism-1501/pr-1506-r1-remote/frontend-failure.log",
+      "sha256": "b9dfee9fb0ec481c3e175979e017dab2134ccf2c8af74dc8a1ce978de0011bd1"
+    },
+    "r2-frontend-following.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-frontend-following.log",
+      "sha256": "ecdc7b62267f47a41ec5925edd149a2b97fd8be7ed5c048c95f823bfdd71e95d"
+    },
+    "r2-assigned-static.log": {
+      "path": ".runtime/warehouse-mechanism-1501/r2-assigned-static.log",
+      "sha256": "78293122fd01a50a619417525aa6da5934cb38ec481f80419c704e27bfcaba0d"
+    }
+  }
+}

@@ -777,6 +777,48 @@ class TestScenarioDirectInitialization(
             request.read(["plan_id"])
         print("EQUIPMENT_DUTY_ACCEPTANCE=approved_plan_selected_application_saved_submitted_reopened_scoped_disabled_revoked", flush=True)
 
+    def _assert_employee_role_warehouse_entry(self, actor_env, allowed):
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import scene_native_target_admitted
+        from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        key = "smart_construction_core.menu_sc_warehouse_settings"
+        menu = self.env.ref(key)
+        action = self.env.ref("stock.action_warehouse_form")
+        self.assertEqual(menu.action, action)
+        self.assertEqual(action.res_model, "stock.warehouse")
+        self.assertEqual(menu.parent_id, self.env.ref("smart_construction_core.menu_sc_warehouse_management_group"))
+        self.assertEqual(menu.parent_id.groups_id, self.env.ref("stock.group_stock_manager"))
+        self.assertEqual(menu.groups_id, action.groups_id)
+        self.assertFalse(action.groups_id)
+        self.assertFalse(actor_env.su)
+        self.assertEqual(actor_env.user.has_group("stock.group_stock_manager"), allowed)
+        for operation in ("create", "write"):
+            self.assertEqual(actor_env[action.res_model].check_access_rights(
+                operation, raise_exception=False), allowed)
+        service = MenuFactService(actor_env)
+        navigation = service.export_navigation_menu_facts().flat
+        self.assertEqual(menu.id in {row["menu_id"] for row in navigation}, allowed)
+        access = service.entry_access(menu_id=menu.id, action_id=action.id, access_mode="read")
+        self.assertEqual(access["allowed"], allowed, access)
+        if not allowed:
+            self.assertEqual(access["reason_code"], "NATIVE_MENU_NOT_VISIBLE")
+        create = service.entry_access(action_id=action.id, access_mode="create")
+        self.assertEqual(create["allowed"], allowed, create)
+        authority = published_route_authority(actor_env)
+        self.assertEqual(scene_native_target_admitted(
+            authority, actor_env.company.id, menu.id, action.id,
+        ), allowed)
+        rows = [row for row in authority["primary_actions"]
+                if row.get("menu_xmlid") == key or row.get("action_id") == action.id]
+        self.assertEqual([row["menu_xmlid"] for row in rows], [key] if allowed else [])
+        if allowed:
+            form = ProductCapabilityContractFacts._contract_for(
+                self, actor_env, action, menu, "form", render_profile="create",
+            )
+            self.assertTrue(form["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["create"])
+
     def _assert_employee_role_material_plan_entry(self, actor_env, menu, contract):
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
 
@@ -906,7 +948,7 @@ class TestScenarioDirectInitialization(
             self.assertEqual(reopened["dataContract"]["mainData"]["id"], record.id)
             return form, reopened
 
-        default_codes = ("material_user", "pm", "finance_user")
+        default_codes = ("material_user", "material_manager", "pm", "finance_user")
         Roles.import_product_default_roles(company_ids=company.ids, role_codes=default_codes)
         defaults = {
             role.code: role for role in Roles.search([
@@ -914,6 +956,15 @@ class TestScenarioDirectInitialization(
             ])
         }
         self.assertEqual(set(defaults), set(default_codes))
+        warehouse_manager = Users.create({
+            "name": "Warehouse settings manager", "login": "warehouse-settings-manager",
+            "company_id": company.id, "company_ids": [fields.Command.set(company.ids)],
+            "sc_business_role_selection_ids": [fields.Command.set(defaults["material_manager"].ids)],
+        })
+        self._assert_employee_role_warehouse_entry(
+            self.env(user=warehouse_manager.id, context=company_context, su=False), True,
+        )
+        self._assert_employee_role_warehouse_entry(Roles.env, False)
         menus = {
             "smart_construction_core.menu_project_material_plan": "project.material.plan",
             "smart_construction_core.menu_sc_material_acceptance": "sc.material.acceptance",
@@ -938,6 +989,7 @@ class TestScenarioDirectInitialization(
             ]).ensure_one()
             self.assertEqual(assignment.state, "active")
             self.assertEqual(assignment.version_id, role.current_version_id)
+            self._assert_employee_role_warehouse_entry(actor_env, False)
             delivered = set(smart_core_identity_profile(actor_env)["principal_primary_menu_xmlids"])
             self.assertTrue(set(menus) <= delivered, (case_name, delivered))
             self.assertNotIn("smart_construction_core.menu_sc_material_catalog", delivered)

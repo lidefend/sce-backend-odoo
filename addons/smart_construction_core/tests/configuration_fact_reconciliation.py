@@ -371,14 +371,15 @@ class ConfigurationFactReconciliationMixin:
             ("product_key", "=", "construction.standard"), ("active", "=", True),
         ])
         self.assertEqual(len(product), 1, "canonical formal product policy is unavailable")
-        policy = product.to_runtime_dict()
         service = EditionReleaseSnapshotService(self.env)
+        policy = service._compose_policy_draft(product.to_runtime_dict())
         pages = service._widget_release_targets(service._draft_pages_from_policy(policy), policy)
         reason = impact.get("expand")
-        requirements = {("ir.ui.menu", xmlid) for xmlid in impact.get("menus", ())}
+        declarations = set()
         for identity, expected_model in impact.get("records", ()):
             xmlid = identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
-            requirements.add((expected_model, xmlid))
+            declarations.add((expected_model, xmlid))
+        requirements = declarations | {("ir.ui.menu", xmlid) for xmlid in impact.get("menus", ())}
 
         installed_pages = []
         for page in pages:
@@ -483,7 +484,10 @@ class ConfigurationFactReconciliationMixin:
                     detail = "unresolved_view_model"
                     if expected_model == "ir.ui.view":
                         native_problem = detail
-            elif expected_model in {"ir.ui.view", "ir.actions.act_window", "ir.actions.act_window.view"}:
+            elif (expected_model, xmlid) in declarations and (
+                expected_model != "ir.ui.menu" or not impact.get("expand")
+            ):
+                # A declared record must exist. Menu hints alone can also describe removals.
                 native_problem = detail
 
             for page in matches:
@@ -508,14 +512,31 @@ class ConfigurationFactReconciliationMixin:
             if status not in {"mapped", "no_formal_consumer"}:
                 reason = reason or status
 
-        if reason:
+        mode = "incremental" if targets else "no_formal_consumer"
+        if unresolved_native_targets:
+            mode = "blocked"
+        elif reason:
+            mode = "expanded"
             targets.update({page.get("menu_xmlid") or page["page_key"]: page for page in pages})
-        if reason:
             self.assertTrue(targets, "native widget verification has no formal targets")
         targets = list(targets.values())
         issues = service._source_target_issues(self.env, targets, validate_widgets=True)
+        if issues:
+            actions = {page.get("menu_xmlid"): action for page, action in installed_pages if action}
+            scenarios = (policy.get("business_scene_composition") or {}).get("scenarios", ())
+            for issue in issues:
+                menu = issue.get("menu_xmlid")
+                action = actions.get(menu)
+                if action and action.id == issue.get("action_id") and not issue.get("action_xmlid"):
+                    issue["action_xmlid"] = action.get_external_id().get(action.id)
+                issue["scene_keys"] = sorted({
+                    row["key"] for row in scenarios if row.get("active", True) and row.get("key")
+                    for binding in row.get("bindings", ())
+                    if menu and (binding.get("menu_xmlid") or binding.get("menu_key")) == menu
+                })
         result = {
-            "mode": "expanded" if reason else ("incremental" if targets else "no_formal_consumer"),
+            "mode": mode,
+            "source_modules": sorted({xmlid.split(".", 1)[0] for _, xmlid in requirements}),
             "reason": reason or "installed_native_consumers",
             "resolutions": resolutions,
             "entries": len(targets),
