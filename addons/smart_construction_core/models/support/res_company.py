@@ -56,6 +56,11 @@ class ResCompany(models.Model):
                     node.set("readonly", "1")
         return arch, view
 
+    def _sc_check_tenant_owner_company_scope(self):
+        user = self.env.user
+        if user._sc_is_tenant_owner() and not set(self.ids) <= set(user._sc_authorized_company_ids()):
+            raise AccessError(_("目标公司不在当前租户的授权范围内。"))
+
     def action_sc_open_enterprise_profile(self):
         """Open the native maintenance form for the current company."""
         self.ensure_one()
@@ -68,6 +73,7 @@ class ResCompany(models.Model):
             raise AccessError(_("只有业务配置管理员可以维护企业信息。"))
         if self != self.env.company:
             raise AccessError(_("只能维护当前公司的企业资料，请先切换公司。"))
+        self._sc_check_tenant_owner_company_scope()
         self.check_access_rights("read")
         self.check_access_rule("read")
         action = self.env["ir.actions.act_window"]._for_xml_id(
@@ -96,11 +102,14 @@ class ResCompany(models.Model):
         if (self != self.env.company or not self.env.user.has_group(
                 "smart_construction_core.group_sc_cap_business_config_admin")):
             raise AccessError(_("仅业务配置管理员可设置当前企业的打印样式。"))
+        self._sc_check_tenant_owner_company_scope()
         self.check_access_rights("write")
         self.check_access_rule("write")
         return company_document_layout(self, document_layout)
 
     def write(self, vals):
+        if not self.env.su:
+            self._sc_check_tenant_owner_company_scope()
         if (not self.env.su
                 and self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
                 and not self.env.user.has_group("base.group_system")):

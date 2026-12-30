@@ -2055,13 +2055,13 @@ verify.frontend.business_entry.matrix.universe: guard.prod.forbid
 	@python3 scripts/verify/business_entry_matrix_universe_guard.py
 
 # Bounded read-only diagnostic: observe each declared denied-role candidate's
-# capability closure and released navigation count. Set SC_ENTRY_MATRIX_CLOSURES_FROM
-# to an already-recorded observation to adopt it instead of re-walking the logins.
+# capability closure, native entry targets and released navigation. Always
+# read current permissions for planning because configuration can change in place.
 verify.frontend.business_entry.negative_closures: guard.prod.forbid
 	@test -n "$(ACCEPTANCE_BASE_URL)" || (echo "ACCEPTANCE_BASE_URL is required"; exit 2)
 	@test -n "$(ACCEPTANCE_PASSWORD)" || (echo "ACCEPTANCE_PASSWORD is required"; exit 2)
 	@test -n "$(ACCEPTANCE_LOGIN)" || (echo "ACCEPTANCE_LOGIN is required: it observes the acting principal whose company binds reuse"; exit 2)
-	@SC_ACCEPTANCE_PROFILE="$(SC_ACCEPTANCE_PROFILE)" SC_ACCEPTANCE_FRONTEND_URL="$(ACCEPTANCE_BASE_URL)" SC_ACCEPTANCE_DATABASE="$(DB_NAME)" ACCEPTANCE_LOGIN="$(ACCEPTANCE_LOGIN)" ACCEPTANCE_PASSWORD="$(ACCEPTANCE_PASSWORD)" SC_ENTRY_MATRIX_OVERLAY="$(SC_ENTRY_MATRIX_OVERLAY)" SC_ENTRY_MATRIX_CLOSURES_OUT="$(SC_ENTRY_MATRIX_CLOSURES)" SC_ENTRY_MATRIX_CLOSURES_FROM="$(SC_ENTRY_MATRIX_CLOSURES_FROM)" node scripts/verify/business_entry_negative_closures.mjs
+	@SC_ACCEPTANCE_PROFILE="$(SC_ACCEPTANCE_PROFILE)" SC_ACCEPTANCE_FRONTEND_URL="$(ACCEPTANCE_BASE_URL)" SC_ACCEPTANCE_DATABASE="$(DB_NAME)" ACCEPTANCE_LOGIN="$(ACCEPTANCE_LOGIN)" ACCEPTANCE_PASSWORD="$(ACCEPTANCE_PASSWORD)" SC_ENTRY_MATRIX_OVERLAY="$(SC_ENTRY_MATRIX_OVERLAY)" SC_ENTRY_MATRIX_CSV="$(SC_ENTRY_MATRIX_CSV)" SC_ENTRY_MATRIX_CLOSURES_OUT="$(SC_ENTRY_MATRIX_CLOSURES)" node scripts/verify/business_entry_negative_closures.mjs
 
 verify.frontend.business_entry.matrix.incremental: guard.prod.forbid
 	@test -n "$(ACCEPTANCE_TARGET_SHA)" || (echo "explicit ACCEPTANCE_TARGET_SHA is required"; exit 2)

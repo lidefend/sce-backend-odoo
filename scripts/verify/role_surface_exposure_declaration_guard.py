@@ -13,10 +13,10 @@ projection of those facts, not a second editable declaration.  This guard recomp
 the projection and fails closed when source facts, generated content or consumers
 drift apart.
 
-The guard is static: it reads the acceptance entry universe, the role policy map, the
-role/capability group XML, the authoritative navigation source and the generated
-artifact.  It never relaxes ACLs, field permissions, acceptance assertions or the
-release navigation surface.
+The guard compares shipped declarations only. Menu and action groups come
+from installed-module XML source, while the acceptance CSV supplies entry
+identities. Native XML loading, upgrade and configured access are verified
+against the actual database and never inferred from this report.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ PUBLICATION_PATH = ROOT / "scripts/verify/baselines/formal_business_product_menu
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from addons.smart_core.core.navigation_entry_target import scene_route
+from scripts.audit.build_role_authority_matrix import load_menu_and_action_facts
 from scripts.verify.role_capability_group_authority_guard import group_graph, manifest_group_xml_paths
 
 GROUP_SOURCE_PATHS = tuple(manifest_group_xml_paths())
@@ -91,31 +92,35 @@ def _load_policy_map(path, name: str) -> dict:
     raise ValueError(f"{name} is missing")
 
 
-def load_entry_universe(path=UNIVERSE_PATH) -> tuple[list[dict], dict[str, str]]:
-    """Return (resolved entries, pending entries).
-
-    An entry is ``pending`` when its ``role_authority`` has not been resolved from the
-    current contract yet; pending entries are declared, never dropped.
-    """
+def load_entry_universe(path=UNIVERSE_PATH, *, facts=None) -> tuple[list[dict], dict[str, str]]:
+    """Use CSV identities only. External or missing source stays unresolved."""
+    if facts is None:
+        platform_paths = manifest_group_xml_paths(
+            ROOT / "addons/smart_core/__manifest__.py",
+        )
+        facts = load_menu_and_action_facts([*platform_paths, *GROUP_SOURCE_PATHS])
+    menus, actions = facts
     entries: list[dict] = []
     pending: dict[str, str] = {}
     with Path(path).open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
-            menu = str(row.get("menu_xmlid") or "").strip()
-            if not menu:
+            menu_xmlid = str(row.get("menu_xmlid") or "").strip()
+            if not menu_xmlid:
                 continue
-            try:
-                authority = json.loads(row.get("role_authority") or "")
-            except (TypeError, ValueError):
-                pending[menu] = f"{row.get('label')} / {row.get('model')}: {row.get('role_authority')}"
+            action_xmlid = str(row.get("action_xmlid") or "").strip()
+            action = actions.get(action_xmlid)
+            chain: list[dict] = []
+            node = menu_xmlid
+            seen: set[str] = set()
+            while node and node not in seen and node in menus:
+                seen.add(node)
+                menu = menus[node]
+                chain.append({"menu_xmlid": node, "groups": sorted(menu["groups"])})
+                node = menu["parent"]
+            if not chain or node or action is None:
+                pending[menu_xmlid] = f"{menu_xmlid} / {action_xmlid}: native source incomplete"
                 continue
-            entries.append(
-                {
-                    "menu": menu,
-                    "chain": authority.get("menu_chain") or [],
-                    "actions": authority.get("action_groups") or [],
-                }
-            )
+            entries.append({"menu": menu_xmlid, "chain": list(reversed(chain)), "actions": sorted(action["groups"])})
     return entries, pending
 
 
@@ -193,7 +198,7 @@ def build_declarations(
     for role, role_policy in policy.items():
         groups = _qualified_groups(role_groups.get(role))
         if not groups:
-            raise ValueError(f"{role}: ROLE_GROUPS_EXPLICIT entry is required")
+            raise ValueError(f"{role}: a product role identity group is required")
         unknown = [group for group in groups if group not in closures]
         if len(unknown) == len(groups):
             excluded_roles[role] = (
@@ -218,7 +223,7 @@ def build_declarations(
             "delivery_mode": mode,
             "identity_groups": groups,
             "identity_evidence": (
-                "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成："
+                "由产品角色身份绑定与角色组 XML 的 implied_ids 关系生成："
                 + ", ".join(groups)
             ),
             "rationale": _delivery_rationale(mode),
@@ -237,7 +242,7 @@ def build_declarations(
         reachable_by_any_role |= role_reach[role]
     reachable_by_no_role = sorted(universe - reachable_by_any_role)
 
-    action_menus = set(universe)
+    action_menus = set(universe) | set(pending)
     non_action_entries = {}
     for menu in sorted(scene_targets):
         if menu in action_menus:
@@ -441,6 +446,8 @@ def generated_declarations(publication=None) -> dict:
     closures = {group: group_closure(group, graph) for group in graph}
     if publication is None:
         publication = json.loads(PUBLICATION_PATH.read_text(encoding="utf-8"))
+    for row in publication.get("role_catalog", {}).get("default_roles", []):
+        role_groups.setdefault(row["role_code"], row.get("group_xmlids") or ())
     product, = (
         entry for entry in publication["products"]
         if entry.get("product_key") == "construction.standard"

@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from addons.smart_core.security import first_authorization as policy
@@ -307,6 +308,125 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("import_product_default_roles(company_ids=[company.id])", source)
         self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
         self.assertIn('row.get("enterprise_role") is True', source)
+
+    def test_embedded_readback_distinguishes_initial_registration_from_same_tenant_companies(self):
+        contract = manifest()
+        source = bootstrap.remote_script("readback", contract)
+        start = source.index("tenant_registration_domain = [")
+        end = source.index('if operation == "readback" and contract.get("managed_opening") and not registrations:')
+        select_initial = source[start:end]
+        start = source.index("tenant_companies = Registration.search(")
+        end = source.index("after_counts = {", start)
+        select_tenant_companies = source[start:end]
+
+        class Records(list):
+            @property
+            def active(self):
+                return self[0].active
+
+        class Registrations:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def search(self, domain, limit=None, order=None):
+                def matches(row):
+                    return all(
+                        (getattr(row, field) == value) == (operation == "=")
+                        for field, operation, value in domain
+                    )
+
+                rows = Records(row for row in self.rows if matches(row))
+                if order == "company_id":
+                    rows.sort(key=lambda row: row.company_id.id)
+                return Records(rows[:limit])
+
+            def search_count(self, domain):
+                return len(self.search(domain))
+
+        def record(company_id, *, initial=False, tenant_key="practice", active=True, carrier=False):
+            return SimpleNamespace(
+                id=company_id + 10,
+                company_id=SimpleNamespace(id=company_id, is_platform_bootstrap_company=carrier),
+                tenant_key=tenant_key, data_purpose="customer", active=active,
+                source_module=contract["source_module"] if initial else "subsidiary",
+                source_external_key=contract["source_external_key"] if initial else f"company-{company_id}",
+            )
+
+        first, second, inactive = record(1, initial=True), record(2), record(3, active=False)
+        namespace = {"Registration": Registrations([second, first, inactive]), "contract": contract}
+        exec(select_initial, namespace)
+        self.assertEqual(namespace["registrations"], [first])
+        namespace["registration"] = first
+        exec(select_tenant_companies, namespace)
+        self.assertEqual(namespace["tenant_companies"], [first, second])
+
+        for rows, error in (
+            ([first, record(4, initial=True)], "TCB_REGISTRATION_NOT_UNIQUE"),
+            ([second], "TCB_INITIAL_REGISTRATION_MISMATCH"),
+            ([record(1, initial=True, active=False), second], "TCB_INITIAL_REGISTRATION_INACTIVE"),
+            ([first, second, record(4, tenant_key="foreign")], "TCB_REGISTRATION_TENANT_MISMATCH"),
+        ):
+            with self.subTest(error=error), self.assertRaisesRegex(RuntimeError, error):
+                exec(select_initial, {"Registration": Registrations(rows), "contract": contract})
+
+        namespace["Registration"] = Registrations([first, record(5, carrier=True)])
+        with self.assertRaisesRegex(RuntimeError, "TCB_TENANT_COMPANY_READBACK_FAILED"):
+            exec(select_tenant_companies, namespace)
+
+    def test_tenant_owner_transport_waits_for_local_approval_and_spends_only_the_exact_receipt(self):
+        signed = {
+            "tenant_key": "practice", "database": "sc_tenant_practice_dev",
+            "operation": "tenant_owner_grant", "authorization_id": "verified-task",
+        }
+        duty = {"tenant_key": signed["tenant_key"], "database": signed["database"]}
+        approval = {
+            "state": "approved", "authorized_operations": [signed["operation"]],
+            "tenant_key": duty["tenant_key"], "db_name": duty["database"], "subject_checksum": "approved-subject",
+        }
+        pending = {"batch_id": 12, "assignment_id": 13, "batch_state": "preview", "assignment_state": "draft",
+                   "approval_status": "waiting", "readiness": None}
+        with (
+            mock.patch.object(bootstrap, "assert_exact_deployed_duties") as assert_duties,
+            mock.patch.object(bootstrap, "first_authorization_policy", return_value=SimpleNamespace(
+                tenant_owner_subject=lambda scope: "approved-subject",
+            )),
+            mock.patch.object(bootstrap, "opening_control", return_value=approval) as platform,
+            mock.patch.object(bootstrap, "run_tenant_owner_customer", return_value=pending) as customer,
+        ):
+            result = bootstrap.execute_tenant_owner("host", {}, duty, signed, "a" * 40)
+            self.assertEqual(result["status"], "PENDING_AUTHORIZATION")
+            assert_duties.assert_called_once_with("host", {}, duty, "a" * 40)
+            self.assertEqual([call.args[3] for call in platform.call_args_list], ["tenant_owner_approval"])
+            customer.assert_called_once()
+
+            readiness = {"batch_id": 12, "assignment_id": 13, "approval_id": 14, "review_state": "validated"}
+            consumption = {"status": "consumed", "operation": signed["operation"], "operation_id": 15,
+                           "authorization_id": signed["authorization_id"], "subject_sha256": "approved-subject",
+                           "readiness": readiness}
+            done = dict(pending, batch_state="done", assignment_state="active", consumption_id=15, authority_event_id=16)
+            platform.side_effect = [approval, consumption]
+            customer.side_effect = [dict(pending, readiness=readiness), done]
+            self.assertEqual(bootstrap.execute_tenant_owner("host", {}, duty, signed, "a" * 40)["status"], "PASS")
+            self.assertEqual(customer.call_args.kwargs["consumption"], consumption)
+
+            platform.side_effect = [approval, dict(consumption, subject_sha256="other-subject")]
+            customer.side_effect = [dict(pending, readiness=readiness)]
+            customer.reset_mock()
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "platform consumption"):
+                bootstrap.execute_tenant_owner("host", {}, duty, signed, "a" * 40)
+            customer.assert_called_once()
+
+    def test_tenant_owner_customer_transport_uses_guarded_shell_without_account_credentials(self):
+        payload = {"batch_id": 9, "assignment_id": 10, "batch_state": "preview"}
+        signed = {"tenant_key": "practice", "database": "sc_tenant_practice_dev"}
+        with mock.patch.object(bootstrap, "_run_tenant_opening", return_value=payload) as runner:
+            self.assertEqual(bootstrap.run_tenant_owner_customer("host", {}, signed, "a" * 40, {}), payload)
+            args = runner.call_args.args
+            self.assertEqual(set(args[2]), {"maintenance_capability"})
+            self.assertNotIn("password", args[3])
+            self.assertIn("change._prepare_tenant_owner", args[3])
+            self.assertIn("change._finalize_tenant_owner", args[3])
+            compile(args[3], "<tenant-owner-customer>", "exec")
 
     def test_platform_proof_refuses_unverified_enterprise_initialization(self):
         with mock.patch.object(bootstrap.subprocess, "run") as remote:
@@ -946,12 +1066,17 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "tenant_key": "practice",
             "company": {"id": 7, "name": "Practice 企业", "is_platform_bootstrap_company": False},
             "registration": {
+                "id": 12,
                 "tenant_key": "practice",
                 "data_purpose": "customer",
                 "source_module": "practice_bootstrap",
                 "source_external_key": "practice-first-business-admin",
                 "active": True,
             },
+            "tenant_companies": [
+                {"company_id": 7, "registration_id": 12, "tenant_key": "practice"},
+                {"company_id": 8, "registration_id": 13, "tenant_key": "practice"},
+            ],
             "admin": {
                 "id": 7,
                 "login": "admin",
@@ -982,6 +1107,10 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "after_counts": {"project.project": 0},
         }
         bootstrap.validate_receipt(receipt, contract, "apply", duty)
+        first, second = receipt["tenant_companies"]
+        for rows in ([second], [first, first], [first, dict(second, tenant_key="foreign")]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(bootstrap.BootstrapError, "tenant company readback|initial registration"):
+                bootstrap.validate_receipt(dict(receipt, tenant_companies=rows), contract, "apply", duty)
         receipt["admin"]["effective_group_xmlids"].append("base.group_system")
         with self.assertRaisesRegex(bootstrap.BootstrapError, "administrator"):
             bootstrap.validate_receipt(receipt, contract, "apply", duty)

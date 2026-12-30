@@ -578,6 +578,12 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.action_sc_plan_report",
         ],
     },
+    "tenant_owner": {
+        "discover_installed_capabilities": True,
+        "role_home_menu_xmlids": [
+            "smart_construction_core.menu_sc_workspace_home",
+        ],
+    },
     "executive": {
         "label": "管理层",
         "landing_scene_candidates": [

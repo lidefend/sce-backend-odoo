@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.security.first_authorization import TENANT_OWNER_ROLE_CODE
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands, verified_sources
 from ...services import capability_registry
 from ...services.handling_capability_catalog import (
@@ -26,7 +27,11 @@ ENTERPRISE_ROLE_BASE_GROUPS = ["base.group_user"]
 AUTHORITY_SOURCE_ENTERPRISE_ADMIN = "enterprise_admin"
 AUTHORITY_SOURCE_VERIFIED_OPENING = "verified_opening"
 AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT = "verified_supplement"
-MANAGED_GRANT_SOURCES = (AUTHORITY_SOURCE_VERIFIED_OPENING, AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT)
+AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER = "verified_tenant_owner"
+TENANT_OWNER_GROUP = "smart_construction_core.group_sc_role_tenant_owner"
+MANAGED_GRANT_SOURCES = (
+    AUTHORITY_SOURCE_VERIFIED_OPENING, AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT, AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER,
+)
 SUPPLEMENT_ROLE_CODE = "executive"
 FIRST_AUTHORIZATION_ROLE_CODE = "business_config_admin"
 ROLE_SETUP_VERSION_FIELDS = {
@@ -58,6 +63,7 @@ CONTROLLED_PRODUCT_ROLE_CODES = frozenset({
     "system_admin",
     "experience",
     "business_full",
+    TENANT_OWNER_ROLE_CODE,
 })
 CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
     "base.group_erp_manager",
@@ -70,6 +76,7 @@ CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
     "smart_construction_core.group_sc_super_admin",
     "smart_construction_core.group_sc_role_experience",
     "smart_construction_core.group_sc_role_temporary_finance",
+    TENANT_OWNER_GROUP,
 )
 
 
@@ -300,6 +307,8 @@ class BusinessRole(models.Model):
         self._lock()
         for role in self:
             _company(self.env, role.company_id)
+            if role.code == TENANT_OWNER_ROLE_CODE:
+                raise AccessError(_("租户所有者仅可通过平台受控授权维护。"))
 
     @api.model
     def default_get(self, fields_list):
@@ -330,7 +339,7 @@ class BusinessRole(models.Model):
             }
             if set(vals) - identity_fields:
                 raise AccessError(_('角色版本、状态和分配由受控操作维护。'))
-            if str(vals.get('code') or '').strip() in product_codes:
+            if str(vals.get('code') or '').strip() in product_codes | {TENANT_OWNER_ROLE_CODE}:
                 raise ValidationError(_('该角色编码由产品默认角色保留。'))
             company = self.env['res.company'].browse(vals.get('company_id') or self.env.company.id)
             _company(self.env, company)
@@ -1922,21 +1931,35 @@ class UserRoleAssignment(models.Model):
                     if managed_grant
                     else assignment.role_id.current_version_id
                 )
-                assignment._check_target(version)
-                assignment.user_id._sc_replace_group_authority_source(assignment._source(version), version._grant_roots())
+                tenant_owner = managed_grant and managed_grant.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
+                if tenant_owner:
+                    managed_grant._assert_tenant_owner(assignment=assignment)
+                else:
+                    assignment._check_target(version)
+                source = assignment._source(version)
+                assignment.user_id._sc_replace_group_authority_source(source, version._grant_roots())
+                if tenant_owner:
+                    assignment.user_id._sc_update_tenant_owner_company_source(
+                        source, managed_grant.tenant_owner_declaration["tenant_key"],
+                    )
                 assignment.user_id._sc_explicit_group_roots()
                 super(UserRoleAssignment, assignment).write({'version_id': version.id, 'state': 'active'})
                 details = {
                     'batch_id': batch.id, 'authority_source': batch.authority_source,
                 } if batch else None
+                if tenant_owner:
+                    details["company_memberships_after"] = sorted(assignment.user_id.sudo().company_ids.ids)
                 assignment.role_id._event('activate', version, assignment, details)
         self.env.registry.clear_cache()
         return True
 
-    def _apply_revocation(self):
+    def _apply_revocation(self, *, tenant_owner_change=None):
         if len(self) > AUTHORITY_BATCH_LIMIT:
             raise UserError(_("每次最多处理 %s 人，请分批办理。") % AUTHORITY_BATCH_LIMIT)
-        self._check_management()
+        if tenant_owner_change:
+            tenant_owner_change._assert_tenant_owner(assignment=self)
+        else:
+            self._check_management()
         self.user_id._sc_lock_group_authority()
         with self.env.cr.savepoint():
             for assignment in self:
@@ -1949,10 +1972,20 @@ class UserRoleAssignment(models.Model):
                         raise GroupAuthorityGap('GROUP_AUTHORITY_ASSIGNMENT_SOURCE_MISSING')
                 except GroupAuthorityGap as error:
                     raise UserError(_('授权来源不一致，撤销未执行：%s') % error) from error
-                user._sc_replace_group_authority_source(assignment._source(), [])
+                source = assignment._source()
+                user._sc_replace_group_authority_source(source, [])
+                if tenant_owner_change:
+                    user._sc_update_tenant_owner_company_source(
+                        source, tenant_owner_change.tenant_owner_declaration["tenant_key"], remove=True,
+                    )
                 user._sc_explicit_group_roots()
                 super(UserRoleAssignment, assignment).write({'state': 'revoked'})
-                assignment.role_id._event('revoke', assignment.version_id, assignment)
+                details = {
+                    'batch_id': tenant_owner_change.id, 'authority_source': tenant_owner_change.authority_source,
+                } if tenant_owner_change else None
+                if tenant_owner_change:
+                    details["company_memberships_after"] = sorted(user.sudo().company_ids.ids)
+                assignment.role_id._event('revoke', assignment.version_id, assignment, details)
         self.env.registry.clear_cache()
         return True
 

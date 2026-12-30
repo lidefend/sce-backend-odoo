@@ -3154,7 +3154,7 @@
             <field name="model_id" ref="model_sc_hr_payroll_document"/>
             <field name="domain_force">[('fact_type', 'in', ['social_person_registration', 'social_registration', 'provident_fund_registration'])]</field>
             <field name="perm_unlink" eval="False"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_config_admin'))]"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_config_admin')), (4, ref('smart_construction_core.group_sc_cap_tenant_owner_office_configuration'))]"/>
         </record>
         <record id="rule_sc_project_user_hr_salary_payment" model="ir.rule">
             <field name="name">SC Project User - salary payment by project member</field>

@@ -4,6 +4,15 @@ from __future__ import annotations
 from typing import Any
 
 
+BUSINESS_CONFIG_COMPILE_CONTEXT = "sc.business_config.compile_authorized"
+BUSINESS_CONFIG_COMPILE_AUTHORITY = object()
+
+
+def is_synthetic_navigation_menu_id(menu_id: Any) -> bool:
+    value, _ = parse_positive_int(menu_id, allow_empty=True)
+    return bool(value and value >= 600_000_000)
+
+
 def parse_bool(value: Any, default: bool = False) -> bool:
     if value is None:
         return default

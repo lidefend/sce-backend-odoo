@@ -7,6 +7,11 @@ from ..core.intent_operation_policy import access_mode_for_intent, nested_params
 from ..core.work_item_action_authority import work_item_request_access_mode
 from ..core.native_action_permission import button_access_mode
 from ..core.request_identity import identity_id
+from ..core.request_params import (
+    BUSINESS_CONFIG_COMPILE_AUTHORITY,
+    BUSINESS_CONFIG_COMPILE_CONTEXT,
+    is_synthetic_navigation_menu_id,
+)
 from ..utils.backend_contract_boundaries import (
     APPROVAL_POLICY_INTENTS,
     BUSINESS_CONFIG_INTENTS,
@@ -125,11 +130,6 @@ def _to_int(value):
         return int(value)
     except Exception:
         return 0
-
-
-def _is_synthetic_navigation_menu_id(menu_id):
-    return _to_int(menu_id) >= 600_000_000
-
 
 def _action_model_for_type(action_type):
     action_type = str(action_type or "").strip()
@@ -507,7 +507,7 @@ def check_intent_target_permission(env, intent_name, params, *, meta=None):
     # route authority that owns the rendered navigation contract. Menu
     # configuration intents keep their own access/scope checks instead.
     config_projection_authorized = (
-        env.context.get("sc.business_config.compile_authorized") is True
+        env.context.get(BUSINESS_CONFIG_COMPILE_CONTEXT) is BUSINESS_CONFIG_COMPILE_AUTHORITY
     )
     if menu_id and not (
         _is_menu_config_intent(intent_name) or config_projection_authorized
@@ -515,7 +515,7 @@ def check_intent_target_permission(env, intent_name, params, *, meta=None):
         normalized_menu_id = _to_int(menu_id)
         if normalized_menu_id <= 0:
             raise MissingError(f"菜单 {menu_id} 不存在")
-        skip_menu_acl = _is_synthetic_navigation_menu_id(normalized_menu_id) and (
+        skip_menu_acl = is_synthetic_navigation_menu_id(normalized_menu_id) and (
             _to_int(action_id) > 0 or bool(model)
         )
         if not skip_menu_acl:

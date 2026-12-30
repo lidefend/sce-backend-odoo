@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE_JSON = ROOT / "scripts/verify/baselines/intent_router_purity_guard.json"
+PLATFORM_SCENARIOS = ROOT / "addons/smart_core/data/platform_capability_scenarios_v1.json"
 
 
 def _iter_string_literals(tree: ast.AST):
@@ -45,9 +46,25 @@ def _load_policy() -> tuple[list[Path], list[str]]:
     return targets, keywords
 
 
+def _platform_intents(path: Path) -> set[str]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        row["contract"]["runtime_intent"]
+        for row in payload["scenarios"]
+        if row["contract"]["kind"] == "platform_scenario_contract"
+    }
+
+
+def _industry_keywords(literal: str, keywords: list[str], platform_intents: set[str]) -> list[str]:
+    if literal in platform_intents:
+        return []
+    return [keyword for keyword in keywords if keyword in literal.lower()]
+
+
 def main() -> int:
     try:
         target_files, forbidden_keywords = _load_policy()
+        platform_intents = _platform_intents(PLATFORM_SCENARIOS)
     except Exception as exc:
         print("[intent_router_purity_guard] FAIL")
         print(f"failed to load policy: {exc}")
@@ -66,10 +83,8 @@ def main() -> int:
             continue
         rel = path.relative_to(ROOT).as_posix()
         for literal, lineno in _iter_string_literals(tree):
-            lowered = literal.lower()
-            for keyword in forbidden_keywords:
-                if keyword in lowered:
-                    violations.append(f"{rel}:{lineno}: forbidden industry keyword in intent layer: {keyword}")
+            for keyword in _industry_keywords(literal, forbidden_keywords, platform_intents):
+                violations.append(f"{rel}:{lineno}: forbidden industry keyword in intent layer: {keyword}")
 
     if violations:
         print("[intent_router_purity_guard] FAIL")

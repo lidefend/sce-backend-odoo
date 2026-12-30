@@ -12,6 +12,7 @@ from odoo.exceptions import AccessError, ValidationError
 
 from ..core.base_handler import BaseIntentHandler
 from ..model.ui_business_config_change_set import ACTIVE_CHANGE_SET_STATES, stable_payload_hash
+from ..core.request_params import BUSINESS_CONFIG_COMPILE_AUTHORITY, BUSINESS_CONFIG_COMPILE_CONTEXT
 from ..utils.backend_contract_boundaries import (
     BUSINESS_CONFIG_INTENTS,
     LOWCODE_SOURCE_STATUS_TENANT_RUNTIME,
@@ -259,7 +260,7 @@ class _ChangeSetBase(BaseIntentHandler):
         result = self.execute_intent(
             UiContractV2Handler.INTENT_TYPE,
             payload=params,
-            context={"sc.business_config.compile_authorized": True},
+            context={BUSINESS_CONFIG_COMPILE_CONTEXT: BUSINESS_CONFIG_COMPILE_AUTHORITY},
         )
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not result.get("ok", True) or not (result.get("data") or {}).get("layoutContract"):

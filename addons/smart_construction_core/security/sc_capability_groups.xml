@@ -664,6 +664,11 @@
             ]"/>
         </record>
 
+        <record id="group_sc_cap_tenant_owner_office_configuration" model="res.groups">
+            <field name="name">SC 能力 - 租户所有者办公资产与社保公积</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+        </record>
+
         <!-- =========================
              BOQ 危险导入（replace/update）专用组
              - G7.1 首切片（ADR-004 决策 4）：独立专用组，不并入任何既有业务组

@@ -70,13 +70,22 @@ class BusinessEntryAcceptanceUniverseGuardTest(unittest.TestCase):
         return scenario, matrix, exposure, policy
 
     def test_identity_drift_with_unchanged_counts(self):
-        for field in ("action_xmlid", "label", "domain", "model"):
+        for field in ("action_xmlid", "model"):
             with self.subTest(field=field):
                 scenario, matrix, exposure, policy = self._documents()
                 matrix[0][field] = "different"
                 report = guard.validate_documents(scenario, matrix, exposure, policy)
                 self.assertFalse(report["ok"])
                 self.assertIn(f"demo.menu_000: {field} differs", str(report["errors"]))
+
+    def test_release_presentation_does_not_take_its_values_from_the_matrix(self):
+        scenario, matrix, exposure, policy = self._documents()
+        entry = policy["products"][0]["menu_groups"][0]["menus"][0]
+        entry.update(label="System accounts", group_label="Product configuration")
+        self.assertTrue(guard.validate_documents(scenario, matrix, exposure, policy)["ok"])
+        del matrix[0]["domain"]
+        del matrix[0]["label"]
+        self.assertTrue(guard.validate_documents(scenario, matrix, exposure, policy)["ok"])
 
     def test_scene_and_menu_identity_are_independent_of_action(self):
         scenario, matrix, exposure, policy = self._documents()

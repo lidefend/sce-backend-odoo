@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { declaredPresentations, detectPresentation, readScenarioCatalog } from './business_entry_matrix_browser.mjs';
 
 import {
   applyReleasedNavigationTarget,
+  readEntryAuthorityIntent,
   findReleasedNavigationTargetByMenuXmlid,
   findReleasedNavigationTargetBySceneKey,
 } from './released_navigation_target.mjs';
 import {
+  candidateStates,
   declaredRowSceneNavigation,
   deniedRoleCandidatesFor,
   entryFingerprint,
@@ -262,6 +267,56 @@ check(negativePlan.undecidable.length, 0, 'an explicitly inapplicable denial is 
 check(negativePlan.notApplicable[0].kind, 'not_applicable_internal_workspace',
   'the workspace data-boundary responsibility is preserved explicitly');
 
+const candidates = ['ancestor_denied', 'other_company', 'native_allowed'];
+const authorityTarget = { menu_id: 12, action_id: 34, scene_key: 'entry.product.menu', company: 1 };
+const live = (groups, targets, company = 1) => ({
+  role_xmlids: groups, native_targets: targets, company, nav_targets: 3,
+});
+const observed = {
+  ancestor_denied: live(['product.action_permit'], []),
+  other_company: live(['product.action_permit'], [], 2),
+  native_allowed: live(['product.action_permit'], ['12:34']),
+};
+const authorityRow = { menu_xmlid: 'product.menu', action_xmlid: 'product.action', role_authority: 'stale' };
+function planned(row, observations = observed, behaviour = {}) {
+  return negativePlanByCandidate(
+    [{ row, behaviour }], candidates, candidateStates(candidates, observations), { 'product.menu': authorityTarget },
+  );
+}
+check(planned(authorityRow).byCandidate.get('ancestor_denied')?.[0].target, authorityTarget,
+  'an installed native ancestor restriction selects a negative even when the action group matches');
+check(planned({ ...authorityRow, role_authority: '{"action_groups":["product.action_permit"]}' }).byCandidate,
+  planned(authorityRow).byCandidate, 'editing legacy CSV permissions cannot change the negative plan');
+check(planned(authorityRow, { ...observed, ancestor_denied: live(['product.action_permit'], ['12:34']) }).byCandidate.size,
+  0, 'changing native access without modifying CSV changes the per-company decision');
+check(planned(authorityRow, observed, { denied_role: 'native_allowed' }).undecidable[0].pinned,
+  'native_allowed', 'an independently required denial remains unproved when live access permits it');
+
+const sent = [];
+const transport = {
+  async evaluate(callback, args) {
+    const oldFetch = globalThis.fetch;
+    const oldStorage = globalThis.sessionStorage;
+    globalThis.sessionStorage = { getItem: () => 'verification-session' };
+    globalThis.fetch = async (url, request) => {
+      sent.push({ url, payload: JSON.parse(request.body) });
+      return { status: 403, json: async () => ({ ok: false, error: { reason_code: 'SCENE_NATIVE_TARGET_NOT_AUTHORIZED' } }) };
+    };
+    try {
+      return await callback(args);
+    } finally {
+      globalThis.fetch = oldFetch;
+      globalThis.sessionStorage = oldStorage;
+    }
+  },
+};
+const params = { op: 'action_open', render_profile: 'readonly',
+  menu_id: authorityTarget.menu_id, action_id: authorityTarget.action_id, scene_key: authorityTarget.scene_key };
+check((await readEntryAuthorityIntent(transport, 'bound_db', 'ui.contract.v2', params)).status, 403,
+  'the existing authenticated contract transport preserves the direct denial status');
+check(sent, [{ url: '/api/v1/intent?db=bound_db', payload: { intent: 'ui.contract.v2', params } }],
+  'the denial probe submits the complete live entry identity and no mutation parameters');
+
 const representativeNegativeCoverage = summarizeNegativeCoverage({
   selected: 3,
   checked: 2,
@@ -298,10 +353,11 @@ check(incompleteNegativeCoverage.closed, false,
   'representative proof does not hide an unaccounted entry');
 
 const scenes = loadDeclaredSceneEntries('config/frontend/role_surface_exposure_declarations_v1.json');
-check(scenes.length, 1, 'the declared no-action delivery carrier is represented separately from action CSV rows');
-check(scenes[0].menu_xmlid, 'smart_construction_core.menu_sc_workspace_home',
-  'the no-action carrier retains its menu identity');
-check(scenes[0].route, '/s/workspace.home', 'the no-action carrier retains its declared scene route');
+const actionRows = loadMatrix('docs/product/frontend_business_entry_acceptance_v1.csv');
+check(scenes.every((item) => !actionRows.some((row) => row.menu_xmlid === item.menu_xmlid)), true,
+  'the declared no-action carriers are represented separately from action CSV rows');
+const workspace = scenes.find((row) => row.menu_xmlid === 'smart_construction_core.menu_sc_workspace_home');
+check(workspace?.route, '/s/workspace.home', 'the workspace carrier retains its declared scene route');
 
 const overlay = loadOverlay('scripts/verify/business_entry_matrix_overlay.json');
 check(deniedRoleCandidatesFor(overlay, '').includes('fixture_role_project_a_member'), true,
@@ -311,7 +367,7 @@ check(deniedRoleCandidatesFor(overlay, 'daily').includes('demo_role_project_a_me
 check(deniedRoleCandidatesFor(overlay, 'daily').includes('fixture_role_project_a_member'), false,
   'the daily profile does not claim fixture identities that are absent from the demo tenant');
 
-const sceneRow = scenes[0];
+const sceneRow = workspace;
 const runtimeScene = runtimeRoleSceneTarget({
   role_home_menu_xmlids: [sceneRow.menu_xmlid],
   landing_entry_target: { type: 'scene', scene_key: sceneRow.scene_key, route: sceneRow.route },
@@ -370,6 +426,43 @@ assert.notEqual(
   'a changed scene overlay assertion invalidates its unit',
 );
 cases += 1;
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'business-entry-presentation-'));
+try {
+  const csvPath = path.join(directory, 'acceptance.csv');
+  const policyPath = path.join(directory, 'release.json');
+  const registryPath = path.join(directory, 'scene.json');
+  const unchangedCsv = 'menu_xmlid,action_xmlid,model,label,domain,rendering_path,acceptance_status\n'
+    + 'demo.users,demo.manage_users,res.users,Old title,Administration,tree:table,pending\n';
+  fs.writeFileSync(csvPath, unchangedCsv, 'utf8');
+  fs.writeFileSync(registryPath, JSON.stringify({
+    non_action_delivery_entries: { 'demo.home': { scene_key: 'workspace.home', route: '/s/workspace.home' } },
+  }), 'utf8');
+  fs.writeFileSync(policyPath, JSON.stringify({
+    products: [{ product_key: 'construction.standard', menu_groups: [{
+      group_label: 'Product configuration',
+      menus: [
+        { menu_xmlid: 'demo.users', label: 'System accounts', group_label: 'Product configuration' },
+        { menu_xmlid: 'demo.home', label: 'Personal workspace' },
+      ],
+    }] }],
+  }), 'utf8');
+  const rows = loadMatrix(csvPath, policyPath);
+  check(selectEntries(rows, overlay, { domain: 'Administration' }).length, 0,
+    'a released relocation excludes the old CSV category from selection');
+  check(selectEntries(rows, overlay, { domain: 'Product configuration' })[0].row, {
+    menu_xmlid: 'demo.users', action_xmlid: 'demo.manage_users', model: 'res.users',
+    label: 'System accounts', domain: 'Product configuration', rendering_path: 'tree:table',
+    acceptance_status: 'pending',
+  }, 'scope and label follow the release while the independent target/model assertions remain');
+  const [home] = loadDeclaredSceneEntries(registryPath, policyPath);
+  check([home.label, home.domain, home.scene_key, home.route],
+    ['Personal workspace', 'Product configuration', 'workspace.home', '/s/workspace.home'],
+    'a native actionless scene shares the release presentation without deriving its route from display text');
+  check(fs.readFileSync(csvPath, 'utf8'), unchangedCsv, 'the projection does not rewrite the acceptance CSV');
+} finally {
+  fs.rmSync(directory, { recursive: true, force: true });
+}
 
 const matrix = loadMatrix('docs/product/frontend_business_entry_acceptance_v1.csv');
 for (const skipPassed of [true, false]) {

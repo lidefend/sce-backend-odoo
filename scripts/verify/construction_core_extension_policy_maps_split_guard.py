@@ -174,10 +174,16 @@ def expected_role_precedence(
 
 def role_precedence_errors(
     role_precedence: tuple[str, ...],
+    fallback_role_groups: dict,
     catalog_path: Path = FORMAL_ROLE_CATALOG,
 ) -> list[str]:
     try:
-        expected = expected_role_precedence(catalog_path)
+        # This code map is only used for native bindings known during bootstrap.
+        # Catalog-only roles have no fallback group and are resolved at runtime.
+        expected = tuple(
+            role for role in expected_role_precedence(catalog_path)
+            if fallback_role_groups.get(role)
+        )
     except (OSError, TypeError, ValueError):
         return ["formal role catalog must declare role precedence"]
     return (
@@ -239,7 +245,9 @@ def main() -> int:
 
     if not errors:
         policy_maps = _load(POLICY_MAPS, "construction_core_extension_policy_maps_under_guard")
-        errors.extend(role_precedence_errors(policy_maps.ROLE_PRECEDENCE))
+        errors.extend(role_precedence_errors(
+            policy_maps.ROLE_PRECEDENCE, policy_maps.ROLE_GROUPS_EXPLICIT,
+        ))
         if not policy_maps.ROLE_SURFACE_OVERRIDES.get("business_config_admin", {}).get("discover_installed_capabilities"):
             errors.append("business config admin must compose ACL-visible formal product capabilities")
         if policy_maps.NAV_MENU_SCENE_MAP:

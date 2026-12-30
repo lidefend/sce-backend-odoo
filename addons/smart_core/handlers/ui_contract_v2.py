@@ -47,7 +47,13 @@ from ..core.ui_base_contract_asset_repository import (
     get_runtime_source_asset,
     upsert_runtime_source_asset,
 )
-from ..core.request_params import parse_positive_int
+from ..core.request_params import (
+    BUSINESS_CONFIG_COMPILE_AUTHORITY,
+    BUSINESS_CONFIG_COMPILE_CONTEXT,
+    is_synthetic_navigation_menu_id,
+    parse_non_negative_int,
+    parse_positive_int,
+)
 from ..delivery import runtime_route_authority as _runtime_route_authority
 from ..delivery.runtime_route_authority import menu_publication_decision, published_route_authority
 from ..delivery.scene_identity import (
@@ -111,7 +117,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v364"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v365"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -932,6 +938,37 @@ class UiContractV2Handler(BaseIntentHandler):
             )
         if source_type != "ui.contract":
             return self._err(400, f"unsupported v2 source_type: {source_type}")
+        if not scene_native_request:
+            menu_id, menu_error = parse_non_negative_int(
+                params.get("menu_id") or params.get("menuId"), allow_empty=True,
+            )
+            if menu_error:
+                return self._err(400, "无效的菜单入口")
+            compile_authorized = (
+                getattr(self.env, "context", {}).get(BUSINESS_CONFIG_COMPILE_CONTEXT) is BUSINESS_CONFIG_COMPILE_AUTHORITY
+            )
+            if menu_id and not compile_authorized and (
+                not is_synthetic_navigation_menu_id(menu_id)
+                or self.env["ir.ui.menu"].sudo().browse(menu_id).exists()
+            ):
+                menu_params = dict(params)
+                if not (params.get("scene_key") or params.get("sceneKey")):
+                    # Menu-only callers can recover the entry from live
+                    # publication. Multiple Scene meanings require a key.
+                    authority = _runtime_route_authority.index_published_scene_targets(published_route_authority(self.env))
+                    scene_keys = [
+                        key for key, targets in authority.items()
+                        if any(target["menu_id"] == menu_id and target["action_id"] for target in targets)
+                    ]
+                    if len(scene_keys) != 1:
+                        denied = self._err(403, "无法确定已发布的菜单入口")
+                        denied.error.update(reason_code=REASON_SCENE_TARGET_NOT_AUTHORIZED)
+                        return denied
+                    menu_params["scene_key"] = scene_keys[0]
+                return self._handle_scene_contract(
+                    menu_params, client_type=client_type, delivery_profile=delivery_profile,
+                    bound_menu_id=menu_id,
+                )
         limit_params, limit_error = self._trim_limit_params(params)
         if limit_error:
             return self._err(400, f"{limit_error} 无效")
@@ -951,6 +988,7 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         actor = self.env
         projection_context = dict(getattr(actor, "context", {}) or {})
+        projection_context.pop(BUSINESS_CONFIG_COMPILE_CONTEXT, None)
         if initialize_create:
             from .create_initialization import create_initialization_scene_allowed
 
@@ -4366,7 +4404,9 @@ class UiContractV2Handler(BaseIntentHandler):
             if isinstance(row, dict):
                 apply_columns(row)
 
-    def _handle_scene_contract(self, params: dict[str, Any], *, client_type: str, delivery_profile: str):
+    def _handle_scene_contract(
+        self, params: dict[str, Any], *, client_type: str, delivery_profile: str, bound_menu_id: int = 0,
+    ):
         scene_key = str(params.get("scene_key") or params.get("sceneKey") or "").strip()
         if not scene_key:
             return self._err(400, "missing scene_key for scene_contract")
@@ -4393,6 +4433,13 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         if target_error is not None:
             return target_error
+        if bound_menu_id:
+            if native_params["menu_id"] != bound_menu_id:
+                denied = self._err(403, "请求菜单与场景入口不一致")
+                denied.error.update(reason_code=REASON_SCENE_TARGET_NOT_AUTHORIZED)
+                return denied
+            if str(params.get("op") or params.get("subject") or "").strip().lower() == "model":
+                native_params.update(op="model", subject="model")
         # Re-entry consumes a normalized native request. The original wrapper
         # still contains the caller's scene_contract params; if retained,
         # params_from_payload() merges those stale values back over the native

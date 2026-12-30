@@ -558,6 +558,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         from odoo.addons.smart_core.core.http_result_policy import normalize_result_shape
         from odoo.addons.smart_core.core.native_action_search_view import native_search_items
         from odoo.addons.smart_core.core.relation_action_authority import _relation_fields
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
         from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
@@ -578,15 +579,48 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         action = rfq.action_create_purchase_order()
         view_id, _view_type = action["views"][0]
         api = ApiDataHandler(rfq.env)
-        form = api.execute_intent("ui.contract.v2", payload={"params": {
+        params = {
             "model": action["res_model"], "action_id": action["id"], "menu_id": 0,
             "scene_key": native_relation_scene_key(rfq.env, action["id"], 0),
             "record_id": action["res_id"], "view_id": view_id,
             "op": "action_open", "render_profile": "readonly", "delivery_profile": "full",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        }})
+        }
+        form = api.execute_intent("ui.contract.v2", payload={"params": params})
         self.assertTrue(form.ok, form.error)
+
+        # The button's authorized auxiliary action can be opened without a
+        # menu. Supplying an inaccessible alias does not carry that authority.
+        native = MenuFactService(rfq.env)
+        self.assertTrue(native.entry_access(action_id=action["id"])["allowed"])
+        original_lines = rfq.line_ids.read(["product_id", "unit_price", "selected", "quote_status"])
+        action_record = self.env["ir.actions.act_window"].browse(action["id"])
+        company_configuration = self.env.ref("smart_construction_core.menu_sc_business_config_center")
+        with self.env.cr.savepoint() as fixture:
+            alias = self.env["ir.ui.menu"].create({
+                "name": "RFQ auxiliary menu binding test",
+                "parent_id": company_configuration.id,
+                "action": f"ir.actions.act_window,{action_record.id}",
+                "groups_id": [(6, 0, action_record.groups_id.ids)],
+            })
+            blocked = native.entry_access(menu_id=alias.id, action_id=action["id"])
+            self.assertEqual(blocked["reason_code"], "NATIVE_MENU_NOT_VISIBLE", blocked)
+            self.assertFalse(blocked["allowed"], blocked)
+            for scene_key in (params["scene_key"], native_relation_scene_key(rfq.env, action["id"], alias.id)):
+                with self.subTest(scene_key=scene_key):
+                    with self.assertRaises(AccessError):
+                        api.execute_intent("ui.contract.v2", payload={"params": {
+                            **params, "menu_id": alias.id, "scene_key": scene_key,
+                        }})
+            replay = api.execute_intent("ui.contract.v2", payload={"params": params})
+            self.assertTrue(replay.ok, replay.error)
+            self.assertEqual(replay.data["sceneEnvelope"]["nativeTarget"]["menuId"], 0)
+            self.assertEqual(replay.data["sceneEnvelope"]["nativeTarget"]["actionId"], action["id"])
+            rfq.line_ids.invalidate_recordset()
+            self.assertEqual(rfq.line_ids.read(["product_id", "unit_price", "selected", "quote_status"]), original_lines)
+            fixture.rollback()
+        _logger.info("RFQ_AUXILIARY_AND_FORGED_MENU_AUTHORITY=PASS")
         scene = form.data["sceneEnvelope"]
         self.assertEqual(scene["identity"]["sourceAuthority"], "scene_shell_final_contract_projection")
         self.assertEqual(scene["nativeTarget"]["actionId"], action["id"])

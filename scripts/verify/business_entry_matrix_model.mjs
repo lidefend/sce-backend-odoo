@@ -101,12 +101,42 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function loadMatrix(csvPath) {
+const FORMAL_RELEASE_POLICY = new URL('./baselines/formal_business_product_menu_policy_v1.json', import.meta.url);
+
+function releasePresentation(policyPath = process.env.SC_ENTRY_MATRIX_RELEASE_POLICY || FORMAL_RELEASE_POLICY) {
+  const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8'));
+  const products = (policy.products || []).filter((product) => product.product_key === 'construction.standard');
+  if (products.length !== 1) throw new Error('expected one construction.standard release');
+  const entries = new Map();
+  for (const group of products[0].menu_groups || []) {
+    for (const entry of group.menus || []) {
+      if (!entry.menu_xmlid || entries.has(entry.menu_xmlid)) throw new Error('invalid released menu identity');
+      entries.set(entry.menu_xmlid, {
+        label: String(entry.label || '').trim(),
+        domain: String(entry.group_label || group.group_label || '').trim(),
+      });
+    }
+  }
+  return entries;
+}
+
+function entryPresentation(entries, menuXmlid) {
+  const entry = entries.get(menuXmlid);
+  if (!entry?.label || !entry.domain) throw new Error(`${menuXmlid}: released menu presentation is missing`);
+  return entry;
+}
+
+export function loadMatrix(csvPath, policyPath) {
   const table = parseCsv(fs.readFileSync(csvPath, 'utf8'));
   const header = table.shift();
+  const presentation = releasePresentation(policyPath);
   return table
     .filter((cols) => cols.some((value) => String(value).trim() !== ''))
-    .map((cols) => Object.fromEntries(header.map((name, index) => [name, cols[index] === undefined ? '' : cols[index]])));
+    .map((cols) => {
+      const row = Object.fromEntries(header.map((name, index) => [name, cols[index] === undefined ? '' : cols[index]]));
+      // Acceptance assertions come from the CSV. Display metadata comes from the release.
+      return { ...row, ...entryPresentation(presentation, row.menu_xmlid) };
+    });
 }
 
 export function loadOverlay(overlayPath) {
@@ -291,7 +321,8 @@ export function matrixSucceeded({ completeness, problems, entries }) {
     && !entries.some((record) => recordedEntryStatus(record) === 'exception');
 }
 
-export function loadDeclaredSceneEntries(registryPath) {
+export function loadDeclaredSceneEntries(registryPath, policyPath) {
+  const presentation = releasePresentation(policyPath);
   const body = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
   const rows = body.non_action_delivery_entries && typeof body.non_action_delivery_entries === 'object'
     ? body.non_action_delivery_entries
@@ -300,8 +331,7 @@ export function loadDeclaredSceneEntries(registryPath) {
     const entry = declaration && typeof declaration === 'object' ? declaration : {};
     return {
       menu_xmlid: String(menuXmlid),
-      label: String(entry.label || entry.scene_key || menuXmlid),
-      domain: String(entry.delivery_bucket || 'scene'),
+      ...entryPresentation(presentation, menuXmlid),
       model: '',
       scope_disposition: 'scene',
       batch: 'scene_delivery',
@@ -317,23 +347,6 @@ export function loadDeclaredSceneEntries(registryPath) {
       scene_key: String(entry.scene_key || '').trim(),
     };
   });
-}
-
-export function declaredEntryGroups(row) {
-  try {
-    const parsed = JSON.parse(String(row.role_authority || '{}'));
-    if (Array.isArray(parsed.action_groups) && parsed.action_groups.length) {
-      return parsed.action_groups.map(String);
-    }
-    if (Array.isArray(parsed.menu_chain)) {
-      return [...new Set(parsed.menu_chain
-        .flatMap((node) => (node && Array.isArray(node.groups) ? node.groups : []))
-        .map(String))];
-    }
-    return [];
-  } catch {
-    return [];
-  }
 }
 
 export function selectEntries(matrix, overlay, filters = {}) {
@@ -366,6 +379,7 @@ export function candidateStates(candidateOrder, closures) {
       missing: false,
       roleXmlids,
       releasedTargets,
+      nativeTargets: Array.isArray(observed.native_targets) ? new Set(observed.native_targets) : null,
       // The company the candidate's closure was observed in. It is part of the
       // permission fact: the same capability closure grants a different record
       // set in another company, so a change here must re-open the units bound to
@@ -383,33 +397,31 @@ export function ineligibleCandidates(candidateOrder, states) {
     .map((candidate) => ({ role: candidate.role, released_targets: candidate.releasedTargets, capability_closure_size: candidate.roleXmlids.length }));
 }
 
-// Resolve which eligible candidate owns the denial for one entry. The probe
-// picks the first eligible candidate whose capability closure is disjoint from
-// the entry's declared groups; this function is the single implementation of
-// that rule.
-export function resolveNegativeCandidate(declared, candidateOrder, states, pinned = null) {
-  if (!declared.length) {
-    return { chosen: null, reason: 'entry role_authority declares no group to deny' };
+// Pick an account absent from the installed native menu/action projection.
+// The attempt then checks the separate release navigation and direct action.
+export function resolveNegativeCandidate(target, candidateOrder, states, pinned = null) {
+  if (!target?.menu_id || !target?.action_id || !target?.scene_key) {
+    return { chosen: null, reason: 'effective published target not observed' };
   }
+  const identity = `${target.menu_id}:${target.action_id}`;
+  let observed = false;
   for (const role of candidateOrder) {
     if (pinned && role !== pinned) continue;
     const candidate = states.get(role);
-    if (!candidate || !candidate.eligible) continue;
-    if (!candidate.roleXmlids.length) continue;
-    if (!candidate.roleXmlids.some((cap) => declared.includes(cap))) {
-      return { chosen: role, reason: 'disjoint eligible candidate' };
+    if (!candidate?.eligible || !candidate.nativeTargets || candidate.company !== target.company) continue;
+    observed = true;
+    if (!candidate.nativeTargets.has(identity)) {
+      return { chosen: role, reason: 'target absent from the installed native menu authority' };
     }
   }
   return {
     chosen: null,
-    reason: pinned
-      ? 'pinned denied_role is not an eligible candidate disjoint from the entry declared groups'
-      : 'no eligible denied-role candidate declares a capability closure disjoint from the entry declared groups',
+    reason: observed ? 'all eligible native observations include the target' : 'native authority observation missing',
   };
 }
 
 // Group the derived denial per candidate, exactly as the probe asserts it.
-export function negativePlanByCandidate(entries, candidateOrder, states) {
+export function negativePlanByCandidate(entries, candidateOrder, states, targets) {
   const byCandidate = new Map();
   const undecidable = [];
   const notApplicable = [];
@@ -422,15 +434,15 @@ export function negativePlanByCandidate(entries, candidateOrder, states) {
       });
       continue;
     }
-    const declared = declaredEntryGroups(row);
+    const target = targets[row.menu_xmlid];
     const pinned = behaviour.denied_role ? String(behaviour.denied_role) : null;
-    const resolved = resolveNegativeCandidate(declared, candidateOrder, states, pinned);
+    const resolved = resolveNegativeCandidate(target, candidateOrder, states, pinned);
     if (!resolved.chosen) {
-      undecidable.push({ entry: row.menu_xmlid, declared_groups: declared, reason: resolved.reason });
+      undecidable.push({ entry: row.menu_xmlid, pinned, reason: resolved.reason });
       continue;
     }
     if (!byCandidate.has(resolved.chosen)) byCandidate.set(resolved.chosen, []);
-    byCandidate.get(resolved.chosen).push({ action: row.action_xmlid, menu: row.menu_xmlid });
+    byCandidate.get(resolved.chosen).push({ action: row.action_xmlid, menu: row.menu_xmlid, target });
   }
   return { byCandidate, undecidable, notApplicable };
 }
@@ -470,7 +482,7 @@ export function universalCapabilities(candidateOrder, states) {
 // this entry's outcome, so they are bound into the key fingerprint.
 const CONSUMED_ROW_FIELDS = [
   'menu_xmlid', 'action_xmlid', 'label', 'domain', 'model', 'scope_disposition',
-  'batch', 'role_authority', 'rendering_path', 'route', 'scene_key', 'entry_target_type',
+  'batch', 'rendering_path', 'route', 'scene_key', 'entry_target_type',
 ];
 
 // Row fields that record an outcome rather than declare an input. They must

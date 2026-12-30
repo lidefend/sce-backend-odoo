@@ -1216,6 +1216,87 @@
           ]
         },
         {
+          "role_code": "tenant_owner",
+          "label": "老板",
+          "precedence": 35,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "在租户已登记且本人获授权的企业内办理业务、查看金额并维护企业配置，由平台授予或撤销。",
+          "prohibited_responsibilities": [
+            "禁止通过企业角色分配授撤本身份",
+            "不得访问其他租户或维护平台",
+            "审批仍按企业规则办理"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "accounting.manage",
+            "accounting.operate",
+            "accounting.view",
+            "business.executive_approve",
+            "contract.approve",
+            "contract.operate",
+            "contract.view",
+            "contract_change.manage",
+            "contract_change.operate",
+            "contract_change.view",
+            "cost.approve",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "equipment.approve",
+            "equipment.operate",
+            "equipment.view",
+            "finance.approve",
+            "finance.operate",
+            "finance.view",
+            "general_contract.manage",
+            "general_contract.operate",
+            "general_contract.view",
+            "labor.approve",
+            "labor.operate",
+            "labor.view",
+            "material.approve",
+            "material.operate",
+            "material.view",
+            "office.manage",
+            "partner.manage",
+            "project.approve",
+            "project.operate",
+            "project.view",
+            "purchase.approve",
+            "purchase.operate",
+            "purchase.view",
+            "quality.approve",
+            "quality.inspect",
+            "quality.rectify",
+            "safety.approve",
+            "safety.inspect",
+            "safety.rectify",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view",
+            "site_variation.manage",
+            "site_variation.operate",
+            "site_variation.view",
+            "subcontract.approve",
+            "subcontract.operate",
+            "subcontract.view",
+            "subcontract_variation.manage",
+            "subcontract_variation.operate",
+            "subcontract_variation.view"
+          ],
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_tenant_owner"
+          ]
+        },
+        {
           "role_code": "executive",
           "label": "管理层",
           "precedence": 40,
@@ -2050,6 +2131,13 @@
                 "workspace.home",
                 "projects.list"
               ]
+            },
+            "tenant_owner": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "enterprise.setup",
+                "projects.list"
+              ]
             }
           }
         },
@@ -2243,6 +2331,13 @@
             "safety_quality_manager": {
               "landing_scene_candidates": [
                 "workspace.home",
+                "projects.list"
+              ]
+            },
+            "tenant_owner": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "enterprise.setup",
                 "projects.list"
               ]
             }

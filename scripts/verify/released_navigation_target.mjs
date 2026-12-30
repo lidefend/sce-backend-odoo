@@ -15,6 +15,7 @@ function navigationTarget(node) {
   const canonical = node.canonical_navigation && typeof node.canonical_navigation === 'object'
     ? node.canonical_navigation
     : {};
+  const label = String(node.label || node.name || meta.label || '').trim();
   return {
     action_id: Number(node.action_id || node.actionId || node.action || meta.action_id || meta.actionId || 0),
     menu_id: Number(node.menu_id || node.menuId || meta.menu_id || meta.menuId || 0),
@@ -30,6 +31,7 @@ function navigationTarget(node) {
     entry_target_type: String(entryTarget.type || '').trim(),
     action_xmlid: String(node.action_xmlid || meta.action_xmlid || '').trim(),
     menu_xmlid: String(node.menu_xmlid || node.xmlid || meta.menu_xmlid || '').trim(),
+    ...(label ? { label } : {}),
   };
 }
 
@@ -156,4 +158,58 @@ export function applyReleasedNavigationTarget(targets, keys, released) {
       if (released[field] !== undefined) targets[key][field] = released[field];
     }
   }
+}
+
+// Reuse the live session and the deployed read-only intents. Never return its
+// credential in the acceptance artifacts.
+export async function readEntryAuthorityIntent(page, database, intent, params = {}) {
+  return page.evaluate(async ({ database, intent, params }) => {
+    const token = sessionStorage.getItem(`sc_auth_token:${database}`);
+    if (!token) throw new Error('signed-in authority probe is missing its session');
+    const response = await fetch(`/api/v1/intent?db=${encodeURIComponent(database)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ intent, params }),
+    });
+    const body = await response.json();
+    return {
+      status: response.status,
+      ok: body.ok ?? body.result?.ok,
+      data: body.data || body.result?.data,
+      error: body.error || body.result?.error,
+    };
+  }, { database, intent, params });
+}
+
+export async function readNativeEntryTargets(page, database) {
+  const result = await readEntryAuthorityIntent(page, database, 'capability.matrix');
+  if (result.status !== 200 || result.ok !== true || result.data?.schema_version !== 'capability-matrix-v1' ||
+      !Array.isArray(result.data.sections)) {
+    throw new Error(`native menu authority unavailable (HTTP ${result.status})`);
+  }
+  const sections = [...result.data.sections];
+  const targets = new Set();
+  while (sections.length) {
+    const section = sections.shift();
+    for (const item of section.items || []) {
+      if (item.allowed === true && Number(item.menu_id) > 0 && Number(item.action_id) > 0) {
+        targets.add(`${item.menu_id}:${item.action_id}`);
+      }
+    }
+    sections.push(...(section.sections || []));
+  }
+  return [...targets].sort();
+}
+
+export function readPublishedEntryTargets(navigation, matrix, company) {
+  const targets = {};
+  for (const row of matrix) {
+    if (!row.menu_xmlid || !row.action_xmlid) continue;
+    const target = findReleasedNavigationTargetByMenuXmlid(navigation, row.menu_xmlid, row.action_xmlid);
+    if (!target || !target.action_id || !target.menu_id || !target.scene_key) continue;
+    targets[row.menu_xmlid] = {
+      menu_id: target.menu_id, action_id: target.action_id, scene_key: target.scene_key, company: Number(company),
+    };
+  }
+  return targets;
 }

@@ -3,17 +3,18 @@ from base64 import b64encode
 from datetime import timedelta
 from hashlib import sha256
 
-from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo import _, api, Command, fields, models
+from odoo.exceptions import AccessError, ValidationError
 from odoo.models import fix_import_export_id_paths
 from odoo.osv import expression
 from odoo.tools import email_normalize, file_open
 from odoo.tools.safe_eval import safe_eval
+from odoo.addons.smart_core.security.data_space import CUSTOMER_PURPOSE, registration_scope_domain
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 from odoo.addons.smart_core.security import tenant_payload_operator
 from odoo.addons.smart_construction_core.services.role_surface_contract import variation_handling_scope_domain
 
-from .business_role import MANAGED_GRANT_SOURCES
+from .business_role import MANAGED_GRANT_SOURCES, TENANT_OWNER_GROUP
 
 
 # Company and project anchor paths. A required parent is also an
@@ -43,6 +44,7 @@ _COMPANY_LEVEL_ROLE_MODELS = frozenset({
 _ROLE_SCOPE_MODES = ("read", "write", "create", "unlink")
 _OPERATION_STRATEGIES = ("direct", "joint")
 _USER_IMPORT = object()
+_TENANT_OWNER_COMPANY_AUTHORITY = "sc_tenant_owner_company_authority"
 _BUSINESS_CONFIG_ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
 _LEGACY_GROUP_INPUT_FIELDS = {"sc_user_permission_group_ids", "sc_user_role_group_ids"}
 _NONSTANDARD_USER_IMPORT_ROLE_FIELDS = _LEGACY_GROUP_INPUT_FIELDS | {
@@ -85,6 +87,167 @@ class ResGroups(models.Model):
 
 class ResUsers(models.Model):
     _inherit = "res.users"
+
+    sc_tenant_owner_company_authority = fields.Json(
+        readonly=True, copy=False, groups="base.group_system",
+    )
+
+    def _sc_is_tenant_owner(self):
+        self.ensure_one()
+        group_ids = self._sc_resolved_group_ids((TENANT_OWNER_GROUP,))
+        return bool(self._sc_current_group_ids(group_ids))
+
+    def _sc_authorized_company_ids(self):
+        if self._sc_is_tenant_owner():
+            return self._sc_tenant_owner_authorized_company_ids()
+        return super()._sc_authorized_company_ids()
+
+    def _get_company_ids(self):
+        if self._sc_is_tenant_owner():
+            # The native environment must see the same live subscription and
+            # registration ceiling, including calls without a company context.
+            return tuple(self._sc_tenant_owner_authorized_company_ids())
+        return super()._get_company_ids()
+
+    def _sc_tenant_owner_authorized_company_ids(self):
+        company_ids = super()._sc_authorized_company_ids()
+        if not company_ids:
+            return []
+        tenant_key = self.env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
+        if not tenant_key:
+            return []
+        registrations = self.env["sc.tenant.company.registration"].sudo().search(
+            registration_scope_domain(company_ids, (CUSTOMER_PURPOSE,))
+            + [("tenant_key", "=", tenant_key), ("company_id.active", "=", True)]
+        )
+        registered_ids = registrations.company_id.ids
+        return sorted(registered_ids) if self.sudo().company_id.id in registered_ids else []
+
+    @api.model
+    def _sc_bound_customer_tenant(self):
+        return self.env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
+
+    def _sc_registered_tenant_owner_company_ids(self, tenant_key, *, include_archived=False):
+        self.ensure_one()
+        home = self.sudo().company_id
+        if not tenant_key or tenant_key != self._sc_bound_customer_tenant() or not home:
+            return []
+        registration = self.env["sc.tenant.company.registration"].sudo()
+        domain = [
+            ("tenant_key", "=", tenant_key),
+            ("data_purpose", "=", CUSTOMER_PURPOSE),
+            ("active", "=", True),
+            ("company_id.is_platform_bootstrap_company", "=", False),
+        ]
+        if not include_archived:
+            domain.append(("company_id.active", "=", True))
+        company_ids = registration.search(domain).company_id.ids
+        return sorted(company_ids) if home.id in company_ids else []
+
+    def _sc_license_tenant_owner_company_ids(self, company_ids):
+        home = self.sudo().company_id
+        if home.id not in company_ids:
+            return []
+        plan = self.env["sc.entitlement"].sudo()._resolve_plan(home)
+        return company_ids if plan and plan.active and plan.multi_company_enabled else home.ids
+
+    def _sc_company_ids_after_tenant_owner_change(self, projected_group_ids, *, tenant_key):
+        if self._sc_resolved_group_ids((TENANT_OWNER_GROUP,)) & projected_group_ids:
+            return self._sc_license_tenant_owner_company_ids(
+                self._sc_registered_tenant_owner_company_ids(tenant_key),
+            )
+        user = self.sudo()
+        state = user.sc_tenant_owner_company_authority
+        if not state:
+            return super()._sc_authorized_company_ids()
+        return self._sc_license_tenant_owner_company_ids(state["independent"])
+
+    def _sc_update_tenant_owner_company_source(self, source, tenant_key, *, remove=False):
+        self.ensure_one()
+        user = self.sudo()
+        state = user.sc_tenant_owner_company_authority
+        if state and state["tenant_key"] != tenant_key:
+            raise AccessError("TENANT_OWNER_COMPANY_SOURCE_MISMATCH")
+        if remove and (not state or source not in state["sources"]):
+            raise AccessError("TENANT_OWNER_COMPANY_SOURCE_MISSING")
+        if not state:
+            state = {"tenant_key": tenant_key, "sources": [], "independent": sorted(user.company_ids.ids)}
+        sources = set(state["sources"])
+        if remove:
+            sources.remove(source)
+        else:
+            sources.add(source)
+        user._sc_project_tenant_owner_company_authority(dict(state, sources=sorted(sources)))
+
+    def _sc_project_tenant_owner_company_authority(self, state):
+        self.ensure_one()
+        user = self.sudo()
+        current = set(user.company_ids.ids)
+        if "projected" in state and current != set(state["projected"]):
+            raise AccessError("TENANT_OWNER_COMPANY_PROJECTION_DRIFT")
+        active = bool(state["sources"])
+        # Archiving limits live access, while active tenant registration
+        # still owns the underlying membership needed after reactivation.
+        desired = set(
+            user._sc_registered_tenant_owner_company_ids(state["tenant_key"], include_archived=True)
+            if active else state["independent"]
+        )
+        # Native res.users requires its home company to remain a member. An
+        # invalid home is still denied by the current tenant and purpose checks.
+        desired.add(user.company_id.id)
+        next_state = dict(state, projected=sorted(desired)) if active else False
+        values = {}
+        if next_state != user.sc_tenant_owner_company_authority:
+            values[_TENANT_OWNER_COMPANY_AUTHORITY] = next_state
+        if current != desired:
+            values["company_ids"] = [
+                *(Command.unlink(company_id) for company_id in sorted(current - desired)),
+                *(Command.link(company_id) for company_id in sorted(desired - current)),
+            ]
+        if values:
+            super(ResUsers, user).write(values)
+
+    @api.model
+    def _sc_refresh_tenant_owner_company_memberships(self, tenant_key):
+        if not tenant_key or tenant_key != self._sc_bound_customer_tenant():
+            return
+        owners = self.sudo().with_context(active_test=False).search([
+            (_TENANT_OWNER_COMPANY_AUTHORITY, "!=", False),
+        ], order="id")
+        owners._sc_lock_group_authority()
+        owners.invalidate_recordset([_TENANT_OWNER_COMPANY_AUTHORITY, "company_ids", "company_id"])
+        for owner in owners:
+            state = owner.sc_tenant_owner_company_authority
+            if state and state["tenant_key"] == tenant_key:
+                owner._sc_project_tenant_owner_company_authority(state)
+
+    def _sc_write_independent_tenant_owner_companies(self, values):
+        self.ensure_one()
+        user = self.sudo()
+        state = user.sc_tenant_owner_company_authority
+        projected = set(state["projected"])
+        independent = set(state["independent"])
+        if values.get("company_id", user.company_id.id) != user.company_id.id:
+            raise AccessError("TENANT_OWNER_HOME_COMPANY_MANAGED")
+        for command in values["company_ids"]:
+            if command[0] == Command.LINK:
+                independent.add(command[1])
+            elif command[0] == Command.UNLINK:
+                independent.discard(command[1])
+            elif command[0] == Command.SET:
+                desired = set(command[2])
+                # The native editor can echo projected members. Retain only
+                # explicit additions and removals of independent membership.
+                independent = (independent - (projected - desired)) | (desired - projected)
+            else:
+                raise AccessError("TENANT_OWNER_COMPANY_MEMBERSHIP_COMMAND_REQUIRED")
+        if user.company_id.id not in independent:
+            raise AccessError("TENANT_OWNER_HOME_COMPANY_MANAGED")
+        rest = dict(values)
+        rest.pop("company_ids")
+        result = super(ResUsers, self).write(rest) if rest else True
+        user._sc_project_tenant_owner_company_authority(dict(state, independent=sorted(independent)))
+        return result
 
     @api.model
     def get_import_templates(self):
@@ -204,9 +367,11 @@ class ResUsers(models.Model):
             return self.sudo().has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
         return bool(set(group_ids) & self._sc_resolved_group_ids((_BUSINESS_CONFIG_ADMIN_GROUP,)))
 
-    def _sc_business_role_grants(self, version_overrides=None):
+    def _sc_business_role_grants(self, version_overrides=None, *, licensed_company_ids=None):
         """Pair each published ACL with that same assignment's company and strategy."""
-        licensed_companies = set(self._sc_authorized_company_ids())
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
+        licensed_companies = set(licensed_company_ids)
         for assignment, version in self._sc_business_role_scope_rows(version_overrides):
             if (assignment.role_id.source_key or assignment.role_id.code) == "business_config_admin":
                 continue
@@ -223,15 +388,19 @@ class ResUsers(models.Model):
                     facts = version.sudo()._resolve_authority()
                 yield sorted(companies), strategies, facts
 
-    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None):
+    def _sc_business_role_scope_by_company(self, version_overrides=None, *, enforced=None, licensed_company_ids=None):
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
         scopes = {}
-        for companies, strategies, _facts in self._sc_business_role_grants(version_overrides):
+        for companies, strategies, _facts in self._sc_business_role_grants(
+            version_overrides, licensed_company_ids=licensed_company_ids,
+        ):
             for company_id in companies:
                 scopes.setdefault(company_id, set()).update(strategies)
         if enforced is None:
             enforced = bool(version_overrides) or self._sc_has_enforced_role_scope()
         if not scopes and not enforced:
-            return {company_id: set(_OPERATION_STRATEGIES) for company_id in self._sc_authorized_company_ids()}
+            return {company_id: set(_OPERATION_STRATEGIES) for company_id in licensed_company_ids}
         return scopes
 
     def _sc_business_role_company_ids(self, company_id=0, version_overrides=None):
@@ -263,12 +432,18 @@ class ResUsers(models.Model):
             if row.model_id.model != "project.task" or row.group_id != internal_group
         }
 
-    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None):
+    def _sc_business_role_effective_scope(self, version_overrides=None, *, enforced=None, licensed_company_ids=None):
         self.ensure_one()
-        scopes = self._sc_business_role_scope_by_company(version_overrides, enforced=enforced)
+        if licensed_company_ids is None:
+            licensed_company_ids = self._sc_authorized_company_ids()
+        scopes = self._sc_business_role_scope_by_company(
+            version_overrides, enforced=enforced, licensed_company_ids=licensed_company_ids,
+        )
         role_operations = {}
         native_acls = self._sc_role_scope_native_acls()
-        for companies, strategies, facts in self._sc_business_role_grants(version_overrides):
+        for companies, strategies, facts in self._sc_business_role_grants(
+            version_overrides, licensed_company_ids=licensed_company_ids,
+        ):
             acl_rows = [(model_name, permissions, native_acls[(acl_id, model_name, group_id)])
                         for acl_id, model_name, group_id, *permissions in facts.get("acl", ())
                         if (acl_id, model_name, group_id) in native_acls]
@@ -330,6 +505,7 @@ class ResUsers(models.Model):
             "smart_construction_core.group_sc_cap_config_admin",
             "smart_core.group_smart_core_admin",
             "smart_core.group_smart_core_tenant_payload_importer",
+            TENANT_OWNER_GROUP,
         )
         return self.env["res.groups"].sudo().browse([
             group.id
@@ -803,6 +979,8 @@ class ResUsers(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if any(_TENANT_OWNER_COMPANY_AUTHORITY in vals for vals in vals_list):
+            raise AccessError("TENANT_OWNER_COMPANY_AUTHORITY_MANAGED")
         cleaned_vals_list = []
         role_specs = []
         for raw_vals in vals_list:
@@ -858,6 +1036,8 @@ class ResUsers(models.Model):
             return users
 
     def write(self, vals):
+        if _TENANT_OWNER_COMPANY_AUTHORITY in vals:
+            raise AccessError("TENANT_OWNER_COMPANY_AUTHORITY_MANAGED")
         # Preserve native self-service, whose field set and checks are server-owned.
         if (not self.env.su and self.ids == [self.env.uid]
                 and set(vals).issubset(self.SELF_WRITEABLE_FIELDS)):
@@ -898,7 +1078,29 @@ class ResUsers(models.Model):
                     membership._sc_apply_prepared_runtime_project_assignment_commands(prepared_assignments)
                 result = True
             else:
-                result = super().write(cleaned_vals)
+                company_write = {"company_id", "company_ids"} & cleaned_vals.keys()
+                tracked = self.sudo().filtered(_TENANT_OWNER_COMPANY_AUTHORITY) if company_write else self.browse()
+                if tracked:
+                    self.check_access_rights("write")
+                    self.check_access_rule("write")
+                    tenant_key = self._sc_bound_customer_tenant()
+                    if tenant_key:
+                        self.env["sc.tenant.company.registration"]._serialize_tenant_keys([tenant_key])
+                    self._sc_lock_group_authority()
+                    self.invalidate_recordset([_TENANT_OWNER_COMPANY_AUTHORITY, "company_ids", "company_id"])
+                    for user in self:
+                        if not user.sudo().sc_tenant_owner_company_authority:
+                            super(ResUsers, user).write(cleaned_vals)
+                            continue
+                        if cleaned_vals.get("company_id", user.company_id.id) != user.company_id.id:
+                            raise AccessError("TENANT_OWNER_HOME_COMPANY_MANAGED")
+                        if "company_ids" in cleaned_vals:
+                            user._sc_write_independent_tenant_owner_companies(cleaned_vals)
+                        else:
+                            super(ResUsers, user).write(cleaned_vals)
+                    result = True
+                else:
+                    result = super().write(cleaned_vals)
             if role_spec:
                 self.env["sc.user.role.assignment"]._sc_submit_user_role_specs(
                     self, [role_spec] * len(self),

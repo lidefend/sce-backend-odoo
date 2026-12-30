@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import unittest
 from tempfile import TemporaryDirectory
@@ -150,6 +151,34 @@ class RoleSurfaceExposureDeclarationGuardTest(unittest.TestCase):
             graph = load_group_graph(paths)
             self.assertEqual(group_closure('smart_construction_core.role', graph), {
                 'smart_construction_core.role', 'smart_construction_core.cap', 'smart_construction_core.entry'})
+
+    def test_csv_authority_cannot_override_native_declarations(self):
+        with TemporaryDirectory() as directory:
+            matrix = Path(directory) / "matrix.csv"
+            with matrix.open("w", newline="") as handle:
+                rows = csv.DictWriter(handle, fieldnames=("menu_xmlid", "action_xmlid", "role_authority"))
+                rows.writeheader()
+                rows.writerow({
+                    "menu_xmlid": "t.menu", "action_xmlid": "t.action",
+                    "role_authority": json.dumps({"action_groups": ["t.forged"]}),
+                })
+            installed_source = ({
+                "t.menu": {"groups": {"t.leaf"}, "parent": "t.parent"},
+                "t.parent": {"groups": {"t.parent_group"}, "parent": ""},
+            }, {"t.action": {"groups": {"t.action_group"}}})
+            rows, pending = load_entry_universe(matrix, facts=installed_source)
+            self.assertEqual(pending, {})
+            self.assertEqual(rows, [{
+                "menu": "t.menu",
+                "chain": [
+                    {"menu_xmlid": "t.parent", "groups": ["t.parent_group"]},
+                    {"menu_xmlid": "t.menu", "groups": ["t.leaf"]},
+                ],
+                "actions": ["t.action_group"],
+            }])
+            rows, pending = load_entry_universe(matrix, facts=(installed_source[0], {}))
+            self.assertEqual(rows, [])
+            self.assertIn("t.menu", pending)
 
     def test_repository_declarations_match_the_acceptance_universe(self):
         declarations = json.loads(Path(DECLARATIONS_PATH).read_text(encoding="utf-8"))

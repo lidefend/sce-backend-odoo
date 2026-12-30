@@ -67,13 +67,17 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         )
 
     def test_formal_business_roles_have_explicit_assignment_declarations(self):
-        roles = _root("security/sc_role_groups.xml").findall(".//record")
+        role_definitions = _root("security/sc_role_groups.xml")
+        roles = role_definitions.findall(".//record")
+        tenant_owner = _record(role_definitions, "group_sc_role_tenant_owner")
         declarations = _root("security/runtime_user_permission_groups.xml")
         self.assertGreater(len(roles), 0)
         for role in roles:
             with self.subTest(role=role.get("id")):
                 declaration = _record(declarations, role.get("id"))
-                self.assertEqual(_field_text(declaration, "sc_assignable_user_permission"), "1")
+                # The platform grants this role through the governed role batch.
+                expected = "0" if role is tenant_owner else "1"
+                self.assertEqual(_field_text(declaration, "sc_assignable_user_permission"), expected)
 
     def test_initialization_declares_required_native_entries(self):
         root = _root("views/support/enterprise_initialization_views.xml")

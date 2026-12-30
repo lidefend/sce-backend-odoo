@@ -8,12 +8,14 @@ from odoo import SUPERUSER_ID, api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.security import first_authorization as first_authorization_policy
 from odoo.addons.smart_core.security import data_space_provisioning
+from odoo.addons.smart_core.security.database_governance import TENANT_OWNER_REVOKE_OPERATION
 from odoo.addons.smart_core.security import tenant_payload_operator, tenant_payload_operator_policy
 from odoo.addons.smart_core.security.group_assignment import (
     GroupAuthorityGap, verified_sources, replace_source, source_union,
 )
 from .business_role import (
-    _admin, _editable_capabilities, _reject_context_defaults, AUTHORITY_BATCH_LIMIT,
+    _admin, _controlled_assignment_groups, _editable_capabilities, _reject_context_defaults,
+    AUTHORITY_BATCH_LIMIT, AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER, TENANT_OWNER_GROUP,
     AUTHORITY_SOURCE_ENTERPRISE_ADMIN,
     AUTHORITY_SOURCE_VERIFIED_OPENING, AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT,
     MANAGED_GRANT_SOURCES, SUPPLEMENT_ROLE_CODE, COMPANY_SCOPE_MODES,
@@ -49,6 +51,7 @@ class BusinessRoleChange(models.Model):
             ("enterprise_admin", "企业配置管理员"),
             ("verified_opening", "验证企业开通"),
             ("verified_supplement", "受管历史授权补办"),
+            ("verified_tenant_owner", "平台租户所有者授权"),
         ],
         string='授权来源',
         readonly=True,
@@ -57,6 +60,9 @@ class BusinessRoleChange(models.Model):
     supplement_authorization_id = fields.Char(readonly=True, copy=False, index=True)
     supplement_declaration = fields.Json(readonly=True, copy=False)
     supplement_platform_approval = fields.Json(readonly=True, copy=False)
+    tenant_owner_declaration = fields.Json(readonly=True, copy=False)
+    tenant_owner_approval_id = fields.Integer(readonly=True, copy=False)
+    tenant_owner_consumption_id = fields.Integer(readonly=True, copy=False)
     first_authorization_key = fields.Char(
         readonly=True,
         copy=False,
@@ -477,7 +483,253 @@ class BusinessRoleChange(models.Model):
         self.ensure_one()
         if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT:
             return self._assert_supplement(assignment=assignment)
+        if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER:
+            return self._assert_tenant_owner(assignment=assignment)
         return self._assert_first_authorization(assignment=assignment)
+
+    @api.model
+    def _read_tenant_owner_authority(self, declaration, consumption):
+        """Recheck the platform proof before applying the already reviewed local batch."""
+        scope = first_authorization_policy.validate_tenant_owner_authorization(declaration)
+        first_authorization_policy.assert_signed_import_executor(self.env, scope["executor_identity_key"])
+        if (
+            not isinstance(consumption, dict)
+            or consumption.get("status") != "consumed"
+            or type(consumption.get("operation_id")) is not int or consumption["operation_id"] <= 0
+            or consumption.get("operation") != scope["operation"]
+            or consumption.get("authorization_id") != scope["authorization_id"]
+            or consumption.get("subject_sha256") != first_authorization_policy.tenant_owner_subject(scope)
+        ):
+            raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_REQUIRED")
+        readiness = consumption.get("readiness")
+        if (
+            not isinstance(readiness, dict)
+            or readiness.get("review_state") not in ("validated", "not_required")
+            or any(type(readiness.get(key)) is not int or readiness[key] <= 0
+                   for key in ("approval_id", "batch_id", "assignment_id"))
+            or (scope["operation"] == TENANT_OWNER_REVOKE_OPERATION and readiness["assignment_id"] != scope["assignment_id"])
+        ):
+            raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_REQUIRED")
+        return self._tenant_owner_target(scope)
+
+    @api.model
+    def _tenant_owner_target(self, declaration):
+        scope = first_authorization_policy.validate_tenant_owner_authorization(declaration)
+        # A native reviewer resumes this check as the bound executor, without
+        # the platform transport's transient maintenance credential.
+        executor = self._supplement_executor(scope)
+        if executor.id != self.env.uid:
+            raise AccessError("TENANT_OWNER_EXECUTOR_MISMATCH")
+        params = self.env["ir.config_parameter"].sudo()
+        self.env.cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+        if (
+            self.env.cr.dbname != scope["database"]
+            or str(self.env.cr.fetchone()[0]) != scope["database_oid"]
+            or data_space_provisioning.environment_role(self.env) != "customer_production"
+            or params.get_param("sc.tenant.bound_tenant_key") != scope["tenant_key"]
+            or params.get_param("database.uuid") != scope["database_uuid"]
+            or params.get_param(data_space_provisioning.OPENING_INSTANCE_PARAM) != scope["instance_generation"]
+        ):
+            raise AccessError("TENANT_OWNER_INSTANCE_MISMATCH")
+        registration = self.env["sc.tenant.company.registration"].sudo().browse(scope["registration_id"]).exists()
+        if (
+            not registration or not registration.active or registration.data_purpose != "customer"
+            or registration.tenant_key != scope["tenant_key"] or registration.company_id.id != scope["company_id"]
+            or registration.company_id.is_platform_bootstrap_company
+        ):
+            raise AccessError("TENANT_OWNER_REGISTRATION_MISMATCH")
+        beneficiary = self.env["res.users"].sudo().browse(scope["beneficiary_id"]).exists()
+        revoking = scope["operation"] == TENANT_OWNER_REVOKE_OPERATION
+        if not beneficiary or beneficiary.id == SUPERUSER_ID or beneficiary.share:
+            raise AccessError("TENANT_OWNER_BENEFICIARY_INVALID")
+        if not revoking and (
+            not beneficiary.active
+            or scope["company_id"] not in beneficiary._sc_tenant_owner_authorized_company_ids()
+        ):
+            raise AccessError("TENANT_OWNER_BENEFICIARY_INVALID")
+        version = self.env["sc.business.role.version"].sudo().browse(scope["role_version_id"]).exists()
+        if (
+            not version or version.state != "published" or version.source_kind != PRODUCT_DEFAULT_SOURCE
+            or version.source_key != scope["role_code"] or version.source_digest != scope["role_source_digest"]
+            or version.company_scope_mode != "authorized_companies" or version.operation_strategy_scope != "all"
+            or version.role_id.id != scope["role_id"] or version.role_id.company_id != registration.company_id
+            or version.role_id.source_kind != PRODUCT_DEFAULT_SOURCE or version.role_id.source_key != scope["role_code"]
+        ):
+            raise AccessError("TENANT_OWNER_ROLE_VERSION_MISMATCH")
+        role = version.role_id
+
+        if revoking:
+            assignment = self.env["sc.user.role.assignment"].sudo().browse(scope["assignment_id"]).exists()
+            grant = self.env["sc.business.role.event"].sudo().search(
+                [("assignment_id", "=", scope["assignment_id"]), ("action", "in", ["activate", "revoke", "migrate"])],
+                order="id desc", limit=1,
+            )
+            if (
+                not assignment or assignment.state != "active" or assignment.version_id != version
+                or assignment.role_id != role or assignment.user_id != beneficiary
+                or not grant or grant.action != "activate" or grant.id != scope["grant_event_id"]
+                or (grant.details or {}).get("authority_source") != AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
+                or assignment._source() not in verified_sources(beneficiary.sc_group_authority_state)
+            ):
+                raise AccessError("TENANT_OWNER_GRANT_SOURCE_MISMATCH")
+        else:
+            if role.state != "enabled" or role.current_version_id != version:
+                raise AccessError("TENANT_OWNER_ROLE_VERSION_MISMATCH")
+            roots = self.env["res.groups"].sudo().browse(version._grant_roots())
+            closure = roots | roots.trans_implied_ids
+            owner_group = self.env.ref(TENANT_OWNER_GROUP, raise_if_not_found=False)
+            config_group = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
+            if (
+                not owner_group or owner_group not in roots or config_group not in closure
+                or closure & (_controlled_assignment_groups(self.env) - owner_group)
+            ):
+                raise AccessError("TENANT_OWNER_ROLE_GROUPS_MISMATCH")
+            assignment = self.env["sc.user.role.assignment"].sudo().search(
+                [("role_id", "=", role.id), ("user_id", "=", beneficiary.id)], limit=1,
+            )
+        return scope, version, beneficiary, assignment
+
+    @api.model
+    def _tenant_owner_operator(self, scope):
+        # Only the governed shell may forward a platform decision. The native
+        # batch itself runs as the declared, scoped operator.
+        if self.env.uid != SUPERUSER_ID or not self.env.su:
+            raise AccessError("TENANT_OWNER_TRANSPORT_REQUIRED")
+        executor = self.env.ref(scope["executor_identity_key"], raise_if_not_found=False)
+        if not executor or executor._name != "res.users":
+            raise AccessError("TENANT_OWNER_EXECUTOR_MISMATCH")
+        actor = self.with_user(executor).with_context(allowed_company_ids=[scope["company_id"]])
+        first_authorization_policy.assert_signed_import_executor(actor.env, scope["executor_identity_key"])
+        return actor
+
+    @api.model
+    def _prepare_tenant_owner(self, declaration, approval):
+        scope = first_authorization_policy.validate_tenant_owner_authorization(declaration)
+        actor = self._tenant_owner_operator(scope)
+        if (
+            not isinstance(approval, dict) or approval.get("state") != "approved"
+            or type(approval.get("access_id")) is not int or approval["access_id"] <= 0
+            or approval.get("tenant_key") != scope["tenant_key"] or approval.get("db_name") != scope["database"]
+            or approval.get("authorized_operations") != [scope["operation"]]
+            or approval.get("operator_identity_key") != scope["executor_identity_key"]
+            or approval.get("subject_checksum") != first_authorization_policy.tenant_owner_subject(scope)
+        ):
+            raise AccessError("TENANT_OWNER_PLATFORM_APPROVAL_REQUIRED")
+        data_space_provisioning.lock_customer_opening(self.env)
+        key = f'tenant_owner:{scope["authorization_id"]}'
+        existing = self.sudo().search([("first_authorization_key", "=", key)], limit=1)
+        if existing:
+            if (
+                existing.tenant_owner_declaration != scope
+                or existing.tenant_owner_approval_id != approval["access_id"]
+            ):
+                raise AccessError("TENANT_OWNER_BATCH_MISMATCH")
+            if existing.state == "done":
+                return existing._tenant_owner_result()
+            return existing.with_env(actor.env)._tenant_owner_result()
+
+        scope, version, beneficiary, assignment = actor._tenant_owner_target(scope)
+        role = version.role_id
+        revoking = scope["operation"] == TENANT_OWNER_REVOKE_OPERATION
+        if not revoking and assignment.state == "active":
+            raise UserError("TENANT_OWNER_ALREADY_ACTIVE")
+        if not assignment:
+            assignments = actor.env["sc.user.role.assignment"].sudo()
+            assignment = super(UserRoleAssignment, assignments).create({
+                "role_id": role.id, "user_id": beneficiary.id, "version_id": version.id,
+            })
+        batch = super(BusinessRoleChange, actor.sudo()).create({
+            "name": _("移除老板角色") if revoking else _("授予老板角色"),
+            "role_id": role.id, "target_version_id": version.id,
+            "assignment_ids": [(6, 0, assignment.ids)],
+            "operation": "revoke" if revoking else "grant",
+            "authority_source": AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER,
+            "tenant_owner_declaration": scope, "tenant_owner_approval_id": approval["access_id"],
+            "first_authorization_key": key, "first_authorization_executor_id": actor.env.uid,
+        }).with_env(actor.env)
+        batch.action_preview()
+        batch.sudo()._start_grant_review()
+        return batch._tenant_owner_result()
+
+    def _assert_tenant_owner(self, *, assignment=None):
+        self = self.sudo()
+        self.ensure_one()
+        if (
+            self.authority_source != AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
+            or self.state not in ("draft", "preview") or not self.tenant_owner_approval_id
+            or self.first_authorization_executor_id.id != self.env.uid
+        ):
+            raise AccessError("TENANT_OWNER_BATCH_MISMATCH")
+        scope, version, beneficiary, resolved = self._tenant_owner_target(self.tenant_owner_declaration)
+        revoking = scope["operation"] == TENANT_OWNER_REVOKE_OPERATION
+        if (
+            self.operation != ("revoke" if revoking else "grant") or self.target_version_id != version
+            or self.role_id != version.role_id or self.assignment_ids != resolved
+            or (assignment is not None and assignment.sudo() != resolved)
+            or resolved.user_id != beneficiary or resolved.state not in (("active",) if revoking else ("draft", "revoked"))
+        ):
+            raise AccessError("TENANT_OWNER_BATCH_MISMATCH")
+
+    def _tenant_owner_readiness(self):
+        self.ensure_one()
+        self._assert_tenant_owner()
+        if self.state != "preview":
+            return None
+        if self.review_ids:
+            if self.validation_status != "validated":
+                return None
+        elif self.env["sc.approval.policy"].is_approval_required(self._name, company=self.company_id):
+            return None
+        reviews, _text = self._review_facts()
+        return {
+            "approval_id": self.tenant_owner_approval_id, "batch_id": self.id,
+            "assignment_id": self.assignment_ids.id,
+            "review_state": "validated" if reviews else "not_required",
+            "review_sha256": hashlib.sha256(json.dumps(reviews, sort_keys=True).encode()).hexdigest(),
+        }
+
+    def _tenant_owner_result(self):
+        self = self.sudo()
+        self.ensure_one()
+        event_id = None
+        if self.state == "done":
+            events = self.env["sc.business.role.event"].sudo().search([
+                ("assignment_id", "=", self.assignment_ids.id),
+                ("version_id", "=", self.target_version_id.id),
+                ("action", "=", "activate" if self.operation == "grant" else "revoke"),
+            ]).filtered(lambda event: (event.details or {}).get("batch_id") == self.id
+                        and (event.details or {}).get("authority_source") == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER)
+            if len(events) != 1:
+                raise AccessError("TENANT_OWNER_AUTHORITY_EVENT_MISMATCH")
+            event_id = events.id
+        return {
+            "batch_id": self.id, "batch_state": self.state, "assignment_id": self.assignment_ids.id,
+            "assignment_state": self.assignment_ids.state,
+            "approval_status": self.validation_status,
+            "consumption_id": self.tenant_owner_consumption_id or None,
+            "authority_event_id": event_id,
+            "readiness": self._tenant_owner_readiness() if self.state == "preview" else None,
+        }
+
+    @api.model
+    def _finalize_tenant_owner(self, declaration, consumption):
+        scope = first_authorization_policy.validate_tenant_owner_authorization(declaration)
+        actor = self._tenant_owner_operator(scope)
+        data_space_provisioning.lock_customer_opening(self.env)
+        batch = self.sudo().search([("first_authorization_key", "=", f'tenant_owner:{scope["authorization_id"]}')], limit=1)
+        if not batch or batch.tenant_owner_declaration != scope:
+            raise AccessError("TENANT_OWNER_BATCH_MISMATCH")
+        if batch.state == "done":
+            if (
+                not isinstance(consumption, dict)
+                or consumption.get("operation_id") != batch.tenant_owner_consumption_id
+                or consumption.get("subject_sha256") != first_authorization_policy.tenant_owner_subject(scope)
+            ):
+                raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_REQUIRED")
+            return batch._tenant_owner_result()
+        batch = batch.with_env(actor.env)
+        batch._execute_confirmed(tenant_owner_consumption=consumption)
+        return batch._tenant_owner_result()
 
     @api.model
     def _supplement_target(self, declaration, *, lock=True, historical=False):
@@ -575,7 +827,7 @@ class BusinessRoleChange(models.Model):
     def _managed_grant_excluded_reviewers(self):
         self = self.sudo()
         reviewers = self.first_authorization_executor_id
-        if self.authority_source == AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT:
+        if self.authority_source in (AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT, AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER):
             reviewers |= self.assignment_ids.user_id
         return reviewers
 
@@ -854,6 +1106,7 @@ class BusinessRoleChange(models.Model):
         is_managed_grant = self.sudo().authority_source in MANAGED_GRANT_SOURCES
         if is_managed_grant:
             self = self.sudo()
+        tenant_owner = self.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
         publication = self.publication_version_id
         assignments = (self._publication_assignments() if publication else self.assignment_ids).sorted('user_id')
         if not assignments and (not publication or self.publication_scope == 'selected'):
@@ -866,7 +1119,8 @@ class BusinessRoleChange(models.Model):
             assignments.user_id._sc_lock_group_authority()
         if self.authority_source in MANAGED_GRANT_SOURCES:
             self._assert_managed_grant()
-            target = self.target_version_id
+            target = (self.env['sc.business.role.version']
+                      if tenant_owner and self.operation == 'revoke' else self.target_version_id)
         else:
             target = (
                 self.role_id.current_version_id if self.operation in ('grant', 'migrate')
@@ -888,7 +1142,8 @@ class BusinessRoleChange(models.Model):
             if self.operation == 'grant':
                 if assignment.state == 'active':
                     raise UserError(_('该用户已获得此角色授权。'))
-                assignment._check_target(target)
+                if not tenant_owner:
+                    assignment._check_target(target)
             elif assignment.state != 'active':
                 raise UserError(_('预览只接受当前有效的用户授权。'))
             user = assignment.user_id
@@ -900,7 +1155,8 @@ class BusinessRoleChange(models.Model):
             if publication:
                 target_roots = mapping['roots']
             elif target:
-                target._sc_enterprise_assignment_groups()
+                if not tenant_owner:
+                    target._sc_enterprise_assignment_groups()
                 target_roots = target._grant_roots()
             try:
                 user._sc_recover_exact_recorded_sources(lock=False)
@@ -912,6 +1168,10 @@ class BusinessRoleChange(models.Model):
             except GroupAuthorityGap as error:
                 raise UserError(_('授权来源未确认，不能预览或执行：%s') % error) from error
             before_snapshot = user._sc_authority_review_snapshot()
+            if tenant_owner:
+                before_snapshot["tenant_owner_company_authority"] = (
+                    user.sudo().sc_tenant_owner_company_authority or None
+                )
             prior_versions = {}
             enforced_before_scope = None
             if historical_users and user.id in historical_users:
@@ -932,11 +1192,20 @@ class BusinessRoleChange(models.Model):
             if target:
                 new_key = assignment._source(target)
                 new_sources = replace_source(new_sources, new_key, target_roots)
+            after_groups = self._closure(source_union(new_sources))
+            after_company_ids = (
+                user._sc_company_ids_after_tenant_owner_change(
+                    after_groups, tenant_key=self.tenant_owner_declaration["tenant_key"],
+                )
+                if tenant_owner else None
+            )
             scope_overrides = {**prior_versions, assignment.id: target}
             before_scope = user._sc_business_role_effective_scope(
                 prior_versions, enforced=enforced_before_scope,
             )
-            after_scope = user._sc_business_role_effective_scope(scope_overrides)
+            after_scope = user._sc_business_role_effective_scope(
+                scope_overrides, licensed_company_ids=after_company_ids,
+            )
             before_company_strategies = before_scope['company_operation_strategies']
             after_company_strategies = after_scope['company_operation_strategies']
             def model_scope_pairs(scope):
@@ -995,7 +1264,7 @@ class BusinessRoleChange(models.Model):
             )
             amount_delta = self._amount_access_delta(before_version_snapshot, target_snapshot)
             before = self._model_permissions(self._closure(roots))
-            after = self._model_permissions(self._closure(source_union(new_sources)))
+            after = self._model_permissions(after_groups)
             delta = []
             for model in sorted(set(before) | set(after)):
                 added = sorted(set(after.get(model, [])) - set(before.get(model, [])))
@@ -1247,6 +1516,8 @@ class BusinessRoleChange(models.Model):
                   'target_version_id': plan['target'], 'preview_snapshot': plan,
                   'affected_count': len(plan['users']), 'retained_count': active_count if self.operation == 'grant' else active_count - len(plan['users']),
                   'impact_text': self._impact_text(plan)}
+        if self.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER:
+            values['target_version_id'] = self.target_version_id.id
         if self.publication_version_id:
             values['assignment_ids'] = [(6, 0, [row['assignment_id'] for row in plan['users']])]
         super(BusinessRoleChange, self.sudo()).write(values)
@@ -1460,6 +1731,8 @@ class BusinessRoleChange(models.Model):
                         # The native reviewer finishes the business approval.
                         # Only the governed entry can recheck the remote platform approval.
                         actor._assert_supplement()
+                    elif opening.authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER:
+                        actor._assert_tenant_owner()
                     else:
                         actor._execute_confirmed()
             except (UserError, AccessError, first_authorization_policy.FirstAuthorizationPolicyError,
@@ -1522,9 +1795,21 @@ class BusinessRoleChange(models.Model):
                 historical_users[original['user_id']] = (baseline, prior_versions)
         return historical_users
 
-    def _execute_confirmed(self, *, supplement_consumption=None):
+    def _execute_confirmed(self, *, supplement_consumption=None, tenant_owner_consumption=None):
         self.ensure_one()
         self._check_execution_management()
+        tenant_owner = self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_TENANT_OWNER
+        if tenant_owner:
+            scope, version, _beneficiary, assignment = self._read_tenant_owner_authority(
+                self.sudo().tenant_owner_declaration, tenant_owner_consumption,
+            )
+            readiness = self.sudo()._tenant_owner_readiness()
+            if (
+                not readiness or tenant_owner_consumption.get("readiness") != readiness
+                or version != self.sudo().target_version_id or assignment != self.sudo().assignment_ids
+            ):
+                raise AccessError("TENANT_OWNER_PLATFORM_CONSUMPTION_REQUIRED")
+            self.env["sc.tenant.company.registration"]._serialize_tenant_keys([scope["tenant_key"]])
         if self.sudo().authority_source == AUTHORITY_SOURCE_VERIFIED_SUPPLEMENT:
             readiness = self._supplement_readiness()
             if (
@@ -1563,7 +1848,7 @@ class BusinessRoleChange(models.Model):
                 for row in current['users']:
                     assignment = self.env['sc.user.role.assignment'].browse(row['assignment_id'])
                     if self.operation == 'revoke':
-                        assignment._apply_revocation()
+                        assignment._apply_revocation(tenant_owner_change=self if tenant_owner else None)
                     elif self.operation == 'grant':
                         if self.authority_source in MANAGED_GRANT_SOURCES:
                             assignment._apply_activation(managed_grant=self, batch=self)
@@ -1597,6 +1882,7 @@ class BusinessRoleChange(models.Model):
                 if self.publication_version_id:
                     result_text = _('角色职责已发布。') + result_text
                 super(BusinessRoleChange, self.sudo()).write({'state': 'done', 'confirmed_by': self.env.uid, 'completed_at': fields.Datetime.now(),
+                               **({'tenant_owner_consumption_id': tenant_owner_consumption['operation_id']} if tenant_owner else {}),
                                'executed_count': len(readback), 'failed_count': 0, 'readback_snapshot': readback, 'execution_snapshot': current,
                                'completed_review_snapshot': review_facts,
                                'completed_review_text': review_text or _('按企业审批默认机制生效。'),

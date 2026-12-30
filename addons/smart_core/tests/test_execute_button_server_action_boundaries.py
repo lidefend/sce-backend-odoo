@@ -1466,6 +1466,10 @@ class WorkItemActionOriginTest(unittest.TestCase):
         acl_spec = importlib.util.spec_from_file_location("native_button_acl_test", acl_path)
         acl = importlib.util.module_from_spec(acl_spec)
         acl_spec.loader.exec_module(acl)
+        params_path = path.parents[1] / "core/request_params.py"
+        params_spec = importlib.util.spec_from_file_location("button_request_params_test", params_path)
+        request_params = importlib.util.module_from_spec(params_spec)
+        params_spec.loader.exec_module(request_params)
         env = types.SimpleNamespace(context={})
         user = types.SimpleNamespace(id=37)
         hook = Mock(return_value={'allowed': True, 'record_access_mode': 'read'})
@@ -1478,6 +1482,8 @@ class WorkItemActionOriginTest(unittest.TestCase):
             '_is_ui_only_config_intent': lambda *a: False, '_model_acl_policy': lambda *a, **kw: {},
             '_record_ids': lambda *a: [], '_capability_key': lambda *a: '', '_find_capability': lambda *a: None,
             'button_access_mode': acl.button_access_mode,
+            'BUSINESS_CONFIG_COMPILE_CONTEXT': request_params.BUSINESS_CONFIG_COMPILE_CONTEXT,
+            'BUSINESS_CONFIG_COMPILE_AUTHORITY': request_params.BUSINESS_CONFIG_COMPILE_AUTHORITY,
             'authorize_intent': Mock()}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), namespace)
         payload = {'intent': 'execute_button', 'params': {'model': 'x.record', 'res_id': 7,

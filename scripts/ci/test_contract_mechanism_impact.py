@@ -2063,7 +2063,9 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             target = root / path
             target.parent.mkdir(parents=True)
             alternate = target.with_name('other_menu.xml')
-            baseline = f'<odoo><data>{record}</data></odoo>'
+            menu_a = '<menuitem id="menu_sc_fixture_a" name="A" groups="smart_construction_core.group_old"/>'
+            menu_b = '<menuitem id="menu_sc_fixture_b" name="B" groups="smart_construction_core.group_old"/>'
+            baseline = f'<odoo><data>{record}{menu_a}{menu_b}</data></odoo>'
             for candidate in (target, alternate):
                 candidate.write_text(baseline)
             (root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').write_text(repr({
@@ -2076,7 +2078,7 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             git('commit', '-qm', 'baseline')
             base = git('rev-parse', 'HEAD')
 
-            candidate = f'<odoo><data>{unlock}{record}</data></odoo>'
+            candidate = f'<odoo><data>{unlock}{record}{menu_a}{menu_b}</data></odoo>'
             target.write_text(candidate)
             plan = impact.product_fact_closure_scope([path], root=root, base=base)
             self.assertEqual(plan['selectors'], [impact.CONFIG_TEST_SELECTOR])
@@ -2105,6 +2107,29 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                     target.write_text(source)
                     rejected = impact.native_configuration_scope([path], root=root, base=base)
                     self.assertIn('unresolved_fact_scope', rejected)
+            batch_unlock = unlock.replace(
+                "('name', '=', 'menu_sc_material_center')",
+                "('name', 'in', ['menu_sc_fixture_a', 'menu_sc_fixture_b'])",
+            )
+            patched_a = menu_a.replace("group_old", "group_new")
+            patched_b = menu_b.replace("group_old", "group_new")
+            batch = f'<odoo><data>{record}{batch_unlock}{patched_a}{patched_b}</data></odoo>'
+            target.write_text(batch)
+            result = impact.native_configuration_scope([path], root=root, base=base)
+            self.assertNotIn('unresolved_fact_scope', result)
+            changes = result['changed_values'][path]
+            self.assertEqual(changes['menu_sc_fixture_a'], {'groups': 'smart_construction_core.group_new'})
+            self.assertEqual(changes['menu_sc_fixture_b'], {'groups': 'smart_construction_core.group_new'})
+            for invalid_batch in (
+                batch.replace(patched_a + patched_b, patched_b + patched_a),
+                batch.replace('name="A"', 'name="Changed name"'),
+                batch.replace("'menu_sc_fixture_a', 'menu_sc_fixture_b'", "'menu_sc_fixture_a', 'menu_sc_fixture_a'"),
+                batch.replace(patched_b, ''),
+            ):
+                with self.subTest(invalid_batch=invalid_batch):
+                    target.write_text(invalid_batch)
+                    invalid_scope = impact.native_configuration_scope([path], root=root, base=base)
+                    self.assertIn('unresolved_fact_scope', invalid_scope)
             alternate.write_text(candidate)
             rejected = impact.native_configuration_scope(
                 ['addons/smart_construction_core/views/other_menu.xml'], root=root, base=base,

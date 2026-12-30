@@ -22,6 +22,7 @@ closed.
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 import sys
@@ -32,6 +33,7 @@ GOVERNANCE_MODULE = "addons/smart_core/security/database_governance.py"
 PROVISIONING_MODULE = "addons/smart_core/security/data_space_provisioning.py"
 REGISTRY_MODEL = "addons/smart_core/models/platform_database_registry.py"
 DECLARATION = "addons/smart_core/data/tenant/database_strategy.v1.json"
+REHEARSAL_RUNTIME = "scripts/ops/platform_database_rehearsal_runtime.py"
 
 REQUIRED_MANAGED_ENTRIES = ("_register_database", "_apply_operation")
 REQUIRED_MAINTENANCE_ENTRIES = (
@@ -52,6 +54,7 @@ MANAGED_ENTRY_CALLERS = {
     "_apply_operation": (
         "scripts/ops/platform_database_lifecycle_apply.py",
         "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/models/platform_tenant_management.py",
     ),
 }
 OPS_ENTRY_VOCABULARY = {
@@ -92,6 +95,31 @@ def _production_callers(root: Path, managed_entry: str) -> list[str]:
             if f".{managed_entry}(" in text:
                 callers.append(path.relative_to(root).as_posix())
     return callers
+
+
+def _rollback_only_rehearsal(source: str) -> bool:
+    tree = ast.parse(source)
+    exercise = next((
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "exercise_customer_opening_queue"
+    ), None)
+    if exercise is None:
+        return False
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute) and node.func.attr == "_apply_operation"]
+    if not calls or any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == "commit" for node in ast.walk(exercise)):
+        return False
+    for block in exercise.body:
+        if not isinstance(block, ast.Try):
+            continue
+        covered = set(ast.walk(ast.Module(body=block.body, type_ignores=[])))
+        if all(call in covered for call in calls) and any(
+            isinstance(node, ast.Expr) and ast.unparse(node.value) == "env.cr.rollback()"
+            for node in block.finalbody
+        ):
+            return True
+    return False
 
 
 def check(root: Path = ROOT) -> list[str]:
@@ -184,11 +212,14 @@ def check(root: Path = ROOT) -> list[str]:
                 failures.append(
                     f"{caller}: authorized caller for {managed_entry} lacks the governed principal"
                 )
-        undeclared_callers = [
-            caller
-            for caller in _production_callers(root, managed_entry)
-            if caller not in allowed_callers
-        ]
+        undeclared_callers = []
+        for caller in _production_callers(root, managed_entry):
+            if caller in allowed_callers:
+                continue
+            if managed_entry == "_apply_operation" and caller == REHEARSAL_RUNTIME:
+                if _rollback_only_rehearsal((root / caller).read_text(encoding="utf-8")):
+                    continue
+            undeclared_callers.append(caller)
         if undeclared_callers:
             failures.append(
                 f"managed entry {managed_entry} has undeclared production callers: {undeclared_callers}"

@@ -643,7 +643,7 @@ class ConfigurationFactReconciliationMixin:
         self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
         return result
 
-    def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
+    def assert_scoped_configuration_facts(self, scope, *, verified_native_views=(), company_actor=None):
         scope = scope or {}
         if scope.get("unresolved_fact_scope"):
             self.fail(
@@ -835,7 +835,9 @@ class ConfigurationFactReconciliationMixin:
                 self.fact_scope = previous_scope
 
         if changed_records:
-            checked += self._assert_configuration_consumers(scope, changed_records, verified_native_views)
+            checked += self._assert_configuration_consumers(
+                scope, changed_records, verified_native_views, company_actor=company_actor,
+            )
         self.assertGreater(
             checked,
             0,
@@ -1081,7 +1083,7 @@ class ConfigurationFactReconciliationMixin:
                 consumers.add(row["menu_xmlid"])
             requirement["menus"] = sorted(set(requirement["menus"]) | consumers)
 
-    def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=()):
+    def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=(), *, company_actor=None):
         import unittest
 
         from .test_product_capability_contract_matrix import (
@@ -1129,14 +1131,35 @@ class ConfigurationFactReconciliationMixin:
             (ProductCapabilityContractFacts,),
             {},
         )
-        probe = adapter.__new__(adapter)
-        unittest.TestCase.__init__(probe, "runTest")
-        probe.env = self.env
-        probe.audit_user = self.env.ref("base.user_root")
-        probe.fact_scope = scope
-        probe._matrix_rows = lambda: (all_rows, rows)
-        probe._audit_all_product_handling_capabilities_align_with_contract_facts()
-        probe._audit_all_product_action_controls_align_with_native_contract_facts()
+        def audit(env, user, selected):
+            probe = adapter.__new__(adapter)
+            unittest.TestCase.__init__(probe, "runTest")
+            probe.env = env
+            probe.audit_user = user
+            probe.fact_scope = scope
+            probe._matrix_rows = lambda: (all_rows, selected)
+            probe._audit_all_product_handling_capabilities_align_with_contract_facts()
+            probe._audit_all_product_action_controls_align_with_native_contract_facts()
+
+        root = self.env.ref("base.user_root")
+        if company_actor is None:
+            audit(self.env, root, rows)
+            return len(rows) + len(scenes)
+
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_menu_ids, published_route_authority,
+        )
+
+        authorized = published_menu_ids(published_route_authority(self.env(user=root.id)))
+        root_rows = [row for row in rows if self.env.ref(row["menu_xmlid"]).id in authorized]
+        if root_rows:
+            audit(self.env, root, root_rows)
+        company_rows = [row for row in rows if row not in root_rows]
+        if company_rows:
+            with self.env.cr.savepoint() as fixture:
+                actor = company_actor()
+                audit(self.env(context=actor.context), actor.user, company_rows)
+                fixture.rollback()
         return len(rows) + len(scenes)
 
     def _assert_initialization_functions(self, path, expected):
@@ -1331,29 +1354,41 @@ class ConfigurationFactReconciliationMixin:
                 )
                 checked += 1
             elif model == "ir.model.data" and name == "write":
-                adjacent = node.xpath("following-sibling::*[1]")
-                self.assertEqual(len(adjacent), 1, path)
-                declaration = adjacent[0]
-                identity = declaration.get("id")
-                self.assertEqual(declaration.tag, "record", path)
-                self.assertEqual(declaration.get("model"), "ir.ui.menu", identity)
-                self.assertEqual([field.get("name") for field in declaration], ["groups_id"], identity)
-                xmlid_domain = [
-                    ("module", "=", CONFIGURATION_MODULE),
-                    ("name", "=", identity),
-                    ("model", "=", "ir.ui.menu"),
-                ]
-                self.assertEqual(args[0], xmlid_domain + [("noupdate", "=", True)], identity)
-                self.assertEqual(args[1], {"noupdate": False}, identity)
-                data = self.env["ir.model.data"].sudo().search(xmlid_domain).ensure_one()
-                menu = self.env.ref(f"{CONFIGURATION_MODULE}.{identity}")
-                self.assertEqual(data.res_id, menu.id, identity)
-                self.assertTrue(data.noupdate, (identity, "product menu protection was not reapplied"))
-                self._assert_source_values(
-                    relative, identity, menu,
-                    {"groups_id": etree.tostring(declaration[0], encoding="unicode")},
-                )
-                checked += 1
+                self.assertEqual(len(args[0]), 4, path)
+                module, names_domain, model_domain, noupdate = args[0]
+                self.assertEqual(module, ("module", "=", CONFIGURATION_MODULE), path)
+                self.assertEqual(model_domain, ("model", "=", "ir.ui.menu"), path)
+                self.assertEqual(noupdate[:2], ("noupdate", "="), path)
+                self.assertIs(noupdate[2], True, path)
+                field, operator, selection = names_domain
+                self.assertEqual(field, "name", path)
+                self.assertIn(operator, ("=", "in"), path)
+                identities = [selection] if operator == "=" else selection
+                self.assertIsInstance(identities, list, path)
+                self.assertTrue(identities, path)
+                self.assertEqual(len(set(identities)), len(identities), path)
+                self.assertEqual(args[1], {"noupdate": False}, path)
+                self.assertIs(args[1]["noupdate"], False, path)
+                adjacent = node.xpath("following-sibling::*")[:len(identities)]
+                self.assertEqual([declaration.get("id") for declaration in adjacent], identities, path)
+                for identity, declaration in zip(identities, adjacent):
+                    self.assertRegex(identity, r"^menu_sc_[a-z0-9_]+$", path)
+                    if declaration.tag == "menuitem":
+                        self.assertTrue(declaration.get("groups"), identity)
+                        groups = {"groups": declaration.get("groups")}
+                    else:
+                        self.assertEqual(declaration.tag, "record", path)
+                        self.assertEqual(declaration.get("model"), "ir.ui.menu", identity)
+                        self.assertEqual([field.get("name") for field in declaration], ["groups_id"], identity)
+                        groups = {"groups_id": etree.tostring(declaration[0], encoding="unicode")}
+                    data = self.env["ir.model.data"].sudo().search([
+                        module, ("name", "=", identity), model_domain,
+                    ]).ensure_one()
+                    menu = self.env.ref(f"{CONFIGURATION_MODULE}.{identity}")
+                    self.assertEqual(data.res_id, menu.id, identity)
+                    self.assertTrue(data.noupdate, (identity, "product menu protection was not reapplied"))
+                    self._assert_source_values(relative, identity, menu, groups)
+                    checked += 1
             elif model == "sc.product.scenario" and name == (
                 "initialize_navigation_entry_exemptions"
             ):

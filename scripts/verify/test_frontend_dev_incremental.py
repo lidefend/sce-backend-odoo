@@ -2338,10 +2338,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/ops/odoo_shell_exec.sh",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.platform.capability_explorer.unit"] if path == "addons/smart_core/handlers/platform_capability_explorer.py" else ["verify.platform.capability_explorer.unit"],
-                )
+                expected = {"verify.platform.capability_explorer.unit"}
+                if path == "addons/smart_core/handlers/platform_capability_explorer.py":
+                    expected.update({"verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"})
+                if path == "addons/smart_core/data/platform_capability_scenarios_v1.json":
+                    expected.add("verify.extension.consumers.unit")
+                self.assertEqual(select_targets([path]), sorted(expected))
+
+    def test_intent_router_purity_guard_selects_extension_consumers(self) -> None:
+        self.assertIn(
+            "verify.extension.consumers.unit",
+            select_targets(["scripts/verify/intent_router_purity_guard.py"]),
+        )
 
     def test_v2_source_side_contract_carriers_select_assembler_chain(self) -> None:
         expected = [
@@ -4538,6 +4546,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_role_catalog_inputs_select_construction_policy_maps_guard(self) -> None:
         inputs = (
+            "addons/smart_construction_core/services/locked_menu_policy_contract.py",
             "addons/smart_construction_core/core_extension_policy_maps.py",
             "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
             "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
@@ -4816,6 +4825,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "addons/smart_core/models/platform_tenant_management.py": [
                 "verify.local.development_lifecycle.unit",
+                "verify.platform.database.governance.guard",
                 "verify.platform.database.rehearsal.unit",
                 "verify.platform.duty.contract.unit",
                 "verify.platform.multi_company.orm",
@@ -4842,6 +4852,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "scripts/verify/platform_database_governance_guard.py": [
                 "verify.platform.database.governance.guard",
+            ],
+            "scripts/ops/platform_database_rehearsal_runtime.py": [
+                "verify.platform.database.governance.guard",
+                "verify.platform.database.rehearsal.unit",
+                "verify.platform.duty.contract.unit",
+                "verify.platform.namespace.enrollment.evidence.unit",
+                "verify.platform.namespace.register.unit",
             ],
             "scripts/verify/test_platform_database_governance.py": [
                 "verify.platform.database.governance.guard",

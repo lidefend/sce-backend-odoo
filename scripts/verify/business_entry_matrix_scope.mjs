@@ -22,7 +22,6 @@ import {
   PROBE_INPUTS,
   actingContext,
   candidateStates,
-  declaredEntryGroups,
   deniedRoleCandidatesFor,
   deploymentProvenance,
   entryFingerprint,
@@ -97,6 +96,11 @@ function loadClosures() {
     throw new Error(`${CLOSURES_PATH}: unexpected schema ${document.schema}`);
   }
   validateClosureEnvironment(document, { baseUrl: BASE, database: DATABASE });
+  actingContext(document, { login: LOGIN });
+  if (document.served_revision !== SERVED_REVISION || !document.acting?.published_targets ||
+      Object.values(document.candidates || {}).some((row) => !Array.isArray(row.native_targets))) {
+    throw new Error(`${CLOSURES_PATH}: live native authority observations are required for this candidate`);
+  }
   return document;
 }
 
@@ -139,15 +143,15 @@ export function surface() {
   for (const row of matrix) {
     if (!row.menu_xmlid || !row.action_xmlid) continue;
     const behaviour = overlayFor(overlay, row.menu_xmlid);
-    const declared = declaredEntryGroups(row);
+    const target = closures.acting.published_targets[row.menu_xmlid];
     const pinned = behaviour.denied_role ? String(behaviour.denied_role) : null;
     const resolved = behaviour.negative_authority && behaviour.negative_authority !== 'derive'
       ? { chosen: null, reason: String(behaviour.negative_authority_reason || behaviour.negative_authority) }
-      : resolveNegativeCandidate(declared, order, states, pinned);
+      : resolveNegativeCandidate(target, order, states, pinned);
     const plan = {
       candidate: resolved.chosen,
       reason: resolved.reason,
-      declared_groups: declared,
+      target: target || null,
       pinned,
       negative_authority: behaviour.negative_authority || 'derive',
     };

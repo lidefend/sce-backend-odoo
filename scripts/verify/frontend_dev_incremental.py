@@ -1063,6 +1063,8 @@ RULES = (
         "scripts/contract/snapshot_export.py",
         "scripts/verify/smart_core_boundary_guard.py",
         "scripts/verify/test_smart_core_boundary_guard.py",
+        "scripts/verify/intent_router_purity_guard.py",
+        "addons/smart_core/data/platform_capability_scenarios_v1.json",
     ), (
         "verify.extension.consumers.unit",
     )),
@@ -1875,6 +1877,8 @@ RULES = (
     Rule((
         "scripts/verify/platform_database_governance_guard.py",
         "scripts/verify/test_platform_database_governance.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "addons/smart_core/models/platform_tenant_management.py",
     ), (
         "verify.platform.database.governance.guard",
     )),
@@ -3283,6 +3287,7 @@ RULES = (
         "addons/smart_construction_core/data/product_menu_source.json",
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",
