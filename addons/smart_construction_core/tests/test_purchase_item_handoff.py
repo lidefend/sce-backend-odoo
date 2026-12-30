@@ -390,6 +390,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
 
     def test_unregistered_rfq(self):
         from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.core.http_result_policy import normalize_result_shape
         from odoo.addons.smart_core.core.native_action_search_view import native_search_items
         from odoo.addons.smart_core.core.relation_action_authority import _relation_fields
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
@@ -450,8 +451,9 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
                         "filters": [{"id": filter_id}],
                     },
                 }})
-                self.assertTrue(lookup.ok, lookup.error)
-                actual_ids = [row["id"] for row in lookup.data["records"]]
+                response = normalize_result_shape(lookup)
+                self.assertTrue(response["ok"], response.get("error"))
+                actual_ids = [row["id"] for row in response["data"]["records"]]
                 self.assertEqual(actual_ids, expected_ids)
                 _logger.info("ITEM1460 auxiliary_rfq_native_filter name=%s result_count=%s", name, len(actual_ids))
         _logger.info("ITEM1460 auxiliary_rfq_form_advanced_search action=%s form=%s source=%s",

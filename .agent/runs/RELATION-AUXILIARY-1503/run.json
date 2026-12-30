@@ -16,6 +16,8 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md"
   ],
@@ -68,7 +70,8 @@
     "The existing publication-row resolver remains unchanged. The new projection uses the published, record-bound native Action contract's status and pre-evaluated domain and the form's native modal target. This adds no publication entry, permission, or action execution path.",
     "The original relation execution replays native V2 exactly once and still compares server-produced source and its native view token. Readonly source validation, field identity and relation domain remain in that call path.",
     "Original source replay fails as expected; final API boundary 99/99 and V2 assembler 73/73 passed, with four snapshots valid.",
-    "The separately targeted TestPurchaseItemHandoff.test_unregistered_rfq passed 1/1 at 01eaeaab14749c2167dfc1b94497f4291eea28fb through the final native auxiliary form and the advanced search API. The subsequent test-only change checks the native Can Be Purchased and Services filters in the same isolated core template. The RFQ method remains affected-scenario evidence apart from the standard product fact selector; browser acceptance is outstanding."
+    "The separately targeted TestPurchaseItemHandoff.test_unregistered_rfq passed 1/1 at 01eaeaab14749c2167dfc1b94497f4291eea28fb through the final native auxiliary form and the advanced search API. The first native-filter check received both API results but its assertions mistook legacy result tuples for result objects; the final check normalizes the response using the existing HTTP result policy.",
+    "The local incremental selector binds existing API boundary tests to exact paths in the native relation execution chain. The standard remote incremental product selector remains the sole product fact ORM; it does not automatically run the separately targeted RFQ method or the API boundary command. Browser acceptance is outstanding."
   ],
   "local_evidence": {
     "original-replay": {
@@ -82,6 +85,10 @@
     "installed-rfq-source": {
       "path": ".runtime/test-baseline/1798607491547588765/receipt.json",
       "sha256": "f9fda2ca913338b61232ca27dc6c6f530d5718f700ace18d62dd040712d076d2"
+    },
+    "installed-rfq-filter-fixture-error": {
+      "path": ".runtime/test-baseline/1798607913950312307/receipt.json",
+      "sha256": "1034400e78b57933fcd98cce0b1ee06f8a76d7975cb0a3765f34302452d088aa"
     },
     "cache-guard": {
       "path": ".runtime/relation-auxiliary-1503/cache-guard.log",
