@@ -31,10 +31,16 @@
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
     "addons/smart_core/core/project_context.py",
+    "addons/smart_core/core/request_params.py",
     "addons/smart_core/data/tenant/database_strategy.v1.json",
+    "addons/smart_core/handlers/business_config_change_set.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
     "addons/smart_core/models/platform_database_registry.py",
     "addons/smart_core/security/database_governance.py",
     "addons/smart_core/security/first_authorization.py",
+    "addons/smart_core/security/intent_permission.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "config/frontend/role_surface_exposure_declarations_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
@@ -55,9 +61,11 @@
     "scripts/verify/released_navigation_target.mjs",
     "scripts/verify/role_surface_exposure_declaration_guard.py",
     "scripts/verify/test_business_entry_matrix_incremental.py",
+    "scripts/verify/test_business_entry_matrix_universe_guard.py",
     "scripts/verify/test_data_space_policy.py",
     "scripts/verify/test_platform_database_governance.py",
-    "scripts/verify/test_role_surface_exposure_declaration_guard.py"
+    "scripts/verify/test_role_surface_exposure_declaration_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -130,7 +138,8 @@
         "addons/smart_construction_core/models/support/runtime_user_management.py",
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
         "addons/smart_construction_core/models/support/res_company.py",
-        "addons/smart_construction_core/security/runtime_user_permission_groups.xml"
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "addons/smart_core/handlers/ui_contract_v2.py"
       ]
     },
     "native_assignment_declaration": {

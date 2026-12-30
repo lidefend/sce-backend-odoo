@@ -609,11 +609,10 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             self.assertFalse(blocked["allowed"], blocked)
             for scene_key in (params["scene_key"], native_relation_scene_key(rfq.env, action["id"], alias.id)):
                 with self.subTest(scene_key=scene_key):
-                    refused = api.execute_intent("ui.contract.v2", payload={"params": {
-                        **params, "menu_id": alias.id, "scene_key": scene_key,
-                    }})
-                    self.assertFalse(refused.ok, refused.data)
-                    self.assertIn(refused.code, (403, 409), refused.error)
+                    with self.assertRaises(AccessError):
+                        api.execute_intent("ui.contract.v2", payload={"params": {
+                            **params, "menu_id": alias.id, "scene_key": scene_key,
+                        }})
             replay = api.execute_intent("ui.contract.v2", payload={"params": params})
             self.assertTrue(replay.ok, replay.error)
             self.assertEqual(replay.data["sceneEnvelope"]["nativeTarget"]["menuId"], 0)
