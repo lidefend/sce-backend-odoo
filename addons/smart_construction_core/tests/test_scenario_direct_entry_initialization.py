@@ -756,10 +756,10 @@ class TestScenarioDirectInitialization(
         print("PROGRESS_WORK_PACKAGE=matching_project_on_create_and_edit", flush=True)
 
         with self.env.cr.savepoint() as fixture:
-            self._assert_product_default_role_progress_api(entries, project, wbs, progress_view)
+            self._assert_product_default_role_progress_api(entries, project, wbs, menu.action, progress_view.id)
             fixture.rollback()
 
-    def _assert_product_default_role_progress_api(self, progress_model, project, wbs, view):
+    def _assert_product_default_role_progress_api(self, progress_model, project, wbs, action, view_id):
         from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
@@ -785,6 +785,10 @@ class TestScenarioDirectInitialization(
         self.assertEqual(progress.wbs_id.id, wbs.id)
 
         def buttons():
+            view = ProductCapabilityContractFacts._native_view(
+                progress.env, action, "form", record_id=progress.id,
+            )
+            self.assertEqual(view.id, view_id)
             return {
                 row["name"] for row in ProductCapabilityContractFacts._native_buttons(
                     view, actor=progress.env, record=progress,
