@@ -506,6 +506,7 @@ class TestScenarioDirectInitialization(
 
     def _assert_tenant_owner_company_scope(self):
         from datetime import timedelta
+        from secrets import token_hex
 
         from odoo import Command
         from odoo.addons.smart_core.security.group_assignment import verified_sources
@@ -557,15 +558,20 @@ class TestScenarioDirectInitialization(
             self.assertEqual(caller._sc_tenant_owner_authorized_company_ids(), [])
             self.assertEqual(_company_scoped_reviewers(user, foreign), user)
 
-            registry = self.env["sc.tenant.company.registration"].with_context(sc_tenant_payload_import=True)
+            capability = token_hex(32)
+            registry = self.env["sc.tenant.company.registration"].with_context(
+                sc_tenant_payload_import=True,
+                sc_tenant_payload_maintenance_capability=capability,
+            )
 
             def register(company, key=tenant_key):
-                return registry.create({
-                    "tenant_key": key,
-                    "company_id": company.id,
-                    "source_module": "customer_owner_scope_test",
-                    "source_external_key": company.name,
-                })
+                with patch.dict(os.environ, {"SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY": capability}):
+                    return registry.create({
+                        "tenant_key": key,
+                        "company_id": company.id,
+                        "source_module": "customer_owner_scope_test",
+                        "source_external_key": company.name,
+                    })
 
             home_registration = register(home)
             second_registration = register(second)
