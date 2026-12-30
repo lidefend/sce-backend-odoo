@@ -713,6 +713,23 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 self.assertEqual(module.main(), 0)
             self.assertEqual(captured["reuse"], {})
 
+    def test_invalid_principal_cannot_start_standalone_upgrade(self) -> None:
+        argv = [
+            "daily_runtime_published_face_converge",
+            "--expected-sha", SHA, "--ssh-host", "sc-root", "--login", " ",
+            "--upgrade-modules", "smart_core", "--report", "not-written.json",
+        ]
+        with (
+            mock.patch.dict(os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}),
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(module, "bind_target") as bind,
+            mock.patch.object(module, "run_governed_duty_upgrade") as upgrade,
+        ):
+            with self.assertRaisesRegex(module.ConvergeError, "must be a plain login"):
+                module.main()
+            bind.assert_not_called()
+            upgrade.assert_not_called()
+
     def test_main_lets_the_remote_duty_declaration_own_product_scope(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"
@@ -1020,7 +1037,10 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
             "daily.runtime.entry.verify",
         ]
         positions = [
-            plan_source.index(f'target="{target}"') for target in ordered_targets
+            plan_source.index(
+                "target=PUBLISHED_FACE_TARGET" if target == FACE_TARGET.rstrip(":") else f'target="{target}"'
+            )
+            for target in ordered_targets
         ]
         self.assertEqual(positions, sorted(positions))
 

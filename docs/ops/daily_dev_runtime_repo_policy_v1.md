@@ -107,16 +107,29 @@ change without re-freezing it silently dropped declared, user-visible entries
 from the gated navigation. Deploy a candidate through the single coupled entry:
 
 ```bash
-CONFIRM_DAILY_CANDIDATE_BUNDLE_SYNC=SYNC_EXACT_DAILY_CANDIDATE_SHA_WITH_BUNDLE \
-CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE=REFRESH_DAILY_RUNTIME_PUBLISHED_FACE_FROM_LOCKED_CONTRACT \
+CONFIRM_DAILY_RUNTIME_RELEASE=PUBLISH_EXACT_DAILY_RUNTIME_VERSION \
 make daily.runtime.candidate.release \
   DAILY_CANDIDATE_SOURCE_REPOSITORY=/absolute/path/to/topic-worktree \
   DAILY_CANDIDATE_SOURCE_BRANCH=feature/example \
   DAILY_CANDIDATE_EXPECTED_SHA=<candidate-full-sha> \
   DAILY_CANDIDATE_EXPECTED_OLD_SHA=<current-daily-full-sha> \
-  DAILY_RUNTIME_SSH_HOST=sc-root \
-  DAILY_RUNTIME_PUBLISHED_FACE_LOGIN=<daily-full-product-login>
+  DAILY_RUNTIME_SSH_HOST=sc-root
 ```
+
+The candidate and mainline release commands use the existing duty declaration's
+`edition.acceptance_login` for each published product face. The Demo binding
+lives in the tracked Demo duty. A tenant binding belongs only to that tenant's
+managed duty instance. Before server sync, both the read-only release plan and
+apply verify each pending face's declared active internal account in its own
+database. Platform control has no product-face account. An explicit
+`DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN` only confirms the resolved identity
+when applicable.
+
+For a partial release, `DAILY_RUNTIME_RELEASE_RESUME_FROM` selects the pending
+steps of the same target revision. Keep the exact bundle, upgrade and recovery,
+alignment, and any completed product-face receipts. The read-only plan checks
+the target revision once sync is complete. The coupled release already upgrades
+its duties, so its published-face steps only converge and verify the face.
 
 It binds the exact candidate revision, re-freezes every published product
 snapshot from the locked contract through

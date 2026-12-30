@@ -1533,6 +1533,7 @@ daily.runtime.database.duty.plan: guard.prod.forbid verify.daily.runtime.databas
 		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
 		$(DAILY_RUNTIME_ENTRY_FLAGS) \
 		$(DAILY_RUNTIME_DATABASE_DUTY_SELECTION_FLAGS) \
+		$(foreach duty,$(DAILY_RUNTIME_DATABASE_DUTY_PUBLISHED_FACE_SELECTION),--published-face-duty "$(duty)") \
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		$(if $(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR),--phase reset --reset-plan-for "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_PLAN_FOR)" --customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" --customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" --customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" --expect-reset-manifest-sha256 "$(DAILY_RUNTIME_DUTY_EXPECT_RESET_MANIFEST_SHA256)",) \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT)"
@@ -1927,7 +1928,7 @@ DAILY_RUNTIME_RELEASE_EXPECTED_CANDIDATE_SHA ?= $(DAILY_RUNTIME_EXPECTED_CANDIDA
 DAILY_RUNTIME_RELEASE_SOURCE_BRANCH ?= $(DAILY_CANDIDATE_SOURCE_BRANCH)
 DAILY_RUNTIME_RELEASE_DECLARATION_DIGEST ?= $(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)
 DAILY_RUNTIME_RELEASE_ENTRY_DIGEST ?= $(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST)
-DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN ?= $(DAILY_RUNTIME_PUBLISHED_FACE_LOGIN)
+DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN ?=
 DAILY_RUNTIME_RELEASE_REPORT_ROOT ?= .runtime/final-acceptance/daily-deployed/release
 DAILY_RUNTIME_RELEASE_PLAN ?= 0
 DAILY_RUNTIME_RELEASE_RESUME_FROM ?=
@@ -1999,6 +2000,10 @@ agent.hooks.install: guard.prod.forbid
 	cp scripts/ops/pre-commit_refresh_generated.sh "$$hook_dir/pre-commit"; \
 	chmod +x "$$hook_dir/pre-commit"
 	@echo "[agent.hooks.install] pre-commit auto-refresh hook installed"
+
+# Release can consume a namespace projection. A separately confirmed namespace
+# mutation must never run as this prerequisite before release preflight.
+daily.runtime.main.release daily.runtime.frontend.hotfix: override DAILY_RUNTIME_NAMESPACE_CONTROL_DUTY =
 
 daily.runtime.main.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit daily.runtime.namespace.route_entry
 	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode main --entry-declaration "$(DAILY_RUNTIME_GENERATED_ENTRY)" --namespace-route-report "$(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)" $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)

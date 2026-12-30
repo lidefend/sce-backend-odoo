@@ -31,6 +31,8 @@ NAMESPACE_ROUTE_REPORT = Path(
 DUTY_DECLARATION = Path("config/ops/daily_runtime_database_duties.v1.json")
 DEFAULT_REPORT_ROOT = ".runtime/final-acceptance/daily-deployed/release"
 DUTY_PLAN_REPORT = ".runtime/final-acceptance/daily-deployed/database-duty-plan.json"
+PUBLISHED_FACE_TARGET = "daily.runtime.published_face.converge"
+PUBLISHED_FACE_UPGRADE_MODULES = "DAILY_RUNTIME_PUBLISHED_FACE_UPGRADE_MODULES"
 DEPLOYMENT_ENVIRONMENT = "daily"
 BUILD_IDENTITY_RECEIPT_ROOT = ".runtime/final-acceptance/daily-deployed"
 FRONTEND_PRODUCT_PREFIX = "frontend/apps/web/"
@@ -73,7 +75,10 @@ class Step:
             "make",
             "--no-print-directory",
             self.target,
-            *(f"{key}={value}" for key, value in self.variables.items() if value != ""),
+            *(
+                f"{key}={value}" for key, value in self.variables.items()
+                if value != "" or key == PUBLISHED_FACE_UPGRADE_MODULES
+            ),
         ]
 
 
@@ -498,6 +503,8 @@ def plan_steps(
     repository: Path,
     args: argparse.Namespace,
     identity: Identity,
+    *,
+    published_face_logins: dict[str, str] | None = None,
 ) -> list[Step]:
     entry_path = resolve_entry_path(repository, args)
     entry = load_entry(repository, entry_path)
@@ -661,14 +668,17 @@ def plan_steps(
                     if duty == "demo"
                     else f"published-face-{duty}"
                 ),
-                target="daily.runtime.published_face.converge",
+                target=PUBLISHED_FACE_TARGET,
                 variables={
                     **common,
                     "DAILY_RUNTIME_PUBLISHED_FACE_EXPECTED_SHA":
                         identity.expected_sha,
                     "DAILY_RUNTIME_DUTY": duty,
                     "DAILY_RUNTIME_PUBLISHED_FACE_LOGIN":
-                        args.published_face_login,
+                        (published_face_logins or {}).get(duty, ""),
+                    # The orchestrator has already upgraded every selected
+                    # duty with a captured recovery point.
+                    PUBLISHED_FACE_UPGRADE_MODULES: "",
                     "DAILY_RUNTIME_PUBLISHED_FACE_REPORT": str(
                         report_root
                         / (
@@ -738,7 +748,9 @@ def derive_digests(
     *,
     entry_path: Path | None = None,
     duties: Sequence[str] | None = None,
-) -> tuple[str, str]:
+    published_face_duties: Sequence[str] = (),
+    resumed_revision: str = "",
+) -> tuple[str, str, dict[str, str]]:
     """Derive the reviewed declaration and entry digests from the governed plan.
 
     The declaration digest is over the template merged with the remote managed
@@ -769,7 +781,7 @@ def derive_digests(
         for key, value in os.environ.items()
         if key not in isolated_names
     }
-    plan_sha = (
+    plan_sha = resumed_revision or (
         identity.expected_candidate_sha
         if identity.mode == "main" and identity.expected_candidate_sha
         else identity.expected_old_sha
@@ -782,6 +794,7 @@ def derive_digests(
         "DAILY_RUNTIME_SSH_HOST": args.ssh_host,
         "DAILY_RUNTIME_EXPECTED_SHA": plan_sha,
         "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": " ".join(resolved_duties),
+        "DAILY_RUNTIME_DATABASE_DUTY_PUBLISHED_FACE_SELECTION": " ".join(published_face_duties),
         "DAILY_RUNTIME_ENTRY_DECLARATION": str(resolved_entry),
         "DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT": str(plan_report),
     })
@@ -809,7 +822,25 @@ def derive_digests(
     entry_digest = str(payload.get("entry_digest") or "")
     if not FULL_DIGEST.fullmatch(declaration_digest) or not FULL_DIGEST.fullmatch(entry_digest):
         raise ReleaseError("duty plan report lacks valid declaration/entry digests")
-    return declaration_digest, entry_digest
+    plan = payload.get("plan") or {}
+    if (
+        payload.get("schema") != "daily.runtime.database_duty.v1"
+        or payload.get("phase") != "plan"
+        or payload.get("status") != "PASS"
+        or payload.get("applied") is not False
+        or payload.get("writes") is not False
+        or payload.get("remote_head") != plan_sha
+        or set(plan.get("selected") or ()) != set(resolved_duties)
+    ):
+        raise ReleaseError("the governed duty plan is not bound to the requested revision and duties")
+    logins = plan.get("published_face_principals") or {}
+    if (
+        not isinstance(logins, dict)
+        or set(logins) != set(published_face_duties)
+        or any(not isinstance(value, str) or not value.strip() for value in logins.values())
+    ):
+        raise ReleaseError("the governed duty plan did not verify all pending published-face identities")
+    return declaration_digest, entry_digest, logins
 
 
 def resume_steps(steps: Sequence[Step], resume_from: str) -> list[Step]:
@@ -819,6 +850,62 @@ def resume_steps(steps: Sequence[Step], resume_from: str) -> list[Step]:
         raise ReleaseError(f"resume-from {resume_from!r} is not a release step: {keys}")
     return [step for step in steps if keys.index(step.key) >= keys.index(resume_from)]
 
+
+def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
+    """Require exact receipts before skipping sync, upgrade, or duty alignment."""
+    for step in completed:
+        if step.key == "sync":
+            variable = (
+                "DAILY_RUNTIME_BUNDLE_SYNC_REPORT" if identity.mode == "main"
+                else "DAILY_CANDIDATE_BUNDLE_SYNC_REPORT"
+            )
+            expected = {
+                "source_sha": identity.expected_sha,
+                "old_sha": identity.expected_old_sha,
+            }
+        elif step.key == "duty-upgrade":
+            variable = "DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT"
+            expected = {
+                "expected_sha": identity.expected_sha,
+                "remote_head": identity.expected_sha,
+                "phase": "upgrade",
+                "applied": True,
+            }
+        elif step.key.startswith("align-"):
+            variable = "DAILY_RUNTIME_SOURCE_REVISION_REPORT"
+            expected = {
+                "expected_sha": identity.expected_sha,
+                "head": identity.expected_sha,
+                "duty": step.variables["DAILY_RUNTIME_DUTY"],
+            }
+        elif step.target == PUBLISHED_FACE_TARGET:
+            variable = "DAILY_RUNTIME_PUBLISHED_FACE_REPORT"
+            expected = {"expected_sha": identity.expected_sha, "guard_status": "PASS"}
+        else:
+            continue
+        try:
+            receipt = json.loads(Path(step.variables[variable]).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ReleaseError(f"resume requires the existing {step.key} receipt") from exc
+        if not isinstance(receipt, dict) or any(
+            receipt.get(key) != value for key, value in {"status": "PASS", **expected}.items()
+        ):
+            raise ReleaseError(f"resume cannot prove {step.key} for this release")
+        if step.target == PUBLISHED_FACE_TARGET and (
+            (receipt.get("database_binding") or {}).get("duty") != step.variables["DAILY_RUNTIME_DUTY"]
+            or not receipt.get("login")
+        ):
+            raise ReleaseError(f"resume cannot prove the duty identity for {step.key}")
+        if step.key == "duty-upgrade":
+            duties = set(step.variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"].split())
+            verified = {
+                row.get("duty") for row in (receipt.get("observation") or {}).get("duties", [])
+                if (row.get("recovery_point") or {}).get("verified") is True
+                and (row.get("upgrade") or {}).get("returncode") == 0
+            }
+            if set((receipt.get("plan") or {}).get("selected") or ()) != duties or verified != duties:
+                raise ReleaseError("resume lacks verified upgrade and recovery receipts for all release duties")
+    return identity.expected_sha if completed else ""
 
 Runner = Callable[[Sequence[str], Path, dict[str, str]], tuple[int, str, str]]
 
@@ -893,7 +980,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--entry-digest", default="")
     parser.add_argument("--entry-declaration", default="")
     parser.add_argument("--namespace-route-report", default="")
-    parser.add_argument("--published-face-login", default="demo_full")
+    parser.add_argument("--published-face-login", default="", help="optional assertion of already declared duty identities")
     parser.add_argument("--report-root", default=DEFAULT_REPORT_ROOT)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--plan", action="store_true")
@@ -909,6 +996,35 @@ def main(argv: list[str] | None = None) -> int:
                 raise ReleaseError("operator entry digest disagrees with the namespace route report")
             args.entry_digest = route_digest
         steps = plan_steps(repository, args, identity)
+        pending = resume_steps(steps, args.resume_from) if args.resume_from else steps
+        resumed_revision = resume_revision(identity, steps[:len(steps) - len(pending)])
+        face_duties = [
+            step.variables["DAILY_RUNTIME_DUTY"]
+            for step in pending if step.target == PUBLISHED_FACE_TARGET
+        ]
+        duties = namespace_duties(load_entry(repository, entry_path))
+        declaration_digest, entry_digest, face_logins = derive_digests(
+            repository,
+            args,
+            identity,
+            entry_path=entry_path,
+            duties=duties,
+            published_face_duties=face_duties,
+            resumed_revision=resumed_revision,
+        )
+        if args.declaration_digest and args.declaration_digest != declaration_digest:
+            raise ReleaseError("operator declaration digest disagrees with the governed plan")
+        if args.entry_digest and args.entry_digest != entry_digest:
+            raise ReleaseError("operator entry digest disagrees with the governed plan")
+        if args.published_face_login and any(
+            login != args.published_face_login for login in face_logins.values()
+        ):
+            raise ReleaseError("operator published-face login disagrees with a verified duty principal")
+        args.declaration_digest = declaration_digest
+        args.entry_digest = entry_digest
+        steps = plan_steps(repository, args, identity, published_face_logins=face_logins)
+        if args.resume_from:
+            steps = resume_steps(steps, args.resume_from)
     except ReleaseError as exc:
         print(f"[daily.runtime.release] BLOCKED {exc}")
         return 2
@@ -918,30 +1034,6 @@ def main(argv: list[str] | None = None) -> int:
             for step in steps
         ], indent=2, sort_keys=True))
         return 0
-    # Derive the reviewed digests from the read-only plan before any mutation.
-    # This both removes the error-prone manual digest and validates the
-    # declaration/entry/identity before the first remote write.
-    try:
-        duties = namespace_duties(load_entry(repository, entry_path))
-        declaration_digest, entry_digest = derive_digests(
-            repository,
-            args,
-            identity,
-            entry_path=entry_path,
-            duties=duties,
-        )
-        if args.declaration_digest and args.declaration_digest != declaration_digest:
-            raise ReleaseError("operator declaration digest disagrees with the governed plan")
-        if args.entry_digest and args.entry_digest != entry_digest:
-            raise ReleaseError("operator entry digest disagrees with the governed plan")
-        args.declaration_digest = declaration_digest
-        args.entry_digest = entry_digest
-        steps = plan_steps(repository, args, identity)
-        if args.resume_from:
-            steps = resume_steps(steps, args.resume_from)
-    except ReleaseError as exc:
-        print(f"[daily.runtime.release] BLOCKED {exc}")
-        return 2
     confirmation = (
         FRONTEND_HOTFIX_CONFIRMATION
         if identity.mode == "frontend_hotfix"

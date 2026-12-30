@@ -1,0 +1,25 @@
+schema_version: 1
+goal:
+  id: DAILY-RELEASE-FACE-1479
+  title: Verify per-duty published-face identities before daily release
+  status: active
+  formal_product_layer: P4
+  layer_target: Governed daily release planning and resumption
+  module: ops
+  standard_vs_user_specific: platform_delivery
+  objective: Refuse a missing or unusable acceptance identity before server mutation and resume an interrupted release from proven completed steps.
+  why_here: The existing duty declarations own database identity and publication scope. The existing release orchestrator owns sequence, confirmation, and governed evidence.
+  why_not_elsewhere:
+    - Keep application authorization, database recovery, and publication guards in their current owners.
+    - Keep concrete customer identities in the existing managed instance document.
+  blast_radius:
+    behavior:
+      - Verify the declared active internal principal for each pending published face in the read-only duty plan.
+      - Bind resumed release steps to the target revision and completed receipts.
+    exclusions:
+      - Product authorization, tenant writes, deployment, package installation, and PR publication
+  acceptance:
+    - Missing, blank, and mismatched identities fail before the sync runner.
+    - Distinct demo and customer duties receive their own verified principals.
+    - Completed upgrades with verified recovery points are skipped during resumption.
+  rollback: Revert the P4 inputs, orchestrator, and associated tests together.

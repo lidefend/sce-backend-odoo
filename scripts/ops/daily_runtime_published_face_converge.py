@@ -861,8 +861,9 @@ def main() -> int:
         if args.product_keys
         else []
     )
-    binding = bind_target(args)
     modules = parse_modules(args.upgrade_modules)
+    preflight(args.expected_sha, args.ssh_host, args.login, product_keys, modules)
+    binding = bind_target(args)
     tree_ids = module_tree_ids(Path(args.repository), args.expected_sha, modules)
     declared_modules = declared_duty_modules(args)
     if modules and not set(modules).issubset(declared_modules):

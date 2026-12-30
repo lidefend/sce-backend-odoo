@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -51,6 +52,24 @@ def identity(mode: str = "candidate") -> orchestration.Identity:
         expected_old_sha=OLD,
         expected_candidate_sha=CANDIDATE if mode == "main" else "",
     )
+
+
+def write_duty_plan(path, revision, *, faces=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "schema": "daily.runtime.database_duty.v1",
+        "phase": "plan",
+        "status": "PASS",
+        "applied": False,
+        "writes": False,
+        "remote_head": revision,
+        "declaration_digest": "a" * 64,
+        "entry_digest": "b" * 64,
+        "plan": {
+            "selected": ["demo", "platform_control"],
+            "published_face_principals": faces or {},
+        },
+    }))
 
 
 def generated_entry(path: Path) -> Path:
@@ -253,6 +272,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             ROOT,
             arguments("main", entry_declaration=str(entry)),
             identity("main"),
+            published_face_logins={"demo": "demo_full", "customer_tenant_alpha": "alpha_full"},
         )
         self.assertEqual(steps[0].target, "daily.runtime.main.bundle_sync")
         self.assertEqual(
@@ -310,6 +330,12 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             [step.key for step in published],
             ["published-face", "published-face-customer_tenant_alpha"],
         )
+        self.assertEqual(
+            [step.variables["DAILY_RUNTIME_PUBLISHED_FACE_LOGIN"] for step in published],
+            ["demo_full", "alpha_full"],
+        )
+        self.assertTrue(all("DAILY_RUNTIME_PUBLISHED_FACE_UPGRADE_MODULES=" in step.command()
+                            for step in published))
         self.assertEqual(
             [step.variables["DAILY_RUNTIME_PUBLISHED_FACE_REPORT"] for step in published],
             [
@@ -460,7 +486,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         with mock.patch.object(
             orchestration, "validate_identity", return_value=identity()
         ), mock.patch.object(
-            orchestration, "derive_digests", return_value=("d" * 64, "e" * 64)
+            orchestration, "derive_digests", return_value=("d" * 64, "e" * 64, {"demo": "demo_full"})
         ) as derive_digests, mock.patch.object(
             orchestration, "execute", return_value={"status": "PASS"}
         ) as execute, mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()):
@@ -469,20 +495,18 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
 
     def test_derive_digests_reads_the_governed_plan_and_refuses_manual_mismatch(self):
         plan_report = ROOT / ".runtime" / "test-duty-plan.json"
-        plan_report.parent.mkdir(parents=True, exist_ok=True)
-        plan_report.write_text(
-            '{"declaration_digest":"' + "a" * 64 + '","entry_digest":"' + "b" * 64 + '"}'
-        )
+        write_duty_plan(plan_report, OLD, faces={"demo": "demo_full"})
         run = mock.Mock(return_value=type(
             "Result", (), {"returncode": 0, "stdout": "", "stderr": ""}
         )())
         with mock.patch.object(orchestration, "DUTY_PLAN_REPORT", ".runtime/test-duty-plan.json"):
             with mock.patch.object(orchestration.subprocess, "run", run):
-                declaration_digest, entry_digest = orchestration.derive_digests(
-                    ROOT, arguments(), identity()
+                declaration_digest, entry_digest, logins = orchestration.derive_digests(
+                    ROOT, arguments(), identity(), published_face_duties=("demo",)
                 )
         self.assertEqual("a" * 64, declaration_digest)
         self.assertEqual("b" * 64, entry_digest)
+        self.assertEqual(logins, {"demo": "demo_full"})
         command = run.call_args[0][0]
         self.assertIn("daily.runtime.database.duty.plan", command)
         environment = run.call_args.kwargs["env"]
@@ -491,6 +515,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             environment["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
             "demo platform_control",
         )
+        self.assertEqual(environment["DAILY_RUNTIME_DATABASE_DUTY_PUBLISHED_FACE_SELECTION"], "demo")
         self.assertEqual(
             environment["DAILY_RUNTIME_ENTRY_DECLARATION"],
             str(ROOT / orchestration.ENTRY_DECLARATION),
@@ -507,10 +532,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
 
     def test_derive_digests_removes_parent_frozen_make_flags(self):
         plan_report = ROOT / ".runtime" / "test-duty-plan-frozen.json"
-        plan_report.parent.mkdir(parents=True, exist_ok=True)
-        plan_report.write_text(
-            '{"declaration_digest":"' + "a" * 64 + '","entry_digest":"' + "b" * 64 + '"}'
-        )
+        write_duty_plan(plan_report, OLD)
         run = mock.Mock(return_value=type(
             "Result", (), {"returncode": 0, "stdout": "", "stderr": ""}
         )())
@@ -539,12 +561,106 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             with self.assertRaises(orchestration.ReleaseError):
                 orchestration.derive_digests(ROOT, arguments(), identity())
 
+    def test_empty_identity_stops_plan_and_apply_before_any_release_step(self):
+        argv = [
+            "--mode", "candidate", "--expected-sha", HEAD,
+            "--expected-old-sha", OLD, "--source-branch", "fix/release-orchestration",
+        ]
+        for flags in ([], ["--plan"]):
+            with self.subTest(flags=flags), contextlib.redirect_stdout(io.StringIO()) as output:
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "plan.json"
+                    write_duty_plan(path, OLD)
+                    with (
+                        mock.patch.object(orchestration, "validate_identity", return_value=identity()),
+                        mock.patch.object(orchestration, "DUTY_PLAN_REPORT", path),
+                        mock.patch.object(orchestration.subprocess, "run", return_value=mock.Mock(returncode=0)),
+                        mock.patch.object(orchestration, "execute") as execute,
+                    ):
+                        self.assertEqual(orchestration.main(argv + flags), 2)
+                        execute.assert_not_called()
+                self.assertIn("did not verify all pending published-face identities", output.getvalue())
+
+    def test_release_plan_and_execution_use_the_verified_duty_identities(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = generated_entry(Path(tmp) / "entry.json")
+            argv = [
+                "--mode", "candidate", "--expected-sha", HEAD,
+                "--expected-old-sha", OLD, "--source-branch", "fix/release-orchestration",
+                "--entry-declaration", str(entry),
+            ]
+            logins = {"demo": "demo_full", "customer_tenant_alpha": "alpha_full"}
+            confirmation = {"CONFIRM_DAILY_RUNTIME_RELEASE": orchestration.CONFIRMATION}
+            with (
+                mock.patch.object(orchestration, "validate_identity", return_value=identity()),
+                mock.patch.object(orchestration, "derive_digests", return_value=("d" * 64, "e" * 64, logins)) as preflight,
+                mock.patch.object(orchestration, "execute", return_value={"status": "PASS"}) as execute,
+                mock.patch.dict(os.environ, confirmation, clear=True),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(orchestration.main(argv + ["--plan"]), 0)
+                execute.assert_not_called()
+                planned = json.loads(output.getvalue())
+                output.truncate(0)
+                output.seek(0)
+                self.assertEqual(orchestration.main(argv), 0)
+                executed = execute.call_args.args[1]
+                for call in preflight.call_args_list:
+                    self.assertEqual(call.kwargs["published_face_duties"], list(logins))
+                self.assertEqual(
+                    [step["variables"] for step in planned if step["target"] == orchestration.PUBLISHED_FACE_TARGET],
+                    [step.variables for step in executed if step.target == orchestration.PUBLISHED_FACE_TARGET],
+                )
+                execute.reset_mock()
+                self.assertEqual(orchestration.main(argv + ["--published-face-login", "demo_full"]), 2)
+                execute.assert_not_called()
+
+    def test_resume_after_upgrade_checks_target_revision_and_recovery(self):
+        args = arguments()
+        with tempfile.TemporaryDirectory() as tmp:
+            args.report_root = tmp
+            steps = orchestration.plan_steps(ROOT, args, identity())
+            pending = orchestration.resume_steps(steps, "published-face")
+            prefix = steps[:len(steps) - len(pending)]
+            directory = Path(tmp) / "candidate" / HEAD
+            directory.mkdir(parents=True)
+            (directory / "bundle-sync.json").write_text(json.dumps({
+                "status": "PASS", "source_sha": HEAD, "old_sha": OLD,
+            }))
+            upgrade = {
+                "status": "PASS", "phase": "upgrade", "applied": True,
+                "expected_sha": HEAD, "remote_head": HEAD,
+                "plan": {"selected": ["demo", "platform_control"]},
+                "observation": {"duties": [
+                    {"duty": name, "recovery_point": {"verified": True}, "upgrade": {"returncode": 0}}
+                    for name in ("demo", "platform_control")
+                ]},
+            }
+            (directory / "duty-upgrade.json").write_text(json.dumps(upgrade))
+            for path, duty in (("source-revision-demo.json", "demo"), ("source-revision-platform.json", "platform_control")):
+                (directory / path).write_text(json.dumps({
+                    "status": "PASS", "expected_sha": HEAD, "head": HEAD, "duty": duty,
+                }))
+            revision = orchestration.resume_revision(identity(), prefix)
+            self.assertEqual(revision, HEAD)
+            self.assertNotIn("duty-upgrade", [step.key for step in pending])
+            path = Path(tmp) / "preflight.json"
+            write_duty_plan(path, HEAD, faces={"demo": "demo_full"})
+            with (
+                mock.patch.object(orchestration, "DUTY_PLAN_REPORT", path),
+                mock.patch.object(orchestration.subprocess, "run", return_value=mock.Mock(returncode=0)) as run,
+            ):
+                orchestration.derive_digests(ROOT, args, identity(), published_face_duties=["demo"],
+                                             resumed_revision=revision)
+            self.assertEqual(run.call_args.kwargs["env"]["DAILY_RUNTIME_EXPECTED_SHA"], HEAD)
+            upgrade["observation"]["duties"][0]["recovery_point"]["verified"] = False
+            (directory / "duty-upgrade.json").write_text(json.dumps(upgrade))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "lacks verified upgrade"):
+                orchestration.resume_revision(identity(), prefix)
+
     def test_derive_digests_uses_detached_candidate_as_main_plan_sha(self):
         plan_report = ROOT / ".runtime" / "test-duty-plan-candidate.json"
-        plan_report.parent.mkdir(parents=True, exist_ok=True)
-        plan_report.write_text(
-            '{"declaration_digest":"' + "a" * 64 + '","entry_digest":"' + "b" * 64 + '"}'
-        )
+        write_duty_plan(plan_report, CANDIDATE)
         run = mock.Mock(return_value=type(
             "Result", (), {"returncode": 0, "stdout": "", "stderr": ""}
         )())

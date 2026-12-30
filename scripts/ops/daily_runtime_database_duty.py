@@ -2513,6 +2513,19 @@ def base_readback(duty):
     return facts
 
 
+def published_face_principal_readback(duty, login):
+    """Verify the configured user in the exact duty database without credentials or writes."""
+    result = run([
+        "docker", "exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on",
+        duty["cluster"]["container"], *PSQL_READBACK,
+        "-U", duty["cluster"]["maintenance_role"], "-d", duty["database"],
+        "--set", "ON_ERROR_STOP=1", "--command",
+        "SELECT count(*) FROM res_users WHERE active IS TRUE AND share IS FALSE "
+        "AND login = '%s'" % (login.replace("'", "''"),),
+    ])
+    return {"login": login, "verified": result.returncode == 0 and result.stdout.strip() == "1"}
+
+
 def entrypoint_startup_facts(duty, container):
     """What the application container's *current* startup has done so far.
 
@@ -3398,6 +3411,9 @@ def duty_entry(duty):
             and entry["custody"].get("database_present")
             and entry["custody"].get("role_present")):
         entry["application_credential"] = application_credential_facts(duty)
+        login = (PAYLOAD.get("published_face_principals") or {}).get(duty["duty"])
+        if login:
+            entry["published_face_principal"] = published_face_principal_readback(duty, login)
     return entry
 
 
@@ -4236,6 +4252,27 @@ def plan_payload(declaration, selected, rows, failures, remote_head, binding):
     }
 
 
+def published_face_principals(selected, names):
+    """Read the configured principals only from the selected edition carriers."""
+    duties = {duty["duty"]: duty for duty in selected}
+    principals = {}
+    for name in names:
+        duty = duties.get(name) or {}
+        edition = duty.get("edition")
+        login = edition.get("acceptance_login") if isinstance(edition, dict) else None
+        if (
+            name == "platform_control"
+            or duty.get("data_purpose") not in ("demo", "customer")
+            or not isinstance(edition, dict)
+            or edition.get("carrier") != "effective_release_snapshot"
+            or not isinstance(login, str)
+            or not re.fullmatch(r"[A-Za-z0-9@._-]+", login)
+        ):
+            raise DutyError(f"published-face duty {name!r} lacks a usable edition.acceptance_login")
+        principals[name] = login
+    return principals
+
+
 def payload_digest(payload):
     return hashlib.sha256(
         json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -4283,6 +4320,7 @@ def main(argv=None):
     parser.add_argument("--declaration", default=DEFAULT_DECLARATION)
     parser.add_argument("--entry", default=DEFAULT_ENTRY_DECLARATION)
     parser.add_argument("--duty", action="append", default=[], help="repeatable; default all")
+    parser.add_argument("--published-face-duty", action="append", default=[])
     parser.add_argument("--expected-sha", default="")
     parser.add_argument("--phase", choices=PHASES, default="plan")
     parser.add_argument("--apply", action="store_true")
@@ -4320,6 +4358,9 @@ def main(argv=None):
             raise DutyError("DAILY_RUNTIME_ROUTE_MAP_INVALID:%s" % (error,)) from error
         managed = managed_instances_readback(document)
         selected = declared_duties(declaration, options.duty)
+        if options.published_face_duty and (options.apply or options.phase != "plan"):
+            raise DutyError("published-face identity readback requires the read-only duty plan")
+        face_principals = published_face_principals(selected, options.published_face_duty)
         if options.apply:
             confirm_env, confirm_value = PHASE_CONFIRMATIONS.get(
                 options.phase, (CONFIRM_ENV, CONFIRMATION)
@@ -4411,6 +4452,7 @@ def main(argv=None):
                 str(Path(options.reset_plan_for or options.report).resolve()).encode()
             ).hexdigest(),
             "duties": selected,
+            "published_face_principals": face_principals,
             "managed_instances": dict(managed, text=document["text"]),
         }
         result = remote_duties(options.ssh_host, payload)
@@ -4442,6 +4484,15 @@ def main(argv=None):
 
     binding = deployment_binding(declaration, result.get("frontend_build") or {})
     summary = plan_payload(declaration, selected, rows, failures, remote_head, binding)
+    if face_principals:
+        verified_faces = {}
+        for name, login in face_principals.items():
+            readback = observations[name].get("published_face_principal") if name in observations else None
+            if readback == {"login": login, "verified": True}:
+                verified_faces[name] = login
+            else:
+                failures.append(f"published-face duty {name!r} lacks exactly one active internal acceptance principal")
+        summary["published_face_principals"] = verified_faces
     # One name, one value: the digest an ``--apply`` must echo is the digest of
     # the reviewed declaration, and the plan's own digest is reported separately.
     # Printing a plan digest under the declaration's name would send an operator
@@ -4511,6 +4562,11 @@ def main(argv=None):
         "observation": result,
         "plan": summary,
     }
+    if face_principals:
+        report["provenance"]["read_scope"] += (
+            "; additionally checks the declared active internal acceptance users"
+            " in the selected duty databases"
+        )
     status = (
         "PASS"
         if not failures and all(row["passed"] for row in rows) and binding["passed"]

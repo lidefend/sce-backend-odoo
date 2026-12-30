@@ -98,6 +98,7 @@
       "data_purpose": "demo",
       "edition": {
         "carrier": "effective_release_snapshot",
+        "acceptance_login": "demo_full",
         "allowed_product_keys": [
           "construction.standard",
           "construction.preview"
