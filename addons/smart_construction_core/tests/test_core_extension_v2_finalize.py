@@ -771,6 +771,53 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             package.write({"parent_id": alternate.id})
         self.assertFalse(package.parent_id)
 
+    def test_progress_work_package_requires_matching_project(self):
+        company = self.env.company
+        manager = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Progress package manager", "login": "progress-package-manager",
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("smart_construction_core.group_sc_role_project_manager").id,
+            ])],
+            "notification_type": "inbox",
+        })
+        entries = self.env["project.progress.entry"].with_user(manager).with_context(
+            allowed_company_ids=company.ids,
+        )
+        self.assertFalse(entries.env.su)
+        first, second = self.env["project.project"].create([
+            {"name": name, "user_id": manager.id, "company_id": company.id}
+            for name in ("Progress site A", "Progress site B")
+        ]).with_env(entries.env)
+        a, b = entries.env["construction.work.breakdown"].create([
+            {"name": site.name, "project_id": site.id, "level_type": "work_package"}
+            for site in (first, second)
+        ])
+        vals = {"qty_done": 2, "progress_rate": 35}
+        left, right = entries.create([
+            dict(vals, project_id=first.id, wbs_id=a.id),
+            dict(vals, project_id=second.id, wbs_id=b.id),
+        ])
+        for row, site in ((left, first), (right, second)):
+            row.write({"qty_done": 3})
+            self.assertEqual((row.project_id, row.wbs_id.project_id, row.qty_done), (site, site, 3))
+        print(f"PROGRESS_PM_PAIR=uid:{manager.id} projects:{first.id},{second.id} packages:{a.id},{b.id}", flush=True)
+        for operation, change in (
+            ("create", dict(vals, project_id=first.id, wbs_id=b.id)),
+            ("write_package", {"wbs_id": b.id}),
+            ("write_project", {"project_id": second.id}),
+        ):
+            with self.subTest(operation=operation), self.env.cr.savepoint() as attempt:
+                with self.assertRaises(ValidationError):
+                    if operation == "create":
+                        entries.create(change)
+                    else:
+                        left.write(change)
+                attempt.rollback()
+        left.invalidate_recordset()
+        self.assertEqual((left.project_id, left.wbs_id), (first, a))
+
     def test_project_cross_business_entries_remain_role_reachable(self):
         expected_entries = (
             (
