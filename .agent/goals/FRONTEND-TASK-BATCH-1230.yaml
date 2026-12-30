@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-TASK-BATCH-1230",
+    "title": "前端办理体验集成批次",
+    "status": "verification_pending",
+    "formal_product_layer": "P0 frontend",
+    "objective": "统一普通用户任务验收口径，修正关系搜索可见区域、关闭后的焦点恢复和子行变更时父记录的反向关联。",
+    "blast_radius": {
+      "paths": [
+        ".agent/runs/FRONTEND-TASK-BATCH-1230/run.json",
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-TASK-BATCH-1230.yaml",
+        "docs/ops/iterations/frontend_task_batch_1230.md",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        ".agent/goals/RELATION-DIALOG-1487.yaml",
+        ".agent/runs/RELATION-DIALOG-1487/run.json",
+        "docs/ops/iterations/relation_dialog_1487.md",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.css",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+        ".agent/goals/PLAN-CHILD-ONCHANGE-1464.yaml",
+        ".agent/runs/PLAN-CHILD-ONCHANGE-1464/run.json",
+        ".agent/runs/PLAN-CHILD-ONCHANGE-1464/scope.md",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        ".agent/goals/FRONTEND-PRODUCT-BASELINE.yaml",
+        ".agent/runs/FRONTEND-PRODUCT-BASELINE/run.json",
+        "docs/frontend_productization/design_baseline_v1.md",
+        "frontend/apps/web/src/composables/useModalLifecycle.ts",
+        "frontend/apps/web/scripts/modal_lifecycle_runtime_test.ts"
+      ],
+      "product_behavior": "统一普通用户任务验收口径，修正关系搜索可见区域、关闭后的焦点恢复和子行变更时父记录的反向关联。"
+    }
+  }
+}

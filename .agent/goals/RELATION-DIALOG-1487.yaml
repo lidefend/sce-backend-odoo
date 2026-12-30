@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "RELATION-DIALOG-1487",
+    "title": "关系搜索弹窗可见操作区",
+    "status": "verification_pending",
+    "formal_product_layer": "P0 frontend",
+    "objective": "约束共用关系搜索窗口，标题和操作留在视口，可变内容在中间滚动。",
+    "blast_radius": {
+      "paths": [
+        ".agent/runs/RELATION-DIALOG-1487/run.json",
+        ".agent/active-runs.json",
+        ".agent/goals/RELATION-DIALOG-1487.yaml",
+        "docs/ops/iterations/relation_dialog_1487.md",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.css",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "约束共用关系搜索窗口，标题和操作留在视口，可变内容在中间滚动。"
+    }
+  }
+}

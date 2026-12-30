@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "562bb553e9ecae8eecc43050494f04dc00d64e5f",
+  "scope": [
+    "docs/frontend_productization/design_baseline_v1.md",
+    ".agent/goals/FRONTEND-PRODUCT-BASELINE.yaml",
+    ".agent/runs/FRONTEND-PRODUCT-BASELINE/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.links",
+      "reason": "Product criteria only. Check referenced authority files and acceptance wording without runtime revalidation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Any published candidate uses the existing exact-head PR CI in the consolidated batch."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/frontend_productization/design_baseline_v1.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Include this documentation change in the consolidated frontend batch; record real task outcomes in the existing entry acceptance table and related issues.",
+  "id": "FRONTEND-PRODUCT-BASELINE",
+  "branch": "feature/frontend-product-baseline",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-PRODUCT-BASELINE.yaml",
+  "record": "docs/frontend_productization/design_baseline_v1.md",
+  "evidence": {
+    "docs_links": "6 tests and repository link guard passed; .runtime/product-baseline/docs-links-managed.log",
+    "authority_crosscheck": "At 562bb553e: 50 scenarios / 148 declared pages / 145 CSV entries. The set difference is workspace home, My Work and My Approvals.",
+    "scope": "Documentation only. No runtime, browser, release or deployment validation requested by this change."
+  }
+}

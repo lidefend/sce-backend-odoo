@@ -1,17 +1,28 @@
-:deep(.relation-dialog) {
-  width: min(var(--sc-component-dialog-wide-width), 100%);
-  box-sizing: border-box;
-  max-height: var(--sc-component-dialog-max-height);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  overflow: hidden;
+/* ScDialog teleports the panel outside the scoped slot content. Center it
+   within the positioning layer without inheriting the default top offset. */
+:global(.sc-dialog.relation-dialog) {
+  position: absolute;
+  inset-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  margin-block: auto;
+  height: fit-content;
+  padding: 0;
+  overflow: clip;
 }
 
-:deep(.relation-dialog > header) {
-  min-height: var(--sc-product-toolbar-height);
-  padding: var(--sc-product-space-2) var(--sc-product-space-3);
-  box-sizing: border-box;
+:global(.sc-dialog.relation-dialog > div) {
+  padding: 0;
+}
+
+:global(.relation-dialog [data-professional-relation-lifecycle="search"]) {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(var(--sc-component-dialog-max-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.relation-dialog-content {
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .relation-dialog-search,
@@ -36,14 +47,13 @@
 }
 
 .relation-dialog-table-wrap {
-  flex: 1 1 auto;
-  overflow: auto;
+  overflow-x: auto;
   min-height: 160px;
   border: 0;
   border-radius: 0;
 }
 
-.relation-dialog-loading {
+.relation-dialog-loading:only-child {
   min-height: inherit;
 }
 
@@ -120,26 +130,22 @@
   .relation-dialog-footer {
     align-items: stretch;
   }
-
-  :deep(.relation-dialog) {
-    width: calc(100% - 2 * var(--sc-product-page-gutter));
-    max-height: calc(100vh - 2 * var(--sc-product-page-gutter));
-  }
 }
 
 @media (max-width: 620px) {
+  .relation-dialog-search,
+  .relation-dialog-footer {
+    padding-inline: 0;
+  }
+
   .relation-dialog-table-wrap {
     display: none;
   }
 
   .relation-dialog-mobile-results {
     display: grid;
-    flex: 1 1 auto;
-    min-height: 0;
     gap: var(--sc-product-space-2);
-    max-height: min(42vh, 340px);
     padding: var(--sc-product-space-2);
-    overflow-y: auto;
   }
 
   .relation-dialog-result-card {

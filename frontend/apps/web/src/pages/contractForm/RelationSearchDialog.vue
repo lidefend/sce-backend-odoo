@@ -26,6 +26,7 @@
           {{ dialog.labels.search || '搜索' }}
         </ScButton>
       </div>
+    <div class="relation-dialog-content">
       <RelationSearchControlsPanel
         :controls="dialog.controls" :selection="dialog.selection" :result="dialog.result"
         :disabled="busy || dialog.loading || dialog.scopeChanged"
@@ -110,6 +111,7 @@
         </label>
         <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
       </div>
+    </div>
       <footer class="relation-dialog-footer">
         <span v-if="!dialog.error && !pendingSearch && !dialog.loading" class="relation-dialog-count">{{ recordCountLabel }}</span>
         <span class="relation-dialog-footer-spacer"></span>

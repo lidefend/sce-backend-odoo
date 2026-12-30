@@ -47,6 +47,7 @@ export function useModalLifecycle(options: {
   closeOnEscape?: () => boolean;
 }) {
   const opener = ref<HTMLElement | null>(null);
+  let openerUrl = '';
   let locked = false;
   let focusGeneration = 0;
   let disposed = false;
@@ -135,6 +136,7 @@ export function useModalLifecycle(options: {
     const generation = ++focusGeneration;
     if (!locked) {
       opener.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      openerUrl = window.location.href;
       lockBodyScroll();
       locked = true;
     }
@@ -145,12 +147,25 @@ export function useModalLifecycle(options: {
   }, { immediate: true });
 
   onBeforeUnmount(() => {
+    // A v-if removal skips the open=false watcher. Only restore focus that
+    // this surface still owns, after Vue has removed the old subtree.
+    const target = locked && resolveSurfaceElement(options.surface.value)?.contains(document.activeElement)
+      ? opener.value : null;
     disposed = true;
     focusGeneration += 1;
     opener.value = null;
     if (locked) {
       unlockBodyScroll();
       locked = false;
+    }
+    if (target && target !== document.body) {
+      const remainingLocks = bodyLockDepth;
+      void nextTick(() => {
+        if (target.isConnected && document.activeElement === document.body
+          && bodyLockDepth === remainingLocks && window.location.href === openerUrl) {
+          target.focus({ preventScroll: true });
+        }
+      });
     }
   });
 

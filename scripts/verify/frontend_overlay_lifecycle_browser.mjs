@@ -25,12 +25,27 @@ const server = await createServer({
         import { createApp, h, reactive } from 'vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
+        import Many2one from '/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue';
+        import RelationSearchDialog from '/src/pages/contractForm/RelationSearchDialog.vue';
+        import '/src/styles/product-patterns.css';
         import Drawer from '/src/components/design-system/ScDrawer.vue';
         import '/src/styles/design-system.css';
         const state = reactive({ dialog: false, drawer: false, locked: false, empty: false, closes: 0, structuredDisabled: false, structuredLoading: false, structuredActivations: 0 });
         window.overlayState = state;
         document.querySelector('#opener').addEventListener('click', () => { state.dialog = true; });
         createApp({ render() { return h('div', [
+          h(Many2one, {
+            controlId: 'relation-opener', placeholder: '选择关联记录',
+            field: { type: 'many2one', many2oneSearchToken: '__search_more__', many2oneSearchLabel: '搜索更多' },
+            onSelect: () => { state.relation = state.candidates; },
+          }),
+          h('input', { id: 'after-relation' }),
+          state.relation && h(RelationSearchDialog, {
+            dialog: state.relation, busy: false, recordCountLabel: '共 ' + state.relation.rows.length + ' 条',
+            onClose: () => { state.relation = null; },
+            onSelectRow: row => { state.relation.selectedId = row.id; },
+            onConfirm: () => { state.confirmed = state.relation.selectedId; state.relation = null; },
+          }),
           h(ScButton, {
             id: 'structured-prop-button', appearance: 'metric',
             disabled: state.structuredDisabled, loading: state.structuredLoading, loadingLabel: '组件处理中',
@@ -145,6 +160,102 @@ try {
   await page.keyboard.press('Tab');
   const emptyTabContained = await emptySurface.evaluate((node) => node.contains(document.activeElement));
   await page.evaluate(() => { window.overlayState.empty = false; });
+
+  await emptySurface.waitFor({ state: 'hidden' });
+  // Start the conditional relation case without queued focus work from the other overlays.
+  await page.reload();
+  for (const [width, height] of [[1440, 960], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const count of [0, 4, 40]) {
+      await page.evaluate((rowCount) => {
+        const columns = ['名称', '编号', '类别', '说明', '负责人', '部门'].map((label, index) => ({ label, name: 'field' + index }));
+        window.overlayState.confirmed = null;
+        window.overlayState.candidates = {
+          open: true, loading: false, error: '', scopeChanged: false, selectedId: null,
+          keyword: '', title: '搜索更多', labels: {}, columns, createMode: 'none',
+          controls: {
+            filters: Array.from({ length: rowCount === 4 ? 2 : 10 }, (_, i) => ({
+              id: String(i), label: '筛选条件 ' + i, available: true, periods: [], defaultPeriods: [],
+            })),
+            groups: [{ id: 'group', label: '分组' }], facets: [],
+          },
+          selection: { filters: {}, group: '', facets: {}, groupOffset: 0, rowOffsets: {} },
+          rows: Array.from({ length: rowCount }, (_, i) => ({
+            id: i + 1, label: '记录 ' + i,
+            values: Object.fromEntries(columns.map(({ name, label }) => [name, label + i])),
+          })),
+        };
+      }, count);
+      const opener = page.getByPlaceholder('选择关联记录');
+      await opener.click();
+      await page.getByRole('button', { name: '搜索更多' }).click({ timeout: 5000 });
+      const dialog = page.locator('[data-professional-relation-lifecycle="search"]');
+      await dialog.waitFor();
+      const search = dialog.locator('[role="search"] input');
+      await page.waitForFunction(() => document.activeElement?.matches('[role="search"] input'));
+      await dialog.evaluate(async node => {
+        for (let el = node; el; el = el.parentElement) {
+          await Promise.all(el.getAnimations().map(animation => animation.finished));
+        }
+      });
+      const cancel = dialog.getByRole('button', { name: '取消' });
+      const confirm = dialog.getByRole('button', { name: '选择' });
+      const heading = dialog.getByRole('heading', { name: '搜索更多' });
+      const fixedControls = [heading, cancel, confirm];
+      const before = await Promise.all(fixedControls.map(control => control.boundingBox()));
+      const outerOverflow = await dialog.evaluate(node => {
+        for (let el = node; el && el !== document.body; el = el.parentElement) {
+          if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return true;
+        }
+        return false;
+      });
+      const evidence = { width, height, count, before, outerOverflow };
+      await page.screenshot({ path: `.runtime/overlay-lifecycle/relation-${width}-${count}.png` });
+      if (outerOverflow || before.some(box => !box || box.y < 0 || box.y + box.height > height || box.x < 0 || box.x + box.width > width)) {
+        throw new Error('Relation dialog title or actions outside viewport');
+      }
+      if (!await confirm.isDisabled()) throw new Error('Unselected result can be confirmed');
+      if (count) {
+        const rows = dialog.locator('[data-semantic-component="RelationSearchResult"]:visible');
+        if (await rows.count() !== count) throw new Error('Missing relation candidates');
+        const last = rows.last();
+        await last.focus();
+        await page.keyboard.press('Space');
+        if (await last.getAttribute('aria-selected') !== 'true') throw new Error('Keyboard selection failed');
+        if (!await confirm.isEnabled()) throw new Error('Selected result cannot be confirmed');
+        const scroll = await last.evaluate(row => {
+          const regions = [];
+          for (let el = row.parentElement; el && el.getAttribute('role') !== 'dialog'; el = el.parentElement) {
+            if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) regions.push(el.scrollTop);
+          }
+          return regions;
+        });
+        evidence.scroll = scroll;
+        if (scroll.length > 1 || scroll[0] === 0 || (count === 40 && !scroll.length)) throw new Error('Expected a single results scroll area');
+        evidence.after = await Promise.all(fixedControls.map(control => control.boundingBox()));
+        if (evidence.after.some((box, index) => !box || box.y !== before[index].y)) throw new Error('Results moved dialog controls');
+        await confirm.click();
+        if (await page.evaluate(() => window.overlayState.confirmed) !== count) throw new Error('Wrong relation confirmed');
+      } else {
+        await dialog.getByRole('heading', { name: '未找到匹配记录' }).waitFor();
+        await search.fill('未匹配');
+        await page.keyboard.press('Tab');
+        if (!await dialog.evaluate(node => node.contains(document.activeElement))) throw new Error('Focus escaped dialog');
+        if (width === 390) await page.keyboard.press('Escape');
+        else await cancel.click();
+      }
+      await dialog.waitFor({ state: 'hidden' });
+      if (await page.evaluate(() => document.body.style.overflow === 'hidden')) throw new Error('Relation scroll lock retained');
+      if (!count) {
+        const restored = await opener.evaluate(input => document.activeElement === input);
+        await page.keyboard.press('Tab');
+        const continued = await page.evaluate(() => document.activeElement?.id === 'after-relation');
+        console.log('[relation-dismiss]', JSON.stringify({ width, restored, continued }));
+        if (!restored || !continued) throw new Error('Relation dismiss lost the originating field or the next Tab stop');
+      }
+      console.log('[relation-dialog]', JSON.stringify(evidence));
+    }
+  }
 
   const pass = initialOverlayResidueCount === 0 && closedDrawerResidueCount === 0
     && initialStructuredActivations === 1
