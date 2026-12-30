@@ -20,7 +20,9 @@
     "addons/smart_construction_core/models/support/business_role_change.py",
     "addons/smart_construction_core/models/support/res_company.py",
     "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
     "addons/smart_construction_core/security/sc_role_groups.xml",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_core/core/project_context.py",
     "addons/smart_core/data/tenant/database_strategy.v1.json",
     "addons/smart_core/models/platform_database_registry.py",
@@ -105,6 +107,16 @@
         "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ]
+    },
+    "native_assignment_declaration": {
+      "kind": "offline",
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
@@ -144,6 +156,13 @@
     {
       "kind": "local_rehearsal_recovery",
       "detail": "Native ordinary role activation initially exposed the translation identifier shadowing in the new branch. Fixed before the second run by renaming the bound values. The same installed volumes were restarted and both services reported the corrected exact source revision."
+    },
+    {
+      "kind": "publication_consumer_regression",
+      "review_head": "f4147b61f834e0932eaaac91696bc0c1744c6757",
+      "finding": "The formal native assignment declaration was missing for the new platform-controlled role. The CI assertion formerly required true for every native business role.",
+      "verification": "The role now explicitly declares false, the same value as its existing native Boolean default. All prior business role assignments are still checked with the prior expected value. Existing publication consumers pass both the precise ownership path and the affirmative/negative declaration controls.",
+      "evidence_reuse": "The signed operation, tenant/registration/company authority, native role graph and source-specific grant/revoke are unchanged. The two-database evidence remains bound to 19a2cfed5. Installed assignment metadata and formal ORM remain for the new remote candidate."
     }
   ]
 }
