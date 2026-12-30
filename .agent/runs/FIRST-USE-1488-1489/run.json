@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "8f7ddca0fd54fc71012938dc2bd7a63a41580eda",
+  "baseline_sha": "342a67ee01891cf0ee17cff5d6d778d3c46bb7d3",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/ACCOUNT-CREATE-CONFLICT-1488.yaml",
