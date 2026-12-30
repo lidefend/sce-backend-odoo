@@ -829,6 +829,13 @@ class TestScenarioDirectInitialization(
             })
             self.assertEqual(created.company_id, company)
             self.assertTrue(created.unlink())
+            created_social_fund = company_actor.env["sc.hr.payroll.document"].create({
+                "name": "Tenant owner social fund creation",
+                "fact_type": "provident_fund_registration",
+                "company_id": company.id,
+            })
+            self.assertEqual(created_social_fund.company_id, company)
+            self.assertEqual(created_social_fund.fact_type, "provident_fund_registration")
 
         action = self.env.ref(module + "action_sc_product_social_fund_v1")
         self.assertEqual(ast.literal_eval(action.domain), [

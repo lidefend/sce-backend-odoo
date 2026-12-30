@@ -1877,6 +1877,8 @@ RULES = (
     Rule((
         "scripts/verify/platform_database_governance_guard.py",
         "scripts/verify/test_platform_database_governance.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "addons/smart_core/models/platform_tenant_management.py",
     ), (
         "verify.platform.database.governance.guard",
     )),

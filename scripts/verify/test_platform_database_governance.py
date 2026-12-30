@@ -10,6 +10,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -370,6 +371,7 @@ class TestTenantOwnerPlatformAuthority(unittest.TestCase):
         beneficiary = SimpleNamespace(
             id=31, active=True, share=False, sc_group_authority_state={"assignment-origin": [10]},
             _sc_authorized_company_ids=lambda: [11, 12],
+            _sc_tenant_owner_authorized_company_ids=lambda: [11],
         )
         assignment = SimpleNamespace(
             id=61, state="active", role_id=role, user_id=beneficiary, version_id=version,
@@ -424,6 +426,9 @@ class TestTenantOwnerPlatformAuthority(unittest.TestCase):
 
         self.assertEqual(read_target(target, scope, receipt(scope)),
                          (scope, version, beneficiary, assignment))
+        with patch.object(beneficiary, "_sc_tenant_owner_authorized_company_ids", return_value=[12]):
+            with self.assertRaisesRegex(PermissionError, "BENEFICIARY_INVALID"):
+                read_target(target, scope, receipt(scope))
         for field, value, error in (
             ("database_oid", "999", "INSTANCE_MISMATCH"),
             ("registration_id", 999, "REGISTRATION_MISMATCH"),
@@ -470,6 +475,22 @@ class TestTenantOwnerPlatformAuthority(unittest.TestCase):
 class TestPlatformDatabaseGovernanceGuard(unittest.TestCase):
     def test_repository_guard_has_no_failures(self):
         self.assertEqual(governance_guard.check(), [])
+
+    def test_rehearsal_must_keep_every_lifecycle_call_inside_rollback(self):
+        path = ROOT / governance_guard.REHEARSAL_RUNTIME
+        source = path.read_text(encoding="utf-8")
+        self.assertTrue(governance_guard._rollback_only_rehearsal(source))
+        self.assertFalse(governance_guard._rollback_only_rehearsal(
+            source + '\nregistry._apply_operation("outside", "activate")\n'
+        ))
+        self.assertFalse(governance_guard._rollback_only_rehearsal(
+            source.replace('Registry._apply_operation(database, "provision")',
+                           'env.cr.commit()')
+        ))
+        self.assertFalse(governance_guard._rollback_only_rehearsal(
+            source.replace("        env.cr.rollback()\n        env.invalidate_all()",
+                           "        env.invalidate_all()")
+        ))
 
     def test_unexpected_production_caller_is_visible(self):
         with tempfile.TemporaryDirectory() as folder:
