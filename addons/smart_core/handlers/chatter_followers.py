@@ -45,30 +45,34 @@ class _FollowerHandlerBase(BaseIntentHandler):
         model = str(params.get("model") or "").strip()
         raw_res_id = params.get("res_id") if "res_id" in params else params.get("record_id")
         if not model or raw_res_id is None:
-            return None, self._err(400, "缺少参数 model/res_id")
+            return None, False, self._err(400, "缺少参数 model/res_id")
         if model not in self.env:
-            return None, self._err(404, "模型不存在")
+            return None, False, self._err(404, "模型不存在")
         res_id, error = parse_positive_int(raw_res_id)
         if error:
-            return None, self._err(400, "res_id 无效")
+            return None, False, self._err(400, "res_id 无效")
         mode = "write" if write else "read"
         Model = self.env[model]
         Model.check_access_rights(mode)
         record = Model.browse(res_id).exists()
         if not record:
-            return None, self._err(404, "记录不存在")
-        in_scope, scope_meta = record_in_business_scope(
-            Model,
-            int(record.id),
-            params,
-            self.context if isinstance(self.context, dict) else {},
-        )
-        if not in_scope:
-            return None, record_scope_denied_response(scope_meta)
+            return None, False, self._err(404, "记录不存在")
+        context = self.context if isinstance(self.context, dict) else {}
+        in_default_scope, scope_meta = record_in_business_scope(Model, int(record.id), params, context)
+        if not in_default_scope:
+            if write:
+                return None, False, record_scope_denied_response(scope_meta)
+            # Like the timeline, an explicitly opened record may be archived.
+            # Do not carry the read context into updates or partner reads.
+            in_read_scope, read_scope_meta = record_in_business_scope(
+                Model.with_context(active_test=False), int(record.id), params, context,
+            )
+            if not in_read_scope:
+                return None, False, record_scope_denied_response(read_scope_meta)
         record.check_access_rule(mode)
         if "message_follower_ids" not in getattr(record, "_fields", {}):
-            return None, self._err(400, "模型不支持关注者")
-        return record, None
+            return None, False, self._err(400, "模型不支持关注者")
+        return record, in_default_scope, None
 
     def _err(self, code: int, message: str):
         return {
@@ -86,7 +90,7 @@ class ChatterFollowersListHandler(_FollowerHandlerBase):
 
     def handle(self, payload=None, ctx=None):
         try:
-            record, error = self._target(write=False)
+            record, in_default_scope, error = self._target(write=False)
             if error:
                 return error
             partners = record.message_partner_ids.exists()
@@ -94,12 +98,13 @@ class ChatterFollowersListHandler(_FollowerHandlerBase):
             current_partner_id = int(self.env.user.partner_id.id or 0)
             follower_ids = {int(partner.id) for partner in partners if partner.id}
             can_manage = False
-            try:
-                record.check_access_rule("write")
-                self.env[record._name].check_access_rights("write")
-                can_manage = callable(getattr(record, "message_subscribe", None)) and callable(getattr(record, "message_unsubscribe", None))
-            except AccessError:
-                can_manage = False
+            if in_default_scope:
+                try:
+                    record.check_access_rule("write")
+                    self.env[record._name].check_access_rights("write")
+                    can_manage = callable(getattr(record, "message_subscribe", None)) and callable(getattr(record, "message_unsubscribe", None))
+                except AccessError:
+                    can_manage = False
             items = [
                 {
                     "partner_id": int(partner.id),
@@ -139,7 +144,7 @@ class ChatterFollowersUpdateHandler(_FollowerHandlerBase):
         if action not in {"follow", "unfollow"}:
             return self._err(400, "action 无效")
         try:
-            record, error = self._target(write=True)
+            record, _, error = self._target(write=True)
             if error:
                 return error
             partner_id = int(self.env.user.partner_id.id or 0)
