@@ -59,6 +59,20 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "project.funding.baseline.transition.wizard": {
+        "sources": ("smart_construction_core.view_project_funding_baseline_transition_wizard",
+                    "smart_construction_core.action_project_funding_baseline_transition_wizard"),
+        "parent_menu": "smart_construction_core.menu_sc_funding_plan_summary",
+        "parent_action": "smart_construction_core.action_project_funding_baseline_summary",
+        "reason": "资金计划汇总的原生表单通过修订、关闭共用基线操作向导。",
+    },
+    "payment.ledger.funding.allocation.wizard": {
+        "sources": ("smart_construction_core.view_payment_ledger_funding_allocation_wizard",
+                    "smart_construction_core.action_payment_ledger_funding_allocation_wizard"),
+        "parent_menu": "smart_construction_core.menu_payment_ledger",
+        "parent_action": "smart_construction_core.action_payment_ledger",
+        "reason": "支付台账的分配和纠正按钮共用资金分配向导。",
+    },
     "stock.picking": {
         "sources": ("smart_construction_core.view_sc_material_warehouse_receipt_form",
                     "smart_construction_core.action_sc_material_warehouse_receipt"),

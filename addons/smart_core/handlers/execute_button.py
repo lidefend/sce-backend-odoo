@@ -591,7 +591,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 "res_model": model,
                 "res_id": res_ids[0] if res_ids else None,
             }
-            self._maybe_create_followup(recordset, method_name, payload)
             effect = {
                 "type": "reload_record",
                 "target": {
@@ -601,14 +600,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 },
             }
             if isinstance(result, dict):
-                normalized_action = normalize_odoo_action_result(
-                    self.env,
-                    result,
-                    source_model=model,
-                    source_record_id=res_ids[0] if res_ids else None,
-                    scene_key=_native_action_scene_key(result),
-                ) or result
-                failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+                normalized_action, failure = self._normalize_button_action(result, model, res_ids)
                 if failure:
                     return failure
                 source_record_id = res_ids[0] if res_ids else None
@@ -625,6 +617,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     source_record_id
                     and target_record_id == source_record_id
                     and str(normalized_action.get("res_model") or "").strip() == model
+                    and normalized_action.get("target") != "new"
                     and not explicit_open
                 )
                 if not same_record_refresh:
@@ -634,6 +627,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                         payload["entry_target"] = entry_target
                     effect = _effect_from_normalized_action(normalized_action, fallback_effect=effect)
 
+            self._maybe_create_followup(recordset, method_name, payload)
             return {
                 "ok": True,
                 "data": {"result": payload, "effect": effect},
@@ -669,6 +663,66 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
                 status_code=500,
             )
+
+    def _normalize_button_action(self, raw, model, res_ids):
+        action = normalize_odoo_action_result(
+            self.env, raw, source_model=model, source_record_id=res_ids[0] if res_ids else None,
+            scene_key="" if raw.get("target") == "new" else _native_action_scene_key(raw),
+        ) or raw
+        notice = action.get("type") == "ir.actions.client" and action.get("tag") == "display_notification"
+        window = action["params"].get("next") if notice else action
+        if not (window and window.get("type") == "ir.actions.act_window"
+                and str(window.get("target") or "").strip().lower() == "new"):
+            return action, None
+        target = window.get("entry_target")
+        key = self._authorized_window_scene(window)
+        if key and isinstance(target, dict):
+            # Auxiliary windows are action-only delegates. Keep every delivery
+            # carrier consistent with the menu-less identity used by Contract V2.
+            for carrier in (action, window, target, target.get("compatibility_refs"), target.get("record_entry")):
+                if isinstance(carrier, dict):
+                    for alias in ("menu_id", "menuId", "menu_xmlid", "menuXmlid", "menuXmlId", "menu_xml_id",
+                                  "scene_key", "sceneKey"):
+                        carrier.pop(alias, None)
+            target["scene_key"] = key
+            action["entry_target"] = target
+            return action, None
+        return None, _failure_result(
+            model=model, res_id=res_ids[0] if res_ids else None,
+            reason_code="NATIVE_WINDOW_TARGET_MISSING", status_code=422,
+            message="无法打开后续办理窗口，缺少有效的入口配置。请保留当前单据并联系管理员。",
+            trace_id=self.context.get("trace_id", "") if isinstance(self.context, dict) else "",
+        )
+
+    def _authorized_window_scene(self, window):
+        # Use only the returned window's own action, never the caller's menu
+        # or an arbitrary scene label on a notification or explicit target.
+        ids = {_positive_int(window.get(k)) for k in ("id", "action_id", "actionId") if window.get(k)}
+        refs = {str(window[k]).strip() for k in ("xml_id", "xmlId", "action_xmlid", "actionXmlid", "actionXmlId", "action_xml_id")
+                if window.get(k)}
+        if len(ids) > 1 or len(refs) > 1 or 0 in ids:
+            return ""
+        xmlid = next(iter(refs), "")
+        if xmlid:
+            action = self.env.ref(xmlid, raise_if_not_found=False)
+            if not action or action._name != "ir.actions.act_window" or (ids and action.id not in ids):
+                return ""
+        elif ids:
+            action = self.env["ir.actions.act_window"].browse(next(iter(ids)))
+            action = action and action.exists()
+        else:
+            return ""
+        if not action:
+            return ""
+        action.check_access_rights("read")
+        action.check_access_rule("read")
+        groups = getattr(action, "groups_id", None)
+        if groups and not (groups & self.env.user.groups_id):
+            return ""
+        if not action.res_model or action.res_model != window.get("res_model"):
+            return ""
+        from .ui_contract_v2_authority import native_relation_scene_key
+        return native_relation_scene_key(self.env, action.id, 0)
 
     def _run_server_action(
         self,
@@ -723,14 +777,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             "target": {"kind": "record", "model": model, "id": res_ids[0] if res_ids else None},
         }
         if isinstance(result, dict):
-            normalized_action = normalize_odoo_action_result(
-                self.env,
-                result,
-                source_model=model,
-                source_record_id=res_ids[0] if res_ids else None,
-                scene_key=_native_action_scene_key(result),
-            ) or result
-            failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+            normalized_action, failure = self._normalize_button_action(result, model, res_ids)
             if failure:
                 return failure
             _enrich_payload_with_action_navigation(payload, normalized_action)
@@ -804,14 +851,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         raw_action.setdefault("id", action_id)
         raw_action.setdefault("type", "ir.actions.act_window")
         raw_action["context"] = execution_context
-        normalized_action = normalize_odoo_action_result(
-            self.env,
-            raw_action,
-            source_model=model,
-            source_record_id=res_ids[0] if res_ids else None,
-            scene_key=_native_action_scene_key(raw_action),
-        ) or raw_action
-        failure = _unbound_window_failure(normalized_action, model, res_ids, self.context)
+        normalized_action, failure = self._normalize_button_action(raw_action, model, res_ids)
         if failure:
             return failure
         payload = {
@@ -1003,22 +1043,6 @@ def _native_action_scene_key(action: dict) -> str:
         action_xmlid=str(row.get("xml_id") or row.get("action_xmlid") or "").strip(),
     )
     return native_delegate_scene_key(**refs) if any(refs.values()) else ""
-
-
-def _unbound_window_failure(action, model, res_ids, context):
-    # An auxiliary form is a continuation. A view ID by itself cannot authorize
-    # a Scene, and the parent operation must not report a completed handoff.
-    if action.get("type") != "ir.actions.act_window" or action.get("target") != "new":
-        return None
-    target = action.get("entry_target") or {}
-    if isinstance(target, dict) and str(target.get("scene_key") or "").strip():
-        return None
-    return _failure_result(
-        model=model, res_id=res_ids[0] if res_ids else None,
-        reason_code="NATIVE_WINDOW_TARGET_MISSING", status_code=422,
-        message="无法打开后续办理窗口，缺少有效的入口配置。请保留当前单据并联系管理员。",
-        trace_id=context.get("trace_id", "") if isinstance(context, dict) else "",
-    )
 
 
 def _normalized_button_type(value: Any) -> str:

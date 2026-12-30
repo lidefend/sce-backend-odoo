@@ -378,7 +378,36 @@ def normalize_odoo_action_result(
     # A model method may intentionally open an action owned by a different
     # authorized menu.  Preserve that explicit backend entry authority instead
     # of pairing the returned action with the caller's current menu.
-    effective_menu_id = _to_int(payload.get("menu_id")) or _to_int(menu_id)
+    action_model = _text(payload.get("res_model"))
+    model = action_model or _text(source_model)
+    action_target = _text(payload.get("target")).lower()
+    auxiliary = action_type == "ir.actions.act_window" and action_target == "new"
+    view_id = _explicit_form_view_id(payload)
+    explicit_action_id = _to_int(payload.get("id") or payload.get("action_id") or payload.get("actionId"))
+    if action_type == "ir.actions.act_window" and not explicit_action_id:
+        xmlid = _text(payload.get("xml_id") or payload.get("action_xmlid"))
+        if xmlid:
+            declared = env.ref(xmlid, raise_if_not_found=False)
+            if declared and declared._name == "ir.actions.act_window":
+                explicit_action_id = declared.id
+    # An action owned by another model cannot lend its Scene or its explicit
+    # entry to this destination. Check before accepting an explicit entry.
+    conflict = bool(action_model and _declared_action_conflicts_with_target_model(
+        env, explicit_action_id, action_model,
+    ))
+    if conflict:
+        for key in ("id", "action_id", "actionId", "action_ref", "actionRef", "xml_id",
+                    "xmlId", "action_xmlid", "actionXmlid", "actionXmlId", "action_xml_id",
+                    "scene_key", "sceneKey", "entry_target", "entryTarget",
+                    "menu_id", "menuId", "menu_xmlid", "menuXmlid", "menuXmlId"):
+            payload.pop(key, None)
+        explicit_action_id = 0
+        scene_key = ""
+    effective_menu_id = _to_int(payload.get("menu_id")) or (0 if conflict or auxiliary else _to_int(menu_id))
+    if auxiliary and explicit_action_id:
+        # Rebuild the window from its actual destination. A supplied target
+        # cannot replace that action's form, model, route or record identity.
+        payload.pop("entry_target", None)
     if isinstance(payload.get("entry_target"), dict) and _text(payload["entry_target"].get("type")):
         payload["entry_target"] = _normalize_explicit_record_entry(
             env,
@@ -398,7 +427,7 @@ def normalize_odoo_action_result(
     params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
     next_action = params.get("next") if isinstance(params.get("next"), dict) else None
     nested_entry_target = {}
-    if next_action and _depth < 2:
+    if next_action and action_type == "ir.actions.client" and _depth < 2:
         normalized_next = normalize_odoo_action_result(
             env,
             next_action,
@@ -414,28 +443,10 @@ def normalize_odoo_action_result(
         }
 
     if action_type == "ir.actions.client" and payload.get("tag") == "display_notification":
-        if nested_entry_target and not payload.get("entry_target"):
+        if nested_entry_target:
             payload["entry_target"] = nested_entry_target
         return payload
 
-    action_model = _text(payload.get("res_model"))
-    model = action_model or _text(source_model)
-    action_target = _text(payload.get("target")).lower()
-    view_id = _explicit_form_view_id(payload)
-    explicit_action_id = _to_int(payload.get("id") or payload.get("action_id"))
-    if action_model and _declared_action_conflicts_with_target_model(env, explicit_action_id, action_model):
-        # The declared destination wins over a conflicting action identity: an
-        # action owned by another model is not this entry's authority.  Drop it
-        # so no consumer can attach it as the route authority, and keep the
-        # declared record/form destination instead of guessing a replacement.
-        # Whether the remaining entry is reachable stays with the existing
-        # route authority; this check widens no authorization.
-        explicit_action_id = 0
-        payload.pop("id", None)
-        payload.pop("action_id", None)
-    # An unreadable/absent action is deliberately left alone: dropping or
-    # rewriting it would fabricate an authorization judgement this layer does
-    # not own.
     explicit_record_id = _to_int(payload.get("res_id"))
     # A business action that declares its own destination already carries the
     # authoritative identity of that entry.  Resolving a model-level action id

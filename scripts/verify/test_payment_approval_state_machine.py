@@ -513,6 +513,67 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         call()
 
+    def test_released_funding_windows_keep_roles_and_native_context(self):
+        core = MODEL.parents[2]
+        wizards = ET.parse(core / 'wizard/funding_authority_wizard_views.xml')
+        manager = 'smart_construction_core.group_sc_cap_finance_manager'
+        operator = 'smart_construction_core.group_sc_cap_finance_user'
+        for filename, method, label, option, mode, groups in (
+            ('funding_baseline', 'action_open_transition_wizard', '创建修订', 'funding_baseline_operation', 'revision', [manager]),
+            ('funding_baseline', 'action_open_transition_wizard', '关闭', 'funding_baseline_operation', 'close', [manager]),
+            ('payment_ledger', 'action_open_funding_allocation_wizard', '资金计划分配', 'funding_allocation_mode', 'allocate', [operator, manager]),
+            ('payment_ledger', 'action_open_funding_allocation_wizard', '纠正资金分配', 'funding_allocation_mode', 'correct', [manager]),
+        ):
+            with self.subTest(operation=mode):
+                transition = filename == 'funding_baseline'
+                source = 'project.funding.baseline' if transition else 'payment.ledger'
+                wizard = source + ('.transition.wizard' if transition else '.funding.allocation.wizard')
+                key = wizard.replace('.', '_')
+                views = ET.parse(core / ('views/core/' + filename + '_views.xml'))
+                form_id = 'view_' + source.replace('.', '_') + '_form'
+                action_id = 'action_project_funding_baseline_summary' if transition else 'action_payment_ledger'
+                parent = views.find(f".//record[@id='{action_id}']")
+                self.assertEqual(parent.findtext("field[@name='res_model']"), source)
+                self.assertIn('form', parent.findtext("field[@name='view_mode']").split(','))
+                button, = views.findall(f".//record[@id='{form_id}']//header/button[@name='{method}'][@string='{label}']")
+                self.assertEqual(button.get('groups').split(','), groups)
+                context = ast.literal_eval(button.get('context', '{}'))
+                self.assertEqual(context.get(option, 'allocate'), mode)
+                action = wizards.find(f"record[@id='action_{key}'][@model='ir.actions.act_window']")
+                self.assertIsNotNone(action)
+                self.assertEqual(action.findtext("field[@name='res_model']"), wizard)
+                self.assertEqual(action.findtext("field[@name='target']"), 'new')
+                self.assertEqual(action.find("field[@name='view_id']").get('ref'), 'view_' + key)
+                self.assertIn(manager, action.find("field[@name='groups_id']").get('eval'))
+                self.assertEqual(operator in action.find("field[@name='groups_id']").get('eval'), not transition)
+                path = MODEL.with_name(filename + '.py')
+                fn, = [f for f in ast.walk(ast.parse(path.read_text())) if isinstance(f, ast.FunctionDef) and f.name == method]
+                namespace = {'UserError': ValueError, 'AccessError': PermissionError, '_': lambda text: text}
+                exec(compile(ast.Module(body=[fn], type_ignores=[]), str(path), 'exec'), namespace)
+                def lookup(xmlid):
+                    self.assertEqual(xmlid, 'smart_construction_core.action_' + key)
+                    return {'id': 77, 'xml_id': xmlid, 'res_model': wizard, 'target': 'new'}
+                class Env(dict):
+                    su = False
+                env = Env({'ir.actions.actions': types.SimpleNamespace(_for_xml_id=lookup)})
+                env.context = context
+                env.user = types.SimpleNamespace(has_group=groups.__contains__)
+                row = types.SimpleNamespace(id=9, env=env, ensure_one=lambda: None, _assert_manager=lambda: None,
+                    state='active' if transition else 'posted', normalization_state='normalized',
+                    payment_request_id=types.SimpleNamespace(funding_baseline_id=types.SimpleNamespace(normalization_state='normalized')))
+                row._caller_visible_funding_ledger = lambda: row
+                result = namespace[method](row)
+                self.assertEqual(result['id'], 77)
+                expected = {'default_baseline_id': 9, 'default_operation': mode} if transition else {'default_ledger_id': 9, 'default_mode': mode}
+                self.assertEqual(result['context'], expected)
+                if mode == 'correct':
+                    env.user.has_group = lambda group: group == operator
+                    with self.assertRaises(PermissionError):
+                        namespace[method](row)
+                row.state = 'draft'
+                with self.assertRaises(ValueError):
+                    namespace[method](row)
+
     def test_project_approval_does_not_start_lifecycle(self):
         path = MODEL.parent / 'project_initiation_approval.py'
         names = {'action_sc_submit', '_has_initiation_submit_access', '_check_initiation_ready',

@@ -423,6 +423,29 @@ class TestNavigationEntryTarget(unittest.TestCase):
             {"model": "project.task", "record_id": 195, "entry_intent": "open"},
         )
 
+    def test_model_conflict_drops_all_action_and_scene_aliases_before_explicit_entry(self):
+        foreign = types.SimpleNamespace(res_model="x.foreign", exists=lambda: True)
+        actions = types.SimpleNamespace(browse=lambda _: foreign)
+        actions.sudo = lambda: actions
+        raw = {"type": "ir.actions.act_window", "target": "new", "res_model": "x.line",
+               "id": 349, "action_id": 349, "actionId": 349, "xml_id": "x.foreign_action",
+               "action_xmlid": "x.foreign_action", "scene_key": "entry.x.foreign_action",
+               "sceneKey": "entry.x.foreign_action", "actionXmlid": "x.foreign_action"}
+        for explicit in (False, True):
+            with self.subTest(explicit=explicit):
+                payload = dict(raw)
+                if explicit:
+                    payload["entry_target"] = {"type": "scene", "scene_key": raw["scene_key"],
+                                               "compatibility_refs": {"action_id": 349}}
+                action = navigation_entry_target.normalize_odoo_action_result(
+                    {"ir.actions.act_window": actions}, payload, scene_key=raw["scene_key"],
+                    source_model="x.foreign", menu_id=52)
+                self.assertNotIn("foreign_action", str(action))
+                self.assertNotIn("349", str(action))
+                self.assertNotIn("scene_key", action["entry_target"])
+                self.assertNotIn("menu_id", action["entry_target"]["compatibility_refs"])
+                self.assertEqual(action["entry_target"]["route"], "/f/x.line/new")
+
     def test_foreign_action_identity_is_not_kept_for_an_undeclared_destination(self):
         class _ForeignAction:
             res_model = "mail.notification"

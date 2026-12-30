@@ -4,7 +4,7 @@
     "id": "PROJECT-PURCHASE-INTEGRATION",
     "status": "active",
     "title": "项目与采购后端批次集成",
-    "objective": "保留原生表单结构、采购辅助窗口与公司范围、进度百分数输入和原登记。仅在批次冻结后进入远端集成。 无适用审批规则的项目立项成功写入后仅记内部注记，保留正式审批路径的通知。 安全交底仅对齐离线测试替身，不修改正式审批。",
+    "objective": "保留原生表单结构、采购辅助窗口与公司范围、进度百分数输入和原登记。仅在批次冻结后进入远端集成。 无适用审批规则的项目立项成功写入后仅记内部注记，保留正式审批路径的通知。 安全交底仅对齐离线测试替身，不修改正式审批。 辅助窗口按归一化后的最终动作校验；资金计划汇总与支付台账复用现有向导；采购验证覆盖跨公司候选。",
     "formal_product_layer": "P0 smart_core / P1 smart_construction_core",
     "blast_radius": {
       "paths": [
@@ -23,18 +23,23 @@
         ".agent/runs/RELATION-DOMAIN-1491/run.json",
         ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/run.json",
         ".agent/runs/SAFETY-DISCLOSURE-FIXTURES-1496/scope.md",
+        "addons/smart_construction_core/models/core/funding_baseline.py",
         "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/payment_ledger.py",
         "addons/smart_construction_core/models/core/project_initiation_approval.py",
         "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
         "addons/smart_construction_core/tests/test_purchase_item_handoff.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/core/cost_domain_views.xml",
         "addons/smart_construction_core/views/core/material_acceptance_views.xml",
+        "addons/smart_construction_core/wizard/funding_authority_wizard_views.xml",
+        "addons/smart_core/core/navigation_entry_target.py",
         "addons/smart_core/core/view_orchestrator.py",
         "addons/smart_core/handlers/execute_button.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
         "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py",
         "addons/smart_core/tests/test_view_orchestrator.py",
         "docs/engineering_convergence/complexity_budget_report.md",
         "docs/engineering_convergence/split_plan_queue.md",
@@ -50,13 +55,16 @@
       "record": ".agent/runs/PROJECT-PURCHASE-INTEGRATION/run.json",
       "scope": [
         "ViewOrchestrator._titles_only_on_native_body",
-        "execute_button._unbound_window_failure",
+        "ExecuteButtonHandler._authorized_window_scene",
         "action_sc_material_purchase_request_line_item",
         "sc.material.purchase.request.line.source_company_id",
         "action_sc_material_rfq_line_item",
         "sc.material.rfq.line.source_company_id",
         "ProjectInitiationApproval._complete_initiation_approval",
-        "view_project_progress_entry_form.progress_rate"
+        "view_project_progress_entry_form.progress_rate",
+        "normalize_odoo_action_result / ExecuteButtonHandler",
+        "action_project_funding_baseline_transition_wizard",
+        "action_payment_ledger_funding_allocation_wizard"
       ]
     },
     "sources": [
