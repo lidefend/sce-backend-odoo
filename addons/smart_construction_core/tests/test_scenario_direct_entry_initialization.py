@@ -755,6 +755,60 @@ class TestScenarioDirectInitialization(
         self.assertFalse(mismatches, f"PM {manager_env.uid} accepted cross-project progress: {mismatches}")
         print("PROGRESS_WORK_PACKAGE=matching_project_on_create_and_edit", flush=True)
 
+        with self.env.cr.savepoint() as fixture:
+            self._assert_product_default_role_progress_api(entries, project, wbs, progress_view)
+            fixture.rollback()
+
+    def _assert_product_default_role_progress_api(self, progress_model, project, wbs, view):
+        from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        self.assertFalse(progress_model.env.su)
+        for source in (project, wbs):
+            self.assertEqual(progress_model.env[source._name].search([("id", "=", source.id)]).ids, source.ids)
+        api = ApiDataHandler(progress_model.env)
+        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}
+        self._assert_native_draft_creation(progress_model, values, "submitted")
+        request = {"op": "create", "model": progress_model._name}
+        for state, rejection in (
+            ("draft", "PROGRESS_GUARD_DIRECT_STATE_WRITE"),
+            ("submitted", "必须从草稿开始"),
+        ):
+            refused = api.handle(params={**request, "vals": {**values, "state": state}})
+            self.assertIn(rejection, refused["error"]["message"])
+        reply = api.handle(params={**request, "vals": values})
+        self.assertIsInstance(reply, tuple, reply)
+        data, _meta = reply
+        progress = progress_model.search([("id", "=", data["id"])])
+        self.assertEqual((progress.state, progress.qty_done, progress.progress_rate), ("draft", 2, 35))
+        self.assertEqual(progress.wbs_id.id, wbs.id)
+
+        def buttons():
+            return {
+                row["name"] for row in ProductCapabilityContractFacts._native_buttons(
+                    view, actor=progress.env, record=progress,
+                )
+            }
+
+        self.assertEqual(buttons(), {"action_submit_progress"})
+        record_request = {"model": progress._name, "ids": progress.ids}
+        found, _meta = api.handle(params={
+            **record_request, "op": "read", "fields": ["state", TOKEN_FIELD],
+        })
+        self.assertEqual(found["records"][0]["state"], "draft")
+        for state in ("draft", "submitted"):
+            refused = api.handle(params={
+                **record_request, "op": "write", "vals": {"state": state},
+                "if_match": found["records"][0][TOKEN_FIELD], "return_fields": ["state"],
+            })
+            self.assertIn("PROGRESS_GUARD_DIRECT_STATE_WRITE", refused["error"]["message"])
+        progress.action_submit_progress()
+        self.assertEqual(progress.state, "submitted")
+        self.assertFalse(progress._sc_can_save_form())
+        self.assertEqual(buttons(), set())
+        print("PROGRESS_DRAFT_CREATION=ordinary_api_default_and_transition_guards_verified", flush=True)
+
     def _assert_employee_role_equipment_duty_delivery(self, company, Roles, Users, execute_native):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
         from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
@@ -2225,9 +2279,6 @@ class TestScenarioDirectInitialization(
         print("QUALITY_ACCEPTANCE_AMENDMENT=direct_edit_rejected_supplied_corrected_confirmed_audited", flush=True)
 
     def _assert_native_catalog_and_safety_forms(self, project, buttons):
-        from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-
         for family in ("equipment", "labor", "subcontract"):
             key = f"sc.{family}.price"
             model = self.env[key]
@@ -2286,64 +2337,21 @@ class TestScenarioDirectInitialization(
         with self.assertRaisesRegex(UserError, "不能修改业务内容"):
             patrol.write({"pass_rate": 99})
 
-        role = self.env["sc.business.role"].search([
-            ("company_id", "=", project.company_id.id), ("source_kind", "=", "product_default"),
-            ("code", "=", "pm"),
-        ]).ensure_one()
-        manager = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "进度计量项目经理", "login": "product-fact-progress-entry-project-manager",
-            "company_id": project.company_id.id,
-            "company_ids": [fields.Command.set(project.company_id.ids)],
-            "sc_business_role_selection_ids": [fields.Command.set(role.ids)],
-            "notification_type": "inbox",
-        })
-        assignment = role.assignment_ids.filtered(lambda row: row.user_id == manager).ensure_one()
-        self.assertEqual(assignment.state, "active")
-        self.assertEqual(assignment.version_id, role.current_version_id)
-        project.write({"user_id": manager.id, "manager_id": manager.id})
         wbs = self.env["construction.work.breakdown"].create({
             "name": "进度计量验证结构", "code": "native-progress", "project_id": project.id,
             "level_type": "work_package",
         })
-        progress_model = self.env["project.progress.entry"].with_user(manager).with_context(
-            allowed_company_ids=project.company_id.ids,
-        )
-        self.assertFalse(progress_model.env.su)
-        for source in (project, wbs):
-            self.assertEqual(progress_model.env[source._name].search([("id", "=", source.id)]).ids, source.ids)
-        api = ApiDataHandler(progress_model.env)
-        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 35}
+        progress_model = self.env["project.progress.entry"]
+        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10}
         self._assert_native_draft_creation(progress_model, values, "submitted")
-        request = {"op": "create", "model": progress_model._name}
-        for state, rejection in (
-            ("draft", "PROGRESS_GUARD_DIRECT_STATE_WRITE"),
-            ("submitted", "必须从草稿开始"),
-        ):
-            refused = api.handle(params={**request, "vals": {**values, "state": state}})
-            self.assertIn(rejection, refused["error"]["message"])
-        reply = api.handle(params={**request, "vals": values})
-        self.assertIsInstance(reply, tuple, reply)
-        data, _meta = reply
-        progress = progress_model.search([("id", "=", data["id"])])
-        self.assertEqual((progress.state, progress.qty_done, progress.progress_rate), ("draft", 2, 35))
-        self.assertEqual(progress.wbs_id.id, wbs.id)
+        progress = progress_model.create(values)
         self.assertEqual(buttons(progress, "view_project_progress_entry_form"), {"action_submit_progress"})
-        record_request = {"model": progress._name, "ids": progress.ids}
-        found, _meta = api.handle(params={
-            **record_request, "op": "read", "fields": ["state", TOKEN_FIELD],
-        })
-        self.assertEqual(found["records"][0]["state"], "draft")
-        for state in ("draft", "submitted"):
-            refused = api.handle(params={
-                **record_request, "op": "write", "vals": {"state": state},
-                "if_match": found["records"][0][TOKEN_FIELD], "return_fields": ["state"],
-            })
-            self.assertIn("PROGRESS_GUARD_DIRECT_STATE_WRITE", refused["error"]["message"])
+        with self.assertRaisesRegex(UserError, "PROGRESS_GUARD_DIRECT_STATE_WRITE"):
+            progress.write({"state": "submitted"})
         progress.action_submit_progress()
         self.assertEqual(progress.state, "submitted")
         self.assertFalse(progress._sc_can_save_form())
         self.assertEqual(buttons(progress, "view_project_progress_entry_form"), set())
-        print("PROGRESS_DRAFT_CREATION=ordinary_api_default_and_transition_guards_verified", flush=True)
 
     def _assert_approval_uses_actual_tier_review(self):
         from .business_case import BusinessTransactionCase
