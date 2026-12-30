@@ -58,7 +58,32 @@ INITIALIZATION_FUNCTIONS = {
         "protect_product_menu_records": 0,
     },
 }
+MATERIAL_LEGACY_INVENTORY_VIEW = "smart_construction_core.view_quant_inventory_sc_material_storage"
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "stock.location": {
+        "sources": ("smart_construction_core.view_location_sc_material_storage",),
+        "parent_menu": "smart_construction_core.menu_sc_warehouse_settings",
+        "parent_action": "stock.action_warehouse_form",
+        "window_action": "stock.action_location_form",
+        "reason": "仓库设置的仓库储位按钮打开本仓真实储位及其保护操作。",
+    },
+    "stock.quant": {
+        "sources": (
+            "smart_construction_core.view_sc_material_storage_count_form",
+            "smart_construction_core.action_sc_material_storage_inventory",
+            "smart_construction_core.action_sc_material_storage_inventory_tree",
+            "smart_construction_core.action_sc_material_storage_inventory_form",
+        ),
+        "parent_menu": "smart_construction_core.menu_sc_warehouse_settings",
+        "parent_action": "stock.action_warehouse_form",
+        "window_action": "smart_construction_core.action_sc_material_storage_inventory",
+        "native_editor_source": MATERIAL_LEGACY_INVENTORY_VIEW,
+        "window_views": (
+            ("stock.view_stock_quant_tree_simple", "tree"),
+            ("smart_construction_core.view_sc_material_storage_count_form", "form"),
+        ),
+        "reason": "仓库设置的实际受保护储位通过库存盘点按钮打开已绑定的盘点窗口。",
+    },
     "project.funding.baseline.transition.wizard": {
         "sources": ("smart_construction_core.view_project_funding_baseline_transition_wizard",
                     "smart_construction_core.action_project_funding_baseline_transition_wizard"),
@@ -358,6 +383,54 @@ class ConfigurationFactReconciliationMixin:
                     return True
         return False
 
+    def _registered_auxiliary_window(self, record, xmlid):
+        if record._name == "ir.ui.view":
+            model = record.model
+        elif record._name == "ir.actions.act_window":
+            model = record.res_model
+        elif record._name == "ir.actions.act_window.view":
+            model = record.act_window_id.res_model
+        else:
+            return None
+        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(model, {})
+        if not auxiliary.get("window_action") or xmlid not in auxiliary["sources"]:
+            return None
+        action = self.env.ref(auxiliary["window_action"])
+        self.assertEqual(action._name, "ir.actions.act_window", xmlid)
+        self.assertEqual(action.res_model, model, xmlid)
+        if record._name == "ir.actions.act_window":
+            self.assertEqual(record, action, xmlid)
+        elif record._name == "ir.actions.act_window.view":
+            self.assertEqual(record.act_window_id, action, xmlid)
+            self.assertIn((record.view_id.id, record.view_mode), action.views, xmlid)
+        if auxiliary.get("window_views"):
+            self.assertEqual(
+                action.views,
+                [(self.env.ref(view).id, mode) for view, mode in auxiliary["window_views"]],
+                xmlid,
+            )
+        return auxiliary, action
+
+    def _assert_native_inventory_editor(self, extension):
+        # This is the Odoo inventory server action. The formal protected count
+        # window above deliberately uses the simple tree and a separate form.
+        server = self.env.ref("stock.action_view_inventory_tree")
+        native_tree = self.env.ref("stock.view_stock_quant_tree_inventory_editable")
+        self.assertEqual(server._name, "ir.actions.server")
+        self.assertEqual(server.model_id.model, "stock.quant")
+        self.assertIn(self.env.ref("stock.group_stock_user"), server.groups_id)
+        self.assertEqual(extension.inherit_id, native_tree)
+        target = server.run()
+        self.assertEqual(target["res_model"], "stock.quant")
+        self.assertEqual(target["view_id"], native_tree.id)
+        stock = self.env["stock.quant"].with_context(**target["context"])
+        arch = etree.fromstring(stock.get_view(
+            view_id=target["view_id"], view_type="tree",
+        )["arch"].encode())
+        self.assertTrue(arch.xpath("//field[@name='inventory_quantity'][@widget='counted_quantity_widget']"))
+        self.assertTrue(arch.xpath("//field[@name='sc_material_inventory_origin_id']"))
+        return extension.id
+
     def assert_incremental_native_widget_support(self, scope):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
             EditionReleaseSnapshotService,
@@ -406,7 +479,25 @@ class ConfigurationFactReconciliationMixin:
             native_problem = None
             detail = "unresolved_installed_record"
             if record and record.exists() and record._name == expected_model:
-                if expected_model == "ir.ui.menu":
+                owns_auxiliary_window = any(
+                    declaration.get("window_action") and xmlid in declaration["sources"]
+                    for declaration in CONFIGURATION_AUXILIARY_CONSUMERS.values()
+                )
+                if owns_auxiliary_window:
+                    auxiliary_window = self._registered_auxiliary_window(record, xmlid)
+                    self.assertTrue(auxiliary_window, xmlid)
+                    auxiliary, action = auxiliary_window
+                    parent_action = self.env.ref(auxiliary["parent_action"])
+                    matches = [
+                        page for page, installed in installed_pages
+                        if page.get("menu_xmlid") == auxiliary["parent_menu"] and installed == parent_action
+                    ]
+                    self.assertTrue(matches, xmlid)
+                    native_actions = [action]
+                elif xmlid == CONFIGURATION_AUXILIARY_CONSUMERS.get("stock.quant", {}).get("native_editor_source"):
+                    self._assert_native_inventory_editor(record)
+                    detail = "no_formal_consumer"
+                elif expected_model == "ir.ui.menu":
                     declared = [page for page, _ in installed_pages if page.get("menu_xmlid") == xmlid]
                     if record.action and record.action._name == "ir.actions.act_window":
                         matches = declared
@@ -858,6 +949,7 @@ class ConfigurationFactReconciliationMixin:
         self._resolve_related_menu_consumers(requirements, all_rows)
         verified_native_views = set(verified_native_views)
         verified_native_views.update(self._assert_contract_ledger_native_consumers(requirements))
+        verified_native_views.update(self._assert_material_storage_native_consumers(requirements))
         try:
             return select_configuration_consumer_rows(
                 all_rows,
@@ -866,6 +958,52 @@ class ConfigurationFactReconciliationMixin:
             )
         except ValueError as exc:
             self.fail(str(exc))
+
+    def _assert_material_storage_native_consumers(self, requirements):
+        sources = {requirement["source"]["xmlid"] for requirement in requirements}
+        observed = set()
+        if MATERIAL_LEGACY_INVENTORY_VIEW in sources:
+            observed.add(self._assert_native_inventory_editor(self.env.ref(MATERIAL_LEGACY_INVENTORY_VIEW)))
+        auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS["stock.location"]
+        inventory = CONFIGURATION_AUXILIARY_CONSUMERS["stock.quant"]
+        if not sources.intersection((*auxiliary["sources"], *inventory["sources"])):
+            return observed
+
+        from odoo.exceptions import ValidationError
+
+        from .material_stock_fixtures import protected_material_storage
+
+        parent = self.env.ref(auxiliary["parent_menu"])
+        warehouse_action = self.env.ref(auxiliary["parent_action"])
+        self.assertTrue(parent.active)
+        self.assertEqual(parent.action, warehouse_action)
+        self.assertIn(self.env.ref("stock.group_stock_manager"), parent.parent_id.groups_id)
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        self.assertTrue(warehouse, "formal warehouse settings have no company warehouse")
+        warehouse_form = {mode: view for view, mode in warehouse_action.views}["form"]
+        warehouse_view = etree.fromstring(warehouse.get_view(
+            view_id=warehouse_form, view_type="form", action_id=warehouse_action.id,
+        )["arch"].encode())
+        self.assertTrue(warehouse_view.xpath("//button[@name='action_sc_material_locations'][@type='object']"))
+        target = warehouse.action_sc_material_locations()
+        location_action = self.env.ref(auxiliary["window_action"])
+        self.assertEqual(target["id"], location_action.id)
+        self.assertEqual(target["res_model"], "stock.location")
+        self.assertIn(("company_id", "=", warehouse.company_id.id), target["domain"])
+        location_form = {mode: view for view, mode in location_action.views}["form"]
+        location_view = etree.fromstring(self.env["stock.location"].get_view(
+            view_id=location_form, view_type="form", action_id=location_action.id,
+        )["arch"].encode())
+        self.assertTrue(location_view.xpath("//button[@name='action_sc_material_storage_inventory'][@type='object']"))
+        with self.assertRaisesRegex(ValidationError, "已启用项目材料保护"):
+            warehouse.lot_stock_id.action_sc_material_storage_inventory()
+        location = protected_material_storage(self.env, warehouse)
+        count = location.action_sc_material_storage_inventory()
+        self.assertEqual(count["id"], self.env.ref(inventory["window_action"]).id)
+        self.assertEqual(count["res_model"], "stock.quant")
+        self.assertEqual(count["views"], [(self.env.ref(view).id, mode) for view, mode in inventory["window_views"]])
+        self.assertIn(("location_id", "=", location.id), count["domain"])
+        return observed
 
     def _assert_contract_ledger_native_consumers(self, requirements):
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
