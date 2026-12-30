@@ -16,7 +16,7 @@ Generated from repository source files. This report is informational during the 
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8029 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7973 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7652 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7656 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -73,9 +73,9 @@ Generated from repository source files. This report is informational during the 
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1943 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1928 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
-| 1920 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1895 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
@@ -336,7 +336,7 @@ Generated from repository source files. This report is informational during the 
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 8029 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7973 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7652 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 7656 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -393,9 +393,9 @@ Generated from repository source files. This report is informational during the 
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1943 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1928 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
-| 1920 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1895 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |

@@ -3356,7 +3356,11 @@ class TestScenarioDirectInitialization(
                 )
                 if any(name.startswith("view_sc_project_stage_notification_") for name in stage_views):
                     verified_native_views.update(self._assert_stage_notification_views())
-                self.assert_scoped_configuration_facts(configuration_scope, verified_native_views=verified_native_views)
+                self.assert_scoped_configuration_facts(
+                    configuration_scope,
+                    verified_native_views=verified_native_views,
+                    company_actor=lambda: self._native_lifecycle_actor("tenant_owner"),
+                )
         analysis = None
         analysis_required = release or (configuration_scope or {}).get("native_analysis_required") is True
         if analysis_required:

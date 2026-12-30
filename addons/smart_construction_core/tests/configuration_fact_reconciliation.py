@@ -643,7 +643,7 @@ class ConfigurationFactReconciliationMixin:
         self.assertFalse(issues, json.dumps(issues, ensure_ascii=False, sort_keys=True))
         return result
 
-    def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
+    def assert_scoped_configuration_facts(self, scope, *, verified_native_views=(), company_actor=None):
         scope = scope or {}
         if scope.get("unresolved_fact_scope"):
             self.fail(
@@ -835,7 +835,9 @@ class ConfigurationFactReconciliationMixin:
                 self.fact_scope = previous_scope
 
         if changed_records:
-            checked += self._assert_configuration_consumers(scope, changed_records, verified_native_views)
+            checked += self._assert_configuration_consumers(
+                scope, changed_records, verified_native_views, company_actor=company_actor,
+            )
         self.assertGreater(
             checked,
             0,
@@ -1081,7 +1083,7 @@ class ConfigurationFactReconciliationMixin:
                 consumers.add(row["menu_xmlid"])
             requirement["menus"] = sorted(set(requirement["menus"]) | consumers)
 
-    def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=()):
+    def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=(), *, company_actor=None):
         import unittest
 
         from .test_product_capability_contract_matrix import (
@@ -1129,14 +1131,35 @@ class ConfigurationFactReconciliationMixin:
             (ProductCapabilityContractFacts,),
             {},
         )
-        probe = adapter.__new__(adapter)
-        unittest.TestCase.__init__(probe, "runTest")
-        probe.env = self.env
-        probe.audit_user = self.env.ref("base.user_root")
-        probe.fact_scope = scope
-        probe._matrix_rows = lambda: (all_rows, rows)
-        probe._audit_all_product_handling_capabilities_align_with_contract_facts()
-        probe._audit_all_product_action_controls_align_with_native_contract_facts()
+        def audit(env, user, selected):
+            probe = adapter.__new__(adapter)
+            unittest.TestCase.__init__(probe, "runTest")
+            probe.env = env
+            probe.audit_user = user
+            probe.fact_scope = scope
+            probe._matrix_rows = lambda: (all_rows, selected)
+            probe._audit_all_product_handling_capabilities_align_with_contract_facts()
+            probe._audit_all_product_action_controls_align_with_native_contract_facts()
+
+        root = self.env.ref("base.user_root")
+        if company_actor is None:
+            audit(self.env, root, rows)
+            return len(rows) + len(scenes)
+
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_menu_ids, published_route_authority,
+        )
+
+        authorized = published_menu_ids(published_route_authority(self.env(user=root.id)))
+        root_rows = [row for row in rows if self.env.ref(row["menu_xmlid"]).id in authorized]
+        if root_rows:
+            audit(self.env, root, root_rows)
+        company_rows = [row for row in rows if row not in root_rows]
+        if company_rows:
+            with self.env.cr.savepoint() as fixture:
+                actor = company_actor()
+                audit(self.env(context=actor.context), actor.user, company_rows)
+                fixture.rollback()
         return len(rows) + len(scenes)
 
     def _assert_initialization_functions(self, path, expected):
