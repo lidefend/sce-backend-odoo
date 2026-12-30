@@ -852,7 +852,9 @@ def resume_steps(steps: Sequence[Step], resume_from: str) -> list[Step]:
 
 
 def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
-    """Require exact receipts before skipping sync, upgrade, or duty alignment."""
+    """Verify the revision and build chain before omitting completed release work."""
+    prepared_version = ""
+    build_facts = {}
     for step in completed:
         if step.key == "sync":
             variable = (
@@ -863,12 +865,27 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
                 "source_sha": identity.expected_sha,
                 "old_sha": identity.expected_old_sha,
             }
-        elif step.key == "duty-upgrade":
-            variable = "DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT"
+        elif step.key == "version-prepare":
+            variable = "DAILY_RUNTIME_PRODUCT_VERSION_REPORT"
+            expected = {
+                "schema": "daily.runtime.product_version.v1",
+                "expected_sha": identity.expected_sha,
+            }
+        elif step.key == "frontend-build":
+            variable = "DAILY_RUNTIME_FRONTEND_BUILD_REPORT"
+            expected = {
+                "expected_sha": identity.expected_sha,
+                "head": identity.expected_sha,
+                "deployment_environment": DEPLOYMENT_ENVIRONMENT,
+                "rolled_back": False,
+            }
+        elif step.key in ("duty-refresh", "duty-upgrade"):
+            phase = step.key.removeprefix("duty-")
+            variable = f"DAILY_RUNTIME_DATABASE_DUTY_{phase.upper()}_REPORT"
             expected = {
                 "expected_sha": identity.expected_sha,
                 "remote_head": identity.expected_sha,
-                "phase": "upgrade",
+                "phase": phase,
                 "applied": True,
             }
         elif step.key.startswith("align-"):
@@ -891,6 +908,46 @@ def resume_revision(identity: Identity, completed: Sequence[Step]) -> str:
             receipt.get(key) != value for key, value in {"status": "PASS", **expected}.items()
         ):
             raise ReleaseError(f"resume cannot prove {step.key} for this release")
+        if step.key == "version-prepare":
+            base_version = step.variables["DAILY_RUNTIME_PRODUCT_VERSION_BASE"].partition("-rc.")[0]
+            number = receipt.get("rc_number")
+            prepared_version = receipt.get("product_version")
+            if type(number) is not int or number < 1 or prepared_version != f"{base_version}-rc.{number}":
+                raise ReleaseError("resume requires the prepared RC version for this release")
+        elif step.key == "frontend-build":
+            info = receipt.get("build_info")
+            fingerprint = receipt.get("fingerprint")
+            entry_asset = receipt.get("entry_asset")
+            if (
+                not isinstance(info, dict)
+                or info.get("schema") != "frontend.build_info.v1"
+                or info.get("sha") != identity.expected_sha
+                or info.get("environment") != DEPLOYMENT_ENVIRONMENT
+                or not isinstance(info.get("version"), str)
+                or not info["version"].strip()
+                or (prepared_version and info["version"] != prepared_version)
+                or receipt.get("served_build_info") != info
+                or not isinstance(fingerprint, str)
+                or not FULL_DIGEST.fullmatch(fingerprint)
+                or not isinstance(entry_asset, str)
+                or not entry_asset.strip()
+                or receipt.get("served_entry_asset") != entry_asset
+            ):
+                raise ReleaseError("resume cannot prove the published frontend build for this release")
+            build_facts = {
+                "FRONTEND_BUILD_SHA256": fingerprint,
+                "SC_PRODUCT_VERSION": info["version"],
+                "SC_SOURCE_REVISION": identity.expected_sha,
+            }
+        elif step.key == "duty-refresh":
+            duties = set(step.variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"].split())
+            observations = (receipt.get("observation") or {}).get("duties", [])
+            refreshed = {
+                row.get("duty") for row in observations
+                if (row.get("runtime_identity") or {}).get("declared") == build_facts
+            }
+            if not build_facts or set((receipt.get("plan") or {}).get("selected") or ()) != duties or refreshed != duties:
+                raise ReleaseError("resume cannot prove that every refreshed duty used the release build")
         if step.target == PUBLISHED_FACE_TARGET and (
             (receipt.get("database_binding") or {}).get("duty") != step.variables["DAILY_RUNTIME_DUTY"]
             or not receipt.get("login")

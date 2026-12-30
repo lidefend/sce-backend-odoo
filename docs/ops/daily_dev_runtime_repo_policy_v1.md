@@ -125,11 +125,18 @@ database. Platform control has no product-face account. An explicit
 `DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN` only confirms the resolved identity
 when applicable.
 
+First initialization, Demo reseeding, and Demo rebuilding keep their own
+governed database duty entries and declared seed chain. They can establish the
+Demo account before a separate published-face convergence. Ordinary mainline
+and candidate releases expect the selected duties to be initialized and their
+acceptance accounts to be available.
+
 For a partial release, `DAILY_RUNTIME_RELEASE_RESUME_FROM` selects the pending
-steps of the same target revision. Keep the exact bundle, upgrade and recovery,
-alignment, and any completed product-face receipts. The read-only plan checks
-the target revision once sync is complete. The coupled release already upgrades
-its duties, so its published-face steps only converge and verify the face.
+steps of the same target revision. Keep the exact bundle, prepared version,
+frontend build, duty refresh, upgrade and recovery, alignment, and any completed
+product-face receipts. The read-only plan checks the target revision once sync
+is complete. The coupled release already upgrades its duties, so its
+published-face steps only converge and verify the face.
 
 It binds the exact candidate revision, re-freezes every published product
 snapshot from the locked contract through

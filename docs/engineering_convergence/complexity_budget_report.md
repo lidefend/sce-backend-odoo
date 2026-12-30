@@ -193,6 +193,7 @@ Generated from repository source files. This report is informational during the 
 | 1145 | Python source | `scripts/dev/local_test_runner.py` |
 | 1144 | Python source | `scripts/ops/test_daily_runtime_published_face_converge.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
+| 1137 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1123 | Python source | `addons/smart_core/handlers/file_download.py` |
@@ -209,7 +210,6 @@ Generated from repository source files. This report is informational during the 
 | 1088 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1088 | JavaScript source | `scripts/verify/business_closure_browser.mjs` |
 | 1082 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
-| 1080 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |

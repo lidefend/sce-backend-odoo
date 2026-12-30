@@ -627,6 +627,44 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             (directory / "bundle-sync.json").write_text(json.dumps({
                 "status": "PASS", "source_sha": HEAD, "old_sha": OLD,
             }))
+            version = (ROOT / "VERSION").read_text().strip().partition("-rc.")[0] + "-rc.10"
+            prepared = {
+                "schema": "daily.runtime.product_version.v1", "status": "PASS",
+                "expected_sha": HEAD, "rc_number": 10, "product_version": version,
+            }
+            build_info = {
+                "schema": "frontend.build_info.v1", "sha": HEAD,
+                "version": version, "environment": "daily",
+            }
+            build = {
+                "status": "PASS", "expected_sha": HEAD, "head": HEAD,
+                "deployment_environment": "daily", "rolled_back": False,
+                "build_info": build_info, "served_build_info": build_info,
+                "fingerprint": "f" * 64,
+                "entry_asset": "index-demo.js", "served_entry_asset": "index-demo.js",
+                "served": {"source_revision": OLD},
+            }
+            runtime_identity = {"declared": {
+                "FRONTEND_BUILD_SHA256": "f" * 64,
+                "SC_PRODUCT_VERSION": version,
+                "SC_SOURCE_REVISION": HEAD,
+            }}
+            refresh = {
+                "status": "PASS", "phase": "refresh", "applied": True,
+                "expected_sha": HEAD, "remote_head": HEAD,
+                "plan": {"selected": ["demo", "platform_control"]},
+                "observation": {"duties": [
+                    {"duty": name, "runtime_identity": runtime_identity}
+                    for name in ("demo", "platform_control")
+                ]},
+            }
+            early_steps = {
+                "product-version.json": ("version-prepare", prepared),
+                "frontend-build.json": ("frontend-build", build),
+                "duty-refresh.json": ("duty-refresh", refresh),
+            }
+            for file, (_, receipt) in early_steps.items():
+                (directory / file).write_text(json.dumps(receipt))
             upgrade = {
                 "status": "PASS", "phase": "upgrade", "applied": True,
                 "expected_sha": HEAD, "remote_head": HEAD,
@@ -653,6 +691,29 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
                 orchestration.derive_digests(ROOT, args, identity(), published_face_duties=["demo"],
                                              resumed_revision=revision)
             self.assertEqual(run.call_args.kwargs["env"]["DAILY_RUNTIME_EXPECTED_SHA"], HEAD)
+            for file, (key, receipt) in early_steps.items():
+                with self.subTest(skipped=key):
+                    path = directory / file
+                    path.unlink()
+                    with self.assertRaisesRegex(orchestration.ReleaseError, f"requires the existing {key} receipt"):
+                        orchestration.resume_revision(identity(), prefix)
+                    path.write_text(json.dumps({**receipt, "expected_sha": OLD}))
+                    with self.assertRaisesRegex(orchestration.ReleaseError, f"cannot prove {key}"):
+                        orchestration.resume_revision(identity(), prefix)
+                    path.write_text(json.dumps(receipt))
+            wrong_build = {**build_info, "version": "1.0.0-rc.1"}
+            (directory / "frontend-build.json").write_text(json.dumps({
+                **build, "build_info": wrong_build, "served_build_info": wrong_build,
+            }))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "cannot prove the published frontend build"):
+                orchestration.resume_revision(identity(), prefix)
+            (directory / "frontend-build.json").write_text(json.dumps(build))
+            runtime_identity["declared"]["FRONTEND_BUILD_SHA256"] = "e" * 64
+            (directory / "duty-refresh.json").write_text(json.dumps(refresh))
+            with self.assertRaisesRegex(orchestration.ReleaseError, "refreshed duty used the release build"):
+                orchestration.resume_revision(identity(), prefix)
+            runtime_identity["declared"]["FRONTEND_BUILD_SHA256"] = "f" * 64
+            (directory / "duty-refresh.json").write_text(json.dumps(refresh))
             upgrade["observation"]["duties"][0]["recovery_point"]["verified"] = False
             (directory / "duty-upgrade.json").write_text(json.dumps(upgrade))
             with self.assertRaisesRegex(orchestration.ReleaseError, "lacks verified upgrade"):
