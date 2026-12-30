@@ -411,12 +411,12 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         rfq.action_submit()
         rfq.action_select()
         action = rfq.action_create_purchase_order()
-        view_id, view_type = action["views"][0]
+        view_id, _view_type = action["views"][0]
         api = ApiDataHandler(rfq.env)
         form = api.execute_intent("ui.contract.v2", payload={"params": {
             "model": action["res_model"], "action_id": action["id"], "menu_id": 0,
             "scene_key": native_relation_scene_key(rfq.env, action["id"], 0),
-            "record_id": action["res_id"], "view_id": view_id, "view_type": view_type,
+            "record_id": action["res_id"], "view_id": view_id,
             "op": "action_open", "render_profile": "readonly", "delivery_profile": "full",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
@@ -426,12 +426,15 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual(scene["identity"]["sourceAuthority"], "scene_shell_final_contract_projection")
         self.assertEqual(scene["nativeTarget"]["actionId"], action["id"])
         self.assertEqual(scene["nativeTarget"]["menuId"], 0)
+        self.assertEqual(scene["nativeTarget"]["viewType"], "")
+        self.assertEqual(form.data["pageInfo"]["viewType"], "form")
         slot, = [node for node in _relation_fields(form.data) if node.get("name") == "product_id"]
         info = slot["fieldInfo"]
         relation = info.get("relation_entry") or info["relationEntry"]
         search = relation["search_dialog"]["execution"]
         self.assertTrue(search["available"], search)
         self.assertEqual(search["source"]["entry"], {"kind": "action", "action_id": action["id"], "menu_id": 0})
+        self.assertEqual(search["source"]["view_id"], view_id)
         product_search = product.with_env(rfq.env).get_view(view_id=search["view_id"], view_type="search")
         native_filters = {
             node.get("name"): occurrence

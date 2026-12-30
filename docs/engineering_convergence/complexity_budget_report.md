@@ -42,7 +42,7 @@ Generated from repository source files. This report is informational during the 
 | 3109 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
-| 2790 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
+| 2795 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2654 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
@@ -266,8 +266,8 @@ Generated from repository source files. This report is informational during the 
 | 892 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
+| 880 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
-| 877 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
@@ -359,7 +359,7 @@ Generated from repository source files. This report is informational during the 
 | 3109 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
-| 2790 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
+| 2795 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2654 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |

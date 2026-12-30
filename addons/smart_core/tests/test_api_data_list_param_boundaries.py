@@ -2634,7 +2634,7 @@ class TestNativeRelationSearch(unittest.TestCase):
         }
         scene = {"identity": {"sourceAuthority": "scene_shell_final_contract_projection"},
                  "context": {"companyId": 1},
-                 "nativeTarget": {"actionId": action_id, "menuId": 0, "model": "x.line", "viewType": "form"}}
+                 "nativeTarget": {"actionId": action_id, "menuId": 0, "model": "x.line", "viewType": ""}}
         native = {"identity": {"actionId": action_id, "actionXmlId": action_xmlid,
                                "model": "x.line", "actionType": "ir.actions.act_window"},
                   "projectionAvailability": {"status": "available"},
@@ -2704,6 +2704,11 @@ class TestNativeRelationSearch(unittest.TestCase):
             )
             env.__getitem__.assert_any_call("x.target")
             self.assertNotIn(("ir.actions.act_window",), [call.args for call in env.__getitem__.call_args_list])
+            list_page = deepcopy(contract)
+            list_page["pageInfo"]["viewType"] = "list"
+            list_page["sceneEnvelope"]["nativeTarget"]["viewType"] = "form"
+            list_field = issued(list_page)["layoutContract"]["containerTree"][0]["fieldInfo"]
+            self.assertNotIn("execution", list_field["relation_entry"]["search_dialog"])
             denied = {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"}
             env.uid = 17
             forbidden = deepcopy(contract)

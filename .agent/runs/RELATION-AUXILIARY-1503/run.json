@@ -72,6 +72,7 @@
     "Original source replay fails as expected; final API boundary 99/99 and V2 assembler 73/73 passed, with four snapshots valid.",
     "The separately targeted TestPurchaseItemHandoff.test_unregistered_rfq passed 1/1 at 01eaeaab14749c2167dfc1b94497f4291eea28fb through the final native auxiliary form and the advanced search API. The first native-filter check received both API results but its assertions mistook legacy result tuples for result objects; the final check normalizes the response using the existing HTTP result policy.",
     "The isolated core template was reused at 43458616489544cd167eedb00824e760ee41c859. The ordinary purchase manager's final native modal delivered the source, the native Can Be Purchased condition returned the target item, the native Services condition excluded it, and the resulting purchase order reopened. Candidate runtime and the RFQ test are unchanged by the final selector-only adjustment.",
+    "R1 browser evidence at backend cbc99191 and frontend b6fb0760: the native action route omitted view_type, yielding an empty Scene target view type and a resolved form page, but relation search remained unavailable (trace 642343e1-4a5e-4efa-89fa-c3deee51ca12). The projection now uses the resolved form type. The RFQ test sends the original request shape and still verifies both native filter results. Browser verification of the corrected candidate remains pending.",
     "The local incremental selector binds existing API boundary tests to exact paths in the native relation execution chain. The standard remote incremental product selector remains the sole product fact ORM; it does not automatically run the separately targeted RFQ method or the API boundary command. Browser acceptance is outstanding."
   ],
   "local_evidence": {
@@ -94,6 +95,10 @@
     "installed-rfq-native-filters": {
       "path": ".runtime/test-baseline/1798608066424524780/receipt.json",
       "sha256": "a9b8c895a17fe6d20031521f06c55d1b8c86b78f0c4af7ec494f1935e296e718"
+    },
+    "r1-omitted-view-before": {
+      "path": ".runtime/relation-auxiliary-1503/r1-omitted-view-before.log",
+      "sha256": "096e2e9cb0e24e4411f7fd9c613e62dde33b26248a614739ba77b7ce4bac82be"
     },
     "cache-guard": {
       "path": ".runtime/relation-auxiliary-1503/cache-guard.log",

@@ -214,8 +214,9 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         if route is None and parent and action_id and not menu_id and not any(
             positive_relation_id(row.get("action_id")) == action_id for row in published_entries
         ):
-            # A delivered auxiliary window is an Action authority even when it
-            # has no independent entry in published navigation.
+            # A delivered auxiliary form may have no published navigation entry.
+            # pageInfo already identifies the resolved form. The Scene target's
+            # optional view type can be empty when the Action selects its form.
             scene = contract.get("sceneEnvelope") or {}
             target = scene.get("nativeTarget") or {}
             native = contract.get("nativeActionContract") or {}
@@ -226,7 +227,7 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
             if (
                 (scene.get("identity") or {}).get("sourceAuthority") == "scene_shell_final_contract_projection"
                 and target.get("actionId") == action_id and target.get("menuId") == 0
-                and target.get("model") == parent._name and target.get("viewType") == "form"
+                and target.get("model") == parent._name
                 and identity.get("actionId") == action_id and identity.get("model") == parent._name
                 and identity.get("actionType") == "ir.actions.act_window"
                 and (native.get("projectionAvailability") or {}).get("status") == "available"
