@@ -59,6 +59,50 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertFalse(records.env.su)
         return records
 
+    def _prepare_multiwarehouse_company(self):
+        """Only the initial infrastructure transition belongs to the settings seat."""
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+        warehouses = self.as_role("stock.warehouse", "material_manager")
+        company = warehouses.env.company
+        first = warehouses.search([("company_id", "=", company.id)])
+        first.ensure_one()
+        self.assertFalse(warehouses.env.user.has_group("base.group_system"))
+        self.assertFalse(warehouses.env["res.config.settings"].check_access_rights(
+            "create", raise_exception=False,
+        ))
+        self.assertFalse(warehouses.env.user.has_group("stock.group_stock_multi_warehouses"))
+        installer = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Warehouse infrastructure 1501", "login": "warehouse_infrastructure_1501",
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, self.env.ref("smart_construction_core.group_sc_super_admin").ids)],
+        })
+        setup = warehouses.with_user(installer)
+        self.assertFalse(setup.env.su)
+        self.assertTrue(setup.env.user.has_group("base.group_system"))
+        self.assertTrue(setup.env.user.has_group("stock.group_stock_manager"))
+        self.assertTrue(setup.env["res.config.settings"].check_access_rights("create"))
+        menu = setup.env.ref("smart_construction_core.menu_sc_warehouse_settings")
+        access = MenuFactService(setup.env).entry_access(
+            menu_id=menu.id, action_id=menu.action.id, access_mode="create",
+        )
+        _logger.info("WAREHOUSE1501 native settings seat menu access=%s", access)
+        form = Form(setup, view="stock.view_warehouse")
+        form.name = "补货来源 1501"
+        form.code = "R1501"
+        second = form.save()
+        self.assertEqual(second.company_id, company)
+        for group in ("stock.group_stock_multi_locations", "stock.group_stock_multi_warehouses"):
+            self.assertIn(self.env.ref(group), self.env.ref("base.group_user").implied_ids)
+            self.assertTrue(warehouses.env.user.has_group(group))
+        self.assertFalse(warehouses.env.user.has_group("base.group_system"))
+        self.assertFalse(warehouses.env["res.config.settings"].check_access_rights(
+            "create", raise_exception=False,
+        ))
+        _logger.info("WAREHOUSE1501 native multiwarehouse enabled by uid=%s ordinary uid=%s",
+                     installer.id, warehouses.env.uid)
+        return warehouses, first | warehouses.browse(second.id)
+
     def test_native_warehouse_settings(self):
         from ..services.locked_menu_policy_contract import LockedMenuPolicyContractError
 
@@ -69,7 +113,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             with self.assertRaisesRegex(LockedMenuPolicyContractError, "action (model|identity) mismatch"):
                 normalize("construction.standard", {**row, **wrong})
 
-        warehouses = self.as_role("stock.warehouse", "material_manager")
+        warehouses, _sources = self._prepare_multiwarehouse_company()
         form = Form(warehouses, view="stock.view_warehouse")
         form.name = "共享现场仓 1501"
         form.code = "W1501"
@@ -94,17 +138,12 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
             foreign.with_user(self.actors["material_manager"]).read(["name"])
 
     def test_warehouse_resupply_selection(self):
-        warehouses = self.as_role("stock.warehouse", "material_manager")
+        warehouses, sources = self._prepare_multiwarehouse_company()
         company = warehouses.env.company
-        sources = warehouses.search([("company_id", "=", company.id)], limit=1)
-        self.assertTrue(sources)
-        for name, code in (("补货来源 1501", "R1501"), ("现场仓 1501", "T1501")):
-            form = Form(warehouses, view="stock.view_warehouse")
-            form.name = name
-            form.code = code
-            warehouse = form.save()
-            if code == "R1501":
-                sources |= warehouse
+        form = Form(warehouses, view="stock.view_warehouse")
+        form.name = "现场仓 1501"
+        form.code = "T1501"
+        warehouse = form.save()
 
         from odoo.addons.smart_core.core.native_relation_context import relation_fields
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
@@ -162,7 +201,7 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         self.assertEqual([(row["id"], row["display_name"]) for row in result["records"]], names)
         self.assertNotIn(foreign.id, dict(names))
         self.assertNotIn(warehouse.id, dict(names))
-        self.assertTrue(set(sources.ids) <= set(dict(names)))
+        self.assertEqual(set(sources.ids), set(dict(names)))
         self.assertTrue(all(row.company_id == company for row in candidates))
         self.assertNotIn(warehouse, candidates)
         self.assertTrue(sources <= candidates)
@@ -178,6 +217,8 @@ class TestPurchaseItemHandoff(BusinessTransactionCase):
         warehouse.invalidate_recordset()
         self.assertEqual(warehouse.resupply_wh_ids, sources[1:])
         self.assertEqual(warehouse.resupply_route_ids.supplier_wh_id, sources[1:])
+        _logger.info("WAREHOUSE1501 ordinary uid=%s form=%s target=%s sources=%s foreign=%s remaining=%s",
+                     warehouses.env.uid, view["id"], warehouse.id, sources.ids, foreign.id, sources[1:].ids)
 
     def test_native_sources(self):
         for xmlid in ("purchase.menu_procurement_partner_contact_form",
