@@ -95,6 +95,10 @@
       "kind": "platform_initialization"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
+      "kind": "configuration"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
       "kind": "configuration"
     },
@@ -104,10 +108,6 @@
     },
     {
       "menu_xmlid": "smart_construction_core.menu_sc_project_stage_requirement_items",
-      "kind": "configuration"
-    },
-    {
-      "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
       "kind": "configuration"
     },
     {
@@ -1991,7 +1991,8 @@
       "sequence": 45,
       "intents": {
         "master_data": [
-          "smart_construction_core.menu_sc_enterprise_initialization"
+          "smart_construction_core.menu_sc_enterprise_initialization",
+          "smart_construction_core.menu_sc_runtime_user_management"
         ]
       },
       "bindings": [
@@ -1999,6 +2000,14 @@
           "menu_key": "smart_construction_core.menu_sc_enterprise_initialization",
           "intent": "master_data",
           "sequence": 1,
+          "center_key": "construction.center.product_configuration",
+          "center_name": "产品配置",
+          "center_sequence": 110
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_runtime_user_management",
+          "intent": "master_data",
+          "sequence": 2,
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
           "center_sequence": 110
@@ -2059,7 +2068,6 @@
       "sequence": 47,
       "intents": {
         "master_data": [
-          "smart_construction_core.menu_sc_runtime_user_management",
           "smart_construction_core.menu_business_role",
           "smart_construction_core.menu_user_role_assignment",
           "smart_construction_core.menu_sc_product_data_permission_v1"
@@ -2073,7 +2081,7 @@
       },
       "bindings": [
         {
-          "menu_key": "smart_construction_core.menu_sc_runtime_user_management",
+          "menu_key": "smart_construction_core.menu_business_role",
           "intent": "master_data",
           "sequence": 1,
           "center_key": "construction.center.product_configuration",
@@ -2081,7 +2089,7 @@
           "center_sequence": 110
         },
         {
-          "menu_key": "smart_construction_core.menu_business_role",
+          "menu_key": "smart_construction_core.menu_user_role_assignment",
           "intent": "master_data",
           "sequence": 2,
           "center_key": "construction.center.product_configuration",
@@ -2089,7 +2097,7 @@
           "center_sequence": 110
         },
         {
-          "menu_key": "smart_construction_core.menu_user_role_assignment",
+          "menu_key": "smart_construction_core.menu_sc_product_data_permission_v1",
           "intent": "master_data",
           "sequence": 3,
           "center_key": "construction.center.product_configuration",
@@ -2097,17 +2105,9 @@
           "center_sequence": 110
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_product_data_permission_v1",
-          "intent": "master_data",
-          "sequence": 4,
-          "center_key": "construction.center.product_configuration",
-          "center_name": "产品配置",
-          "center_sequence": 110
-        },
-        {
           "menu_key": "smart_construction_core.menu_business_role_change",
           "intent": "handle",
-          "sequence": 5,
+          "sequence": 4,
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
           "center_sequence": 110
@@ -2115,7 +2115,7 @@
         {
           "menu_key": "smart_construction_core.menu_business_role_event",
           "intent": "view",
-          "sequence": 6,
+          "sequence": 5,
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
           "center_sequence": 110

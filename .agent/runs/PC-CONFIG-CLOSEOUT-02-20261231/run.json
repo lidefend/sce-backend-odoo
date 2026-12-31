@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5b4760e316ab6f6b9c54d39b9885247e3c03e63b",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PC-CONFIG-CLOSEOUT-02-20261231.yaml",
+    ".agent/runs/PC-CONFIG-CLOSEOUT-02-20261231/run.json",
+    "docs/ops/iterations/pc_config_closeout_02_20261231.md",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
+    "scripts/verify/scenario_surface_projection_guard.py",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/data_permission_contract.xml",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/core/native_handling_entry_catalog.py",
+    "scripts/ops/test_scene_internal_action_authority.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered local.test isolation and exact-head remote CI; no persistent database or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected static, scenario projection, enterprise setup and nonzero ORM checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate must bind the exact candidate head and current target."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch is an ordinary fix candidate and does not claim mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend source is changed; the generated scenario projection is validated locally and by exact-head remote integration."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_menu_contract": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json"
+      ],
+      "kind": "offline"
+    },
+    "scenario_organization": {
+      "target": "verify.product.scenario.organization.unit",
+      "inputs": [
+        "config/product_scenario_organization_v1.json",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "addons/smart_construction_core/data/scenario_product_surface.json"
+      ],
+      "kind": "offline"
+    },
+    "changed_orm": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime"
+    },
+    "enterprise_initialization_journey": {
+      "target": "verify.enterprise.initialization.journey.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
+      ],
+      "kind": "runtime"
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Push the clean rebased candidate as a Draft PR and wait for the four exact-head required checks and independent review.",
+  "id": "PC-CONFIG-CLOSEOUT-02-20261231",
+  "branch": "fix/pc-config-closeout-02-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PC-CONFIG-CLOSEOUT-02-20261231.yaml",
+  "record": "docs/ops/iterations/pc_config_closeout_02_20261231.md"
+}

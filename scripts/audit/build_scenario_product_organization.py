@@ -885,7 +885,10 @@ SCENARIOS = [
             page("smart_construction_core.menu_sc_product_job_management_v1", "维护岗位并关联所属部门。", "并列"),
             page("smart_construction_core.menu_sc_employee_management", "维护员工关联、部门、岗位、在职状态和人员档案附件。", "办理"),
         ],
-        next_steps=["人员进入：config.enterprise_access 维护登录账号、角色和公司范围。"],
+        next_steps=[
+            "人员进入企业设置维护系统用户账号，进入企业人员权限配置维护业务角色、"
+            "角色分配和公司范围。"
+        ],
         context="当前企业；从行政中心或企业初始化进入，完成后返回原上下文",
     ),
     scenario(
@@ -1165,7 +1168,13 @@ PAGE_OUTPUT_OVERRIDES = {
     "smart_construction_core.menu_sc_plan_report": "形成计划执行汇报记录",
     "smart_construction_core.menu_sc_quality_recheck": "形成质量复验结论和关闭状态",
     "smart_construction_core.menu_sc_safety_recheck": "形成安全复验结论和关闭状态",
-    "smart_construction_core.menu_sc_product_data_permission_v1": "更新目标用户的业务角色和允许公司范围",
+    "smart_construction_core.menu_sc_enterprise_initialization":
+        "维护企业基本信息与打印样式，并进入系统用户维护账号生命周期",
+    "smart_construction_core.menu_sc_runtime_user_management":
+        "创建或导入系统用户账号并维护身份、启用状态和归属公司；"
+        "新账号可选择初始企业角色",
+    "smart_construction_core.menu_sc_product_data_permission_v1":
+        "维护目标用户的允许公司范围和项目数据范围",
     "smart_construction_core.menu_sc_product_social_fund_v1": "产生或更新社保公积金业务记录",
     "smart_construction_core.menu_sc_product_tax_filing_v1": "形成税务申报记录和申报状态",
     "smart_construction_core.menu_sc_project_operation_statistics_report": "返回项目经营统计查询结果",
@@ -1176,6 +1185,11 @@ PAGE_OUTPUT_OVERRIDES = {
 }
 
 PAGE_CONTEXT_OVERRIDES = {
+    "smart_construction_core.menu_sc_enterprise_initialization":
+        "必须已有：当前企业；企业设置支持维护企业信息和打印样式，并通过系统用户入口创建或导入账号；续办时携带当前企业 ID",
+    "smart_construction_core.menu_sc_runtime_user_management":
+        "必须已有：当前企业及管理员权限；可创建或导入系统用户；新账号可选择初始企业角色，"
+        "已有用户调整角色进入企业角色分配；续办时携带 res.users ID",
     "smart_construction_core.menu_sc_customer_partner":
         "必须已有：当前公司及客户维护权限；可新建或更新客户；续办时携带 res.partner ID",
     "smart_construction_core.menu_sc_product_project_lifecycle_v1":
@@ -1229,7 +1243,8 @@ PAGE_CONTEXT_OVERRIDES = {
     "smart_construction_core.menu_sc_safety_hazard_source_v2":
         "必须已有：启用项目及安全维护权限；可维护项目危险源；续办时携带危险源 ID",
     "smart_construction_core.menu_sc_product_data_permission_v1":
-        "必须已有：目标用户及其当前角色、公司范围；只能选择已有 res.users，不在权限页新建用户；续办时携带 user_id",
+        "必须已有：目标用户、允许公司范围和项目数据范围；只能选择已有 res.users，"
+        "不在权限页新建用户；业务角色通过企业角色分配动作维护；续办时携带 user_id",
 }
 
 RELATION_OVERRIDES = {
@@ -1336,7 +1351,10 @@ KNOWN_GAPS = [
         "issue": "员工档案、登录账号与业务权限配置使用同一 res.users 身份，但产品面职责不同。",
         "impact": "管理员可能把账号维护、员工关联、角色授权和公司范围误认为四个独立用户；当前没有声明双向对象上下文。",
         "recommendation": "保留同一 res.users 模型的三个独立入口，固定同一用户身份；员工档案与用户账号分离维护，从员工档案带入用户到数据权限并回读角色与公司范围。",
-        "affected_paths": "admin.organization → config.enterprise_access",
+        "affected_paths": (
+            "admin.organization → config.enterprise_initialization / "
+            "config.enterprise_access"
+        ),
     },
     {
         "id": "GAP-05",

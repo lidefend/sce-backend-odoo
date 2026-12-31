@@ -698,7 +698,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(
             [scene["key"] for scene in surface["scenarios"]
              for binding in scene["bindings"] if binding["menu_key"] == accounts],
-            ["config.enterprise_access"],
+            ["config.enterprise_initialization"],
         )
         self.assertIn(("smart_construction_core.menu_sc_my_approval", "my_approval.workspace"), direct_business_menus)
         with patch.object(

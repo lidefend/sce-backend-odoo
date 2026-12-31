@@ -139,6 +139,7 @@ class TestNativeHandlingProjection(unittest.TestCase):
         self.arch = etree.fromstring(b'<form><sheet><group name="setup" string="Setup"><button name="test.action" type="action" string="Profile"/></group></sheet></form>')
         self.groups = {"test.config"}
         self.denied_models = set()
+        self.models = {}
         self.action = types.SimpleNamespace(
             _name="ir.actions.act_window", id=7, res_model="res.company", name="Company",
             view_mode="form", groups_id={"test.config"},
@@ -156,6 +157,8 @@ class TestNativeHandlingProjection(unittest.TestCase):
                 return refs.get(xmlid)
 
             def __getitem__(self, model):
+                if model in case.models:
+                    return case.models[model]
                 return types.SimpleNamespace(check_access_rights=lambda operation, raise_exception=False: model not in case.denied_models)
 
         self.env = Env()
@@ -181,6 +184,43 @@ class TestNativeHandlingProjection(unittest.TestCase):
             "scene",
         )
         self.assertEqual(item["model"], self.action.res_model)
+
+    def test_readonly_navigation_object_button_uses_actual_native_action(self):
+        button = self.arch.find(".//button")
+        button.set("type", "object")
+        button.set("name", "open_company")
+        self.models["res.company"] = types.SimpleNamespace(
+            check_access_rights=lambda operation, raise_exception=False: True,
+            _sc_readonly_navigation_button_methods={"open_company"},
+        )
+        self.company = types.SimpleNamespace(
+            open_company=lambda: {
+                "type": "ir.actions.act_window",
+                "id": self.action.id,
+                "res_model": self.action.res_model,
+                "view_mode": self.action.view_mode,
+            },
+        )
+        self.env.company = self.company
+        self.models["ir.actions.act_window"] = types.SimpleNamespace(
+            check_access_rights=lambda operation, raise_exception=False: True,
+            browse=lambda action_id: types.SimpleNamespace(
+                exists=lambda: self.action if action_id == self.action.id else None,
+            )
+        )
+        catalog = self.project(self.env, self.scene)
+        self.assertEqual(catalog["item_count"], 1)
+        self.assertEqual(catalog["groups"][0]["items"][0]["action_xmlid"], "test.action")
+
+    def test_unallowlisted_object_button_stays_out_of_navigation_catalog(self):
+        button = self.arch.find(".//button")
+        button.set("type", "object")
+        button.set("name", "open_dialog")
+        self.models["res.company"] = types.SimpleNamespace(
+            check_access_rights=lambda operation, raise_exception=False: True,
+            _sc_readonly_navigation_button_methods=set(),
+        )
+        self.assertEqual(self.project(self.env, self.scene)["item_count"], 0)
 
     def test_denied_view_acl_does_not_read_metadata_or_break_startup(self):
         self.denied_models.add('ir.ui.view')

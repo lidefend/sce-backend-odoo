@@ -6470,7 +6470,7 @@ class TestScenarioDirectInitialization(
         )
         location = index[menu_ids[menu.id]]
         self.assertEqual(location["location"], "scenario")
-        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_initialization")
         authority = {
             "primary_actions": [{
                 "menu_id": menu.id,
@@ -6948,7 +6948,7 @@ class TestScenarioDirectInitialization(
             ("menu_id", "=", menu.id),
         ], limit=1)
         self.assertTrue(entry)
-        self.assertEqual(entry.scenario_id.code, "config.enterprise_access")
+        self.assertEqual(entry.scenario_id.code, "config.enterprise_initialization")
         self.assertTrue(menu.sc_scenario_exempt)
 
     def _assert_boolean_analysis(self):

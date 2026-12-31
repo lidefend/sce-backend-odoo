@@ -512,10 +512,24 @@ class ProductCapabilityContractFacts(TransactionCase):
                 )
                 > 0
             )
+            target = rule.get("target") if isinstance(rule.get("target"), dict) else {}
+            report_action_id = target.get("report_action_id")
+            native_model_binding = bool(
+                source_channel in {
+                    "native_form_toolbar.header",
+                    "native_tree_toolbar_action",
+                }
+                and rule.get("intent") == "file.download"
+                and type(report_action_id) is int
+                and report_action_id > 0
+                and set(target) == {"report_action_id"}
+                and rule.get("backendIdentity")
+                == f"ir.actions.report:{report_action_id}"
+            )
             if source_channel.startswith("native_"):
-                if not native_identity:
+                if not native_identity and not native_model_binding:
                     raise AssertionError(
-                        "native action %s lacks native occurrence identity"
+                        "native action %s lacks native occurrence or model-binding identity"
                         % rule.get("actionId")
                     )
                 observed["native"] += 1

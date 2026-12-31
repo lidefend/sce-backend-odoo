@@ -94,13 +94,46 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
                 self.assertTrue(gap["affected_paths"])
 
     def test_p1_declared_role_pages_use_existing_permission_scenario(self):
-        scenario = next(row for row in self.payload['scenarios'] if row['key'] == 'config.enterprise_access')
+        initialization = next(
+            row for row in self.payload['scenarios']
+            if row['key'] == 'config.enterprise_initialization'
+        )
+        scenario = next(
+            row for row in self.payload['scenarios']
+            if row['key'] == 'config.enterprise_access'
+        )
+        initialized = {
+            'smart_construction_core.menu_sc_enterprise_initialization',
+            'smart_construction_core.menu_sc_runtime_user_management',
+        }
         expected = {'smart_construction_core.' + name for name in (
-            'menu_sc_runtime_user_management', 'menu_business_role', 'menu_user_role_assignment', 'menu_business_role_change', 'menu_business_role_event')}
-        pages = [row for row in scenario['pages'] if row['menu_xmlid'] in expected]
-        self.assertEqual({row['menu_xmlid'] for row in pages}, expected)
-        self.assertTrue(all(row['center_key'] == scenario['owner_center'] for row in pages))
-        self.assertEqual({row['declared_intent'] for row in pages}, {'master_data', 'handle', 'view'})
+            'menu_business_role', 'menu_user_role_assignment',
+            'menu_sc_product_data_permission_v1',
+            'menu_business_role_change', 'menu_business_role_event')}
+        initialization_pages = {
+            row['menu_xmlid'] for row in initialization['pages']
+        }
+        access_pages = {row['menu_xmlid'] for row in scenario['pages']}
+        self.assertEqual(initialization_pages, initialized)
+        self.assertEqual(access_pages, expected)
+        self.assertNotIn(
+            'smart_construction_core.menu_sc_runtime_user_management',
+            access_pages,
+        )
+        for row in [*initialization['pages'], *scenario['pages']]:
+            with self.subTest(menu=row['menu_xmlid']):
+                owner = initialization if row in initialization['pages'] else scenario
+                self.assertEqual(row['center_key'], owner['owner_center'])
+        declared_role_pages = [
+            row for row in scenario['pages']
+            if row['menu_xmlid'] != (
+                'smart_construction_core.menu_sc_product_data_permission_v1'
+            )
+        ]
+        self.assertEqual(
+            {row['declared_intent'] for row in declared_role_pages},
+            {'master_data', 'handle', 'view'},
+        )
         for bad in ({'scenario_key': 'missing', 'menu_xmlid': 'x.new'},
                     {'scenario_key': 'known', 'menu_xmlid': 'x.existing'}):
             with self.assertRaises(ValueError):

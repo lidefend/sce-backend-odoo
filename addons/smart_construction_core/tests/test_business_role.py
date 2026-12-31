@@ -3076,8 +3076,28 @@ class TestBusinessRole(BusinessTransactionCase):
         view = self.Roles.env.ref(scene['extensions']['native_handling_entry_source']['view_xmlid'])
         declared_groups = [node for node in view._get_combined_arch().iter('group')
                            if node.findall('button')]
-        expected = [(node.get('name'), [int(button.get('name'))
-                     for button in node.findall('button')]) for node in declared_groups]
+        navigation_methods = getattr(
+            self.Roles.env[view.model],
+            "_sc_readonly_navigation_button_methods",
+            (),
+        )
+        expected = []
+        for node in declared_groups:
+            declared_ids = []
+            for button in node.findall('button'):
+                if button.get('type') == 'action':
+                    declared_ids.append(int(button.get('name')))
+                elif (
+                    button.get('type') == 'object'
+                    and button.get('name') in navigation_methods
+                ):
+                    resolved = getattr(
+                        self.Roles.env.company,
+                        button.get('name'),
+                    )()
+                    declared_ids.append(int(resolved['id']))
+            if declared_ids:
+                expected.append((node.get('name'), declared_ids))
         self.assertTrue(expected, 'the initialization source must declare actual handling entries')
         self.assertEqual(catalog['item_count'], sum(len(ids) for _, ids in expected))
         self.assertEqual(catalog['group_count'], len(expected))
@@ -3086,6 +3106,15 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(actual, expected, 'projection must preserve every declared action and its order')
         flat_ids = [action_id for _, ids in actual for action_id in ids]
         self.assertEqual(len(flat_ids), len(set(flat_ids)), 'duplicate handling entries are invalid')
+        self.assertNotIn(
+            'action_sc_document_layout',
+            {
+                item['action_xmlid']
+                for group in catalog['groups']
+                for item in group['items']
+            },
+            'a native dialog object button is not a navigation entry',
+        )
         for group in catalog['groups']:
             for item in group['items']:
                 self.assertEqual(item['target']['action_xmlid'], item['action_xmlid'])

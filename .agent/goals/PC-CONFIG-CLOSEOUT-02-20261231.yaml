@@ -1,0 +1,50 @@
+schema_version: 1
+
+goal:
+  id: PC-CONFIG-CLOSEOUT-02-20261231
+  title: "企业设置与人员权限职责收敛"
+  status: active
+  formal_product_layer: "P1 construction product configuration; P4 validation registration"
+  layer_target: >-
+    Product scenario ownership and user-facing responsibility declarations for
+    enterprise setup, system-user lifecycle, business-role assignment and data
+    scope management in smart_construction_core.
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Organize the existing enterprise settings and enterprise access scenarios
+    around distinct business responsibilities without changing authorization
+    models: enterprise settings owns company information, account lifecycle and
+    print style entry; enterprise access owns business roles, role assignment
+    and their authorization lifecycle; data permission remains the combined
+    native entry for company and project scope with business-role changes
+    routed through the existing role-assignment action.
+  why_here:
+    - smart_construction_core owns the enterprise product configuration menus, scenarios and native views.
+    - The existing res.users, sc.business.role, sc.user.role.assignment and sc.project.member.assignment models already own the facts; only their product expression and scenario organization drift.
+  why_not_elsewhere:
+    - The frontend must not infer responsibility, role ownership or data scope from labels or page-local logic.
+    - The role and data-scope models are already correct facts and must not be redesigned or duplicated.
+    - Organization, job and employee records remain owned by the administration center.
+  blast_radius:
+    - The existing config.enterprise_initialization and config.enterprise_access scenario definitions and generated projections.
+    - Enterprise setup and system-user entry descriptions and scenario ownership.
+    - The existing system-user create/import initial-role path and role-assignment navigation.
+    - Relevant static, ORM and product-fact validations.
+  acceptance:
+    - Enterprise settings exposes company information, system users and print style, without claiming to own role authorization history.
+    - System users owns account creation, import, identity and account lifecycle; initial role selection on creation continues through sc.user.role.assignment.
+    - Existing users cannot have business roles rewritten through the system-user form; role changes continue through enterprise role assignment.
+    - Data permission owns allowed-company and project-member scope, while business-role changes use the existing role-assignment action.
+    - Organization, job and employee data remain under the administration center.
+    - Print style continues through the existing base.document.layout integration.
+    - The existing role assignment, withdrawal, approval and history lifecycle has no semantic change.
+  exclusions:
+    - No PC-03 through PC-07 remediation.
+    - No authorization model, ACL, Record Rule, company-scope or project-scope redesign.
+    - No frontend source change, deployment, persistent database mutation or enterprise business-data write.
+  rollback: >-
+    Revert this branch to restore the previous scenario ownership,
+    responsibility descriptions and generated projections. No data migration
+    is introduced.

@@ -95,6 +95,12 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         # These recovery links are consumed independently of the settings menu.
         self.assertEqual(actual.get("enterprise.info"), "action_sc_open_enterprise_profile")
         self.assertEqual(actual.get("user.management"), "%(action_sc_runtime_user_management)d")
+        user_button = next(
+            button for button in _arch(view).findall(".//button")
+            if button.get("data-sc-remediation") == "user.management"
+        )
+        self.assertIn("首次角色选择", user_button.get("help", ""))
+        self.assertIn("后续授权调整进入企业角色分配", user_button.get("help", ""))
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
         self.assertEqual(_field_text(action, "view_mode"), "form")
@@ -123,6 +129,56 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         )
         [configuration] = [row for row in surface["scenarios"] if row["key"] == scenario["key"]]
         self.assertEqual(configuration["name"], scenario["name"])
+
+    def test_existing_scenarios_split_account_and_access_responsibility(self):
+        source = _root("data/product_policy_menu_sync.xml").find(
+            ".//function[@name='sync_construction_menu_product_policies']/value"
+        )
+        definitions = {
+            row["key"]: row
+            for row in ast.literal_eval(source.get("eval"))["scenario_definitions"]
+        }
+        initialization = definitions["config.enterprise_initialization"]
+        access = definitions["config.enterprise_access"]
+        self.assertEqual(
+            [row["menu_xmlid"] for row in initialization["pages"]],
+            [
+                "smart_construction_core.menu_sc_enterprise_initialization",
+                "smart_construction_core.menu_sc_runtime_user_management",
+            ],
+        )
+        self.assertEqual(
+            initialization["result_objects"],
+            ["res.company", "res.users"],
+        )
+        self.assertNotIn(
+            "sc.user.role.assignment",
+            initialization["result_objects"],
+        )
+        self.assertIn(
+            "config.enterprise_initialization",
+            access["dependencies"],
+        )
+        self.assertNotIn(
+            "smart_construction_core.menu_sc_runtime_user_management",
+            [row["menu_xmlid"] for row in access["pages"]],
+        )
+        self.assertIn(
+            "sc.user.role.assignment",
+            access["result_objects"],
+        )
+        self.assertIn(
+            "sc.project.member.assignment",
+            access["result_objects"],
+        )
+        self.assertIn(
+            "初始企业角色",
+            initialization["pages"][1]["purpose"],
+        )
+        self.assertIn(
+            "企业角色分配",
+            initialization["pages"][1]["purpose"],
+        )
 
     def test_initialization_excludes_business_people_and_role_assignment_entries(self):
         initialization = _root('views/support/enterprise_initialization_views.xml')
