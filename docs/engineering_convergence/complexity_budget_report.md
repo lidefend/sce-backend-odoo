@@ -279,9 +279,9 @@ Generated from repository source files. This report is informational during the 
 | 871 | Python source | `addons/smart_core/identity/identity_resolver.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
+| 867 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 866 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 863 | Python source | `scripts/ops/test_daily_runtime_release_orchestration.py` |
-| 862 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
 | 853 | Python source | `scripts/contract/generate_semantic_registry.py` |
