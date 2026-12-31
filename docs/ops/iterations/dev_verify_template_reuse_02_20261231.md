@@ -1,8 +1,9 @@
 # DEV-VERIFY-TEMPLATE-REUSE-02 跨工作树产品安装模板复用治理
 
-状态：只读归因完成，实施等待最小范围确认。归属 P4；基线为
-`143db07d86596394b0eb2c14a8464acb5a22bbe5`。本阶段没有修改产品源码、验证门槛、
-测试数据库或持久环境。
+状态：只读归因完成；PR-01 身份可观测性已实施并通过本地精准与增量验证，
+等待精确 HEAD 的远端 PR 集成。PR-02 共享不可变资产库尚未开始。归属 P4；基线为
+`143db07d86596394b0eb2c14a8464acb5a22bbe5`。本专题没有修改产品源码或降低验证
+门槛。
 
 ## 结论
 
@@ -188,3 +189,56 @@
 - 不共享可变测试数据库、filestore、session、凭据或工作树锁。
 - 不发版、不部署、不写持久开发库、样本库、验收库或生产库。
 - 不把现有归档身份直接删减后当成新权威；扩大存储通道前先证明身份闭包正确。
+
+## PR-01 实施结果
+
+PR-01 只增加模板身份观测，不改变当前 `template_key` 公式、模板复用判断、模块
+安装集合、attempt 隔离或测试选择。
+
+每次可复用尝试在自身
+`.runtime/test-baseline/<attempt>/` 下原子写出：
+
+- `template-identity.json`：精确 `template_key`、原始 key inputs、schema、安装源、
+  Odoo/PostgreSQL 镜像、profile 摘要与非敏感配置、模板模块、依赖闭包、实际参与文件
+  清单和带原因的排除清单。
+- `template-rebuild.json`：当前决策、前/后 key、清单可用性、逐项 changed/added/
+  removed 差异、依赖闭包与安装闭包是否变化，以及不能完整归因时的明确缺口。
+
+发布成功时，现有模板标记同时保存完整身份文档，供下一次身份变化比较；回执只保存
+文件路径、SHA-256、分项摘要和差异报告，不复制 475 KB 级源清单。凭据字段只保留
+`[redacted]` 和字段名，不写入原值。
+
+三个要求的失效边界均有非零单测：
+
+1. 无关 addon 文件变化进入现有全局身份导致 key 变化时，报告明确标为
+   `in_template_dependency_closure=false`，且 `dependency_closure_changed=false`、
+   `installation_closure_changed=false`，不会冒充当前安装闭包变化。
+2. `smart_construction_core` 的真实安装文件变化输出该路径及前后摘要，并标记
+   `installation_closure_changed=true`。
+3. 文件删除、新增依赖、Odoo 镜像、PostgreSQL 镜像和 profile 摘要变化分别进入
+   `removed_inputs`、`added_inputs` 或 `changed_inputs`。
+
+另有回归证明新包装仍生成与旧规则逐字节相同的 `installation_sources` 摘要，并验证
+身份文档、模板标记和下次读取的原子落盘闭环。
+
+### 本地验证
+
+- `verify.changed.odoo.tests.unit`：非零通过；覆盖 runner、archive helper、输入
+  清单、changed tests、生产 profile 与 run wrapper（最终计数见 run 回执）。
+- `make ci.local.iteration`：通过，路径分类无越界，`verify.agent.ledger.unit`、
+  生命周期和 ORM guard 自测均通过。
+- `verify.extension.runtime_context.orm`：12 项通过，模板直接 `reuse`；准备/克隆
+  7.341 秒，`previous_manifest_available=true`，前后 key 相同，所有差异列表为空。
+  证据为 `.runtime/test-baseline/1798695364749599274/receipt.json`。
+- `verify.local.test.template.bundle.orm`：模板身份文件、模板发布、attempt 克隆和
+  身份回执均完成，但产品测试最终 2/24 失败，分别为
+  `menu_sc_my_approval` 直接入口声明为假，以及直接业务菜单 `131 != 128`。产品源码
+  与基线一致，分类为既有 `product_defect`，不记作该目标通过，也不由本 P4 专题
+  修改。首次构造证据为
+  `.runtime/test-baseline/1798694073544539232/receipt.json`。
+
+### PR-02 进入条件
+
+PR-02 从 PR-01 合并后的主线独立分支开始，不改写本 PR 的身份规则。实现前必须使用
+本阶段的身份文档证明共享键只由不可变安装事实构成；本地资产发布、恢复、并发和清理
+继续遵守本报告前文列出的五项工程要求与 A/B 隔离验收。

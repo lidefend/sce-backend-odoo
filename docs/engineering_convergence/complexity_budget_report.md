@@ -142,6 +142,7 @@ Generated from repository source files. This report is informational during the 
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
+| 1350 | Python source | `scripts/dev/local_test_runner.py` |
 | 1345 | Python source | `addons/smart_core/core/view_orchestrator.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
@@ -161,6 +162,7 @@ Generated from repository source files. This report is informational during the 
 | 1287 | TypeScript source | `frontend/apps/web/src/api/platformCapabilityExplorer.ts` |
 | 1284 | Python source | `scripts/ops/daily_candidate_data_continuity.py` |
 | 1283 | Python source | `addons/smart_construction_core/models/support/scene_orchestration.py` |
+| 1276 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1275 | Python source | `scripts/audit/native_scene_inventory.py` |
 | 1271 | Python source | `scripts/ops/retire_historical_branch_refs.py` |
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
@@ -198,7 +200,6 @@ Generated from repository source files. This report is informational during the 
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
-| 1145 | Python source | `scripts/dev/local_test_runner.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1123 | Python source | `addons/smart_core/handlers/file_download.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
@@ -260,7 +261,6 @@ Generated from repository source files. This report is informational during the 
 | 920 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 912 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
-| 912 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
 | 896 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |

@@ -5,7 +5,11 @@
     ".agent/active-runs.json",
     ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
     ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02/run.json",
-    "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
+    "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py"
   ],
   "environment": {
     "kind": "offline",
@@ -13,14 +17,14 @@
   },
   "verification_responsibility": {
     "local_targeted": {
-      "status": "excluded",
-      "entrypoint": "make ci.local.iteration",
-      "reason": "This stage registers the P4 topic and records a read-only attribution report; it changes no product, runtime, configuration, test, or executable tooling input."
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "PR-01 changes only P4 template identity observation and its regression tests; this registered target covers the affected runner, archive helper, compilation, and unit suite."
     },
     "remote_integration": {
-      "status": "excluded",
+      "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "No implementation candidate exists in this planned stage; exact-head integration belongs to the later implementation batch."
+      "reason": "PR-01 is an implementation candidate and requires exact-head integration checks against the current target base."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -28,7 +32,18 @@
       "reason": "This P4 investigation does not qualify or publish a product release."
     }
   },
-  "checks": {},
+  "checks": {
+    "template_identity": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
   "observations": {
     "sample": "latest 20 retained smart_construction_core template operations across existing repository worktrees",
     "sample_worktrees": 5,
@@ -45,13 +60,26 @@
       "first_preparation_seconds": 360.654,
       "second_preparation_seconds": 414.575,
       "repeat_reason": "rebuild:template_missing"
+    },
+    "pr01": {
+      "status": "local_complete_remote_pending",
+      "changed_template_key_rule": false,
+      "registered_unit_tests_passed": 79,
+      "local_iteration_passed": true,
+      "runtime_template_rebuild_observed": true,
+      "runtime_rebuild_attempt": ".runtime/test-baseline/1798694073544539232/receipt.json",
+      "runtime_rebuild_result": "template lifecycle completed; 2 pre-existing product menu assertions failed",
+      "runtime_reuse_attempt": ".runtime/test-baseline/1798695364749599274/receipt.json",
+      "runtime_reuse_result": "12 tests passed; same key reused; preparation_and_clone_seconds=7.341",
+      "runtime_reuse_manifest_available": true,
+      "runtime_reuse_changed_inputs": 0
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the attribution report and approve the bounded Phase 2 P4 scope: first persist an exact component/file-install identity manifest, then connect local worktrees to one immutable validated asset store while keeping each attempt database private.",
+  "next_exact_step": "Commit PR-01 as an exact candidate, publish it through the governed PR-01 entrypoint, and require all exact-head PR checks before merging; start PR-02 only after PR-01 merges.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
   "branch": "feature/dev-verify-template-reuse-02-20261231",
-  "status": "planned",
+  "status": "verification_pending",
   "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
   "record": "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
 }
