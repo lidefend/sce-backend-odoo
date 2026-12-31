@@ -53,7 +53,7 @@ Generated from repository source files. This report is informational during the 
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2355 | Python source | `scripts/audit/init_data_fact_inventory.py` |
+| 2399 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -374,7 +374,7 @@ Generated from repository source files. This report is informational during the 
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2355 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
+| 2399 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
