@@ -69,6 +69,41 @@
 - 最终企业初始化旅程：
   `.runtime/test-baseline/1798711682155807362/receipt.json`
 
+## 独立终审补证
+
+独立终审指出，原候选主要证明正式菜单与 scene Action 分别存在，还未从唯一
+正式菜单出发证明真实办理落点。本轮补证不新增菜单、Action 或映射，验证以下
+现有单向链路：
+
+- 业务配置管理员确实能看到
+  `smart_construction_core.menu_sc_product_scenario_business_config`，且看不到
+  已停用的历史菜单。
+- 正式产品发布路由权威只返回该菜单与
+  `smart_construction_core.action_sc_product_scenario_business_scope` 的一个
+  组合，并投影到 `enterprise_business_scope` 的
+  `/admin/enterprise-initialization/business-scope`。
+- 页面链路守卫证明该路由进入 `EnterpriseInitializationView`，渲染
+  `ScenarioActivationPanel`，并由 `useScenarioActivation` 发起
+  `scenario.activation.set`。
+- ORM 旅程从该正式入口调用现有 scene `ScenarioActivationSetHandler`，核对
+  `ir.config_parameter` 权威存储、缓存刷新后的读取结果和恢复值。
+- 企业业务配置管理员仍不能修改产品场景定义；撤权后菜单不可见，
+  `authorize_intent` 与直接模型办理均以后端 `AccessError` 拒绝。
+
+补证验证结果：
+
+- `make verify.changed_tests.orm`：PASS，4/4；回执
+  `.runtime/test-baseline/1798719845379881530/receipt.json`
+- `make ci.local.iteration`：PASS，只执行产品和覆盖登记 2 个目标；回执
+  `.runtime/frontend-dev-validation/executions/20261231T123925Z-3178796-559344505/receipt.json`
+- 唯一产品事实闭环：PASS，1/1；回执
+  `.runtime/test-baseline/1798720767746478826/receipt.json`
+
+未把 core Action 强行绑定到 scene 原生 View：仓库整改门禁明确拒绝在 `fix/*`
+分支新增 XML 记录，且 core 不能反向依赖 scene。实际产品入口由现有
+`enterprise_business_scope` 路由进入场景启停面板，并调用 scene Handler 完成
+写入与回读；这一链路由上述静态守卫和安装态旅程共同证明。
+
 最终测试前的三次失败均发生在产品事实选测器，不是安装或业务断言：
 
 1. 选测器无法证明前置重复声明已被后置完整声明覆盖；

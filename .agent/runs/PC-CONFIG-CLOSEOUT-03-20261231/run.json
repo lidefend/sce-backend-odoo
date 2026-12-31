@@ -106,7 +106,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review and commit the clean candidate, publish a Draft PR, and wait for exact-head required CI and independent review.",
+  "next_exact_step": "Commit and push the formal-entry proof to PR #1527, confirm its exact head, and wait for the four required CI checks and renewed independent review.",
   "id": "PC-CONFIG-CLOSEOUT-03-20261231",
   "branch": "fix/pc-config-closeout-03-20261231",
   "status": "verification_pending",

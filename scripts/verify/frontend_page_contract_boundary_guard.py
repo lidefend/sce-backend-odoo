@@ -351,6 +351,35 @@ def _check_product_scenario_menu_target(errors: list[str]) -> None:
             "so the published product menu is the only user-facing entry"
         )
 
+    enterprise_scope_chain = (
+        (
+            ROUTER,
+            "path: '/admin/enterprise-initialization/business-scope'",
+        ),
+        (
+            ROUTER,
+            "import('../views/EnterpriseInitializationView.vue')",
+        ),
+        (
+            FRONTEND_SRC / "views/EnterpriseInitializationView.vue",
+            "<ScenarioActivationPanel",
+        ),
+        (
+            FRONTEND_SRC / "components/scene/ScenarioActivationPanel.vue",
+            "useScenarioActivation",
+        ),
+        (
+            FRONTEND_SRC / "composables/useScenarioActivation.ts",
+            "intent: 'scenario.activation.set'",
+        ),
+    )
+    for path, token in enterprise_scope_chain:
+        if token not in _read(path):
+            errors.append(
+                "enterprise business-scope route must reach the scene "
+                f"activation view; missing {token!r} in {path.relative_to(ROOT)}"
+            )
+
     policy_text = _read(FORMAL_PRODUCT_MENU_POLICY)
     try:
         policy = json.loads(policy_text)

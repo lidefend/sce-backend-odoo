@@ -130,6 +130,210 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         with patch(service, return_value=True), self.assertRaises(AccessError):
             scenario.with_user(ordinary).action_enable_for_company()
 
+    def test_published_business_scope_menu_reaches_scene_enablement_store(self):
+        import secrets
+
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            iter_published_entries,
+            menu_publication_decision,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.security.intent_authorization import (
+            authorize_intent,
+        )
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioActivationCatalogGetHandler,
+            ScenarioActivationSetHandler,
+        )
+        from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+            BUSINESS_SCOPE,
+            business_key,
+        )
+        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
+            enablement_param_key,
+            read_tenant_enablement,
+        )
+
+        company = self.env.company
+        self.env["ir.config_parameter"].sudo().set_param(
+            "smart_core.platform_release_db",
+            self.env.cr.dbname,
+        )
+        EditionReleaseSnapshotService(self.env).freeze_release_surface(
+            product_key="construction.standard",
+            version="published-business-scope-entry-journey",
+            note="Rolled-back business-scope entry journey evidence",
+            replace_active=True,
+        )
+        actor = (
+            self.env["res.company"]
+            .with_user(self.manager)
+            .with_context(allowed_company_ids=company.ids)
+            .env
+        )
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_product_scenario_business_config"
+        )
+        definition_action = self.env.ref(
+            "smart_construction_core.action_sc_product_scenario"
+        )
+        legacy_menu = self.env.ref(
+            "smart_construction_scene.menu_sc_enterprise_business_scope"
+        )
+        visible_menu_ids = actor["ir.ui.menu"]._visible_menu_ids()
+
+        self.assertIn(menu.id, visible_menu_ids)
+        self.assertNotIn(legacy_menu.id, visible_menu_ids)
+        self.assertEqual(menu.action, self.env.ref(
+            "smart_construction_core.action_sc_product_scenario_business_scope"
+        ))
+        self.assertNotEqual(menu.action, definition_action)
+
+        route_authority = published_route_authority(actor)
+        projected_rows = [
+            row
+            for row in iter_published_entries(route_authority)
+            if row.get("menu_id") == menu.id
+            and row.get("action_id") == menu.action.id
+        ]
+        self.assertEqual(len(projected_rows), 1)
+        target = projected_rows[0]["entry_target"]
+        self.assertEqual(target["type"], "admin_surface")
+        self.assertEqual(target["surface"], "enterprise_business_scope")
+        self.assertEqual(
+            target["route"],
+            "/admin/enterprise-initialization/business-scope",
+        )
+        self.assertTrue(
+            menu_publication_decision(
+                route_authority,
+                menu.id,
+                menu.action.id,
+            )
+        )
+
+        catalog_handler = ScenarioActivationCatalogGetHandler(actor)
+        catalog = catalog_handler.run(payload={
+            "intent": "scenario.activation.catalog.get",
+            "params": {"company_id": company.id},
+        })
+        self.assertTrue(catalog["ok"], catalog)
+        scenario = next(
+            row
+            for row in catalog["data"]["business_scenarios"]
+            if row["product_released"]
+        )
+        original = bool(scenario["configured_enabled"])
+        requested = not original
+        self.assertTrue(
+            authorize_intent(actor, "scenario.activation.set", {})["allowed"]
+        )
+        handler = ScenarioActivationSetHandler(actor)
+        saved = handler.run(payload={
+            "intent": "scenario.activation.set",
+            "params": {
+                "company_id": company.id,
+                "scene_key": scenario["scene_key"],
+                "enablement_scope": BUSINESS_SCOPE,
+                "enabled": requested,
+            },
+        })
+        self.assertTrue(saved["ok"], saved)
+        stored_key = business_key(scenario["scene_key"])
+        self.assertEqual(
+            read_tenant_enablement(actor, company.id, stored_key),
+            requested,
+        )
+        stored_value = actor["ir.config_parameter"].sudo().get_param(
+            enablement_param_key(company.id, stored_key)
+        )
+        self.assertEqual(stored_value, "1" if requested else "0")
+        self.assertEqual(
+            saved["data"]["catalog_readback"]["configured_enabled"],
+            requested,
+        )
+
+        restored = handler.run(payload={
+            "intent": "scenario.activation.set",
+            "params": {
+                "company_id": company.id,
+                "scene_key": scenario["scene_key"],
+                "enablement_scope": BUSINESS_SCOPE,
+                "enabled": original,
+            },
+        })
+        self.assertTrue(restored["ok"], restored)
+        self.assertEqual(
+            read_tenant_enablement(actor, company.id, stored_key),
+            original,
+        )
+
+        definition = actor["sc.product.scenario"].search(
+            [("code", "=", scenario["scene_key"])],
+            limit=1,
+        )
+        self.assertTrue(definition)
+        with self.assertRaises(AccessError):
+            definition.write({"name": "Synthetic unauthorized product definition"})
+
+        business_config_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        revoked_user = actor["res.users"].with_context(
+            no_reset_password=True,
+            sc_runtime_user_management=True,
+        ).create({
+            "name": "Synthetic revoked business config administrator",
+            "login": "synthetic_revoked_business_scope_admin",
+            "password": secrets.token_urlsafe(24),
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+        })
+        self.env["res.users"].sudo().browse(revoked_user.id).write({
+            "groups_id": [(4, business_config_group.id)],
+        })
+        revoked_user.invalidate_recordset(["groups_id"])
+        self.env.registry.clear_cache()
+        revoked_actor = (
+            actor["res.company"]
+            .with_user(revoked_user)
+            .with_context(allowed_company_ids=company.ids)
+            .env
+        )
+        self.assertTrue(
+            authorize_intent(
+                revoked_actor,
+                "scenario.activation.set",
+                {},
+            )["allowed"]
+        )
+        self.env["res.users"].sudo().browse(revoked_user.id).write({
+            "groups_id": [(3, business_config_group.id)],
+        })
+        revoked_user.invalidate_recordset(["groups_id"])
+        self.env.registry.clear_cache()
+        revoked_actor = (
+            actor["res.company"]
+            .with_user(revoked_user)
+            .with_context(allowed_company_ids=company.ids)
+            .env
+        )
+        with self.assertRaises(AccessError):
+            authorize_intent(
+                revoked_actor,
+                "scenario.activation.set",
+                {},
+            )
+        self.assertNotIn(
+            menu.id,
+            revoked_actor["ir.ui.menu"]._visible_menu_ids(),
+        )
+        with self.assertRaises(AccessError):
+            definition.with_user(revoked_user).action_disable_for_company()
+
     def test_enterprise_initialization_configuration_journey(self):
         import secrets
         from odoo.addons.smart_construction_core.handlers.enterprise_initialization import (
