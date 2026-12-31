@@ -2,7 +2,8 @@
 
 ## 当前身份
 
-- 基线：`e0dc2dd98ecd0276f77c2a506d335d71ff01b4ca`
+- 初始基线：`e0dc2dd98ecd0276f77c2a506d335d71ff01b4ca`
+- 同步后的主线：`72ecded90c2c78b2b3def115cc2598b173229168`
 - 分支：`fix/pc-config-closeout-03-20261231`
 - 产品层：P1 施工产品配置；验证登记属于 P4
 - 模块：`smart_construction_core`、`smart_construction_scene`
@@ -116,4 +117,13 @@
 - `.runtime/test-baseline/1798710862463547837/receipt.json`
 - `.runtime/test-baseline/1798711167820350187/receipt.json`
 
-当前源码尚未提交、推送或部署。
+补证提交已进入原 Draft PR 分支；尚未合并或部署。
+
+## 主线同步
+
+远端 main 在本批验证期间推进到
+`72ecded90c2c78b2b3def115cc2598b173229168`。通过受管
+`workspace.branch.merge-main` 保留已发布提交历史并形成普通双亲同步提交，
+仅 `.agent/EXECUTION_PITFALLS.md` 的追加编号发生冲突：保留 main 已占用的
+PIT-172，本批条目归为 PIT-173。合并后运行基线更新为精确 main，不重写此前
+已批准或已审查的提交。
