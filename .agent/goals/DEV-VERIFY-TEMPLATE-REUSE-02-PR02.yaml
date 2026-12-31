@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: DEV-VERIFY-TEMPLATE-REUSE-02-PR02
+  status: verification_pending
+  title: 本机共享不可变产品安装模板资产库
+  formal_product_layer: P4
+  objective: 复用 PR-01 已验证的模板身份和现有 dump 格式，在 Git 公共目录中建立跨工作树内容寻址、不可变、原子发布、并发安全且可验证恢复的本机模板资产库；每个测试仍克隆独立数据库。
+  exclusions:
+    - 产品业务语义
+    - 改变 PR-01 template_key 或数据库复用判断
+    - 跨工作树共享可变测试数据库
+    - 跨工作树共享 filestore、session、凭据或锁
+    - 自动清理未登记的持久环境和生产数据

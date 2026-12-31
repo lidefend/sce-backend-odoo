@@ -1134,7 +1134,11 @@ def run_local(argv, counters):
             for directory in hidden_tests:
                 (snapshot / directory).mkdir(parents=True, exist_ok=True)
             marker = template_marker(template_module)
-            local_observation = args.reuse_database and os.environ.get("GITHUB_ACTIONS") != "true"
+            local_enabled = (
+                args.reuse_database
+                and os.environ.get("GITHUB_ACTIONS") != "true"
+            )
+            local_observation = local_enabled
             unread = prior_unread_inputs(marker, snapshot) if local_observation else ()
             if args.reuse_database:
                 installation_sources, source_manifest = (
@@ -1149,9 +1153,20 @@ def run_local(argv, counters):
             else:
                 installation_sources, source_manifest = None, None
             shared_identity = None
+            local_store = (
+                template_archive.LocalTemplateAssetStore(
+                    common / template_archive.LOCAL_STORE_DIRECTORY
+                )
+                if local_enabled
+                else None
+            )
+            local_asset_identity = None
+            archive_origin = None
             pg = dc + ['exec', '-T', 'db']
+            base_image = config['services']['odoo']['build']['args'][
+                'ODOO_BASE_IMAGE'
+            ]
             if shared_archive is not None:
-                base_image = config['services']['odoo']['build']['args']['ODOO_BASE_IMAGE']
                 odoo_runtime = template_archive.installation_witness(
                     shared_archive, odoo_image_id=image_id,
                     postgres_image_id=postgresql_image,
@@ -1165,6 +1180,43 @@ def run_local(argv, counters):
                         postgres_image=postgresql_image, base_image=base_image,
                         profile=values, template_module=template_module,
                     )
+            if local_store is not None:
+                portable_sources, _ = (
+                    product_template_installation_identity(
+                        env,
+                        hidden_tests,
+                        snapshot=snapshot,
+                        unread=(),
+                        paths=names,
+                    )
+                )
+                portable_key_inputs = {
+                    'schema': schema_sha,
+                    'installation_sources': portable_sources,
+                    'profile': profile_sha,
+                    'image': image_id,
+                    'template_module': template_module,
+                }
+                portable_template_key = hashlib.sha256(
+                    json.dumps(
+                        portable_key_inputs,
+                        sort_keys=True,
+                    ).encode()
+                ).hexdigest()
+                local_asset_identity = (
+                    template_archive.local_asset_identity(
+                        template_key=portable_template_key,
+                        schema=schema_sha,
+                        installation_sources=portable_sources,
+                        odoo_runtime=local_store.runtime_fingerprint(
+                            image_id
+                        ),
+                        postgres_image=postgresql_image,
+                        base_image=base_image,
+                        profile=values,
+                        template_module=template_module,
+                    )
+                )
             template_key_inputs = {
                 'schema': schema_sha, 'installation_sources': installation_sources,
                 'profile': profile_sha, 'image': image_id, 'template_module': template_module,
@@ -1202,15 +1254,54 @@ def run_local(argv, counters):
                         runtime_env,
                         template_database,
                     ) or None
+
+                def restored_template_is_installed():
+                    return (
+                        module_is_installed(
+                            dc,
+                            runtime_env,
+                            template_module,
+                            template_database,
+                        )
+                        and module_is_installed(
+                            dc,
+                            runtime_env,
+                            module,
+                            template_database,
+                        )
+                    )
+
                 if not template_exists and shared_archive is not None:
                     archive_restored = template_archive.restore_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database,
-                        lambda: module_is_installed(dc, runtime_env, module, template_database),
+                        restored_template_is_installed,
                         command=command,
                     )
                     if archive_restored:
-                        set_template_database_comment(dc, runtime_env, template_database, template_key)
-                        template_exists = True
+                        archive_origin = 'ci'
+                elif (
+                    not template_exists
+                    and local_store is not None
+                    and local_asset_identity is not None
+                ):
+                    archive_restored = local_store.restore_template(
+                        local_asset_identity,
+                        pg,
+                        runtime_env,
+                        template_database,
+                        restored_template_is_installed,
+                        command=command,
+                    )
+                    if archive_restored:
+                        archive_origin = 'local'
+                if archive_restored:
+                    set_template_database_comment(
+                        dc,
+                        runtime_env,
+                        template_database,
+                        template_key,
+                    )
+                    template_exists = True
                 database_comment = (
                     template_database_comment(dc, runtime_env, template_database)
                     if template_exists
@@ -1234,7 +1325,11 @@ def run_local(argv, counters):
                     else None
                 )
             if archive_restored:
-                template_decision = "reuse:verified_ci_archive"
+                template_decision = (
+                    "reuse:verified_local_archive"
+                    if archive_origin == 'local'
+                    else "reuse:verified_ci_archive"
+                )
             emit_environment_plan(
                 environment=environment_name,
                 template_module=template_module,
@@ -1400,6 +1495,18 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     archive_exported = template_archive.export_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database, values,
                     )
+                elif (
+                    local_store is not None
+                    and local_asset_identity is not None
+                    and not archive_restored
+                ):
+                    archive_exported = local_store.publish(
+                        local_asset_identity,
+                        pg,
+                        runtime_env,
+                        template_database,
+                        values,
+                    )
                 clone_started = time.monotonic()
                 command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
                 clone_seconds = time.monotonic() - clone_started
@@ -1524,7 +1631,17 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 ),
                 template_rebuild=rebuild_report,
                 template_identity_marker_action=marker_action,
-                template_archive_identity=shared_identity,
+                template_asset_store=(
+                    'local'
+                    if local_store is not None
+                    else 'ci'
+                    if shared_archive is not None
+                    else None
+                ),
+                template_asset_identity=(
+                    local_asset_identity or shared_identity
+                ),
+                template_archive_identity=(shared_identity or local_asset_identity),
                 template_archive_restored=archive_restored,
                 template_archive_exported=archive_exported,
                 orm_metrics={

@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9c9d1befc5f5a5a4c81cef54d823e1edd0f22e2d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02-PR02/run.json",
+    "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_product_test_template_archive.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline P4 unit tests plus governed disposable local.test attempts; no persistent product or tenant database mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "PR-02 changes local template storage and its restore/publication integration; this registered unit target covers archive and runner behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate PR-02 against the current main before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 infrastructure change does not qualify or publish a product release."
+    }
+  },
+  "checks": {
+    "template_asset_store": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py"
+      ]
+    }
+  },
+  "observations": {
+    "three_worktree_acceptance": {
+      "candidate": "65abbbe13eef860be6f4b742f89ca95648fc9846",
+      "worktrees": 3,
+      "initial_asset_identity": "976ca15d8dff285e0cac3114a7d8699a32f872e714ac5bea1819b8b2b2de3705",
+      "concurrent_restore_worktrees": 2,
+      "concurrent_restore_passed": true,
+      "concurrent_restore_seconds": [
+        16.609,
+        16.182
+      ],
+      "restored_attempt_databases": [
+        "sc_test_9e62791a0d94_f413e919b829",
+        "sc_test_601b1ed43079_7b005117a11b"
+      ],
+      "identity_change_asset_identity": "83e2bc78f011be8e8693dd2df573d46d92c37a176e38b57cb87c02650f73d54f",
+      "identity_change_decision": "rebuild:template_identity_changed",
+      "identity_change_changed_path": "addons/smart_core/views/ui_menu_config_policy_views.xml",
+      "old_identity_continued_reuse": true,
+      "cleanup_dry_run_planned": 2,
+      "cleanup_removed": 2,
+      "evidence": ".runtime/pr02-acceptance/evidence/attempts"
+    },
+    "r1_root_symlink": {
+      "status": "local_validated_remote_pending",
+      "review_finding": "reject a symlink root before resolve",
+      "root_path_checks": [
+        "requested_root",
+        "resolved_root"
+      ],
+      "rejected_entrypoints": [
+        "publish",
+        "restore",
+        "cleanup",
+        "cleanup_cli"
+      ],
+      "dangling_symlink_rejected": true,
+      "registered_unit_tests_passed": 91,
+      "local_iteration_passed": true,
+      "template_key_changed": false,
+      "database_reuse_changed": false,
+      "asset_identity_changed": false
+    },
+    "r2_parent_symlink": {
+      "status": "local_validated_remote_pending",
+      "review_finding": "reject symlinks in every parent path component",
+      "paths_covered": [
+        "absolute",
+        "relative",
+        "existing_asset_via_parent_symlink"
+      ],
+      "entrypoints_covered": [
+        "publish",
+        "restore",
+        "cleanup",
+        "cleanup_cli"
+      ],
+      "existing_asset_untouched": true,
+      "registered_unit_tests_passed": 92,
+      "local_iteration_passed": true,
+      "template_key_changed": false,
+      "asset_identity_changed": false,
+      "database_reuse_changed": false
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and push the PR-02 R2 parent-component symlink rejection, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
+  "id": "DEV-VERIFY-TEMPLATE-REUSE-02-PR02",
+  "branch": "feature/dev-verify-template-reuse-02-pr02-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
+  "record": "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md"
+}
