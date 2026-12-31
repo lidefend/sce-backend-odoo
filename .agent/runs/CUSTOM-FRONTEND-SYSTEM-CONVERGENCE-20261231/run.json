@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f9c975a902e39a948e7d0728b0a9d05975cdf7f2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231.yaml",
+    ".agent/runs/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231/run.json",
+    "docs/ops/iterations/custom_frontend_system_convergence_resume_20261231.md",
+    "docs/planning/custom-frontend-integration/README.md",
+    "docs/planning/custom-frontend-integration/G1_CAPABILITY_INVENTORY.md",
+    "docs/planning/custom-frontend-integration/G4_THEME_MOBILE_CLOSURE.md",
+    "docs/planning/custom-frontend-integration/G5_NEW_CAPABILITY_ADR.md",
+    "docs/planning/custom-frontend-integration/G6_CHART_EXECUTION.md",
+    "docs/planning/custom-frontend-integration/G7_LAUNCH_SCOPING.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make targets; no database, service, or external state access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit",
+      "reason": "This batch reconciles governed planning and run records only; validate repository links and agent ledger consistency."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Any committed candidate must receive current-head integration checks before merge; this does not itself authorize publication."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch does not change a releasable product candidate and grants no release, deployment, or delivery status."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract or frontend runtime target is changed or validated by this governance batch."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/ops/iterations/custom_frontend_system_convergence_resume_20261231.md",
+        "docs/planning/custom-frontend-integration/README.md",
+        "docs/planning/custom-frontend-integration/G1_CAPABILITY_INVENTORY.md",
+        "docs/planning/custom-frontend-integration/G4_THEME_MOBILE_CLOSURE.md",
+        "docs/planning/custom-frontend-integration/G5_NEW_CAPABILITY_ADR.md",
+        "docs/planning/custom-frontend-integration/G6_CHART_EXECUTION.md",
+        "docs/planning/custom-frontend-integration/G7_LAUNCH_SCOPING.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231.yaml",
+        ".agent/runs/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231/run.json",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Superseded by PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231 on the same branch; retain both P4 commits as the prerequisite of the combined #1489 product candidate.",
+  "id": "CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231",
+  "branch": "feature/custom-frontend-system-convergence-20261231",
+  "status": "superseded",
+  "superseded_by": "PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231",
+  "goal": ".agent/goals/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231.yaml",
+  "record": "docs/ops/iterations/custom_frontend_system_convergence_resume_20261231.md"
+}

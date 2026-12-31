@@ -68,6 +68,7 @@
     "feature/contract-detail-productization-01": ".agent/runs/PC02-CONTRACT-DETAIL-PRODUCTIZATION/run.json",
     "feature/contract-ledger-source-amount-scope": ".agent/runs/CONTRACT-LEDGER-AMOUNT-SCOPE-01/run.json",
     "feature/contract-revalidation-01-20261203": ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
+    "feature/custom-frontend-system-convergence-20261231": ".agent/runs/PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231/run.json",
     "feature/daily-deployment-rc-version-20261129": ".agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json",
     "feature/daily-duty-database-lifecycle-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json",
     "feature/daily-runtime-namespace-control-20261205": ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json",

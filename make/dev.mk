@@ -1638,6 +1638,22 @@ verify.local.dev.data_space_uncached_membership.orm: guard.prod.forbid
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  MODULE=smart_core TEST_TAGS="data_space_uncached_membership" local.dev.test
 
+# Exact current-fact regressions for the native ir.rule domain cache. The
+# broader implementation classes carry unrelated baseline failures; these
+# selectors execute the two method witnesses in disposable local.test clones
+# without upgrading a persistent development database.
+.PHONY: verify.data_space.rule_domain_cache.orm
+verify.data_space.rule_domain_cache.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_core $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_core \
+	  TEST_TAGS=/smart_core:TestDataSpaceUncachedMembership.test_native_rule_domain_cache_tracks_out_of_band_grant
+
+.PHONY: verify.project.rule_domain_cache.orm
+verify.project.rule_domain_cache.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_core $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core \
+	  TEST_TAGS=/smart_construction_core:TestSourceBoundedDataSpaceRules.test_project_rule_domain_cache_tracks_out_of_band_identity_grant
+
 # Owner-authorized independent control/target rehearsal. Never uses local.dev DBs.
 .PHONY: platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup
 platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup: guard.prod.forbid

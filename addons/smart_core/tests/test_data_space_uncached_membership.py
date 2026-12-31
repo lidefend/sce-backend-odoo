@@ -96,3 +96,33 @@ class TestDataSpaceUncachedMembership(TransactionCase):
             (admin_group.id, operator.id),
         )
         self.assertEqual(caller._sc_data_company_ids(), [company.id])
+
+    def test_native_rule_domain_cache_tracks_out_of_band_grant(self):
+        registration = self._space(
+            'test', 'uncached-membership-rule', 'Uncached membership native rule')
+        company = registration.company_id
+        group = self.env.ref('smart_core.group_smart_core_non_customer_data_user')
+        operator = self._operator(
+            'uncached_membership_native_rule', company, ['base.group_user'])
+        caller = self._caller(operator, company)
+        self.env["ir.rule"].create({
+            "name": "Synthetic current data-space company ceiling",
+            "model_id": self.env["ir.model"]._get_id("res.company"),
+            "domain_force":
+                "[('id', 'in', company_ids), ('id', 'in', user._sc_data_company_ids())]",
+        })
+
+        authorized_before = caller._sc_authorized_company_ids()
+        Companies = caller.env["res.company"]
+        self.assertFalse(Companies.search([]), "the warmed rule must deny before the grant")
+
+        self.env.cr.execute(
+            "INSERT INTO res_groups_users_rel (gid, uid) VALUES (%s, %s)",
+            (group.id, operator.id),
+        )
+        self.assertEqual(caller._sc_authorized_company_ids(), authorized_before)
+        self.assertEqual(
+            Companies.search([]),
+            company.with_env(Companies.env),
+            "the native domain cache must use the current data-space company fact",
+        )
