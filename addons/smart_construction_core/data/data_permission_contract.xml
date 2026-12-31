@@ -37,7 +37,7 @@
          `identity_authority`／`role_authority`／`project_scope_authority`）、`title` 保留入口
          标题、`priority=800`／`status=published`／`version_no` 不变。`res.users` 在本模块内
          **没有**模型级生成镜像。本入口只声明业务权限配置面；同模型兄弟入口
-         `action_sc_runtime_user_management`（用户账号）和 `action_sc_employee_management`
+         `action_sc_runtime_user_management`（系统用户）和 `action_sc_employee_management`
          （员工档案）各自持有独立视图与入口，不随本批改动。回滚：`git revert`（纯声明，无数据迁移）。 -->
     <record id="business_config_contract_data_permission_form_v1" model="ui.business.config.contract">
         <field name="name">data_permission_form_v1</field>

@@ -360,7 +360,7 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         )
         rows = assignments["smart_construction_core.menu_sc_runtime_user_management"]
         self.assertEqual([row["location"] for row in rows], ["scenario"])
-        self.assertEqual(rows[0]["scenario_key"], "config.enterprise_access")
+        self.assertEqual(rows[0]["scenario_key"], "config.enterprise_initialization")
         self.assertEqual(assignments["smart_construction_core.menu_sc_employee_management"][0]["scenario_key"],
                          "admin.organization")
 

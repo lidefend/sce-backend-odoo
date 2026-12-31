@@ -209,7 +209,11 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(user.employee_id.job_id, job)
         self.assertFalse(self._group('general_user') in user.groups_id)
         user.write({'groups_id': [(4, self._group('general_user').id)]})
-        self.assertIn(self._group('general_user'), user.groups_id)
+        self.assertNotIn(
+            self._group('general_user'),
+            user.groups_id,
+            'direct group writes must not bypass enterprise role assignment',
+        )
         self.assertEqual(user.employee_id.job_id, job)
         after_personnel = facts('D-04')
         self.assertEqual(
@@ -238,20 +242,35 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             row['target']['action_xmlid']: row
             for row in domain('D-05')['actions']
         }
-        self.assertIn(
+        self.assertNotIn(
             'smart_construction_core.action_business_role',
             role_actions,
+            'enterprise settings must not absorb business-role management',
         )
-        self.assertIn(
+        self.assertNotIn(
             'smart_construction_core.action_user_role_assignment',
             role_actions,
+            'enterprise settings must not absorb role assignment',
         )
-        self.assertTrue(
-            role_actions[
-                'smart_construction_core.action_user_role_assignment'
-            ]['label'].strip(),
-            'the effective assignment entry must carry a user-facing label',
-        )
+        ScenarioEntry = self.env['sc.product.scenario.entry'].sudo()
+        for menu_xmlid, scenario_code in (
+            (
+                'smart_construction_core.menu_sc_runtime_user_management',
+                'config.enterprise_initialization',
+            ),
+            (
+                'smart_construction_core.menu_business_role',
+                'config.enterprise_access',
+            ),
+            (
+                'smart_construction_core.menu_user_role_assignment',
+                'config.enterprise_access',
+            ),
+        ):
+            menu = self.env.ref(menu_xmlid)
+            entry = ScenarioEntry.search([('menu_id', '=', menu.id)], limit=1)
+            self.assertTrue(entry, menu_xmlid)
+            self.assertEqual(entry.scenario_id.code, scenario_code, menu_xmlid)
         self.env['sc.scene.company.enablement'].create({'company_id': company.id, 'scene_key': 'enterprise.setup', 'enabled': True})
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
@@ -311,9 +330,24 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             for issue in domain('D-11')['issues']
             for action in issue.get('actions') or []
         }
-        self.assertIn(
+        self.assertNotIn(
             'smart_construction_core.action_sc_product_data_permission_v1',
             project_issue_actions,
+            'data scope management belongs to enterprise access',
+        )
+        data_permission_entry = ScenarioEntry.search([
+            (
+                'menu_id',
+                '=',
+                self.env.ref(
+                    'smart_construction_core.menu_sc_product_data_permission_v1'
+                ).id,
+            ),
+        ], limit=1)
+        self.assertTrue(data_permission_entry)
+        self.assertEqual(
+            data_permission_entry.scenario_id.code,
+            'config.enterprise_access',
         )
         self.assertTrue(activation.run(payload={'intent': 'scenario.activation.set', 'params': {**params, 'enabled': False}})['ok'])
         self.assertEqual(

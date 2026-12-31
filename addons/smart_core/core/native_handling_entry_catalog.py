@@ -83,11 +83,45 @@ def project_native_handling_catalog(env, scene):
                 continue
             if button.get("context"):
                 raise ValueError("NATIVE_HANDLING_BUTTON_CONTEXT_UNSUPPORTED")
-            if button.get("type") != "action":
-                raise ValueError("NATIVE_HANDLING_BUTTON_REQUIRES_ACTION")
+            button_type = button.get("type")
             reference = str(button.get("name") or "")
-            action = (env["ir.actions.act_window"].browse(int(reference)).exists()
-                      if reference.isdigit() else env.ref(reference, raise_if_not_found=False))
+            if button_type == "action":
+                action = (env["ir.actions.act_window"].browse(int(reference)).exists()
+                          if reference.isdigit() else env.ref(reference, raise_if_not_found=False))
+            elif button_type == "object":
+                model = env[view.model]
+                allowed_methods = getattr(
+                    model,
+                    "_sc_readonly_navigation_button_methods",
+                    (),
+                )
+                if (
+                    not reference.isidentifier()
+                    or reference not in allowed_methods
+                ):
+                    if button.get("data-sc-remediation"):
+                        raise ValueError("NATIVE_HANDLING_OBJECT_BUTTON_UNRESOLVED")
+                    continue
+                record = (
+                    env.company
+                    if view.model == "res.company"
+                    else model.search([], limit=1)
+                )
+                result = getattr(record, reference)() if record else None
+                action_id = result.get("id") if isinstance(result, dict) else 0
+                if type(action_id) is not int or action_id <= 0:
+                    if button.get("data-sc-remediation"):
+                        raise ValueError("NATIVE_HANDLING_OBJECT_ACTION_UNAVAILABLE")
+                    continue
+                action = env["ir.actions.act_window"].browse(action_id).exists()
+                if (
+                    result.get("res_model")
+                    and action
+                    and result["res_model"] != action.res_model
+                ):
+                    raise ValueError("NATIVE_HANDLING_OBJECT_ACTION_MODEL_MISMATCH")
+            else:
+                raise ValueError("NATIVE_HANDLING_BUTTON_REQUIRES_ACTION")
             if not action or action._name != "ir.actions.act_window":
                 raise ValueError("NATIVE_HANDLING_ACTION_UNAVAILABLE")
             if action.groups_id and not (action.groups_id & env.user.groups_id):

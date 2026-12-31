@@ -2497,7 +2497,7 @@
       "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
       "enablement_scope": "enterprise_initialization",
-      "objective": "维护企业信息和系统用户",
+      "objective": "维护企业基本信息、打印样式和系统用户账号生命周期。",
       "roles": [
         "business_config_admin"
       ],
@@ -2507,24 +2507,37 @@
       ],
       "result_objects": [
         "res.company",
-        "res.users",
-        "sc.user.role.assignment"
+        "res.users"
       ],
-      "result": "企业信息已保存；系统用户账号和企业角色授权已按结果回读。",
+      "result": "企业基本信息与打印样式可保存回读；系统用户账号身份和启用状态可核对，业务角色授权由企业角色分配办理。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_enterprise_initialization",
-          "purpose": "维护当前企业信息，创建或导入系统用户并选择企业角色。",
+          "purpose": "查看企业基本信息与打印样式，并进入系统用户办理账号创建、导入和生命周期维护。",
+          "mode": "办理",
+          "declared_intent": "master_data",
+          "direct_kind": "configuration"
+        },
+        {
+          "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
+          "purpose": "创建或导入登录账号，维护联系人、启用状态和归属公司；新账号可选择初始企业角色，后续角色调整进入企业角色分配。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration"
         }
       ],
       "dependencies": [],
-      "next_steps": [],
-      "exclusions": [],
-      "context": "当前企业；从产品配置进入，完成后返回本事项",
-      "references": []
+      "next_steps": [
+        "系统用户创建完成后，在企业人员权限配置中维护企业业务角色、角色分配和授权历史。"
+      ],
+      "exclusions": [
+        "不维护部门、岗位和员工档案；这些事实属于行政组织管理。",
+        "不在企业设置中调整已有用户的企业角色，不把企业场景启用与用户权限授权合并。"
+      ],
+      "context": "当前企业；从产品配置进入，完成企业信息、系统用户或打印样式后返回本事项",
+      "references": [
+        "企业基本信息与打印样式由 res.company 和 base.document.layout 保存；系统用户账号由 res.users 保存。"
+      ]
     },
     {
       "key": "config.business_foundation",
@@ -2579,29 +2592,26 @@
       "name": "企业人员权限配置",
       "owner_center": "construction.center.product_configuration",
       "enablement_scope": "configuration",
-      "objective": "维护企业登录账号，分配业务角色和允许公司范围，并回读授权结果。",
+      "objective": "定义企业业务角色，维护人员角色关系和授权生命周期，并核对目标用户的允许公司与项目数据范围。",
       "roles": [
         "business_config_admin"
       ],
       "prerequisites": [
         "企业管理员权限",
-        "待维护的人员资料",
-        "可分配角色和允许公司"
+        "已建立的目标系统用户",
+        "可分配的企业业务角色",
+        "适用的企业审批规则"
       ],
       "result_objects": [
-        "res.users",
-        "res.groups",
-        "res.company"
+        "sc.business.role",
+        "sc.user.role.assignment",
+        "sc.business.role.change",
+        "sc.business.role.event",
+        "res.company",
+        "sc.project.member.assignment"
       ],
-      "result": "形成目标用户的登录账号、业务角色与公司范围。",
+      "result": "企业业务角色、人员授权调整和授权历史可回读；允许公司与项目数据范围按目标用户核对。",
       "pages": [
-        {
-          "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
-          "purpose": "维护登录账号、联系方式、启用状态和归属公司。",
-          "mode": "办理",
-          "declared_intent": "master_data",
-          "direct_kind": "configuration"
-        },
         {
           "menu_xmlid": "smart_construction_core.menu_business_role",
           "purpose": "定义企业业务角色与能力组合，发布后保留原有授权事实。",
@@ -2611,14 +2621,14 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_user_role_assignment",
-          "purpose": "导入或选择人员分配企业角色，按企业审批规则生效。",
+          "purpose": "导入或选择系统用户分配企业业务角色，按企业审批规则生效并保留授权记录。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration"
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_product_data_permission_v1",
-          "purpose": "选择目标用户，分配允许角色和公司范围并回读。",
+          "purpose": "维护目标用户的允许公司范围和项目数据范围；企业业务角色经既有企业角色分配动作调整并回读。",
           "mode": "回读",
           "direct_kind": "configuration"
         },
@@ -2639,15 +2649,19 @@
       ],
       "dependencies": [
         "admin.organization",
-        "config.approval"
+        "config.approval",
+        "config.enterprise_initialization"
       ],
       "next_steps": [
-        "用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断。"
+        "授权生效后，用户按业务角色和企业场景启用结果进入对应场景；撤权后由后端授权事实继续拒绝直接访问。"
       ],
-      "exclusions": [],
-      "context": "当前企业；从产品配置或企业初始化进入，完成后返回原用户列表",
+      "exclusions": [
+        "不在本场景复制员工档案、部门或岗位；这些事实属于行政组织管理。",
+        "数据权限入口不另建业务角色关系；业务角色变化继续走统一的企业角色分配。"
+      ],
+      "context": "当前企业；从企业设置完成系统用户后进入，完成授权后返回企业人员权限配置",
       "references": [
-        "员工档案、用户账号与业务权限配置共享同一 res.users 身份，但分别由独立产品和动作面维护。"
+        "企业业务角色和能力组合归 sc.business.role；人员与角色关系归 sc.user.role.assignment；允许公司范围归 res.users；项目成员数据范围归 sc.project.member.assignment。"
       ]
     },
     {
