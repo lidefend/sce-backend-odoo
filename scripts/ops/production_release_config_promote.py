@@ -103,14 +103,17 @@ observed_next = subprocess.run(
     ["docker", "image", "inspect", image_ref, "--format", "{{.Id}}"], check=True,
     stdout=subprocess.PIPE, text=True,
 ).stdout.strip()
-if observed_next != next_image_id:
-    raise SystemExit("[production.release.config.promote] BLOCKED next image content ID differs")
 image = json.loads((manifest_root / "image-manifest.json").read_text())
 release = json.loads((manifest_root / "product-release-manifest.json").read_text())
 if image.get("source_sha") != next_source or image.get("image_digest") != next_digest:
     raise SystemExit("[production.release.config.promote] BLOCKED next image manifest identity differs")
 if release.get("source_sha") != next_source or release.get("image_digest") != next_digest:
     raise SystemExit("[production.release.config.promote] BLOCKED next release manifest identity differs")
+next_runtime_image_id = str(image.get("archive_config_digest") or "").strip()
+if not re.fullmatch(r"sha256:[0-9a-f]{64}", next_runtime_image_id):
+    raise SystemExit("[production.release.config.promote] BLOCKED next runtime image ID is invalid")
+if observed_next != next_runtime_image_id:
+    raise SystemExit("[production.release.config.promote] BLOCKED next image content ID differs")
 frontend_tag = str(image.get("frontend_image") or "").strip()
 frontend_repository = str(image.get("frontend_registry_repository") or "").strip()
 frontend_image_digest = str(image.get("frontend_image_digest") or "").strip()
@@ -148,7 +151,11 @@ if (
     or release.get("registry_refs") != [image_ref, image_ref]
 ):
     raise SystemExit("[production.release.config.promote] BLOCKED next frontend manifest identity differs")
-if release.get("local_image_id") != next_image_id or release.get("frontend_local_image_id") != frontend_image_id:
+if (
+    release.get("local_image_id") != next_image_id
+    or release.get("archive_config_digest") != next_runtime_image_id
+    or release.get("frontend_local_image_id") != frontend_image_id
+):
     raise SystemExit("[production.release.config.promote] BLOCKED next image content identity differs")
 if release.get("frontend_sha256") != frontend_build_sha256:
     raise SystemExit("[production.release.config.promote] BLOCKED next frontend build binding differs")
@@ -184,7 +191,7 @@ for key in ("FRONTEND_BUILD_SHA256", "EXPECTED_FRONTEND_IMAGE_DIGEST", "FRONTEND
 promotion_updates = {
     "ACCEPTANCE_PRODUCT_KEY": "sce-product",
     "ACCEPTANCE_PACKAGE_DIGEST": acceptance_digest,
-    "DEPLOYMENT_IMAGE_REF": next_image_id,
+    "DEPLOYMENT_IMAGE_REF": next_runtime_image_id,
 }
 new_runtime = rendered(runtime_rows, runtime_updates)
 new_promotion = rendered(promotion_rows, promotion_updates)
@@ -220,7 +227,7 @@ try:
         or observed_runtime.get("EXPECTED_FRONTEND_IMAGE_DIGEST") != frontend_image_digest
         or observed_runtime.get("FRONTEND_IMAGE_REF") != frontend_ref
         or observed_runtime.get("FRONTEND_BUILD_SHA256") != frontend_build_sha256
-        or observed_promotion.get("DEPLOYMENT_IMAGE_REF") != next_image_id
+        or observed_promotion.get("DEPLOYMENT_IMAGE_REF") != next_runtime_image_id
         or observed_promotion.get("ACCEPTANCE_PACKAGE_DIGEST") != acceptance_digest
     ):
         raise RuntimeError("post-promote identity mismatch")
@@ -232,7 +239,7 @@ finally:
     runtime_temp.unlink(missing_ok=True)
     promotion_temp.unlink(missing_ok=True)
 print(json.dumps({"status":"PASS","source_sha":next_source,"image_digest":next_digest,
-                  "image_id":next_image_id,"frontend_image_digest":frontend_image_digest,"frontend_image_id":frontend_runtime_image_id,
+                  "image_id":next_runtime_image_id,"frontend_image_digest":frontend_image_digest,"frontend_image_id":frontend_runtime_image_id,
                   "frontend_image_ref":frontend_ref,"frontend_image_tag":frontend_tag,"frontend_build_sha256":frontend_build_sha256,"acceptance_package_digest":acceptance_digest,"runtime_backup":str(runtime_backup),
                   "promotion_backup":str(promotion_backup)}))
 '''

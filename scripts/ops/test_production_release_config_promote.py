@@ -111,6 +111,20 @@ class ProductionReleaseConfigPromoteTests(unittest.TestCase):
                 self.assertIn(expected, source)
         self.assertNotIn('observed_next_frontend != frontend_image_id', source)
 
+    def test_remote_contract_checks_backend_docker_id_against_archive_config_id(self):
+        source = promote.REMOTE_PROMOTE
+        for expected in (
+            'next_runtime_image_id = str(image.get("archive_config_digest") or "").strip()',
+            'observed_next != next_runtime_image_id',
+            'release.get("archive_config_digest") != next_runtime_image_id',
+            '"DEPLOYMENT_IMAGE_REF": next_runtime_image_id',
+            'observed_promotion.get("DEPLOYMENT_IMAGE_REF") != next_runtime_image_id',
+            '"image_id":next_runtime_image_id',
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, source)
+        self.assertNotIn('observed_next != next_image_id', source)
+
     def test_remote_contract_refuses_a_shared_odoo_and_frontend_image(self):
         source = promote.REMOTE_PROMOTE
         self.assertIn('current_frontend_ref == current_image_ref', source)
