@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "d9d40ad03c44df8f8827dedbf93d6d5f9ca48f77",
+  "baseline_sha": "34d7c988b93aecb68e7612d985daef0b09afc989",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
@@ -102,7 +102,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the two layer-owned commits, open a Draft PR for the exact candidate, bind the four required checks to that HEAD, and request independent review without merging.",
+  "next_exact_step": "Run make ci.local.iteration on the main-synchronized candidate, push the exact new HEAD, bind the four required checks to that HEAD, and request independent review without merging.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "fix/pc-config-closeout-04-20261231",
   "status": "verification_pending",
