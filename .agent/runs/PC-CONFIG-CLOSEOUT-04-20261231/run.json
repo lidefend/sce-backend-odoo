@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "34d7c988b93aecb68e7612d985daef0b09afc989",
+  "baseline_sha": "f9c975a902e39a948e7d0728b0a9d05975cdf7f2",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
