@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "id": "PRODUCTION-V201-RELEASE-20261231",
+  "branch": "release/v2.0.1-language-identity-20261231",
+  "baseline_sha": "5d7abcf86d552fc30bc349d7c5eaeca593c82454",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-V201-RELEASE-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-V201-RELEASE-20261231/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCTION-V201-RELEASE-20261231.yaml",
+    ".agent/runs/PRODUCTION-V201-RELEASE-20261231/run.json",
+    "VERSION",
+    "docs/contract/snapshots/system_init_intent_admin.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Local release identity and exact-main publication controls; production deployment is a separate supervised step."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.release.version",
+      "reason": "Only the immutable product release version and its derived runtime observation change."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The version bump must merge through the protected mainline before candidate creation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.candidate VERSION=2.0.1",
+      "reason": "Full release-candidate publication runs explicitly on the merged exact main SHA after this version bump."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_release_version": {
+      "kind": "offline",
+      "target": "verify.product.release.version",
+      "inputs": [
+        "VERSION",
+        "docs/contract/snapshots/system_init_intent_admin.json",
+        "make/tenant_boundary.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Bump the single product version source to 2.0.1, verify it, merge the protected PR, then build and publish the immutable 2.0.1 candidate."
+}
