@@ -161,13 +161,13 @@
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
       "reason": "Read-only Odoo-native capability discovery probe. It is intentionally invoked on demand against the governed daily demo duty before any explorer API or UI work; it does not run from a recurring gate anchor and persists no capability rows.",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "audit.platform_capability_explorer.demo": {
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
       "reason": "Read-only capability explorer runtime probe over the registered local development database. It verifies counts, token freshness, permissions, query counts and identity isolation without writes; it is intentionally on-demand rather than a recurring product gate.",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "audit.scene.config": {
       "disposition": "diagnostic_cli",
@@ -373,13 +373,13 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "已授权 demo 用户走查的手动入口；依赖 daily 运行身份与 EXECUTE_RECORDED_DEMO_JOURNEY 确认及恢复门禁，不能由无目标环境的 CI 自动调用。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "daily.demo.walkthrough.ui": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "已授权 demo 用户走查的手动入口；依赖 daily 运行身份与 EXECUTE_RECORDED_DEMO_JOURNEY 确认及恢复门禁，不能由无目标环境的 CI 自动调用。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "daily.personnel_views": {
       "disposition": "ops_runbook",
@@ -400,7 +400,7 @@
       "disposition": "ops_tooling",
       "owner": "platform-team",
       "reason": "on-demand governed database recreation entry; not selected by a recurring CI lane",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "daily.runtime.database.duty.seed": {
       "disposition": "ops_runbook",
@@ -511,7 +511,7 @@
       "disposition": "demo_runbook",
       "owner": "demo-team",
       "reason": "read-only experience reset planning entry used by the demo iteration runbook",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "demo.frontend.build": {
       "disposition": "ops_runbook",
@@ -542,7 +542,7 @@
       "disposition": "demo_runbook",
       "owner": "demo-team",
       "reason": "governed scenario tick runtime entry used by the demo iteration runbook",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "demo.tenant.verify": {
       "disposition": "ops_runbook",
@@ -718,7 +718,7 @@
       "disposition": "ops_tooling",
       "owner": "platform-team",
       "reason": "operator-facing integration helper for ownership snapshots, fast gate aggregation, detached Quick and merge readiness",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.clean.contract_projection_cache.probe": {
       "disposition": "candidate",
@@ -875,13 +875,13 @@
       "disposition": "local_diagnostic",
       "owner": "platform-team",
       "reason": "local.dev entry identity repair entry invoked only after governed demo sync/upgrade",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.dev.experience_reset.plan": {
       "disposition": "local_diagnostic",
       "owner": "demo-team",
       "reason": "local.dev wrapper for the read-only experience reset planner",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.dev.gate_contract.bounded": {
       "disposition": "local_diagnostic",
@@ -899,13 +899,13 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "仅对已识别归属草稿执行回读/清理的受管恢复入口；需要写租约、精确主体和恢复确认，不能由 CI 自动重放。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.dev.journal.role.identities": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "sc-local-dev 普通会计角色身份只读观察入口；依赖持久 demo 载体，不建立 CI 环境或声明自动测试覆盖。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.dev.restart": {
       "disposition": "history_probe_runbook",
@@ -964,7 +964,7 @@
       "disposition": "local_diagnostic",
       "owner": "demo-team",
       "reason": "local.dev wrapper for the governed scenario tick executor",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.dev.user_permission.rehearsal": {
       "disposition": "local_diagnostic",
@@ -980,7 +980,7 @@
       "disposition": "local_diagnostic",
       "owner": "platform-team",
       "reason": "read-only status probe for the shared local.dev write lease",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "local.sample.health": {
       "disposition": "ops_runbook",
@@ -1787,13 +1787,13 @@
       "disposition": "browser_acceptance_probe",
       "owner": "demo-team",
       "reason": "real /t/demo contract smoke for demo roles; run manually after local.dev identity verification",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.demo.usage_foundation_role_scope.smoke": {
       "disposition": "browser_acceptance_probe",
       "owner": "demo-team",
       "reason": "read-only runtime login/system.init/my.work scope probe for the demo account matrix",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.dev.acceptance.contract": {
       "disposition": "history_probe_runbook",
@@ -2110,13 +2110,13 @@
       "disposition": "browser_acceptance_probe",
       "owner": "platform-team",
       "reason": "Read-only capability explorer browser acceptance is selected by the governed incremental planner and run for the exact candidate; the static lane auditor cannot resolve that dynamic registered check target.",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.frontend.product_configuration_capability.browser": {
       "disposition": "browser_acceptance_probe",
       "owner": "construction-product",
       "reason": "business-full browser acceptance probe for the product configuration capability surface",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.frontend.product_design_system.audit": {
       "disposition": "candidate",
@@ -2277,7 +2277,7 @@
       "disposition": "history_probe_runbook",
       "owner": "platform-team",
       "reason": "Existing public-auth bootstrap probe remains outside this capability explorer batch; its current sandbox failure is recorded separately and is not a dependency of the page-contract declaration.",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.frontend.relation_navigation.diagnostic": {
       "disposition": "history_probe_runbook",
@@ -2418,7 +2418,7 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.analysis 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.capability.browser": {
       "disposition": "local_diagnostic",
@@ -2434,55 +2434,55 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.certificate 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.conditioned.feedback": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.conditioned.feedback 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.cost.feedback": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.cost.feedback 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.create_authority": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.create_authority 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.entry_identity.unit": {
       "disposition": "local_diagnostic",
       "owner": "platform-team",
       "reason": "unit coverage for the local.dev entry identity repair/verify tooling",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.journal.draft": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.journal.draft 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.journal.role": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.journal.role 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.journal.save": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.journal.save 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.native_child.draft": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.native_child.draft 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.payment_request.floorplan.readonly": {
       "disposition": "history_probe_runbook",
@@ -2503,7 +2503,7 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.payroll 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.readiness.browser": {
       "disposition": "local_diagnostic",
@@ -2534,25 +2534,25 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.usability 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.workspace.feedback": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "verify.local.dev.workspace.feedback 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.dev.write_lease.unit": {
       "disposition": "local_diagnostic",
       "owner": "platform-team",
       "reason": "unit coverage for the shared local.dev write lease",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.local.test.template.bundle.orm": {
       "disposition": "local_diagnostic",
       "owner": "platform-team",
       "reason": "EXEC-EFFICIENCY-01 explicit disposable bundle-template runtime proof for requested-module coverage and second-run reuse.",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.menu.navigation_snapshot": {
       "disposition": "diagnostic_cli",
@@ -2943,7 +2943,7 @@
       "disposition": "product_tooling",
       "owner": "construction-product",
       "reason": "product configuration capability manifest guard and service tests; product runbook entry",
-      "review_by": "2026-12-31"
+      "review_by": "2027-03-31"
     },
     "verify.production.promotion.config.preflight": {
       "disposition": "diagnostic_cli",
