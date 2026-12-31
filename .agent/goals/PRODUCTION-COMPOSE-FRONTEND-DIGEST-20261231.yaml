@@ -1,0 +1,17 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231
+  status: active
+  title: Pass expected frontend digest into production Odoo containers
+  formal_product_layer: P4
+  layer_target: production Compose runtime admission
+  module: ops-delivery-tooling
+  objective: >-
+    Forward EXPECTED_FRONTEND_IMAGE_DIGEST into the production Odoo Compose
+    service so database management and runtime entrypoints can enforce the
+    manifest v4 frontend digest contract instead of failing after outer
+    preflight.
+  exclusions:
+    - Product source, contracts, frontend source, database, registry, or business-data changes
+    - Production module upgrades or container activation during local validation
+  run: .agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/run.json

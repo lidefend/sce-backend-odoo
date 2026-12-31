@@ -449,12 +449,16 @@ class StaticContractTests(unittest.TestCase):
         )
         self.assertNotIn("com.sce.frontend.sha256", self.frontend_runtime_dockerfile)
 
-    def test_frontend_digest_is_validated_by_compose_preflight_not_service_env(self):
+    def test_frontend_digest_is_forwarded_from_compose_to_runtime_contract(self):
         self.assertIn(
             "${FRONTEND_IMAGE_REF:?FRONTEND_IMAGE_REF with image@sha256 digest is required}",
             self.compose,
         )
-        self.assertNotIn("EXPECTED_FRONTEND_IMAGE_DIGEST", self.compose)
+        self.assertIn(
+            "EXPECTED_FRONTEND_IMAGE_DIGEST: "
+            "${EXPECTED_FRONTEND_IMAGE_DIGEST:?EXPECTED_FRONTEND_IMAGE_DIGEST is required}",
+            self.compose,
+        )
         preflight = self.release_make.split(
             "release.production.compose.preflight:", 1
         )[1].split("\n\n", 1)[0]
