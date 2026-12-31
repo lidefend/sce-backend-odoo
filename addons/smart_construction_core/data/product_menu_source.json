@@ -2669,41 +2669,46 @@
       "name": "审批策略配置",
       "owner_center": "construction.center.product_configuration",
       "enablement_scope": "configuration",
-      "objective": "为业务单据配置适用审批层级和角色，使提交后产生真实审批步骤。",
+      "objective": "维护公司专属审批规则与步骤，并只读回读由既有角色授权派生的审批岗位人员，使提交后按真实审批链办理。",
       "roles": [
         "business_config_admin"
       ],
       "prerequisites": [
         "目标业务模型或业务类别",
-        "审批角色",
-        "企业审批规则"
+        "有效审批岗位和已授权人员",
+        "公司审批规则"
       ],
       "result_objects": [
         "sc.approval.policy"
       ],
-      "result": "形成生效中的审批策略。",
+      "result": "形成公司专属审批规则；审批岗位人员只读回读既有角色授权结果，运行时再次校验审批人当前资格。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_approval_scope",
-          "purpose": "设置审批岗位人员，供审批策略引用。",
-          "mode": "办理",
-          "declared_intent": "master_data",
+          "purpose": "查看审批岗位及对应人员；人员由系统角色授权结果派生，在系统用户和企业角色分配中维护。",
+          "mode": "回读",
+          "declared_intent": "view",
           "direct_kind": "configuration"
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_approval_policy",
-          "purpose": "维护业务审批范围、层级和审批责任。",
+          "purpose": "维护公司专属审批规则、步骤、金额条件和审批责任；共享产品默认规则保留为只读回退。",
           "mode": "办理",
           "direct_kind": "configuration"
         }
       ],
       "dependencies": [],
       "next_steps": [
-        "审批策略被付款、结算、采购、合同和资源场景消费。"
+        "审批规则与真实审批步骤由付款、采购、合同、结算及资源业务消费；在途审批继续执行已创建实例。"
       ],
-      "exclusions": [],
+      "exclusions": [
+        "不能在审批岗位页创建账号或授予角色；人员继续由系统用户和企业角色分配维护。",
+        "企业不能修改共享产品默认审批规则，只能保存公司专属规则。"
+      ],
       "context": "当前企业；从产品配置进入，完成后回审批策略列表",
-      "references": []
+      "references": [
+        "审批岗位人员由 res.groups 及其当前有效成员派生；公司专属 sc.approval.policy 优先，共享产品默认规则只作回退。"
+      ]
     },
     {
       "key": "config.presentation",

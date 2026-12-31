@@ -35,7 +35,7 @@
             <field name="sequence">10</field>
             <field name="name">项目经理审批资格</field>
             <field name="scope_key">project_manager</field>
-            <field name="note">按项目经理能力组确定审批资格；当前实现不自动限定为单据所属项目的负责人。</field>
+            <field name="note">按项目经理能力组确定审批资格，并在提交和决策时限定为单据所属项目的负责人；其他项目经理不作为该单据审批人。</field>
         </record>
         <record id="approval_scope_material_manager" model="sc.approval.scope">
             <field name="sequence">20</field>
