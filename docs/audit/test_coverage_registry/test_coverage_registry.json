@@ -547,7 +547,8 @@
       "owner": "platform-team",
       "evidence": [
         "make:verify.extension.runtime_context.orm :: /TestExecutionFamilyCatalog (class selection)",
-        "make:verify.extension.runtime_context.orm :: /TestExtensionRuntimeContext (class selection)"
+        "make:verify.extension.runtime_context.orm :: /TestExtensionRuntimeContext (class selection)",
+        "make:verify.local.test.template.asset_store.orm :: /TestExtensionRuntimeContext (class selection)"
       ],
       "disposition": "class-selected"
     },

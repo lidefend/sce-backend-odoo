@@ -6,8 +6,11 @@
     ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
     ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02-PR02/run.json",
     "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md",
+    "make/dev.mk",
     "scripts/dev/local_test_runner.py",
     "scripts/dev/product_test_template_archive.py",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
     "scripts/verify/test_local_test_runner.py",
     "scripts/verify/test_product_test_template_archive.py"
   ],
@@ -40,7 +43,8 @@
         "scripts/dev/local_test_runner.py",
         "scripts/dev/product_test_template_archive.py",
         "scripts/verify/test_local_test_runner.py",
-        "scripts/verify/test_product_test_template_archive.py"
+        "scripts/verify/test_product_test_template_archive.py",
+        "make/dev.mk"
       ]
     }
   },
