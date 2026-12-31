@@ -542,8 +542,9 @@ Group=root
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/etc/letsencrypt /run /var/lib/snapd /var/log/letsencrypt /var/snap ${cert_webroot}
+# Snap-installed Certbot needs writable private state beneath /root/snap.
+ProtectHome=read-only
+ReadWritePaths=/etc/letsencrypt /root/snap /run /var/lib/snapd /var/log/letsencrypt /var/snap ${cert_webroot}
 EOF
 chmod 0644 "${tmp_service}"
 mv -f "${tmp_service}" "/etc/systemd/system/${renewal_service}"

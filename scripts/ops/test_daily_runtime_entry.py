@@ -314,6 +314,16 @@ class DailyRuntimeEntryTest(unittest.TestCase):
         ):
             self.assertIn(token, installer)
 
+    def test_https_renewal_service_allows_snap_certbot_state(self):
+        installer = HTTPS_INSTALLER.read_text(encoding="utf-8")
+        service_start = installer.index('tmp_service="$(mktemp')
+        service_end = installer.index('tmp_timer="$(mktemp', service_start)
+        service_block = installer[service_start:service_end]
+        self.assertIn("ProtectSystem=strict", service_block)
+        self.assertIn("ProtectHome=read-only", service_block)
+        self.assertIn("ReadWritePaths=/etc/letsencrypt /root/snap ", service_block)
+        self.assertNotIn("ProtectHome=true", service_block)
+
     def test_mutating_a_route_database_does_not_change_the_declaration_digest(self):
         entry_doc, _ = shipped()
         digest = entry.entry_digest(entry_doc)
