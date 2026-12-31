@@ -402,7 +402,14 @@ class LocalTemplateAssetStore:
     """Content-addressed immutable template dumps shared through Git common dir."""
 
     def __init__(self, root):
-        self.root = Path(root).resolve()
+        requested = Path(root).expanduser()
+        if requested.is_symlink():
+            raise ValueError("local template asset root must not be a symlink")
+        requested = Path(os.path.abspath(requested))
+        if requested.is_symlink():
+            raise ValueError("local template asset root must not be a symlink")
+        self.requested_root = requested
+        self.root = requested.resolve()
         self.assets = self.root / "assets"
         self.locks = self.root / "locks"
         self.staging = self.root / "staging"
@@ -410,7 +417,7 @@ class LocalTemplateAssetStore:
         self.runtime = self.root / "runtime"
 
     def _ensure_layout(self):
-        if self.root.is_symlink():
+        if self.requested_root.is_symlink() or self.root.is_symlink():
             raise ValueError("local template asset root must not be a symlink")
         if not self.root.exists():
             self.root.mkdir(mode=0o700, parents=True)

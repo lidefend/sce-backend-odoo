@@ -310,6 +310,66 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             self.assertFalse(directory.exists())
             self.assertEqual(sentinel.read_text(), 'keep')
 
+    def test_local_asset_root_symlink_is_rejected_for_all_entrypoints(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            target = root / 'real-store'
+            target.mkdir()
+            sentinel = target / 'existing-resource'
+            sentinel.write_text('must remain')
+            alias = root / 'store-alias'
+            alias.symlink_to(target, target_is_directory=True)
+            operations = {
+                'publish': lambda: archive.LocalTemplateAssetStore(
+                    alias
+                ).publish('a' * 64, [], {}, 'template', {}),
+                'restore': lambda: archive.LocalTemplateAssetStore(
+                    alias
+                ).restore_template(
+                    'a' * 64,
+                    [],
+                    {},
+                    'template',
+                    Mock(),
+                    command=Mock(),
+                ),
+                'cleanup': lambda: archive.LocalTemplateAssetStore(
+                    alias
+                ).cleanup(max_age_seconds=0, apply=True),
+                'cleanup-cli': lambda: archive.main([
+                    'cleanup',
+                    '--root',
+                    str(alias),
+                    '--apply',
+                ]),
+            }
+            with patch.object(archive, '_export_archive') as export, \
+                    patch.object(archive, 'restore_template') as restore:
+                for name, operation in operations.items():
+                    with self.subTest(name=name), self.assertRaisesRegex(
+                        ValueError,
+                        'root must not be a symlink',
+                    ):
+                        operation()
+            export.assert_not_called()
+            restore.assert_not_called()
+            self.assertEqual(sentinel.read_text(), 'must remain')
+            self.assertEqual(list(target.iterdir()), [sentinel])
+
+    def test_dangling_local_asset_root_symlink_is_rejected(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            alias = root / 'dangling-store'
+            alias.symlink_to(
+                root / 'missing-target',
+                target_is_directory=True,
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                'root must not be a symlink',
+            ):
+                archive.LocalTemplateAssetStore(alias)
+
 
 if __name__ == "__main__":
     unittest.main()

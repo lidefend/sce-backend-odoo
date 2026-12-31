@@ -66,10 +66,30 @@
       "cleanup_dry_run_planned": 2,
       "cleanup_removed": 2,
       "evidence": ".runtime/pr02-acceptance/evidence/attempts"
+    },
+    "r1_root_symlink": {
+      "status": "local_validated_remote_pending",
+      "review_finding": "reject a symlink root before resolve",
+      "root_path_checks": [
+        "requested_root",
+        "resolved_root"
+      ],
+      "rejected_entrypoints": [
+        "publish",
+        "restore",
+        "cleanup",
+        "cleanup_cli"
+      ],
+      "dangling_symlink_rejected": true,
+      "registered_unit_tests_passed": 91,
+      "local_iteration_passed": true,
+      "template_key_changed": false,
+      "database_reuse_changed": false,
+      "asset_identity_changed": false
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the PR-02 candidate, publish it through the governed PR flow, and require exact-head CI before independent review.",
+  "next_exact_step": "Commit and push the PR-02 R1 root-symlink fix, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02-PR02",
   "branch": "feature/dev-verify-template-reuse-02-pr02-20261231",
   "status": "verification_pending",

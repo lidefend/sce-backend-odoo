@@ -94,3 +94,22 @@ worktree，B/C 是临时 detached worktree；三者的 Git common dir、镜像�
 
 原始证据副本位于 `.runtime/pr02-acceptance/evidence/attempts/`，包括 B/C 恢复、
 B 身份变化和 A 旧身份继续复用的 receipt、日志与身份文件。
+
+## 独立终审 R1：根路径符号链接拒绝
+
+`LocalTemplateAssetStore` 原先在保存 `root` 前调用 `resolve()`，导致后续
+`is_symlink()` 只能看到已解析目标，无法识别调用者传入的符号链接根目录。
+
+整改后：
+
+- 保存未解析的绝对路径 `requested_root`；
+- 在 `resolve()` 之前检查原始路径和绝对化后的最终根路径是否为符号链接；
+- 每次创建或复检共享库布局时同时检查 `requested_root` 与已解析根目录；
+- publish、restore、cleanup 和 cleanup CLI 共用构造入口，符号链接根目录在接触任何目标
+  资源前 fail-closed；
+- 悬空符号链接同样因 `is_symlink()` 为真而被拒绝；
+- 测试确认拒绝后目标目录已有资源和内容原样保留。
+
+本整改不修改资产身份公式、`template_key`、数据库复用判断、独立 attempt 数据库或
+已经完成的三工作树共享恢复逻辑。运行时指纹缓存损坏恢复和异常中断遗留的
+`staging`/`trash` 回收保留为后续观察，不在本批扩大范围。
