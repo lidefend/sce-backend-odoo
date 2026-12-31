@@ -451,6 +451,19 @@ class InitDataFactInventoryTests(unittest.TestCase):
                     before,
                 )
 
+    def test_static_commands_keep_check_and_write_boundaries(self) -> None:
+        payload = {"summary": {"fact_rows": 0, "by_layer": {}, "by_recommendation": {}}}
+        with patch.object(audit, "check_static_outputs", return_value=payload) as check, \
+                patch.object(audit, "write_static_outputs", return_value=payload) as write, \
+                patch("sys.stdout"):
+            self.assertEqual(audit.main(["static"]), 0)
+            check.assert_called_once_with()
+            write.assert_not_called()
+            check.reset_mock()
+            self.assertEqual(audit.main(["write-static"]), 0)
+            write.assert_called_once_with()
+            check.assert_not_called()
+
     @staticmethod
     def fact(record_id: str, name: str, *, module: str = "smart_construction_core") -> audit.SourceFact:
         return audit.SourceFact(

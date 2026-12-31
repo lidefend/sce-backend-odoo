@@ -2364,11 +2364,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=("static", "check-static", "standard", "demo"),
+        choices=("static", "write-static", "standard", "demo"),
     )
     args = parser.parse_args(argv)
     try:
-        if args.command == "check-static":
+        if args.command == "static":
             payload = check_static_outputs()
             summary = payload["summary"]
             print(
@@ -2377,11 +2377,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"recommendations={json.dumps(summary['by_recommendation'], sort_keys=True)}"
             )
             return 0
-        if args.command == "static":
+        if args.command == "write-static":
             payload = write_static_outputs()
             summary = payload["summary"]
             print(
-                f"[init_data_audit:static] facts={summary['fact_rows']} "
+                f"[init_data_audit:static-write] facts={summary['fact_rows']} "
                 f"layers={json.dumps(summary['by_layer'], sort_keys=True)} "
                 f"recommendations={json.dumps(summary['by_recommendation'], sort_keys=True)}"
             )
