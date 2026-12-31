@@ -3,7 +3,8 @@
 ## 身份与边界
 
 - Branch: `feature/custom-frontend-system-convergence-20261231`
-- Baseline: `b824258806b16f74535ec0574bcb4ffef22b7fe4`
+- Product work baseline: `b824258806b16f74535ec0574bcb4ffef22b7fe4`
+- Main sync baseline: `4a0b47accc72197921bb2abb37b7d3cb492c27d9`
 - Formal Product Layer: P0 platform kernel product
 - Layer Target: Odoo `ir.rule` data-space cache identity and shared form save denial recovery
 - Module: `addons/smart_core`, `frontend/apps/web`
