@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "daf917f31d278f9fff055ae1515e987e8a59065e",
+  "baseline_sha": "e882056b3502388c42f4cfb40628166b0ce7ddde",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101.yaml",
@@ -77,7 +77,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit this publication binding, synchronize the audit branch to exact origin/main through workspace.branch.sync-main, and run affected P4 checks.",
+  "next_exact_step": "Commit the synchronized baseline identity and run affected P4 checks on exact candidate head 8fac9ec4c4fbf045d4048816954a85df7e8d8256.",
   "id": "CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101",
   "branch": "audit/custom-frontend-1489-runtime-20270101",
   "status": "active",
