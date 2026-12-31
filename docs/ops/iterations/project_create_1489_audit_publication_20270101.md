@@ -34,3 +34,27 @@
 `ci.local.iteration` 进一步发现新 clean 探针尚未进入既有增量路径映射，导致分类器
 要求无关的宽验证面。发布候选将两个探针脚本登记到现有 clean probe Rule 及对应
 回归测试，验证它们只选择生命周期与 Playwright 耦合检查，不扩大到产品运行检查。
+
+## 本地验证结果与限制
+
+- `verify.verification.lane_coverage`：PASS，77 tests OK。
+- `verify.frontend.dev.incremental.unit`：PASS，401 tests OK。
+- `verify.agent.ledger.unit`：PASS，18 tests OK。
+- `ci.local.iteration`：宽选测执行到第 18 个目标时，
+  `verify.p0_contract_producer.p0a.descriptor_conformance` 在一次性测试模板中因
+  `SCENE_NATIVE_TARGET_NOT_AUTHORIZED` 失败；最终 2 failed / 4 tests。
+
+失败分类为 `baseline_evidence_defect`，不是本候选引入：当前候选相对 main
+`e882056b3` 对 `addons/` 与 `frontend/apps/web/src/` 的差异为空；main 提交
+`e882056b3` 的 professional_quality_gate、frontend_release_gate、public_guard、
+merge_policy_gate 均为 SUCCESS。该失败由修改中央选测工具触发宽选测带入本地旧模板，
+未纳入本 PR 的修复范围。原始证据：
+
+- `.runtime/audit-publication-1489/verification-lane-coverage.log`
+- `.runtime/audit-publication-1489/frontend-dev-incremental.log`
+- `.runtime/audit-publication-1489/agent-ledger-v2.log`
+- `.runtime/audit-publication-1489/ci-local-iteration-v2.log`
+- `.runtime/test-baseline/1798752386014720200/receipt.json`
+- `.runtime/test-baseline/1798752386014720200/odoo.log`
+
+受保护 PR 的当前精确 HEAD 四项必需检查仍须全部成功，不能用本地 P4 定向结果替代。

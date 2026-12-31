@@ -91,7 +91,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the synchronized baseline identity and run affected P4 checks on exact candidate head 8fac9ec4c4fbf045d4048816954a85df7e8d8256.",
+  "next_exact_step": "Commit the classified local-iteration limitation, refresh the run ledger receipt, and publish the clean audit candidate through the protected PR workflow for exact-head remote required checks.",
   "id": "CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101",
   "branch": "audit/custom-frontend-1489-runtime-20270101",
   "status": "active",
