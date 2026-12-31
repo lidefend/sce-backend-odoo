@@ -1,0 +1,30 @@
+schema_version: 1
+goal:
+  id: CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101
+  title: "#1489 合并后运行态审计工具发布"
+  status: active
+  formal_product_layer: P4 ops delivery tool
+  layer_target: 发布 #1489 合并后运行态验收入口与审计记录
+  module: make/dev.mk, scripts/dev, scripts/audit, docs/ops/iterations, .agent
+  standard_vs_user_specific: platform_engineering_standard
+  why_here: >
+    已验证的 clean 项目创建浏览器入口、覆盖登记和运行态记录属于 P4 验收与治理工具，
+    不改变 P0-P3 产品语义。将其发布到主线可复用本次真实验收方法。
+  why_not_elsewhere: >
+    不修改 smart_core 的权限或缓存逻辑，不修改施工业务模型或前端运行码，不放宽 ACL、
+    record rule、公司范围或数据空间规则；产品修复 PR #1535 已经合并。
+  objective: >
+    把 #1489 合并后运行态验收入口、PASS 证据和治理登记作为独立 P4 提交，通过当前主线
+    基线上的受保护 PR、精确 HEAD 必需检查和合并流程发布。
+  acceptance:
+    - 候选同步到精确 origin/main 基线，分支干净且只包含 P4 验收工具、登记与审计记录。
+    - 本地 P4 静态、覆盖守卫、账本和受影响增量检查非零通过。
+    - 当前精确 PR HEAD 的四项必需检查全部成功。
+    - 通过受保护 PR 合并并在合并后回读主线身份。
+  exclusions:
+    - product_runtime_code_change
+    - acl_or_record_rule_change
+    - data_space_policy_change
+    - production_deployment
+    - new_runtime_data_write
+  rollback: 通过受保护 PR 反向提交或还原合并提交；不涉及数据库、卷或生产部署。
