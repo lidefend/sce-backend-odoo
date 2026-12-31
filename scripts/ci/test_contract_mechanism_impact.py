@@ -78,6 +78,87 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 negative = impact.native_configuration_scope(paths, root=root, base=base)
                 self.assertIn("record lifecycle requires explicit presence/absence mapping", negative["unresolved_fact_scope"])
 
+    def test_removed_duplicate_is_scoped_when_a_later_complete_declaration_owns_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(root), *args],
+                    text=True,
+                ).strip()
+
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            module = Path("addons/smart_construction_core")
+            earlier = module / "views/earlier.xml"
+            owner = module / "views/owner.xml"
+            for path in (earlier, owner):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / module / "__manifest__.py").write_text(repr({
+                "data": [
+                    str(earlier.relative_to(module)),
+                    str(owner.relative_to(module)),
+                ],
+            }))
+            complete_menu = """
+              <menuitem id="shared" name="Shared"
+                        parent="smart_construction_core.menu_sc_business_config_center"
+                        action="smart_construction_core.action_sc_product_scenario_business_scope"
+                        sequence="30"
+                        groups="smart_construction_core.group_sc_cap_business_config_admin"/>
+            """
+            other_record = """
+              <record id="other" model="ir.actions.server">
+                <field name="name">Other</field>
+              </record>
+            """
+            group_overlay = """
+              <record id="shared" model="ir.ui.menu">
+                <field name="groups_id"
+                       eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+              </record>
+            """
+            (root / earlier).write_text(
+                "<odoo>"
+                + complete_menu
+                + group_overlay
+                + other_record
+                + "</odoo>"
+            )
+            (root / owner).write_text("<odoo>" + complete_menu + "</odoo>")
+            git("add", ".")
+            git("commit", "-qm", "baseline")
+            base = git("rev-parse", "HEAD")
+            (root / earlier).write_text("<odoo>" + other_record + "</odoo>")
+
+            scope = impact.native_configuration_scope(
+                [str(earlier)],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn("unresolved_fact_scope", scope)
+            self.assertEqual(
+                scope["record_identities"][str(earlier)],
+                [["other", "ir.actions.server"]],
+            )
+
+            (root / owner).write_text(
+                '<odoo><record id="shared" model="ir.ui.menu">'
+                '<field name="groups_id" eval="[]"/>'
+                '</record></odoo>'
+            )
+            rejected = impact.native_configuration_scope(
+                [str(earlier)],
+                root=root,
+                base=base,
+            )
+            self.assertIn(
+                "record lifecycle requires explicit presence/absence mapping",
+                rejected["unresolved_fact_scope"],
+            )
+
     def test_material_auxiliary_windows_select_only_their_formal_parent_action(self):
         module = impact.ROOT / "addons/smart_construction_core"
         source = "views/core/material_acceptance_views.xml"

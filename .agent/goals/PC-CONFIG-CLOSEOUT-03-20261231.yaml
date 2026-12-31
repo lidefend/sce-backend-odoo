@@ -1,0 +1,46 @@
+schema_version: 1
+
+goal:
+  id: PC-CONFIG-CLOSEOUT-03-20261231
+  title: "企业业务范围与场景启用正式入口收敛"
+  status: active
+  formal_product_layer: "P1 construction product configuration; P4 validation registration"
+  layer_target: >-
+    Product scenario publication and enterprise enablement entry ownership in
+    smart_construction_core and smart_construction_scene.
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Keep product scenario definitions and tenant enablement as separate
+    responsibilities while converging the published enterprise business-scope
+    menu on the existing smart_construction_scene enablement action, removing
+    duplicate menu declarations, and proving enable/disable readback, cache
+    refresh, navigation admission, and direct-access denial.
+  why_here:
+    - smart_construction_core owns standard product menus, actions and scenario facts.
+    - smart_construction_scene owns the existing tenant enablement execution and readback.
+    - The product face must reflect that ownership without creating a parallel action, route, model or enablement store.
+  why_not_elsewhere:
+    - The frontend must not infer enablement or alter navigation authority from labels.
+    - Do not redesign the existing scene runtime, roles or authorization chain.
+    - Downstream remediation PC-04 through PC-07 is outside this batch.
+  blast_radius:
+    - Product scenario definition action and enterprise business-scope menu publication.
+    - Existing smart_construction_scene enterprise enablement action and menu identity.
+    - Generated scenario organization facts and guards that bind menu/action identities.
+    - Product fact closure and affected scene activation tests.
+  acceptance:
+    - Product scenario definitions remain a separate product-maintenance responsibility.
+    - Enterprise enablement uses the existing smart_construction_scene action as the formal execution entry.
+    - Each menu XMLID has one authoritative declaration and the published product face resolves to the formal enablement action.
+    - Tenant enable/disable writes, immediate cache refresh and readback agree, and navigation/direct access use the effective enablement.
+    - Existing product facts, scene enablement storage and authorization semantics are preserved without a new parallel mechanism.
+  exclusions:
+    - No PC-04 through PC-07 remediation.
+    - No scene runtime, authorization model, ACL or Record Rule redesign.
+    - No frontend source change, deployment, persistent database mutation or enterprise business-data write.
+  rollback: >-
+    Revert this branch to restore the previous menu/action publication and
+    guards. No data migration is introduced.

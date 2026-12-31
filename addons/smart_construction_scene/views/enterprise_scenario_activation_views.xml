@@ -50,11 +50,14 @@
     <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
   </record>
 
+  <!-- Retain this historical XMLID for callers, but do not create a second
+       user-facing entry beside the published product-configuration menu. -->
   <menuitem id="menu_sc_enterprise_business_scope"
             name="业务中心维护"
             parent="smart_construction_core.menu_sc_business_config_center"
             action="action_sc_enterprise_scenario_activation"
             sequence="35"
+            active="False"
             groups="smart_construction_core.group_sc_cap_business_config_admin"/>
 
   <record id="view_sc_enterprise_initialization_form_scenario_enablement" model="ir.ui.view">

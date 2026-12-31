@@ -1396,3 +1396,11 @@
 - 必须：候选编排器进入隔离源码前必须移除 ENV_FILE 选择器，隔离构建只消费 tracked source 与显式构建输入
 - 验证：运行 make verify.production.release_contract，确认 build 子进程保留 ENV 但不再继承 ENV_FILE
 - 来源：2.0.1 candidate attempt 20261231T114103Z-3c7767271dc7435b8e23df744a0fa163; scripts/release/test_release_candidate.py::test_isolated_build_does_not_inherit_local_env_file_selector
+
+### PIT-173 — 移除被后置完整声明覆盖的重复菜单声明仍被误判为生命周期变化
+
+- 现象：修复分支只删除同一菜单 XMLID 的前置重复 menuitem 和 groups 覆盖记录后，产品事实选测器报 record lifecycle requires explicit presence/absence mapping，安装态测试在配置对账前即被阻断。
+- 根因：native_configuration_scope 只比较单个变更文件删除前后的记录，没有证明该身份在基线和候选的后续 manifest 数据文件中仍由同一模型的完整声明覆盖；menuitem groups 与 record groups_id 的同义事实也未归一。
+- 必须：移除重复原生声明前必须按 manifest 加载顺序证明后置路径在基线和新候选均完整承接同一身份与模型；仅后置 groups 覆盖不能视为完整承接。menuitem.groups 与 ir.ui.menu.groups_id 作为同一权限字段组归一，但其他字段缺失仍 fail closed。
+- 验证：make verify.ci.precise_selection.unit：266 tests PASS；正例覆盖后置完整 menuitem 承接，负例覆盖后置仅 groups_id 覆盖仍被拒绝；随后 make ci.local.iteration 与唯一产品事实 ORM 1/1 PASS。
+- 来源：PC-CONFIG-CLOSEOUT-03-20261231: .runtime/test-baseline/1798710135707613571/receipt.json 与 .runtime/test-baseline/1798711167820350187/receipt.json；修复后回执 .runtime/test-baseline/1798711476574069486/receipt.json
