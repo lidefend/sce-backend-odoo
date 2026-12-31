@@ -6685,7 +6685,193 @@ def current_execution_identity(root: Path = ROOT) -> dict:
     )
 
 
-def _write_receipt(directory: Path, payload: dict) -> Path:
+LOCAL_TEST_RECEIPT_REFERENCE = re.compile(
+    r"^\[local\.test\] receipt=(.+?)\s*$",
+    re.MULTILINE,
+)
+LOCAL_TEST_COST_FIELDS = (
+    ("status", "status"),
+    ("head", "head"),
+    ("template_module", "templateModule"),
+    ("template_key", "templateKey"),
+    ("template_decision", "templateDecision"),
+    ("database_template_reused", "databaseTemplateReused"),
+    ("template_asset_identity", "templateAssetIdentity"),
+    ("template_asset_store", "templateAssetStore"),
+    ("template_identity_sha256", "templateIdentitySha256"),
+    ("template_observation_digest", "templateObservationDigest"),
+)
+
+
+def _local_test_receipt_reference(root: Path, raw: str) -> tuple[Path | None, str | None]:
+    """Resolve one execution-log reference without escaping the test receipt store."""
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    try:
+        resolved = candidate.resolve(strict=False)
+        allowed = (root / ".runtime/test-baseline").resolve()
+        relative = resolved.relative_to(allowed)
+    except (OSError, ValueError):
+        return None, "receipt_path_outside_allowed_root"
+    if len(relative.parts) != 2 or relative.parts[1] != "receipt.json":
+        return None, "receipt_path_outside_allowed_root"
+    if not resolved.is_file():
+        return None, "receipt_missing"
+    if resolved.stat().st_size > 5 * 1024 * 1024:
+        return None, "receipt_too_large"
+    return resolved, None
+
+
+def _template_operation_summary(
+    root: Path,
+    path: Path,
+    payload: dict,
+    raw: bytes,
+) -> dict:
+    """Copy only allowlisted timing and identity observations from a local-test receipt."""
+    metrics = payload.get("orm_metrics") if isinstance(payload.get("orm_metrics"), dict) else {}
+    operation = {
+        "receipt": _json_path(path, root),
+        "receiptSha256": hashlib.sha256(raw).hexdigest(),
+    }
+    for source, output in LOCAL_TEST_COST_FIELDS:
+        if source in payload:
+            operation[output] = payload[source]
+    for output, *sources in (
+        ("templateAndCloneSeconds", "template_and_clone_seconds"),
+        ("cloneSeconds", "clone_seconds"),
+        ("postTestSeconds", "post_test_seconds"),
+    ):
+        value = next(
+            (
+                candidate
+                for candidate in (metrics.get(source) for source in sources)
+                if isinstance(candidate, (int, float)) and not isinstance(candidate, bool)
+            ),
+            None,
+        )
+        if value is not None:
+            operation[output] = round(float(value), 3)
+    return operation
+
+
+def delivery_cost(
+    root: Path,
+    payload: dict,
+    *,
+    started_monotonic: float,
+    started_epoch: float,
+) -> dict:
+    """Derive one bounded cost view without changing execution or validation authority."""
+    target_results = [
+        row for row in payload.get("targetResults", [])
+        if isinstance(row, dict)
+    ]
+    operations = []
+    unobservable = []
+    seen: set[Path] = set()
+    for row in target_results:
+        raw_log = row.get("log")
+        if not isinstance(raw_log, str) or not raw_log:
+            continue
+        log_path = Path(raw_log)
+        if not log_path.is_absolute():
+            log_path = root / log_path
+        try:
+            log_path.resolve(strict=False).relative_to((root / ".runtime").resolve())
+        except (OSError, ValueError):
+            unobservable.append({
+                "target": row.get("target"),
+                "reason": "log_path_outside_allowed_root",
+            })
+            continue
+        try:
+            log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for reference in LOCAL_TEST_RECEIPT_REFERENCE.findall(log_text):
+            receipt, reason = _local_test_receipt_reference(root, reference)
+            if reason is not None:
+                unobservable.append({
+                    "target": row.get("target"),
+                    "reason": reason,
+                })
+                continue
+            assert receipt is not None
+            if receipt in seen:
+                continue
+            seen.add(receipt)
+            try:
+                raw_receipt = receipt.read_bytes()
+                receipt_payload = json.loads(raw_receipt.decode("utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                unobservable.append({
+                    "target": row.get("target"),
+                    "receipt": _json_path(receipt, root),
+                    "reason": "receipt_unreadable",
+                })
+                continue
+            if not isinstance(receipt_payload, dict):
+                unobservable.append({
+                    "target": row.get("target"),
+                    "receipt": _json_path(receipt, root),
+                    "reason": "receipt_not_an_object",
+                })
+                continue
+            operations.append(
+                _template_operation_summary(root, receipt, receipt_payload, raw_receipt)
+            )
+
+    recorded_seconds = 0.0
+    for row in target_results:
+        if row.get("reusedFrom"):
+            continue
+        duration = row.get("durationSeconds")
+        if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+            recorded_seconds += max(float(duration), 0.0)
+    executed_count = payload.get("executedTargetCount")
+    if not isinstance(executed_count, int) or isinstance(executed_count, bool):
+        executed_count = sum(not row.get("reusedFrom") for row in target_results)
+    elapsed = max(time.monotonic() - started_monotonic, 0.0)
+    return {
+        "schemaVersion": "local-iteration-delivery-cost/v1",
+        "collectionScope": "development_incremental_execution",
+        "startedAtEpoch": round(started_epoch, 3),
+        "finishedAtEpoch": round(started_epoch + elapsed, 3),
+        "wallSeconds": round(elapsed, 3),
+        "targetExecution": {
+            "executedTargetSeconds": round(recorded_seconds, 3),
+            "executedTargetCount": executed_count,
+            "reusedTargetCount": int(payload.get("reusedTargetCount") or 0),
+        },
+        "evidenceReuse": {
+            "reusedTargetCount": int(payload.get("reusedTargetCount") or 0),
+            "sourceReceipts": sorted({
+                row["reusedFrom"]
+                for row in target_results
+                if isinstance(row.get("reusedFrom"), str)
+            }),
+        },
+        "templateOperations": operations,
+        "unobservable": unobservable,
+    }
+
+
+def _write_receipt(
+    directory: Path,
+    payload: dict,
+    *,
+    root: Path,
+    started_monotonic: float,
+    started_epoch: float,
+) -> Path:
+    payload["deliveryCost"] = delivery_cost(
+        root,
+        payload,
+        started_monotonic=started_monotonic,
+        started_epoch=started_epoch,
+    )
     path = directory / "receipt.json"
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
@@ -7149,6 +7335,9 @@ def execute_targets(
     prepared_targets: list[str] | None = None,
     unified_consumption: dict | None = None,
 ) -> int:
+    iteration_started_monotonic = time.monotonic()
+    iteration_started_epoch = time.time()
+
     def verify_unified_candidate():
         if unified_consumption is not None:
             from scripts.ops.validation_plan import verify_local_candidate
@@ -7395,7 +7584,13 @@ def execute_targets(
         )
     if payload["status"] == "blocked":
         receipt_directory = _execution_directory(root, receipt_dir)
-        receipt = _write_receipt(receipt_directory, payload)
+        receipt = _write_receipt(
+            receipt_directory,
+            payload,
+            root=root,
+            started_monotonic=iteration_started_monotonic,
+            started_epoch=iteration_started_epoch,
+        )
         write_state(
             root=root,
             status="blocked",
@@ -7441,7 +7636,13 @@ def execute_targets(
         else:
             payload.update(status="not_run", reason="no relevant L2 checks")
         receipt_directory = _execution_directory(root, receipt_dir)
-        receipt = _write_receipt(receipt_directory, payload)
+        receipt = _write_receipt(
+            receipt_directory,
+            payload,
+            root=root,
+            started_monotonic=iteration_started_monotonic,
+            started_epoch=iteration_started_epoch,
+        )
         if reused_rows:
             write_incremental_index(
                 root,
@@ -7529,7 +7730,13 @@ def execute_targets(
             verificationPassed=True,
             executedTargetCount=0,
         )
-        receipt = _write_receipt(receipt_directory, payload)
+        receipt = _write_receipt(
+            receipt_directory,
+            payload,
+            root=root,
+            started_monotonic=iteration_started_monotonic,
+            started_epoch=iteration_started_epoch,
+        )
         write_state(
             root=root,
             status="passed",
@@ -7735,7 +7942,13 @@ def execute_targets(
     if resume_receipt is not None:
         payload["sourceReceipt"] = _json_path(resume_receipt, root)
     payload["reused"] = bool(reused)
-    receipt = _write_receipt(receipt_directory, payload)
+    receipt = _write_receipt(
+        receipt_directory,
+        payload,
+        root=root,
+        started_monotonic=iteration_started_monotonic,
+        started_epoch=iteration_started_epoch,
+    )
     returncode = {
         "passed": 0,
         "failed": 1,
