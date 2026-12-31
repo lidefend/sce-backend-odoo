@@ -1,19 +1,26 @@
 """Exact, optional transport of the synthetic product ORM installation template."""
 from __future__ import annotations
 
+import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tarfile
+import tempfile
+import time
 
 
 ARCHIVE_NAME = "sce-product-fact-template"
 ARCHIVE_VERSION = 2
 INSTALL_IDENTITY_NAME = "sce-product-template-installation.json"
 IDENTITY_RE = re.compile(r"[a-f0-9]{64}")
+LOCAL_STORE_DIRECTORY = "sce-product-template-assets-v1"
 
 
 def archive_directory():
@@ -195,6 +202,42 @@ def archive_identity(*, schema, odoo_runtime, postgres_image, base_image, profil
     return _digest_object(identity)
 
 
+def _portable_profile(profile):
+    return {
+        key: value
+        for key, value in profile.items()
+        if not any(
+            marker in key
+            for marker in ("PASSWORD", "PASSWD", "SECRET", "TOKEN")
+        )
+    }
+
+
+def local_asset_identity(
+    *,
+    template_key,
+    schema,
+    installation_sources,
+    odoo_runtime,
+    postgres_image,
+    base_image,
+    profile,
+    template_module,
+):
+    """Bind all restore-critical facts for one immutable local template asset."""
+    return _digest_object({
+        "version": ARCHIVE_VERSION,
+        "template_key": template_key,
+        "schema": schema,
+        "installation_sources": installation_sources,
+        "odoo_runtime": odoo_runtime,
+        "base_image": base_image,
+        "postgres_image": postgres_image,
+        "profile": _portable_profile(profile),
+        "template_module": template_module,
+    })
+
+
 def file_digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -264,9 +307,7 @@ def _contains_credentials(pg, dump, env, secrets):
         return decoded.wait() != 0
 
 
-def export_template(directory, identity, pg, env, database, profile):
-    if os.environ.get("GITHUB_REF") != "refs/heads/main" and not scoped_pull_request_cache():
-        return False
+def _export_archive(directory, identity, pg, env, database, profile):
     directory.mkdir(mode=0o700, exist_ok=True)
     dump = directory / "template.dump"
     manifest = directory / "identity.json"
@@ -284,11 +325,303 @@ def export_template(directory, identity, pg, env, database, profile):
             return False
         digest = file_digest(scratch)
         scratch.replace(dump)
-        manifest.write_text(json.dumps({
-            "version": ARCHIVE_VERSION, "identity": identity, "dump_sha256": digest,
-        }) + "\n")
+        _write_json_atomic(manifest, {
+            "version": ARCHIVE_VERSION,
+            "identity": identity,
+            "dump_sha256": digest,
+        })
         return True
     except (OSError, subprocess.SubprocessError):
         return False
     finally:
         scratch.unlink(missing_ok=True)
+
+
+def export_template(directory, identity, pg, env, database, profile):
+    if os.environ.get("GITHUB_REF") != "refs/heads/main" and not scoped_pull_request_cache():
+        return False
+    return _export_archive(directory, identity, pg, env, database, profile)
+
+
+def _write_json_atomic(path, value, *, mode=0o600):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise ValueError("unsafe shared template identity path")
+    descriptor, temporary = tempfile.mkstemp(
+        prefix="." + path.name + ".",
+        dir=path.parent,
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(value, indent=2) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _fsync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _make_immutable(path, *, include_root=True):
+    for child in sorted(path.rglob("*"), reverse=True):
+        if child.is_symlink():
+            continue
+        if child.is_dir():
+            os.chmod(child, 0o500)
+        elif child.is_file():
+            os.chmod(child, 0o400)
+    if include_root:
+        os.chmod(path, 0o500)
+
+
+def _remove_store_path(path):
+    if path.is_symlink() or not path.is_dir():
+        path.unlink(missing_ok=True)
+        return
+    for child in path.rglob("*"):
+        if child.is_symlink():
+            continue
+        if child.is_dir():
+            os.chmod(child, 0o700)
+        elif child.is_file():
+            os.chmod(child, 0o600)
+    os.chmod(path, 0o700)
+    shutil.rmtree(path)
+
+
+class LocalTemplateAssetStore:
+    """Content-addressed immutable template dumps shared through Git common dir."""
+
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.assets = self.root / "assets"
+        self.locks = self.root / "locks"
+        self.staging = self.root / "staging"
+        self.trash = self.root / "trash"
+        self.runtime = self.root / "runtime"
+
+    def _ensure_layout(self):
+        if self.root.is_symlink():
+            raise ValueError("local template asset root must not be a symlink")
+        if not self.root.exists():
+            self.root.mkdir(mode=0o700, parents=True)
+        if not self.root.is_dir():
+            raise ValueError("local template asset root must be a directory")
+        for path in (
+            self.assets,
+            self.locks,
+            self.staging,
+            self.trash,
+            self.runtime,
+        ):
+            if path.is_symlink():
+                raise ValueError("unsafe local template asset directory")
+            path.mkdir(mode=0o700, exist_ok=True)
+
+    @contextmanager
+    def _lock(self, name, *, exclusive, blocking=True):
+        if not re.fullmatch("[a-z0-9_-]+", name):
+            raise ValueError("invalid local template asset lock")
+        self._ensure_layout()
+        path = self.locks / (name + ".lock")
+        if path.is_symlink():
+            raise ValueError("unsafe local template asset lock")
+        with path.open("a+b") as handle:
+            operation = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+            if not blocking:
+                operation |= fcntl.LOCK_NB
+            try:
+                fcntl.flock(handle.fileno(), operation)
+            except BlockingIOError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+    def _asset_directory(self, identity):
+        if not IDENTITY_RE.fullmatch(str(identity or "")):
+            raise ValueError("invalid local template asset identity")
+        shard = self.assets / identity[:2]
+        directory = shard / identity
+        if shard.is_symlink() or directory.is_symlink():
+            raise ValueError("unsafe local template asset symlink")
+        return directory
+
+    def runtime_fingerprint(self, image_id):
+        self._ensure_layout()
+        cache_name = hashlib.sha256(image_id.encode()).hexdigest()
+        cache = self.runtime / (cache_name + ".json")
+        with self._lock("runtime_" + cache_name, exclusive=True):
+            try:
+                if cache.is_symlink():
+                    raise ValueError("unsafe runtime identity cache")
+                value = json.loads(cache.read_text())
+                digest = value.get("runtime_sha256")
+                if (
+                    isinstance(value, dict)
+                    and value.get("odoo_image_id") == image_id
+                    and isinstance(digest, str)
+                    and IDENTITY_RE.fullmatch(digest)
+                ):
+                    return digest
+            except (OSError, ValueError, AttributeError):
+                pass
+            digest = odoo_runtime_fingerprint(image_id)
+            if not IDENTITY_RE.fullmatch(str(digest or "")):
+                raise ValueError("invalid Odoo runtime fingerprint")
+            _write_json_atomic(cache, {
+                "odoo_image_id": image_id,
+                "runtime_sha256": digest,
+            }, mode=0o400)
+            return digest
+
+    def restore_template(
+        self,
+        identity,
+        pg,
+        env,
+        database,
+        installed,
+        *,
+        command,
+    ):
+        directory = self._asset_directory(identity)
+        with self._lock("asset_" + identity, exclusive=False):
+            return restore_template(
+                directory,
+                identity,
+                pg,
+                env,
+                database,
+                installed,
+                command=command,
+            )
+
+    def publish(self, identity, pg, env, database, profile):
+        directory = self._asset_directory(identity)
+        with self._lock("asset_" + identity, exclusive=True):
+            if validated_archive(directory, identity) is not None:
+                return False
+            if os.path.lexists(directory):
+                quarantine = self._quarantine(directory, identity)
+                _remove_store_path(quarantine)
+            staging = Path(tempfile.mkdtemp(
+                prefix=identity + "-",
+                dir=self.staging,
+            ))
+            published = False
+            try:
+                if not _export_archive(
+                    staging,
+                    identity,
+                    pg,
+                    env,
+                    database,
+                    profile,
+                ):
+                    return False
+                if validated_archive(staging, identity) is None:
+                    return False
+                for path in (staging / "template.dump", staging / "identity.json"):
+                    with path.open("r+b") as stream:
+                        os.fsync(stream.fileno())
+                _make_immutable(staging, include_root=False)
+                directory.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                os.replace(staging, directory)
+                _fsync_directory(directory.parent)
+                published = validated_archive(directory, identity) is not None
+                if not published:
+                    quarantine = self._quarantine(directory, identity)
+                    _remove_store_path(quarantine)
+                else:
+                    os.chmod(directory, 0o500)
+                return published
+            finally:
+                if staging.exists():
+                    _remove_store_path(staging)
+
+    def _quarantine(self, directory, identity):
+        target = self.trash / (
+            identity + "." + str(os.getpid()) + "." + str(time.time_ns())
+        )
+        os.replace(directory, target)
+        return target
+
+    def cleanup(self, *, max_age_seconds, now=None, apply=False):
+        if max_age_seconds < 0:
+            raise ValueError("max_age_seconds must be non-negative")
+        current = time.time() if now is None else now
+        result = {"planned": [], "removed": [], "busy": [], "recent": []}
+        if not self.assets.is_dir():
+            return result
+        for shard in sorted(self.assets.iterdir()):
+            if not shard.is_dir() or shard.is_symlink():
+                continue
+            for directory in sorted(shard.iterdir()):
+                if (
+                    not directory.is_dir()
+                    or directory.is_symlink()
+                    or not IDENTITY_RE.fullmatch(directory.name)
+                ):
+                    continue
+                identity = directory.name
+                with self._lock(
+                    "asset_" + identity,
+                    exclusive=True,
+                    blocking=False,
+                ) as acquired:
+                    if not acquired:
+                        result["busy"].append(identity)
+                        continue
+                    if not os.path.lexists(directory):
+                        continue
+                    if current - directory.stat().st_mtime < max_age_seconds:
+                        result["recent"].append(identity)
+                        continue
+                    result["planned"].append(identity)
+                    if apply:
+                        quarantine = self._quarantine(directory, identity)
+                        _remove_store_path(quarantine)
+                        result["removed"].append(identity)
+        return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Inspect or safely clean shared local template assets.",
+    )
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    cleanup = subcommands.add_parser("cleanup")
+    cleanup.add_argument("--root", type=Path)
+    cleanup.add_argument("--older-than-days", type=float, default=30.0)
+    cleanup.add_argument("--apply", action="store_true")
+    args = parser.parse_args(argv)
+    root = args.root
+    if root is None:
+        common = subprocess.check_output(
+            ["git", "rev-parse", "--git-common-dir"],
+            text=True,
+            timeout=30,
+        ).strip()
+        root = Path(common).resolve() / LOCAL_STORE_DIRECTORY
+    result = LocalTemplateAssetStore(root).cleanup(
+        max_age_seconds=args.older_than_days * 86400,
+        apply=args.apply,
+    )
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

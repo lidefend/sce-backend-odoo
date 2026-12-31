@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
+import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,6 +12,16 @@ from scripts.dev import product_test_template_archive as archive
 
 
 class TestProductTestTemplateArchive(unittest.TestCase):
+    def write_asset(self, directory, identity, payload=b"fixture"):
+        directory.mkdir(parents=True, exist_ok=True)
+        dump = directory / "template.dump"
+        dump.write_bytes(payload)
+        (directory / "identity.json").write_text(json.dumps({
+            "version": archive.ARCHIVE_VERSION,
+            "identity": identity,
+            "dump_sha256": archive.file_digest(dump),
+        }))
+
     def test_identity_reuses_rotating_test_credentials_only(self):
         start = {
             "schema": "install-inputs",
@@ -122,6 +134,180 @@ class TestProductTestTemplateArchive(unittest.TestCase):
         with patch.dict(archive.os.environ, {"GITHUB_REF": "refs/pull/1351/merge"}), patch.object(archive.subprocess, "run") as run:
             self.assertFalse(archive.export_template(Path("/absent"), "a" * 64, [], {}, "template", {}))
         run.assert_not_called()
+
+    def test_local_asset_identity_binds_restore_inputs_without_credentials(self):
+        start = {
+            'template_key': 'a' * 64,
+            'schema': 'b' * 64,
+            'installation_sources': 'c' * 64,
+            'odoo_runtime': 'd' * 64,
+            'base_image': 'odoo@sha256:' + 'e' * 64,
+            'postgres_image': 'sha256:' + 'f' * 64,
+            'template_module': 'smart_core',
+            'profile': {
+                'DB_NAME': 'sc_test',
+                'DB_PASSWORD': 'changing-secret',
+                'JWT_SECRET': 'changing-secret',
+            },
+        }
+        changed_profile = {
+            **start,
+            'profile': {
+                **start['profile'],
+                'DB_PASSWORD': 'rotated-secret',
+                'JWT_SECRET': 'rotated-secret',
+            },
+        }
+        self.assertEqual(
+            archive.local_asset_identity(**start),
+            archive.local_asset_identity(**changed_profile),
+        )
+        for key in (
+            'template_key',
+            'schema',
+            'installation_sources',
+            'odoo_runtime',
+            'base_image',
+            'postgres_image',
+            'template_module',
+        ):
+            with self.subTest(key=key):
+                self.assertNotEqual(
+                    archive.local_asset_identity(**start),
+                    archive.local_asset_identity(
+                        **{**start, key: 'changed'}
+                    ),
+                )
+
+    def test_local_runtime_fingerprint_is_cached_across_store_instances(self):
+        with TemporaryDirectory() as scratch:
+            store = archive.LocalTemplateAssetStore(scratch)
+            image = 'sha256:' + '1' * 64
+            with patch.object(
+                archive,
+                'odoo_runtime_fingerprint',
+                return_value='2' * 64,
+            ) as fingerprint:
+                self.assertEqual(
+                    store.runtime_fingerprint(image),
+                    '2' * 64,
+                )
+                self.assertEqual(
+                    archive.LocalTemplateAssetStore(
+                        scratch
+                    ).runtime_fingerprint(image),
+                    '2' * 64,
+                )
+            fingerprint.assert_called_once_with(image)
+
+    def test_local_asset_publish_is_atomic_immutable_and_single_winner(self):
+        identity = 'a' * 64
+        calls = []
+
+        def export(directory, asset_identity, pg, env, database, profile):
+            calls.append(directory)
+            time.sleep(0.03)
+            self.write_asset(directory, asset_identity)
+            return True
+
+        with TemporaryDirectory() as scratch:
+            store = archive.LocalTemplateAssetStore(scratch)
+            results = []
+            with patch.object(
+                archive,
+                '_export_archive',
+                side_effect=export,
+            ):
+                threads = [
+                    threading.Thread(
+                        target=lambda: results.append(
+                            store.publish(
+                                identity,
+                                [],
+                                {},
+                                'template',
+                                {},
+                            )
+                        )
+                    )
+                    for _ in range(2)
+                ]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+            self.assertEqual(sorted(results), [False, True])
+            self.assertEqual(len(calls), 1)
+            directory = store._asset_directory(identity)
+            self.assertEqual(
+                archive.validated_archive(directory, identity),
+                directory / 'template.dump',
+            )
+            self.assertEqual(
+                (directory / 'template.dump').stat().st_mode & 0o777,
+                0o400,
+            )
+            self.assertEqual(
+                directory.stat().st_mode & 0o777,
+                0o500,
+            )
+            self.assertEqual(list(store.staging.iterdir()), [])
+            self.assertFalse(
+                store.publish(identity, [], {}, 'template', {})
+            )
+
+    def test_local_asset_publish_does_not_expose_failed_staging(self):
+        identity = 'b' * 64
+
+        def export(directory, asset_identity, pg, env, database, profile):
+            self.write_asset(directory, asset_identity)
+            return False
+
+        with TemporaryDirectory() as scratch:
+            store = archive.LocalTemplateAssetStore(scratch)
+            with patch.object(
+                archive,
+                '_export_archive',
+                side_effect=export,
+            ):
+                self.assertFalse(
+                    store.publish(identity, [], {}, 'template', {})
+                )
+            self.assertFalse(
+                store._asset_directory(identity).exists()
+            )
+            self.assertEqual(list(store.staging.iterdir()), [])
+
+    def test_local_asset_cleanup_respects_active_restore_lock(self):
+        identity = 'c' * 64
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            store = archive.LocalTemplateAssetStore(root)
+            directory = store._asset_directory(identity)
+            self.write_asset(directory, identity)
+            old = time.time() - 100
+            directory.touch()
+            os_time = archive.os.utime
+            os_time(directory, (old, old))
+            sentinel = root / 'other-worktree-resource'
+            sentinel.write_text('keep')
+            with store._lock(
+                'asset_' + identity,
+                exclusive=False,
+            ):
+                blocked = store.cleanup(
+                    max_age_seconds=10,
+                    apply=True,
+                )
+            self.assertEqual(blocked['busy'], [identity])
+            self.assertTrue(directory.exists())
+            removed = store.cleanup(
+                max_age_seconds=10,
+                apply=True,
+            )
+            self.assertEqual(removed['removed'], [identity])
+            self.assertFalse(directory.exists())
+            self.assertEqual(sentinel.read_text(), 'keep')
 
 
 if __name__ == "__main__":

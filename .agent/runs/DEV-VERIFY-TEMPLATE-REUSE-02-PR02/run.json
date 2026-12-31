@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9c9d1befc5f5a5a4c81cef54d823e1edd0f22e2d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02-PR02/run.json",
+    "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_product_test_template_archive.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline P4 unit tests plus governed disposable local.test attempts; no persistent product or tenant database mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "PR-02 changes local template storage and its restore/publication integration; this registered unit target covers archive and runner behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate PR-02 against the current main before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 infrastructure change does not qualify or publish a product release."
+    }
+  },
+  "checks": {
+    "template_asset_store": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement the content-addressed local immutable template asset store, integrate it into local_test_runner, and add unit and three-worktree acceptance coverage.",
+  "id": "DEV-VERIFY-TEMPLATE-REUSE-02-PR02",
+  "branch": "feature/dev-verify-template-reuse-02-pr02-20261231",
+  "status": "active",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
+  "record": "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md"
+}

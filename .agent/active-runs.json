@@ -71,6 +71,7 @@
     "feature/demo-iteration-line-20261020": ".agent/runs/DEMO-USAGE-FOUNDATION-20261020/run.json",
     "feature/dev-verify-perf-01": ".agent/runs/DEV-VERIFY-PERF-01/run.json",
     "feature/dev-verify-template-reuse-02-20261231": ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02/run.json",
+    "feature/dev-verify-template-reuse-02-pr02-20261231": ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02-PR02/run.json",
     "feature/enterprise-center-onboarding-20261123": ".agent/runs/ENTERPRISE-CENTER-ONBOARDING-20261123/run.json",
     "feature/exec-efficiency-01-20261121": ".agent/runs/EXEC-EFFICIENCY-01-20261121/run.json",
     "feature/fast-lane-01-dual-channel-20261123": ".agent/runs/FAST-LANE-01-IMPLEMENT/run.json",

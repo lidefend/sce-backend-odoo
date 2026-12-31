@@ -101,6 +101,7 @@ Generated from repository source files. This report is informational during the 
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
+| 1670 | Python source | `scripts/dev/local_test_runner.py` |
 | 1669 | Python source | `scripts/release/release_publication.py` |
 | 1657 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
@@ -114,7 +115,6 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1564 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
-| 1553 | Python source | `scripts/dev/local_test_runner.py` |
 | 1552 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
