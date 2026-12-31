@@ -553,6 +553,27 @@ INFO attempt odoo.service.server: 1 post-tests in 3.42s, 456 queries"""
                 dict(modules=71, seconds=236.97, sql=352793, extra_sql=352794)])
             self.assertEqual(metrics['clone_seconds'], 0.44)
 
+    def test_template_phase_timings_keep_rebuild_and_restore_distinct(self):
+        with tempfile.TemporaryDirectory() as folder:
+            metrics = runner.preparation_metrics(
+                Path(folder),
+                'attempt',
+                0.75,
+                timings={
+                    'lock_acquisition_seconds': 0.0012,
+                    'runtime_startup_seconds': 3.3333,
+                    'template_restore_seconds': 4.4444,
+                    'template_rebuild_seconds': None,
+                    'template_asset_publish_seconds': 0.0,
+                },
+            )
+        self.assertEqual(metrics['clone_seconds'], 0.75)
+        self.assertEqual(metrics['lock_acquisition_seconds'], 0.001)
+        self.assertEqual(metrics['runtime_startup_seconds'], 3.333)
+        self.assertEqual(metrics['template_restore_seconds'], 4.444)
+        self.assertIsNone(metrics['template_rebuild_seconds'])
+        self.assertEqual(metrics['template_asset_publish_seconds'], 0)
+
     def test_administrative_sql_excludes_non_sql_and_resets(self):
         counters = {}
         token = runner._CONTROL_SQL.set(counters)

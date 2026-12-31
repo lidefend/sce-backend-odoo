@@ -684,7 +684,10 @@ RULES = (
          ("verify.frontend.relation_read_closure.guard",)),
     Rule(("scripts/verify/x2many_inline_edit_guard.py",),
          ("verify.frontend.x2many_inline_edit.guard",)),
-    Rule(("scripts/ci/lane_telemetry.py",),
+    Rule((
+        "scripts/ci/lane_telemetry.py",
+        "scripts/ops/local_iteration_lane.py",
+    ),
          ("verify.lane.telemetry.unit",)),
     Rule((
         'frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue',
@@ -6754,7 +6757,80 @@ def _template_operation_summary(
         )
         if value is not None:
             operation[output] = round(float(value), 3)
+    for output, source in (
+        ("templateRestoreSeconds", "template_restore_seconds"),
+        ("templateRebuildSeconds", "template_rebuild_seconds"),
+        ("templateAssetPublishSeconds", "template_asset_publish_seconds"),
+        ("lockAcquisitionSeconds", "lock_acquisition_seconds"),
+    ):
+        value = metrics.get(source)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            operation[output] = round(float(value), 3)
     return operation
+
+
+def interval_union_seconds(spans: list[dict]) -> float:
+    """Return wall-clock union for validated [start, end] intervals."""
+    intervals = []
+    for span in spans:
+        start = span.get("startedAtEpoch")
+        end = span.get("finishedAtEpoch")
+        if (
+            isinstance(start, (int, float))
+            and not isinstance(start, bool)
+            and isinstance(end, (int, float))
+            and not isinstance(end, bool)
+            and end >= start
+        ):
+            intervals.append((float(start), float(end)))
+    if not intervals:
+        return 0.0
+    intervals.sort()
+    merged = [list(intervals[0])]
+    for start, end in intervals[1:]:
+        if start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return round(sum(end - start for start, end in merged), 3)
+
+
+def delivery_failure_owner(payload: dict) -> str | None:
+    """Classify only the bounded failure shapes emitted by the local executor."""
+    status = payload.get("status")
+    if status == "passed":
+        return None
+    if status == "blocked":
+        reason = str(payload.get("reason") or "").lower()
+        if (
+            payload.get("environmentMissing")
+            or "toolchain dependencies" in reason
+            or "environment" in reason
+            or "lock" in reason
+            or "concurrent" in reason
+        ):
+            return "environment_defect"
+        if "evidence" in reason or "receipt" in reason:
+            return "baseline_evidence_defect"
+        return "validation_tool_defect"
+    if status == "failed":
+        rows = [
+            row for row in payload.get("targetResults", [])
+            if isinstance(row, dict) and row.get("status") == "failed"
+        ]
+        tool_reasons = (
+            "zero collected tests",
+            "skipped every collected test",
+            "no successful final runner summary",
+            "failed final runner summary",
+        )
+        if rows and all(
+            any(fragment in str(row.get("statusReason") or "").lower() for fragment in tool_reasons)
+            for row in rows
+        ):
+            return "validation_tool_defect"
+        return "product_defect"
+    return None
 
 
 def delivery_cost(
@@ -6842,6 +6918,20 @@ def delivery_cost(
         duration = row.get("durationSeconds")
         if isinstance(duration, (int, float)) and not isinstance(duration, bool):
             recorded_seconds += max(float(duration), 0.0)
+    target_intervals = [
+        {
+            "target": row.get("target"),
+            "startedAtEpoch": row.get("startedAtEpoch"),
+            "finishedAtEpoch": row.get("finishedAtEpoch"),
+        }
+        for row in target_results
+        if not row.get("reusedFrom")
+        and isinstance(row.get("startedAtEpoch"), (int, float))
+        and not isinstance(row.get("startedAtEpoch"), bool)
+        and isinstance(row.get("finishedAtEpoch"), (int, float))
+        and not isinstance(row.get("finishedAtEpoch"), bool)
+        and row["finishedAtEpoch"] >= row["startedAtEpoch"]
+    ]
     executed_count = payload.get("executedTargetCount")
     if not isinstance(executed_count, int) or isinstance(executed_count, bool):
         executed_count = sum(not row.get("reusedFrom") for row in target_results)
@@ -6852,10 +6942,13 @@ def delivery_cost(
         "startedAtEpoch": round(started_epoch, 3),
         "finishedAtEpoch": round(started_epoch + elapsed, 3),
         "wallSeconds": round(elapsed, 3),
+        "failureOwner": delivery_failure_owner(payload),
         "targetExecution": {
             "executedTargetSeconds": round(recorded_seconds, 3),
             "executedTargetCount": executed_count,
             "reusedTargetCount": int(payload.get("reusedTargetCount") or 0),
+            "intervalUnionSeconds": interval_union_seconds(target_intervals),
+            "intervals": target_intervals,
         },
         "evidenceReuse": {
             "reusedTargetCount": int(payload.get("reusedTargetCount") or 0),
@@ -7141,7 +7234,8 @@ def _run_make_target(
         command.extend(["-o", prerequisite])
     command.append(target)
     execution_kind = target_execution_kind(target)
-    started = time.time()
+    started_monotonic = time.monotonic()
+    started_epoch = time.time()
     try:
         # Incremental ORM targets share the profile-selected schema-bound test
         # template and clone a fresh database per target. A caller may select a
@@ -7163,7 +7257,8 @@ def _run_make_target(
             check=False,
         )
     except OSError as exc:
-        duration = time.time() - started
+        duration = time.monotonic() - started_monotonic
+        finished_epoch = started_epoch + duration
         log_path.write_text(
             f"COMMAND: {' '.join(command)}\nSTATUS: blocked\nREASON: {exc}\n",
             encoding="utf-8",
@@ -7177,12 +7272,15 @@ def _run_make_target(
             "testCount": None,
             "testExecutionEvidence": "none",
             "durationSeconds": round(duration, 3),
+            "startedAtEpoch": round(started_epoch, 3),
+            "finishedAtEpoch": round(finished_epoch, 3),
             "reason": str(exc),
             "log": str(log_path),
             "logSha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
         }
     except KeyboardInterrupt:
-        duration = time.time() - started
+        duration = time.monotonic() - started_monotonic
+        finished_epoch = started_epoch + duration
         log_path.write_text(
             f"COMMAND: {' '.join(command)}\nSTATUS: interrupted\n",
             encoding="utf-8",
@@ -7196,10 +7294,13 @@ def _run_make_target(
             "testCount": None,
             "testExecutionEvidence": "none",
             "durationSeconds": round(duration, 3),
+            "startedAtEpoch": round(started_epoch, 3),
+            "finishedAtEpoch": round(finished_epoch, 3),
             "log": str(log_path),
             "logSha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
         }
-    duration = time.time() - started
+    duration = time.monotonic() - started_monotonic
+    finished_epoch = started_epoch + duration
     output = result.stdout or ""
     log_path.write_text(output, encoding="utf-8")
     metrics = test_execution_metrics(output)
@@ -7241,6 +7342,8 @@ def _run_make_target(
         "status": status,
         "returncode": result.returncode,
         "durationSeconds": round(duration, 3),
+        "startedAtEpoch": round(started_epoch, 3),
+        "finishedAtEpoch": round(finished_epoch, 3),
         "log": str(log_path),
         "logSha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
         **metrics,

@@ -315,6 +315,43 @@ class BaselineIterationExecutionPolicyGuardTests(unittest.TestCase):
                 guard.validate(root),
             )
 
+    def test_iteration_policy_follows_telemetry_execution_target(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            path = root / "make/ci.mk"
+            text = path.read_text(encoding="utf-8")
+            public = guard._target_block(text, guard.ITERATION_TARGET)
+            execute = public.replace(
+                guard.ITERATION_TARGET + ":",
+                guard.ITERATION_EXECUTE_TARGET + ":",
+                1,
+            )
+            wrapper = (
+                f"{guard.ITERATION_TARGET}: guard.prod.forbid\n"
+                "\t@python3 scripts/ops/local_iteration_lane.py "
+                f"{guard.ITERATION_TARGET} -- $(MAKE) --no-print-directory "
+                f"{guard.ITERATION_EXECUTE_TARGET}"
+            )
+            path.write_text(
+                text.replace(public, wrapper + "\n\n" + execute),
+                encoding="utf-8",
+            )
+            self.assertEqual(guard.validate(root), [])
+
+            path.write_text(
+                path.read_text(encoding="utf-8").replace(
+                    "\t@python3 scripts/verify/frontend_dev_incremental.py "
+                    "--execute-worktree",
+                    "",
+                ),
+                encoding="utf-8",
+            )
+            self.assertTrue(any(
+                "missing lightweight contract" in error
+                for error in guard.validate(root)
+            ))
+
     def test_quick_target_requires_deduplicated_frontend_prerequisites(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

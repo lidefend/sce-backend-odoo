@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -65,6 +66,12 @@ RECORD_FIELDS = (
     "failure_owner",
     "recorded_at",
 )
+OPTIONAL_RECORD_FIELDS = ("receipt", "timing")
+TIMING_FIELDS = frozenset({
+    "incremental_executor_seconds",
+    "outside_incremental_executor_seconds",
+    "target_interval_union_seconds",
+})
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -102,7 +109,12 @@ def validated(record: object) -> tuple[dict | None, str | None]:
     """Return (record, None) or (None, reason) so callers never trust a half shape."""
     if not isinstance(record, dict):
         return None, "record is not an object"
-    if set(record) != set(RECORD_FIELDS):
+    record_fields = set(record)
+    required_fields = set(RECORD_FIELDS)
+    if (
+        not required_fields <= record_fields
+        or not record_fields <= required_fields | set(OPTIONAL_RECORD_FIELDS)
+    ):
         return None, "record field set does not match the declared schema"
     if record["schema_version"] != SCHEMA:
         return None, "schema_version mismatch"
@@ -140,12 +152,40 @@ def validated(record: object) -> tuple[dict | None, str | None]:
         return None, f"unknown failure owner {owner!r} for status {record['status']!r}"
     if isinstance(record["recorded_at"], bool) or not isinstance(record["recorded_at"], (int, float)):
         return None, "recorded_at is not a number"
+    if "receipt" in record:
+        receipt = record["receipt"]
+        if (
+            not isinstance(receipt, str)
+            or not receipt
+            or len(receipt) > 512
+            or receipt.startswith("/")
+            or ".." in Path(receipt).parts
+            or Path(receipt).suffix != ".json"
+        ):
+            return None, "receipt must be a bounded repository-relative JSON path"
+    if "timing" in record:
+        timing = record["timing"]
+        if (
+            not isinstance(timing, dict)
+            or not timing
+            or not set(timing) <= TIMING_FIELDS
+        ):
+            return None, "timing is not a declared timing object"
+        for name, value in timing.items():
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or value < 0
+            ):
+                return None, f"timing {name!r} is not a non-negative number"
     return record, None
 
 
 def record(root: Path, lane: str, entrypoint: str, status: str, duration_seconds: float,
            degraded: tuple[str, ...] | list[str] = (), failure_owner: str | None = None,
-           head: str | None = None) -> dict:
+           head: str | None = None, receipt: str | None = None,
+           timing: dict | None = None) -> dict:
     """Append one validated lane observation.  Never runs, gates or signs anything."""
     root = Path(root).resolve()
     if head is None:
@@ -163,6 +203,10 @@ def record(root: Path, lane: str, entrypoint: str, status: str, duration_seconds
         "failure_owner": failure_owner,
         "recorded_at": time.time(),
     }
+    if receipt is not None:
+        payload["receipt"] = receipt
+    if timing is not None:
+        payload["timing"] = timing
     _, reason = validated(payload)
     if reason is not None:
         raise TelemetryError(f"refusing to record an invalid observation: {reason}")

@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5548`
+- Scanned files: `5549`
 - Files requiring split plan: `114`
 - Files above warning threshold: `197`
 
@@ -13,9 +13,9 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
+| 8371 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8334 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 8274 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 8231 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7673 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -96,17 +96,17 @@ Generated from repository source files. This report is informational during the 
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1745 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
+| 1731 | Python source | `scripts/dev/local_test_runner.py` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1687 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
-| 1670 | Python source | `scripts/dev/local_test_runner.py` |
 | 1669 | Python source | `scripts/release/release_publication.py` |
+| 1658 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1657 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
-| 1637 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1636 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1623 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
@@ -334,9 +334,9 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
+| 8371 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8334 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 8274 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 8231 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7673 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
