@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "id": "PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231",
+  "branch": "fix/release-candidate-isolated-env-20261231",
+  "baseline_sha": "4e66a3450fa3b35374b5132cc65a1d5263e4af3e",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231.yaml",
+    ".agent/runs/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231/run.json",
+    "scripts/release/release_candidate.py",
+    "scripts/release/test_release_candidate.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Release-candidate tooling and tracked-only isolated source; no product runtime, registry, database, or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.production.release_contract",
+      "reason": "Only release candidate environment isolation and its assertions change."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required checks",
+      "reason": "The P4 remediation must merge through a protected PR before exact-main release qualification."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.candidate VERSION=2.0.1",
+      "reason": "After merge, exact main must be re-qualified and then build the immutable 2.0.1 candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_candidate_environment": {
+      "target": "verify.production.release_contract",
+      "inputs": [
+        "scripts/release/release_candidate.py",
+        "scripts/release/test_release_candidate.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the release candidate unit target, publish this P4 fix through a protected PR, re-qualify exact main, and retry release.candidate VERSION=2.0.1."
+}

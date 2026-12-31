@@ -1388,3 +1388,11 @@
 - 必须：在同一隔离事务内将预置控制 namespace 绑定当前测试库，再由测试夹具配置入口。
 - 验证：在重新构建的 smart_core 测试模板上执行回执门禁与建库任务恢复两个方法，通过 2/2。
 - 来源：FIRST-AUTH-04A
+
+### PIT-172 — 隔离候选构建不得继承本地 env-file 选择器
+
+- 现象：release.candidate 在 tracked-only 隔离源码中启动 Makefile 时因 .env.dev 不存在而失败
+- 根因：顶层 Makefile 导出本地 env-file 赋值，ENV_FILE 被候选编排器原样传入不含忽略文件的隔离构建
+- 必须：候选编排器进入隔离源码前必须移除 ENV_FILE 选择器，隔离构建只消费 tracked source 与显式构建输入
+- 验证：运行 make verify.production.release_contract，确认 build 子进程保留 ENV 但不再继承 ENV_FILE
+- 来源：2.0.1 candidate attempt 20261231T114103Z-3c7767271dc7435b8e23df744a0fa163; scripts/release/test_release_candidate.py::test_isolated_build_does_not_inherit_local_env_file_selector
