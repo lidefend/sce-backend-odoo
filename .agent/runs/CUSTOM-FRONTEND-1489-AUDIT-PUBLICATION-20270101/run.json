@@ -14,7 +14,9 @@
     "scripts/audit/verification_lane_baseline.json",
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/dev/local_clean_project_create_1489.sh",
-    "scripts/dev/local_clean_project_create_1489_probe.mjs"
+    "scripts/dev/local_clean_project_create_1489_probe.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "offline",
@@ -57,6 +59,18 @@
         "scripts/audit/test_verification_lane_coverage.py",
         "scripts/audit/verification_lane_dispositions.json",
         "scripts/audit/verification_lane_baseline.json",
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_create_1489_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/codex.mk",
         "make/dev.mk",
         "scripts/dev/local_clean_project_create_1489.sh",
         "scripts/dev/local_clean_project_create_1489_probe.mjs"
