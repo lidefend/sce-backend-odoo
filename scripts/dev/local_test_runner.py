@@ -360,11 +360,31 @@ def fact_stage_metrics(log):
     return result
 
 
-def preparation_metrics(output, database, clone_seconds):
+def preparation_metrics(
+    output,
+    database,
+    clone_seconds,
+    timings=None,
+):
     """Odoo module-load counters and administrative SQL have different scopes."""
     metrics = {}
     if clone_seconds is not None:
         metrics['clone_seconds'] = round(clone_seconds, 3)
+    if timings is not None:
+        for name in (
+            'lock_acquisition_seconds',
+            'runtime_startup_seconds',
+            'template_restore_seconds',
+            'template_rebuild_seconds',
+            'template_asset_publish_seconds',
+        ):
+            value = timings.get(name)
+            metrics[name] = (
+                round(value, 3)
+                if isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                else None
+            )
     prepare = output / 'prepare.log'
     if prepare.exists():
         loads = re.findall(
@@ -1033,8 +1053,11 @@ def run_local(argv, counters):
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
+        lock_requested = time.monotonic()
         with (common / ('local-test-' + worktree_key(ROOT) + '.lock')).open('w') as lock, ExitStack() as teardown:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_acquired = time.monotonic()
+            lock_acquisition_seconds = lock_acquired - lock_requested
             # Existing named resources must be owned by this exact project.
             for name in (
                 identity['DB_DATA'],
@@ -1235,6 +1258,9 @@ def run_local(argv, counters):
             rebuild_report_path = None
             marker_action = None
             clone_seconds = None
+            template_restore_seconds = None
+            template_rebuild_seconds = None
+            template_asset_publish_seconds = None
             template_ready = False
             template_exists = False
             database_comment = ""
@@ -1272,10 +1298,14 @@ def run_local(argv, counters):
                     )
 
                 if not template_exists and shared_archive is not None:
+                    restore_started = time.monotonic()
                     archive_restored = template_archive.restore_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database,
                         restored_template_is_installed,
                         command=command,
+                    )
+                    template_restore_seconds = (
+                        time.monotonic() - restore_started
                     )
                     if archive_restored:
                         archive_origin = 'ci'
@@ -1284,6 +1314,7 @@ def run_local(argv, counters):
                     and local_store is not None
                     and local_asset_identity is not None
                 ):
+                    restore_started = time.monotonic()
                     archive_restored = local_store.restore_template(
                         local_asset_identity,
                         pg,
@@ -1291,6 +1322,9 @@ def run_local(argv, counters):
                         template_database,
                         restored_template_is_installed,
                         command=command,
+                    )
+                    template_restore_seconds = (
+                        time.monotonic() - restore_started
                     )
                     if archive_restored:
                         archive_origin = 'local'
@@ -1380,6 +1414,7 @@ def run_local(argv, counters):
             command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
             if args.reuse_database:
                 if not template_ready:
+                    template_rebuild_started = time.monotonic()
                     prepare_carrier = (
                         identity['COMPOSE_PROJECT_NAME'] + '-prepare-' + output.name
                     )
@@ -1459,6 +1494,9 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                             f'{template_module} -> {module}'
                         )
                     set_template_database_comment(dc, runtime_env, template_database, template_key)
+                    template_rebuild_seconds = (
+                        time.monotonic() - template_rebuild_started
+                    )
                 current_template_identity = (
                     build_current_template_identity()
                 )
@@ -1492,20 +1530,28 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                 if template_ready:
                     check_frozen(env, head_before, source_before)
                 if shared_archive is not None and not archive_restored:
+                    publish_started = time.monotonic()
                     archive_exported = template_archive.export_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database, values,
+                    )
+                    template_asset_publish_seconds = (
+                        time.monotonic() - publish_started
                     )
                 elif (
                     local_store is not None
                     and local_asset_identity is not None
                     and not archive_restored
                 ):
+                    publish_started = time.monotonic()
                     archive_exported = local_store.publish(
                         local_asset_identity,
                         pg,
                         runtime_env,
                         template_database,
                         values,
+                    )
+                    template_asset_publish_seconds = (
+                        time.monotonic() - publish_started
                     )
                 clone_started = time.monotonic()
                 command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
@@ -1647,7 +1693,22 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 orm_metrics={
                     **orm_execution_metrics(text, database),
                     **fact_stage_metrics(text),
-                    **preparation_metrics(output, database, clone_seconds),
+                    **preparation_metrics(
+                        output,
+                        database,
+                        clone_seconds,
+                        timings={
+                            'lock_acquisition_seconds': lock_acquisition_seconds,
+                            'runtime_startup_seconds': (
+                                prerequisites_ready - lock_acquired
+                            ),
+                            'template_restore_seconds': template_restore_seconds,
+                            'template_rebuild_seconds': template_rebuild_seconds,
+                            'template_asset_publish_seconds': (
+                                template_asset_publish_seconds
+                            ),
+                        },
+                    ),
                     'template_and_clone_control_sql': template_control_sql,
                     'cleanup_control_sql': sum(counters.values()),
                     'prerequisite_seconds': round(prerequisites_ready - started, 3),

@@ -929,7 +929,7 @@ verify.unified_page_contract.lite: guard.prod.forbid
 # ----------------------------------------------------------------------
 # v1.1 Engineering Convergence quality entries
 # ----------------------------------------------------------------------
-.PHONY: ci ci.professional.backend ci.local.iteration ci.local.quick ci.local.quick.diagnostic ci.local.quick.gc ci.local.quick.run ci.local.quick.shard ci.local.quick.compose lane.telemetry.record lane.telemetry.report lane.telemetry.check verify.lane.telemetry.unit ci.delivery.freeze.prepare ci.generated_evidence.preflight ci.generated_reports.guard verify.contract_form_split_evidence refresh.contract_form_split_evidence refresh.generated_reports test.frontend test.unit test.odoo.integration test.contract test.e2e.preflight test.e2e.fixed_data.odoo test.e2e test.all test.inventory test.inventory.summary test.e2e.matrix architecture.module_dependency_map architecture.complexity_report architecture.complexity_baseline_lock architecture.split_plan_queue github.remote_execution_plan security.secret_scan security.secrets.scan security.personal_data_scan security.legacy_credential_guard verify.repository.clean_history security.trusted_scan.group security.trusted_scan_group.unit repository.clean_history.scan repository.clean_history.candidate verify.python_name_binding verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.tenant.data_responsibility_boundary verify.tenant.module_set_matrix ci.tenant.pro03.demo.dispatch verify.contract.structure_lock verify.ci.scheduled_gates
+.PHONY: ci ci.professional.backend ci.local.iteration ci.local.iteration.execute ci.local.quick ci.local.quick.diagnostic ci.local.quick.gc ci.local.quick.run ci.local.quick.shard ci.local.quick.compose lane.telemetry.record lane.telemetry.report lane.telemetry.check verify.lane.telemetry.unit ci.delivery.freeze.prepare ci.generated_evidence.preflight ci.generated_reports.guard verify.contract_form_split_evidence refresh.contract_form_split_evidence refresh.generated_reports test.frontend test.unit test.odoo.integration test.contract test.e2e.preflight test.e2e.fixed_data.odoo test.e2e test.all test.inventory test.inventory.summary test.e2e.matrix architecture.module_dependency_map architecture.complexity_report architecture.complexity_baseline_lock architecture.split_plan_queue github.remote_execution_plan security.secret_scan security.secrets.scan security.personal_data_scan security.legacy_credential_guard verify.repository.clean_history security.trusted_scan.group security.trusted_scan_group.unit repository.clean_history.scan repository.clean_history.candidate verify.python_name_binding verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.tenant.data_responsibility_boundary verify.tenant.module_set_matrix ci.tenant.pro03.demo.dispatch verify.contract.structure_lock verify.ci.scheduled_gates
 
 # P4-00 audit-only entry. This is intentionally outside every required gate and
 # makes the verification inventory reproducible while the design is reviewed.
@@ -1363,7 +1363,10 @@ verify.platform.duty.contract.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_platform_capability_catalog.py
 	@cd frontend/apps/web && mkdir -p node_modules/.cache && ./node_modules/.bin/esbuild src/components/platform-duty/dutyAction.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/duty-action.test.mjs >/dev/null && node node_modules/.cache/duty-action.test.mjs
 
-ci.local.iteration: guard.prod.forbid verify.baseline.iteration.execution.policy verify.platform.admin.credential.unit
+ci.local.iteration: guard.prod.forbid
+	@python3 scripts/ops/local_iteration_lane.py ci.local.iteration -- $(MAKE) --no-print-directory ci.local.iteration.execute
+
+ci.local.iteration.execute: guard.prod.forbid verify.baseline.iteration.execution.policy verify.platform.admin.credential.unit
 	@python3 scripts/ops/agent_run_context.py
 	@$(MAKE) --no-print-directory ci.delivery.plan.merge
 	@git diff --check
@@ -1464,7 +1467,7 @@ lane.telemetry.check: guard.prod.forbid
 	@python3 scripts/ci/lane_telemetry.py check
 
 verify.lane.telemetry.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ci/lane_telemetry.py scripts/ci/test_lane_telemetry.py
+	@python3 -m py_compile scripts/ci/lane_telemetry.py scripts/ci/test_lane_telemetry.py scripts/ops/local_iteration_lane.py
 	@python3 scripts/ci/test_lane_telemetry.py
 
 # Sharded composition of the exact-head ci.local.quick evidence.

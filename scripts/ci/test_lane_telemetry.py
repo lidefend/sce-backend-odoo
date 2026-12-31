@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +17,13 @@ SPEC = importlib.util.spec_from_file_location("lane_telemetry", ROOT / "scripts/
 assert SPEC and SPEC.loader
 telemetry = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(telemetry)
+LANE_SPEC = importlib.util.spec_from_file_location(
+    "local_iteration_lane",
+    ROOT / "scripts/ops/local_iteration_lane.py",
+)
+assert LANE_SPEC and LANE_SPEC.loader
+local_iteration_lane = importlib.util.module_from_spec(LANE_SPEC)
+LANE_SPEC.loader.exec_module(local_iteration_lane)
 
 
 class LaneTelemetryTests(unittest.TestCase):
@@ -53,6 +63,34 @@ class LaneTelemetryTests(unittest.TestCase):
         self.assertIsNone(records[0]["failure_owner"])
         self.assertFalse(records[0]["worktree_dirty"])
         self.assertEqual(records[0]["head"], payload["head"])
+
+    def test_optional_receipt_must_be_repository_relative_json(self) -> None:
+        payload = self._record(
+            receipt=".runtime/frontend-dev-validation/executions/run/receipt.json",
+        )
+        self.assertEqual(
+            payload["receipt"],
+            ".runtime/frontend-dev-validation/executions/run/receipt.json",
+        )
+        with self.assertRaisesRegex(telemetry.TelemetryError, "receipt must be"):
+            self._record(receipt="/tmp/receipt.json")
+        with self.assertRaisesRegex(telemetry.TelemetryError, "receipt must be"):
+            self._record(receipt="../receipt.json")
+
+    def test_optional_timing_is_bounded_and_numeric(self) -> None:
+        payload = self._record(timing={
+            "incremental_executor_seconds": 4.5,
+            "outside_incremental_executor_seconds": 0.25,
+            "target_interval_union_seconds": 3.75,
+        })
+        self.assertEqual(
+            payload["timing"]["outside_incremental_executor_seconds"],
+            0.25,
+        )
+        with self.assertRaisesRegex(telemetry.TelemetryError, "declared timing"):
+            self._record(timing={"unexpected": 1.0})
+        with self.assertRaisesRegex(telemetry.TelemetryError, "non-negative"):
+            self._record(timing={"incremental_executor_seconds": -1.0})
 
     def test_unknown_lane_is_refused(self) -> None:
         with self.assertRaisesRegex(telemetry.TelemetryError, "unknown lane"):
@@ -149,6 +187,94 @@ class LaneTelemetryTests(unittest.TestCase):
         for lane, entrypoints in telemetry.lanes.LANES.items():
             self.assertEqual(telemetry.owned_entrypoints(lane), list(entrypoints))
         self.assertIn("ci.local.quick", telemetry.owned_entrypoints("local.quick"))
+
+    def test_local_iteration_wrapper_records_full_run_outcome(self) -> None:
+        output = io.StringIO()
+
+        returncode = local_iteration_lane.run(
+            self.root,
+            [sys.executable, "-c", "print('child-pass')"],
+            output_stream=output,
+        )
+
+        self.assertEqual(returncode, 0)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["entrypoint"], "ci.local.iteration")
+        self.assertEqual(records[0]["status"], "passed")
+        self.assertIsNone(records[0]["failure_owner"])
+        self.assertGreaterEqual(records[0]["duration_seconds"], 0)
+        self.assertIn("child-pass", output.getvalue())
+
+    def test_local_iteration_failure_uses_receipt_owner(self) -> None:
+        receipt = (
+            self.root
+            / ".runtime/frontend-dev-validation/executions/fixture/receipt.json"
+        )
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps({
+            "status": "failed",
+            "deliveryCost": {
+                "failureOwner": "product_defect",
+                "wallSeconds": 0.2,
+                "targetExecution": {"intervalUnionSeconds": 0.1},
+            },
+        }), encoding="utf-8")
+        command = (
+            "print('[local.incremental] FAILED reason=target "
+            "receipt=.runtime/frontend-dev-validation/executions/fixture/receipt.json');"
+            "raise SystemExit(1)"
+        )
+
+        returncode = local_iteration_lane.run(
+            self.root,
+            [sys.executable, "-c", command],
+            output_stream=io.StringIO(),
+        )
+
+        self.assertEqual(returncode, 1)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[0]["status"], "failed")
+        self.assertEqual(records[0]["failure_owner"], "product_defect")
+        self.assertEqual(
+            records[0]["receipt"],
+            ".runtime/frontend-dev-validation/executions/fixture/receipt.json",
+        )
+        self.assertEqual(
+            records[0]["timing"]["target_interval_union_seconds"],
+            0.1,
+        )
+
+    def test_local_iteration_failure_without_receipt_is_tool_defect(self) -> None:
+        returncode = local_iteration_lane.run(
+            self.root,
+            [sys.executable, "-c", "raise SystemExit(2)"],
+            output_stream=io.StringIO(),
+        )
+
+        self.assertEqual(returncode, 2)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[0]["status"], "failed")
+        self.assertEqual(records[0]["failure_owner"], "validation_tool_defect")
+
+    def test_telemetry_failure_does_not_change_validation_result(self) -> None:
+        output = io.StringIO()
+        with mock.patch.object(
+            local_iteration_lane.lane_telemetry,
+            "record",
+            side_effect=telemetry.TelemetryError("evidence store unavailable"),
+        ):
+            returncode = local_iteration_lane.run(
+                self.root,
+                [sys.executable, "-c", "print('validation-pass')"],
+                output_stream=output,
+            )
+
+        self.assertEqual(returncode, 0)
+        self.assertIn("WARN telemetry not recorded", output.getvalue())
 
 
 if __name__ == "__main__":

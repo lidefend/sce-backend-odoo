@@ -123,6 +123,7 @@ EARLY_INTEGRATION_COMMANDS = (
 )
 
 ITERATION_TARGET = "ci.local.iteration"
+ITERATION_EXECUTE_TARGET = "ci.local.iteration.execute"
 FAST_LANE_TARGETS = {
     "ci.local.backend.iteration": "--channel backend",
     "ci.local.frontend.iteration": "--channel frontend",
@@ -291,23 +292,35 @@ def validate(root: Path) -> list[str]:
         if not block:
             errors.append(f"make/ci.mk: authoritative target missing: {ITERATION_TARGET}")
         else:
+            execute_block = _target_block(ci_text, ITERATION_EXECUTE_TARGET)
+            execution_block = execute_block or block
+            if execute_block and (
+                "scripts/ops/local_iteration_lane.py ci.local.iteration --" not in block
+            ):
+                errors.append(
+                    f"make/ci.mk: {ITERATION_TARGET} must record lane telemetry "
+                    f"around {ITERATION_EXECUTE_TARGET}"
+                )
             for fragment in ITERATION_REQUIRED:
-                if fragment not in block:
+                if fragment not in execution_block:
                     errors.append(
                         f"make/ci.mk: {ITERATION_TARGET} missing lightweight contract {fragment!r}"
                     )
-            lines = block.splitlines()
+            lines = execution_block.splitlines()
             boundary = "\t@python3 scripts/verify/frontend_dev_incremental.py --execute-worktree"
             for command in EARLY_INTEGRATION_COMMANDS:
                 exact = "\t@" + command
                 if lines.count(exact) != 1 or boundary not in lines or lines.index(exact) >= lines.index(boundary):
                     errors.append(f"make/ci.mk: early integration check must execute once before planning without suppression: {command}")
             for fragment in ITERATION_FORBIDDEN:
-                if fragment in block:
+                if fragment in block or fragment in execute_block:
                     errors.append(
                         f"make/ci.mk: {ITERATION_TARGET} includes forbidden broad gate {fragment!r}"
                     )
-            dependencies = _target_dependencies(ci_text, ITERATION_TARGET)
+            dependencies = _target_dependencies(
+                ci_text,
+                ITERATION_EXECUTE_TARGET if execute_block else ITERATION_TARGET,
+            )
             for fragment in ITERATION_FORBIDDEN_DEPENDENCIES:
                 if fragment in dependencies:
                     errors.append(
