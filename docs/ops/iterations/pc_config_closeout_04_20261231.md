@@ -182,3 +182,22 @@ run 基线更新到该精确提交；同步带入的本地增量执行器变化�
 三份清单是本次验证工具生成的未提交工作树副作用，不属于 R2 源码。已按
 `validation_tool_defect` 清理，未把主线陈旧清单混入候选；该披露不冒充
 `ci.local.iteration` 通过。远端四项必需检查仍须绑定推送后的精确 HEAD。
+
+## PC-04-R2 主线同步
+
+PR #1536 的已发布提交通过受管
+`workspace.branch.merge-main` 两阶段入口同步到精确 main
+`daf917f31d278f9fff055ae1515e987e8a59065e`，生成保留现有提交历史的本地
+merge commit `e0964ef69f1fd594ef7c5e3d3d9c5a6cbfc76eb6`；两个父提交分别是
+旧 PR HEAD `63975b2630c21dfffbe09d039102cb18a36d35b2` 和上述 main。
+
+同步前后字节对账一致：
+
+- 迁移文件 SHA-256 均为
+  `0ddc26b9145fc32868be7980144e22938f7d54a669378d81d8b7b0a57218454c`；
+- 审批策略种子 SHA-256 均为
+  `f493a9d8f1db111b117d74a3dd673b33b110ec9a575a8118e0b3920eda26b81a`；
+- 种子仍恰好声明 15 个产品默认 XML-ID，且 15 条均显式 `company_id=False`。
+
+主线同步恢复了精确源码集成，但不继承旧候选 CI。后续验证必须绑定同步后的
+最终 HEAD。
