@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f9c975a902e39a948e7d0728b0a9d05975cdf7f2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P0-CONTRACT-PERSISTED-COMPILATION-01.yaml",
+    ".agent/runs/P0-CONTRACT-PERSISTED-COMPILATION-01/run.json",
+    "docs/ops/iterations/p0_contract_persisted_compilation_01_20261231.md",
+    "docs/research/p0_contract_persisted_compilation_01/README.md",
+    "docs/research/p0_contract_persisted_compilation_01/01-contract-production-chain-audit.md",
+    "docs/research/p0_contract_persisted_compilation_01/02-persisted-compilation-architecture-comparison.md",
+    "docs/research/p0_contract_persisted_compilation_01/03-asset-identity-invalidation-security.md",
+    "docs/research/p0_contract_persisted_compilation_01/04-implementation-task-list.md",
+    "scripts/audit/verification_lane_dispositions.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Repository documentation and ledger checks only; no database, service, browser or credential access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate research document links and the registered agent run ledger; product runtime checks are not applicable to this research-only change."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Documentation and governance changes still require current exact-head checks before review and merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This research PR changes no product runtime and does not claim release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or backend source changes are present."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "docs/ops/iterations/p0_contract_persisted_compilation_01_20261231.md",
+        "docs/research/p0_contract_persisted_compilation_01/README.md",
+        "docs/research/p0_contract_persisted_compilation_01/01-contract-production-chain-audit.md",
+        "docs/research/p0_contract_persisted_compilation_01/02-persisted-compilation-architecture-comparison.md",
+        "docs/research/p0_contract_persisted_compilation_01/03-asset-identity-invalidation-security.md",
+        "docs/research/p0_contract_persisted_compilation_01/04-implementation-task-list.md"
+      ],
+      "kind": "offline"
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_exemptions.json",
+        "scripts/audit/test_verification_lane_coverage.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the docs checks, commit the research package, push the audit branch through the managed PR entrypoint and request exact-head review without merging.",
+  "id": "P0-CONTRACT-PERSISTED-COMPILATION-01",
+  "branch": "audit/p0-contract-persisted-compilation-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P0-CONTRACT-PERSISTED-COMPILATION-01.yaml",
+  "record": "docs/ops/iterations/p0_contract_persisted_compilation_01_20261231.md"
+}
