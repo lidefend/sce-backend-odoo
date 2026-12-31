@@ -73,3 +73,51 @@ class PersonnelEligibilityTests(TestCase):
         for changes in [dict(share=True), dict(groups_id=NS(ids=[])), dict(login=False)]:
             with self.subTest(changes=changes):
                 self.assertTrue(self.check_user(**changes))
+
+
+class EntryAuthorityTests(TestCase):
+    def _run_guard(self, *, historical_direct=False, inherited=True):
+        business_admin = object()
+        historical_admin = NS(
+            trans_implied_ids=[business_admin] if inherited else []
+        )
+        records = {
+            guard.DATA_PERMISSION_ACTION: NS(groups_id=[business_admin]),
+            guard.DATA_PERMISSION_MENU: NS(groups_id=[business_admin]),
+        }
+        if historical_direct:
+            for record in records.values():
+                record.groups_id.append(historical_admin)
+        env = mock.MagicMock()
+        env.ref.side_effect = lambda xmlid: {
+            "smart_construction_core.group_sc_cap_business_config_admin":
+                business_admin,
+            "smart_construction_core.group_sc_cap_config_admin":
+                historical_admin,
+            **records,
+        }[xmlid]
+        with mock.patch.object(guard, "_env", return_value=env), mock.patch.object(
+            guard, "_fail"
+        ) as fail:
+            guard._check_entry_authority()
+        return fail.call_args.args[0]
+
+    def test_standard_group_is_authoritative_and_historical_group_is_inherited(self):
+        self.assertEqual(self._run_guard(), [])
+
+    def test_direct_historical_reference_and_missing_inheritance_are_rejected(self):
+        errors = self._run_guard(historical_direct=True, inherited=False)
+        self.assertIn(
+            "%s must not depend directly on the historical config group"
+            % guard.DATA_PERMISSION_ACTION,
+            errors,
+        )
+        self.assertIn(
+            "%s must not depend directly on the historical config group"
+            % guard.DATA_PERMISSION_MENU,
+            errors,
+        )
+        self.assertIn(
+            "historical config group must remain compatible through business config admin",
+            errors,
+        )

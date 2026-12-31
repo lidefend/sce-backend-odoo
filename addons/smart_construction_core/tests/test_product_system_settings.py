@@ -4,6 +4,56 @@ from odoo.tests.common import TransactionCase, tagged
 
 @tagged("post_install", "-at_install", "sc_gate", "product_system_settings")
 class TestProductSystemSettings(TransactionCase):
+    def _create_group_user(self, login, group_xmlid):
+        company = self.env.company
+        return self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+            "name": login,
+            "login": login,
+            "email": "%s@example.test" % login,
+            "company_id": company.id,
+            "company_ids": [(6, 0, [company.id])],
+            "groups_id": [(6, 0, [self.env.ref(group_xmlid).id])],
+        })
+
+    def test_entry_uses_standard_group_and_keeps_historical_compatibility(self):
+        action = self.env.ref(
+            "smart_construction_core.action_sc_product_system_parameter_v1"
+        )
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_product_system_parameter_v1"
+        )
+        business_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        historical_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_config_admin"
+        )
+        self.assertIn(business_group, action.groups_id)
+        self.assertNotIn(historical_group, action.groups_id)
+        self.assertIn(business_group, menu.groups_id)
+        self.assertNotIn(historical_group, menu.groups_id)
+        self.assertIn(business_group, historical_group.trans_implied_ids)
+
+    def test_standard_and_historical_admins_can_apply_current_company_parameter(self):
+        company = self.env.company
+        for index, group_xmlid in enumerate((
+            "smart_construction_core.group_sc_cap_business_config_admin",
+            "smart_construction_core.group_sc_cap_config_admin",
+        ), start=1):
+            user = self._create_group_user(
+                "settings_config_admin_%s" % index,
+                group_xmlid,
+            )
+            settings = self.env["sc.product.system.settings"].with_user(
+                user
+            ).with_company(company).create({
+                "cost_ledger_source": "purchase_order",
+            })
+            settings.action_apply()
+            self.assertFalse(company.sc_cost_from_account_move)
+            self.assertTrue(company.sc_cost_from_purchase)
+            self.assertFalse(company.sc_cost_from_stock)
+
     def test_action_uses_allowlisted_transient_facade(self):
         action = self.env.ref("smart_construction_core.action_sc_product_system_parameter_v1")
         self.assertEqual(action.res_model, "sc.product.system.settings")
