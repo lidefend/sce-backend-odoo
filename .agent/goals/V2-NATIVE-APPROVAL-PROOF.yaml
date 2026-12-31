@@ -3,7 +3,7 @@
   "goal": {
     "id": "V2-NATIVE-APPROVAL-PROOF",
     "title": "按原生合同审批契约复核稳定版",
-    "status": "active",
+    "status": "completed",
     "kind": "governed_delivery",
     "baseline_sha": "3b1bc1b57b12a0b6270f28d928df5a446f9dd36a",
     "formal_product_layer": "P4",

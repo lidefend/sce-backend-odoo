@@ -1,30 +1,29 @@
 {
   "schema_version": 2,
-  "baseline_sha": "3b1bc1b57b12a0b6270f28d928df5a446f9dd36a",
+  "baseline_sha": "1a0289cbc59d82c1714fd99b600b2a17e61ed577",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
     ".agent/runs/V2-NATIVE-APPROVAL-PROOF/run.json",
-    ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md",
-    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+    ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "Existing isolated Release L3 method selectors on the frozen release source."
+    "kind": "offline",
+    "authority": "Existing local Make tools; no database, service, release, or production access."
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.local.iteration",
-      "reason": "Assert native approval identity, runtime permission and actual execution through the existing release business completion entry."
+      "entrypoint": "make verify.agent.ledger.unit",
+      "reason": "Verify that the completed run, goal, and active-run index remain internally consistent after removing the merged branch binding."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "REPLACE_INTEGRATION_SCOPE_AGAINST_CURRENT_TARGET_BASE"
+      "reason": "Validate the bookkeeping-only PR head against current main through the four required PR checks."
     },
     "scheduled_release": {
-      "status": "required",
+      "status": "excluded",
       "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
       "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
     }
@@ -41,23 +40,24 @@
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "checks": {
-    "focused": {
-      "target": "verify.release.business_completion.unit",
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
       "kind": "offline",
       "inputs": [
-        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
-        "config/ci/release_business_completion_v1.json",
-        "scripts/ci/release_business_completion.py",
-        "scripts/ci/test_release_business_completion.py",
-        "make/dev.mk"
+        ".agent/active-runs.json",
+        ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
+        ".agent/runs/V2-NATIVE-APPROVAL-PROOF/run.json",
+        ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Run Release L3 on the isolated test carrier, then verify exact PR gates before changing the frozen release.",
+  "next_exact_step": "Completed: PR #1516 merged the exact native approval proof candidate; the active-run binding is retired and the run is closed.",
   "id": "V2-NATIVE-APPROVAL-PROOF",
-  "branch": "fix/v2-native-approval-proof",
-  "status": "active",
+  "branch": "codex/v2-native-approval-proof-closeout-20261231",
+  "status": "completed",
   "goal": ".agent/goals/V2-NATIVE-APPROVAL-PROOF.yaml",
   "record": ".agent/runs/V2-NATIVE-APPROVAL-PROOF/scope.md"
 }
