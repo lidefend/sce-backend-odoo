@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "143db07d86596394b0eb2c14a8464acb5a22bbe5",
+  "baseline_sha": "47c0486a5a60929253fcbb6113138963bd68d9fe",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
@@ -105,11 +105,16 @@
         "registered_unit_tests_passed": 84,
         "local_iteration_passed": true,
         "r2_document_replaced_without_rebuild": true
+      },
+      "final_review": {
+        "status": "approved",
+        "approved_head": "4f1a5f5991723588fe083dede909d25589bfaae1",
+        "r4_required": false
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push the R3 candidate to PR #1523, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
+  "next_exact_step": "Push the latest-main synced PR #1523 head, require all four exact-head CI gates, convert Ready, perform the protected squash merge, and verify that merged main contains the approved R3 content; then start PR-02.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
   "branch": "feature/dev-verify-template-reuse-02-20261231",
   "status": "verification_pending",
