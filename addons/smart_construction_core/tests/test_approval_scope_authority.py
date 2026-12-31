@@ -2,7 +2,7 @@
 import secrets
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import tagged
 
 from .business_case import BusinessTransactionCase
@@ -99,6 +99,7 @@ class TestApprovalScopeAuthority(BusinessTransactionCase):
         shared = self.env.ref(
             "smart_construction_core.approval_policy_project_contract"
         ).sudo()
+        self.assertFalse(shared.company_id)
         shared_step = shared.step_ids
         shared_before = shared.read([
             "name", "company_id", "approval_required", "mode", "sequence",
@@ -169,6 +170,85 @@ class TestApprovalScopeAuthority(BusinessTransactionCase):
             (shared | company_policy).read(["sequence"]),
             batch_before,
         )
+
+        company_b = self.env["res.company"].create({
+            "name": "Synthetic approval company B",
+        })
+        self.register_business_company(
+            company_b,
+            tenant_key="pc04-approval-company-b",
+        )
+        manager_b = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Synthetic company B approval admin",
+            "login": "auth01_company_b_approval_admin",
+            "company_id": company_b.id,
+            "company_ids": [fields.Command.set(company_b.ids)],
+            "groups_id": [fields.Command.set((
+                self.env.ref("base.group_user")
+                | self.env.ref(
+                    "smart_construction_core.group_sc_cap_business_config_admin"
+                )
+            ).ids)],
+        })
+        company_b_ctx = {
+            "allowed_company_ids": company_b.ids,
+            "company_id": company_b.id,
+        }
+        manager_b_env = self.env(
+            user=manager_b.id,
+            context=company_b_ctx,
+            su=False,
+        )
+        self.assertEqual(manager_b_env.companies, company_b)
+        self.assertEqual(
+            manager_b_env.user._sc_data_company_ids(),
+            company_b.ids,
+        )
+        manager_b_policy = Policy.with_user(manager_b).with_context(**company_b_ctx)
+        shared_snapshot = shared.read([
+            "name", "company_id", "approval_required", "mode", "sequence",
+        ])
+        self.assertEqual(
+            manager_b_policy.get_active_policy(
+                "construction.contract",
+                company=company_b,
+            ),
+            shared,
+        )
+        self.assertEqual(
+            Policy.with_user(self.manager).with_company(self.env.company).get_active_policy(
+                "construction.contract",
+                company=self.env.company,
+            ),
+            company_policy,
+        )
+
+        company_policy.with_user(self.manager).with_company(self.env.company).write({
+            "mode": "linear",
+            "sequence": 55,
+        })
+        self.assertEqual(
+            manager_b_policy.get_active_policy(
+                "construction.contract",
+                company=company_b,
+            ),
+            shared,
+        )
+        self.assertEqual(
+            shared.read([
+                "name", "company_id", "approval_required", "mode", "sequence",
+            ]),
+            shared_snapshot,
+        )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            company_policy.with_user(manager_b).with_context(**company_b_ctx).read([
+                "name",
+            ])
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            company_policy.with_user(manager_b).with_context(**company_b_ctx).write({
+                "sequence": 77,
+            })
+        self.assertEqual(company_policy.sequence, 55)
 
     def test_live_review_keeps_original_definition_and_rechecks_reviewer_authority(self):
         Policy = self.env["sc.approval.policy"]
