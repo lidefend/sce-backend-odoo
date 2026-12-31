@@ -27,7 +27,8 @@ from scripts.test.product_fact_scope_transport import encode_scope
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view', 'ir.actions.server',
-                 'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups', 'sc.dictionary'}
+                 'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups', 'sc.dictionary',
+                 'sc.approval.scope'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = (
     f'addons/{CONFIG_MODULE}/tests/'
