@@ -18,7 +18,14 @@
     "scripts/audit/verification_lane_dispositions.json",
     "docs/audit/init_data_01/init_data_fact_inventory.csv",
     "docs/audit/init_data_01/init_data_fact_inventory.json",
-    "docs/audit/init_data_01/init_data_fact_inventory.md"
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/ops/iterations/custom_frontend_system_convergence_resume_20261231.md",
+    "docs/planning/custom-frontend-integration/G1_CAPABILITY_INVENTORY.md",
+    "docs/planning/custom-frontend-integration/G4_THEME_MOBILE_CLOSURE.md",
+    "docs/planning/custom-frontend-integration/G5_NEW_CAPABILITY_ADR.md",
+    "docs/planning/custom-frontend-integration/G6_CHART_EXECUTION.md",
+    "docs/planning/custom-frontend-integration/G7_LAUNCH_SCOPING.md",
+    "docs/planning/custom-frontend-integration/README.md"
   ],
   "environment": {
     "kind": "offline",
