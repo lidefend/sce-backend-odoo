@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "e882056b3502388c42f4cfb40628166b0ce7ddde",
+  "baseline_sha": "156c4e008139336d98f9799396439f433338b56f",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
@@ -139,7 +139,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the complete local iteration with the read-only init-data verifier now in main, then repeat upgrade/fact closure and affected checks at the final synchronized HEAD; publish and bind CI before final approval.",
+  "next_exact_step": "Run the final complete local iteration, upgrade rehearsal and product-fact closure at the latest synchronized HEAD, publish it, and bind all four required checks before independent approval and protected merge.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "feature/pc-config-closeout-04-r2-20261231",
   "status": "verification_pending",

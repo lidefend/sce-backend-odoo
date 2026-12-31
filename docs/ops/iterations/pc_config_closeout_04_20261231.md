@@ -220,3 +220,11 @@ PR #1536 随后通过受管两阶段入口同步到该精确 main，生成本地
 通过显式 `write-static` 入口刷新后，迁移生产者由 19 增至 20，事实行由 5446
 增至 5447，初始化源文件由 1437 增至 1438；新增源文件的唯一产品原因是
 `addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py`。
+
+最终复审期间 main 又前进到
+`156c4e008139336d98f9799396439f433338b56f`（PR #1538）。PR #1536 再次通过受管
+两阶段入口合入该精确主线，生成 merge commit
+`ae0df3ed75b2d0eaddd726bc3b8f795354e625ce`。冲突只发生在两份自动生成的收敛报告，
+均由 `refresh.generated_evidence` 重新生成。合并结果同时恢复 main 已有的
+`verify.local.clean.project_create_1489` 零引用登记及 638 上限；没有扩大超过 main
+的验证面。迁移、种子和只读初始化清单验证器均未发生变化。
