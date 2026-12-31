@@ -8,6 +8,7 @@
     ".agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/scope.md",
     "docker-compose.production-candidate.yml",
     "docs/engineering_convergence/complexity_budget_report.md",
+    "make/release.mk",
     "scripts/release/test_production_release_contract.py"
   ],
   "environment": {
@@ -48,6 +49,7 @@
       "kind": "offline",
       "inputs": [
         "docker-compose.production-candidate.yml",
+        "docker-compose.production-customer.yml",
         "scripts/release/test_production_release_contract.py",
         "scripts/release/production_db_contract.py",
         "scripts/release/production_compose_contract.py",
@@ -56,7 +58,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified P4 candidate, publish a protected PR, and merge it after the four exact-head required checks pass.",
+  "next_exact_step": "Commit the combined topology fix, update PR #1522 to the new exact head, and merge after the four required checks pass.",
   "id": "PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231",
   "branch": "fix/production-compose-frontend-digest-20261231",
   "status": "active",

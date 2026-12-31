@@ -624,6 +624,22 @@ class StaticContractTests(unittest.TestCase):
             declaration = self.release_make.split(f"{name}:", 1)[1].splitlines()[0]
             self.assertIn("guard.prod.danger", declaration)
 
+    def test_module_management_preserves_configured_customer_addons(self):
+        for action in ("install", "upgrade"):
+            target = self.release_make.split(
+                f"release.production.module.{action}:", 1
+            )[1].split("\n\n", 1)[0]
+            self.assertIn(
+                "$(PRODUCTION_CONTRACT_COMPOSE) "
+                "$(if $(strip $(SC_CUSTOMER_ADDONS_ROOT)),"
+                "-f docker-compose.production-customer.yml)",
+                target,
+            )
+            self.assertIn(
+                f"production-db-manage odoo {action}",
+                target,
+            )
+
     def test_first_fresh_cleanup_is_fixed_scope_and_confirmation_guarded(self):
         self.assertIn(
             "CONFIRM_FRESH_PRODUCTION_DEPLOY=YES_DELETE_OLD_PROJECT_DATA is required",

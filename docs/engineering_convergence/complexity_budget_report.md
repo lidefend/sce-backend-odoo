@@ -246,9 +246,9 @@ Generated from repository source files. This report is informational during the 
 | 977 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
+| 961 | Python source | `scripts/release/test_production_release_contract.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
-| 945 | Python source | `scripts/release/test_production_release_contract.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |

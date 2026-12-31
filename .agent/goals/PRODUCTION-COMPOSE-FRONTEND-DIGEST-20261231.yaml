@@ -7,11 +7,11 @@ goal:
   layer_target: production Compose runtime admission
   module: ops-delivery-tooling
   objective: >-
-    Forward EXPECTED_FRONTEND_IMAGE_DIGEST into the production Odoo Compose
-    service so database management and runtime entrypoints can enforce the
-    manifest v4 frontend digest contract instead of failing after outer
-    preflight.
+    Keep production Odoo management on the same verified runtime topology:
+    forward EXPECTED_FRONTEND_IMAGE_DIGEST into the service and include the
+    configured customer-addon overlay during product module upgrades so
+    installed customer modules remain loadable.
   exclusions:
     - Product source, contracts, frontend source, database, registry, or business-data changes
-    - Production module upgrades or container activation during local validation
+    - Production database writes or container activation during local validation
   run: .agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/run.json
