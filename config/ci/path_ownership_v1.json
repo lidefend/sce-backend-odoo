@@ -1066,6 +1066,21 @@
       ]
     },
     {
+      "id": "database_reset_runtime_language_baseline",
+      "patterns": [
+        "scripts/db/reset.sh"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.production.target_identity"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "database_lifecycle_tooling",
       "patterns": [
         "scripts/db/**",
@@ -1184,12 +1199,19 @@
       "id": "production_target_identity_contract",
       "patterns": [
         "docker-compose.production-candidate.yml",
+        "scripts/odoo-entrypoint.sh",
+        "scripts/release/product_lifecycle.sh",
         "scripts/release/production_compose_contract.py",
         "scripts/release/production_db_contract.py",
+        "scripts/release/production_db_init.py",
+        "scripts/release/production_formal_module_install.py",
         "scripts/release/test_production_colocated_release.py",
         "scripts/release/test_production_compose_contract.py",
         "scripts/release/test_production_db_init.py",
-        "scripts/release/test_production_release_contract.py"
+        "scripts/release/test_production_formal_module_install.py",
+        "scripts/release/test_production_release_contract.py",
+        "scripts/release/tenant_rc_profile_rehearsal.sh",
+        "scripts/verify/test_tenant_product_payload_boundary_guard.py"
       ],
       "risk": "high",
       "frontend": false,
@@ -1197,7 +1219,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.production.target_identity"
+        "verify.production.target_identity",
+        "verify.tenant.product_payload_boundary"
       ],
       "local_targeted": true
     },

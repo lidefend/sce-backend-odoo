@@ -51,7 +51,7 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
         }
         return resolver
 
-    def test_explicit_multi_role_assignments_are_preserved_as_union(self):
+    def test_explicit_multi_role_assignments_preserve_union_with_primary_label(self):
         resolver = self._construction_resolver()
         surface = resolver.build_role_surface(
             {
@@ -67,9 +67,62 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
         self.assertEqual(surface["primary_role_code"], "business_config_admin")
         self.assertEqual(surface["role_codes"], ["business_config_admin", "finance"])
         self.assertEqual(surface["role_labels"], ["业务配置管理员", "财务主管"])
-        self.assertEqual(surface["role_label"], "业务配置管理员 / 财务主管")
+        self.assertEqual(surface["role_label"], "业务配置管理员")
         self.assertTrue(surface["multi_role"])
         self.assertEqual(surface["surface_role_codes"], ["business_config_admin", "finance"])
+
+    def test_principal_assignment_controls_identity_without_pruning_effective_roles(self):
+        resolver = self._construction_resolver()
+        resolver._role_groups_explicit = {
+            **resolver._role_groups_explicit,
+            "tenant_owner": {
+                "smart_construction_core.group_sc_role_tenant_owner",
+            },
+        }
+        resolver._role_precedence = (
+            "business_config_admin",
+            "tenant_owner",
+            "executive",
+            "project_member",
+        )
+        resolver._role_meta = {"tenant_owner": {"label": "老板"}}
+        resolver._principal_role_codes = ("tenant_owner",)
+        groups = {
+            "smart_construction_core.group_sc_role_business_admin",
+            "smart_construction_core.group_sc_role_tenant_owner",
+            "smart_construction_core.group_sc_role_executive",
+            "smart_construction_core.group_sc_role_project_user",
+        }
+        surface = resolver.build_role_surface(
+            groups,
+            [],
+            {"workspace.home", "projects.list"},
+            construction_policy.ROLE_SURFACE_OVERRIDES,
+        )
+
+        self.assertEqual(surface["role_code"], "tenant_owner")
+        self.assertEqual(surface["primary_role_code"], "tenant_owner")
+        self.assertEqual(surface["role_label"], "老板")
+        self.assertEqual(surface["role_labels"], ["老板"])
+        self.assertEqual(
+            surface["role_codes"],
+            [
+                "business_config_admin",
+                "tenant_owner",
+                "executive",
+                "project_member",
+            ],
+        )
+        self.assertEqual(
+            surface["surface_role_codes"],
+            [
+                "business_config_admin",
+                "tenant_owner",
+                "executive",
+                "project_member",
+            ],
+        )
+        self.assertTrue(surface["multi_role"])
 
     def test_multi_role_denials_only_apply_when_every_effective_role_denies(self):
         resolver = self._construction_resolver()

@@ -1389,7 +1389,15 @@
 - 验证：在重新构建的 smart_core 测试模板上执行回执门禁与建库任务恢复两个方法，通过 2/2。
 - 来源：FIRST-AUTH-04A
 
-### PIT-172 — 移除被后置完整声明覆盖的重复菜单声明仍被误判为生命周期变化
+### PIT-172 — 隔离候选构建不得继承本地 env-file 选择器
+
+- 现象：release.candidate 在 tracked-only 隔离源码中启动 Makefile 时因 .env.dev 不存在而失败
+- 根因：顶层 Makefile 导出本地 env-file 赋值，ENV_FILE 被候选编排器原样传入不含忽略文件的隔离构建
+- 必须：候选编排器进入隔离源码前必须移除 ENV_FILE 选择器，隔离构建只消费 tracked source 与显式构建输入
+- 验证：运行 make verify.production.release_contract，确认 build 子进程保留 ENV 但不再继承 ENV_FILE
+- 来源：2.0.1 candidate attempt 20261231T114103Z-3c7767271dc7435b8e23df744a0fa163; scripts/release/test_release_candidate.py::test_isolated_build_does_not_inherit_local_env_file_selector
+
+### PIT-173 — 移除被后置完整声明覆盖的重复菜单声明仍被误判为生命周期变化
 
 - 现象：修复分支只删除同一菜单 XMLID 的前置重复 menuitem 和 groups 覆盖记录后，产品事实选测器报 record lifecycle requires explicit presence/absence mapping，安装态测试在配置对账前即被阻断。
 - 根因：native_configuration_scope 只比较单个变更文件删除前后的记录，没有证明该身份在基线和候选的后续 manifest 数据文件中仍由同一模型的完整声明覆盖；menuitem groups 与 record groups_id 的同义事实也未归一。

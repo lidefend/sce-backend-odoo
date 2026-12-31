@@ -904,6 +904,30 @@ def _contract_role_catalog_maps(env=None, *, load_contract=None) -> tuple[dict, 
     return _role_catalog_contract.apply_contract_role_catalog(base, env=env, load_contract=load_contract)
 
 
+def _principal_assigned_role_codes(env) -> list[str]:
+    """Return active formal assignments for the current tenant company.
+
+    The assignments are identity facts for the current role display.  They do
+    not replace the user's effective group closure or widen any permission.
+    """
+    user = getattr(env, "user", None)
+    company = getattr(env, "company", None)
+    if not user or not user.id or not company or "sc.user.role.assignment" not in env:
+        return []
+    assignments = env["sc.user.role.assignment"].sudo().search([
+        ("user_id", "=", user.id),
+        ("company_id", "=", company.id),
+        ("state", "=", "active"),
+    ])
+    codes = []
+    for assignment in assignments.sorted("id"):
+        role = assignment.role_id
+        code = str(role.code or "").strip()
+        if role.state == "enabled" and code and code not in codes:
+            codes.append(code)
+    return codes
+
+
 def smart_core_identity_profile(env):
     @cache
     def load_contract():
@@ -926,6 +950,7 @@ def smart_core_identity_profile(env):
         or ROLE_GROUPS_CAPABILITY_FALLBACK,
         "role_precedence": role_catalog_maps.get("role_precedence") or ROLE_PRECEDENCE,
         "role_meta": role_catalog_maps.get("role_meta") or {},
+        "principal_role_codes": _principal_assigned_role_codes(env),
         "capability_role_codes": role_catalog_maps.get("capability_role_codes") or (),
         "capability_fallback_order": role_catalog_maps.get("capability_fallback_order") or (),
         "synthetic_role_codes": role_catalog_maps.get("synthetic_role_codes") or (),

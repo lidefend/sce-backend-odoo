@@ -629,6 +629,63 @@ class ReleaseCandidateReportTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(old_log.read_bytes()).hexdigest(), before)
             self.assertIn("new attempt", new_log.read_text(encoding="utf-8"))
 
+    def test_isolated_build_does_not_inherit_local_env_file_selector(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / VERSION
+            source = Path(temporary) / "source"
+            source.mkdir()
+            build_env = {}
+
+            def capture_build(stage, command, log_path, *, env, cwd=pipeline.ROOT):
+                self.assertEqual(stage, "build")
+                self.assertEqual(cwd, source)
+                build_env.update(env)
+                raise pipeline.CandidatePipelineError(
+                    "stop after capturing build environment",
+                    exit_code=17,
+                )
+
+            with (
+                mock.patch.object(pipeline, "artifact_directory", return_value=root),
+                mock.patch.object(
+                    pipeline, "pipeline_contract_sha256", return_value=CONTRACT
+                ),
+                mock.patch.object(pipeline, "bind_pipeline_contract"),
+                mock.patch.object(
+                    pipeline,
+                    "preflight_identity",
+                    return_value=(
+                        SHA,
+                        TREE,
+                        {"github": SHA, "gitee": SHA},
+                        SHA,
+                        {check: "success" for check in pipeline.REQUIRED_CHECKS},
+                    ),
+                ),
+                mock.patch.object(
+                    pipeline, "prepare_source_repository", return_value=source
+                ),
+                mock.patch.object(pipeline, "validate_source_history"),
+                mock.patch.object(pipeline, "run_logged", side_effect=capture_build),
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "ENV": "dev",
+                        "ENV_FILE": ".env.dev",
+                        "RELEASE_CANDIDATE_MAIN_SYNCED": "1",
+                    },
+                    clear=False,
+                ),
+                mock.patch.object(
+                    sys, "argv", ["release_candidate.py", "--version", VERSION]
+                ),
+            ):
+                result = pipeline.main()
+
+            self.assertEqual(result, 1)
+            self.assertEqual(build_env.get("ENV"), "dev")
+            self.assertNotIn("ENV_FILE", build_env)
+
     def test_schema_rejects_missing_attempt_identity_and_unsafe_evidence_path(self):
         schema = json.loads(
             (

@@ -12,6 +12,7 @@ from typing import Protocol
 from production_db_contract import ContractError, validate
 
 ORPHAN_DATABASE_EXIT = 70
+RUNTIME_LANGUAGE = "zh_CN"
 
 
 class InitializationError(RuntimeError):
@@ -87,6 +88,7 @@ def _odoo_command(config: str, database: str) -> list[str]:
     return [
         "odoo", "-c", config, "-d", database, "--no-http", "--workers=0",
         "--max-cron-threads=0", "-i", "base", "--without-demo=all", "--stop-after-init",
+        "--load-language=" + RUNTIME_LANGUAGE,
     ]
 
 

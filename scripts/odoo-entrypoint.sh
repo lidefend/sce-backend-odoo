@@ -47,7 +47,7 @@ then
 else
   echo "[entrypoint] bootstrap base (without demo)"
   if ! odoo -c "$OUT" -d "$DB" --no-http --workers=0 --max-cron-threads=0 \
-      -i base --without-demo=all --stop-after-init >/dev/null 2>&1; then
+      -i base --without-demo=all --load-language=zh_CN --stop-after-init >/dev/null 2>&1; then
     echo "[entrypoint] base bootstrap returned non-zero; continuing to normal start"
   fi
 fi

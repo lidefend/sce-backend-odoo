@@ -127,6 +127,10 @@ class TenantProductPayloadBoundaryGuardTests(unittest.TestCase):
         self.assertIn("tenant_fingerprint", content)
         self.assertNotIn("PASS source=%s", content)
 
+    def test_product_lifecycle_install_loads_the_declared_runtime_language(self) -> None:
+        content = LIFECYCLE.read_text(encoding="utf-8")
+        self.assertEqual(content.count("--load-language=zh_CN"), 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

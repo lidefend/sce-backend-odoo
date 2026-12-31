@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-V201-RELEASE-20261231
+  status: active
+  title: Publish and deploy the validated 2.0.1 identity and initialization fix
+  formal_product_layer: P4 release delivery
+  objective: Advance the immutable product release identity from 2.0.0 to 2.0.1 so the merged identity and initialization fix can be published and deployed without mutating an existing release.
+  scope:
+    - Product VERSION single source.
+    - Derived runtime product-version observation.
+    - Immutable 2.0.1 candidate build, scan, publication and supervised production deployment.
+  exclusions:
+    - Additional product behavior changes.
+    - Rebuilding or resetting production business data.
+    - Reusing or mutating the published 2.0.0 release identity.
