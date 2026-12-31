@@ -664,11 +664,11 @@ release.production.db.init: guard.prod.danger release.production.compose.preflig
 
 release.production.module.install: guard.prod.danger release.production.compose.preflight
 	@test -n "$(TARGET_MODULE)" || (echo "TARGET_MODULE is required"; exit 2)
-	@$(PRODUCTION_DB_MANAGER) install
+	@$(PRODUCTION_CONTRACT_COMPOSE) $(if $(strip $(SC_CUSTOMER_ADDONS_ROOT)),-f docker-compose.production-customer.yml) run --rm --no-deps --entrypoint /usr/local/bin/production-db-manage odoo install
 
 release.production.module.upgrade: guard.prod.danger release.production.compose.preflight
 	@test -n "$(TARGET_MODULE)" || (echo "TARGET_MODULE is required"; exit 2)
-	@$(PRODUCTION_DB_MANAGER) upgrade
+	@$(PRODUCTION_CONTRACT_COMPOSE) $(if $(strip $(SC_CUSTOMER_ADDONS_ROOT)),-f docker-compose.production-customer.yml) run --rm --no-deps --entrypoint /usr/local/bin/production-db-manage odoo upgrade
 
 release.production.health.readonly: release.production.compose.preflight
 	@$(PRODUCTION_DB_MANAGER) health

@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "4e64f6c03c054bd7f92de21faac87b5635364326",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231.yaml",
+    ".agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/run.json",
+    ".agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/scope.md",
+    "docker-compose.production-candidate.yml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "make/release.mk",
+    "scripts/release/test_production_release_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no production connection or runtime write during validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.production.target_identity",
+      "reason": "Validate production Compose environment forwarding together with the release, management, and database identity contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate this exact P4 candidate against current main before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This repairs production admission after release 2.0 was published; it does not qualify a new product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "production_target_identity": {
+      "target": "verify.production.target_identity",
+      "kind": "offline",
+      "inputs": [
+        "docker-compose.production-candidate.yml",
+        "docker-compose.production-customer.yml",
+        "scripts/release/test_production_release_contract.py",
+        "scripts/release/production_db_contract.py",
+        "scripts/release/production_compose_contract.py",
+        "make/release.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the combined topology fix, update PR #1522 to the new exact head, and merge after the four required checks pass.",
+  "id": "PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231",
+  "branch": "fix/production-compose-frontend-digest-20261231",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-COMPOSE-FRONTEND-DIGEST-20261231/scope.md"
+}
