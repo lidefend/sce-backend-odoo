@@ -36,6 +36,8 @@ goal:
     - Changes to an approval policy do not rewrite an already-started approval chain.
     - Approval-scope personnel are derived through existing valid roles and actual user identity.
     - Approval configuration exposes the required policy and approver maintenance path, and runtime readback shows the effective result.
+    - An installed 17.0.0.203 database repairs only the 15 shipped default policy
+      XMLIDs to shared ownership, while enterprise policies and steps remain unchanged.
     - No parallel approval mechanism, authorization model or frontend rule is introduced.
   exclusions:
     - No PC-05 or PC-06 remediation.
@@ -43,5 +45,7 @@ goal:
     - No deployment, persistent database mutation or practice-tenant write.
   rollback: >-
     Revert the batch branch to restore the prior approval configuration
-    responsibility declarations and validation coverage. No data migration is
-    introduced.
+    responsibility declarations, validation coverage and additive ownership
+    migration. The migration changes only the company ownership field of the
+    known 15 product-default records; persistent databases are not modified
+    by this delivery.

@@ -3,7 +3,7 @@
 ## 当前身份
 
 - 基线：`d9d40ad03c44df8f8827dedbf93d6d5f9ca48f77`
-- 分支：`fix/pc-config-closeout-04-20261231`
+- 分支：`feature/pc-config-closeout-04-r2-20261231`
 - 产品层：P1 施工产品配置；配置事实映射属于 P4
 - 模块：`smart_construction_core`
 
@@ -111,3 +111,58 @@ run 基线更新到该精确提交；同步带入的本地增量执行器变化�
   回执 `.runtime/test-baseline/1798728457212573966/receipt.json`；
 - `verify.product.fact_closure.orm`：1/1 PASS，
   回执 `.runtime/test-baseline/1798728787659356807/receipt.json`。
+
+## PC-04-R2 首次安装与旧安装升级一致性
+
+独立终审发现：显式 `company_id=False` 只修复全新安装；旧安装库中的 15 条
+`noupdate="1"` 产品默认策略仍可能保留启动公司归属。本批保留种子文件的升级保护，
+以版本 `17.0.0.204` 的 `pre-migrate.py` 仅修复这 15 个已知 XML-ID 的
+`company_id`，不重建或被企业规则，也不改写步骤、名称、审批模式或写入时间。
+
+隔离升级回放由受管 `verify.approval.default_ownership.upgrade.orm` 执行：先全新安装并
+断言 15 条默认策略共享，再把旧安装缺陷模拟到同一批 XML-ID，创建公司 B 的企业专属
+合同审批规则及两个步骤，真实执行两次 `-u smart_construction_core` 后逐项回读。
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 目标场景回放 | PASS，4 tests；三阶段 `prepare`、`after_upgrade_1`、`after_upgrade_2` | `.runtime/test-baseline/1798732800574156450/receipt.json` |
+| 共享归属恢复 | 15/15 从公司 1 收敛为共享，`write_date` 保持原值 | 同上 |
+| 企业专属记录 | 合同策略及两个步骤逐字段不变 | 同上 |
+| 双公司有效规则 | 公司 A 回退共享默认，公司 B 命中企业专属策略 | 同上 |
+| 重复升级稳定性 | 第二次升级结果与第一次一致 | 同上 |
+| 覆盖登记 | PASS，20 tests | `make verify.test.coverage.registry` |
+
+### 分支载体裁定
+
+`python3 scripts/ci/remediation_logic_review.py --worktree` 返回 `blocked`，明确列出：
+
+- 新增运行时文件
+  `addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py`；
+- 新增运行时文件
+  `scripts/test/approval_default_ownership_upgrade_rehearsal.py`；
+- 新增 Make 入口 `verify.approval.default_ownership.upgrade.orm`。
+
+仓库硬规则要求整改分支只修复既有入口，新增运行时逻辑必须转入独立
+`feature/*` / `refactor/*` 专题；治理提交豁免只适用于治理逻辑，不能承载这项 P1
+产品数据修复。所有者已经裁定将 PC-04 连同 R2 转入独立 `feature/*` Draft PR：
+保留已审查的 PC-04 提交历史，新增 R2 提交，新 PR 建立后停用旧 `fix/*` PR #1532，
+不合并。R2 从未提交或推送到 `fix/*`。
+
+### 2027-01-01 提交基线治理
+
+转入新分支后，整改分支规则检查返回 `not_required`，R2 的治理归属已经解决。
+随后 `ci.local.iteration` 与仓库真实验证提交钩子均在同一处失败：
+`audit.verification.lane_coverage.check` 报告 35 条既有验证登记在
+`review_by=2026-12-31` 后过期。该日期跨年造成的基线漂移不属于 PC-04 或 R2，
+本批未改动这些登记，也不能在 R2 中顺手刷新无关治理基线。
+
+所有者授权对这 35 条登记重新复核。治理维护确认它们仍属于按需诊断、人工运行手册、
+受管验收或运维入口，因此保留 disposition、owner 和原因，只把复核期限更新为
+`2027-03-31`；同时按真实静态测量重新冻结基线，零引用目标上限从 638 收敛为 637。
+治理变更作为独立提交 `2846ff088`
+（`governance: refresh expired verification lane reviews`）存在，不包含任何 PC-04/R2
+产品文件。复核记录见
+`docs/ops/iterations/verification_lane_disposition_review_20270101.md`。
+
+`audit.verification.lane_coverage.check` PASS；治理单元测试 77/77 PASS。治理提交的
+真实提交钩子已通过，R2 文件随后恢复并继续作为独立产品提交处理。

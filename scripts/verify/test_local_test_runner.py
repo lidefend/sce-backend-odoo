@@ -329,6 +329,8 @@ class LocalTestRunnerTest(unittest.TestCase):
         for scenario, module, valid in (
             ('payment_approval_order', 'smart_construction_core', True),
             ('payment_approval_order', 'smart_core', False),
+            ('approval_default_ownership', 'smart_construction_core', True),
+            ('approval_default_ownership', 'smart_core', False),
             ('unknown', 'smart_construction_core', False),
         ):
             with self.subTest(scenario=scenario, module=module), \
@@ -344,6 +346,8 @@ class LocalTestRunnerTest(unittest.TestCase):
         self.assertEqual(runner.upgrade_rehearsal_script('', 'smart_core', database), '')
         with self.assertRaises(ValueError):
             runner.upgrade_rehearsal_script('payment_approval_order', 'smart_core', database)
+        with self.assertRaises(ValueError):
+            runner.upgrade_rehearsal_script('approval_default_ownership', 'smart_core', database)
         with patch.object(runner, 'profile') as profile:
             self.assertEqual(runner.main(['prepare', '--upgrade-scenario', 'payment_approval_order']), 2)
             profile.assert_not_called()
@@ -351,6 +355,14 @@ class LocalTestRunnerTest(unittest.TestCase):
         self.assertIn(f'-d {database}', script)
         self.assertIn(f"--db-filter='^{database}$'", script)
         self.assertIn('-u smart_construction_core --stop-after-init', script)
+        self.assertIn(
+            'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
+            runner.upgrade_rehearsal_script(
+                'approval_default_ownership',
+                'smart_construction_core',
+                database,
+            ),
+        )
         self.assertNotIn('dropdb', script)
         self.assertNotIn('sc_dev_demo', script)
 
@@ -361,6 +373,18 @@ class LocalTestRunnerTest(unittest.TestCase):
         log = '\n'.join('APPROVAL_UPGRADE_EVIDENCE=' + json.dumps(row) for row in rows)
         log += '\nLOCAL_TEST_REAL_UPGRADE=after_upgrade_1\nLOCAL_TEST_REAL_UPGRADE=after_upgrade_2\n'
         self.assertEqual(len(runner.upgrade_rehearsal_outcome(log, 'payment_approval_order', database)), 3)
+        ownership_log = log.replace(
+            'APPROVAL_UPGRADE_EVIDENCE=',
+            'APPROVAL_OWNERSHIP_UPGRADE_EVIDENCE=',
+        )
+        self.assertEqual(
+            len(runner.upgrade_rehearsal_outcome(
+                ownership_log,
+                'approval_default_ownership',
+                database,
+            )),
+            3,
+        )
         for invalid in (log.replace('after_upgrade_2', 'after_upgrade_1'),
                         log.replace('"passed"', '"failed"'), log.replace(database, 'sc_dev_demo'),
                         log.replace('LOCAL_TEST_REAL_UPGRADE=after_upgrade_1', 'missing')):

@@ -5,6 +5,7 @@
     ".agent/active-runs.json",
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
     ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
+    "addons/smart_construction_core/__manifest__.py",
     "docs/ops/iterations/pc_config_closeout_04_20261231.md",
     "addons/smart_construction_core/data/approval_policy_seed.xml",
     "addons/smart_construction_core/data/approval_scope_seed.xml",
@@ -12,12 +13,21 @@
     "addons/smart_construction_core/data/product_policy_menu_sync.xml",
     "addons/smart_construction_core/data/product_scenario_seed.xml",
     "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py",
     "addons/smart_construction_core/tests/test_approval_scope_authority.py",
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
     "config/product_scenario_organization_v1.json",
     "docs/product/product_scenario_organization_v1.md",
+    "make/dev.mk",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
     "scripts/ci/contract_mechanism_impact.py",
-    "scripts/ci/test_contract_mechanism_impact.py"
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_local_test_runner.py"
   ],
   "environment": {
     "kind": "offline",
@@ -78,6 +88,21 @@
       ],
       "kind": "offline"
     },
+    "approval_default_ownership_upgrade": {
+      "target": "verify.approval.default_ownership.upgrade.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py",
+        "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/approval_default_ownership_upgrade_rehearsal.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798732800574156450/receipt.json"
+      }
+    },
     "approval_scope_authority": {
       "target": "verify.changed_tests.orm",
       "inputs": [
@@ -108,9 +133,9 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the PC-04-R1 exact HEAD, bind the four required checks to that HEAD, and request renewed independent review without merging.",
+  "next_exact_step": "Commit PC-04-R2 as a product change on feature/pc-config-closeout-04-r2-20261231, rerun the repository iteration gate, run the affected approval upgrade proof, push, open the replacement Draft PR, and retire the superseded fix/* PR only after the new PR exists.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
-  "branch": "fix/pc-config-closeout-04-20261231",
+  "branch": "feature/pc-config-closeout-04-r2-20261231",
   "status": "verification_pending",
   "goal": ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
   "record": "docs/ops/iterations/pc_config_closeout_04_20261231.md"

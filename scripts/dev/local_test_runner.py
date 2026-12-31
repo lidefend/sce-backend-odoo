@@ -940,11 +940,25 @@ def cleanup_carrier(name, env, *, project_name=None):
     return 'removed_exact_carrier'
 
 
+UPGRADE_REHEARSAL_DEFINITIONS = {
+    'payment_approval_order': {
+        'script': '/mnt/scripts/test/payment_approval_upgrade_rehearsal.py',
+        'phase_env': 'SC_APPROVAL_UPGRADE_PHASE',
+        'evidence_prefix': 'APPROVAL_UPGRADE_EVIDENCE=',
+    },
+    'approval_default_ownership': {
+        'script': '/mnt/scripts/test/approval_default_ownership_upgrade_rehearsal.py',
+        'phase_env': 'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
+        'evidence_prefix': 'APPROVAL_OWNERSHIP_UPGRADE_EVIDENCE=',
+    },
+}
+
+
 def validate_upgrade_rehearsal(scenario, module):
     if not scenario:
         return ''
-    if scenario != 'payment_approval_order' or module != 'smart_construction_core':
-        raise ValueError('upgrade rehearsal requires the explicit payment approval module')
+    if scenario not in UPGRADE_REHEARSAL_DEFINITIONS or module != 'smart_construction_core':
+        raise ValueError('upgrade rehearsal requires an explicit registered construction module scenario')
 
 
 def upgrade_rehearsal_script(scenario, module, database):
@@ -953,24 +967,36 @@ def upgrade_rehearsal_script(scenario, module, database):
         return ''
     if not ATTEMPT_DATABASE_RE.fullmatch(str(database or '')):
         raise ValueError('upgrade rehearsal requires an exact attempt database')
+    definition = UPGRADE_REHEARSAL_DEFINITIONS[scenario]
     return r"""
 common=(--db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux --without-demo=all --no-http --workers=0 --max-cron-threads=0)
-export SC_TEST_UPGRADE_REHEARSAL=payment_approval_order
+export SC_TEST_UPGRADE_REHEARSAL=__SCENARIO__
 for phase in prepare after_upgrade_1 after_upgrade_2; do
   if [ "$phase" != prepare ]; then
     echo "LOCAL_TEST_REAL_UPGRADE=$phase"
     python3 /usr/bin/odoo "${common[@]}" -u smart_construction_core --stop-after-init
   fi
-  export SC_APPROVAL_UPGRADE_PHASE="$phase"
-  python3 /usr/bin/odoo shell "${common[@]}" --shell-interface=python < /mnt/scripts/test/payment_approval_upgrade_rehearsal.py
+  export __PHASE_ENV__="$phase"
+  python3 /usr/bin/odoo shell "${common[@]}" --shell-interface=python < __SCRIPT__
 done
-""".replace('__ATTEMPT_DATABASE__', database)
+""".replace('__ATTEMPT_DATABASE__', database).replace(
+        '__SCENARIO__', scenario
+    ).replace('__PHASE_ENV__', definition['phase_env']).replace(
+        '__SCRIPT__', definition['script']
+    )
 
 
 def upgrade_rehearsal_outcome(log, scenario, database):
     if not scenario:
         return []
-    rows = [json.loads(row) for row in re.findall(r'^APPROVAL_UPGRADE_EVIDENCE=(.+)$', log, re.M)]
+    definition = UPGRADE_REHEARSAL_DEFINITIONS.get(scenario)
+    if not definition:
+        raise ValueError('unsupported upgrade rehearsal scenario')
+    prefix = re.escape(definition['evidence_prefix'])
+    rows = [
+        json.loads(row)
+        for row in re.findall(r'^' + prefix + r'(.+)$', log, re.M)
+    ]
     phases = ['prepare', 'after_upgrade_1', 'after_upgrade_2']
     if ([row.get('phase') for row in rows] != phases
             or any(row.get('status') != 'passed' or row.get('database') != database for row in rows)
@@ -1018,7 +1044,8 @@ def run_local(argv, counters):
     ap.add_argument('--env-file', type=Path, default=PROFILE)
     ap.add_argument('--module', default='')
     ap.add_argument('--tags', default='')
-    ap.add_argument('--upgrade-scenario', choices=['', 'payment_approval_order'],
+    ap.add_argument('--upgrade-scenario',
+                    choices=[''] + sorted(UPGRADE_REHEARSAL_DEFINITIONS),
                     default=os.environ.get('LOCAL_TEST_UPGRADE_SCENARIO', ''))
     ap.add_argument('--order', choices=['forward','reverse','random'], default='forward')
     ap.add_argument('--reuse-database', action='store_true')
