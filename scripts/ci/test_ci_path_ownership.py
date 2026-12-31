@@ -357,6 +357,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             "scripts/dev/local_clean_finance_payment_journey_probe.mjs",
             "scripts/dev/local_clean_finance_e2e.sh",
             "scripts/dev/local_clean_finance_fixture.sh",
+            "scripts/dev/local_clean_project_create_1489.sh",
+            "scripts/dev/local_clean_project_create_1489_probe.mjs",
         }
         result = ownership.classify_paths(paths)
         self.assertEqual(set(result.assignments.values()), {"browser_probe_tooling"})

@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "daf917f31d278f9fff055ae1515e987e8a59065e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101.yaml",
+    ".agent/runs/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101/run.json",
+    "docs/ops/iterations/project_create_1489_merged_runtime_acceptance_20270101.md",
+    "make/dev.mk",
+    "scripts/dev/local_clean_project_create_1489.sh",
+    "scripts/dev/local_clean_project_create_1489_probe.mjs",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/audit/verification_lane_baseline.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing governed local.clean profile sc-local-clean/sc_clean; preserve database and volumes; no manual Compose, database, port, credential, or browser assembly"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "existing governed local.clean.* preparation and a registered P4 browser acceptance entry if no existing entry covers project initiation",
+      "reason": "This post-merge audit must bind the served source, frontend bundle, database, role, write request and authoritative readback to the merged main candidate."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "PR #1535 exact-head required checks",
+      "reason": "The product candidate is already independently reviewed, required-CI passed and merged as daf917f31d278f9fff055ae1515e987e8a59065e; this run performs post-merge runtime acceptance only."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is scoped user acceptance on sc-local-clean, not release qualification, deployment approval or product delivery."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The browser journey consumes the merged main backend contract and must observe that exact served source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "project_create_runtime": {
+      "target": "verify.local.clean.project_create_1489",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_create_1489_probe.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "scripts/verify/frontend_authenticated_intent.mjs",
+        "scripts/verify/business_entry_native_contract.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/released_navigation_target.mjs",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/project-create-1489/browser/receipt.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "No further work in #1489 runtime acceptance; close the merged product issue with the PASS receipt and review any separately owned follow-up from the clean-environment setup observations.",
+  "id": "CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101",
+  "branch": "audit/custom-frontend-1489-runtime-20270101",
+  "status": "completed",
+  "goal": ".agent/goals/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101.yaml",
+  "record": "docs/ops/iterations/project_create_1489_merged_runtime_acceptance_20270101.md"
+}

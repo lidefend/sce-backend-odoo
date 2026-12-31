@@ -2424,6 +2424,8 @@ RULES = (
         "scripts/dev/local_clean_finance_payment_journey_probe.mjs",
         "scripts/dev/local_clean_finance_e2e.sh",
         "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_create_1489_probe.mjs",
     ), (
         "verify.local.development_lifecycle.unit",
         "verify.frontend.playwright_vendor_coupling.guard",
