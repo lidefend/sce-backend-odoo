@@ -6689,6 +6689,7 @@ LOCAL_TEST_RECEIPT_REFERENCE = re.compile(
     r"^\[local\.test\] receipt=(.+?)\s*$",
     re.MULTILINE,
 )
+LOCAL_TEST_TARGET_LOG_LIMIT_BYTES = 8 * 1024 * 1024
 LOCAL_TEST_COST_FIELDS = (
     ("status", "status"),
     ("head", "head"),
@@ -6772,14 +6773,17 @@ def delivery_cost(
     unobservable = []
     seen: set[Path] = set()
     for row in target_results:
+        if row.get("reusedFrom"):
+            continue
         raw_log = row.get("log")
         if not isinstance(raw_log, str) or not raw_log:
             continue
         log_path = Path(raw_log)
         if not log_path.is_absolute():
             log_path = root / log_path
+        resolved_log = log_path.resolve(strict=False)
         try:
-            log_path.resolve(strict=False).relative_to((root / ".runtime").resolve())
+            resolved_log.relative_to((root / ".runtime").resolve())
         except (OSError, ValueError):
             unobservable.append({
                 "target": row.get("target"),
@@ -6787,9 +6791,17 @@ def delivery_cost(
             })
             continue
         try:
-            log_text = log_path.read_text(encoding="utf-8", errors="replace")
+            with resolved_log.open("rb") as stream:
+                raw_log_text = stream.read(LOCAL_TEST_TARGET_LOG_LIMIT_BYTES + 1)
         except OSError:
             continue
+        if len(raw_log_text) > LOCAL_TEST_TARGET_LOG_LIMIT_BYTES:
+            unobservable.append({
+                "target": row.get("target"),
+                "reason": "target_log_too_large",
+            })
+            continue
+        log_text = raw_log_text.decode("utf-8", errors="replace")
         for reference in LOCAL_TEST_RECEIPT_REFERENCE.findall(log_text):
             receipt, reason = _local_test_receipt_reference(root, reference)
             if reason is not None:

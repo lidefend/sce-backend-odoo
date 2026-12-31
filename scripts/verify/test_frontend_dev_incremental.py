@@ -8006,6 +8006,82 @@ class DeliveryCostTelemetryTest(unittest.TestCase):
         }])
         self.assertEqual(payload["status"], "passed")
 
+    def test_reused_target_does_not_recount_historical_template_operations(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "template_key": "b" * 64,
+            "template_decision": "reuse",
+            "orm_metrics": {
+                "template_and_clone_seconds": 7.25,
+                "clone_seconds": 0.75,
+            },
+        }), encoding="utf-8")
+        historical_log = self.root / ".runtime/historical.log"
+        historical_log.write_text(
+            f"[local.test] receipt={receipt}\n",
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 0,
+            "reusedTargetCount": 1,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "passed",
+                "durationSeconds": 19.0,
+                "log": str(historical_log),
+                "reusedFrom": ".runtime/prior/receipt.json",
+            }],
+        }
+
+        cost = self.cost(payload)
+
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(cost["targetExecution"]["executedTargetSeconds"], 0.0)
+        self.assertEqual(cost["evidenceReuse"], {
+            "reusedTargetCount": 1,
+            "sourceReceipts": [".runtime/prior/receipt.json"],
+        })
+        self.assertEqual(cost["unobservable"], [])
+
+    def test_oversized_target_log_is_not_scanned(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "template_key": "b" * 64,
+        }), encoding="utf-8")
+        oversized_log = self.root / ".runtime/oversized.log"
+        oversized_log.write_text(
+            f"[local.test] receipt={receipt}\n" + ("x" * 100),
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 1,
+            "reusedTargetCount": 0,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "passed",
+                "durationSeconds": 1.0,
+                "log": str(oversized_log),
+            }],
+        }
+
+        with mock.patch.object(
+            incremental,
+            "LOCAL_TEST_TARGET_LOG_LIMIT_BYTES",
+            64,
+        ):
+            cost = self.cost(payload)
+
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(cost["unobservable"], [{
+            "target": "verify.product.fact_closure.orm",
+            "reason": "target_log_too_large",
+        }])
+        self.assertEqual(payload["status"], "passed")
+
 
 class UnifiedLocalExecutionTest(unittest.TestCase):
     setUp = SameExecutionPrerequisiteEvidenceTest.setUp

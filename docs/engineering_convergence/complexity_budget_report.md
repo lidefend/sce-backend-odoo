@@ -14,8 +14,8 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 8219 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 8198 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8274 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8231 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7673 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -335,8 +335,8 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 8219 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 8198 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8274 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8231 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7673 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7303 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |

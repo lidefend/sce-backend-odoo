@@ -161,18 +161,22 @@ PR-02 合并后当前保留的观测为：
   无 `reusedFrom` 的实际执行行，复用行的历史耗时不得加回本次成本。
 - 实际执行目标数读取权威 `executedTargetCount`；复用目标数和来源回执单列，
   不从 `targetResults` 数组长度猜测。
-- 只从目标日志中明确的 `[local.test] receipt=` 引用读取模板回执，并限制在该工作树
-  `.runtime/test-baseline/<attempt>/receipt.json` 内。日志路径同样限制在当前仓库
-  `.runtime/` 内。
+- 只从未复用目标日志中明确的 `[local.test] receipt=` 引用读取模板回执，并限制在
+  该工作树 `.runtime/test-baseline/<attempt>/receipt.json` 内。日志路径同样限制在
+  当前仓库 `.runtime/` 内。`reusedFrom` 目标不重读历史日志，只保留证据复用次数和
+  来源回执。
+- 非复用目标日志最多读取 8 MiB；超限文件不会继续扫描，只记录
+  `target_log_too_large`，不改变目标状态或返回码。
 - 模板操作只复制 allowlist 中的状态、精确模块/key、决策、资产身份、准备/克隆耗时
   和测试耗时，并保存源回执 SHA-256。凭据和其他任意字段不进入成本摘要。
 - 回执缺失、损坏、不是对象、路径越界或过大时进入 `unobservable`，不会改变目标
   状态、返回码或可选测范围。
 
 实现回归使用登记入口
-`make verify.frontend.dev.incremental.unit`，396 项通过。反例覆盖模板观测字段
-allowlist、重复引用去重、缺失、损坏、非对象、回执路径越界和日志路径越界；集成断言
-确认真实执行回执包含 `deliveryCost`，且复用不是执行。
+`make verify.frontend.dev.incremental.unit`，398 项通过。反例覆盖模板观测字段
+allowlist、重复引用去重、复用目标历史日志不重复计入、超限日志不扫描、缺失、损坏、
+非对象、回执路径越界和日志路径越界；集成断言确认真实执行回执包含 `deliveryCost`，
+且复用不是执行。
 
 这项实现仍未完成完整车道遥测：`ci.local.iteration` 外层静态步骤、Make 前置项、
 失败责任分类和跨迭代报告尚未进入 `lane.telemetry`。因此不把本批称为端到端耗时优化，
