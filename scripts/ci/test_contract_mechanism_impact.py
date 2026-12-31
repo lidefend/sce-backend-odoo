@@ -1909,6 +1909,10 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             approval_scope_file.write_text(
                 '<odoo noupdate="1"><record id="approval_scope_project_manager" '
                 'model="sc.approval.scope"><field name="note">Project owner only</field>'
+                '</record><record id="approval_policy_project_contract" '
+                'model="sc.approval.policy"><field name="company_id" eval="False"/>'
+                '</record><record id="approval_step_project_contract_10" '
+                'model="sc.approval.step"><field name="name">Contract review</field>'
                 '</record></odoo>'
             )
             manifest.write_text(repr({
@@ -1924,7 +1928,11 @@ runpy.run_path(sys.argv[1], run_name="__main__")
             )
             self.assertNotIn('unresolved_fact_scope', approval_scope)
             self.assertEqual(
-                [['approval_scope_project_manager', 'sc.approval.scope']],
+                [
+                    ['approval_scope_project_manager', 'sc.approval.scope'],
+                    ['approval_policy_project_contract', 'sc.approval.policy'],
+                    ['approval_step_project_contract_10', 'sc.approval.step'],
+                ],
                 approval_scope['record_identities'][approval_scope_path],
             )
             self.assertIn(
