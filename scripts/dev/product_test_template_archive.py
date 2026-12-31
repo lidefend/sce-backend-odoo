@@ -110,8 +110,8 @@ INSTALL_FILES = {
 }
 
 
-def installation_source_fingerprint(root, paths):
-    """Include mounted add-ons and tools that define the synthetic install."""
+def installation_source_entries(root, paths):
+    """Return the exact per-path inputs committed by the installation digest."""
     entries = {}
     for name in paths:
         if name not in INSTALL_FILES and not name.startswith(("addons/", "demo_addons/", "addons_external/")):
@@ -125,7 +125,19 @@ def installation_source_fingerprint(root, paths):
             entries[name] = ["link", os.readlink(path), target.stat().st_mode, file_digest(target)]
         else:
             entries[name] = [path.stat().st_mode, file_digest(path)] if path.is_file() else None
+    return entries
+
+
+def installation_source_entries_digest(entries):
+    """Digest the existing archive input mapping without changing its bytes."""
     return _digest_object(entries)
+
+
+def installation_source_fingerprint(root, paths):
+    """Include mounted add-ons and tools that define the synthetic install."""
+    return installation_source_entries_digest(
+        installation_source_entries(root, paths)
+    )
 
 
 def installation_witness(directory, *, odoo_image_id, postgres_image_id, base_image, source_sha256):

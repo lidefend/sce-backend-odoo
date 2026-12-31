@@ -27,7 +27,16 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev.local_test_inputs import (
-    fingerprint as test_surface_fingerprint, freeze_inputs, frozen_path, module_dependencies, observe_install, runtime_candidates,
+    fingerprint as test_surface_fingerprint,
+    freeze_inputs,
+    frozen_path,
+    module_dependencies,
+    observe_install,
+    product_template_installation_identity as build_product_template_installation_identity,
+    runtime_candidates,
+    template_dependency_observation_digest,
+    template_identity_document,
+    template_rebuild_report,
 )
 from scripts.dev import product_test_template_archive as template_archive
 from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
@@ -452,21 +461,279 @@ def installation_test_mounts(output, directories):
     ]
 
 
+def product_template_installation_identity(
+    env,
+    hidden_tests=(),
+    *,
+    snapshot=None,
+    unread=(),
+    paths=None,
+):
+    """Resolve repository paths, then build the existing digest and manifest."""
+    if paths is None:
+        paths = command(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+            env,
+        ).stdout.split('\0')
+    return build_product_template_installation_identity(
+        snapshot or ROOT,
+        paths,
+        hidden_tests,
+        unread=unread,
+    )
+
+
 def product_template_installation_sources(env, hidden_tests=(), *, snapshot=None, unread=()):
-    paths = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
-    prefixes = tuple(directory + '/' for directory in hidden_tests)
-    visible = {name for name in paths if name and not name.startswith(prefixes)}
-    root = snapshot or ROOT
-    # Never trust the sidecar by itself. The database comment commits to the
-    # exact exclusion set, names and modes as well as every other input byte.
-    excluded = set(unread)
-    if excluded and not excluded <= (visible & runtime_candidates(root)):
-        raise ValueError("invalid deferred input set")
-    sources = template_archive.installation_source_fingerprint(root, sorted(visible - excluded))
-    identity = [sources, hidden_tests]
-    if excluded:
-        identity.append([(name, (root / name).stat().st_mode) for name in sorted(excluded)])
-    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    return product_template_installation_identity(
+        env,
+        hidden_tests,
+        snapshot=snapshot,
+        unread=unread,
+    )[0]
+
+
+def _is_sha256(value):
+    return isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value)
+
+
+def template_identity_document_valid(document, expected_key):
+    """Validate derived identity structure without consulting repository state."""
+    if (
+        not isinstance(document, dict)
+        or document.get('schema') != 'local-test-template-identity/v1'
+        or document.get('template_key') != expected_key
+        or not _is_sha256(expected_key)
+    ):
+        return False
+    dependency_closure = document.get('dependency_closure')
+    observation_digest = document.get('observation_digest')
+    if (
+        not isinstance(dependency_closure, list)
+        or any(
+            not isinstance(module, str)
+            or not re.fullmatch('[a-z][a-z0-9_]*', module)
+            for module in dependency_closure
+        )
+        or dependency_closure != sorted(set(dependency_closure))
+        or observation_digest
+        != template_dependency_observation_digest(dependency_closure)
+    ):
+        return False
+    key_inputs = document.get('key_inputs')
+    components = document.get('components')
+    manifest = document.get('source_manifest')
+    if not all(isinstance(value, dict) for value in (
+        key_inputs,
+        components,
+        manifest,
+    )):
+        return False
+    expected_components = {
+        'schema',
+        'installation_sources',
+        'runtime_image',
+        'postgresql_image',
+        'profile_sha256',
+        'template_module',
+        'portable_template',
+    }
+    if set(components) != expected_components:
+        return False
+    expected_key_inputs = {
+        'schema': components['schema'],
+        'installation_sources': components['installation_sources'],
+        'profile': components['profile_sha256'],
+        'image': components['runtime_image'],
+        'template_module': components['template_module'],
+    }
+    if components['portable_template'] is not None:
+        expected_key_inputs['portable_template'] = (
+            components['portable_template']
+        )
+    if key_inputs != expected_key_inputs:
+        return False
+    computed_key = hashlib.sha256(
+        json.dumps(key_inputs, sort_keys=True).encode()
+    ).hexdigest()
+    if computed_key != expected_key:
+        return False
+    if (
+        manifest.get('schema') != 'local-test-template-source-manifest/v1'
+        or manifest.get('digest') != components['installation_sources']
+        or manifest.get('digest') != key_inputs['installation_sources']
+        or not _is_sha256(manifest.get('source_digest'))
+    ):
+        return False
+
+    inputs = manifest.get('inputs')
+    hidden = manifest.get('hidden_test_directories')
+    excluded_inputs = manifest.get('excluded_inputs')
+    if (
+        not isinstance(inputs, list)
+        or not isinstance(hidden, list)
+        or not all(isinstance(item, str) for item in hidden)
+        or not isinstance(excluded_inputs, list)
+    ):
+        return False
+    entries = {}
+    for row in inputs:
+        if not isinstance(row, dict):
+            return False
+        path = row.get('path')
+        state = row.get('state')
+        if not isinstance(path, str) or path in entries:
+            return False
+        if state == 'file':
+            if (
+                set(row) != {'path', 'state', 'mode', 'content_sha256'}
+                or type(row['mode']) is not int
+                or not _is_sha256(row['content_sha256'])
+            ):
+                return False
+            entries[path] = [row['mode'], row['content_sha256']]
+        elif state == 'symlink':
+            if (
+                set(row) != {
+                    'path',
+                    'state',
+                    'target',
+                    'mode',
+                    'target_sha256',
+                }
+                or not isinstance(row['target'], str)
+                or type(row['mode']) is not int
+                or not _is_sha256(row['target_sha256'])
+            ):
+                return False
+            entries[path] = [
+                'link',
+                row['target'],
+                row['mode'],
+                row['target_sha256'],
+            ]
+        elif state == 'missing':
+            if set(row) != {'path', 'state'}:
+                return False
+            entries[path] = None
+        else:
+            return False
+    source_digest = (
+        template_archive.installation_source_entries_digest(entries)
+    )
+    if source_digest != manifest['source_digest']:
+        return False
+
+    unread = []
+    for row in excluded_inputs:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get('path'), str)
+            or not isinstance(row.get('reason'), str)
+        ):
+            return False
+        if row['reason'] == 'installation_test_package_masked':
+            if set(row) != {'path', 'reason'}:
+                return False
+        elif row['reason'] == 'observed_unread_during_install':
+            if (
+                set(row) != {'path', 'reason', 'mode'}
+                or type(row['mode']) is not int
+            ):
+                return False
+            unread.append((row['path'], row['mode']))
+        else:
+            return False
+    installation_identity = [source_digest, hidden]
+    if unread:
+        installation_identity.append(sorted(unread))
+    recomputed_installation_sources = hashlib.sha256(
+        json.dumps(installation_identity).encode()
+    ).hexdigest()
+    return (
+        recomputed_installation_sources
+        == manifest['digest']
+        == components['installation_sources']
+    )
+
+
+def prior_template_identity(marker, expected_key):
+    try:
+        if marker.is_symlink() or not marker.is_file():
+            return None
+        data = json.loads(marker.read_text())
+        identity = data.get('identity') if isinstance(data, dict) else None
+        if (
+            data.get('key') == expected_key
+            and template_identity_document_valid(identity, expected_key)
+        ):
+            return identity
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def template_identity_marker_action(marker, expected_key):
+    """Classify a sidecar against the database-authoritative template key."""
+    if marker.is_symlink():
+        return 'replace_invalid'
+    if not marker.exists():
+        return 'backfill_missing'
+    try:
+        if not marker.is_file():
+            return 'replace_invalid'
+        data = json.loads(marker.read_text())
+        if not isinstance(data, dict):
+            return 'replace_invalid'
+        identity = data.get('identity')
+        if data.get('key') != expected_key:
+            return 'replace_database_identity_mismatch'
+        if template_identity_document_valid(identity, expected_key):
+            return 'verified_existing'
+        return 'replace_invalid'
+    except (OSError, ValueError, AttributeError):
+        return 'replace_invalid'
+
+
+def write_template_identity(path, value):
+    if path.is_symlink():
+        raise ValueError('unsafe template identity output')
+    temporary = path.with_name(path.name + '.tmp')
+    if temporary.is_symlink():
+        raise ValueError('unsafe template identity output')
+    temporary.write_text(json.dumps(value, indent=2) + '\n')
+    temporary.replace(path)
+
+
+def persist_template_identity_observation(
+    output,
+    marker,
+    identity,
+    rebuild,
+    *,
+    publish_marker,
+    unread_helpers,
+    upgrade_schema_fingerprint,
+):
+    identity_path = output / 'template-identity.json'
+    report_path = output / 'template-rebuild.json'
+    write_template_identity(identity_path, identity)
+    write_template_identity(report_path, rebuild)
+    if publish_marker:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        write_template_identity(marker, {
+            'key': identity['template_key'],
+            'unread_helpers': unread_helpers,
+            'schema_fingerprint': identity['components']['schema'],
+            'upgrade_schema_fingerprint': upgrade_schema_fingerprint,
+            'profile_sha256': identity['components']['profile_sha256'],
+            'image_id': identity['components']['runtime_image'],
+            'template_module': identity['components']['template_module'],
+            'template_database': template_database_name(
+                identity['components']['template_module']
+            ),
+            'identity': identity,
+        })
+    return identity_path, report_path
 
 
 def prior_unread_inputs(marker, snapshot):
@@ -827,6 +1094,24 @@ def run_local(argv, counters):
                 raise ValueError('upgrade rehearsal requires a fresh database attempt')
             log = output / 'odoo.log'
             image_id = image_identity(config, env)
+            postgresql_image = None
+            if args.reuse_database:
+                postgresql_container = command(
+                    dc + ['ps', '-q', 'db'],
+                    env,
+                ).stdout.strip()
+                if not postgresql_container:
+                    raise ValueError('test PostgreSQL carrier is unavailable')
+                postgresql_image = command(
+                    [
+                        'docker',
+                        'inspect',
+                        postgresql_container,
+                        '--format',
+                        '{{.Image}}',
+                    ],
+                    env,
+                ).stdout.strip()
             if candidate_head(env) != head_before:
                 raise ValueError('candidate changed during prerequisites')
             source_before = source_fingerprint(env)
@@ -851,19 +1136,25 @@ def run_local(argv, counters):
             marker = template_marker(template_module)
             local_observation = args.reuse_database and os.environ.get("GITHUB_ACTIONS") != "true"
             unread = prior_unread_inputs(marker, snapshot) if local_observation else ()
-            installation_sources = product_template_installation_sources(
-                env, hidden_tests, snapshot=snapshot, unread=unread,
-            ) if args.reuse_database else None
+            if args.reuse_database:
+                installation_sources, source_manifest = (
+                    product_template_installation_identity(
+                        env,
+                        hidden_tests,
+                        snapshot=snapshot,
+                        unread=unread,
+                        paths=names,
+                    )
+                )
+            else:
+                installation_sources, source_manifest = None, None
             shared_identity = None
             pg = dc + ['exec', '-T', 'db']
             if shared_archive is not None:
-                postgresql_container = command(dc + ['ps', '-q', 'db'], runtime_env).stdout.strip()
-                postgres_image = command(
-                    ['docker', 'inspect', postgresql_container, '--format', '{{.Image}}'], runtime_env,
-                ).stdout.strip()
                 base_image = config['services']['odoo']['build']['args']['ODOO_BASE_IMAGE']
                 odoo_runtime = template_archive.installation_witness(
-                    shared_archive, odoo_image_id=image_id, postgres_image_id=postgres_image,
+                    shared_archive, odoo_image_id=image_id,
+                    postgres_image_id=postgresql_image,
                     base_image=base_image, source_sha256=installation_sources,
                 )
                 if odoo_runtime is None:
@@ -871,7 +1162,7 @@ def run_local(argv, counters):
                 else:
                     shared_identity = template_archive.archive_identity(
                         schema=installation_sources, odoo_runtime=odoo_runtime,
-                        postgres_image=postgres_image, base_image=base_image,
+                        postgres_image=postgresql_image, base_image=base_image,
                         profile=values, template_module=template_module,
                     )
             template_key_inputs = {
@@ -886,10 +1177,17 @@ def run_local(argv, counters):
             archive_exported = False
             template_reused = False
             template_decision = "rebuild:template_reuse_disabled"
+            current_template_identity = None
+            rebuild_report = None
+            identity_path = None
+            rebuild_report_path = None
+            marker_action = None
             clone_seconds = None
             template_ready = False
             template_exists = False
             database_comment = ""
+            previous_key = None
+            previous_identity = None
             requested_module_installed = False
             if args.reuse_database:
                 template_exists = database_exists(
@@ -898,6 +1196,12 @@ def run_local(argv, counters):
                     template_database,
                     template_database=template_database,
                 )
+                if template_exists:
+                    previous_key = template_database_comment(
+                        dc,
+                        runtime_env,
+                        template_database,
+                    ) or None
                 if not template_exists and shared_archive is not None:
                     archive_restored = template_archive.restore_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database,
@@ -924,6 +1228,11 @@ def run_local(argv, counters):
                     requested_module_installed=requested_module_installed,
                 )
                 template_ready = template_decision == "reuse"
+                previous_identity = (
+                    prior_template_identity(marker, previous_key)
+                    if previous_key
+                    else None
+                )
             if archive_restored:
                 template_decision = "reuse:verified_ci_archive"
             emit_environment_plan(
@@ -934,6 +1243,45 @@ def run_local(argv, counters):
                 template_key=template_key,
                 decision=template_decision,
             )
+            if args.reuse_database:
+                def build_current_template_identity():
+                    return template_identity_document(
+                        template_key=template_key,
+                        key_inputs=template_key_inputs,
+                        schema=schema_sha,
+                        installation_sources=installation_sources,
+                        runtime_image=image_id,
+                        postgresql_image=postgresql_image,
+                        profile_sha256=profile_sha,
+                        profile_values=values,
+                        template_module=template_module,
+                        dependency_closure=module_dependency_closure(
+                            template_module
+                        ),
+                        source_manifest=source_manifest,
+                        portable_template=shared_identity,
+                    )
+
+                current_template_identity = (
+                    build_current_template_identity()
+                )
+                rebuild_report = template_rebuild_report(
+                    previous_key=previous_key,
+                    previous_identity=previous_identity,
+                    current_identity=current_template_identity,
+                    template_decision=template_decision,
+                )
+                identity_path, rebuild_report_path = (
+                    persist_template_identity_observation(
+                        output,
+                        marker,
+                        current_template_identity,
+                        rebuild_report,
+                        publish_marker=False,
+                        unread_helpers=unread,
+                        upgrade_schema_fingerprint=upgrade_schema_sha,
+                    )
+                )
             command(dc + ['exec', '-T', 'db', 'dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
             if args.reuse_database:
                 if not template_ready:
@@ -990,9 +1338,18 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     check_frozen(env, head_before, source_before)
                     if local_observation:
                         unread = sorted(observed)
-                        template_key_inputs['installation_sources'] = product_template_installation_sources(
-                            env, hidden_tests, snapshot=snapshot, unread=unread,
+                        installation_sources, source_manifest = (
+                            product_template_installation_identity(
+                                env,
+                                hidden_tests,
+                                snapshot=snapshot,
+                                unread=unread,
+                                paths=names,
+                            )
                         )
+                        template_key_inputs[
+                            'installation_sources'
+                        ] = installation_sources
                         template_key = hashlib.sha256(json.dumps(template_key_inputs, sort_keys=True).encode()).hexdigest()
                     # Never evict a validated template on failed install or candidate drift.
                     if (image_identity(config, env) != image_id
@@ -1007,17 +1364,36 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                             f'{template_module} -> {module}'
                         )
                     set_template_database_comment(dc, runtime_env, template_database, template_key)
-                    marker = template_marker(template_module)
-                    marker.parent.mkdir(parents=True, exist_ok=True)
-                    marker.write_text(json.dumps({
-                        'key': template_key, 'unread_helpers': unread,
-                        'schema_fingerprint': schema_sha,
-                        'upgrade_schema_fingerprint': upgrade_schema_sha,
-                        'profile_sha256': profile_sha,
-                        'image_id': image_id,
-                        'template_module': template_module,
-                        'template_database': template_database,
-                    }, indent=2) + '\n')
+                current_template_identity = (
+                    build_current_template_identity()
+                )
+                rebuild_report = template_rebuild_report(
+                    previous_key=previous_key,
+                    previous_identity=previous_identity,
+                    current_identity=current_template_identity,
+                    template_decision=template_decision,
+                )
+                if template_ready:
+                    marker_action = (
+                        template_identity_marker_action(marker, template_key)
+                    )
+                    publish_template_marker = (
+                        marker_action != 'verified_existing'
+                    )
+                else:
+                    marker_action = 'published_new_identity'
+                    publish_template_marker = True
+                identity_path, rebuild_report_path = (
+                    persist_template_identity_observation(
+                        output,
+                        marker,
+                        current_template_identity,
+                        rebuild_report,
+                        publish_marker=publish_template_marker,
+                        unread_helpers=unread,
+                        upgrade_schema_fingerprint=upgrade_schema_sha,
+                    )
+                )
                 if template_ready:
                     check_frozen(env, head_before, source_before)
                 if shared_archive is not None and not archive_restored:
@@ -1116,6 +1492,38 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 template_module=template_module, template_database=template_database,
                 extension_matrix=os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'),
                 template_decision=template_decision, template_key=template_key, unread_helper_count=len(unread),
+                template_identity_file=(
+                    str(identity_path.relative_to(ROOT))
+                    if identity_path is not None
+                    else None
+                ),
+                template_identity_sha256=(
+                    hashlib.sha256(identity_path.read_bytes()).hexdigest()
+                    if identity_path is not None
+                    else None
+                ),
+                template_identity_components=(
+                    current_template_identity['components']
+                    if current_template_identity is not None
+                    else None
+                ),
+                template_observation_digest=(
+                    current_template_identity['observation_digest']
+                    if current_template_identity is not None
+                    else None
+                ),
+                template_rebuild_file=(
+                    str(rebuild_report_path.relative_to(ROOT))
+                    if rebuild_report_path is not None
+                    else None
+                ),
+                template_rebuild_sha256=(
+                    hashlib.sha256(rebuild_report_path.read_bytes()).hexdigest()
+                    if rebuild_report_path is not None
+                    else None
+                ),
+                template_rebuild=rebuild_report,
+                template_identity_marker_action=marker_action,
                 template_archive_identity=shared_identity,
                 template_archive_restored=archive_restored,
                 template_archive_exported=archive_exported,

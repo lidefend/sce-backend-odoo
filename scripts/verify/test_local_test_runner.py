@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -8,6 +9,52 @@ import unittest
 from unittest.mock import patch
 import yaml
 from scripts.dev import local_test_runner as runner
+
+
+def template_identity_fixture(
+    root,
+    paths,
+    *,
+    schema='schema-a',
+    dependency_closure=('smart_core',),
+    runtime_image='sha256:' + '1' * 64,
+    postgresql_image='sha256:' + '2' * 64,
+    profile_sha='profile-a',
+):
+    installation_sources, source_manifest = (
+        runner.product_template_installation_identity(
+            {},
+            paths=paths,
+        )
+    )
+    template_module = 'smart_core'
+    key_inputs = {
+        'schema': schema,
+        'installation_sources': installation_sources,
+        'profile': profile_sha,
+        'image': runtime_image,
+        'template_module': template_module,
+    }
+    template_key = hashlib.sha256(
+        json.dumps(key_inputs, sort_keys=True).encode('utf-8')
+    ).hexdigest()
+    return runner.template_identity_document(
+        template_key=template_key,
+        key_inputs=key_inputs,
+        schema=schema,
+        installation_sources=installation_sources,
+        runtime_image=runtime_image,
+        postgresql_image=postgresql_image,
+        profile_sha256=profile_sha,
+        profile_values={
+            'DB_NAME': 'sc_test',
+            'DB_PASSWORD': 'must-not-be-persisted',
+            'ODOO_PORT': '8073',
+        },
+        template_module=template_module,
+        dependency_closure=dependency_closure,
+        source_manifest=source_manifest,
+    )
 
 
 class LocalTestRunnerTest(unittest.TestCase):
@@ -692,6 +739,684 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 model.write_text('value = 2')
                 self.assertNotEqual(before_fresh, runner.schema_fingerprint({}))
                 self.assertNotEqual(before_upgrade, runner.upgrade_schema_fingerprint({}))
+
+    def test_template_identity_does_not_call_an_unrelated_addon_closure_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            core = root / 'addons/smart_core/models/project.py'
+            unrelated = root / 'addons/unrelated/models/project.py'
+            for path in (
+                root / 'addons/smart_core/__manifest__.py',
+                core,
+                root / 'addons/unrelated/__manifest__.py',
+                unrelated,
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("depends = []\n" if path.name == '__manifest__.py' else 'value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                before = template_identity_fixture(root, paths)
+                unrelated.write_text('value = 2\n')
+                current = template_identity_fixture(
+                    root,
+                    paths,
+                    schema='schema-b',
+                )
+                report = runner.template_rebuild_report(
+                    previous_key=before['template_key'],
+                    previous_identity=before,
+                    current_identity=current,
+                    template_decision='rebuild:template_identity_changed',
+                )
+            changed = {
+                row['path']: row
+                for row in report['changed_inputs']
+            }
+            path = 'addons/unrelated/models/project.py'
+            self.assertTrue(report['key_changed'])
+            self.assertIn(path, changed)
+            self.assertFalse(
+                changed[path]['in_template_dependency_closure']
+            )
+            self.assertFalse(report['dependency_closure_changed'])
+            self.assertFalse(report['installation_closure_changed'])
+
+    def test_template_identity_reports_the_exact_install_input_difference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                before = template_identity_fixture(root, paths)
+                model.write_text('value = 2\n')
+                current = template_identity_fixture(root, paths)
+                report = runner.template_rebuild_report(
+                    previous_key=before['template_key'],
+                    previous_identity=before,
+                    current_identity=current,
+                    template_decision='rebuild:template_identity_changed',
+                )
+            path = 'addons/smart_core/models/project.py'
+            changed = {
+                row['path']: row
+                for row in report['changed_inputs']
+                if row.get('category') == 'installation_source'
+            }[path]
+            self.assertTrue(report['key_changed'])
+            self.assertTrue(report['installation_closure_changed'])
+            self.assertNotEqual(
+                changed['previous_digest'],
+                changed['current_digest'],
+            )
+            self.assertTrue(changed['in_template_dependency_closure'])
+            self.assertEqual(
+                current['profile']['configuration']['DB_PASSWORD'],
+                '[redacted]',
+            )
+            self.assertIn(
+                'DB_PASSWORD',
+                current['profile']['redacted_fields'],
+            )
+
+    def test_template_identity_reports_delete_dependency_and_environment_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            core_model = root / 'addons/smart_core/models/project.py'
+            removable = root / 'addons/smart_core/models/removed.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            target_manifest = root / 'addons/new_dependency/__manifest__.py'
+            for path in (core_model, removable, manifest):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("depends = []\n" if path.name == '__manifest__.py' else 'value = 1\n')
+            previous_paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                before = template_identity_fixture(root, previous_paths)
+                removable.unlink()
+                manifest.write_text("depends = ['new_dependency']\n")
+                target_manifest.parent.mkdir(parents=True)
+                target_manifest.write_text("depends = []\n")
+                current_paths = previous_paths + [
+                    'addons/new_dependency/__manifest__.py',
+                ]
+                current = template_identity_fixture(
+                    root,
+                    current_paths,
+                    dependency_closure=('smart_core', 'new_dependency'),
+                    runtime_image='sha256:' + '3' * 64,
+                    postgresql_image='sha256:' + '4' * 64,
+                    profile_sha='profile-b',
+                )
+                report = runner.template_rebuild_report(
+                    previous_key=before['template_key'],
+                    previous_identity=before,
+                    current_identity=current,
+                    template_decision='rebuild:template_identity_changed',
+                )
+            removed = {
+                row['path']
+                for row in report['removed_inputs']
+            }
+            added = {
+                row['path']
+                for row in report['added_inputs']
+            }
+            categories = {
+                row['category']
+                for row in report['changed_inputs']
+            }
+            self.assertIn(
+                'addons/smart_core/models/removed.py',
+                removed,
+            )
+            self.assertIn('dependency:new_dependency', added)
+            self.assertTrue(report['dependency_closure_changed'])
+            self.assertTrue(report['installation_closure_changed'])
+            self.assertIn('runtime_image', categories)
+            self.assertIn('postgresql_image', categories)
+            self.assertIn('profile', categories)
+
+    def test_template_identity_manifest_persists_inputs_and_exclusions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            core = root / 'addons/smart_core/models/project.py'
+            helper = root / 'addons/smart_core/core/observed_unread.py'
+            test = root / 'addons/smart_core/tests/test_project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            for path in (core, helper, test, manifest):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("depends = []\n" if path.name == '__manifest__.py' else 'value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                _, source_manifest = (
+                    runner.product_template_installation_identity(
+                        {},
+                        hidden_tests=('addons/smart_core/tests',),
+                        unread=('addons/smart_core/core/observed_unread.py',),
+                        paths=paths,
+                    )
+                )
+            included = {
+                row['path']
+                for row in source_manifest['inputs']
+            }
+            excluded = {
+                (row['path'], row['reason'])
+                for row in source_manifest['excluded_inputs']
+            }
+            self.assertIn('addons/smart_core/models/project.py', included)
+            self.assertNotIn(
+                'addons/smart_core/tests/test_project.py',
+                included,
+            )
+            self.assertNotIn(
+                'addons/smart_core/core/observed_unread.py',
+                included,
+            )
+            self.assertIn((
+                'addons/smart_core/tests/test_project.py',
+                'installation_test_package_masked',
+            ), excluded)
+            self.assertIn((
+                'addons/smart_core/core/observed_unread.py',
+                'observed_unread_during_install',
+            ), excluded)
+
+    def test_installation_identity_digest_preserves_the_existing_rule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            helper = root / 'addons/smart_core/core/observed_unread.py'
+            test = root / 'addons/smart_core/tests/test_project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            for path in (model, helper, test, manifest):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('value = 1\n')
+            hidden_tests = ('addons/smart_core/tests',)
+            unread = ('addons/smart_core/core/observed_unread.py',)
+            paths = sorted({
+                str(path.relative_to(root))
+                for path in root.rglob('*')
+                if path.is_file()
+            })
+            visible = {
+                name
+                for name in paths
+                if not name.startswith(hidden_tests[0] + '/')
+            }
+            excluded = set(unread)
+            sources = (
+                runner.template_archive
+                .installation_source_fingerprint(
+                    root,
+                    sorted(visible - excluded),
+                )
+            )
+            identity = [sources, hidden_tests]
+            identity.append([
+                (
+                    name,
+                    (root / name).stat().st_mode,
+                )
+                for name in sorted(excluded)
+            ])
+            expected = hashlib.sha256(
+                json.dumps(identity).encode()
+            ).hexdigest()
+            with patch.object(runner, 'ROOT', root):
+                actual, _ = (
+                    runner.product_template_installation_identity(
+                        {},
+                        hidden_tests,
+                        unread=unread,
+                        paths=paths,
+                    )
+                )
+            self.assertEqual(actual, expected)
+
+    def test_template_identity_documents_roundtrip_for_the_next_rebuild(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(root, paths)
+            identity_path = root / 'template-identity.json'
+            marker = root / 'sc-test-template__smart_core.json'
+            report = runner.template_rebuild_report(
+                previous_key=None,
+                previous_identity=None,
+                current_identity=identity,
+                template_decision='rebuild:template_missing',
+            )
+            identity_path, report_path = (
+                runner.persist_template_identity_observation(
+                    root,
+                    marker,
+                    identity,
+                    report,
+                    publish_marker=True,
+                    unread_helpers=[],
+                    upgrade_schema_fingerprint='upgrade-schema',
+                )
+            )
+            self.assertEqual(
+                json.loads(identity_path.read_text()),
+                identity,
+            )
+            self.assertEqual(
+                json.loads(report_path.read_text()),
+                report,
+            )
+            marker_payload = json.loads(marker.read_text())
+            self.assertEqual(
+                marker_payload['template_database'],
+                'sc_test_template__smart_core',
+            )
+            self.assertEqual(
+                marker_payload['upgrade_schema_fingerprint'],
+                'upgrade-schema',
+            )
+            self.assertEqual(
+                runner.prior_template_identity(
+                    marker,
+                    identity['template_key'],
+                ),
+                identity,
+            )
+            self.assertIsNone(
+                runner.prior_template_identity(marker, '0' * 64)
+            )
+
+    def test_reused_legacy_template_backfills_identity_before_next_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            marker = root / 'sc-test-template__smart_core.json'
+            with patch.object(runner, 'ROOT', root):
+                reused = template_identity_fixture(root, paths)
+                self.assertEqual(
+                    runner.template_reuse_decision(
+                        database_comment=reused['template_key'],
+                        template_key=reused['template_key'],
+                        exists=True,
+                        requested_module_installed=True,
+                    ),
+                    'reuse',
+                )
+                action = runner.template_identity_marker_action(
+                    marker,
+                    reused['template_key'],
+                )
+                self.assertEqual(action, 'backfill_missing')
+                report = runner.template_rebuild_report(
+                    previous_key=reused['template_key'],
+                    previous_identity=None,
+                    current_identity=reused,
+                    template_decision='reuse',
+                )
+                runner.persist_template_identity_observation(
+                    root,
+                    marker,
+                    reused,
+                    report,
+                    publish_marker=action != 'verified_existing',
+                    unread_helpers=[],
+                    upgrade_schema_fingerprint='upgrade-schema',
+                )
+                self.assertEqual(
+                    runner.template_identity_marker_action(
+                        marker,
+                        reused['template_key'],
+                    ),
+                    'verified_existing',
+                )
+                model.write_text('value = 2\n')
+                changed = template_identity_fixture(
+                    root,
+                    paths,
+                    schema='schema-b',
+                )
+                next_report = runner.template_rebuild_report(
+                    previous_key=reused['template_key'],
+                    previous_identity=runner.prior_template_identity(
+                        marker,
+                        reused['template_key'],
+                    ),
+                    current_identity=changed,
+                    template_decision='rebuild:template_identity_changed',
+                )
+            changed_path = {
+                row['path']: row
+                for row in next_report['changed_inputs']
+                if row.get('category') == 'installation_source'
+            }['addons/smart_core/models/project.py']
+            self.assertTrue(
+                next_report['previous_manifest_available']
+            )
+            self.assertEqual(next_report['incomplete_reasons'], [])
+            self.assertNotEqual(
+                changed_path['previous_digest'],
+                changed_path['current_digest'],
+            )
+
+    def test_existing_sidecar_is_checked_against_database_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            marker = root / 'sc-test-template__smart_core.json'
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(root, paths)
+            runner.write_template_identity(marker, {
+                'key': 'b' * 64,
+                'identity': {'template_key': 'b' * 64},
+            })
+            action = runner.template_identity_marker_action(
+                marker,
+                identity['template_key'],
+            )
+            self.assertEqual(
+                action,
+                'replace_database_identity_mismatch',
+            )
+            self.assertEqual(
+                runner.template_reuse_decision(
+                    database_comment=identity['template_key'],
+                    template_key=identity['template_key'],
+                    exists=True,
+                    requested_module_installed=True,
+                ),
+                'reuse',
+            )
+            report = runner.template_rebuild_report(
+                previous_key=identity['template_key'],
+                previous_identity=None,
+                current_identity=identity,
+                template_decision='reuse',
+            )
+            runner.persist_template_identity_observation(
+                root,
+                marker,
+                identity,
+                report,
+                publish_marker=action != 'verified_existing',
+                unread_helpers=[],
+                upgrade_schema_fingerprint='upgrade-schema',
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'verified_existing',
+            )
+
+    def test_template_identity_sidecar_rejects_tampering_with_same_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(root, paths)
+            marker = root / 'sc-test-template__smart_core.json'
+            mutations = {
+                'key_inputs': lambda doc: doc['key_inputs'].update(
+                    schema='tampered-schema'
+                ),
+                'manifest_digest': lambda doc: doc['source_manifest'].update(
+                    digest='0' * 64
+                ),
+                'source_digest': lambda doc: doc['source_manifest'].update(
+                    source_digest='0' * 64
+                ),
+                'source_input': lambda doc: doc['source_manifest'][
+                    'inputs'
+                ][0].update(content_sha256='0' * 64),
+                'component_sources': lambda doc: doc['components'].update(
+                    installation_sources='0' * 64
+                ),
+                'observation_digest': lambda doc: doc.update(
+                    observation_digest='0' * 64
+                ),
+            }
+            for name, mutate in mutations.items():
+                with self.subTest(name=name):
+                    tampered = json.loads(json.dumps(identity))
+                    mutate(tampered)
+                    self.assertFalse(
+                        runner.template_identity_document_valid(
+                            tampered,
+                            identity['template_key'],
+                        )
+                    )
+                    runner.write_template_identity(marker, {
+                        'key': identity['template_key'],
+                        'identity': tampered,
+                    })
+                    self.assertEqual(
+                        runner.template_identity_marker_action(
+                            marker,
+                            identity['template_key'],
+                        ),
+                        'replace_invalid',
+                    )
+                    self.assertIsNone(
+                        runner.prior_template_identity(
+                            marker,
+                            identity['template_key'],
+                        )
+                    )
+                    self.assertEqual(
+                        runner.template_reuse_decision(
+                            database_comment=identity['template_key'],
+                            template_key=identity['template_key'],
+                            exists=True,
+                            requested_module_installed=True,
+                        ),
+                        'reuse',
+                    )
+            runner.persist_template_identity_observation(
+                root,
+                marker,
+                identity,
+                runner.template_rebuild_report(
+                    previous_key=identity['template_key'],
+                    previous_identity=None,
+                    current_identity=identity,
+                    template_decision='reuse',
+                ),
+                publish_marker=True,
+                unread_helpers=[],
+                upgrade_schema_fingerprint='upgrade-schema',
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'verified_existing',
+            )
+            self.assertEqual(
+                runner.prior_template_identity(
+                    marker,
+                    identity['template_key'],
+                ),
+                identity,
+            )
+
+    def test_dependency_closure_has_an_independent_observation_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(
+                    root,
+                    paths,
+                    dependency_closure=('smart_core',),
+                )
+                variant = template_identity_fixture(
+                    root,
+                    paths,
+                    dependency_closure=('smart_core', 'stock'),
+                )
+            self.assertEqual(
+                identity['observation_digest'],
+                runner.template_dependency_observation_digest(
+                    ['smart_core']
+                ),
+            )
+            self.assertEqual(
+                variant['template_key'],
+                identity['template_key'],
+            )
+            self.assertNotIn(
+                'dependency_closure',
+                identity['key_inputs'],
+            )
+            self.assertNotEqual(
+                variant['observation_digest'],
+                identity['observation_digest'],
+            )
+
+            tampered = json.loads(json.dumps(identity))
+            tampered['dependency_closure'].append('stock')
+            marker = root / 'sc-test-template__smart_core.json'
+            runner.write_template_identity(marker, {
+                'key': identity['template_key'],
+                'identity': tampered,
+            })
+            self.assertFalse(
+                runner.template_identity_document_valid(
+                    tampered,
+                    identity['template_key'],
+                )
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'replace_invalid',
+            )
+            self.assertIsNone(
+                runner.prior_template_identity(
+                    marker,
+                    identity['template_key'],
+                )
+            )
+            self.assertEqual(
+                runner.template_reuse_decision(
+                    database_comment=identity['template_key'],
+                    template_key=identity['template_key'],
+                    exists=True,
+                    requested_module_installed=True,
+                ),
+                'reuse',
+            )
+            runner.persist_template_identity_observation(
+                root,
+                marker,
+                identity,
+                runner.template_rebuild_report(
+                    previous_key=identity['template_key'],
+                    previous_identity=None,
+                    current_identity=identity,
+                    template_decision='reuse',
+                ),
+                publish_marker=True,
+                unread_helpers=[],
+                upgrade_schema_fingerprint='upgrade-schema',
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'verified_existing',
+            )
+
+    def test_dangling_identity_marker_symlink_is_invalid_not_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'template-identity.json'
+            marker.symlink_to(Path(directory) / 'missing-target.json')
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    'a' * 64,
+                ),
+                'replace_invalid',
+            )
+            self.assertIsNone(
+                runner.prior_template_identity(marker, 'a' * 64)
+            )
 
     def test_template_module_must_cover_requested_module_before_runtime(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "47c0486a5a60929253fcbb6113138963bd68d9fe",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02/run.json",
+    "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "read-only attribution from retained local receipts and repository source; no database, service, archive, or runtime mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "PR-01 changes only P4 template identity observation and its regression tests; this registered target covers the affected runner, archive helper, compilation, and unit suite."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "PR-01 is an implementation candidate and requires exact-head integration checks against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 investigation does not qualify or publish a product release."
+    }
+  },
+  "checks": {
+    "template_identity": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
+  "observations": {
+    "sample": "latest 20 retained smart_construction_core template operations across existing repository worktrees",
+    "sample_worktrees": 5,
+    "sample_operations": 20,
+    "sample_preparation_seconds": 2804.987,
+    "sample_rebuilds": 10,
+    "sample_rebuild_seconds": 2722.58,
+    "sample_reuses": 10,
+    "sample_reuse_seconds": 82.407,
+    "sample_clone_seconds": 19.743,
+    "same_key_cross_worktree_counterexample": {
+      "template_key": "447259898194571859dd9e8bb0392d94ecfe856ee25164ee606fcc7cdf656927",
+      "head": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+      "first_preparation_seconds": 360.654,
+      "second_preparation_seconds": 414.575,
+      "repeat_reason": "rebuild:template_missing"
+    },
+    "pr01": {
+      "status": "local_complete_remote_pending",
+      "changed_template_key_rule": false,
+      "registered_unit_tests_passed": 79,
+      "local_iteration_passed": true,
+      "runtime_template_rebuild_observed": true,
+      "runtime_rebuild_attempt": ".runtime/test-baseline/1798694073544539232/receipt.json",
+      "runtime_rebuild_result": "template lifecycle completed; 2 pre-existing product menu assertions failed",
+      "runtime_reuse_attempt": ".runtime/test-baseline/1798695364749599274/receipt.json",
+      "runtime_reuse_result": "12 tests passed; same key reused; preparation_and_clone_seconds=7.341",
+      "runtime_reuse_manifest_available": true,
+      "runtime_reuse_changed_inputs": 0,
+      "pull_request": {
+        "number": 1523,
+        "url": "https://github.com/lidefend/sce-backend-odoo/pull/1523",
+        "implementation_head": "0630443e13bbe13e4ef6eabb9b318c267aa28357",
+        "state": "open_draft",
+        "required_checks": "passed_on_pre_r1_head"
+      },
+      "r1": {
+        "status": "remote_validated_draft",
+        "review_finding": "backfill a missing identity sidecar after database-identity reuse validation",
+        "registered_unit_tests_passed": 81,
+        "local_iteration_passed": true,
+        "reuse_decision_changed": false,
+        "postgresql_image_key_membership": "registered_follow_up_outside_pr01"
+      },
+      "r2": {
+        "status": "remote_validated_draft",
+        "review_finding": "validate derived identity document integrity before trusting a reused sidecar",
+        "database_reuse_decision_changed": false,
+        "dangling_symlink_classification": "replace_invalid",
+        "registered_unit_tests_passed": 83,
+        "local_iteration_passed": true,
+        "r1_document_backward_compatible": true
+      },
+      "r3": {
+        "status": "local_validated_remote_pending",
+        "review_finding": "bind dependency_closure into an independent observation digest",
+        "template_key_changed": false,
+        "database_reuse_decision_changed": false,
+        "registered_unit_tests_passed": 84,
+        "local_iteration_passed": true,
+        "r2_document_replaced_without_rebuild": true
+      },
+      "final_review": {
+        "status": "approved",
+        "approved_head": "4f1a5f5991723588fe083dede909d25589bfaae1",
+        "r4_required": false
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Push the latest-main synced PR #1523 head, require all four exact-head CI gates, convert Ready, perform the protected squash merge, and verify that merged main contains the approved R3 content; then start PR-02.",
+  "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
+  "branch": "feature/dev-verify-template-reuse-02-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
+  "record": "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
+}

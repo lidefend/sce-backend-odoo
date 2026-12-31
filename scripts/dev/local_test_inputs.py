@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from scripts.dev.product_test_template_archive import INSTALL_FILES
+from scripts.dev import product_test_template_archive as template_archive
 
 
 INCLUDE_PATHS = {
@@ -158,7 +158,10 @@ MOUNTS = {
 
 
 def frozen_path(name):
-    return name.partition("/")[0] in MOUNTS or name in INSTALL_FILES
+    return (
+        name.partition("/")[0] in MOUNTS
+        or name in template_archive.INSTALL_FILES
+    )
 
 
 def freeze_inputs(root, snapshot, names, image_id):
@@ -202,6 +205,459 @@ def runtime_candidates(root):
         and not set(path.parts[len(root.parts):]).intersection({"tests", "migrations", "models", "wizard"})
         and path.is_file() and not path.is_symlink()
     }
+
+
+def product_template_installation_identity(
+    root: Path,
+    paths,
+    hidden_tests=(),
+    *,
+    unread=(),
+):
+    """Return the unchanged installation digest and its attributable manifest."""
+    paths = {name for name in paths if name}
+    prefixes = tuple(directory + '/' for directory in hidden_tests)
+    visible = {name for name in paths if not name.startswith(prefixes)}
+    # Never trust the sidecar by itself. The database comment commits to the
+    # exact exclusion set, names and modes as well as every other input byte.
+    excluded = set(unread)
+    if excluded and not excluded <= (visible & runtime_candidates(root)):
+        raise ValueError("invalid deferred input set")
+    included = sorted(visible - excluded)
+    entries = template_archive.installation_source_entries(root, included)
+    sources = template_archive.installation_source_entries_digest(entries)
+    identity = [sources, hidden_tests]
+    if excluded:
+        identity.append([
+            (name, (root / name).stat().st_mode)
+            for name in sorted(excluded)
+        ])
+    digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+    rendered = []
+    for name, entry in entries.items():
+        if entry is None:
+            rendered.append({'path': name, 'state': 'missing'})
+        elif entry[0] == 'link':
+            rendered.append({
+                'path': name,
+                'state': 'symlink',
+                'target': entry[1],
+                'mode': entry[2],
+                'target_sha256': entry[3],
+            })
+        else:
+            rendered.append({
+                'path': name,
+                'state': 'file',
+                'mode': entry[0],
+                'content_sha256': entry[1],
+            })
+
+    excluded_inputs = [
+        {
+            'path': name,
+            'reason': 'installation_test_package_masked',
+        }
+        for name in sorted(paths)
+        if name.startswith(prefixes)
+    ]
+    excluded_inputs.extend(
+        {
+            'path': name,
+            'reason': 'observed_unread_during_install',
+            'mode': (root / name).stat().st_mode,
+        }
+        for name in sorted(excluded)
+    )
+    manifest = {
+        'schema': 'local-test-template-source-manifest/v1',
+        'digest': digest,
+        'source_digest': sources,
+        'inputs': rendered,
+        'excluded_inputs': sorted(
+            excluded_inputs,
+            key=lambda row: (row['path'], row['reason']),
+        ),
+        'hidden_test_directories': list(hidden_tests),
+    }
+    return digest, manifest
+
+
+def _canonical_digest(value):
+    return hashlib.sha256(
+        json.dumps(
+            value,
+            sort_keys=True,
+            separators=(',', ':'),
+        ).encode('utf-8')
+    ).hexdigest()
+
+
+def template_dependency_observation_digest(dependency_closure):
+    """Bind non-authoritative dependency diagnostics without changing key inputs."""
+    return _canonical_digest({
+        'schema': 'local-test-template-observation/v1',
+        'dependency_closure': sorted(dependency_closure),
+    })
+
+
+def template_profile_observation(values):
+    """Persist profile behavior while redacting credential-bearing values."""
+    sensitive = {
+        key
+        for key in values
+        if any(
+            marker in key
+            for marker in ('PASSWORD', 'PASSWD', 'SECRET', 'TOKEN')
+        )
+    }
+    return {
+        'configuration': {
+            key: '[redacted]' if key in sensitive else value
+            for key, value in sorted(values.items())
+        },
+        'redacted_fields': sorted(sensitive),
+    }
+
+
+def template_identity_document(
+    *,
+    template_key,
+    key_inputs,
+    schema,
+    installation_sources,
+    runtime_image,
+    postgresql_image,
+    profile_sha256,
+    profile_values,
+    template_module,
+    dependency_closure,
+    source_manifest,
+    portable_template=None,
+):
+    dependency_closure = sorted(dependency_closure)
+    return {
+        'schema': 'local-test-template-identity/v1',
+        'template_key': template_key,
+        'key_inputs': key_inputs,
+        'components': {
+            'schema': schema,
+            'installation_sources': installation_sources,
+            'runtime_image': runtime_image,
+            'postgresql_image': postgresql_image,
+            'profile_sha256': profile_sha256,
+            'template_module': template_module,
+            'portable_template': portable_template,
+        },
+        'profile': template_profile_observation(profile_values),
+        'dependency_closure': dependency_closure,
+        'observation_digest': template_dependency_observation_digest(
+            dependency_closure
+        ),
+        'source_manifest': source_manifest,
+    }
+
+
+def _path_owner_module(path):
+    match = re.fullmatch(
+        r'(?:addons|demo_addons|addons_external(?:/oca_server_ux)?)/'
+        r'([a-z][a-z0-9_]*)/.*',
+        str(path),
+    )
+    return match.group(1) if match else None
+
+
+def _input_observation(path, digest, category, dependency_closure):
+    owner = _path_owner_module(path)
+    return {
+        'path': path,
+        'digest': digest,
+        'category': category,
+        'module': owner,
+        'in_template_dependency_closure': (
+            owner in dependency_closure if owner else None
+        ),
+    }
+
+
+def _source_manifest_entries(document):
+    manifest = (document or {}).get('source_manifest') or {}
+    inputs = manifest.get('inputs')
+    if not isinstance(inputs, list):
+        return {}
+    rows = {}
+    for entry in inputs:
+        if (
+            isinstance(entry, dict)
+            and isinstance(entry.get('path'), str)
+            and entry['path'] not in rows
+        ):
+            rows[entry['path']] = entry
+    return rows
+
+
+def _source_manifest_exclusions(document):
+    manifest = (document or {}).get('source_manifest') or {}
+    rows = manifest.get('excluded_inputs')
+    if not isinstance(rows, list):
+        return {}
+    result = {}
+    for row in rows:
+        if (
+            isinstance(row, dict)
+            and isinstance(row.get('path'), str)
+            and row['path'] not in result
+        ):
+            result[row['path']] = row
+    return result
+
+
+def template_rebuild_report(
+    *,
+    previous_key,
+    previous_identity,
+    current_identity,
+    template_decision,
+):
+    """Explain a key change from persisted component and source manifests."""
+    current_key = current_identity['template_key']
+    previous_available = (
+        isinstance(previous_identity, dict)
+        and previous_identity.get('template_key') == previous_key
+    )
+    report = {
+        'schema': 'local-test-template-rebuild/v1',
+        'template_decision': template_decision,
+        'previous_key': previous_key,
+        'current_key': current_key,
+        'key_changed': previous_key != current_key,
+        'previous_manifest_available': previous_available,
+        'changed_inputs': [],
+        'removed_inputs': [],
+        'added_inputs': [],
+        'excluded_input_changes': [],
+        'incomplete_reasons': [],
+        'dependency_closure_changed': False,
+        'installation_closure_changed': False,
+    }
+    if previous_key is None:
+        report['incomplete_reasons'].append('previous_template_missing')
+        return report
+    if not previous_available:
+        report['incomplete_reasons'].append(
+            'previous_identity_manifest_unavailable'
+        )
+        return report
+
+    closure = set(current_identity.get('dependency_closure') or ())
+    previous_closure = set(
+        previous_identity.get('dependency_closure') or ()
+    )
+    if closure != previous_closure:
+        report['dependency_closure_changed'] = True
+        report['installation_closure_changed'] = True
+        for name in sorted(closure - previous_closure):
+            report['added_inputs'].append(
+                _input_observation(
+                    'dependency:' + name,
+                    _canonical_digest('present'),
+                    'dependency',
+                    closure,
+                )
+            )
+        for name in sorted(previous_closure - closure):
+            report['removed_inputs'].append(
+                _input_observation(
+                    'dependency:' + name,
+                    _canonical_digest('present'),
+                    'dependency',
+                    closure,
+                )
+            )
+
+    previous_sources = _source_manifest_entries(previous_identity)
+    current_sources = _source_manifest_entries(current_identity)
+    for path in sorted(previous_sources.keys() & current_sources.keys()):
+        previous_source = previous_sources[path]
+        current_source = current_sources[path]
+        if previous_source == current_source:
+            continue
+        category = (
+            'dependency_manifest'
+            if path.endswith('/__manifest__.py')
+            else 'installation_source'
+        )
+        owner = _path_owner_module(path)
+        if owner is None or owner in closure or owner in previous_closure:
+            report['installation_closure_changed'] = True
+        if (
+            previous_source.get('state') != 'missing'
+            and current_source.get('state') == 'missing'
+        ):
+            report['removed_inputs'].append(_input_observation(
+                path,
+                _canonical_digest(previous_source),
+                category,
+                closure,
+            ))
+            report['removed_inputs'][-1].update({
+                'digest': None,
+                'previous_digest': _canonical_digest(previous_source),
+                'current_digest': None,
+            })
+            continue
+        if (
+            previous_source.get('state') == 'missing'
+            and current_source.get('state') != 'missing'
+        ):
+            report['added_inputs'].append(_input_observation(
+                path,
+                _canonical_digest(current_source),
+                category,
+                closure,
+            ))
+            report['added_inputs'][-1].update({
+                'digest': _canonical_digest(current_source),
+                'previous_digest': None,
+                'current_digest': _canonical_digest(current_source),
+            })
+            continue
+        report['changed_inputs'].append(_input_observation(
+            path,
+            _canonical_digest(current_source),
+            category,
+            closure,
+        ))
+        report['changed_inputs'][-1].update({
+            'previous_digest': _canonical_digest(previous_source),
+            'current_digest': _canonical_digest(current_source),
+        })
+    for path in sorted(current_sources.keys() - previous_sources.keys()):
+        owner = _path_owner_module(path)
+        if owner is None or owner in closure:
+            report['installation_closure_changed'] = True
+        report['added_inputs'].append(_input_observation(
+            path,
+            _canonical_digest(current_sources[path]),
+            'installation_source',
+            closure,
+        ))
+    for path in sorted(previous_sources.keys() - current_sources.keys()):
+        owner = _path_owner_module(path)
+        if owner is None or owner in closure or owner in previous_closure:
+            report['installation_closure_changed'] = True
+        report['removed_inputs'].append(_input_observation(
+            path,
+            _canonical_digest(previous_sources[path]),
+            'installation_source',
+            closure,
+        ))
+
+    previous_excluded = _source_manifest_exclusions(previous_identity)
+    current_excluded = _source_manifest_exclusions(current_identity)
+    for path in sorted(previous_excluded.keys() | current_excluded.keys()):
+        previous_row = previous_excluded.get(path)
+        current_row = current_excluded.get(path)
+        if previous_row == current_row:
+            continue
+        report['excluded_input_changes'].append({
+            'path': path,
+            'previous': previous_row,
+            'current': current_row,
+        })
+        if (
+            (previous_row or {}).get('reason')
+            == 'observed_unread_during_install'
+            or (current_row or {}).get('reason')
+            == 'observed_unread_during_install'
+        ):
+            owner = _path_owner_module(path)
+            if owner is None or (
+                owner in closure or owner in previous_closure
+            ):
+                report['installation_closure_changed'] = True
+            row = {
+                'path': path,
+                'category': 'excluded_input',
+                'previous_digest': (
+                    None
+                    if previous_row is None
+                    else _canonical_digest(previous_row)
+                ),
+                'current_digest': (
+                    None
+                    if current_row is None
+                    else _canonical_digest(current_row)
+                ),
+            }
+            if previous_row is None:
+                report['added_inputs'].append(row)
+            elif current_row is None:
+                report['removed_inputs'].append(row)
+            else:
+                report['changed_inputs'].append(row)
+
+    component_categories = {
+        'schema': 'schema',
+        'installation_sources': 'installation_sources',
+        'runtime_image': 'runtime_image',
+        'postgresql_image': 'postgresql_image',
+        'profile_sha256': 'profile',
+        'template_module': 'template_module',
+        'portable_template': 'portable_template',
+    }
+    previous_components = previous_identity.get('components') or {}
+    current_components = current_identity.get('components') or {}
+    for name, category in component_categories.items():
+        previous_value = previous_components.get(name)
+        current_value = current_components.get(name)
+        if previous_value == current_value:
+            continue
+        report['changed_inputs'].append({
+            'path': 'component:' + name,
+            'category': category,
+            'previous_digest': (
+                None
+                if previous_value is None
+                else _canonical_digest(previous_value)
+            ),
+            'current_digest': (
+                None
+                if current_value is None
+                else _canonical_digest(current_value)
+            ),
+        })
+    previous_hidden = set(
+        (
+            (previous_identity.get('source_manifest') or {})
+            .get('hidden_test_directories')
+            or ()
+        )
+    )
+    current_hidden = set(
+        (
+            (current_identity.get('source_manifest') or {})
+            .get('hidden_test_directories')
+            or ()
+        )
+    )
+    if previous_hidden != current_hidden:
+        report['changed_inputs'].append({
+            'path': 'component:hidden_test_directories',
+            'category': 'excluded_input',
+            'previous_digest': _canonical_digest(sorted(previous_hidden)),
+            'current_digest': _canonical_digest(sorted(current_hidden)),
+        })
+    if report['key_changed'] and not (
+        report['changed_inputs']
+        or report['removed_inputs']
+        or report['added_inputs']
+    ):
+        report['incomplete_reasons'].append(
+            'key_changed_without_observed_component_or_file_difference'
+        )
+    return report
 
 
 @contextmanager

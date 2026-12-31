@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5548`
-- Files requiring split plan: `112`
-- Files above warning threshold: `198`
+- Files requiring split plan: `114`
+- Files above warning threshold: `196`
 
 ## Split Plan Required
 
@@ -105,6 +105,7 @@ Generated from repository source files. This report is informational during the 
 | 1657 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
+| 1637 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1636 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1623 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
@@ -113,6 +114,7 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1564 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
+| 1553 | Python source | `scripts/dev/local_test_runner.py` |
 | 1552 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
@@ -198,7 +200,6 @@ Generated from repository source files. This report is informational during the 
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
-| 1145 | Python source | `scripts/dev/local_test_runner.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1123 | Python source | `addons/smart_core/handlers/file_download.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
@@ -260,7 +261,6 @@ Generated from repository source files. This report is informational during the 
 | 920 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 912 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
-| 912 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
 | 896 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |
