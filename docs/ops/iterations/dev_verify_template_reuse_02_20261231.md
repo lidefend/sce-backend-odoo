@@ -1,7 +1,8 @@
 # DEV-VERIFY-TEMPLATE-REUSE-02 跨工作树产品安装模板复用治理
 
-状态：只读归因完成；PR-01 身份可观测性已实施并通过本地精准与增量验证，
-等待精确 HEAD 的远端 PR 集成。PR-02 共享不可变资产库尚未开始。归属 P4；基线为
+状态：只读归因完成；PR-01 身份可观测性及独立终审 R1 已实施并通过本地精准
+验证，等待 R1 候选的精确 HEAD 远端 PR 集成。PR-02 共享不可变资产库尚未开始。
+归属 P4；基线为
 `143db07d86596394b0eb2c14a8464acb5a22bbe5`。本专题没有修改产品源码或降低验证
 门槛。
 
@@ -221,10 +222,30 @@ PR-01 只增加模板身份观测，不改变当前 `template_key` 公式、模�
 另有回归证明新包装仍生成与旧规则逐字节相同的 `installation_sources` 摘要，并验证
 身份文档、模板标记和下次读取的原子落盘闭环。
 
+### 独立终审 R1：历史模板身份补建
+
+模板复用仍只以数据库 comment 和 requested module 状态为裁决依据，sidecar 不参与
+命中决定。成功识别 `reuse` 后：
+
+- sidecar 缺失、损坏、与数据库 `template_key` 不一致或缺少 identity 时，使用当前
+  已验证身份补建；
+- sidecar 与数据库身份一致时保留其历史构造观测，不因当前 PostgreSQL 镜像观测不同
+  覆盖旧资产真实构造记录；
+- 后端记录 `template_identity_marker_action`，区分
+  `backfill_missing`、`backfill_missing_manifest`、
+  `replace_database_identity_mismatch`、`replace_invalid`、`verified_existing`
+  和新模板发布。
+
+回归覆盖“旧模板无 sidecar → 按数据库身份复用 → 补建 sidecar → 后续真实安装输入
+变化 → 完整文件级差异”，并证明错误的 sidecar 不会改变复用判断。
+
+PostgreSQL 镜像已经作为观测组件落盘，但尚未进入既有 `template_key_inputs`。这属于
+现有身份规则的独立审查面，登记为后续专项候选；本 PR 和 PR-02 均不夹带该改动。
+
 ### 本地验证
 
-- `verify.changed.odoo.tests.unit`：非零通过；覆盖 runner、archive helper、输入
-  清单、changed tests、生产 profile 与 run wrapper（最终计数见 run 回执）。
+- `verify.changed.odoo.tests.unit`：R1 后非零通过；覆盖 runner、archive helper、
+  输入清单、changed tests、生产 profile 与 run wrapper（最终计数见 run 回执）。
 - `make ci.local.iteration`：通过，路径分类无越界，`verify.agent.ledger.unit`、
   生命周期和 ORM guard 自测均通过。
 - `verify.extension.runtime_context.orm`：12 项通过，模板直接 `reuse`；准备/克隆

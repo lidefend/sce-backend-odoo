@@ -1,7 +1,7 @@
 schema_version: 1
 goal:
   id: DEV-VERIFY-TEMPLATE-REUSE-02
-  status: pending_merge_decision
+  status: verification_pending
   title: 跨工作树产品安装模板复用治理
   formal_product_layer: P4
   objective: 在不降低安装身份校验和测试隔离的前提下，将不可变产品安装模板资产与工作树路径、可变测试数据库分离，使新工作树能够恢复同一身份模板并克隆独立 attempt 数据库。

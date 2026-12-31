@@ -508,6 +508,29 @@ def prior_template_identity(marker, expected_key):
     return None
 
 
+def template_identity_marker_action(marker, expected_key):
+    """Classify a sidecar against the database-authoritative template key."""
+    if not marker.exists():
+        return 'backfill_missing'
+    try:
+        if marker.is_symlink() or not marker.is_file():
+            return 'replace_invalid'
+        data = json.loads(marker.read_text())
+        if not isinstance(data, dict):
+            return 'replace_invalid'
+        identity = data.get('identity')
+        if data.get('key') != expected_key:
+            return 'replace_database_identity_mismatch'
+        if (
+            isinstance(identity, dict)
+            and identity.get('template_key') == expected_key
+        ):
+            return 'verified_existing'
+        return 'backfill_missing_manifest'
+    except (OSError, ValueError, AttributeError):
+        return 'replace_invalid'
+
+
 def write_template_identity(path, value):
     if path.is_symlink():
         raise ValueError('unsafe template identity output')
@@ -995,6 +1018,7 @@ def run_local(argv, counters):
             rebuild_report = None
             identity_path = None
             rebuild_report_path = None
+            marker_action = None
             clone_seconds = None
             template_ready = False
             template_exists = False
@@ -1186,13 +1210,23 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     current_identity=current_template_identity,
                     template_decision=template_decision,
                 )
+                if template_ready:
+                    marker_action = (
+                        template_identity_marker_action(marker, template_key)
+                    )
+                    publish_template_marker = (
+                        marker_action != 'verified_existing'
+                    )
+                else:
+                    marker_action = 'published_new_identity'
+                    publish_template_marker = True
                 identity_path, rebuild_report_path = (
                     persist_template_identity_observation(
                         output,
                         marker,
                         current_template_identity,
                         rebuild_report,
-                        publish_marker=not template_ready,
+                        publish_marker=publish_template_marker,
                         unread_helpers=unread,
                         upgrade_schema_fingerprint=upgrade_schema_sha,
                     )
@@ -1321,6 +1355,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                     else None
                 ),
                 template_rebuild=rebuild_report,
+                template_identity_marker_action=marker_action,
                 template_archive_identity=shared_identity,
                 template_archive_restored=archive_restored,
                 template_archive_exported=archive_exported,

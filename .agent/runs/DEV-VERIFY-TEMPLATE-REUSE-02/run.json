@@ -78,15 +78,23 @@
         "url": "https://github.com/lidefend/sce-backend-odoo/pull/1523",
         "implementation_head": "0630443e13bbe13e4ef6eabb9b318c267aa28357",
         "state": "open_draft",
-        "required_checks": "passed"
+        "required_checks": "passed_on_pre_r1_head"
+      },
+      "r1": {
+        "status": "local_validated_remote_pending",
+        "review_finding": "backfill a missing identity sidecar after database-identity reuse validation",
+        "registered_unit_tests_passed": 81,
+        "local_iteration_passed": true,
+        "reuse_decision_changed": false,
+        "postgresql_image_key_membership": "registered_follow_up_outside_pr01"
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Complete independent review and the owner merge decision for PR #1523 after all checks pass on the final metadata-recorded head; start PR-02 only after PR-01 merges.",
+  "next_exact_step": "Commit and push the R1 candidate to PR #1523, require all four exact-head CI gates and independent re-review, and keep the PR Draft until the owner approves merge; then start PR-02.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
   "branch": "feature/dev-verify-template-reuse-02-20261231",
-  "status": "pending_merge_decision",
+  "status": "verification_pending",
   "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
   "record": "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
 }
