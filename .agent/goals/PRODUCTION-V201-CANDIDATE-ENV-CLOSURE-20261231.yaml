@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231",
+    "title": "Keep local env-file selectors out of isolated 2.0.1 candidate builds",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "4e66a3450fa3b35374b5132cc65a1d5263e4af3e",
+    "formal_product_layer": "P4",
+    "layer_target": "Immutable release-candidate orchestration",
+    "module": "release candidate source isolation",
+    "standard_vs_user_specific": "standard immutable release delivery tool",
+    "why_here": "The candidate orchestrator owns the transition from the authenticated main worktree into the tracked-only source clone.",
+    "why_not_elsewhere": "A missing ignored local environment file must not be addressed by product code, source tracking, or the isolated build Makefile.",
+    "blast_radius": [
+      "release.candidate isolated source commands",
+      "release candidate build and scan environment inheritance"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/EXECUTION_PITFALLS.md",
+      ".agent/goals/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231.yaml",
+      ".agent/runs/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231/run.json",
+      "scripts/release/release_candidate.py",
+      "scripts/release/test_release_candidate.py"
+    ],
+    "exclusions": [
+      "product runtime and contract behavior",
+      "the frozen 2.0.0 candidate and publication evidence",
+      "production database, addons, configuration, or service mutation"
+    ],
+    "verification": [
+      "release candidate orchestration unit tests",
+      "exact-head required PR checks",
+      "exact-main 2.0.1 release qualification before candidate retry"
+    ],
+    "rollback": "Revert the isolated environment cleanup commit; no product data or deployed state is affected."
+  }
+}

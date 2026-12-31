@@ -654,6 +654,11 @@ def main() -> int:
     pipeline_contract: str | None = None
     stage = "main_sync"
     env = dict(os.environ)
+    # The top-level Makefile exports assignments from a local env file,
+    # including its ENV_FILE selector. The isolated source clone is tracked-only
+    # and intentionally has no ignored local env file; inheriting the selector
+    # makes its Makefile fail before the candidate build can start.
+    env.pop("ENV_FILE", None)
     synchronized = env.get("RELEASE_CANDIDATE_MAIN_SYNCED") == "1"
     resume_identity_verified = False
     existing_contract: str | None = None
