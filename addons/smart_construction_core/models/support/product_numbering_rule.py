@@ -29,15 +29,24 @@ class IrSequence(models.Model):
         return domain if positive else ["!"] + domain
 
     def write(self, values):
-        is_limited_admin = (
+        is_business_config_admin = (
             not self.env.su
-            and self.env.user.has_group("smart_construction_core.group_sc_cap_config_admin")
+            and self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_business_config_admin"
+            )
             and not self.env.user.has_group("base.group_system")
         )
-        if is_limited_admin:
+        if is_business_config_admin:
             if any(not record.sc_product_configurable for record in self):
                 raise AccessError(_("只能维护产品业务编码规则。"))
-            allowed = {"prefix", "suffix", "padding", "number_increment", "number_next_actual"}
+            allowed = {
+                "prefix",
+                "suffix",
+                "padding",
+                "number_increment",
+                "number_next_actual",
+                "number_next",
+            }
             forbidden = set(values) - allowed
             if forbidden:
                 raise AccessError(_("编码规则标识和技术属性由产品发布管理，当前仅允许调整格式与流水号。"))

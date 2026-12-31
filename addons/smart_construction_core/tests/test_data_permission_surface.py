@@ -7,6 +7,51 @@ from odoo.tests.common import TransactionCase, tagged
 
 @tagged("post_install", "-at_install", "sc_gate", "data_permission_surface")
 class TestDataPermissionSurface(TransactionCase):
+    def test_historical_governance_acl_is_preserved_beside_standard_acl(self):
+        historical_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_config_admin"
+        )
+        business_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        acl_pairs = (
+            (
+                "access_sc_product_system_settings_config_admin",
+                "access_sc_product_system_settings_business_config_admin",
+                (True, True, True, True),
+            ),
+            (
+                "access_sc_product_system_parameter_change_config_admin",
+                "access_sc_product_system_parameter_change_business_config_admin",
+                (True, False, False, False),
+            ),
+            (
+                "access_ir_sequence_sc_config_admin",
+                "access_ir_sequence_sc_business_config_admin",
+                (True, True, False, False),
+            ),
+        )
+        for historical_xmlid, standard_xmlid, permissions in acl_pairs:
+            with self.subTest(acl=historical_xmlid):
+                historical = self.env.ref(
+                    "smart_construction_core.%s" % historical_xmlid
+                )
+                standard = self.env.ref(
+                    "smart_construction_core.%s" % standard_xmlid
+                )
+                self.assertEqual(historical.group_id, historical_group)
+                self.assertEqual(standard.group_id, business_group)
+                for access_record in (historical, standard):
+                    self.assertEqual(
+                        (
+                            access_record.perm_read,
+                            access_record.perm_write,
+                            access_record.perm_create,
+                            access_record.perm_unlink,
+                        ),
+                        permissions,
+                    )
+
     def test_entry_reuses_capability_model_without_contract_overlap(self):
         action = self.env.ref("smart_construction_core.action_sc_product_data_permission_v1")
         self.assertEqual(action.res_model, "res.users")
@@ -28,28 +73,30 @@ class TestDataPermissionSurface(TransactionCase):
         permission_menu = self.env.ref("smart_construction_core.menu_sc_product_data_permission_v1")
         business_admin = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
         industry_admin = self.env.ref("smart_construction_core.group_sc_cap_config_admin")
+        standard_records = [permission_action, permission_menu]
+        for xmlid in (
+            "smart_construction_core.action_sc_product_system_parameter_v1",
+            "smart_construction_core.menu_sc_product_system_parameter_v1",
+            "smart_construction_core.action_sc_product_numbering_rule_v1",
+            "smart_construction_core.menu_sc_product_numbering_rule_v1",
+        ):
+            standard_records.append(self.env.ref(xmlid))
 
         self.assertIn(business_admin, personnel_action.groups_id)
         self.assertNotIn(industry_admin, business_admin.trans_implied_ids)
-        self.assertIn(industry_admin, permission_action.groups_id)
-        self.assertIn(business_admin, permission_action.groups_id)
-        self.assertIn(industry_admin, permission_menu.groups_id)
-        self.assertIn(business_admin, permission_menu.groups_id)
         self.assertIn(business_admin, industry_admin.trans_implied_ids)
+        for record in standard_records:
+            with self.subTest(record=record.display_name):
+                self.assertIn(business_admin, record.groups_id)
+                self.assertNotIn(industry_admin, record.groups_id)
         self.assertEqual(personnel_action.res_model, permission_action.res_model)
         self.assertEqual(personnel_action.domain, permission_action.domain)
 
     def test_runtime_menu_visibility_delivers_product_config_to_business_admin(self):
-        """Owner decision B (2026-10-07): the product-configuration entries
-        (data permission / system parameters / numbering rules) are declared
-        product functions, so they are delivered to the business-config
-        capability instead of only the higher industry-config capability.
-
-        The menu/action declarations keep ``group_sc_cap_config_admin`` and add
-        ``group_sc_cap_business_config_admin``.  The industry group implies the
-        business group, so the industry admin keeps its reach while the
-        business admin now reaches the entries too.  No ACL, record rule or
-        field permission was relaxed to make this true.
+        """Product-configuration entries require the current standard
+        business-config capability. The historical industry group remains
+        compatible through its existing implication, without being named by
+        each new menu or action.
         """
         company = self.env.ref("base.main_company")
         business_group = self.env.ref(
@@ -111,8 +158,8 @@ class TestDataPermissionSurface(TransactionCase):
             self.env.ref("smart_construction_core.view_sc_runtime_user_search").arch_db.encode()
         )
 
-        self.assertEqual(action.name, "用户账号")
-        self.assertTrue(arch.xpath("//form[@string='用户账号']"))
+        self.assertEqual(action.name, "系统用户")
+        self.assertTrue(arch.xpath("//form[@string='系统用户']"))
         self.assertTrue(arch.xpath("//group[@name='sc_account_identity']//field[@name='name']"))
         self.assertTrue(arch.xpath("//group[@name='sc_account_management']//field[@name='password']"))
         self.assertTrue(arch.xpath("//group[@name='sc_account_management']//field[@name='active']"))

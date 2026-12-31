@@ -21,7 +21,6 @@ MODULE_MANIFEST = (
 
 CONFIG_ADMIN_GROUPS = [
     "smart_construction_core.group_sc_cap_business_config_admin",
-    "smart_construction_core.group_sc_cap_config_admin",
     "smart_construction_core.group_sc_super_admin",
 ]
 

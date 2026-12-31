@@ -1558,6 +1558,34 @@ class ProductCapabilityContractFacts(TransactionCase):
                 if not menu or not action:
                     raise AssertionError("menu or action is missing")
                 model = actor[action.res_model]
+                from odoo.addons.smart_core.core.navigation_entry_target import (
+                    ADMIN_SURFACE_ROUTES,
+                    build_web_surface_entry_target,
+                )
+
+                declared_target = build_web_surface_entry_target(
+                    action.context,
+                    menu_id=menu.id,
+                    action_id=action.id,
+                    model=action.res_model,
+                    view_modes=action.view_mode,
+                )
+                if declared_target.get("type") == "admin_surface":
+                    surface = str(declared_target.get("surface") or "").strip()
+                    refs = declared_target.get("compatibility_refs") or {}
+                    if (
+                        not surface
+                        or declared_target.get("route")
+                        != ADMIN_SURFACE_ROUTES.get(surface)
+                        or refs.get("action_id") != action.id
+                        or refs.get("menu_id") != menu.id
+                        or refs.get("model") != action.res_model
+                    ):
+                        raise AssertionError(
+                            "admin surface identity or compatibility refs drifted"
+                        )
+                    observed_entries.append(entry)
+                    continue
                 checked_search = False
                 # Odoo's effective declarations own the scope, including
                 # view types contributed by newly installed native modules.
