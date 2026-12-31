@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e882056b3502388c42f4cfb40628166b0ce7ddde",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101.yaml",
+    ".agent/goals/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101.yaml",
+    ".agent/runs/CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101/run.json",
+    ".agent/runs/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/ops/iterations/project_create_1489_merged_runtime_acceptance_20270101.md",
+    "docs/ops/iterations/project_create_1489_audit_publication_20270101.md",
+    "make/dev.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "config/ci/path_ownership_v1.json",
+    "scripts/dev/local_clean_project_create_1489.sh",
+    "scripts/dev/local_clean_project_create_1489_probe.mjs",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing P4 static, lane-coverage, agent-ledger, git and protected PR Make entries; no database or service write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration and registered P4 verification lane coverage and agent ledger checks",
+      "reason": "The publication candidate changes only P4 acceptance tooling, governance registries and audit records."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate on exact PR HEAD and current main base",
+      "reason": "The P4 tooling and generated governance documents must pass the protected PR integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is ordinary P4 publication and grants no release, deployment or overall product delivery status."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared runtime contract or frontend runtime consumer changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "make/guards.mk",
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_create_1489_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/codex.mk",
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_create_1489_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101.yaml",
+        ".agent/runs/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the classified local-iteration limitation, refresh the run ledger receipt, and publish the clean audit candidate through the protected PR workflow for exact-head remote required checks.",
+  "id": "CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101",
+  "branch": "audit/custom-frontend-1489-runtime-20270101",
+  "status": "active",
+  "goal": ".agent/goals/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101.yaml",
+  "record": "docs/ops/iterations/project_create_1489_audit_publication_20270101.md"
+}

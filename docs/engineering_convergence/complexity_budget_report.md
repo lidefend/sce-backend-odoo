@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5549`
+- Scanned files: `5551`
 - Files requiring split plan: `114`
 - Files above warning threshold: `197`
 
@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8371 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 8334 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 8373 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8336 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 8326 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7673 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -334,8 +334,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8371 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 8334 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 8373 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 8336 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 8326 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7673 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |

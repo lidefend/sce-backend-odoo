@@ -750,6 +750,11 @@
       "owner": "platform-team",
       "reason": "P4 本地 clean 完整财务办理旅程，仅人工受控调用；验证企业初始化、配置、付款提交和多级审批的真实页面闭环。"
     },
+    "verify.local.clean.project_create_1489": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 合并后定向用户旅程，仅人工受控调用；以普通默认项目负责人从正式立项入口创建并回读项目，验证源码、前端和数据库身份一致且不依赖额外缓存广播。"
+    },
     "local.clean.install": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
