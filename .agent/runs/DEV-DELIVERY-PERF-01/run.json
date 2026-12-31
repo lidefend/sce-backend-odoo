@@ -1,0 +1,154 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d9d40ad03c44df8f8827dedbf93d6d5f9ca48f77",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-DELIVERY-PERF-01.yaml",
+    ".agent/runs/DEV-DELIVERY-PERF-01/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/dev_delivery_perf_01_20261231.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local execution receipts and read-only exact-HEAD GitHub Actions observations; no database, service, deployment or product mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The topic adds P4 delivery-cost observation to the existing local iteration receipt; registered tests must prove allowlisted derivation, unobservable handling, unchanged execution results and governance consistency without entering product runtime."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A published candidate requires exact-head integration checks against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The topic records delivery-efficiency observations and does not qualify, publish or deploy a product release."
+    }
+  },
+  "checks": {
+    "agent_ledger": {
+      "kind": "offline",
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/DEV-DELIVERY-PERF-01.yaml",
+        ".agent/runs/DEV-DELIVERY-PERF-01/run.json",
+        "docs/ops/iterations/dev_delivery_perf_01_20261231.md"
+      ]
+    },
+    "delivery_cost": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    }
+  },
+  "observations": {
+    "purpose": "phase_1_baseline_only",
+    "product_source_changed": false,
+    "validation_threshold_changed": false,
+    "local_iteration_sample": {
+      "selection": "latest 20 retained ci.local.iteration receipts with at least one executed target",
+      "receipts": 20,
+      "window_utc": "2026-12-29T06:42:39Z..2026-12-31T10:28:02Z",
+      "statuses": {
+        "passed": 14,
+        "failed": 6
+      },
+      "executed_target_occurrences": 491,
+      "reused_target_occurrences": 342,
+      "recorded_target_seconds": 7355.332,
+      "recorded_target_seconds_median_per_iteration": 49.325,
+      "recorded_target_seconds_max_per_iteration": 1394.251,
+      "orm_target_occurrences": 5,
+      "orm_target_seconds": 3555.881,
+      "lane_telemetry_local_iteration_records": 0
+    },
+    "template_samples": {
+      "pre_pr02_baseline": {
+        "operations": 20,
+        "worktrees": 5,
+        "rebuilds": 10,
+        "rebuild_seconds": 2722.58,
+        "reuses": 10,
+        "reuse_seconds": 82.407,
+        "total_seconds": 2804.987,
+        "rebuild_cost_share": 0.9706
+      },
+      "post_pr02_retained_smart_core": {
+        "operations": 3,
+        "reuses": 3,
+        "reuse_seconds": [
+          7.001,
+          8.547,
+          7.01
+        ]
+      },
+      "post_pr02_retained_smart_construction_scene": {
+        "operations": 2,
+        "rebuilds": 2,
+        "rebuild_seconds": [
+          277.735,
+          308.084
+        ]
+      }
+    },
+    "formal_candidate_gate_sample": {
+      "selection": "latest four explicit workflow_dispatch release_candidate_gate runs",
+      "runs": [
+        {
+          "id": 52960450967,
+          "head": "72ecded90c2c78b2b3def115cc2598b173229168",
+          "conclusion": "success",
+          "wall_seconds": 696
+        },
+        {
+          "id": 52955531301,
+          "head": "4e66a3450fa3b35374b5132cc65a1d5263e4af3e",
+          "conclusion": "success",
+          "wall_seconds": 1128
+        },
+        {
+          "id": 52780316446,
+          "head": "9362d700c0b6424b79b226af778f80b783344296",
+          "conclusion": "success",
+          "wall_seconds": 805
+        },
+        {
+          "id": 52776662456,
+          "head": "3b1bc1b57b12a0b6270f28d928df5a446f9dd36a",
+          "conclusion": "failure",
+          "wall_seconds": 1189
+        }
+      ]
+    },
+    "pr01a_delivery_cost": {
+      "status": "local_validated_remote_pending",
+      "schema": "local-iteration-delivery-cost/v1",
+      "collection_scope": "development_incremental_execution",
+      "target_entrypoint": "verify.frontend.dev.incremental.unit",
+      "registered_unit_tests_passed": 396,
+      "allowlisted_template_observation": true,
+      "outside_log_and_receipt_paths_rejected": true,
+      "observation_failure_changes_validation_result": false,
+      "complete_make_lane_wall_clock": false,
+      "failure_owner_classification": "not_included_in_pr01a"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate the main-synced exact candidate, publish it through the governed GitHub PR path, and wait for all four exact-head required checks; keep lane-level telemetry and failure ownership in PR-01B.",
+  "id": "DEV-DELIVERY-PERF-01",
+  "branch": "feature/dev-delivery-perf-01-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEV-DELIVERY-PERF-01.yaml",
+  "record": "docs/ops/iterations/dev_delivery_perf_01_20261231.md"
+}
