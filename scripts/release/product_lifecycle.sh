@@ -99,7 +99,7 @@ SELECT
 }
 
 case "$action" in
-  install) run_modules -i "$modules" ;;
+  install) run_modules -i "$modules" --load-language=zh_CN ;;
   upgrade) run_modules -i "$modules" -u "$modules" ;;
   verify) verify_product ;;
   *) echo "[product.lifecycle] unsupported action: $action" >&2; exit 2 ;;

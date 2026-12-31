@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "id": "PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231",
+  "branch": "feature/production-language-identity-closure-20261231",
+  "baseline_sha": "e0dc2dd98ecd0276f77c2a506d335d71ff01b4ca",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231.yaml",
+    ".agent/runs/PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231/run.json",
+    "addons/smart_core/identity/identity_resolver.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_identity_resolver_entry_target.py",
+    "addons/smart_construction_core/core_extension.py",
+    "config/ci/path_ownership_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "make/ci.mk",
+    "make/release.mk",
+    "scripts/db/reset.sh",
+    "scripts/odoo-entrypoint.sh",
+    "scripts/release/product_lifecycle.sh",
+    "scripts/release/production_db_init.py",
+    "scripts/release/production_formal_module_install.py",
+    "scripts/release/test_production_db_init.py",
+    "scripts/release/test_production_formal_module_install.py",
+    "scripts/release/tenant_rc_profile_rehearsal.sh",
+    "scripts/verify/test_tenant_product_payload_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools; no persistent database or production writes in this source candidate."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Identity projection, role-label presentation and formal initialization command construction are changed."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0/P1 identity projection and P4 initialization tools require exact candidate integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on the exact main head and tree."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "identity_resolver": {
+      "kind": "offline",
+      "target": "verify.identity_resolver.landing.unit",
+      "inputs": [
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_core/tests/test_identity_resolver_entry_target.py",
+        "make/ci.mk"
+      ]
+    },
+    "formal_initialization": {
+      "kind": "offline",
+      "target": "verify.production.target_identity",
+      "inputs": [
+        "scripts/release/product_lifecycle.sh",
+        "scripts/release/production_db_init.py",
+        "scripts/release/production_formal_module_install.py",
+        "scripts/release/test_production_db_init.py",
+        "scripts/release/test_production_formal_module_install.py",
+        "scripts/db/reset.sh",
+        "scripts/odoo-entrypoint.sh",
+        "scripts/release/tenant_rc_profile_rehearsal.sh",
+        "make/release.mk"
+      ]
+    },
+    "product_lifecycle_guard": {
+      "kind": "offline",
+      "target": "verify.tenant.product_payload_boundary",
+      "inputs": [
+        "scripts/release/product_lifecycle.sh",
+        "scripts/verify/test_tenant_product_payload_boundary_guard.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "identity_consumers": {
+      "kind": "offline",
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "make/ci.mk"
+      ]
+    },
+    "contract_assembler": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/identity/identity_resolver.py",
+        "make/ci.mk",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the exact validated candidate, publish the protected PR with targeted checks, and deploy the assigned-role identity fix to production."
+}

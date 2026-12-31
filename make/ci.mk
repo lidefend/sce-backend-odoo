@@ -1800,7 +1800,11 @@ verify.role_surface.landing.contract.unit: guard.prod.forbid
 .PHONY: verify.identity_resolver.landing.unit
 verify.identity_resolver.landing.unit: guard.prod.forbid
 	@python3 -m py_compile addons/smart_core/identity/identity_resolver.py addons/smart_core/tests/test_identity_resolver_entry_target.py
-	@python3 addons/smart_core/tests/test_identity_resolver_entry_target.py TestIdentityResolverEntryTarget.test_landing_always_ends_at_the_platform_safe_surface TestIdentityResolverEntryTarget.test_declared_landing_order_is_respected_before_the_safe_fallback
+	@python3 addons/smart_core/tests/test_identity_resolver_entry_target.py \
+		TestIdentityResolverEntryTarget.test_landing_always_ends_at_the_platform_safe_surface \
+		TestIdentityResolverEntryTarget.test_declared_landing_order_is_respected_before_the_safe_fallback \
+		TestIdentityResolverEntryTarget.test_explicit_multi_role_assignments_preserve_union_with_primary_label \
+		TestIdentityResolverEntryTarget.test_principal_assignment_controls_identity_without_pruning_effective_roles
 	@echo "[verify.identity_resolver.landing.unit] PASS"
 
 .PHONY: verify.construction.create_defaults.unit

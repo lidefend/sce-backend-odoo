@@ -194,6 +194,7 @@ run_with_timeout_retry "${DB_RESET_RUN_TIMEOUT:-300}" "${DB_RESET_RUN_RETRIES:-2
   -d "${DB_NAME}" \
   "${ODOO_DB_ARGS[@]}" \
   -i base \
+  --load-language=zh_CN \
   --without-demo=all \
   --no-http --workers=0 --max-cron-threads=0 \
   --stop-after-init

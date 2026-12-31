@@ -113,6 +113,7 @@ class IdentityResolver:
         self._capability_role_codes = BOOTSTRAP_CAPABILITY_ROLE_CODES
         self._synthetic_role_codes = BOOTSTRAP_SYNTHETIC_ROLE_CODES
         self._role_meta = {}
+        self._principal_role_codes = ()
         self._principal_primary_menu_xmlids = ()
         profile = self._load_extension_identity_profile()
         if not isinstance(profile, dict):
@@ -175,6 +176,13 @@ class IdentityResolver:
             if isinstance(role_meta, dict)
             else {}
         )
+        principal_role_codes = profile.get("principal_role_codes")
+        if isinstance(principal_role_codes, (tuple, list)):
+            self._principal_role_codes = tuple(
+                str(role).strip()
+                for role in principal_role_codes
+                if str(role).strip()
+            )
 
     def _load_extension_identity_profile(self):
         if self._env is None:
@@ -315,13 +323,40 @@ class IdentityResolver:
             return meta.get("identity_role") is not False
         return (self._role_surface_map.get(role_code) or {}).get("identity_role", True) is not False
 
+    def _principal_identity_role_codes(self) -> list[str]:
+        """Return the declared active assignments in product priority order.
+
+        Product extensions may expose only the current principal's active
+        business-role assignments here.  They own the assignment facts; this
+        kernel consumes them for display identity and never treats them as a
+        replacement for effective group permissions.
+        """
+        configured = set(self._principal_role_codes)
+        if not configured:
+            return []
+        known = (
+            set(self._role_surface_map)
+            | set(self._role_groups_explicit)
+            | set(self._role_meta)
+        )
+        ordered = [
+            role for role in self._role_precedence
+            if role in configured and role in known
+        ]
+        ordered.extend(
+            role for role in sorted(configured & known)
+            if role not in ordered
+        )
+        return ordered
+
     @property
     def terminal_role_code(self) -> str:
         """The declared synthetic role a principal without a role resolves to."""
         return self._synthetic_role_codes[0] if self._synthetic_role_codes else "restricted"
 
     def _merge_role_meta(self, role_code: str, role_meta: dict, role_surface_overrides: dict | None) -> dict:
-        merged = dict(role_meta or {})
+        merged = dict(self._role_meta.get(role_code) or {})
+        merged.update(role_meta or {})
         if not isinstance(role_surface_overrides, dict):
             return merged
         role_override = role_surface_overrides.get(role_code)
@@ -384,6 +419,7 @@ class IdentityResolver:
         surface_role_codes: List[str],
         role_surface_overrides: dict | None,
         identity_role_codes: List[str] | None = None,
+        primary_role_code: str = "",
     ) -> dict:
         role_metas = []
         restricted_meta = self._role_surface_map.get(self.terminal_role_code) or {}
@@ -414,11 +450,19 @@ class IdentityResolver:
         merged.update({field: self._ordered_intersection(role_metas, field) for field in deny_fields})
         identity_role_codes = identity_role_codes or surface_role_codes
         labels = []
+        labels_by_role = {}
         for role_code in identity_role_codes:
             base = self._role_surface_map.get(role_code) or restricted_meta
             identity_meta = self._merge_role_meta(role_code, base, role_surface_overrides)
-            labels.append(str(identity_meta.get("label") or role_code).strip())
-        merged["label"] = " / ".join(label for label in labels if label)
+            label = str(identity_meta.get("label") or role_code).strip()
+            labels.append(label)
+            labels_by_role[role_code] = label
+        resolved_primary = (
+            primary_role_code
+            if primary_role_code in labels_by_role
+            else identity_role_codes[0] if identity_role_codes else ""
+        )
+        merged["label"] = labels_by_role.get(resolved_primary, "")
         merged["role_labels"] = labels
         merged["deny_all_navigation"] = bool(role_metas) and all(
             bool(role_meta.get("deny_all_navigation")) for role_meta in role_metas
@@ -512,12 +556,18 @@ class IdentityResolver:
         role_surface_overrides: dict | None = None,
     ) -> dict:
         role_codes, role_evidence = self.resolve_role_codes_with_evidence(user_xmlids)
-        role_code = role_codes[0]
+        assigned_identity_roles = self._principal_identity_role_codes()
+        identity_role_codes = assigned_identity_roles or role_codes
+        role_code = identity_role_codes[0]
+        role_evidence["primary_role"] = role_code
+        if assigned_identity_roles:
+            role_evidence["assigned_role_codes"] = list(assigned_identity_roles)
         surface_role_codes = list(role_evidence.get("surface_roles") or role_codes)
         role_meta = self._merge_effective_role_metas(
             surface_role_codes,
             role_surface_overrides,
-            identity_role_codes=role_codes,
+            identity_role_codes=identity_role_codes,
+            primary_role_code=role_code,
         )
         scene_candidates = self._merge_scene_candidates(
             list(role_meta.get("landing_scene_candidates") or []),
@@ -628,9 +678,10 @@ class IdentityResolver:
     def build_role_surface_map_payload(self) -> Dict[str, dict]:
         payload = {}
         for role_code, role_meta in self._role_surface_map.items():
+            merged_meta = self._merge_role_meta(role_code, role_meta, None)
             payload[role_code] = {
                 "role_code": role_code,
-                "role_label": role_meta.get("label") or role_code,
+                "role_label": merged_meta.get("label") or role_code,
                 "scene_candidates": list(role_meta.get("landing_scene_candidates") or []),
                 "menu_xmlids": list(role_meta.get("menu_xmlids") or []),
                 "primary_menu_xmlids": list(role_meta.get("primary_menu_xmlids") or []),
@@ -805,11 +856,16 @@ class IdentityResolver:
         user = env.user
         groups = self.user_group_xmlids(user)
         role_codes, role_evidence = self.resolve_role_codes_with_evidence(groups)
+        identity_role_codes = self._principal_identity_role_codes() or role_codes
+        primary_role_code = identity_role_codes[0]
+        role_evidence["primary_role"] = primary_role_code
+        if self._principal_identity_role_codes():
+            role_evidence["assigned_role_codes"] = list(identity_role_codes)
         return {
             "user_id": user.id,
             "groups_xmlids": sorted(groups),
-            "role_code": role_codes[0],
-            "primary_role_code": role_codes[0],
+            "role_code": primary_role_code,
+            "primary_role_code": primary_role_code,
             "role_codes": role_codes,
             "role_evidence": role_evidence,
         }

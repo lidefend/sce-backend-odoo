@@ -613,6 +613,22 @@ class ModuleBoundaryTests(unittest.TestCase):
             tool.validate_before(state, tool._load_product_modules())
 
 
+class InstallCommandTests(unittest.TestCase):
+    def test_formal_module_install_loads_the_declared_runtime_language(self):
+        operations = tool.ProductionOperations(valid_env())
+        calls = []
+
+        def capture(args, *, input_text=None):
+            calls.append(list(args))
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        operations._run = capture
+        operations.install(("smart_construction_bootstrap",))
+        command = " ".join(str(item) for item in calls[0])
+        self.assertIn("-i \"$FORMAL_MODULE_ALLOWLIST\"", command)
+        self.assertIn("--load-language=zh_CN", command)
+
+
 class OrchestrationTests(unittest.TestCase):
     def test_backup_failure_causes_zero_install_calls(self):
         operations = FakeOperations(backup_error=True)

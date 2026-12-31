@@ -1,0 +1,16 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231
+  status: active
+  title: Close formal initialization language and assigned role identity drift
+  formal_product_layer: P0 identity projection and P4 formal delivery tools
+  objective: Ensure fresh formal databases load the declared Chinese language baseline and that the topbar shows the authoritative assigned business role without changing effective permissions.
+  scope:
+    - Fresh production database and product lifecycle initialization load zh_CN.
+    - Formal module installation reloads the declared language baseline.
+    - Principal role identity prefers active formal role assignments while preserving the complete effective role and capability union.
+    - The topbar label renders the primary assigned role label from product role metadata.
+  exclusions:
+    - Changing user permissions, role assignments, or production business data.
+    - Rebuilding production or upgrading installed modules as a validation shortcut.
+    - Frontend label substitution or hard-coded tenant or user exceptions.
