@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "143db07d86596394b0eb2c14a8464acb5a22bbe5",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02/run.json",
+    "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "read-only attribution from retained local receipts and repository source; no database, service, archive, or runtime mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "excluded",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "This stage registers the P4 topic and records a read-only attribution report; it changes no product, runtime, configuration, test, or executable tooling input."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "No implementation candidate exists in this planned stage; exact-head integration belongs to the later implementation batch."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 investigation does not qualify or publish a product release."
+    }
+  },
+  "checks": {},
+  "observations": {
+    "sample": "latest 20 retained smart_construction_core template operations across existing repository worktrees",
+    "sample_worktrees": 5,
+    "sample_operations": 20,
+    "sample_preparation_seconds": 2804.987,
+    "sample_rebuilds": 10,
+    "sample_rebuild_seconds": 2722.58,
+    "sample_reuses": 10,
+    "sample_reuse_seconds": 82.407,
+    "sample_clone_seconds": 19.743,
+    "same_key_cross_worktree_counterexample": {
+      "template_key": "447259898194571859dd9e8bb0392d94ecfe856ee25164ee606fcc7cdf656927",
+      "head": "af84fd7f69aa880f4e2d4af64cc7115b90baa7a5",
+      "first_preparation_seconds": 360.654,
+      "second_preparation_seconds": 414.575,
+      "repeat_reason": "rebuild:template_missing"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review the attribution report and approve the bounded Phase 2 P4 scope: first persist an exact component/file-install identity manifest, then connect local worktrees to one immutable validated asset store while keeping each attempt database private.",
+  "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
+  "branch": "feature/dev-verify-template-reuse-02-20261231",
+  "status": "planned",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
+  "record": "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
+}
