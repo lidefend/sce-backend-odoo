@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "daf917f31d278f9fff055ae1515e987e8a59065e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-INVENTORY-READONLY-20270101.yaml",
+    ".agent/runs/INIT-DATA-INVENTORY-READONLY-20270101/run.json",
+    "docs/ops/iterations/init_data_inventory_readonly_20270101.md",
+    "make/init_data_audit.mk",
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing static Make tooling; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.fact_inventory.unit verify.init_data.fact_inventory.static",
+      "reason": "Prove clean read-only pass, stale failure and explicit refresh behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the independent governance candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This independent governance correction does not claim release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared contract target changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "init_data_inventory": {
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py"
+      ],
+      "kind": "offline"
+    },
+    "init_data_static": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "make/init_data_audit.mk",
+        "scripts/audit/init_data_fact_inventory.py",
+        "docs/audit/init_data_01/init_data_fact_inventory.csv",
+        "docs/audit/init_data_01/init_data_fact_inventory.json",
+        "docs/audit/init_data_01/init_data_fact_inventory.md"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run focused unit and read-only verifier checks, commit the independent governance change, and publish its Draft PR.",
+  "id": "INIT-DATA-INVENTORY-READONLY-20270101",
+  "branch": "refactor/init-data-inventory-readonly-20270101",
+  "status": "verification_pending",
+  "goal": ".agent/goals/INIT-DATA-INVENTORY-READONLY-20270101.yaml",
+  "record": "docs/ops/iterations/init_data_inventory_readonly_20270101.md"
+}

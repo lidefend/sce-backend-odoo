@@ -404,6 +404,53 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertEqual([fact.xmlid for fact in facts], ["product.item"])
         self.assertEqual(generated["module_sets"]["product_modules"], ["product"])
 
+    def test_static_check_never_rewrites_outputs_and_fails_on_drift(self) -> None:
+        payload = {
+            "schema": "sce.init_data_fact_inventory.v1",
+            "identity": {"source_digest": "source-digest"},
+            "facts": [],
+            "summary": {
+                "fact_rows": 0,
+                "xml_records": 0,
+                "csv_records": 0,
+                "hook_producers": 0,
+                "seed_producers": 0,
+                "migration_producers": 0,
+                "model_logic_producers": 0,
+                "dynamic_unknown_count": 0,
+                "initialization_source_files": 0,
+                "by_layer": {},
+                "by_recommendation": {},
+                "by_module": {},
+                "issue_counts": {},
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(audit, "static_payload", return_value=payload):
+                audit.write_static_outputs(root)
+                paths = (
+                    root / audit.STATIC_CSV.relative_to(audit.ROOT),
+                    root / audit.STATIC_JSON.relative_to(audit.ROOT),
+                    root / audit.STATIC_MD.relative_to(audit.ROOT),
+                )
+                before = {path: path.read_bytes() for path in paths}
+                self.assertEqual(audit.check_static_outputs(root), payload)
+                self.assertEqual(
+                    {path: path.read_bytes() for path in paths},
+                    before,
+                )
+
+                drifted = dict(payload)
+                drifted["identity"] = {"source_digest": "changed"}
+                with patch.object(audit, "static_payload", return_value=drifted):
+                    with self.assertRaisesRegex(RuntimeError, "stale static outputs"):
+                        audit.check_static_outputs(root)
+                self.assertEqual(
+                    {path: path.read_bytes() for path in paths},
+                    before,
+                )
+
     @staticmethod
     def fact(record_id: str, name: str, *, module: str = "smart_construction_core") -> audit.SourceFact:
         return audit.SourceFact(

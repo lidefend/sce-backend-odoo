@@ -12,7 +12,7 @@ verify.init_data.fact_inventory.unit: guard.prod.forbid
 	@python3 -m unittest scripts.audit.test_init_data_fact_inventory
 
 verify.init_data.fact_inventory.static: guard.prod.forbid verify.init_data.fact_inventory.unit
-	@python3 scripts/audit/init_data_fact_inventory.py static
+	@python3 scripts/audit/init_data_fact_inventory.py check-static
 
 verify.init_data.standard.orm: guard.prod.forbid
 	@python3 scripts/audit/init_data_fact_inventory.py standard
