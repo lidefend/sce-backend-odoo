@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9362d700c0b6424b79b226af778f80b783344296",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-ENTRY-CERT-RENEWAL-20261231.yaml",
+    ".agent/runs/DAILY-ENTRY-CERT-RENEWAL-20261231/run.json",
+    "deploy/daily-entry/install_https.sh",
+    "docs/ops/iterations/daily_entry_certificate_renewal_20261231.md",
+    "scripts/ops/test_daily_runtime_entry.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; the separate governed host install readback is bound as an artifact and used no database access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.entry",
+      "reason": "Validate the generated renewal service, installer guard, and certificate-renewal regression case."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise P4 candidate against the current main base before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a host-entry certificate lifecycle repair, not a product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed; the existing handoff contract remains unchanged."
+    }
+  },
+  "checks": {
+    "daily_entry_contract": {
+      "kind": "offline",
+      "target": "verify.daily.runtime.entry",
+      "inputs": [
+        "deploy/daily-entry/install_https.sh",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "scripts/verify/daily_runtime_entry_guard.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/final-acceptance/daily-deployed/entry-https-install.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Open and validate the exact-head protected PR for this committed P4 fix against current main.",
+  "id": "DAILY-ENTRY-CERT-RENEWAL-20261231",
+  "branch": "fix/daily-entry-cert-renewal-20261231",
+  "status": "pending_merge_decision",
+  "goal": ".agent/goals/DAILY-ENTRY-CERT-RENEWAL-20261231.yaml",
+  "record": "docs/ops/iterations/daily_entry_certificate_renewal_20261231.md"
+}
