@@ -105,6 +105,7 @@ Generated from repository source files. This report is informational during the 
 | 1657 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1656 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
+| 1637 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1636 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 1623 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
@@ -113,10 +114,9 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1564 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
+| 1553 | Python source | `scripts/dev/local_test_runner.py` |
 | 1552 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
-| 1533 | Python source | `scripts/dev/local_test_runner.py` |
-| 1533 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1511 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1129 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |

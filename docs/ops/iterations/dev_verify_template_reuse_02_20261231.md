@@ -1,7 +1,7 @@
 # DEV-VERIFY-TEMPLATE-REUSE-02 跨工作树产品安装模板复用治理
 
-状态：只读归因完成；PR-01 身份可观测性及独立终审 R1/R2 已实施并通过本地精准
-验证，等待 R2 候选的精确 HEAD 远端 PR 集成。PR-02 共享不可变资产库尚未开始。
+状态：只读归因完成；PR-01 身份可观测性及独立终审 R1/R2/R3 已实施并通过本地精准
+验证，等待 R3 候选的精确 HEAD 远端 PR 集成。PR-02 共享不可变资产库尚未开始。
 归属 P4；基线为
 `143db07d86596394b0eb2c14a8464acb5a22bbe5`。本专题没有修改产品源码或降低验证
 门槛。
@@ -222,7 +222,7 @@ PR-01 只增加模板身份观测，不改变当前 `template_key` 公式、模�
 另有回归证明新包装仍生成与旧规则逐字节相同的 `installation_sources` 摘要，并验证
 身份文档、模板标记和下次读取的原子落盘闭环。
 
-### 独立终审 R1/R2：历史模板身份补建与完整性校验
+### 独立终审 R1/R2/R3：历史模板身份补建与完整性校验
 
 模板复用仍只以数据库 comment 和 requested module 状态为裁决依据，sidecar 不参与
 命中决定。成功识别 `reuse` 后：
@@ -255,12 +255,24 @@ R2 在 sidecar 被认定为可复信前增加完整派生一致性校验：
 components 安装源摘要，要求全部拒绝；补建后的同一身份再验证通过。R1 真实运行时
 生成的身份文档也已通过 R2 校验，无需改变文档 schema 或模板 key。
 
+R3 进一步把非权威诊断依据 `dependency_closure` 绑定到独立
+`observation_digest`：
+
+- 摘要按固定 schema 和排序后的依赖闭包计算；
+- 该校验不进入 `key_inputs`，不改变 `template_key`、数据库 comment 或复用判断；
+- dependency closure 或 observation digest 被篡改时，sidecar 返回
+  `replace_invalid`，由已通过数据库身份验证的当前观测重新生成；
+- 缺少 observation digest 的 R2 sidecar 同样只触发 sidecar 替换，不触发模板重建。
+
+单测证明改变独立依赖摘要不会改变 `template_key`，而相同 key 下的闭包或摘要篡改
+均被拒绝，补建后恢复为可信 sidecar。
+
 PostgreSQL 镜像已经作为观测组件落盘，但尚未进入既有 `template_key_inputs`。这属于
 现有身份规则的独立审查面，登记为后续专项候选；本 PR 和 PR-02 均不夹带该改动。
 
 ### 本地验证
 
-- `verify.changed.odoo.tests.unit`：R2 后 83 项非零通过；覆盖 runner、archive helper、
+- `verify.changed.odoo.tests.unit`：R3 后 84 项非零通过；覆盖 runner、archive helper、
   输入清单、changed tests、生产 profile 与 run wrapper（最终计数见 run 回执）。
 - `make ci.local.iteration`：通过，路径分类无越界，`verify.agent.ledger.unit`、
   生命周期和 ORM guard 自测均通过。

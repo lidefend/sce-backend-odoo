@@ -294,6 +294,14 @@ def _canonical_digest(value):
     ).hexdigest()
 
 
+def template_dependency_observation_digest(dependency_closure):
+    """Bind non-authoritative dependency diagnostics without changing key inputs."""
+    return _canonical_digest({
+        'schema': 'local-test-template-observation/v1',
+        'dependency_closure': sorted(dependency_closure),
+    })
+
+
 def template_profile_observation(values):
     """Persist profile behavior while redacting credential-bearing values."""
     sensitive = {
@@ -328,6 +336,7 @@ def template_identity_document(
     source_manifest,
     portable_template=None,
 ):
+    dependency_closure = sorted(dependency_closure)
     return {
         'schema': 'local-test-template-identity/v1',
         'template_key': template_key,
@@ -342,7 +351,10 @@ def template_identity_document(
             'portable_template': portable_template,
         },
         'profile': template_profile_observation(profile_values),
-        'dependency_closure': sorted(dependency_closure),
+        'dependency_closure': dependency_closure,
+        'observation_digest': template_dependency_observation_digest(
+            dependency_closure
+        ),
         'source_manifest': source_manifest,
     }
 

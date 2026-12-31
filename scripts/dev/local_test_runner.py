@@ -34,6 +34,7 @@ from scripts.dev.local_test_inputs import (
     observe_install,
     product_template_installation_identity as build_product_template_installation_identity,
     runtime_candidates,
+    template_dependency_observation_digest,
     template_identity_document,
     template_rebuild_report,
 )
@@ -502,6 +503,20 @@ def template_identity_document_valid(document, expected_key):
         or document.get('schema') != 'local-test-template-identity/v1'
         or document.get('template_key') != expected_key
         or not _is_sha256(expected_key)
+    ):
+        return False
+    dependency_closure = document.get('dependency_closure')
+    observation_digest = document.get('observation_digest')
+    if (
+        not isinstance(dependency_closure, list)
+        or any(
+            not isinstance(module, str)
+            or not re.fullmatch('[a-z][a-z0-9_]*', module)
+            for module in dependency_closure
+        )
+        or dependency_closure != sorted(set(dependency_closure))
+        or observation_digest
+        != template_dependency_observation_digest(dependency_closure)
     ):
         return False
     key_inputs = document.get('key_inputs')
@@ -1489,6 +1504,11 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 ),
                 template_identity_components=(
                     current_template_identity['components']
+                    if current_template_identity is not None
+                    else None
+                ),
+                template_observation_digest=(
+                    current_template_identity['observation_digest']
                     if current_template_identity is not None
                     else None
                 ),

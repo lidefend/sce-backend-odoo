@@ -1233,6 +1233,9 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 'component_sources': lambda doc: doc['components'].update(
                     installation_sources='0' * 64
                 ),
+                'observation_digest': lambda doc: doc.update(
+                    observation_digest='0' * 64
+                ),
             }
             for name, mutate in mutations.items():
                 with self.subTest(name=name):
@@ -1297,6 +1300,107 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     identity['template_key'],
                 ),
                 identity,
+            )
+
+    def test_dependency_closure_has_an_independent_observation_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(
+                    root,
+                    paths,
+                    dependency_closure=('smart_core',),
+                )
+                variant = template_identity_fixture(
+                    root,
+                    paths,
+                    dependency_closure=('smart_core', 'stock'),
+                )
+            self.assertEqual(
+                identity['observation_digest'],
+                runner.template_dependency_observation_digest(
+                    ['smart_core']
+                ),
+            )
+            self.assertEqual(
+                variant['template_key'],
+                identity['template_key'],
+            )
+            self.assertNotIn(
+                'dependency_closure',
+                identity['key_inputs'],
+            )
+            self.assertNotEqual(
+                variant['observation_digest'],
+                identity['observation_digest'],
+            )
+
+            tampered = json.loads(json.dumps(identity))
+            tampered['dependency_closure'].append('stock')
+            marker = root / 'sc-test-template__smart_core.json'
+            runner.write_template_identity(marker, {
+                'key': identity['template_key'],
+                'identity': tampered,
+            })
+            self.assertFalse(
+                runner.template_identity_document_valid(
+                    tampered,
+                    identity['template_key'],
+                )
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'replace_invalid',
+            )
+            self.assertIsNone(
+                runner.prior_template_identity(
+                    marker,
+                    identity['template_key'],
+                )
+            )
+            self.assertEqual(
+                runner.template_reuse_decision(
+                    database_comment=identity['template_key'],
+                    template_key=identity['template_key'],
+                    exists=True,
+                    requested_module_installed=True,
+                ),
+                'reuse',
+            )
+            runner.persist_template_identity_observation(
+                root,
+                marker,
+                identity,
+                runner.template_rebuild_report(
+                    previous_key=identity['template_key'],
+                    previous_identity=None,
+                    current_identity=identity,
+                    template_decision='reuse',
+                ),
+                publish_marker=True,
+                unread_helpers=[],
+                upgrade_schema_fingerprint='upgrade-schema',
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'verified_existing',
             )
 
     def test_dangling_identity_marker_symlink_is_invalid_not_missing(self):

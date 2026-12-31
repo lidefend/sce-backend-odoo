@@ -89,18 +89,27 @@
         "postgresql_image_key_membership": "registered_follow_up_outside_pr01"
       },
       "r2": {
-        "status": "local_validated_remote_pending",
+        "status": "remote_validated_draft",
         "review_finding": "validate derived identity document integrity before trusting a reused sidecar",
         "database_reuse_decision_changed": false,
         "dangling_symlink_classification": "replace_invalid",
         "registered_unit_tests_passed": 83,
         "local_iteration_passed": true,
         "r1_document_backward_compatible": true
+      },
+      "r3": {
+        "status": "local_validated_remote_pending",
+        "review_finding": "bind dependency_closure into an independent observation digest",
+        "template_key_changed": false,
+        "database_reuse_decision_changed": false,
+        "registered_unit_tests_passed": 84,
+        "local_iteration_passed": true,
+        "r2_document_replaced_without_rebuild": true
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push the R2 candidate to PR #1523, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
+  "next_exact_step": "Commit and push the R3 candidate to PR #1523, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
   "branch": "feature/dev-verify-template-reuse-02-20261231",
   "status": "verification_pending",
