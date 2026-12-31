@@ -395,6 +395,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 self.assertNotIn("verify.lane.telemetry.unit", select_iteration_targets([path]))
                 self.assertEqual(select_iteration_targets([path]), [])
 
+    def test_local_iteration_lane_wrapper_has_telemetry_test_owner(self):
+        selected = set(select_iteration_targets([
+            "scripts/ops/local_iteration_lane.py",
+        ]))
+        self.assertIn("verify.lane.telemetry.unit", selected)
+
     def test_shared_form_guard_tools_map_to_their_nonzero_gates(self):
         cases = {
             "scripts/verify/frontend_form_canvas_wide_grid_guard.py":
@@ -7797,6 +7803,10 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
         self.assertEqual(parent["prerequisiteEvidence"]["verify.child.unit"]["logSha256"],
                          receipt["targetResults"][0]["logSha256"])
         self.assertEqual(receipt["testCount"], 2)
+        self.assertGreaterEqual(
+            receipt["targetResults"][0]["finishedAtEpoch"],
+            receipt["targetResults"][0]["startedAtEpoch"],
+        )
         cost = receipt["deliveryCost"]
         self.assertEqual(cost["schemaVersion"], "local-iteration-delivery-cost/v1")
         self.assertEqual(cost["targetExecution"]["executedTargetCount"], 2)
@@ -7883,6 +7893,10 @@ class DeliveryCostTelemetryTest(unittest.TestCase):
                 "template_and_clone_seconds": 7.25,
                 "clone_seconds": 0.75,
                 "post_test_seconds": 4.5,
+                "template_restore_seconds": 5.5,
+                "template_rebuild_seconds": None,
+                "template_asset_publish_seconds": 0.125,
+                "lock_acquisition_seconds": 0.002,
             },
         }), encoding="utf-8")
         self.log.write_text(
@@ -7917,6 +7931,8 @@ class DeliveryCostTelemetryTest(unittest.TestCase):
             "executedTargetSeconds": 12.0,
             "executedTargetCount": 1,
             "reusedTargetCount": 1,
+            "intervalUnionSeconds": 0.0,
+            "intervals": [],
         })
         self.assertEqual(cost["evidenceReuse"]["sourceReceipts"], [
             ".runtime/prior/receipt.json",
@@ -7928,6 +7944,10 @@ class DeliveryCostTelemetryTest(unittest.TestCase):
         self.assertEqual(operation["templateAndCloneSeconds"], 7.25)
         self.assertEqual(operation["cloneSeconds"], 0.75)
         self.assertEqual(operation["postTestSeconds"], 4.5)
+        self.assertEqual(operation["templateRestoreSeconds"], 5.5)
+        self.assertNotIn("templateRebuildSeconds", operation)
+        self.assertEqual(operation["templateAssetPublishSeconds"], 0.125)
+        self.assertEqual(operation["lockAcquisitionSeconds"], 0.002)
         self.assertEqual(operation["receiptSha256"], hashlib.sha256(receipt.read_bytes()).hexdigest())
         self.assertNotIn("credential", operation)
         self.assertEqual(cost["unobservable"], [])
@@ -8081,6 +8101,83 @@ class DeliveryCostTelemetryTest(unittest.TestCase):
             "reason": "target_log_too_large",
         }])
         self.assertEqual(payload["status"], "passed")
+
+    def test_interval_union_uses_overlap_instead_of_summing(self):
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 2,
+            "reusedTargetCount": 0,
+            "targetResults": [
+                {
+                    "target": "verify.one.unit",
+                    "status": "passed",
+                    "durationSeconds": 20.0,
+                    "startedAtEpoch": 100.0,
+                    "finishedAtEpoch": 120.0,
+                },
+                {
+                    "target": "verify.two.unit",
+                    "status": "passed",
+                    "durationSeconds": 20.0,
+                    "startedAtEpoch": 110.0,
+                    "finishedAtEpoch": 130.0,
+                },
+            ],
+        }
+
+        cost = self.cost(payload, elapsed=31.0)
+
+        self.assertEqual(cost["targetExecution"]["executedTargetSeconds"], 40.0)
+        self.assertEqual(cost["targetExecution"]["intervalUnionSeconds"], 30.0)
+        self.assertEqual(cost["targetExecution"]["intervals"], [
+            {
+                "target": "verify.one.unit",
+                "startedAtEpoch": 100.0,
+                "finishedAtEpoch": 120.0,
+            },
+            {
+                "target": "verify.two.unit",
+                "startedAtEpoch": 110.0,
+                "finishedAtEpoch": 130.0,
+            },
+        ])
+
+    def test_failure_owner_uses_bounded_execution_shapes(self):
+        self.assertIsNone(incremental.delivery_failure_owner({"status": "passed"}))
+        self.assertEqual(
+            incremental.delivery_failure_owner({
+                "status": "blocked",
+                "environmentMissing": ["node"],
+            }),
+            "environment_defect",
+        )
+        self.assertEqual(
+            incremental.delivery_failure_owner({
+                "status": "blocked",
+                "reason": "reusable target evidence is incomplete",
+            }),
+            "baseline_evidence_defect",
+        )
+        self.assertEqual(
+            incremental.delivery_failure_owner({
+                "status": "failed",
+                "targetResults": [{
+                    "status": "failed",
+                    "statusReason": "test target reported zero collected tests",
+                }],
+            }),
+            "validation_tool_defect",
+        )
+        self.assertEqual(
+            incremental.delivery_failure_owner({
+                "status": "failed",
+                "targetResults": [{
+                    "status": "failed",
+                    "statusReason": "target exited nonzero",
+                }],
+            }),
+            "product_defect",
+        )
 
 
 class UnifiedLocalExecutionTest(unittest.TestCase):

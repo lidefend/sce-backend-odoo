@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: DEV-DELIVERY-PERF-01-PR01B
+  status: active
+  title: 本地迭代车道级遥测与真实时间区间
+  formal_product_layer: P4
+  objective: 在既有 ci.local.iteration 执行和 lane telemetry 上补齐完整车道墙钟、目标真实时间区间、模板准备/恢复/重建/克隆分段及可证明的失败归属，不改变目标选择、执行顺序、数据库隔离或任何验证门槛。
+  exclusions:
+    - 优化或跳过产品事实闭环
+    - 修改 P0-P3 产品源码、业务数据、安装身份或验证断言
+    - 改变模板复用与数据库隔离规则
+    - 用目标耗时之和替代并发任务的真实墙钟
+    - 因遥测写入失败改变验证结果

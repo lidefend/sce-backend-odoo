@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "34d7c988b93aecb68e7612d985daef0b09afc989",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-DELIVERY-PERF-01-PR01B.yaml",
+    ".agent/runs/DEV-DELIVERY-PERF-01-PR01B/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/dev_delivery_perf_01_pr01b_20261231.md",
+    "make/ci.mk",
+    "scripts/ci/lane_telemetry.py",
+    "scripts/ci/test_lane_telemetry.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/ops/local_iteration_lane.py",
+    "scripts/verify/baseline_iteration_execution_policy_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 source changes and offline unit tests only; no database, service, browser or credential mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate lane telemetry, interval arithmetic, failure ownership, template phase accounting and unchanged validation semantics."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A publication candidate must pass all four required checks against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 observability work does not qualify, publish or deploy a product release."
+    }
+  },
+  "checks": {
+    "lane_telemetry": {
+      "kind": "offline",
+      "target": "verify.lane.telemetry.unit",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/ci/lane_telemetry.py",
+        "scripts/ci/test_lane_telemetry.py",
+        "scripts/ops/local_iteration_lane.py"
+      ]
+    },
+    "incremental_timing": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "local_test_timing": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    },
+    "iteration_policy": {
+      "kind": "offline",
+      "target": "verify.baseline.iteration.execution.policy",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/verify/baseline_iteration_execution_policy_guard.py",
+        "scripts/verify/test_baseline_iteration_execution_policy_guard.py"
+      ]
+    }
+  },
+  "observations": {
+    "lane_wall_clock": {
+      "status": "local_validated",
+      "entrypoint": "ci.local.iteration",
+      "full_lane_seconds": 148.572,
+      "incremental_executor_seconds": 138.245,
+      "outside_incremental_executor_seconds": 10.327,
+      "target_interval_union_seconds": 136.458,
+      "receipt_link_recorded": true
+    },
+    "target_intervals_and_failure_owner": {
+      "status": "local_validated",
+      "parallel_union_test": true,
+      "reused_rows_excluded": true,
+      "unmapped_tool_failure_owner": "validation_tool_defect",
+      "telemetry_failure_changes_exit_code": false
+    },
+    "template_phase_timing": {
+      "status": "unit_validated_runtime_sample_pending",
+      "restore_and_rebuild_distinct": true,
+      "asset_publish_and_clone_distinct": true,
+      "lock_acquisition_recorded": true,
+      "queue_wait": "not_applicable_on_current_ci_local_iteration_path"
+    },
+    "cancellation_handling": {
+      "status": "local_validated",
+      "sigint_forwarded_and_reaped": true,
+      "sigterm_forwarded_and_reaped": true,
+      "external_child_sigterm_cancelled": true,
+      "abnormal_exit_preserved": true,
+      "partial_receipt_link_preserved": true,
+      "cancelled_has_failure_owner": false
+    },
+    "tests": {
+      "verify.lane.telemetry.unit": 25,
+      "verify.frontend.dev.incremental.unit": 401,
+      "verify.changed.odoo.tests.unit": 93,
+      "verify.baseline.iteration.execution.policy": 24,
+      "make ci.local.iteration": "passed"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the validated PR-01B observability candidate, require exact-head PR CI and independent review, then gather real ORM template-phase samples.",
+  "id": "DEV-DELIVERY-PERF-01-PR01B",
+  "branch": "feature/dev-delivery-perf-01-pr01b-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEV-DELIVERY-PERF-01-PR01B.yaml",
+  "record": "docs/ops/iterations/dev_delivery_perf_01_pr01b_20261231.md"
+}
