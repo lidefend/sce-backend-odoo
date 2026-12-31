@@ -15,7 +15,10 @@
     "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
     "make/dev.mk",
     "make/role_authority.mk",
-    "scripts/audit/verification_lane_dispositions.json"
+    "scripts/audit/verification_lane_dispositions.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md"
   ],
   "environment": {
     "kind": "offline",
