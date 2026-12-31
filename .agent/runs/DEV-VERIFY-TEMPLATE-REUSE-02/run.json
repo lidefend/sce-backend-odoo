@@ -72,14 +72,21 @@
       "runtime_reuse_attempt": ".runtime/test-baseline/1798695364749599274/receipt.json",
       "runtime_reuse_result": "12 tests passed; same key reused; preparation_and_clone_seconds=7.341",
       "runtime_reuse_manifest_available": true,
-      "runtime_reuse_changed_inputs": 0
+      "runtime_reuse_changed_inputs": 0,
+      "pull_request": {
+        "number": 1523,
+        "url": "https://github.com/lidefend/sce-backend-odoo/pull/1523",
+        "implementation_head": "0630443e13bbe13e4ef6eabb9b318c267aa28357",
+        "state": "open_draft",
+        "required_checks": "passed"
+      }
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit PR-01 as an exact candidate, publish it through the governed PR-01 entrypoint, and require all exact-head PR checks before merging; start PR-02 only after PR-01 merges.",
+  "next_exact_step": "Complete independent review and the owner merge decision for PR #1523 after all checks pass on the final metadata-recorded head; start PR-02 only after PR-01 merges.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02",
   "branch": "feature/dev-verify-template-reuse-02-20261231",
-  "status": "verification_pending",
+  "status": "pending_merge_decision",
   "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02.yaml",
   "record": "docs/ops/iterations/dev_verify_template_reuse_02_20261231.md"
 }
