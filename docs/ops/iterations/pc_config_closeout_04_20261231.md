@@ -84,3 +84,24 @@
 `workspace.branch.merge-main` 保留已发布提交历史并生成普通双亲同步提交，
 无冲突；当前 run 基线随后更新为该精确 `main`。主线提交自带选测工具变化，
 因此同步后的候选需要重新执行受管增量验证，不能复用同步前选测器的通过结论。
+
+## PC-04-R1 双公司隔离补证
+
+独立终审要求增加公司 A/B 的规则隔离反例。新增测试首先暴露了一个产品默认数据
+归属缺口：15 条首次安装策略未显式写入 `company_id=False`，安装时因此被 ORM
+默认公司填充为当前公司，企业 B 无法回退到所谓的共享默认策略。
+
+按审批配置原有职责，只对 `approval_policy_seed.xml` 的 15 条策略显式声明
+`company_id=False`；未修改审批模型、解析机制、授权体系、OCA 审批链、菜单或场景身份。
+重建隔离模板后，以下断言通过：
+
+- 公司 A 返回 A 的专属规则，公司 B 返回共享默认规则；
+- 修改公司 A 的专属规则后，公司 B 的有效规则仍为原共享默认规则；
+- 公司 B 的普通业务配置管理员不能读取或修改公司 A 的专属规则。
+
+本轮结果：
+
+- `verify.changed_tests.orm`：9/9 PASS，
+  回执 `.runtime/test-baseline/1798728457212573966/receipt.json`；
+- `verify.product.fact_closure.orm`：1/1 PASS，
+  回执 `.runtime/test-baseline/1798728787659356807/receipt.json`。

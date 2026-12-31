@@ -6,6 +6,7 @@
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
     ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
     "docs/ops/iterations/pc_config_closeout_04_20261231.md",
+    "addons/smart_construction_core/data/approval_policy_seed.xml",
     "addons/smart_construction_core/data/approval_scope_seed.xml",
     "addons/smart_construction_core/data/product_menu_source.json",
     "addons/smart_construction_core/data/product_policy_menu_sync.xml",
@@ -80,16 +81,18 @@
     "approval_scope_authority": {
       "target": "verify.changed_tests.orm",
       "inputs": [
+        "addons/smart_construction_core/data/approval_policy_seed.xml",
         "addons/smart_construction_core/tests/test_approval_scope_authority.py"
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798725951622326614/receipt.json"
+        "artifact": ".runtime/test-baseline/1798728457212573966/receipt.json"
       }
     },
     "product_fact_closure": {
       "target": "verify.product.fact_closure.orm",
       "inputs": [
+        "addons/smart_construction_core/data/approval_policy_seed.xml",
         "addons/smart_construction_core/data/approval_scope_seed.xml",
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/data/product_scenario_seed.xml",
@@ -97,12 +100,12 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798726002370829128/receipt.json"
+        "artifact": ".runtime/test-baseline/1798728787659356807/receipt.json"
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Run make ci.local.iteration on the main-synchronized candidate, push the exact new HEAD, bind the four required checks to that HEAD, and request independent review without merging.",
+  "next_exact_step": "Push the PC-04-R1 exact HEAD, bind the four required checks to that HEAD, and request renewed independent review without merging.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "fix/pc-config-closeout-04-20261231",
   "status": "verification_pending",
