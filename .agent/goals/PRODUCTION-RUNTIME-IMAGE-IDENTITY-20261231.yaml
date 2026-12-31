@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-RUNTIME-IMAGE-IDENTITY-20261231
+  status: active
+  title: Validate both production runtime image IDs from OCI config digests
+  formal_product_layer: P4
+  layer_target: production release configuration promotion
+  module: ops-delivery-tooling
+  objective: >-
+    Validate backend and frontend Docker runtime image IDs from their verified
+    OCI archive config digests while keeping registry manifest digests as the
+    immutable Compose references.
+  exclusions:
+    - Product, contract, frontend, database, registry, or container changes
+  run: .agent/runs/PRODUCTION-RUNTIME-IMAGE-IDENTITY-20261231/run.json
