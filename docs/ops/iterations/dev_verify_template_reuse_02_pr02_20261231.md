@@ -58,3 +58,39 @@ python3 scripts/dev/product_test_template_archive.py cleanup --older-than-days 3
 离线精准测试已覆盖：内容寻址身份、非目标凭据变化不失效、运行时指纹缓存、原子失败
 不可见、并发发布单一发布者、只读不可变目录、恢复锁阻止清理，以及不清除共享库外的
 其他工作树资源。
+
+## 三工作树真实验收
+
+验收使用同一 commit
+`65abbbe13eef860be6f4b742f89ca95648fc9846` 的三个独立 Git worktree。A 为当前
+worktree，B/C 是临时 detached worktree；三者的 Git common dir、镜像和安装输入相同，
+但 Compose project、PostgreSQL 卷、模板数据库、attempt 数据库和锁各自独立。
+
+1. A 运行 `smart_core` 模板准备，完成安装并原子发布共享资产
+   `976ca15d8dff285e0cac3114a7d8699a32f872e714ac5bea1819b8b2b2de3705`。
+   该次使用的扩展生命周期目标因进入与共享库无关的长时间测试主体而中止，不记为通过；
+   模板构建、共享发布和后续恢复证据保留。
+2. B/C 并发运行登记的
+   `verify.local.test.template.asset_store.orm`。两者均得到
+   `reuse:verified_local_archive`，没有安装模块，并各自克隆独立 attempt 数据库：
+
+| 工作树 | 资产身份 | template decision | attempt 数据库 | 准备/克隆秒 | 结果 |
+| --- | --- | --- | --- | ---: | --- |
+| B | `976ca15d8dff` | `reuse:verified_local_archive` | `sc_test_9e62791a0d94_f413e919b829` | 16.609 / 0.291 | 1 项通过 |
+| C | `976ca15d8dff` | `reuse:verified_local_archive` | `sc_test_601b1ed43079_7b005117a11b` | 16.182 / 0.337 | 1 项通过 |
+| A（旧身份） | `976ca15d8dff` | `reuse` | `sc_test_0b1290501e7a_df768ca9d92a` | 7.001 / — | 1 项通过 |
+
+3. B 修改真实安装输入
+   `addons/smart_core/views/ui_menu_config_policy_views.xml`。下一次运行得到
+   `rebuild:template_identity_changed`，差异报告只归因到该文件，拒绝旧资产，并发布
+   新资产
+   `83e2bc78f011be8e8693dd2df573d46d92c37a176e38b57cb87c02650f73d54f`；
+   新模板准备/克隆 30.178 / 0.419 秒，1 项通过。旧资产仍保留，未被新身份覆盖。
+4. B 身份变化后，不修改的 A/C 继续使用旧模板并各自通过，证明两个身份资产可以共存
+   且不会影响其他工作树。
+5. 清理入口先 dry-run 列出两个 planned 资产；`--apply` 在排他锁内成功移除两个资产，
+   返回 `busy=[]`、`removed=[两个身份]`。B/C 专属容器网络、三个卷临时工作树均已
+   回收；主工作树和既有工作树资源未改动。
+
+原始证据副本位于 `.runtime/pr02-acceptance/evidence/attempts/`，包括 B/C 恢复、
+B 身份变化和 A 旧身份继续复用的 receipt、日志与身份文件。

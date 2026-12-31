@@ -555,6 +555,8 @@ class LocalTemplateAssetStore:
         target = self.trash / (
             identity + "." + str(os.getpid()) + "." + str(time.time_ns())
         )
+        if directory.is_dir() and not directory.is_symlink():
+            os.chmod(directory, 0o700)
         os.replace(directory, target)
         return target
 

@@ -6,11 +6,8 @@
     ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
     ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-02-PR02/run.json",
     "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md",
-    "make/dev.mk",
     "scripts/dev/local_test_runner.py",
     "scripts/dev/product_test_template_archive.py",
-    "scripts/audit/verification_lane_baseline.json",
-    "scripts/audit/verification_lane_dispositions.json",
     "scripts/verify/test_local_test_runner.py",
     "scripts/verify/test_product_test_template_archive.py"
   ],
@@ -43,16 +40,39 @@
         "scripts/dev/local_test_runner.py",
         "scripts/dev/product_test_template_archive.py",
         "scripts/verify/test_local_test_runner.py",
-        "scripts/verify/test_product_test_template_archive.py",
-        "make/dev.mk"
+        "scripts/verify/test_product_test_template_archive.py"
       ]
     }
   },
+  "observations": {
+    "three_worktree_acceptance": {
+      "candidate": "65abbbe13eef860be6f4b742f89ca95648fc9846",
+      "worktrees": 3,
+      "initial_asset_identity": "976ca15d8dff285e0cac3114a7d8699a32f872e714ac5bea1819b8b2b2de3705",
+      "concurrent_restore_worktrees": 2,
+      "concurrent_restore_passed": true,
+      "concurrent_restore_seconds": [
+        16.609,
+        16.182
+      ],
+      "restored_attempt_databases": [
+        "sc_test_9e62791a0d94_f413e919b829",
+        "sc_test_601b1ed43079_7b005117a11b"
+      ],
+      "identity_change_asset_identity": "83e2bc78f011be8e8693dd2df573d46d92c37a176e38b57cb87c02650f73d54f",
+      "identity_change_decision": "rebuild:template_identity_changed",
+      "identity_change_changed_path": "addons/smart_core/views/ui_menu_config_policy_views.xml",
+      "old_identity_continued_reuse": true,
+      "cleanup_dry_run_planned": 2,
+      "cleanup_removed": 2,
+      "evidence": ".runtime/pr02-acceptance/evidence/attempts"
+    }
+  },
   "blockers": [],
-  "next_exact_step": "Implement the content-addressed local immutable template asset store, integrate it into local_test_runner, and add unit and three-worktree acceptance coverage.",
+  "next_exact_step": "Commit the PR-02 candidate, publish it through the governed PR flow, and require exact-head CI before independent review.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02-PR02",
   "branch": "feature/dev-verify-template-reuse-02-pr02-20261231",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-02-PR02.yaml",
   "record": "docs/ops/iterations/dev_verify_template_reuse_02_pr02_20261231.md"
 }

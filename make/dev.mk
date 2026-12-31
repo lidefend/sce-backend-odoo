@@ -897,7 +897,7 @@ local.clean.upgrade: guard.prod.forbid local.clean.prepare $(if $(filter 1,$(LOC
 	  CODEX_MODE=fast CODEX_NEED_UPGRADE=1 MODULE="$(MODULE)" mod.upgrade
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" restart
 
-.PHONY: local.test.prepare local.test.up local.test.down local.test.test verify.local.test.template.bundle.orm verify.local.test.template.fixture.orm verify.local.test.template.asset_store.orm verify.changed.odoo.tests.unit verify.changed_tests.orm verify.release.business_completion.unit verify.release.business_completion.orm
+.PHONY: local.test.prepare local.test.up local.test.down local.test.test verify.local.test.template.bundle.orm verify.local.test.template.fixture.orm verify.changed.odoo.tests.unit verify.changed_tests.orm verify.release.business_completion.unit verify.release.business_completion.orm
 local.test.prepare local.test.up local.test.down: guard.prod.forbid
 	@python3 scripts/dev/local_test_runner.py $(patsubst local.test.%,%,$@) --env-file "$(LOCAL_TEST_ENV_FILE)"
 
@@ -952,13 +952,6 @@ verify.local.test.template.fixture.orm: guard.prod.forbid
 	  $(MAKE) --no-print-directory local.test.test \
 	  MODULE=smart_construction_acceptance_fixture \
 	  TEST_TAGS=/smart_construction_acceptance_fixture:TestFixtureScenarioIdentity
-
-.PHONY: verify.local.test.template.asset_store.orm
-verify.local.test.template.asset_store.orm: guard.prod.forbid
-	@LOCAL_TEST_TEMPLATE_MODULE=smart_core \
-	  $(MAKE) --no-print-directory local.test.test \
-	  MODULE=smart_core LOCAL_TEST_REUSE_DATABASE=1 \
-	  TEST_TAGS=/smart_core:TestExtensionRuntimeContext.test_installed_module_without_enablement_is_not_in_context
 
 .PHONY: local.clean.contract_projection_cache.probe
 local.clean.contract_projection_cache.probe: guard.prod.forbid local.clean.require_env

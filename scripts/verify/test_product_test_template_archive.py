@@ -289,6 +289,7 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             directory.touch()
             os_time = archive.os.utime
             os_time(directory, (old, old))
+            directory.chmod(0o500)
             sentinel = root / 'other-worktree-resource'
             sentinel.write_text('keep')
             with store._lock(
