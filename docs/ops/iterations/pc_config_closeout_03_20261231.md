@@ -110,7 +110,7 @@
 2. 扩展跨文档检查时误把任意清单 XML 均当作纯原生配置文档；
 3. `menuitem.groups` 与 `ir.ui.menu.groups_id` 的同义权限字段未归一。
 
-所属层均为 P4 验证工具，已按 PIT-172 修复并加入正反例；失败日志保留在：
+所属层均为 P4 验证工具，已按 PIT-173 修复并加入正反例；失败日志保留在：
 
 - `.runtime/test-baseline/1798710135707613571/receipt.json`
 - `.runtime/test-baseline/1798710862463547837/receipt.json`
