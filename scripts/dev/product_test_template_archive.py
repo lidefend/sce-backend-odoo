@@ -398,16 +398,30 @@ def _remove_store_path(path):
     shutil.rmtree(path)
 
 
+def _reject_symlink_components(path):
+    requested = Path(path).expanduser()
+    if not requested.is_absolute():
+        requested = Path.cwd() / requested
+    current = Path(requested.anchor)
+    for part in requested.parts[1:]:
+        if part == '.':
+            continue
+        if part == '..':
+            current = current.parent
+            continue
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(
+                "local template asset root must not contain symlinks"
+            )
+    return requested
+
+
 class LocalTemplateAssetStore:
     """Content-addressed immutable template dumps shared through Git common dir."""
 
     def __init__(self, root):
-        requested = Path(root).expanduser()
-        if requested.is_symlink():
-            raise ValueError("local template asset root must not be a symlink")
-        requested = Path(os.path.abspath(requested))
-        if requested.is_symlink():
-            raise ValueError("local template asset root must not be a symlink")
+        requested = _reject_symlink_components(root)
         self.requested_root = requested
         self.root = requested.resolve()
         self.assets = self.root / "assets"
@@ -417,8 +431,8 @@ class LocalTemplateAssetStore:
         self.runtime = self.root / "runtime"
 
     def _ensure_layout(self):
-        if self.requested_root.is_symlink() or self.root.is_symlink():
-            raise ValueError("local template asset root must not be a symlink")
+        _reject_symlink_components(self.requested_root)
+        _reject_symlink_components(self.root)
         if not self.root.exists():
             self.root.mkdir(mode=0o700, parents=True)
         if not self.root.is_dir():

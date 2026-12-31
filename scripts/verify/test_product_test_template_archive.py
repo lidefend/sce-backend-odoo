@@ -1,5 +1,6 @@
 import io
 import json
+import os
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
@@ -348,7 +349,7 @@ class TestProductTestTemplateArchive(unittest.TestCase):
                 for name, operation in operations.items():
                     with self.subTest(name=name), self.assertRaisesRegex(
                         ValueError,
-                        'root must not be a symlink',
+                        'root must not.*symlink',
                     ):
                         operation()
             export.assert_not_called()
@@ -366,9 +367,93 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             )
             with self.assertRaisesRegex(
                 ValueError,
-                'root must not be a symlink',
+                'root must not.*symlink',
             ):
                 archive.LocalTemplateAssetStore(alias)
+
+    def test_parent_symlink_root_is_rejected_for_absolute_and_relative_paths(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            real_parent = root / 'real-parent'
+            real_store = real_parent / 'asset-store'
+            identity = 'd' * 64
+            self.write_asset(
+                real_store
+                / 'assets'
+                / identity[:2]
+                / identity,
+                identity,
+            )
+            sentinel = real_store / 'existing-resource'
+            sentinel.write_text('must remain')
+            parent_alias = root / 'parent-alias'
+            parent_alias.symlink_to(
+                real_parent,
+                target_is_directory=True,
+            )
+            absolute_root = parent_alias / 'asset-store'
+            relative_root = Path('parent-alias') / 'asset-store'
+            with self.assertRaisesRegex(
+                ValueError,
+                'root must not.*symlink',
+            ):
+                archive.LocalTemplateAssetStore(absolute_root)
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    'root must not.*symlink',
+                ):
+                    archive.LocalTemplateAssetStore(relative_root)
+            finally:
+                os.chdir(previous)
+
+            operations = {
+                'publish': lambda: archive.LocalTemplateAssetStore(
+                    absolute_root
+                ).publish(identity, [], {}, 'template', {}),
+                'restore': lambda: archive.LocalTemplateAssetStore(
+                    absolute_root
+                ).restore_template(
+                    identity,
+                    [],
+                    {},
+                    'template',
+                    Mock(),
+                    command=Mock(),
+                ),
+                'cleanup': lambda: archive.LocalTemplateAssetStore(
+                    absolute_root
+                ).cleanup(max_age_seconds=0, apply=True),
+                'cleanup-cli': lambda: archive.main([
+                    'cleanup',
+                    '--root',
+                    str(absolute_root),
+                    '--apply',
+                ]),
+            }
+            with patch.object(archive, '_export_archive') as export, \
+                    patch.object(archive, 'restore_template') as restore:
+                for name, operation in operations.items():
+                    with self.subTest(operation=name), self.assertRaisesRegex(
+                        ValueError,
+                        'root must not.*symlink',
+                    ):
+                        operation()
+            export.assert_not_called()
+            restore.assert_not_called()
+            asset = (
+                real_store
+                / 'assets'
+                / identity[:2]
+                / identity
+            )
+            self.assertEqual(
+                archive.validated_archive(asset, identity),
+                asset / 'template.dump',
+            )
+            self.assertEqual(sentinel.read_text(), 'must remain')
 
 
 if __name__ == "__main__":

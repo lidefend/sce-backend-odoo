@@ -86,10 +86,31 @@
       "template_key_changed": false,
       "database_reuse_changed": false,
       "asset_identity_changed": false
+    },
+    "r2_parent_symlink": {
+      "status": "local_validated_remote_pending",
+      "review_finding": "reject symlinks in every parent path component",
+      "paths_covered": [
+        "absolute",
+        "relative",
+        "existing_asset_via_parent_symlink"
+      ],
+      "entrypoints_covered": [
+        "publish",
+        "restore",
+        "cleanup",
+        "cleanup_cli"
+      ],
+      "existing_asset_untouched": true,
+      "registered_unit_tests_passed": 92,
+      "local_iteration_passed": true,
+      "template_key_changed": false,
+      "asset_identity_changed": false,
+      "database_reuse_changed": false
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push the PR-02 R1 root-symlink fix, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
+  "next_exact_step": "Commit and push the PR-02 R2 parent-component symlink rejection, require all four exact-head CI gates and independent re-review, and keep the PR Draft until merge approval.",
   "id": "DEV-VERIFY-TEMPLATE-REUSE-02-PR02",
   "branch": "feature/dev-verify-template-reuse-02-pr02-20261231",
   "status": "verification_pending",
