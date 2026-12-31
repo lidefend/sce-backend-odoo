@@ -1,0 +1,44 @@
+schema_version: 1
+
+goal:
+  id: P0-CONTRACT-PERSISTED-COMPILATION-01
+  title: "Contract V2 预编译、最终契约持久化与快速交付研究"
+  status: active
+  formal_product_layer: "P0 contract production and delivery research"
+  layer_target: >-
+    Read-only architecture audit of Contract V2 production, source projection
+    persistence, final delivery, asset identity, invalidation and release
+    lifecycle.
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_kernel_product
+  objective: >-
+    Establish an evidence-backed boundary between stable page structure,
+    enterprise configuration, principal authorization, record facts and final
+    delivery; determine whether and how Product releases can precompile and
+    persist reusable contract assets without adding a second asset platform.
+  why_here:
+    - P0 owns Contract V2 schema, identity, assembly, lifecycle and delivery semantics.
+    - Odoo remains authoritative for native views, records and permissions.
+    - The current persistent repository intentionally stores source projections only.
+  why_not_elsewhere:
+    - The frontend must not become a contract or fact authority.
+    - Industry extensions must not rewrite Contract V2 structure.
+    - This research does not authorize database schema, cache identity, authorization or product-cycle changes.
+  blast_radius:
+    - Research documents only under docs/research/p0_contract_persisted_compilation_01.
+    - Refresh the dated review deadline of 35 existing on-demand verification registrations so the documentation commit can cross the repository-wide pre-commit governance gate.
+    - No product source, model, database, cache, release or deployment mutation.
+  acceptance:
+    - The production chain is mapped to concrete inputs, outputs, repeated work and realtime obligations.
+    - Architectures A through D are compared without pre-deciding persistence of final flattened contracts.
+    - Asset identity, invalidation, revocation, concurrent publication and rollback boundaries are explicit.
+    - Current-HEAD performance evidence remains honestly marked pending until a matching isolated runtime is available.
+    - The implementation task list starts with evidence and reuse decisions, not a new table.
+  exclusions:
+    - No P0 implementation.
+    - No persistent database schema or data change.
+    - No cache identity or authorization change.
+    - No merge or deployment.
+  rollback: >-
+    Revert the research-only PR; it changes no product runtime or data.
