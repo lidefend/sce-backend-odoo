@@ -27,6 +27,9 @@ NATIVE_CONFIGURATION_MODELS = {
     "ir.rule",
     "res.groups",
     "sc.dictionary",
+    "sc.approval.scope",
+    "sc.approval.policy",
+    "sc.approval.step",
 }
 SCENARIO_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_scenario_seed.xml"
@@ -861,7 +864,7 @@ class ConfigurationFactReconciliationMixin:
                 if record.model:
                     models.add(record.model)
                     target_model = record.model
-            elif model == "sc.dictionary":
+            elif model in {"sc.dictionary", "sc.approval.scope", "sc.approval.policy"}:
                 models.add(model)
                 target_model = model
             elif model in {"ir.model.access", "ir.rule", "ir.actions.server"}:

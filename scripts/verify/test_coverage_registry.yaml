@@ -131,12 +131,12 @@ entries:
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: approval_step_upgrade
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.approval.default_ownership.upgrade.orm :: TestApprovalStepUpgrade and real two-phase upgrade replay'
+  reason: Explicit upgrade rehearsal lane; cannot reuse a fresh-install-only receipt because the
+    scenario changes the database to the prior installed version and ownership state before -u.
 - group: auth02_multi_company
   kind: odoo_tag
   status: on-demand

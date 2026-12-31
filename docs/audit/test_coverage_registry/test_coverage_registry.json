@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 253,
     "gated": 5,
-    "on_demand": 125,
-    "unwired": 123,
+    "on_demand": 126,
+    "unwired": 122,
     "odoo_tag_declarations": 508,
     "gated_declarations": 113,
     "uncovered_declarations": 395,
@@ -846,15 +846,17 @@
     },
     {
       "group": "approval_step_upgrade",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_approval_step_upgrade.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
+      "evidence": [
+        "make:verify.approval.default_ownership.upgrade.orm :: /TestApprovalStepUpgrade (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "auth02_multi_company",

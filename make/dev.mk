@@ -941,6 +941,14 @@ verify.changed.odoo.tests.unit: guard.prod.forbid
 verify.changed_tests.orm: guard.prod.forbid
 	@python3 scripts/dev/run_changed_odoo_tests.py
 
+.PHONY: verify.approval.default_ownership.upgrade.orm
+verify.approval.default_ownership.upgrade.orm: guard.prod.forbid
+	@LOCAL_TEST_UPGRADE_SCENARIO=approval_default_ownership \
+	  $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core \
+	  TEST_TAGS=/smart_construction_core:TestApprovalStepUpgrade \
+	  LOCAL_TEST_REUSE_DATABASE=0
+
 verify.local.test.template.bundle.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
 	  $(MAKE) --no-print-directory local.test.test \

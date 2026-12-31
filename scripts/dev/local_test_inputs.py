@@ -21,6 +21,7 @@ INCLUDE_PATHS = {
     "scripts/test/odoo_ordered_tests.py",
     "scripts/test/product_fact_scope_transport.py",
     "scripts/test/payment_approval_upgrade_rehearsal.py",
+    "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
 }
 
 

@@ -2404,6 +2404,7 @@ RULES = (
         "scripts/verify/test_local_test_runner.py",
         "scripts/verify/test_local_development_lifecycle.py",
         "scripts/test/payment_approval_upgrade_rehearsal.py",
+        "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
         "scripts/dev/local_dev_product_release_prepare.py",
         "scripts/dev/local_platform_control.py",
         "scripts/dev/local_platform_release_apply.py",

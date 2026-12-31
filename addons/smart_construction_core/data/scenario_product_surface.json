@@ -2132,15 +2132,17 @@
       "active": true,
       "sequence": 48,
       "intents": {
+        "view": [
+          "smart_construction_core.menu_sc_approval_scope"
+        ],
         "master_data": [
-          "smart_construction_core.menu_sc_approval_scope",
           "smart_construction_core.menu_sc_approval_policy"
         ]
       },
       "bindings": [
         {
           "menu_key": "smart_construction_core.menu_sc_approval_scope",
-          "intent": "master_data",
+          "intent": "view",
           "sequence": 1,
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
