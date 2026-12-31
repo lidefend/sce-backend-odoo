@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "daf917f31d278f9fff055ae1515e987e8a59065e",
+  "baseline_sha": "e882056b3502388c42f4cfb40628166b0ce7ddde",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
@@ -138,7 +138,7 @@
   "blockers": [
     "ci.local.iteration executed all affected checks successfully, including the product-fact ORM, but the static init-data inventory target rewrote three tracked generated reports that are already stale on mainline. The executor therefore reported source changed during execution (validation_tool_defect). The generated side effects were removed without changing source, and the R2-specific upgrade rehearsal passed independently at the exact candidate head."
   ],
-  "next_exact_step": "Run the approval-default upgrade rehearsal, product-fact closure and affected targeted tests at the synchronized exact HEAD, push it, bind all four required checks to that HEAD, and submit the final readback for independent review. Do not merge.",
+  "next_exact_step": "Run the complete local iteration with the read-only init-data verifier now in main, then repeat upgrade/fact closure and affected checks at the final synchronized HEAD; publish and bind CI before final approval.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "feature/pc-config-closeout-04-r2-20261231",
   "status": "verification_pending",
