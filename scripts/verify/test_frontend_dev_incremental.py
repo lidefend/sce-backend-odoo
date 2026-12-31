@@ -7797,6 +7797,10 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
         self.assertEqual(parent["prerequisiteEvidence"]["verify.child.unit"]["logSha256"],
                          receipt["targetResults"][0]["logSha256"])
         self.assertEqual(receipt["testCount"], 2)
+        cost = receipt["deliveryCost"]
+        self.assertEqual(cost["schemaVersion"], "local-iteration-delivery-cost/v1")
+        self.assertEqual(cost["targetExecution"]["executedTargetCount"], 2)
+        self.assertGreaterEqual(cost["wallSeconds"], 0)
 
     def test_target_specific_variables_keep_distinct_execution_contexts(self):
         self.write_make(parent_variable="verify.parent.unit: MODE=other\n")
@@ -7836,6 +7840,247 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
                 "verify.database.orm": {"status": "passed", "returncode": 0}}
         self.assertEqual(incremental.completed_make_prerequisites(self.root, "verify.parent.unit", rows,
             declared_offline={"verify.child.unit"}), [])
+
+
+class DeliveryCostTelemetryTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.baseline = self.root / ".runtime/test-baseline/1790000000000000001"
+        self.baseline.mkdir(parents=True)
+        self.log = self.root / ".runtime/target.log"
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+
+    def cost(self, payload: dict, elapsed: float = 12.5) -> dict:
+        with mock.patch.object(
+            incremental.time,
+            "monotonic",
+            return_value=100.0 + elapsed,
+        ):
+            return incremental.delivery_cost(
+                self.root,
+                payload,
+                started_monotonic=100.0,
+                started_epoch=1_700_000_000.0,
+            )
+
+    def test_copies_only_allowlisted_template_observations(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "head": "a" * 40,
+            "template_module": "smart_construction_core",
+            "template_key": "b" * 64,
+            "template_decision": "reuse",
+            "database_template_reused": True,
+            "template_asset_identity": "c" * 64,
+            "template_asset_store": "local",
+            "template_identity_sha256": "d" * 64,
+            "template_observation_digest": "e" * 64,
+            "credential": "must-not-copy",
+            "orm_metrics": {
+                "template_and_clone_seconds": 7.25,
+                "clone_seconds": 0.75,
+                "post_test_seconds": 4.5,
+            },
+        }), encoding="utf-8")
+        self.log.write_text(
+            f"[local.test] receipt={receipt}\n"
+            f"[local.test] receipt={receipt}\n",
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 1,
+            "reusedTargetCount": 1,
+            "targetResults": [
+                {
+                    "target": "verify.product.fact_closure.orm",
+                    "status": "passed",
+                    "durationSeconds": 12.0,
+                    "log": ".runtime/target.log",
+                },
+                {
+                    "target": "verify.frontend.lint.src",
+                    "status": "passed",
+                    "durationSeconds": 99.0,
+                    "reusedFrom": ".runtime/prior/receipt.json",
+                },
+            ],
+        }
+
+        cost = self.cost(payload)
+
+        self.assertEqual(cost["wallSeconds"], 12.5)
+        self.assertEqual(cost["targetExecution"], {
+            "executedTargetSeconds": 12.0,
+            "executedTargetCount": 1,
+            "reusedTargetCount": 1,
+        })
+        self.assertEqual(cost["evidenceReuse"]["sourceReceipts"], [
+            ".runtime/prior/receipt.json",
+        ])
+        self.assertEqual(len(cost["templateOperations"]), 1)
+        operation = cost["templateOperations"][0]
+        self.assertEqual(operation["receipt"], str(receipt.relative_to(self.root)))
+        self.assertEqual(operation["templateDecision"], "reuse")
+        self.assertEqual(operation["templateAndCloneSeconds"], 7.25)
+        self.assertEqual(operation["cloneSeconds"], 0.75)
+        self.assertEqual(operation["postTestSeconds"], 4.5)
+        self.assertEqual(operation["receiptSha256"], hashlib.sha256(receipt.read_bytes()).hexdigest())
+        self.assertNotIn("credential", operation)
+        self.assertEqual(cost["unobservable"], [])
+        self.assertEqual(payload["status"], "passed")
+
+    def test_invalid_references_are_explicit_without_changing_result(self):
+        missing = (
+            self.root
+            / ".runtime/test-baseline/1790000000000000002/receipt.json"
+        )
+        invalid = self.baseline / "receipt.json"
+        invalid.parent.mkdir(parents=True, exist_ok=True)
+        invalid.write_text("{not-json", encoding="utf-8")
+        outside = self.root / "outside.json"
+        outside.write_text("{}", encoding="utf-8")
+        self.log.write_text(
+            f"[local.test] receipt={missing}\n"
+            f"[local.test] receipt={invalid}\n"
+            f"[local.test] receipt={outside}\n",
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "failed",
+            "reusedTargetCount": 0,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "failed",
+                "durationSeconds": 3.0,
+                "log": ".runtime/target.log",
+            }],
+        }
+
+        cost = self.cost(payload)
+
+        self.assertEqual(payload["status"], "failed")
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(
+            [row["reason"] for row in cost["unobservable"]],
+            [
+                "receipt_missing",
+                "receipt_unreadable",
+                "receipt_path_outside_allowed_root",
+            ],
+        )
+
+    def test_outside_target_log_is_not_read(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "template_key": "b" * 64,
+            "credential": "must-not-copy",
+        }), encoding="utf-8")
+        outside_log = self.root / "outside.log"
+        outside_log.write_text(
+            f"[local.test] receipt={receipt}\n",
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 1,
+            "reusedTargetCount": 0,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "passed",
+                "durationSeconds": 1.0,
+                "log": str(outside_log),
+            }],
+        }
+
+        cost = self.cost(payload)
+
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(cost["unobservable"], [{
+            "target": "verify.product.fact_closure.orm",
+            "reason": "log_path_outside_allowed_root",
+        }])
+        self.assertEqual(payload["status"], "passed")
+
+    def test_reused_target_does_not_recount_historical_template_operations(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "template_key": "b" * 64,
+            "template_decision": "reuse",
+            "orm_metrics": {
+                "template_and_clone_seconds": 7.25,
+                "clone_seconds": 0.75,
+            },
+        }), encoding="utf-8")
+        historical_log = self.root / ".runtime/historical.log"
+        historical_log.write_text(
+            f"[local.test] receipt={receipt}\n",
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 0,
+            "reusedTargetCount": 1,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "passed",
+                "durationSeconds": 19.0,
+                "log": str(historical_log),
+                "reusedFrom": ".runtime/prior/receipt.json",
+            }],
+        }
+
+        cost = self.cost(payload)
+
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(cost["targetExecution"]["executedTargetSeconds"], 0.0)
+        self.assertEqual(cost["evidenceReuse"], {
+            "reusedTargetCount": 1,
+            "sourceReceipts": [".runtime/prior/receipt.json"],
+        })
+        self.assertEqual(cost["unobservable"], [])
+
+    def test_oversized_target_log_is_not_scanned(self):
+        receipt = self.baseline / "receipt.json"
+        receipt.write_text(json.dumps({
+            "status": "passed",
+            "template_key": "b" * 64,
+        }), encoding="utf-8")
+        oversized_log = self.root / ".runtime/oversized.log"
+        oversized_log.write_text(
+            f"[local.test] receipt={receipt}\n" + ("x" * 100),
+            encoding="utf-8",
+        )
+        payload = {
+            "status": "passed",
+            "executedTargetCount": 1,
+            "reusedTargetCount": 0,
+            "targetResults": [{
+                "target": "verify.product.fact_closure.orm",
+                "status": "passed",
+                "durationSeconds": 1.0,
+                "log": str(oversized_log),
+            }],
+        }
+
+        with mock.patch.object(
+            incremental,
+            "LOCAL_TEST_TARGET_LOG_LIMIT_BYTES",
+            64,
+        ):
+            cost = self.cost(payload)
+
+        self.assertEqual(cost["templateOperations"], [])
+        self.assertEqual(cost["unobservable"], [{
+            "target": "verify.product.fact_closure.orm",
+            "reason": "target_log_too_large",
+        }])
+        self.assertEqual(payload["status"], "passed")
 
 
 class UnifiedLocalExecutionTest(unittest.TestCase):
