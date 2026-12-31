@@ -36,6 +36,7 @@ verify.production.target_identity:
 	@python3 -m py_compile scripts/release/production_compose_contract.py scripts/release/test_production_compose_contract.py scripts/release/production_db_contract.py scripts/release/test_production_release_contract.py
 	@python3 -m unittest scripts.release.test_production_compose_contract scripts.release.test_production_release_contract
 	@PYTHONPATH=scripts/release python3 scripts/release/test_production_db_init.py
+	@PYTHONPATH=scripts/release python3 scripts/release/test_production_formal_module_install.py
 
 verify.deployment.architecture.contract:
 	@python3 -m py_compile scripts/verify/deployment_architecture_contract.py scripts/verify/test_deployment_architecture_contract.py

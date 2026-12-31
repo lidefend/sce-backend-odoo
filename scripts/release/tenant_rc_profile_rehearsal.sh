@@ -97,7 +97,7 @@ run_modules() {
     -c /var/lib/odoo/odoo.conf -d "$database" "$@" --without-demo=all \
     --workers=0 --max-cron-threads=0 --no-http --stop-after-init
 }
-run_modules -i "$modules"
+run_modules -i "$modules" --load-language=zh_CN
 run_modules -i "$modules" -u "$modules"
 run_modules -i "$modules" -u "$modules"
 

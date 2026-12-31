@@ -37,6 +37,7 @@ IMAGE_REFERENCE = re.compile(
 )
 FRONTEND_REGISTRY_REPOSITORY = "ghcr.io/lidefend/sce-frontend"
 EXPECTED_SOURCE_SHA = "e996239f1779cf510a0ca2ca5cd169121406a48b"
+RUNTIME_LANGUAGE = "zh_CN"
 EXPECTED_IMAGE_DIGEST = (
     "sha256:ab1d4154201246b20c85c3619d756d8b4c9a5c8e9543d76d0f5eea308b7c99ad"
 )
@@ -584,7 +585,8 @@ class ProductionOperations:
             '"${ODOO_CONF_OUT:-/opt/sce-runtime/config/odoo.conf}"; '
             'exec odoo -c "${ODOO_CONF_OUT:-/opt/sce-runtime/config/odoo.conf}" '
             f"-d {TARGET_DATABASE} --no-http --workers=0 --max-cron-threads=0 "
-            '-i "$FORMAL_MODULE_ALLOWLIST" --without-demo=all --stop-after-init'
+            '-i "$FORMAL_MODULE_ALLOWLIST" --without-demo=all --stop-after-init '
+            f"--load-language={RUNTIME_LANGUAGE}"
         )
         self._run(
             self.compose

@@ -161,6 +161,21 @@ def result(status: int):
 
 
 class InitializationCompensationTests(unittest.TestCase):
+    def test_base_initialization_loads_the_declared_runtime_language(self):
+        command = db_init._odoo_command("/tmp/odoo.conf", "sc_migration_rehearsal")
+        self.assertEqual(command.count("--load-language=zh_CN"), 1)
+
+    def test_every_fresh_install_initializer_loads_the_runtime_language(self):
+        initializers = (
+            "scripts/odoo-entrypoint.sh",
+            "scripts/db/reset.sh",
+            "scripts/release/tenant_rc_profile_rehearsal.sh",
+        )
+        for relative_path in initializers:
+            with self.subTest(path=relative_path):
+                content = (ROOT / relative_path).read_text(encoding="utf-8")
+                self.assertEqual(content.count("--load-language=zh_CN"), 1)
+
     def test_preexisting_database_is_preserved(self):
         admin = FakeAdmin(exists=True)
         with self.assertRaises(db_init.InitializationError):
