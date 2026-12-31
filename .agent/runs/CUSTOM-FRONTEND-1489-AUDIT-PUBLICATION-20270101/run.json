@@ -13,8 +13,10 @@
     "make/dev.mk",
     "scripts/audit/verification_lane_baseline.json",
     "scripts/audit/verification_lane_dispositions.json",
+    "config/ci/path_ownership_v1.json",
     "scripts/dev/local_clean_project_create_1489.sh",
     "scripts/dev/local_clean_project_create_1489_probe.mjs",
+    "scripts/ci/test_ci_path_ownership.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py"
   ],
