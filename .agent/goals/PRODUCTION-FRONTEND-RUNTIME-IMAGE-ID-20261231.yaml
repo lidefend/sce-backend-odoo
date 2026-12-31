@@ -1,0 +1,17 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231
+  status: active
+  title: Bind production promotion to the pulled frontend image identity
+  formal_product_layer: P4
+  layer_target: production release configuration promotion
+  module: ops-delivery-tooling
+  objective: >-
+    Bind the production frontend container to the exact registry digest while
+    validating its Docker runtime image ID from the verified archive config
+    digest.
+  exclusions:
+    - Product source, contract, frontend source, database, or business-data changes
+    - Registry publication changes
+    - Runtime container replacement during validation
+  run: .agent/runs/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231/run.json

@@ -115,6 +115,7 @@ frontend_tag = str(image.get("frontend_image") or "").strip()
 frontend_repository = str(image.get("frontend_registry_repository") or "").strip()
 frontend_image_digest = str(image.get("frontend_image_digest") or "").strip()
 frontend_image_id = str(image.get("frontend_local_image_id") or "").strip()
+frontend_runtime_image_id = str(image.get("frontend_archive_config_digest") or "").strip()
 frontend_build_sha256 = str(image.get("frontend_build_sha256") or "").strip()
 if frontend_repository != "ghcr.io/lidefend/sce-frontend":
     raise SystemExit("[production.release.config.promote] BLOCKED frontend registry repository differs")
@@ -122,6 +123,8 @@ if not re.fullmatch(r"sha256:[0-9a-f]{64}", frontend_image_digest):
     raise SystemExit("[production.release.config.promote] BLOCKED frontend image digest is invalid")
 if not re.fullmatch(r"sha256:[0-9a-f]{64}", frontend_image_id):
     raise SystemExit("[production.release.config.promote] BLOCKED frontend local image ID is invalid")
+if not re.fullmatch(r"sha256:[0-9a-f]{64}", frontend_runtime_image_id):
+    raise SystemExit("[production.release.config.promote] BLOCKED frontend runtime image ID is invalid")
 if not re.fullmatch(r"[0-9a-f]{64}", frontend_build_sha256):
     raise SystemExit("[production.release.config.promote] BLOCKED frontend build identity is invalid")
 frontend_ref = frontend_repository + "@" + frontend_image_digest
@@ -141,6 +144,7 @@ if (
     or release.get("frontend_image_digest") != frontend_image_digest
     or release.get("frontend_registry_repository") != frontend_repository
     or release.get("frontend_registry_refs") != [frontend_ref, frontend_ref]
+    or release.get("frontend_archive_config_digest") != frontend_runtime_image_id
     or release.get("registry_refs") != [image_ref, image_ref]
 ):
     raise SystemExit("[production.release.config.promote] BLOCKED next frontend manifest identity differs")
@@ -152,7 +156,7 @@ observed_next_frontend = subprocess.run(
     ["docker", "image", "inspect", frontend_ref, "--format", "{{.Id}}"], check=True,
     stdout=subprocess.PIPE, text=True,
 ).stdout.strip()
-if observed_next_frontend != frontend_image_id:
+if observed_next_frontend != frontend_runtime_image_id:
     raise SystemExit("[production.release.config.promote] BLOCKED next frontend content ID differs")
 checksum = (manifest_root / "product-release-manifest.sha256").read_text().split()[0]
 if checksum != hashlib.sha256((manifest_root / "product-release-manifest.json").read_bytes()).hexdigest():
@@ -228,7 +232,7 @@ finally:
     runtime_temp.unlink(missing_ok=True)
     promotion_temp.unlink(missing_ok=True)
 print(json.dumps({"status":"PASS","source_sha":next_source,"image_digest":next_digest,
-                  "image_id":next_image_id,"frontend_image_digest":frontend_image_digest,"frontend_image_id":frontend_image_id,
+                  "image_id":next_image_id,"frontend_image_digest":frontend_image_digest,"frontend_image_id":frontend_runtime_image_id,
                   "frontend_image_ref":frontend_ref,"frontend_image_tag":frontend_tag,"frontend_build_sha256":frontend_build_sha256,"acceptance_package_digest":acceptance_digest,"runtime_backup":str(runtime_backup),
                   "promotion_backup":str(promotion_backup)}))
 '''

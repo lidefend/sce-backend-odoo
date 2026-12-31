@@ -93,12 +93,23 @@ class ProductionReleaseConfigPromoteTests(unittest.TestCase):
             'release.get("frontend_registry_refs") != [frontend_ref, frontend_ref]',
             'release.get("frontend_local_image_id") != frontend_image_id',
             'release.get("frontend_sha256") != frontend_build_sha256',
-            'observed_next_frontend != frontend_image_id',
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, source)
         self.assertIn('ghcr.io/lidefend/sce-frontend', source)
         self.assertNotIn('release.get("image")', source)
+
+    def test_remote_contract_checks_pulled_docker_id_against_archive_config_id(self):
+        source = promote.REMOTE_PROMOTE
+        for expected in (
+            'frontend_runtime_image_id = str(image.get("frontend_archive_config_digest") or "").strip()',
+            'release.get("frontend_archive_config_digest") != frontend_runtime_image_id',
+            'observed_next_frontend != frontend_runtime_image_id',
+            '"frontend_image_id":frontend_runtime_image_id',
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, source)
+        self.assertNotIn('observed_next_frontend != frontend_image_id', source)
 
     def test_remote_contract_refuses_a_shared_odoo_and_frontend_image(self):
         source = promote.REMOTE_PROMOTE

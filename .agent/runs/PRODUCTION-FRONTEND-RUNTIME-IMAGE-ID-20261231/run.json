@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b44420f8ac88139c1123b25b8eb6965f8c895d4e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231.yaml",
+    ".agent/runs/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231/run.json",
+    ".agent/runs/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231/scope.md",
+    "scripts/ops/production_release_config_promote.py",
+    "scripts/ops/test_production_release_config_promote.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no production connection or runtime write during validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.static.image.decoupling",
+      "reason": "Validate frontend registry digest, Docker runtime image ID, and the atomic production promotion contract."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact P4 candidate against current main before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a production delivery-tool correction, not a product release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed."
+    }
+  },
+  "checks": {
+    "frontend_static_image_decoupling": {
+      "target": "verify.frontend.static.image.decoupling",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/production_release_config_promote.py",
+        "scripts/ops/test_production_release_config_promote.py",
+        "scripts/release/production_release_set.py",
+        "scripts/release/product_release_manifest.py",
+        "scripts/release/release_source_identity.py",
+        "make/release.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement and verify the frontend registry-digest/runtime-image-ID split, then publish the P4 fix.",
+  "id": "PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231",
+  "branch": "fix/production-frontend-runtime-image-id-20261231",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-FRONTEND-RUNTIME-IMAGE-ID-20261231/scope.md"
+}
