@@ -18,6 +18,9 @@
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
     "config/product_scenario_organization_v1.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
     "docs/ops/iterations/verification_lane_disposition_review_20270101.md",
     "docs/product/product_scenario_organization_v1.md",
     "make/dev.mk",
@@ -135,9 +138,7 @@
       }
     }
   },
-  "blockers": [
-    "ci.local.iteration executed all affected checks successfully, including the product-fact ORM, but the static init-data inventory target rewrote three tracked generated reports that are already stale on mainline. The executor therefore reported source changed during execution (validation_tool_defect). The generated side effects were removed without changing source, and the R2-specific upgrade rehearsal passed independently at the exact candidate head."
-  ],
+  "blockers": [],
   "next_exact_step": "Run the complete local iteration with the read-only init-data verifier now in main, then repeat upgrade/fact closure and affected checks at the final synchronized HEAD; publish and bind CI before final approval.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "feature/pc-config-closeout-04-r2-20261231",
