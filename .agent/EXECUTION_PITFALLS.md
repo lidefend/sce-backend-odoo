@@ -1388,3 +1388,11 @@
 - 必须：在同一隔离事务内将预置控制 namespace 绑定当前测试库，再由测试夹具配置入口。
 - 验证：在重新构建的 smart_core 测试模板上执行回执门禁与建库任务恢复两个方法，通过 2/2。
 - 来源：FIRST-AUTH-04A
+
+### PIT-172 — 移除被后置完整声明覆盖的重复菜单声明仍被误判为生命周期变化
+
+- 现象：修复分支只删除同一菜单 XMLID 的前置重复 menuitem 和 groups 覆盖记录后，产品事实选测器报 record lifecycle requires explicit presence/absence mapping，安装态测试在配置对账前即被阻断。
+- 根因：native_configuration_scope 只比较单个变更文件删除前后的记录，没有证明该身份在基线和候选的后续 manifest 数据文件中仍由同一模型的完整声明覆盖；menuitem groups 与 record groups_id 的同义事实也未归一。
+- 必须：移除重复原生声明前必须按 manifest 加载顺序证明后置路径在基线和新候选均完整承接同一身份与模型；仅后置 groups 覆盖不能视为完整承接。menuitem.groups 与 ir.ui.menu.groups_id 作为同一权限字段组归一，但其他字段缺失仍 fail closed。
+- 验证：make verify.ci.precise_selection.unit：266 tests PASS；正例覆盖后置完整 menuitem 承接，负例覆盖后置仅 groups_id 覆盖仍被拒绝；随后 make ci.local.iteration 与唯一产品事实 ORM 1/1 PASS。
+- 来源：PC-CONFIG-CLOSEOUT-03-20261231: .runtime/test-baseline/1798710135707613571/receipt.json 与 .runtime/test-baseline/1798711167820350187/receipt.json；修复后回执 .runtime/test-baseline/1798711476574069486/receipt.json

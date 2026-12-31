@@ -53,6 +53,22 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         action = self.env.ref('smart_construction_scene.action_sc_enterprise_scenario_activation')
         self.assertEqual(action._name, 'ir.actions.act_window')
         self.assertEqual(action.res_model, 'sc.product.scenario')
+        published_menu = self.env.ref(
+            'smart_construction_core.menu_sc_product_scenario_business_config'
+        )
+        self.assertTrue(published_menu.active)
+        self.assertEqual(
+            published_menu.action,
+            self.env.ref(
+                'smart_construction_core.action_sc_product_scenario_business_scope'
+            ),
+        )
+        self.assertFalse(
+            self.env.ref(
+                'smart_construction_scene.menu_sc_enterprise_business_scope'
+            ).active,
+            "the scene-owned historical menu must not duplicate the published entry",
+        )
         scenario_model = self.env[action.res_model]
         configured_scenarios = scenario_model.search(literal_eval(action.domain))
         self.assertTrue(configured_scenarios)

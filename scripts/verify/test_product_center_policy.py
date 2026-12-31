@@ -4,6 +4,7 @@ import importlib.util
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,10 @@ CENTER = _load(
 SOURCE = _load(
     "scene_close_01_product_menu_source",
     "addons/smart_construction_core/services/product_menu_source.py",
+)
+PAGE_GUARD = _load(
+    "scene_close_01_frontend_page_contract_boundary_guard",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
 )
 
 
@@ -283,6 +288,54 @@ class ProductCenterPolicyTest(unittest.TestCase):
                 for row in rows
             },
             {tuple(sorted(expected.items()))},
+        )
+
+    def test_one_published_enterprise_scope_menu_declaration_is_enforced(self):
+        original_read = PAGE_GUARD._read
+
+        def duplicate_core_declaration(path):
+            content = original_read(path)
+            if path == PAGE_GUARD.PRODUCT_SCENARIO_VIEWS:
+                return content.replace(
+                    "</odoo>",
+                    """
+  <menuitem id="menu_sc_product_scenario_business_config"
+            name="业务场景"
+            parent="smart_construction_core.menu_sc_business_config_center"
+            action="action_sc_product_scenario_business_scope"
+            sequence="40"/>
+</odoo>""",
+                )
+            return content
+
+        errors = []
+        with patch.object(
+            PAGE_GUARD,
+            "_read",
+            side_effect=duplicate_core_declaration,
+        ):
+            PAGE_GUARD._check_product_scenario_menu_target(errors)
+        self.assertTrue(
+            any("one native declaration" in error for error in errors),
+            errors,
+        )
+
+        def active_scene_compatibility_menu(path):
+            content = original_read(path)
+            if path == PAGE_GUARD.CONFIGURATION_FACT_FILES[1]:
+                return content.replace('active="False"', 'active="True"', 1)
+            return content
+
+        errors = []
+        with patch.object(
+            PAGE_GUARD,
+            "_read",
+            side_effect=active_scene_compatibility_menu,
+        ):
+            PAGE_GUARD._check_product_scenario_menu_target(errors)
+        self.assertTrue(
+            any("must remain hidden" in error for error in errors),
+            errors,
         )
 
 

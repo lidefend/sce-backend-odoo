@@ -1999,6 +1999,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             return unresolved(
                 'disk JSON is not effective fact authority; bind installed database facts'
             )
+        shadowed_document_cache = {}
         initialization_paths = [
             path for path in product if path in INITIALIZATION_PATHS
         ]
@@ -2088,6 +2089,56 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             after = values(new_text, allow_native_update=allow_native_update)
             for identity, model in sorted(set(old_records) - set(new_records)):
                 fields = before[identity]
+                retained = False
+                if relative in declared and relative in previously_declared:
+                    head_index = declared.index(relative)
+                    base_index = previously_declared.index(relative)
+                    for later in declared[head_index + 1:]:
+                        if (
+                            not later.endswith('.xml')
+                            or later not in previously_declared
+                            or previously_declared.index(later) <= base_index
+                        ):
+                            continue
+                        if later not in shadowed_document_cache:
+                            later_path = f'addons/{CONFIG_MODULE}/{later}'
+                            text = source(later_path, head)
+                            later_records = []
+                            for node in ElementTree.fromstring(text).iter():
+                                if node.tag == "menuitem" and node.get("id"):
+                                    later_records.append(
+                                        (node.get("id"), "ir.ui.menu")
+                                    )
+                                elif (
+                                    node.tag == "record"
+                                    and node.get("id")
+                                    and node.get("model")
+                                ):
+                                    later_records.append(
+                                        (node.get("id"), node.get("model"))
+                                    )
+                            shadowed_document_cache[later] = (
+                                set(later_records),
+                                values(text, allow_native_update=True),
+                            )
+                        later_records, later_values = shadowed_document_cache[later]
+                        later_fields = set(later_values.get(identity, {}))
+                        shadowed_fields = set(fields)
+                        if (
+                            identity
+                            and model == "ir.ui.menu"
+                            and shadowed_fields & {"groups", "groups_id"}
+                            and later_fields & {"groups", "groups_id"}
+                        ):
+                            shadowed_fields -= {"groups", "groups_id"}
+                        if (
+                            (identity, model) in later_records
+                            and shadowed_fields <= later_fields
+                        ):
+                            retained = True
+                            break
+                if retained:
+                    continue
                 if path.endswith('/security/ir.model.access.csv') and model == 'ir.model.access':
                     retired_acls.setdefault(path, []).append({
                         'identity': identity,

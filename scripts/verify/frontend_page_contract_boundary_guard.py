@@ -229,6 +229,7 @@ def _check_product_scenario_menu_target(errors: list[str]) -> None:
     try:
         scenario_root = ET.fromstring(scenario_views)
         completion_root = ET.fromstring(menu_completion)
+        activation_root = ET.fromstring(_read(CONFIGURATION_FACT_FILES[1]))
     except ET.ParseError as exc:
         errors.append(f"product scenario menu XML is invalid: {exc}")
         return
@@ -300,25 +301,55 @@ def _check_product_scenario_menu_target(errors: list[str]) -> None:
                 "product scenario-definition maintenance must remain an independent model action"
             )
 
+    menu_declarations = []
     for scope, root in (
         (PRODUCT_SCENARIO_VIEWS.relative_to(ROOT).as_posix(), scenario_root),
         (PRODUCT_MENU_COMPLETION.relative_to(ROOT).as_posix(), completion_root),
     ):
-        menu = next(
-            (
-                node
-                for node in root.iter("menuitem")
-                if node.get("id") == "menu_sc_product_scenario_business_config"
-            ),
-            None,
+        for node in root.iter():
+            xmlid = node.get("id")
+            if xmlid != "menu_sc_product_scenario_business_config":
+                continue
+            if node.tag == "menuitem" or (
+                node.tag == "record" and node.get("model") == "ir.ui.menu"
+            ):
+                menu_declarations.append((scope, node))
+    if len(menu_declarations) != 1:
+        errors.append(
+            "the published Business Scenarios menu must have one native "
+            "declaration, got "
+            + ", ".join(scope for scope, _node in menu_declarations)
         )
-        if menu is None:
-            continue
-        action = str(menu.get("action") or "")
+    elif menu_declarations[0][0] != PRODUCT_MENU_COMPLETION.relative_to(ROOT).as_posix():
+        errors.append(
+            "the published Business Scenarios menu must be declared by the "
+            "complete product-menu surface"
+        )
+    else:
+        action = str(menu_declarations[0][1].get("action") or "")
         if not action.endswith("action_sc_product_scenario_business_scope"):
             errors.append(
-                f"{scope}: published Business Scenarios menu still targets {action or '<empty>'}"
+                "published Business Scenarios menu still targets "
+                f"{action or '<empty>'}"
             )
+
+    compatibility_menu = next(
+        (
+            node
+            for node in activation_root.iter("menuitem")
+            if node.get("id") == "menu_sc_enterprise_business_scope"
+        ),
+        None,
+    )
+    if compatibility_menu is None:
+        errors.append(
+            "the historical scene-owned business-center menu identity is missing"
+        )
+    elif compatibility_menu.get("active") != "False":
+        errors.append(
+            "the historical scene-owned business-center menu must remain hidden "
+            "so the published product menu is the only user-facing entry"
+        )
 
     policy_text = _read(FORMAL_PRODUCT_MENU_POLICY)
     try:
