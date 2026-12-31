@@ -101,8 +101,17 @@
       "lock_acquisition_recorded": true,
       "queue_wait": "not_applicable_on_current_ci_local_iteration_path"
     },
+    "cancellation_handling": {
+      "status": "local_validated",
+      "sigint_forwarded_and_reaped": true,
+      "sigterm_forwarded_and_reaped": true,
+      "external_child_sigterm_cancelled": true,
+      "abnormal_exit_preserved": true,
+      "partial_receipt_link_preserved": true,
+      "cancelled_has_failure_owner": false
+    },
     "tests": {
-      "verify.lane.telemetry.unit": 21,
+      "verify.lane.telemetry.unit": 25,
       "verify.frontend.dev.incremental.unit": 401,
       "verify.changed.odoo.tests.unit": 93,
       "verify.baseline.iteration.execution.policy": 24,

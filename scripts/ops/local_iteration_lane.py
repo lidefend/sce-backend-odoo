@@ -15,6 +15,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -30,6 +31,13 @@ OUTPUT_TAIL_BYTES = 1024 * 1024
 RECEIPT_PATTERN = re.compile(r"\breceipt=([^\s]+)")
 RECEIPT_LIMIT_BYTES = 5 * 1024 * 1024
 FAILURE_OWNERS = set(lane_telemetry.FAILURE_OWNERS)
+CANCEL_GRACE_SECONDS = 5.0
+CANCEL_CODES = {
+    130: signal.SIGINT.value,
+    143: signal.SIGTERM.value,
+    -signal.SIGINT.value: signal.SIGINT.value,
+    -signal.SIGTERM.value: signal.SIGTERM.value,
+}
 
 
 def _receipt_path(root: Path, output: str) -> Path | None:
@@ -126,6 +134,36 @@ def _timing(payload: dict | None, lane_seconds: float) -> dict | None:
     }
 
 
+def _signal_process_group(process: subprocess.Popen, signum: int) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signum)
+    except ProcessLookupError:
+        pass
+    except OSError:
+        try:
+            process.send_signal(signum)
+        except ProcessLookupError:
+            pass
+
+
+def _escalate_cancellation(
+    process: subprocess.Popen,
+    *,
+    grace_seconds: float = CANCEL_GRACE_SECONDS,
+) -> None:
+    if grace_seconds < 0:
+        return
+    time.sleep(grace_seconds)
+    if process.poll() is not None:
+        return
+    _signal_process_group(process, signal.SIGTERM)
+    time.sleep(min(grace_seconds, 2.0))
+    if process.poll() is None:
+        _signal_process_group(process, signal.SIGKILL)
+
+
 def run(
     root: Path,
     command: list[str],
@@ -142,6 +180,28 @@ def run(
         SC_LOCAL_ITERATION_STARTED_AT_EPOCH=f"{started_epoch:.6f}",
     )
     captured: list[str] = []
+    cancellation_signal: list[int] = []
+    process: subprocess.Popen | None = None
+    previous_handlers: dict[int, object] = {}
+
+    def request_cancellation(signum, _frame) -> None:
+        if not cancellation_signal:
+            cancellation_signal.append(int(signum))
+        if process is not None and process.poll() is None:
+            _signal_process_group(process, signum)
+            threading.Thread(
+                target=_escalate_cancellation,
+                args=(process,),
+                daemon=True,
+            ).start()
+
+    if threading.current_thread() is threading.main_thread():
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            previous_handlers[signum] = signal.getsignal(signum)
+            signal.signal(signum, request_cancellation)
+
+    returncode: int | None = None
+    tail = ""
     try:
         process = subprocess.Popen(
             command,
@@ -151,28 +211,57 @@ def run(
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            start_new_session=True,
         )
+        if cancellation_signal:
+            _signal_process_group(process, cancellation_signal[0])
+            threading.Thread(
+                target=_escalate_cancellation,
+                args=(process,),
+                daemon=True,
+            ).start()
         assert process.stdout is not None
-        tail = ""
-        for line in process.stdout:
-            print(line, end="", file=output_stream, flush=True)
-            tail = (tail + line)[-OUTPUT_TAIL_BYTES:]
+        try:
+            for line in process.stdout:
+                print(line, end="", file=output_stream, flush=True)
+                tail = (tail + line)[-OUTPUT_TAIL_BYTES:]
+        except KeyboardInterrupt:
+            if not cancellation_signal:
+                cancellation_signal.append(int(signal.SIGINT))
+            _signal_process_group(process, cancellation_signal[0])
+            threading.Thread(
+                target=_escalate_cancellation,
+                args=(process,),
+                daemon=True,
+            ).start()
+        process.wait()
+        returncode = process.returncode
+        if process.stdout is not None:
+            tail = (tail + process.stdout.read())[-OUTPUT_TAIL_BYTES:]
         process.stdout.close()
-        returncode = process.wait()
         captured.append(tail)
     except OSError as exc:
         print(f"[local.iteration.lane] blocked: {exc}", file=output_stream, flush=True)
         returncode = 127
         captured.append(str(exc))
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
 
     duration = max(time.monotonic() - started_monotonic, 0.0)
-    if returncode == 0:
-        status = "passed"
+    cancelled_by = (
+        cancellation_signal[0]
+        if cancellation_signal
+        else CANCEL_CODES.get(returncode)
+    )
+    if cancelled_by is not None:
+        status = "cancelled"
         owner = None
         receipt = _receipt_path(root, "".join(captured))
         receipt_payload = _load_receipt(receipt)
-    elif returncode in (130, -signal.SIGINT):
-        status = "cancelled"
+        returncode = 128 + cancelled_by
+    elif returncode == 0:
+        status = "passed"
         owner = None
         receipt = _receipt_path(root, "".join(captured))
         receipt_payload = _load_receipt(receipt)
@@ -224,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         command = command[1:]
     if not command:
         parser.error("a child command is required after --")
-    return run(ROOT, command, entrypoint=args.entrypoint)
+    return run(Path.cwd().resolve(), command, entrypoint=args.entrypoint)
 
 
 if __name__ == "__main__":

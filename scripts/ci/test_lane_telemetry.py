@@ -4,9 +4,12 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -51,6 +54,60 @@ class LaneTelemetryTests(unittest.TestCase):
         }
         kwargs.update(overrides)
         return telemetry.record(self.root, **kwargs)
+
+    def _start_wrapper_child(
+        self,
+        *,
+        receipt_line: str = "",
+        exit_after_ready: int | None = None,
+    ) -> tuple[subprocess.Popen, int]:
+        pid_file = self.root / ".runtime/child.pid"
+        pid_file.parent.mkdir(parents=True, exist_ok=True)
+        action = (
+            f"raise SystemExit({exit_after_ready})"
+            if exit_after_ready is not None
+            else "time.sleep(60)"
+        )
+        script = (
+            "import os, pathlib, time\n"
+            f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+            + (
+                f"print({receipt_line!r}, flush=True)\n"
+                if receipt_line
+                else ""
+            )
+            + f"{action}\n"
+        )
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                str(ROOT / "scripts/ops/local_iteration_lane.py"),
+                "ci.local.iteration",
+                "--",
+                sys.executable,
+                "-c",
+                script,
+            ],
+            cwd=self.root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        deadline = time.monotonic() + 5
+        while not pid_file.is_file() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(pid_file.is_file(), "child did not start")
+        return process, int(pid_file.read_text(encoding="utf-8"))
+
+    def _assert_process_gone(self, pid: int) -> None:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        self.fail(f"child process {pid} was not reaped")
 
     def test_valid_record_round_trips(self) -> None:
         payload = self._record()
@@ -275,6 +332,94 @@ class LaneTelemetryTests(unittest.TestCase):
 
         self.assertEqual(returncode, 0)
         self.assertIn("WARN telemetry not recorded", output.getvalue())
+
+    def test_wrapper_forwards_sigint_and_reaps_child(self) -> None:
+        process, child_pid = self._start_wrapper_child()
+        try:
+            process.send_signal(signal.SIGINT)
+            process.communicate(timeout=10)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+                self.fail("wrapper did not exit after SIGINT")
+
+        self.assertEqual(process.returncode, 130)
+        self._assert_process_gone(child_pid)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[-1]["status"], "cancelled")
+        self.assertIsNone(records[-1]["failure_owner"])
+
+    def test_wrapper_forwards_sigterm_and_links_partial_receipt(self) -> None:
+        receipt = (
+            self.root
+            / ".runtime/frontend-dev-validation/executions/cancelled/receipt.json"
+        )
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps({
+            "status": "interrupted",
+            "deliveryCost": {
+                "wallSeconds": 0.1,
+                "targetExecution": {"intervalUnionSeconds": 0.05},
+            },
+        }), encoding="utf-8")
+        relative_receipt = receipt.relative_to(self.root).as_posix()
+        process, child_pid = self._start_wrapper_child(
+            receipt_line=(
+                "[local.incremental] INTERRUPTED "
+                f"receipt={relative_receipt}"
+            ),
+        )
+        try:
+            process.send_signal(signal.SIGTERM)
+            process.communicate(timeout=10)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+                self.fail("wrapper did not exit after SIGTERM")
+
+        self.assertEqual(process.returncode, 143)
+        self._assert_process_gone(child_pid)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[-1]["status"], "cancelled")
+        self.assertIsNone(records[-1]["failure_owner"])
+        self.assertEqual(records[-1]["receipt"], relative_receipt)
+        self.assertIn("timing", records[-1])
+
+    def test_external_sigterm_on_child_is_cancelled_and_reaped(self) -> None:
+        process, child_pid = self._start_wrapper_child()
+        try:
+            os.kill(child_pid, signal.SIGTERM)
+            process.communicate(timeout=10)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+                self.fail("wrapper did not exit after child SIGTERM")
+
+        self.assertEqual(process.returncode, 143)
+        self._assert_process_gone(child_pid)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[-1]["status"], "cancelled")
+        self.assertIsNone(records[-1]["failure_owner"])
+
+    def test_abnormal_child_exit_is_failed_and_reaped(self) -> None:
+        process, child_pid = self._start_wrapper_child(exit_after_ready=7)
+        process.communicate(timeout=10)
+
+        self.assertEqual(process.returncode, 7)
+        self._assert_process_gone(child_pid)
+        records, failures = telemetry.load(self.root)
+        self.assertEqual(failures, [])
+        self.assertEqual(records[-1]["status"], "failed")
+        self.assertEqual(
+            records[-1]["failure_owner"],
+            "validation_tool_defect",
+        )
 
 
 if __name__ == "__main__":

@@ -20,6 +20,10 @@ PR-01A 已让本地增量回执保存 `deliveryCost`。本批继续补齐三个�
 
 - 外层 `ci.local.iteration` 通过受管包装器调用保留原命令的
   `ci.local.iteration.execute`，测量完整子进程墙钟并实时透传输出。
+- 子进程使用独立进程组；包装器收到 SIGINT/SIGTERM 时把信号转发给整个子进程组，
+  宽限期后升级终止并执行 `wait` 回收。
+- 包装器或子进程因取消信号结束时统一记录 `cancelled`，不归入产品失败或验证工具
+  失败；已经产生并出现在输出中的执行回执仍会关联，遥测写入失败不覆盖取消退出码。
 - 包装器向现有 `lane.telemetry` 写入完整墙钟、状态和失败归属；遥测写入失败只输出警告，
   原进程退出码保持不变。
 - lane 记录可选引用仓库内执行回执，旧记录无需迁移。
@@ -44,7 +48,7 @@ PR-01A 已让本地增量回执保存 `deliveryCost`。本批继续补齐三个�
 
 | 检查 | 结果 |
 | --- | ---: |
-| `make verify.lane.telemetry.unit` | 21 项通过 |
+| `make verify.lane.telemetry.unit` | 25 项通过 |
 | `make verify.frontend.dev.incremental.unit` | 401 项通过 |
 | `make verify.changed.odoo.tests.unit` | 93 项通过 |
 | `make verify.baseline.iteration.execution.policy` | 24 项通过 |
@@ -64,3 +68,7 @@ PR-01A 已让本地增量回执保存 `deliveryCost`。本批继续补齐三个�
 首次接入时出现一个未登记的包装脚本路径，执行器正确返回
 `validation_tool_defect`，外层包装器仍写出失败车道记录；补登记路径后同一入口通过，
 证明遥测能暴露选测接线缺口且不会把工具失败误报为产品成功。
+
+R1 新增真实进程测试覆盖：包装器 SIGINT、包装器 SIGTERM、子进程外部 SIGTERM 和普通
+异常退出。测试确认信号会转发或识别、子进程被回收、取消记录没有失败归属、已有回执仍
+可关联；普通异常退出保持失败状态，不误报为取消。
