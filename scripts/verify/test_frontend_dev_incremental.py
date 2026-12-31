@@ -5265,6 +5265,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/dev/local_clean_finance_fixture.sh",
             "scripts/dev/local_clean_project_create_1489.sh",
             "scripts/dev/local_clean_project_create_1489_probe.mjs",
+            "scripts/dev/local_dev_material_acceptance_1495.sh",
+            "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+            "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)

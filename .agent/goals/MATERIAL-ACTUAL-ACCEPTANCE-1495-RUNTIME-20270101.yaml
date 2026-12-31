@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101
+  title: "#1495 材料进场验收实际数量默认值运行态验收"
+  status: active
+  formal_product_layer: P1 construction industry standard product
+  layer_target: 材料进场验收按本次实到/合格事实预填数量，而不是从原订购量推定
+  module: addons/smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  why_here: >
+    本次到场、合格、拒收与后续分批是施工项目材料验收标准业务事实，由
+    smart_construction_core 的验收模型和采购来源解释拥有。前端只消费原生表单字段与默认值。
+  why_not_elsewhere: >
+    不在共享前端按模型或字段名推导数量，不放宽采购、库存、权限或记录规则；
+    不修改此前已合入修复的业务口径，只验证 PR #1511 合并后的正式办理链。
+  objective: >
+    在当前 main 的既有 local.dev 样本上，以真实角色从正式入口再次选择原采购单，
+    验证计划数量保留原订量而本次到场/合格数量不预填原订全量，并验证分批、部分拒收、
+    直送、库存与单据追溯边界；若失败，只在 owning P1/P4 层修复。
+  acceptance:
+    - 运行服务源码身份绑定当前 main，数据库为 sc_dev_demo，既有采购与首批验收样本保留。
+    - 正式页面再次选择同一采购单后，编辑前可见计划量、到场量、合格量和拒收量符合本次事实语义。
+    - 分批到场、部分拒收和直送路径不把原订全量误当本次实到，后续保存与权威回读一致。
+    - 保留原单、明细、库存、权限、数量约束和追溯；不手工回填展示字段。
+    - P1 修复（若运行态证明仍存在）及 P4 验收证据均通过受影响非零检查与精确 HEAD 门禁。
+  exclusions:
+    - acl_or_record_rule_relaxation
+    - role_or_company_scope_change
+    - manual_display_field_backfill
+    - production_deployment
+    - unrelated_material_stock_1496_closure
+  rollback: 撤回本批 P1/P4 提交；既有业务样本不删除，所需测试单据仅由正式入口保留追踪。

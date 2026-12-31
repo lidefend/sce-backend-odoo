@@ -577,6 +577,12 @@ verify.frontend.professionalization.material_domain.browser: guard.prod.forbid l
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  bash scripts/verify/frontend_material_domain_browser.sh
 
+.PHONY: verify.local.dev.material_acceptance_1495
+verify.local.dev.material_acceptance_1495: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  EXPECTED_HEAD="$(or $(EXPECTED_HEAD),$(shell git rev-parse HEAD))" \
+	  bash scripts/dev/local_dev_material_acceptance_1495.sh
+
 .PHONY: verify.frontend.professionalization.quality_safety_domain.browser
 verify.frontend.professionalization.quality_safety_domain.browser: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \

@@ -2483,6 +2483,11 @@
       "reason": "verify.local.dev.journal.save 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
       "review_by": "2027-03-31"
     },
+    "verify.local.dev.material_acceptance_1495": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 持久 local.dev 样本上的合并后定向浏览器验收，仅人工受控调用；以普通物资经办从正式菜单新建未保存验收草稿，验证原采购单的计划数量保留且本次到场/合格/拒收默认值均为零，并核对样本指纹不变。"
+    },
     "verify.local.dev.native_child.draft": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
