@@ -62,5 +62,7 @@ Odoo 17 的 `ir.rule._compute_domain()` 使用 `tools.ormcache`，缓存键包�
 
 ## 下一项精确动作
 
-六项登记检查与最终 `ci.local.iteration` 均已通过；形成精确本地提交。远端
-PR CI、合并、部署和用户验收尚未发生。
+六项登记检查与最终 `ci.local.iteration` 均已通过，产品修复和治理 selector
+已形成独立本地提交。下一步仅在获准交付后推送精确 HEAD 并运行必需 PR CI；
+合并后还需用受管环境复验 #1489 的真实项目创建成功链。当前未推送、未合并、
+未部署，也未宣称用户验收完成。

@@ -126,7 +126,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "完成最终 ci.local.iteration 并提交精确本地候选；获准交付时按该精确 HEAD 进入受管 PR CI，当前不自动推送、合并或部署。",
+  "next_exact_step": "本地产品与治理提交已完成且六项回执可复用；获准交付时按当前离线分支精确 HEAD 进入受管 PR CI，并在合并环境复验 #1489 项目创建成功链。当前不自动推送、合并或部署。",
   "id": "PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231",
   "branch": "feature/custom-frontend-system-convergence-20261231",
   "status": "verification_pending",
