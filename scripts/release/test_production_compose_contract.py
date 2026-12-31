@@ -24,10 +24,12 @@ def manifest(**values):
     payload = {
         "repository": "lidefend/sce-backend-odoo",
         "branch": "main",
-        "image": ODOO_REF,
+        "image": "ghcr.io/lidefend/sce-product:2.0.0",
         "image_digest": ODOO_DIGEST,
-        "frontend_image": FRONTEND_REF,
+        "registry_refs": [ODOO_REF, ODOO_REF],
+        "frontend_image": "ghcr.io/lidefend/sce-frontend:2.0.0",
         "frontend_image_digest": FRONTEND_DIGEST,
+        "frontend_registry_refs": [FRONTEND_REF, FRONTEND_REF],
         "source_sha": SHA,
         "oci_revision": SHA,
         "container_source_revision": SHA,
@@ -138,7 +140,11 @@ class ProductionComposeContractTests(unittest.TestCase):
         shared = validate(
             frontend_image_ref=ODOO_REF,
             expected_frontend_digest=ODOO_DIGEST,
-            manifest=manifest(frontend_image=ODOO_REF, frontend_image_digest=ODOO_DIGEST),
+            manifest=manifest(
+                frontend_image=ODOO_REF,
+                frontend_image_digest=ODOO_DIGEST,
+                frontend_registry_refs=[ODOO_REF, ODOO_REF],
+            ),
         )
         self.assertEqual(shared["odoo"]["image_digest"], shared["frontend"]["image_digest"])
 
@@ -187,11 +193,23 @@ class ProductionComposeContractTests(unittest.TestCase):
         with self.assertRaises(contract.ComposeContractError):
             validate(manifest=payload)
 
-    def test_manifest_image_references_must_match_compose(self):
+    def test_manifest_registry_references_must_match_compose(self):
         with self.subTest(service="odoo"), self.assertRaises(contract.ComposeContractError):
-            validate(manifest=manifest(image="ghcr.io/lidefend/sce-product@sha256:" + "f" * 64))
+            validate(manifest=manifest(registry_refs=["ghcr.io/lidefend/sce-product@sha256:" + "f" * 64] * 2))
         with self.subTest(service="frontend"), self.assertRaises(contract.ComposeContractError):
-            validate(manifest=manifest(frontend_image="ghcr.io/lidefend/sce-frontend@sha256:" + "f" * 64))
+            validate(manifest=manifest(
+                frontend_registry_refs=["ghcr.io/lidefend/sce-frontend@sha256:" + "f" * 64] * 2,
+            ))
+
+    def test_human_readable_release_tags_do_not_replace_digest_refs(self):
+        result = validate(
+            manifest=manifest(
+                image="ghcr.io/lidefend/sce-product:2.0.0",
+                frontend_image="ghcr.io/lidefend/sce-frontend:2.0.0",
+            ),
+        )
+        self.assertEqual(result["odoo"]["image_reference"], ODOO_REF)
+        self.assertEqual(result["frontend"]["image_reference"], FRONTEND_REF)
 
     def test_repository_and_branch_are_still_fixed(self):
         with self.subTest(case="repository"), self.assertRaises(contract.ComposeContractError):
