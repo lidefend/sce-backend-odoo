@@ -1,0 +1,17 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-COMPOSE-DIGEST-REFS-20261231
+  status: active
+  title: Validate production Compose against immutable release digest references
+  formal_product_layer: P4
+  layer_target: production release admission
+  module: ops-delivery-tooling
+  objective: >-
+    Compare production Compose image references with the digest-addressed
+    registry_refs and frontend_registry_refs exported by release 2.0 manifests
+    instead of treating human-readable image tags as immutable runtime
+    references.
+  exclusions:
+    - Product source, contracts, frontend source, database, registry, or runtime changes
+    - Production promotion or deployment execution during local validation
+  run: .agent/runs/PRODUCTION-COMPOSE-DIGEST-REFS-20261231/run.json

@@ -75,12 +75,10 @@ def validate(
         raise ComposeContractError("release manifest and Odoo Compose digest differ")
     if manifest.get("frontend_image_digest") != expected_frontend_digest:
         raise ComposeContractError("release manifest and frontend Compose digest differ")
-    manifest_odoo_ref = manifest.get("image")
-    if manifest_odoo_ref is not None and manifest_odoo_ref != odoo_image_ref:
-        raise ComposeContractError("release manifest Odoo image reference differs from Compose")
-    manifest_frontend_ref = manifest.get("frontend_image")
-    if manifest_frontend_ref is not None and manifest_frontend_ref != frontend_image_ref:
-        raise ComposeContractError("release manifest frontend image reference differs from Compose")
+    if manifest.get("registry_refs") != [odoo_image_ref, odoo_image_ref]:
+        raise ComposeContractError("release manifest Odoo digest refs differ from Compose")
+    if manifest.get("frontend_registry_refs") != [frontend_image_ref, frontend_image_ref]:
+        raise ComposeContractError("release manifest frontend digest refs differ from Compose")
     if manifest.get("repository") != "lidefend/sce-backend-odoo":
         raise ComposeContractError("release manifest repository is not approved")
     if manifest.get("branch") != "main":

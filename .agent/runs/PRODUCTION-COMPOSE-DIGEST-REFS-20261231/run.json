@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8f117774cc31f2fe82f8f21107062aad84d48e02",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCTION-COMPOSE-DIGEST-REFS-20261231.yaml",
+    ".agent/runs/PRODUCTION-COMPOSE-DIGEST-REFS-20261231/run.json",
+    ".agent/runs/PRODUCTION-COMPOSE-DIGEST-REFS-20261231/scope.md",
+    "scripts/release/production_compose_contract.py",
+    "scripts/release/test_production_compose_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no production connection or runtime write during validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.static.image.decoupling",
+      "reason": "Validate production Compose admission against the release manifest's immutable digest references and preserve the existing release contract suite."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate this exact P4 candidate against current main before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This fixes production admission tooling after release 2.0 was published; it does not qualify a new product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "frontend_static_image_decoupling": {
+      "target": "verify.frontend.static.image.decoupling",
+      "kind": "offline",
+      "inputs": [
+        "scripts/release/production_compose_contract.py",
+        "scripts/release/test_production_compose_contract.py",
+        "scripts/release/product_release_manifest.py",
+        "scripts/release/production_release_set.py",
+        "scripts/release/production_db_contract.py",
+        "make/release.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified P4 candidate, publish a protected PR, and merge it after the four exact-head required checks pass.",
+  "id": "PRODUCTION-COMPOSE-DIGEST-REFS-20261231",
+  "branch": "fix/production-compose-digest-refs-20261231",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-COMPOSE-DIGEST-REFS-20261231.yaml",
+  "record": ".agent/runs/PRODUCTION-COMPOSE-DIGEST-REFS-20261231/scope.md"
+}
