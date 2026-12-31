@@ -103,7 +103,7 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798732800574156450/receipt.json"
+        "artifact": ".runtime/test-baseline/1798735063220653744/receipt.json"
       }
     },
     "approval_scope_authority": {
@@ -131,12 +131,14 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798729966706651677/receipt.json"
+        "artifact": ".runtime/test-baseline/1798734412084715047/receipt.json"
       }
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit PC-04-R2 as a product change on feature/pc-config-closeout-04-r2-20261231, rerun the repository iteration gate, run the affected approval upgrade proof, push, open the replacement Draft PR, and retire the superseded fix/* PR only after the new PR exists.",
+  "blockers": [
+    "ci.local.iteration executed all affected checks successfully, including the product-fact ORM, but the static init-data inventory target rewrote three tracked generated reports that are already stale on mainline. The executor therefore reported source changed during execution (validation_tool_defect). The generated side effects were removed without changing source, and the R2-specific upgrade rehearsal passed independently at the exact candidate head."
+  ],
+  "next_exact_step": "Commit the recorded R2 evidence on feature/pc-config-closeout-04-r2-20261231, push the exact head, open the replacement Draft PR, bind and wait for the four required checks, then retire superseded PR #1532 only after the replacement PR exists. Do not merge.",
   "id": "PC-CONFIG-CLOSEOUT-04-20261231",
   "branch": "feature/pc-config-closeout-04-r2-20261231",
   "status": "verification_pending",

@@ -117,7 +117,7 @@ run 基线更新到该精确提交；同步带入的本地增量执行器变化�
 独立终审发现：显式 `company_id=False` 只修复全新安装；旧安装库中的 15 条
 `noupdate="1"` 产品默认策略仍可能保留启动公司归属。本批保留种子文件的升级保护，
 以版本 `17.0.0.204` 的 `pre-migrate.py` 仅修复这 15 个已知 XML-ID 的
-`company_id`，不重建或被企业规则，也不改写步骤、名称、审批模式或写入时间。
+`company_id`，不重建企业规则，也不改写步骤、名称、审批模式或写入时间。
 
 隔离升级回放由受管 `verify.approval.default_ownership.upgrade.orm` 执行：先全新安装并
 断言 15 条默认策略共享，再把旧安装缺陷模拟到同一批 XML-ID，创建公司 B 的企业专属
@@ -125,7 +125,7 @@ run 基线更新到该精确提交；同步带入的本地增量执行器变化�
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| 目标场景回放 | PASS，4 tests；三阶段 `prepare`、`after_upgrade_1`、`after_upgrade_2` | `.runtime/test-baseline/1798732800574156450/receipt.json` |
+| 目标场景回放 | PASS，4 tests；三阶段 `prepare`、`after_upgrade_1`、`after_upgrade_2` | `.runtime/test-baseline/1798735063220653744/receipt.json` |
 | 共享归属恢复 | 15/15 从公司 1 收敛为共享，`write_date` 保持原值 | 同上 |
 | 企业专属记录 | 合同策略及两个步骤逐字段不变 | 同上 |
 | 双公司有效规则 | 公司 A 回退共享默认，公司 B 命中企业专属策略 | 同上 |
@@ -166,3 +166,19 @@ run 基线更新到该精确提交；同步带入的本地增量执行器变化�
 
 `audit.verification.lane_coverage.check` PASS；治理单元测试 77/77 PASS。治理提交的
 真实提交钩子已通过，R2 文件随后恢复并继续作为独立产品提交处理。
+
+### PC-04-R2 精确候选验证
+
+精确候选 `5f9761c0d95284075c65ed276766d6d1ba06a37e` 上：
+
+- `verify.approval.default_ownership.upgrade.orm` PASS，4/4；真实执行两次模块升级，
+  15 条共享归属、写入时间、企业规则和双公司解析均回读一致；
+- `verify.product.fact_closure.orm` PASS，1/1；安装态事实与生成契约一致；
+- `ci.local.iteration` 完成了 16 个必需目标的执行或复用，其中 15 个实际执行，
+  非零测试和产品事实 ORM 均通过，但最终因执行侧效应被拒绝为整轮通过：
+  `verify.init_data.fact_inventory.static` 重写了三份已在主线陈旧的初始化清单，
+  使执行器报告 `source changed during execution; refreeze required`。
+
+三份清单是本次验证工具生成的未提交工作树副作用，不属于 R2 源码。已按
+`validation_tool_defect` 清理，未把主线陈旧清单混入候选；该披露不冒充
+`ci.local.iteration` 通过。远端四项必需检查仍须绑定推送后的精确 HEAD。
