@@ -275,10 +275,12 @@ def _check_entry_authority():
         record = env.ref(xmlid)
         if business_admin not in record.groups_id:
             errors.append("%s must remain reachable by business config admin" % xmlid)
-        if industry_admin not in record.groups_id:
-            errors.append("%s must remain reachable by industry config admin" % xmlid)
+        if industry_admin in record.groups_id:
+            errors.append("%s must not depend directly on the historical config group" % xmlid)
+    if business_admin not in industry_admin.trans_implied_ids:
+        errors.append("historical config group must remain compatible through business config admin")
     _fail(errors)
-    print("USER_PERMISSION_ENTRY_AUTHORITY=%s,%s groups=config_admin,business_config_admin" % (
+    print("USER_PERMISSION_ENTRY_AUTHORITY=%s,%s groups=business_config_admin;historical_inherited" % (
         DATA_PERMISSION_MENU,
         DATA_PERMISSION_ACTION,
     ))

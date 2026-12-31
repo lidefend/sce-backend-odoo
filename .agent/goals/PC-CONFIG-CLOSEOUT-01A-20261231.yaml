@@ -1,0 +1,47 @@
+schema_version: 1
+
+goal:
+  id: PC-CONFIG-CLOSEOUT-01A-20261231
+  title: "标准配置能力组收敛与编码规则写入安全修复"
+  status: active
+  formal_product_layer: "P1 construction product configuration; P4 validation registration"
+  layer_target: >-
+    Enterprise business-configuration entries and ir.sequence write authority
+    in smart_construction_core.
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Remove historical configuration-group dependencies from new product
+    configuration entries and enforce product-sequence and writable-field
+    boundaries for the standard business configuration administrator through
+    direct ORM, batch and RPC paths.
+  why_here:
+    - smart_construction_core owns the industry product configuration entries and capability groups.
+    - The existing Odoo ir.sequence model remains the only sequence fact owner; a minimal extension enforces its product boundary.
+  why_not_elsewhere:
+    - The frontend must not infer authorization or filter unsafe writes.
+    - Business-role, company-scope and project-scope models are already correct facts and must not be redesigned.
+    - No second sequence model, configuration store or authorization mechanism is introduced.
+  blast_radius:
+    - Data permission, system parameter and numbering rule native menus and actions.
+    - Historical and standard business configuration capability references.
+    - ir.sequence ACL, Record Rule and create/write/unlink guards.
+    - Existing surface, runtime-user and product-numbering tests.
+  acceptance:
+    - New product entries require the current standard business-configuration capability.
+    - The historical capability XML-ID, inheritance and three historical governance ACL rows remain compatible.
+    - New product entries do not reference the historical group directly.
+    - A standard administrator manages enterprise configuration independently of the historical group.
+    - Standard administrators can manage only product-configurable sequences and format/sequence fields.
+    - Direct RPC and batch writes cannot bypass the same model-level guard.
+    - Non-configurable sequences and protected fields are rejected; permitted enterprise formatting remains usable.
+    - Existing business-role, amount, company and project scope semantics do not change.
+  exclusions:
+    - No PC-02 through PC-07 remediation.
+    - No frontend source change, new runtime configuration mechanism or authorization model.
+    - No deployment, persistent database mutation or enterprise business-data write.
+  rollback: >-
+    Revert this branch to restore the previous menu/action group references,
+    sequence ACL and Record Rule binding, model guard and tests. No data
+    migration is introduced.

@@ -43,10 +43,12 @@ class ScProductSystemSettings(models.TransientModel):
         self.ensure_one()
         if not (
             self.env.su
-            or self.env.user.has_group("smart_construction_core.group_sc_cap_config_admin")
+            or self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_business_config_admin"
+            )
             or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
         ):
-            raise AccessError(_("只有行业配置管理员可以修改产品系统参数。"))
+            raise AccessError(_("只有业务配置管理员可以修改产品系统参数。"))
         mapping = {
             "account_move": "sc_cost_from_account_move",
             "purchase_order": "sc_cost_from_purchase",

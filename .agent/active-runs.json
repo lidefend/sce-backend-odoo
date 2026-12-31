@@ -431,6 +431,7 @@
     "fix/payment-request-chain-alignment-20261013": ".agent/runs/PAYMENT-REQUEST-CHAIN-ALIGNMENT/run.json",
     "fix/payment-state-authority-20261216": ".agent/runs/PAYMENT-STATE-AUTHORITY-20261216/run.json",
     "fix/payment-work-01": ".agent/runs/PAYMENT-WORK-01/run.json",
+    "fix/pc-config-closeout-01a-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-01A-20261231/run.json",
     "fix/plan-child-onchange-1464": ".agent/runs/PLAN-CHILD-ONCHANGE-1464/run.json",
     "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     "fix/platform-admin-surface-closure-20261018": ".agent/runs/PLATFORM-ADMIN-SURFACE-CLOSURE-20261018/run.json",

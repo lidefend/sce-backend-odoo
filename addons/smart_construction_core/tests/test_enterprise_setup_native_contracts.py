@@ -421,11 +421,9 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         self.assertIn("sc_runtime_company_maintainable", _field_text(action, "domain"))
         self.assertIn("'create': False", _field_text(action, "context"))
         self.assertIn("'delete': False", _field_text(action, "context"))
-        for group_xmlid in (
-            "group_sc_cap_config_admin",
-            "group_sc_cap_business_config_admin",
-        ):
-            self.assertIn(group_xmlid, _field_text(action, "groups_id"))
+        groups = _field_text(action, "groups_id")
+        self.assertIn("group_sc_cap_business_config_admin", groups)
+        self.assertNotIn("group_sc_cap_config_admin", groups)
 
         runtime = _root("views/support/runtime_user_management_views.xml")
         form = _arch(_record(runtime, "view_sc_data_permission_user_form"))
