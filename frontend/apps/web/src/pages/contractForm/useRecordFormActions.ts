@@ -759,7 +759,12 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         return false;
       }
       if (err instanceof ApiError && err.status === 403) {
-        await router.replace({ name: 'access-denied' });
+        const deniedAction = operation.recordId ? '保存该记录' : '创建该记录';
+        const message = `当前账号无权${deniedAction}。已保留当前填写内容；请核对当前公司、岗位或业务范围后重试，如仍不可用请联系管理员。`;
+        validationErrors.value = [message];
+        validationFieldErrors.value = {};
+        submissionFeedback.value = { kind: 'error', message };
+        await focusFirstValidationError();
         return false;
       }
       if (err instanceof ApiError && err.status === 409

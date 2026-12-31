@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b824258806b16f74535ec0574bcb4ffef22b7fe4",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231.yaml",
+    ".agent/runs/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231/run.json",
+    ".agent/goals/PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231.yaml",
+    ".agent/runs/PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231/run.json",
+    "docs/ops/iterations/project_create_data_rule_cache_1489_20261231.md",
+    "addons/smart_core/models/ir_rule_company_authorization.py",
+    "addons/smart_core/tests/test_data_space_uncached_membership.py",
+    "addons/smart_construction_core/tests/test_source_bounded_data_space_rules.py",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+    "make/dev.mk",
+    "make/role_authority.mk",
+    "scripts/audit/verification_lane_dispositions.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing governed local.dev.test transaction-rollback ORM targets and existing offline frontend checks; no persistent business data, service deployment, or external write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration; registered ORM targets and frontend recovery, lint, and strict type checks",
+      "reason": "The candidate changes shared ir.rule cache identity and a shared frontend save error path; validate both direct mechanisms and the real project.project rule."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A published candidate must receive current-head integration checks against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary product fix grants no release, deployment, or user-delivery status."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No contract schema is changed; the frontend consumes the existing 403 response and recovery behavior."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "data_space_rule_cache": {
+      "target": "verify.data_space.rule_domain_cache.orm",
+      "inputs": [
+        "addons/smart_core/models/ir_rule_company_authorization.py",
+        "addons/smart_core/models/res_users.py",
+        "addons/smart_core/security/data_space.py",
+        "addons/smart_core/tests/test_data_space_uncached_membership.py",
+        "make/dev.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/project-create-1489/readbacks/data-space-rule-cache.json"
+      }
+    },
+    "project_rule_cache": {
+      "target": "verify.project.rule_domain_cache.orm",
+      "inputs": [
+        "addons/smart_core/models/ir_rule_company_authorization.py",
+        "addons/smart_construction_core/tests/test_source_bounded_data_space_rules.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "scripts/verify/data_scope_declarations.json",
+        "make/dev.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/project-create-1489/readbacks/project-rule-cache.json"
+      }
+    },
+    "frontend_save_recovery": {
+      "target": "verify.frontend.contract_form_save_failure_recovery.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/pages/contractForm/fieldUtils.ts",
+        "frontend/apps/web/src/pages/contractForm/saveRecordHelpers.ts",
+        "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
+        "frontend/apps/web/src/pages/contractForm/runtimeStateApplier.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_lint_src": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_lint_scripts": {
+      "target": "verify.frontend.lint.scripts",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "完成最终 ci.local.iteration 并提交精确本地候选；获准交付时按该精确 HEAD 进入受管 PR CI，当前不自动推送、合并或部署。",
+  "id": "PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231",
+  "branch": "feature/custom-frontend-system-convergence-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231.yaml",
+  "record": "docs/ops/iterations/project_create_data_rule_cache_1489_20261231.md"
+}

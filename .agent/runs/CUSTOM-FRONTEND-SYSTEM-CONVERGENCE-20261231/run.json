@@ -76,10 +76,11 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "选择下一步：如需发布本 P4 文档候选，按其精确 HEAD 进入受管 PR CI；如需恢复产品实施，另行启动 #1489 的 P0/P1 事实与执行一致性批次。本批不自动发布，也不把计划更新冒充产品修复。",
+  "next_exact_step": "Superseded by PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231 on the same branch; retain both P4 commits as the prerequisite of the combined #1489 product candidate.",
   "id": "CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231",
   "branch": "feature/custom-frontend-system-convergence-20261231",
-  "status": "verification_pending",
+  "status": "superseded",
+  "superseded_by": "PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231",
   "goal": ".agent/goals/CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231.yaml",
   "record": "docs/ops/iterations/custom_frontend_system_convergence_resume_20261231.md"
 }

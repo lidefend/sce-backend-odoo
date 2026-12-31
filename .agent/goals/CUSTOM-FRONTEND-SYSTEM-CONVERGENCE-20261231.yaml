@@ -2,7 +2,8 @@ schema_version: 1
 goal:
   id: CUSTOM-FRONTEND-SYSTEM-CONVERGENCE-20261231
   title: 重启自定义前端系统收敛专题
-  status: verification_pending
+  status: superseded
+  superseded_by: PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231
   formal_product_layer: P4 ops delivery tool
   layer_target: 自定义前端系统收敛专题的现状基线、阶段控制与下一批次决策
   module: docs/planning/custom-frontend-integration
