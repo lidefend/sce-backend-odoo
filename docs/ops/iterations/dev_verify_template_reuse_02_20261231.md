@@ -1,7 +1,7 @@
 # DEV-VERIFY-TEMPLATE-REUSE-02 跨工作树产品安装模板复用治理
 
-状态：只读归因完成；PR-01 身份可观测性及独立终审 R1 已实施并通过本地精准
-验证，等待 R1 候选的精确 HEAD 远端 PR 集成。PR-02 共享不可变资产库尚未开始。
+状态：只读归因完成；PR-01 身份可观测性及独立终审 R1/R2 已实施并通过本地精准
+验证，等待 R2 候选的精确 HEAD 远端 PR 集成。PR-02 共享不可变资产库尚未开始。
 归属 P4；基线为
 `143db07d86596394b0eb2c14a8464acb5a22bbe5`。本专题没有修改产品源码或降低验证
 门槛。
@@ -222,7 +222,7 @@ PR-01 只增加模板身份观测，不改变当前 `template_key` 公式、模�
 另有回归证明新包装仍生成与旧规则逐字节相同的 `installation_sources` 摘要，并验证
 身份文档、模板标记和下次读取的原子落盘闭环。
 
-### 独立终审 R1：历史模板身份补建
+### 独立终审 R1/R2：历史模板身份补建与完整性校验
 
 模板复用仍只以数据库 comment 和 requested module 状态为裁决依据，sidecar 不参与
 命中决定。成功识别 `reuse` 后：
@@ -232,19 +232,35 @@ PR-01 只增加模板身份观测，不改变当前 `template_key` 公式、模�
 - sidecar 与数据库身份一致时保留其历史构造观测，不因当前 PostgreSQL 镜像观测不同
   覆盖旧资产真实构造记录；
 - 后端记录 `template_identity_marker_action`，区分
-  `backfill_missing`、`backfill_missing_manifest`、
-  `replace_database_identity_mismatch`、`replace_invalid`、`verified_existing`
-  和新模板发布。
+  `backfill_missing`、`replace_database_identity_mismatch`、
+  `replace_invalid`、`verified_existing` 和新模板发布。
 
 回归覆盖“旧模板无 sidecar → 按数据库身份复用 → 补建 sidecar → 后续真实安装输入
 变化 → 完整文件级差异”，并证明错误的 sidecar 不会改变复用判断。
+
+R2 在 sidecar 被认定为可复信前增加完整派生一致性校验：
+
+- 由 `key_inputs` 重新计算并核对 `template_key`；
+- 核对 key inputs 与 components 的 schema、安装源、profile、Odoo 镜像和模板模块；
+- 核对 `source_manifest.digest` 与 `components.installation_sources`；
+- 由 `source_manifest.inputs` 重建底层 `source_digest`；
+- 再由 source digest、隐藏测试目录和观察到的 unread 输入重建最终
+  `installation_sources`；
+- 任一字段、摘要或结构不一致都返回 `replace_invalid`，重新生成 sidecar；数据库
+  comment 仍是复用权威，校验失败不会改变 `reuse` 决策；
+- 悬空符号链接先按 symlink 判定为 `replace_invalid`，不再因 `exists()` 为假误归为
+  `backfill_missing`。
+
+篡改回归分别修改 key inputs、manifest digest、source digest、输入文件摘要和
+components 安装源摘要，要求全部拒绝；补建后的同一身份再验证通过。R1 真实运行时
+生成的身份文档也已通过 R2 校验，无需改变文档 schema 或模板 key。
 
 PostgreSQL 镜像已经作为观测组件落盘，但尚未进入既有 `template_key_inputs`。这属于
 现有身份规则的独立审查面，登记为后续专项候选；本 PR 和 PR-02 均不夹带该改动。
 
 ### 本地验证
 
-- `verify.changed.odoo.tests.unit`：R1 后非零通过；覆盖 runner、archive helper、
+- `verify.changed.odoo.tests.unit`：R2 后 83 项非零通过；覆盖 runner、archive helper、
   输入清单、changed tests、生产 profile 与 run wrapper（最终计数见 run 回执）。
 - `make ci.local.iteration`：通过，路径分类无越界，`verify.agent.ledger.unit`、
   生命周期和 ORM guard 自测均通过。

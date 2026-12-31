@@ -491,6 +491,156 @@ def product_template_installation_sources(env, hidden_tests=(), *, snapshot=None
     )[0]
 
 
+def _is_sha256(value):
+    return isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value)
+
+
+def template_identity_document_valid(document, expected_key):
+    """Validate derived identity structure without consulting repository state."""
+    if (
+        not isinstance(document, dict)
+        or document.get('schema') != 'local-test-template-identity/v1'
+        or document.get('template_key') != expected_key
+        or not _is_sha256(expected_key)
+    ):
+        return False
+    key_inputs = document.get('key_inputs')
+    components = document.get('components')
+    manifest = document.get('source_manifest')
+    if not all(isinstance(value, dict) for value in (
+        key_inputs,
+        components,
+        manifest,
+    )):
+        return False
+    expected_components = {
+        'schema',
+        'installation_sources',
+        'runtime_image',
+        'postgresql_image',
+        'profile_sha256',
+        'template_module',
+        'portable_template',
+    }
+    if set(components) != expected_components:
+        return False
+    expected_key_inputs = {
+        'schema': components['schema'],
+        'installation_sources': components['installation_sources'],
+        'profile': components['profile_sha256'],
+        'image': components['runtime_image'],
+        'template_module': components['template_module'],
+    }
+    if components['portable_template'] is not None:
+        expected_key_inputs['portable_template'] = (
+            components['portable_template']
+        )
+    if key_inputs != expected_key_inputs:
+        return False
+    computed_key = hashlib.sha256(
+        json.dumps(key_inputs, sort_keys=True).encode()
+    ).hexdigest()
+    if computed_key != expected_key:
+        return False
+    if (
+        manifest.get('schema') != 'local-test-template-source-manifest/v1'
+        or manifest.get('digest') != components['installation_sources']
+        or manifest.get('digest') != key_inputs['installation_sources']
+        or not _is_sha256(manifest.get('source_digest'))
+    ):
+        return False
+
+    inputs = manifest.get('inputs')
+    hidden = manifest.get('hidden_test_directories')
+    excluded_inputs = manifest.get('excluded_inputs')
+    if (
+        not isinstance(inputs, list)
+        or not isinstance(hidden, list)
+        or not all(isinstance(item, str) for item in hidden)
+        or not isinstance(excluded_inputs, list)
+    ):
+        return False
+    entries = {}
+    for row in inputs:
+        if not isinstance(row, dict):
+            return False
+        path = row.get('path')
+        state = row.get('state')
+        if not isinstance(path, str) or path in entries:
+            return False
+        if state == 'file':
+            if (
+                set(row) != {'path', 'state', 'mode', 'content_sha256'}
+                or type(row['mode']) is not int
+                or not _is_sha256(row['content_sha256'])
+            ):
+                return False
+            entries[path] = [row['mode'], row['content_sha256']]
+        elif state == 'symlink':
+            if (
+                set(row) != {
+                    'path',
+                    'state',
+                    'target',
+                    'mode',
+                    'target_sha256',
+                }
+                or not isinstance(row['target'], str)
+                or type(row['mode']) is not int
+                or not _is_sha256(row['target_sha256'])
+            ):
+                return False
+            entries[path] = [
+                'link',
+                row['target'],
+                row['mode'],
+                row['target_sha256'],
+            ]
+        elif state == 'missing':
+            if set(row) != {'path', 'state'}:
+                return False
+            entries[path] = None
+        else:
+            return False
+    source_digest = (
+        template_archive.installation_source_entries_digest(entries)
+    )
+    if source_digest != manifest['source_digest']:
+        return False
+
+    unread = []
+    for row in excluded_inputs:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get('path'), str)
+            or not isinstance(row.get('reason'), str)
+        ):
+            return False
+        if row['reason'] == 'installation_test_package_masked':
+            if set(row) != {'path', 'reason'}:
+                return False
+        elif row['reason'] == 'observed_unread_during_install':
+            if (
+                set(row) != {'path', 'reason', 'mode'}
+                or type(row['mode']) is not int
+            ):
+                return False
+            unread.append((row['path'], row['mode']))
+        else:
+            return False
+    installation_identity = [source_digest, hidden]
+    if unread:
+        installation_identity.append(sorted(unread))
+    recomputed_installation_sources = hashlib.sha256(
+        json.dumps(installation_identity).encode()
+    ).hexdigest()
+    return (
+        recomputed_installation_sources
+        == manifest['digest']
+        == components['installation_sources']
+    )
+
+
 def prior_template_identity(marker, expected_key):
     try:
         if marker.is_symlink() or not marker.is_file():
@@ -499,8 +649,7 @@ def prior_template_identity(marker, expected_key):
         identity = data.get('identity') if isinstance(data, dict) else None
         if (
             data.get('key') == expected_key
-            and isinstance(identity, dict)
-            and identity.get('template_key') == expected_key
+            and template_identity_document_valid(identity, expected_key)
         ):
             return identity
     except (OSError, ValueError, AttributeError):
@@ -510,10 +659,12 @@ def prior_template_identity(marker, expected_key):
 
 def template_identity_marker_action(marker, expected_key):
     """Classify a sidecar against the database-authoritative template key."""
+    if marker.is_symlink():
+        return 'replace_invalid'
     if not marker.exists():
         return 'backfill_missing'
     try:
-        if marker.is_symlink() or not marker.is_file():
+        if not marker.is_file():
             return 'replace_invalid'
         data = json.loads(marker.read_text())
         if not isinstance(data, dict):
@@ -521,12 +672,9 @@ def template_identity_marker_action(marker, expected_key):
         identity = data.get('identity')
         if data.get('key') != expected_key:
             return 'replace_database_identity_mismatch'
-        if (
-            isinstance(identity, dict)
-            and identity.get('template_key') == expected_key
-        ):
+        if template_identity_document_valid(identity, expected_key):
             return 'verified_existing'
-        return 'backfill_missing_manifest'
+        return 'replace_invalid'
     except (OSError, ValueError, AttributeError):
         return 'replace_invalid'
 

@@ -1200,6 +1200,120 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 'verified_existing',
             )
 
+    def test_template_identity_sidecar_rejects_tampering_with_same_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / 'addons/smart_core/models/project.py'
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                identity = template_identity_fixture(root, paths)
+            marker = root / 'sc-test-template__smart_core.json'
+            mutations = {
+                'key_inputs': lambda doc: doc['key_inputs'].update(
+                    schema='tampered-schema'
+                ),
+                'manifest_digest': lambda doc: doc['source_manifest'].update(
+                    digest='0' * 64
+                ),
+                'source_digest': lambda doc: doc['source_manifest'].update(
+                    source_digest='0' * 64
+                ),
+                'source_input': lambda doc: doc['source_manifest'][
+                    'inputs'
+                ][0].update(content_sha256='0' * 64),
+                'component_sources': lambda doc: doc['components'].update(
+                    installation_sources='0' * 64
+                ),
+            }
+            for name, mutate in mutations.items():
+                with self.subTest(name=name):
+                    tampered = json.loads(json.dumps(identity))
+                    mutate(tampered)
+                    self.assertFalse(
+                        runner.template_identity_document_valid(
+                            tampered,
+                            identity['template_key'],
+                        )
+                    )
+                    runner.write_template_identity(marker, {
+                        'key': identity['template_key'],
+                        'identity': tampered,
+                    })
+                    self.assertEqual(
+                        runner.template_identity_marker_action(
+                            marker,
+                            identity['template_key'],
+                        ),
+                        'replace_invalid',
+                    )
+                    self.assertIsNone(
+                        runner.prior_template_identity(
+                            marker,
+                            identity['template_key'],
+                        )
+                    )
+                    self.assertEqual(
+                        runner.template_reuse_decision(
+                            database_comment=identity['template_key'],
+                            template_key=identity['template_key'],
+                            exists=True,
+                            requested_module_installed=True,
+                        ),
+                        'reuse',
+                    )
+            runner.persist_template_identity_observation(
+                root,
+                marker,
+                identity,
+                runner.template_rebuild_report(
+                    previous_key=identity['template_key'],
+                    previous_identity=None,
+                    current_identity=identity,
+                    template_decision='reuse',
+                ),
+                publish_marker=True,
+                unread_helpers=[],
+                upgrade_schema_fingerprint='upgrade-schema',
+            )
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    identity['template_key'],
+                ),
+                'verified_existing',
+            )
+            self.assertEqual(
+                runner.prior_template_identity(
+                    marker,
+                    identity['template_key'],
+                ),
+                identity,
+            )
+
+    def test_dangling_identity_marker_symlink_is_invalid_not_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'template-identity.json'
+            marker.symlink_to(Path(directory) / 'missing-target.json')
+            self.assertEqual(
+                runner.template_identity_marker_action(
+                    marker,
+                    'a' * 64,
+                ),
+                'replace_invalid',
+            )
+            self.assertIsNone(
+                runner.prior_template_identity(marker, 'a' * 64)
+            )
+
     def test_template_module_must_cover_requested_module_before_runtime(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

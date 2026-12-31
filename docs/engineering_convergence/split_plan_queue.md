@@ -4,10 +4,10 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 
 ## Summary
 
-- Split-plan files: `112`
+- Split-plan files: `114`
 - P0: `0`
 - P1: `46`
-- P2: `66`
+- P2: `68`
 
 ## Queue
 
@@ -116,6 +116,8 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 1592 | DevOps owner | `scripts/ops/dev_acceptance_release_probe.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1583 | DevOps owner | `scripts/verify/test_acceptance_evolution_binding_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1538 | DevOps owner | `scripts/ops/agent_dispatch_inbox.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 1533 | DevOps owner | `scripts/dev/local_test_runner.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 1533 | DevOps owner | `scripts/verify/test_local_test_runner.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1523 | Construction backend owner | `addons/smart_construction_core/core_extension_policy_maps.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 1511 | Construction backend owner | `addons/smart_construction_core/models/support/contract_center.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 1129 | DevOps owner | `.github/workflows/professional_quality_gate.yml` | Define owner-specific decomposition plan before adding unrelated behavior. |

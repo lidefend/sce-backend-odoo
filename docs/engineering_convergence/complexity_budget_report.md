@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5548`
-- Files requiring split plan: `112`
-- Files above warning threshold: `198`
+- Files requiring split plan: `114`
+- Files above warning threshold: `196`
 
 ## Split Plan Required
 
@@ -115,6 +115,8 @@ Generated from repository source files. This report is informational during the 
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1552 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
+| 1533 | Python source | `scripts/dev/local_test_runner.py` |
+| 1533 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1511 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1129 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
@@ -133,14 +135,12 @@ Generated from repository source files. This report is informational during the 
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_core/utils/contract_governance.py` |
-| 1419 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1415 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1393 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1388 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
-| 1385 | Python source | `scripts/dev/local_test_runner.py` |
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
