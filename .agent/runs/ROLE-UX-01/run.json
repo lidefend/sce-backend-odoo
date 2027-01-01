@@ -17,7 +17,13 @@
     "frontend/apps/web/scripts/readonly_block_component_test.mjs",
     "scripts/verify/frontend_native_form_action_presentation_guard.py",
     "scripts/verify/test_frontend_native_form_action_presentation_guard.py",
-    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+    "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+    "docs/product/ROLE-UX-01-usability.md",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/src/pages/contractForm/types.ts",
+    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -27,7 +33,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Frontend disclosure and section navigation only. Chromium checks same-label groups and nested reveal."
+      "reason": "Role detail, authorization and relation selection presentation; exercise actual Vue controls on desktop and narrow screens."
     },
     "remote_integration": {
       "status": "required",
@@ -60,10 +66,21 @@
         "frontend/apps/web/scripts/native_section_navigation_test.ts"
       ],
       "kind": "offline"
+    },
+    "relation_selection": {
+      "target": "verify.frontend.overlay_lifecycle.browser",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+        "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/src/pages/contractForm/types.ts"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "When issue 1550 supplies the role sections, verify the role list, detail and assignment preview with the published display contract.",
+  "next_exact_step": "Validate the remaining identity, query outcome and paging gaps in issue 1550 with the published role and selection contract.",
   "id": "ROLE-UX-01",
   "branch": "feature/role-ux-01",
   "status": "verification_pending",
@@ -85,6 +102,24 @@
       ".runtime/recheck.log"
     ],
     "geometry": "390px, 768px, 1280px: no horizontal document overflow with details closed/open or lookup dialog opened/dismissed; dialog within viewport.",
-    "geometry_log": "frontend/apps/web/.runtime/role-ux/geometry.log"
+    "geometry_log": "frontend/apps/web/.runtime/role-ux/geometry.log",
+    "relation_selection": {
+      "issue": 1550,
+      "locally_fixed": [
+        31,
+        33,
+        34,
+        35,
+        37,
+        38
+      ],
+      "verified": "Actual Chromium component tests with synthetic records. 1440px and 390px, 0/4/40 rows. Changing the selected candidate by keyboard or clicking a different card confirms the final ID. Checked loading, pending filter and unavailable facet copy separately.",
+      "logs": [
+        ".runtime/role-ux-overlay-browser.log",
+        ".runtime/role-ux-after.log",
+        ".runtime/role-ux-guards.log",
+        ".runtime/role-ux-typecheck.log"
+      ]
+    }
   }
 }

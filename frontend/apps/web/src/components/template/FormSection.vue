@@ -97,7 +97,7 @@
           type="button"
           variant="ghost"
           appearance="readonly-relation"
-          class="readonly-value readonly-value--action"
+
           :aria-label="`${taskActionLabel(detailFactField(item))}（办理动作）`"
           @click="taskActionRun(detailFactField(item))"
         >{{ taskActionLabel(detailFactField(item)) }}</ScButton>
@@ -316,7 +316,7 @@
                     type="button"
                     variant="ghost"
                     appearance="readonly-relation"
-                    class="readonly-value readonly-value--action"
+
                     :aria-label="`${taskActionLabel(field)}（办理动作）`"
                     @click="taskActionRun(field)"
                   >{{ taskActionLabel(field) }}</ScButton>
@@ -1624,31 +1624,6 @@ function emitFieldSelect(field: FormSectionFieldSchema, event?: Event) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-/* A readonly fact that is actually the next business action (下一步办理).
- * It is rendered as a pressable action link instead of dead text so the
- * "当前任务" card is a real entry point, not a static hint. */
-.readonly-value--action {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--sc-text-link, var(--sc-app-accent));
-  font-weight: 400;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.readonly-value--action:hover {
-  opacity: 0.8;
-}
-
-.readonly-value--action:focus-visible {
-  outline: 2px solid var(--sc-app-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 .readonly-relation-label {

@@ -84,11 +84,11 @@ Generated from repository source files. This report is informational during the 
 | 1859 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1858 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
-| 1843 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1836 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1818 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1793 | Python source | `scripts/dev/local_test_runner.py` |
 | 1774 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
@@ -405,11 +405,11 @@ Generated from repository source files. This report is informational during the 
 | 1859 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1858 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
-| 1843 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1836 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1818 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1793 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
 | 1774 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |

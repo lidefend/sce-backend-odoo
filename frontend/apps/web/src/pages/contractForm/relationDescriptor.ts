@@ -499,7 +499,7 @@ export function relationSearchColumnsFromContract(dialog: Record<string, unknown
       requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
     }, '关系搜索缺少已声明的列。');
   }
-  return dialog.columns.map((row: { name?: unknown; label?: unknown }, index) => {
+  return dialog.columns.map((row: { name?: unknown; label?: unknown; type?: unknown }, index) => {
     if (!row || typeof row.name !== 'string' || !row.name.trim()
       || typeof row.label !== 'string' || !row.label.trim()) {
       throw contractGapError({
@@ -509,7 +509,7 @@ export function relationSearchColumnsFromContract(dialog: Record<string, unknown
         requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
       }, '关系搜索的列缺少字段或标签。');
     }
-    return { name: row.name, label: row.label };
+    return { name: row.name, label: row.label, ...(typeof row.type === 'string' && { type: row.type }) };
   });
 }
 

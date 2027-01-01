@@ -30,7 +30,7 @@
       <RelationSearchControlsPanel
         :controls="dialog.controls" :selection="dialog.selection" :result="dialog.result"
         :disabled="busy || dialog.loading || dialog.scopeChanged"
-        @selection-change="emit('selection-change', $event)"
+        @selection-change="updateSelection"
       />
       <div v-if="dialog.result?.groups.length && !dialog.error" class="relation-dialog-search">
         <ScSelect
@@ -60,20 +60,19 @@
       <p v-if="currentGroup?.pageNotice" role="status">{{ currentGroup.pageNotice }}</p>
       <p v-if="dialog.error" class="validation-error" role="alert">{{ dialog.error }}</p>
       <p v-if="pendingSearch && !dialog.error" role="status">按回车或点击“搜索”查看结果</p>
-      <div v-if="!dialog.error && !pendingSearch" class="relation-dialog-table-wrap">
-        <ScLoading class="relation-dialog-loading" :loading="dialog.loading" :label="dialog.labels.loading || '正在加载关系记录'">
+      <ScLoading v-if="dialog.loading" class="relation-dialog-loading" :label="dialog.labels.loading || '正在加载关系记录'" />
+      <div v-if="!dialog.loading && !dialog.error && !pendingSearch" class="relation-dialog-table-wrap">
         <ScTable
-          v-if="dialog.loading || dialog.rows.length"
+          v-if="dialog.rows.length"
           class="relation-dialog-table" appearance="flush" :aria-busy="dialog.loading || undefined"
           :label="dialog.title" :data="relationTableRows" :columns="relationTableColumns" row-key="id" size="small"
           role="listbox"
           :row-class-name="relationRowClassName" :row-attributes="relationRowAttributes"
           @row-click="onTableSelect" @row-dblclick="onTableConfirm" />
-        </ScLoading>
         <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
       </div>
-      <div v-if="!dialog.error && !pendingSearch" class="relation-dialog-mobile-results" role="listbox" :aria-label="dialog.title" :aria-busy="dialog.loading || undefined">
-        <label
+      <div v-if="!dialog.loading && !dialog.error && !pendingSearch" class="relation-dialog-mobile-results" role="listbox" :aria-label="dialog.title" :aria-busy="dialog.loading || undefined">
+        <div
           v-for="row in dialog.rows"
           :key="`rel-card-${row.id}`"
           class="relation-dialog-result-card"
@@ -82,20 +81,15 @@
           data-semantic-layout="mobile-card"
           :data-record-id="row.id"
           role="option"
-          tabindex="0"
+          :tabindex="row.id === tabStopId ? 0 : -1"
           :aria-selected="dialog.selectedId === row.id"
+          @click="$emit('select-row', row)"
           @dblclick="$emit('confirm', row)"
           @keydown.space.prevent="$emit('select-row', row)"
           @keydown.enter.prevent="$emit('confirm', row)"
+          @keydown="navigateResult($event, row)"
         >
-          <ScRadio
-            name="relation-search-select-mobile"
-            :value="row.id"
-            :checked="dialog.selectedId === row.id"
-            :label="relationSearchPrimaryText(row)"
-            tabindex="-1"
-            @change="$event && $emit('select-row', row)"
-          />
+          <span aria-hidden="true"><ScIcon v-if="dialog.selectedId === row.id" name="check" :size="16" /></span>
           <span class="relation-dialog-result-content">
             <span class="relation-dialog-result-head">
               <strong>{{ relationSearchPrimaryText(row) }}</strong>
@@ -104,11 +98,11 @@
             <span v-if="dialog.columns.length > 1" class="relation-dialog-result-facts">
               <span v-for="column in dialog.columns.slice(1)" :key="`${row.id}-card-${column.name}`">
                 <small>{{ column.label }}</small>
-                <em>{{ relationSearchCell(row, column.name) || FIELD_VALUE_EMPTY_TEXT }}</em>
+                <em>{{ relationSearchCell(row, column) || FIELD_VALUE_EMPTY_TEXT }}</em>
               </span>
             </span>
           </span>
-        </label>
+        </div>
         <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
       </div>
     </div>
@@ -152,7 +146,7 @@ import ScDialog from '../../components/design-system/ScDialog.vue';
 import ScEmptyState from '../../components/design-system/ScEmptyState.vue';
 import ScInput from '../../components/design-system/ScInput.vue';
 import ScLoading from '../../components/design-system/ScLoading.vue';
-import ScRadio from '../../components/design-system/ScRadio.vue';
+import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScSelect from '../../components/design-system/ScSelect.vue';
 import { relationSearchText } from './relationDescriptor';
 import RelationSearchControlsPanel from './RelationSearchControlsPanel.vue';
@@ -198,6 +192,10 @@ const emit = defineEmits<{
 }>();
 
 const pendingSearch = ref(false);
+function updateSelection(selection: RelationSearchSelection) {
+  pendingSearch.value = true;
+  emit('selection-change', selection);
+}
 function updateKeyword(value: string | number) {
   if (String(value) === props.dialog.keyword) return;
   pendingSearch.value = true;
@@ -222,7 +220,7 @@ const relationTableRows = computed(() => props.dialog.rows.map((row) => ({ ...ro
 const relationTableColumns = computed(() => props.dialog.columns.map((column) => ({
   colKey: column.name,
   title: column.label,
-  cell: (_h: unknown, { row }: { row: RelationSearchRow }) => relationSearchCell(row, column.name),
+  cell: (_h: unknown, { row }: { row: RelationSearchRow }) => relationSearchCell(row, column),
 })));
 
 function tableRow(context: unknown): RelationSearchRow | null {
@@ -234,6 +232,25 @@ function relationRowClassName(context: unknown) {
   const row = tableRow(context);
   return row?.id === props.dialog.selectedId ? 'relation-dialog-row--active' : '';
 }
+const tabStopId = computed(() => props.dialog.selectedId ?? props.dialog.rows[0]?.id);
+function navigateResult(event: KeyboardEvent, row: RelationSearchRow) {
+  const rows = props.dialog.rows;
+  const index = rows.findIndex(item => item.id === row.id);
+  if (index < 0) return;
+  let targetIndex: number;
+  switch (event.key) {
+    case 'ArrowDown': targetIndex = Math.min(index + 1, rows.length - 1); break;
+    case 'ArrowUp': targetIndex = Math.max(index - 1, 0); break;
+    case 'Home': targetIndex = 0; break;
+    case 'End': targetIndex = rows.length - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  const target = rows[targetIndex];
+  emit('select-row', target);
+  const option = event.currentTarget as HTMLElement;
+  option.closest('[role="listbox"]')?.querySelector<HTMLElement>(`[role="option"][data-record-id="${target.id}"]`)?.focus();
+}
 function relationRowAttributes(context: unknown): Record<string, unknown> {
   const row = tableRow(context);
   return {
@@ -241,12 +258,13 @@ function relationRowAttributes(context: unknown): Record<string, unknown> {
     'data-semantic-layout': 'table-row',
     'data-record-id': row?.id,
     role: 'option',
-    tabindex: 0,
+    tabindex: row?.id === tabStopId.value ? 0 : -1,
     'aria-selected': row?.id === props.dialog.selectedId,
     onKeydown: (event: KeyboardEvent) => {
       if (!row) return;
       if (event.key === ' ') { event.preventDefault(); emit('select-row', row); }
-      if (event.key === 'Enter') { event.preventDefault(); emit('confirm', row); }
+      else if (event.key === 'Enter') { event.preventDefault(); emit('confirm', row); }
+      else navigateResult(event, row);
     },
   };
 }
@@ -267,17 +285,18 @@ watch(
   { immediate: true },
 );
 
-function relationSearchCell(row: RelationSearchRow, columnName: string) {
-  const value = row.values[columnName];
-  if (value === null || value === undefined || value === false) return '';
-  if (typeof value === 'object' || typeof value === 'string') return relationSearchText(row, columnName, props.dialog.columns);
-  if (typeof value === 'boolean') return value ? FIELD_VALUE_TRUE_TEXT : FIELD_VALUE_FALSE_TEXT;
+function relationSearchCell(row: RelationSearchRow, column: RelationSearchColumn) {
+  const value = row.values[column.name];
+  if (value === null || value === undefined) return '';
+  if (value === false) return column.type === 'boolean' ? FIELD_VALUE_FALSE_TEXT : '';
+  if (typeof value === 'object' || typeof value === 'string') return relationSearchText(row, column.name, props.dialog.columns);
+  if (value === true) return FIELD_VALUE_TRUE_TEXT;
   return String(value);
 }
 
 function relationSearchPrimaryText(row: RelationSearchRow) {
   const primaryColumn = props.dialog.columns[0];
-  return (primaryColumn && relationSearchCell(row, primaryColumn.name)) || row.label;
+  return (primaryColumn && relationSearchCell(row, primaryColumn)) || row.label;
 }
 </script>
 

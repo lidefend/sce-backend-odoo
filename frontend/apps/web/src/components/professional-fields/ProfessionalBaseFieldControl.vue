@@ -34,7 +34,7 @@
           type="button"
           variant="ghost"
           appearance="readonly-relation"
-          class="professional-base-field-control__readonly professional-base-field-control__readonly--action"
+
           :aria-label="`${taskActionLabel(props.field)}（办理动作）`"
           @click="taskActionRun(props.field)"
         >{{ taskActionLabel(props.field) }}</ScButton>
@@ -269,33 +269,6 @@ function emitValue(value: string | number | boolean | null) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-/* A readonly fact that is actually the next business action (下一步办理).
- * Pressable action link so the "当前任务" card is a real entry point.
- * Kept at the readonly weight (400) so the density baseline
- * (form.readonly-weight-uniform) stays green - the click affordance is
- * carried by the link color, underline and pointer cursor instead. */
-.professional-base-field-control__readonly--action {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--sc-text-link, var(--sc-app-accent));
-  font-weight: 400;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.professional-base-field-control__readonly--action:hover {
-  opacity: 0.8;
-}
-
-.professional-base-field-control__readonly--action:focus-visible {
-  outline: 2px solid var(--sc-app-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 .professional-base-field-control[data-professional-field-type='integer'] :deep(.sc-input),
