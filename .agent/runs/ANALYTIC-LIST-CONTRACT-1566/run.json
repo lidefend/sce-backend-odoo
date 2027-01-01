@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "f0cca8489c500655c346f49d6919b709f65f60b2",
+  "baseline_sha": "9cf65fecd67d7f1fc140eb754df515a16e4baa11",
   "scope": [
     ".agent/goals/ANALYTIC-LIST-CONTRACT-1566.yaml",
     ".agent/runs/ANALYTIC-LIST-CONTRACT-1566/run.json",
@@ -56,9 +56,9 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "定向回归并提交独立评审。",
+  "next_exact_step": "Run the governed incremental validation on the rebased exact HEAD, publish the replacement candidate and complete exact-head required CI before protected merge.",
   "id": "ANALYTIC-LIST-CONTRACT-1566",
-  "branch": "feature/analytic-list-contract-1566",
+  "branch": "fix/analytic-list-contract-1566-r2",
   "status": "active",
   "goal": ".agent/goals/ANALYTIC-LIST-CONTRACT-1566.yaml",
   "record": "docs/ops/iterations/analytic-list-contract-1566.md"
