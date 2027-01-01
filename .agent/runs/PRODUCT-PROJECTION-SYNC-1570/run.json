@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "82197ce077ef5934e6f74e5e020460963cb635b7",
+  "baseline_sha": "8d9adf5c537dd998e345ae590e661128848ea4ab",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PRODUCT-PROJECTION-SYNC-1570.yaml",
@@ -23,6 +23,8 @@
     "make/codex.mk",
     "make/dev_test.mk",
     "make/frontend.mk",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
     "scripts/audit/test_verification_lane_coverage.py",
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/contract/export_contract_registry.py",
@@ -31,13 +33,13 @@
     "scripts/ops/safe_branch_sync_main.py"
   ],
   "environment": {
-    "kind": "static",
+    "kind": "offline",
     "authority": "isolated Git index and repository Make gates"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.generated_evidence.preflight",
+      "entrypoint": "make verify.generated_evidence.staged",
       "reason": "提交按 Git 暂存事实重放既有生成链，冻结与只读门禁核对菜单、场景、运行面及安装种子。"
     },
     "remote_integration": {
@@ -64,17 +66,23 @@
   },
   "checks": {
     "focused": {
-      "kind": "static",
-      "target": "ci.generated_evidence.preflight",
+      "kind": "offline",
+      "target": "verify.generated_evidence.staged",
       "inputs": [
         "make/ci.mk",
         "make/dev_test.mk",
-        "scripts/ops/pre-commit_refresh_generated.sh"
+        "make/frontend.mk",
+        "make/codex.mk",
+        "scripts/ops/pre-commit_refresh_generated.sh",
+        "scripts/ops/generated_evidence_paths.py",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "scripts/contract/export_contract_registry.py"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "定向回归并提交独立评审。",
+  "next_exact_step": "Run the governed projection synchronization checks on the rebased exact HEAD, complete independent review and exact-head required CI, then merge and close #1570.",
   "id": "PRODUCT-PROJECTION-SYNC-1570",
   "branch": "feature/product-projection-sync-1570",
   "status": "active",
