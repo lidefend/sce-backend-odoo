@@ -1,0 +1,132 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b2ec15f461c104760589c33d80a408b303e3c64c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CHATTER-FOLLOWERS-1480-CLOSURE-20270101.yaml",
+    ".agent/runs/CHATTER-FOLLOWERS-1480-CLOSURE-20270101/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/chatter_followers_1480_closure_20270101.md",
+    "make/ci.mk",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository-local static tests and registered local.test carrier; no persistent database write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.smart_core.chatter_followers.unit, affected P4 selection guards and verify.product.fact_closure.orm",
+      "reason": "The product fix is already in main; closure requires exact reusable verification entry and installed-current-main evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-HEAD public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate",
+      "reason": "The reusable verification target and registrations must pass protected checks for their exact PR head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This closure does not establish release or deployment qualification."
+    }
+  },
+  "checks": {
+    "chatter_followers_unit": {
+      "target": "verify.smart_core.chatter_followers.unit",
+      "inputs": [
+        "make/ci.mk",
+        "addons/smart_core/handlers/chatter_followers.py",
+        "addons/smart_core/tests/test_chatter_followers_boundaries.py"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1480/chatter-followers-unit.log"
+      }
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "make/ci.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1480/ci-path-ownership.log"
+      }
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1480/frontend-dev-incremental.log"
+      }
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "make/ci.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1480/ci-workflow-contract.log"
+      }
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "make/ci.mk",
+        "make/dev.mk",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/test/product_fact_scope_transport.py",
+        "addons/smart_core/handlers/chatter_followers.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/progress-1480/product-fact-closure-r2.log"
+      }
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/CHATTER-FOLLOWERS-1480-CLOSURE-20270101.yaml",
+        ".agent/runs/CHATTER-FOLLOWERS-1480-CLOSURE-20270101/run.json"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1480/agent-ledger-r5.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Complete post-sync affected validation, commit the updated run baseline, push the synchronized exact HEAD, and merge after exact-HEAD checks.",
+  "id": "CHATTER-FOLLOWERS-1480-CLOSURE-20270101",
+  "branch": "audit/chatter-followers-1480-20270101",
+  "status": "active",
+  "goal": ".agent/goals/CHATTER-FOLLOWERS-1480-CLOSURE-20270101.yaml",
+  "record": "docs/ops/iterations/chatter_followers_1480_closure_20270101.md"
+}

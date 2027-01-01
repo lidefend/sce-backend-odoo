@@ -1857,7 +1857,15 @@ verify.smart_owner_bundle.extension_module_baseline: guard.prod.forbid
 .PHONY: verify.smart_core.api_data_import.unit
 verify.smart_core.api_data_import.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_api_data_import_mapping.py
-ci.professional.backend.shard-verify: verify.smart_core.api_data_import.unit verify.smart_core.chatter_post.unit verify.smart_core.file_upload.unit
+ci.professional.backend.shard-verify: verify.smart_core.api_data_import.unit verify.smart_core.chatter_post.unit verify.smart_core.chatter_followers.unit verify.smart_core.file_upload.unit
+
+# Shared by the professional backend gate and archived-record follower path ownership.
+.PHONY: verify.smart_core.chatter_followers.unit
+verify.smart_core.chatter_followers.unit: guard.prod.forbid
+	@python3 -m py_compile \
+		addons/smart_core/handlers/chatter_followers.py \
+		addons/smart_core/tests/test_chatter_followers_boundaries.py
+	@python3 addons/smart_core/tests/test_chatter_followers_boundaries.py
 
 .PHONY: verify.smart_core.chatter_post.unit
 verify.smart_core.chatter_post.unit: guard.prod.forbid
