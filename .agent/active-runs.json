@@ -582,6 +582,6 @@
     "feature/contract-create-id-1560": ".agent/runs/CONTRACT-CREATE-IDENTITY-1560/run.json",
     "feature/native-candidate-context-1564": ".agent/runs/NATIVE-CANDIDATE-CONTEXT-1564/run.json",
     "fix/payment-fixture-date-1568": ".agent/runs/PAYMENT-FIXTURE-DATE-1568/run.json",
-    "fix/scenario-derived-sync": ".agent/runs/PRODUCT-PROJECTION-SYNC-1570/run.json"
+    "feature/product-projection-sync-1570": ".agent/runs/PRODUCT-PROJECTION-SYNC-1570/run.json"
   }
 }

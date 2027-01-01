@@ -76,7 +76,7 @@
   "blockers": [],
   "next_exact_step": "定向回归并提交独立评审。",
   "id": "PRODUCT-PROJECTION-SYNC-1570",
-  "branch": "fix/scenario-derived-sync",
+  "branch": "feature/product-projection-sync-1570",
   "status": "active",
   "goal": ".agent/goals/PRODUCT-PROJECTION-SYNC-1570.yaml",
   "record": "docs/ops/iterations/product-projection-sync-1570.md"
