@@ -370,49 +370,8 @@ class ConstructionWorkBreakdown(models.Model):
     ]
 
     def _exec_structure_action(self):
-        ctx = dict(self.env.context or {})
-        project_id = False
-        if self and self[0].project_id:
-            project_id = self[0].project_id.id
-        project_id = project_id or ctx.get("default_project_id") or ctx.get("project_id") or ctx.get("active_id")
-        if not project_id:
-            next_action = {
-                "type": "ir.actions.act_window",
-                "name": "项目列表",
-                "res_model": "project.project",
-                "view_mode": "kanban,tree,form",
-                "views": [(False, "kanban"), (False, "tree"), (False, "form")],
-                "target": "current",
-                "context": ctx,
-            }
-            return {
-                "type": "ir.actions.client",
-                "tag": "display_notification",
-                "params": {
-                    "title": "执行结构",
-                    "message": "请先选择项目，将跳转到项目列表。",
-                    "type": "warning",
-                    "sticky": False,
-                    "next": next_action,
-                },
-            }
-
-        ctx["default_project_id"] = project_id
-        ctx["search_default_project_id"] = project_id
-        ctx["sc_exec_view"] = "wbs"
-        view = self.env.ref("smart_construction_core.view_exec_structure_wbs_tree")
-        search_view = self.env.ref("smart_construction_core.view_project_wbs_search")
-        return {
-            "type": "ir.actions.act_window",
-            "name": "执行结构",
-            "res_model": "construction.work.breakdown",
-            "view_mode": "tree,form",
-            "views": [(view.id, "tree"), (False, "form")],
-            "search_view_id": search_view.id,
-            "domain": [("project_id", "=", project_id)],
-            "context": ctx,
-            "target": "current",
-        }
+        project = self[:1].project_id or self.env["project.project"]
+        return project._exec_structure_action()
 
     def action_open_exec_wbs(self):
         return self._exec_structure_action()

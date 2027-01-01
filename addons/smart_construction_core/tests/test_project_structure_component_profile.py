@@ -74,6 +74,14 @@ class TestProjectStructureComponentProfile(TransactionCase):
 
         action = project._exec_structure_action()
 
+        window = self.env.ref("smart_construction_core.action_exec_structure_wbs")
+        self.assertEqual(action["id"], window.id)
+        node_action = self.env["construction.work.breakdown"].with_context(
+            default_project_id=project.id,
+        )._exec_structure_action()
+        self.assertEqual(node_action["id"], window.id)
+        self.assertEqual(node_action["views"], action["views"])
+        self.assertEqual(node_action["context"]["hierarchy_levels"], EXPECTED_LEVELS)
         self.assertEqual(action["views"][0][0], self.env.ref("smart_construction_core.view_exec_structure_wbs_tree").id)
         self.assertEqual(action["domain"], [("project_id", "=", project.id)])
         self.assertEqual(action["context"]["default_project_id"], project.id)
@@ -82,6 +90,34 @@ class TestProjectStructureComponentProfile(TransactionCase):
             {"field": "project_id", "context_field": "default_project_id"},
         )
         self.assertEqual(action["context"]["hierarchy_levels"], EXPECTED_LEVELS)
+
+    def test_tender_button_lists_only_its_project_structure(self):
+        from odoo.exceptions import UserError
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        first, other = self.env["project.project"].create([{"name": "Tender A"}, {"name": "Tender B"}])
+        nodes = self.env["construction.work.breakdown"].create([
+            {"name": project.name, "project_id": project.id} for project in (first, other)
+        ])
+        bid = self.env["tender.bid"].create({"project_id": first.id, "tender_name": "Scope proof"})
+        window = self.env.ref("smart_construction_core.action_project_wbs")
+        parent = self.env.ref("smart_construction_core.menu_sc_project_tender").action
+        form_id = {kind: vid for vid, kind in parent.views}["form"]
+        form = bid.get_view(view_id=form_id, view_type="form", action_id=parent.id)
+        button, = etree.fromstring(form["arch"].encode()).xpath("//button[.//span[text()='工程结构']]")
+        self.assertEqual(button.get("type"), "object")
+        self.assertEqual(button.get("invisible"), "not project_id")
+        action = getattr(bid.with_context(default_project_id=other.id), button.get("name"))()
+        self.assertEqual(action["id"], window.id)
+        self.assertEqual(action["context"]["default_project_id"], first.id)
+        data, _ = ApiDataHandler(self.env).handle(params={
+            "model": action["res_model"], "op": "list", "fields": ["id"],
+            "domain": action["domain"], "context": action["context"],
+        })
+        self.assertEqual([row["id"] for row in data["records"]], nodes[:1].ids)
+        unsaved = self.env["tender.bid"].new({"project_id": False})
+        with self.assertRaises(UserError):
+            getattr(unsaved, button.get("name"))()
 
     def test_effective_action_projection_selects_ready_hierarchy_browser(self):
         project = self.env["project.project"].create({"name": "Phase 9 effective project structure"})

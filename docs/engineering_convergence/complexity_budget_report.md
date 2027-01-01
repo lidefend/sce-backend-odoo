@@ -70,8 +70,8 @@ Generated from repository source files. This report is informational during the 
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2042 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
+| 2021 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
@@ -168,7 +168,7 @@ Generated from repository source files. This report is informational during the 
 | 1275 | Python source | `scripts/audit/native_scene_inventory.py` |
 | 1271 | Python source | `scripts/ops/retire_historical_branch_refs.py` |
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
-| 1253 | Python source | `addons/smart_construction_core/models/support/tender.py` |
+| 1259 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1248 | Python source | `addons/smart_construction_core/models/support/stock_extend.py` |
 | 1242 | XML data/view | `addons/smart_construction_core/views/core/material_acceptance_views.xml` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
@@ -393,8 +393,8 @@ Generated from repository source files. This report is informational during the 
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2042 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
+| 2021 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
