@@ -1,0 +1,151 @@
+{
+  "schema_version": 2,
+  "id": "DEV-VERIFY-TEMPLATE-REUSE-03",
+  "branch": "feature/dev-verify-template-reuse-03",
+  "baseline_sha": "aed95d33809bc483548d7a1c69457bf013f6cfd0",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-03.yaml",
+  "record": "docs/ops/iterations/dev_verify_template_reuse_03.md",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/goals/DEV-VERIFY-TEMPLATE-REUSE-03.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-03/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/dev_verify_template_reuse_03.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 focused unit tests and governed worktree-isolated verify.smart_core.file_download.orm attempts; full iteration wall measured separately."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "Verify template replacement, isolated clone, shared restore, and preserved local direct reuse."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact candidate PR CI and owner review."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 infrastructure change does not qualify or publish a product release."
+    }
+  },
+  "checks": {
+    "restore": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Owner independent R1 review on the draft PR after four required exact-head checks.",
+  "observations": {
+    "iteration_baseline": {
+      "passed": 9,
+      "failed": 18,
+      "cancelled": 4,
+      "additional_passed_research_iteration": "20270101T043214Z-3827555-793649206"
+    },
+    "historic_receipts": 175,
+    "identity_rebuilds": 18,
+    "paired": {
+      "control": {
+        "orm": 70.175,
+        "attempt": "1798778057579244398",
+        "decision": "rebuild:template_identity_changed",
+        "asset": "145ac5b66b3ea912083ae419f2ee8732e9cde5d5ce0b652701857e06b9c85c50",
+        "count": 17,
+        "status": "passed",
+        "restore": 0.001,
+        "rebuild": 31.201,
+        "clone": 0.382,
+        "db": "sc_test_a656074bbbd4_caee3790171a",
+        "iteration": 71.933,
+        "receipt": ".runtime/test-baseline/1798778057579244398/receipt.json",
+        "receipt_sha256": "7117541706fead615bf796b1265ce2bb85639dd01644c9535cecb08afedd2080"
+      },
+      "variant": {
+        "orm": 73.92,
+        "attempt": "1798778204162665537",
+        "decision": "rebuild:template_identity_changed",
+        "asset": "7ded64ba24f28e6f50e39c02bd23da36795f7b6178492bb430620fd8600b0cd8",
+        "count": 17,
+        "status": "passed",
+        "restore": 0.0,
+        "rebuild": 34.538,
+        "clone": 0.425,
+        "db": "sc_test_a656074bbbd4_62328904b6c8",
+        "receipt": ".runtime/test-baseline/1798778204162665537/receipt.json",
+        "receipt_sha256": "a0646410463206255e3ebb8b96066052b65773d3aaa86ec99ab4e798ef651914"
+      },
+      "return": {
+        "orm": 48.598,
+        "attempt": "1798778280147360874",
+        "decision": "reuse:verified_local_archive",
+        "asset": "145ac5b66b3ea912083ae419f2ee8732e9cde5d5ce0b652701857e06b9c85c50",
+        "count": 17,
+        "status": "passed",
+        "restore": 8.937,
+        "rebuild": null,
+        "clone": 0.395,
+        "db": "sc_test_a656074bbbd4_650dbc4c1d71",
+        "iteration": 12.275,
+        "receipt": ".runtime/test-baseline/1798778280147360874/receipt.json",
+        "receipt_sha256": "91e8b397c8d8a76f07e438e4c78f3747197b1c6faa420893e3b590bc1a48d9a1"
+      },
+      "warm": {
+        "orm": 39.502,
+        "attempt": "1798778342828098008",
+        "decision": "reuse",
+        "asset": "145ac5b66b3ea912083ae419f2ee8732e9cde5d5ce0b652701857e06b9c85c50",
+        "count": 17,
+        "status": "passed",
+        "restore": null,
+        "rebuild": null,
+        "clone": 0.422,
+        "db": "sc_test_a656074bbbd4_db3001ba96ca",
+        "receipt": ".runtime/test-baseline/1798778342828098008/receipt.json",
+        "receipt_sha256": "83f743c466a0f26452ea0de922c06463f56b8c48ffa89c859dc3a7738637d69a"
+      }
+    },
+    "R1": {
+      "sync_main": "aed95d33809bc483548d7a1c69457bf013f6cfd0",
+      "targeted_tests": 96,
+      "fault_injection": "Mock psql transaction; failures at second rename and COMMENT preserve the old slot and identity.",
+      "live_attempts": {
+        "a": {
+          "attempt": "1798779336714357376",
+          "decision": "rebuild:template_identity_changed",
+          "count": 17,
+          "receipt_sha256": "3cce9e89c88d38b4c01a1cacb25c4b5354ebe681332ad19ffbab874f8aa6dce9"
+        },
+        "b": {
+          "attempt": "1798779401655581040",
+          "decision": "rebuild:template_identity_changed",
+          "count": 17,
+          "receipt_sha256": "8753149ea551eef7abc00d3c541e639db911b6648b801280b5065bb17a0ef161"
+        },
+        "restored": {
+          "attempt": "1798779468083111591",
+          "decision": "reuse:verified_local_archive",
+          "count": 17,
+          "receipt_sha256": "059d1f91ff02acc07becd92e1a001a44055a91ae309d6b2a12a95e7014dfbf30"
+        },
+        "readback": {
+          "attempt": "1798779511507206319",
+          "decision": "reuse",
+          "count": 17,
+          "receipt_sha256": "e3cd16dc20b01d04015810d5304b1951e8b23da46f4382d7b54edb09d6cefd7a"
+        }
+      }
+    }
+  }
+}

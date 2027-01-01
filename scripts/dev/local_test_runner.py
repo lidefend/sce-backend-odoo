@@ -795,6 +795,18 @@ def template_database_name(template_module):
     return name
 
 
+def swap_restored_template(pg, env, template, attempt, key):
+    """Publish the restored template and its database identity in one transaction."""
+    if not ATTEMPT_DATABASE_RE.fullmatch(attempt):
+        raise ValueError('invalid template swap identity')
+    comment = template_database_comment_sql(template, key)
+    spare = attempt + '_old'
+    command(pg + ['psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
+                  f'BEGIN; ALTER DATABASE {template} RENAME TO {spare}; '
+                  f'ALTER DATABASE {attempt} RENAME TO {template}; '
+                  f'ALTER DATABASE {spare} RENAME TO {attempt}; {comment}; COMMIT'], env)
+
+
 def template_marker(template_module):
     template_database_name(template_module)
     return TEMPLATE_MARKER.parent / ('sc-test-template__' + template_module + '.json')
@@ -841,15 +853,19 @@ def template_database_comment(dc, env, template_database):
     ).stdout.strip()
 
 
-def set_template_database_comment(dc, env, template_database, key):
+def template_database_comment_sql(template_database, key):
     if (
         not re.fullmatch(r'sc_test_template__[a-z][a-z0-9_]*', template_database)
         or not re.fullmatch('[a-f0-9]{64}', str(key or ''))
     ):
         raise ValueError('invalid template identity')
+    return f"COMMENT ON DATABASE {template_database} IS '{key}'"
+
+
+def set_template_database_comment(dc, env, template_database, key):
     command(
         dc + ['exec', '-T', 'db', 'psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
-              "COMMENT ON DATABASE " + template_database + " IS '" + key + "'"],
+              template_database_comment_sql(template_database, key)],
         env,
     )
 
@@ -1223,7 +1239,7 @@ def run_local(argv, counters):
                         profile=values, template_module=template_module,
                     )
             if local_store is not None:
-                portable_sources, _ = (
+                portable_sources, portable_manifest = (
                     product_template_installation_identity(
                         env,
                         hidden_tests,
@@ -1301,19 +1317,21 @@ def run_local(argv, counters):
                         template_database,
                     ) or None
 
+                restore_database = template_database
+
                 def restored_template_is_installed():
                     return (
                         module_is_installed(
                             dc,
                             runtime_env,
                             template_module,
-                            template_database,
+                            restore_database,
                         )
                         and module_is_installed(
                             dc,
                             runtime_env,
                             module,
-                            template_database,
+                            restore_database,
                         )
                     )
 
@@ -1330,25 +1348,48 @@ def run_local(argv, counters):
                     if archive_restored:
                         archive_origin = 'ci'
                 elif (
-                    not template_exists
-                    and local_store is not None
+                    local_store is not None
                     and local_asset_identity is not None
+                    and (not template_exists or previous_key != template_key)
                 ):
+                    # Restore into the isolated attempt while the old slot is live.
+                    if template_exists:
+                        restore_database = database
                     restore_started = time.monotonic()
                     archive_restored = local_store.restore_template(
                         local_asset_identity,
                         pg,
                         runtime_env,
-                        template_database,
+                        restore_database,
                         restored_template_is_installed,
                         command=command,
                     )
+                    if archive_restored and unread:
+                        # The displaced slot's read observations do not describe
+                        # the restored installation. Bind all portable inputs.
+                        unread = ()
+                        installation_sources = portable_sources
+                        source_manifest = portable_manifest
+                        template_key_inputs['installation_sources'] = portable_sources
+                        template_key = hashlib.sha256(
+                            json.dumps(template_key_inputs, sort_keys=True).encode()
+                        ).hexdigest()
+                    if archive_restored and template_exists:
+                        try:
+                            check_frozen(env, head_before, source_before)
+                            if (image_identity(config, env) != image_id
+                                    or hashlib.sha256(args.env_file.read_bytes()).hexdigest() != profile_sha):
+                                raise ValueError('test environment changed before publishing the template')
+                            swap_restored_template(pg, runtime_env, template_database, database, template_key)
+                        finally:
+                            # On commit this name holds the old slot; on rollback it holds the staging copy.
+                            command(pg + ['dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
                     template_restore_seconds = (
                         time.monotonic() - restore_started
                     )
                     if archive_restored:
                         archive_origin = 'local'
-                if archive_restored:
+                if archive_restored and not template_exists:
                     set_template_database_comment(
                         dc,
                         runtime_env,
