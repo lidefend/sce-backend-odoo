@@ -113,6 +113,7 @@ try {
     { label: '停用角色', expected: '确认停用角色', width: 1440 },
   ]) {
     await page.setViewportSize({ width, height: 850 });
+    await page.locator('#opener').focus();
     await page.evaluate(prompt => {
       window.confirmResult = window.confirmDialog.confirm(prompt);
     }, { actionLabel: label, message: '请核对本次操作。', selectedCount, choices });
@@ -124,9 +125,13 @@ try {
     } else {
       assert.doesNotMatch(await confirmation.innerText(), /本次勾选/);
     }
-    await confirmation.getByRole('button', { name: choices?.cancel || '取消', exact: true }).click();
+    const stay = confirmation.getByRole('button', { name: choices?.cancel || '取消', exact: true });
+    await page.waitForFunction(label => document.activeElement?.textContent?.trim() === label, choices?.cancel || '取消');
+    assert.ok(await stay.evaluate(el => el === document.activeElement));
+    await page.keyboard.press(choices ? 'Enter' : 'Escape');
     assert.equal(await page.evaluate(() => window.confirmResult), false);
     await confirmation.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.id === 'opener');
   }
   const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
   for (const width of [1440, 390]) {
