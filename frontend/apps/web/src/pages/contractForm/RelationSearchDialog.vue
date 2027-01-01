@@ -29,6 +29,7 @@
     <div class="relation-dialog-content">
       <RelationSearchControlsPanel
         :controls="dialog.controls" :selection="dialog.selection" :result="dialog.result"
+        :show-counts="!pendingSearch && !dialog.loading && !dialog.error && !dialog.scopeChanged"
         :disabled="busy || dialog.loading || dialog.scopeChanged"
         @selection-change="updateSelection"
       />

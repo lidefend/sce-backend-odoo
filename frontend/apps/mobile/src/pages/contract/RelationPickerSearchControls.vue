@@ -45,7 +45,7 @@
           :disabled="disabled"
           :class="{ selected: selection.facets[facet.id]?.includes(item.id) }"
           @click="changeFacet(facet.id, item.id, facet.select)"
-        >{{ item.count === undefined ? item.label : item.label + '（' + item.count + '）' }}</button>
+        >{{ !showCounts || item.count === undefined ? item.label : item.label + '（' + item.count + '）' }}</button>
       </view>
       <button v-if="selection.facets[facet.id]?.length" :disabled="disabled"
         @click="emit('change', clearRelationSearchFacet(selection, facet.id))">清除{{ facet.label }}</button>
@@ -66,6 +66,7 @@ const props = defineProps<{
   selection: RelationSearchSelection;
   facets?: RelationSearchResult<unknown>['facets'];
   disabled: boolean;
+  showCounts: boolean;
 }>();
 const emit = defineEmits<{ change: [selection: RelationSearchSelection] }>();
 

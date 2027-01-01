@@ -334,7 +334,33 @@ try {
         if (await page.evaluate(() => window.overlayState.confirmed) !== count) throw new Error('Wrong relation confirmed');
       } else {
         await dialog.getByRole('heading', { name: '未找到匹配记录' }).waitFor();
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.controls.facets = [{ id: 'company', label: '公司', available: true, select: 'multi' }];
+          dialog.selection.facets = { company: [7] };
+          dialog.result = { rows: [], groups: [], facets: [{ id: 'company', status: 'available',
+            values: [{ id: 7, label: '甲公司', count: 12 }] }] };
+        });
+        const company = dialog.getByRole('checkbox', { name: '甲公司（12）' });
+        await company.waitFor();
         await search.fill('未匹配');
+        const selectedCompany = dialog.getByRole('checkbox', { name: '甲公司', exact: true });
+        assert.equal(await company.count(), 0, 'Changed keyword retained the previous candidate count');
+        assert.ok(await selectedCompany.isChecked());
+        await page.evaluate(() => { window.overlayState.relation.loading = true; });
+        assert.equal(await company.count(), 0);
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.loading = false;
+          dialog.error = '查询失败';
+        });
+        assert.equal(await company.count(), 0);
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.error = '';
+          dialog.result.facets[0].values[0].count = 0;
+        });
+        assert.ok(await dialog.getByRole('checkbox', { name: '甲公司（0）' }).isChecked());
         await page.keyboard.press('Tab');
         if (!await dialog.evaluate(node => node.contains(document.activeElement))) throw new Error('Focus escaped dialog');
         if (width === 390) await page.keyboard.press('Escape');

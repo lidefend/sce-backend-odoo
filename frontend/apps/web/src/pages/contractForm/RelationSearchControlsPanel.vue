@@ -42,7 +42,7 @@
         <ScCheckbox
           v-for="item in facetResult(facet.id)?.values ?? []"
           :key="item.id"
-          :label="item.count === undefined ? item.label : `${item.label}（${item.count}）`"
+          :label="!showCounts || item.count === undefined ? item.label : `${item.label}（${item.count}）`"
           :disabled="disabled"
           :checked="selection.facets[facet.id]?.includes(item.id)"
           @change="toggleFacet(facet.id, item.id, $event, facet.select)"
@@ -70,6 +70,7 @@ const props = defineProps<{
   selection: RelationSearchSelection;
   result?: RelationSearchResult;
   disabled: boolean;
+  showCounts: boolean;
 }>();
 const emit = defineEmits<{ 'selection-change': [selection: RelationSearchSelection] }>();
 

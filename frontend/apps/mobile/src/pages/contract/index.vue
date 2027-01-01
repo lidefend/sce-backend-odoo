@@ -118,6 +118,7 @@
         </view>
         <RelationPickerSearchControls v-if="relationPicker.controls"
           :controls="relationPicker.controls" :selection="relationPicker.selection" :facets="relationPicker.result?.facets"
+          :show-counts="!relationPicker.searchPending && !relationPicker.loading && !relationPicker.error && !relationPicker.stale"
           :disabled="relationPicker.loading || relationPicker.creating || relationPicker.stale" @change="updateRelationSearchSelection" />
         <view v-if="relationPicker.canSearch || relationPicker.controls?.request || relationPickerQuickCreate" class="field-row__remote">
           <input v-if="relationPicker.canSearch || relationPickerQuickCreate" class="field-row__search" type="text" confirm-type="search"
