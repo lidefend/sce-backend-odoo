@@ -337,6 +337,11 @@ def _hydrate_create_modifier_dependencies(
         readable = set(Model.check_field_access_rights("read", None))
         missing = [name for name in missing if name in readable]
         relations = [name for name in relations if name in readable]
+        if "id" in missing:
+            # The unsaved record has no database id. No field default or
+            # onchange is needed to publish this declared, readable input.
+            main["id"] = False
+            missing.remove("id")
         if not missing and not relations:
             return
         # default_get supplies native relation commands; never feed display
@@ -395,8 +400,7 @@ def _hydrate_create_modifier_dependencies(
 
     for name in missing:
         try:
-            # Odoo NewId is an in-memory identity, never a delivered record id.
-            main[name] = False if name == "id" else fields[name].convert_to_read(draft[name], draft, use_display_name=False)
+            main[name] = fields[name].convert_to_read(draft[name], draft, use_display_name=False)
         except Exception:
             # A failed compute/access is unknown, never a manufactured False.
             if logger is not None:
