@@ -1,0 +1,23 @@
+schema_version: 1
+goal:
+  id: LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102
+  title: 本地测试模板复用后在隔离库升级变更模块
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地测试模板生命周期
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 已安装模块源码变化时，复用已验证模板并在隔离尝试库升级变更模块，避免反复全量安装。
+  why_here: 模板身份、升级与尝试库隔离属于测试执行基础设施。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - 持久开发库、样本库、验收库和生产库
+    - 全新安装产品事实门禁
+  acceptance:
+  - 精确安装身份不变时直接复用
+  - 仅已安装模块运行源码变化时复用模板并升级对应模块
+  - 依赖集合、安装钩子或非模块安装输入变化时继续全新安装
+  - 升级失败保留原有模板
+  - 唯一产品事实闭包继续强制全新安装

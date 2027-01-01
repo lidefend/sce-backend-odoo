@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "95eda09007721a418ac3615daeb900884038be86",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102.yaml",
+    ".agent/runs/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102/run.json",
+    "docs/audit/guard_registry/guard_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md",
+    "make/dev.mk",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "offline unit checks plus worktree-scoped disposable smart_construction template rehearsal"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "先验证模板兼容判定、严格全新安装边界和受管一次性升级回放。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "runner_unit": {
+      "kind": "offline",
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_local_development_lifecycle.py"
+      ]
+    },
+    "archive_runner_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
+      ]
+    },
+    "product_fact_guard": {
+      "kind": "offline",
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "make/ci.mk"
+      ]
+    },
+    "template_upgrade_runtime": {
+      "kind": "runtime",
+      "target": "verify.local.test.template.bundle.orm",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "addons/smart_construction_bundle/__manifest__.py",
+        "addons/smart_construction_core/models/core/project_core.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/local-test-template-upgrade/bundle-upgrade.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "实现兼容升级判定与受管升级步骤，证明严格全新安装门禁保持关闭升级捷径。",
+  "id": "LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102",
+  "branch": "feature/local-test-template-upgrade-reuse-20270102",
+  "status": "active",
+  "goal": ".agent/goals/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102.yaml",
+  "record": "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md"
+}
