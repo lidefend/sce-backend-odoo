@@ -24,6 +24,8 @@ export type ProductSystemParameter = {
   max?: number;
   scope: string;
   maintainer_role: string;
+  scope_label?: string;
+  maintainer_role_label?: string;
   status: string;
   available: boolean;
   authority: string;

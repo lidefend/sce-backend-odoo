@@ -126,6 +126,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         menu = self.env.ref(
             "smart_construction_core.menu_sc_project_management_scene"
         )
+        menu.active = True
         action = self.env.ref(
             "smart_construction_core.action_project_dashboard"
         )
@@ -377,6 +378,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         )
 
     def test_scene_target_access_uses_native_action_groups(self):
+        self.env.ref("smart_construction_core.menu_sc_project_management_scene").active = True
         project_access = self._entry_access(
             self.project_user,
             "smart_construction_core.menu_sc_project_management_scene",
@@ -421,7 +423,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         portal_keys = {row["key"] for row in portal_rows}
 
         dashboard_menu = self.env.ref(
-            "smart_construction_core.menu_sc_project_management_scene"
+            "smart_construction_core.menu_sc_project_kanban"
         )
         project_menu = self.env.ref(
             "smart_construction_core.menu_sc_project_project"
@@ -437,6 +439,10 @@ class TestNativeMenuSceneAuthority(TransactionCase):
                 ),
             },
         )
+        self.assertIn(dashboard_menu.id, project_menu_ids)
+        legacy = self.env.ref("smart_construction_core.menu_sc_project_management_scene")
+        self.assertFalse(legacy.active)
+        self.assertNotIn(legacy.id, matrix_ids)
         self.assertIn(project_menu.id, project_menu_ids)
         self.assertIn(project_menu.id, matrix_ids)
         self.assertIn("project_work", portal_keys)
@@ -455,6 +461,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         self.assertNotIn("project_work", {row["key"] for row in finance_portal})
 
     def test_missing_scene_target_action_fails_closed(self):
+        self.env.ref("smart_construction_core.menu_sc_project_management_scene").active = True
         access = self._entry_access(
             self.project_user,
             "smart_construction_core.menu_sc_project_management_scene",

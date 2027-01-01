@@ -6,6 +6,8 @@ from lxml import etree
 from odoo import fields
 from odoo.exceptions import AccessError, MissingError
 from odoo.addons.smart_core.core.project_context import apply_business_scope_domain, record_in_business_scope, selected_project_id_from_context
+from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
+from .project_task_state_support import ProjectTaskStateSupport
 from .payment_request_action_projection import PaymentActionProjection
 from .payment_request_work_item_service import PaymentRequestWorkItemService
 
@@ -138,6 +140,29 @@ class CurrentWorkItemService:
                     continue
             domain = domain[:2] + [("id", "<", reviews[-1].id)]
 
+    def _assigned_records(self, env):
+        tasks = env["project.task"]
+        if tasks.check_access_rights("read", raise_exception=False):
+            domain = [("user_ids", "in", [env.uid])] + ProjectTaskStateSupport.native_open_domain(tasks)
+            domain, _ = apply_business_scope_domain(tasks, domain, self.params, self.context)
+            for record in tasks.search(domain):
+                yield record, record.display_name, record.date_deadline, "project.task.user_ids"
+
+        activities = env["mail.activity"]
+        if not activities.check_access_rights("read", raise_exception=False):
+            return
+        for model, rows in activities.search([("user_id", "=", env.uid)]).grouped("res_model").items():
+            if model not in env or not env[model].check_access_rights("read", raise_exception=False):
+                continue
+            domain, _ = apply_business_scope_domain(
+                env[model], [("id", "in", rows.mapped("res_id"))], self.params, self.context,
+            )
+            records = {record.id: record for record in env[model].search(domain)}
+            for activity in rows:
+                record = records.get(activity.res_id)
+                if record:
+                    yield record, activity.summary or record.display_name, activity.date_deadline, "mail.activity"
+
     def build(self):
         if self.params.get("product_workspace") == "approvals":
             return self._approvals()
@@ -189,6 +214,24 @@ class CurrentWorkItemService:
                 })
             except AccessError:
                 continue
+        if self.params.get("product_workspace") == "global":
+            existing = {(item["target"]["model"], item["target"]["record_id"]) for item in todo["items"]}
+            for record, label, deadline, authority in self._assigned_records(review_env):
+                identity = (record._name, record.id)
+                if identity in existing:
+                    continue
+                target = published_form_record_target(record)
+                if not target:
+                    continue
+                existing.add(identity)
+                todo["items"].append({
+                    "key": "%s:%s" % identity, "section": "todo", "business_type": record._description,
+                    "record": {"label": label}, "state": {"key": "todo", "label": "待办理"},
+                    "facts": [{"key": "deadline", "label": "期限", "value": str(deadline)}] if deadline else [],
+                    "search_text": f"{label} {record.display_name}", "sort_values": {"updated_desc": str(record.write_date or "")},
+                    "actions": [], "target": {**target, "model": record._name, "record_id": record.id},
+                    "source_authority": authority,
+                })
         todo["count"] = len(todo["items"])
         workspace["counts"] = {section["key"]: section["count"] for section in workspace["sections"]}
         workspace["total"] = sum(workspace["counts"].values())

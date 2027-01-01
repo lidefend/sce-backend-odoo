@@ -227,7 +227,7 @@ class ScRiskLibrary(models.Model):
     company_id = fields.Many2one("res.company", string="公司", default=lambda self: self.env.company, index=True)
     library_level = fields.Selection([("group", "集团"), ("company", "公司"), ("project", "项目")], string="风险库层级", default="company", index=True)
     version_no = fields.Char(string="版本号")
-    active = fields.Boolean(default=True)
+    active = fields.Boolean("启用", default=True)
     item_ids = fields.One2many("sc.risk.item", "library_id", string="风险项")
 
 

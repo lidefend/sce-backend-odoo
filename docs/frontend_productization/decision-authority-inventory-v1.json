@@ -1149,7 +1149,7 @@
       "literal": "available",
       "path": "frontend/apps/web/src/app/productSystemParameterProjection.ts",
       "lines": [
-        170
+        172
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1162,7 +1162,7 @@
       "literal": "planned",
       "path": "frontend/apps/web/src/app/productSystemParameterProjection.ts",
       "lines": [
-        171
+        173
       ],
       "occurrences": 1,
       "classification": "contract-derived",

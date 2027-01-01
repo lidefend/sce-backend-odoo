@@ -100,7 +100,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             if button.get("data-sc-remediation") == "user.management"
         )
         self.assertIn("首次角色选择", user_button.get("help", ""))
-        self.assertIn("后续授权调整进入企业角色分配", user_button.get("help", ""))
+        self.assertIn("分配或调整企业角色", user_button.get("help", ""))
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
         self.assertEqual(_field_text(action, "view_mode"), "form")

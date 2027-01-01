@@ -290,6 +290,13 @@
           "replacement": null
         }
       }
+    },
+    "addons/smart_construction_core/models/support/work_breakdown.py": {
+      "construction.work.breakdown": {
+        "boq_quantity_total": {
+          "replacement": null
+        }
+      }
     }
   },
   "factors": {

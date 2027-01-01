@@ -26,6 +26,9 @@ def build_readiness(env, model, record_id=None):
     try:
         record.check_access_rights("read")
         if record_id is None:
+            if model == "project.project":
+                result.update(message="请填写项目名称、立项日期和项目经理，保存后检查立项条件。",
+                              next_step={"action": "save_record", "label": "保存项目草稿"})
             return result
         record.check_access_rule("read")
         if not record.exists():

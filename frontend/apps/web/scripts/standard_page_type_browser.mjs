@@ -572,7 +572,17 @@ async function login(role) {
       }
       if (['system.init', 'ui.contract', 'ui.contract.get'].includes(body?.intent)) {
         const result = await response.json();
-        report.startup.push({ role, intent: body.intent, success: result.ok !== false && Boolean(result.data), ...(process.env.TPL07_SCOPE === 'scene-entry' ? { workspaceHome: Boolean(result.data?.workspace_home), scenes: (result.data?.scenes || []).filter(row => ['workspace.home', 'entry.smart_construction_core.menu_sc_project_management_scene'].includes(row.key || row.code)).map(row => ({ scene: { key: row.key || row.code, title: row.name || row.label }, target: row.target })) } : {}) });
+        const startup = { role, intent: body.intent, success: result.ok !== false && Boolean(result.data) };
+        if (process.env.TPL07_SCOPE === 'scene-entry' && body.intent === 'system.init') {
+          const authority = result.data?.navigation?.route_authority || {};
+          const dashboardEntries = ['primary_actions', 'contextual_actions', 'role_home_actions']
+            .flatMap(bucket => authority[bucket] || [])
+            .filter(entry => entry.action_xmlid === 'smart_construction_core.action_project_dashboard'
+              && entry.allowed !== false && entry.allowed_operation !== 'none' && entry.menu_id && entry.scene_key);
+          startup.dashboardScenes = [...new Set(dashboardEntries.map(entry => entry.scene_key))];
+          startup.workspaceHome = Boolean(result.data?.workspace_home);
+        }
+        report.startup.push(startup);
         if (body.intent === 'system.init') {
           report.productVersion = result.data?.product_version;
           report.sourceRevision = result.data?.source_revision;
@@ -1205,16 +1215,15 @@ try {
   if (process.env.TPL07_SCOPE === 'scene-entry') {
     const sceneSelection = process.env.TPL07_SCENE_SELECTION || 'all';
     assert.ok(['all', 'home'].includes(sceneSelection), 'known scene selection');
-    const sceneTargets = [
-      ['fixture_role_finance', [{ scene: 'workspace.home', intent: 'my.work.summary', path: '/s/workspace.home' }]],
-      ['fixture_role_executive', [{
-        scene: 'entry.smart_construction_core.menu_sc_project_management_scene',
-        intent: 'ui.contract.v2',
-        path: '/p/entry.smart_construction_core.menu_sc_project_management_scene?record_id=10&render_profile=readonly',
-      }]],
-    ];
-    for (const [role, entries] of (sceneSelection === 'home' ? sceneTargets.slice(0, 1) : sceneTargets)) {
+    const roles = sceneSelection === 'home' ? ['fixture_role_finance'] : ['fixture_role_finance', 'fixture_role_executive'];
+    for (const role of roles) {
       const { page, ctx } = await login(role);
+      const dashboards = report.startup.findLast(row => row.role === role && row.intent === 'system.init')?.dashboardScenes;
+      const entries = [{ scene: 'workspace.home', intent: 'my.work.summary', path: '/s/workspace.home' }];
+      if (role === 'fixture_role_executive') {
+        assert.equal(dashboards?.length, 1, 'expected one published project dashboard identity');
+        entries[0] = { scene: dashboards[0], intent: 'ui.contract.v2', path: '/p/' + encodeURIComponent(dashboards[0]) };
+      }
       for (const { scene, intent, path: entryPath } of entries) {
         const home = scene === 'workspace.home';
         const entryResponse = page.waitForResponse(response => {

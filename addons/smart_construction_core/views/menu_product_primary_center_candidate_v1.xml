@@ -59,7 +59,7 @@
             <field name="parent_id" ref="smart_construction_core.menu_sc_project_management_group"/>
             <field name="action" eval="False"/>
             <field name="sequence">15</field>
-            <field name="active">True</field>
+            <field name="active">False</field>
         </record>
         <record id="menu_sc_cost_center" model="ir.ui.menu"><field name="name">成本中心</field><field name="sequence">40</field><field name="active">True</field></record>
         <record id="menu_sc_supply_chain_center" model="ir.ui.menu">
