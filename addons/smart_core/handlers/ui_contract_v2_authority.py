@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+from copy import deepcopy
 from typing import Any, Callable
 
 from ..core.contract_lifecycle import seal_unified_page_contract, verify_unified_page_contract_integrity
@@ -1007,6 +1008,88 @@ def _published_version_ref(contract: dict[str, Any], source_payload: dict[str, A
     )
 
 
+def project_runtime_print_actions(
+    owner,
+    contract: dict[str, Any],
+    *,
+    action_id: int | None = None,
+) -> None:
+    """Project runtime print actions into the R2 action/button boundary."""
+    if (contract.get("pageInfo") or {}).get("viewType") not in ("form", "tree", "list"):
+        return
+    action_contract = contract.get("actionContract")
+    status_contract = contract.get("statusContract")
+    if not isinstance(action_contract, dict) or not isinstance(status_contract, dict):
+        return
+    from ..core.unified_page_contract_v2_assembler import project_print_actions
+
+    reports = ()
+    if contract.get("sceneEnvelope") and action_id:
+        from .file_download import FileDownloadHandler
+        contract_snapshot = deepcopy(contract)
+        reports = FileDownloadHandler(
+            owner.env,
+            context=getattr(owner, "context", None),
+        ).native_print_actions(contract_snapshot)
+    projection_action = deepcopy(contract.get("actionContract") or {})
+    projection_action.setdefault("actionRuleList", [])
+    projection_action.setdefault("dependencyGraph", {})
+    projection_status = deepcopy(contract.get("statusContract") or {})
+    projection_status.setdefault("buttonStatus", [])
+    projection = {
+        "pageInfo": deepcopy(contract.get("pageInfo") or {}),
+        "actionContract": projection_action,
+        "statusContract": projection_status,
+    }
+    project_print_actions(projection, reports)
+    action_contract.clear()
+    action_contract.update(projection["actionContract"])
+    status_contract["buttonStatus"] = projection["statusContract"]["buttonStatus"]
+
+
+def project_runtime_saved_search(
+    owner,
+    contract: dict[str, Any],
+    source_payload: dict[str, Any],
+    source_type: str,
+    *,
+    action_id: int | None = None,
+) -> None:
+    """Project current-user saved searches into the R3 search boundary."""
+    search = contract.get("searchContract")
+    model = str(source_payload.get("model") or "").strip()
+    if source_type != "scene_contract" and isinstance(search, dict) and model:
+        search_snapshot = deepcopy(search)
+        refreshed = owner.env["app.search.config"].refresh_saved_search_runtime(
+            search_snapshot,
+            model,
+            action_id=action_id,
+        )
+        contract["searchContract"] = (
+            refreshed if isinstance(refreshed, dict) else search_snapshot
+        )
+
+
+def project_runtime_contract_state(
+    owner,
+    contract: dict[str, Any],
+    source_payload: dict[str, Any],
+    source_type: str,
+    *,
+    action_id: int | None = None,
+) -> dict[str, Any]:
+    """Run request-scoped R2/R3 projections before the V1 seal boundary."""
+    project_runtime_print_actions(owner, contract, action_id=action_id)
+    project_runtime_saved_search(
+        owner,
+        contract,
+        source_payload,
+        source_type,
+        action_id=action_id,
+    )
+    return contract
+
+
 def seal_runtime_contract(
     owner,
     contract: dict[str, Any],
@@ -1023,21 +1106,7 @@ def seal_runtime_contract(
     # are complete.  Every fresh, cached and scene delivery crosses this single
     # runtime boundary, so reject an incomplete final contract here instead of
     # waiting for the first user click to discover the missing declaration.
-    if (contract.get("pageInfo") or {}).get("viewType") in ("form", "tree", "list"):
-        from ..core.unified_page_contract_v2_assembler import project_print_actions
-
-        reports = ()
-        if contract.get("sceneEnvelope") and action_id:
-            from .file_download import FileDownloadHandler
-            reports = FileDownloadHandler(owner.env, context=getattr(owner, "context", None)).native_print_actions(contract)
-        project_print_actions(contract, reports)
     validate_contract_v2_delivery_requirements(contract)
-    # The cached page is structural authority, not a snapshot of user favorites.
-    # Both source-cache and assembled-cache paths pass through this boundary.
-    search = contract.get("searchContract")
-    model = str(source_payload.get("model") or "").strip()
-    if source_type != "scene_contract" and isinstance(search, dict) and model:
-        owner.env["app.search.config"].refresh_saved_search_runtime(search, model, action_id=action_id)
     sealed = seal_unified_page_contract(
         contract,
         source_payload=source_payload,

@@ -117,7 +117,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v366"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v367"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1467,6 +1467,13 @@ class UiContractV2Handler(BaseIntentHandler):
             if not requested_view_renderer_supported(contract_v2):
                 raise FormConfigurationError("REQUESTED_VIEW_RENDERER_UNSUPPORTED", "nativeActionContract.viewSet")
             reusable_digests = _reusable_assembled_digests(assembled_cached)
+            contract_v2 = _authority.project_runtime_contract_state(
+                self,
+                contract_v2,
+                source_contract,
+                runtime_source_type,
+                action_id=action_id,
+            )
             contract_v2 = _authority.seal_runtime_contract(
                 self,
                 contract_v2,
@@ -1477,7 +1484,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 client_type,
                 action_id=action_id,
                 # Saved filters and other action-scoped runtime facts are
-                # refreshed inside this seal. Their previous contract digest is
+                # refreshed before this seal. Their previous contract digest is
                 # therefore not reusable even while the structural source is.
                 reuse_digests=(
                     {"sourceSha256": reusable_digests["sourceSha256"]}
@@ -1971,6 +1978,13 @@ class UiContractV2Handler(BaseIntentHandler):
             (assembly_lifecycle.get("generation") or {}).get("sourceSha256")
             if isinstance(assembly_lifecycle, dict)
             else ""
+        )
+        contract_v2 = _authority.project_runtime_contract_state(
+            self,
+            contract_v2,
+            source_contract,
+            runtime_source_type,
+            action_id=action_id,
         )
         contract_v2 = _authority.seal_runtime_contract(
             self,

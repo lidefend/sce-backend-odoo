@@ -956,6 +956,16 @@ entries:
     selection of that file is the single class-method target make verify.workflow_contract.backend (TestUserFeedbackBusinessViews.test_deduction_registration_action_creates_deduction_bill_lines),
     which does not reach this group.
   review_by: '2026-12-31'
+- group: p0_04_contract_compilation_probe
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.changed_tests.orm :: p0_04_contract_compilation_probe/smart_construction_acceptance_fixture:TestP004ContractCompilationProbe'
+  reason: Explicit P0-04 research execution binds Contract V2 delivery semantics, restored source recovery,
+    roles, companies, and runtime invalidation to a disposable source-matched database. It is not a recurring
+    product gate and does not expand the ordinary single product-fact ORM lane.
+  review_by: '2027-03-31'
 - group: p0_contract_descriptor_conformance_evidence
   kind: odoo_tag
   status: on-demand

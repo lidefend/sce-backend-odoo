@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 254,
+    "odoo_tags": 255,
     "gated": 5,
     "on_demand": 128,
-    "unwired": 121,
-    "odoo_tag_declarations": 510,
+    "unwired": 122,
+    "odoo_tag_declarations": 511,
     "gated_declarations": 114,
-    "uncovered_declarations": 396,
+    "uncovered_declarations": 397,
     "ci_unit_scripts": 33,
     "ci_unit_scripts_wired": 33,
     "ci_unit_scripts_unwired": 0
@@ -2041,6 +2041,18 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "p0_04_contract_compilation_probe",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "class-selected"
     },
     {
       "group": "p0_contract_descriptor_conformance_evidence",

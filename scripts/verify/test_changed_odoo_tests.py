@@ -27,6 +27,21 @@ class ChangedOdooTestSelectionTest(unittest.TestCase):
                     ["/smart_core:TestOne", "/smart_core:TestTwo"],
                 )
 
+    def test_standard_excluded_probe_requires_its_explicit_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test_probe.py"
+            path.write_text(
+                "from odoo.tests import TransactionCase, tagged\n"
+                '@tagged("post_install", "-at_install", "-standard", "p0_probe")\n'
+                "class TestProbe(TransactionCase):\n"
+                "    pass\n"
+            )
+            with mock.patch.object(selection, "ROOT", path.parent):
+                self.assertEqual(
+                    selection.classes(path, "example"),
+                    ["p0_probe/example:TestProbe"],
+                )
+
     def test_changed_shared_lifecycle_keeps_all_orm_classes_in_the_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
