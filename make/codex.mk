@@ -1996,9 +1996,10 @@ verify.quick.evidence.unit: guard.prod.forbid
 
 .PHONY: agent.hooks.install
 agent.hooks.install: guard.prod.forbid
-	@hook_dir="$$(git rev-parse --git-path hooks)"; \
-	printf '%s\n' '#!/usr/bin/env bash' 'exec bash scripts/ops/pre-commit_refresh_generated.sh' > "$$hook_dir/pre-commit"; \
-	chmod +x "$$hook_dir/pre-commit"
+	@set -eu; hook_dir="$$(git rev-parse --git-path hooks)"; mkdir -p "$$hook_dir"; \
+	tmp=$$(mktemp "$$hook_dir/.pre-commit.XXXXXXXX"); trap 'rm -f "$$tmp"' EXIT; \
+	printf '%s\n' '#!/usr/bin/env bash' 'exec bash scripts/ops/pre-commit_refresh_generated.sh' > "$$tmp"; \
+	chmod +x "$$tmp"; mv -f "$$tmp" "$$hook_dir/pre-commit"
 	@echo "[agent.hooks.install] pre-commit auto-refresh hook installed"
 
 # Release can consume a namespace projection. A separately confirmed namespace

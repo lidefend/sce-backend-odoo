@@ -12,7 +12,10 @@ import importlib.util
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 from xml.etree import ElementTree
+from xml.parsers import expat
+from xml.sax.saxutils import quoteattr
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -2384,10 +2387,28 @@ def render_installation_seed(seed, surface):
     }
     if not changes:
         return seed
-    for name, payload in changes.items():
-        slots[name].set("eval", repr(payload))
-    # Preserve the unrelated external-navigation initializer and validator.
-    return ElementTree.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
+    # Keep the authored XML bytes (including comments and formatting). The
+    # validated value elements each have exactly one attribute, the eval slot.
+    replacements = {slots[name]: quoteattr(repr(value)).encode() for name, value in changes.items()}
+    elements = iter(root.iter())
+    original = seed.encode()
+    edits = []
+    parser = expat.ParserCreate()
+
+    def locate(tag, attributes):
+        replacement = replacements.get(next(elements))
+        if replacement is not None:
+            start = parser.CurrentByteIndex
+            match = re.match(rb"""<value\s+eval\s*=\s*("[^"]*"|'[^']*')""", original[start:])
+            if not match:
+                raise ValueError("cannot locate generated seed value")
+            edits.append((start + match.start(1), start + match.end(1), replacement))
+
+    parser.StartElementHandler = locate
+    parser.Parse(original, True)
+    for start, end, replacement in reversed(edits):
+        original = original[:start] + replacement + original[end:]
+    return original.decode()
 
 
 def main():

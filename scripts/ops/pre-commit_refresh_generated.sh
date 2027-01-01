@@ -26,7 +26,9 @@ trap 'rm -rf "$snapshot"' EXIT
   done
   # Include recreated projections when the candidate staged their deletion.
   git ls-files --others --exclude-standard -z | xargs -0 -r git add -N --
-  git diff --name-only -z > .git/changed
+  git diff --no-ext-diff --no-renames --name-only -z > .git/changed
+  git show "$tree:scripts/ops/generated_evidence_paths.py" > .git/output-policy.py
+  python3 .git/output-policy.py "$tree" < .git/changed
   git diff --no-ext-diff --binary > .git/generated.patch
 )
 if [[ -s "$snapshot/.git/generated.patch" ]]; then
