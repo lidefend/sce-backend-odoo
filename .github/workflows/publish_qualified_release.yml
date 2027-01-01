@@ -107,6 +107,7 @@ jobs:
           unset GHCR_TOKEN GITEE_KEY
           test "$(gh api user --jq .login)" = "$GITHUB_REPOSITORY_OWNER"
           gh auth setup-git
+          git remote set-url origin https://github.com/lidefend/sce-backend-odoo.git
           git config --global user.name sce-release
           git config --global user.email sce-release@users.noreply.github.com
           git remote add gitee-mirror git@gitee.com:leegege/sce-product-odoo.git
