@@ -5,6 +5,7 @@ import { contractGapError } from '../contract/contractGap';
 import { collectActionParams, contractActionConfirmationPrompt, type ActionPromptDeclaration, type ReasonPresentation } from '../contract/actionPrompt';
 import type { buildContractActionButtonRequest } from '../runtime/actionViewContractActionRuntime';
 import { actionFeedbackFor } from '../contract/actionFeedback';
+import { sameBatchSelection } from '../runtime/actionViewBatchRuntime';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
 import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
@@ -170,17 +171,29 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     try {
       let actionParams: Dict = {};
       if (action.requiresConfirmation || action.actionSafety?.requiresConfirm || action.requiresReason || action.requiredParams?.length) {
+        const promptedSelection = !invocation && (action.selection === 'single' || action.selection === 'multi')
+          ? [...options.selectedIds.value] : null;
+        function canFinishPrompt() {
+          if (!ownsView()) return false;
+          if (promptedSelection && !sameBatchSelection(promptedSelection, options.selectedIds.value)) {
+            options.batchMessage.value = options.pageText(
+              'batch_msg_selection_changed', '勾选的记录已变化，请重新核对后再办理。',
+            );
+            return false;
+          }
+          return ownsOperation() && (!invocation || invocation.canDispatch());
+        }
         try {
           const confirmation = contractActionConfirmationPrompt(action);
           if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
-          if (!ownsOperation() || (invocation && !invocation.canDispatch())) return;
+          if (!canFinishPrompt()) return;
           const supplied = await collectActionParams(action, (failure) => {
             if (!ownsOperation()) return;
             options.batchMessage.value = failure === 'unsupported_params'
               ? '当前动作包含未支持的必填参数'
               : failure === 'missing_contract' ? '当前动作缺少原因输入声明' : '请填写操作原因';
           }, options.requestReason);
-          if (supplied === null || !ownsOperation()) return;
+          if (supplied === null || !canFinishPrompt()) return;
           actionParams = supplied;
         } catch (error) {
           if (ownsOperation()) options.batchMessage.value = error instanceof Error ? error.message : '当前动作缺少确认声明';

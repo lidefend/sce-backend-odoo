@@ -2,7 +2,7 @@ import { buildContractFormActions } from '../src/pages/contractForm/contractActi
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ApiError } from '../src/api/client';
 
 import { normalizeSceneActionProtocol } from '../src/app/sceneActionProtocol';
@@ -211,11 +211,15 @@ const built = buildContractActionButtonRequest({
 assert.deepEqual(built.button, requestFixture);
 
 let captured: unknown = null;
+let confirmBatch = async () => true;
+let currentAction = true;
 let feedbackMessage = '';
 let buttonError: ApiError | undefined;
 const batchMessage = ref('');
 const reports: Array<[string, number[]]> = [];
 const runtime = useActionViewActionRuntime({
+  requestConfirmation: () => confirmBatch(),
+  isActionCurrent: () => currentAction,
   downloadReport: async (id, ids) => { reports.push([id, ids]); },
   captureOperation: () => () => true,
   selectedIds,
@@ -301,6 +305,45 @@ buttonError.details = { runtimePatch: { actionFeedback: [{
 await runtime.runContractAction(revokeRoleAction);
 assert.equal(batchMessage.value, '请分开办理采购和仓管。');
 buttonError = undefined;
+const scheduleBatchesAction = {
+  ...recordsetAction, key: 'action_schedule', methodName: 'action_schedule',
+  label: '确认批量办理', model: 'sc.business.role.change',
+  requiresConfirmation: true, confirmationMessage: '按每批预览的用户及权限变化提交后台办理；各批独立处理并遵循企业审批配置。',
+};
+// The toolbar projection reads the selection length. Replacing a row in the
+// same reactive array can preserve the button identity at the same length.
+selectedIds.value = [7, 8];
+const projectedButton = computed(() => buttonRuntime.toContractActionButton(toolbarRow, new Set()));
+const originalButton = projectedButton.value;
+selectedIds.value[1] = 9;
+assert.equal(projectedButton.value, originalButton);
+selectedIds.value = [7, 9];
+assert.notEqual(projectedButton.value, originalButton);
+for (const stillCurrent of [true, false]) {
+  selectedIds.value = [7, 8];
+  currentAction = true;
+  captured = null;
+  batchMessage.value = '';
+  const decision = Promise.withResolvers<boolean>();
+  confirmBatch = () => decision.promise;
+  const pending = runtime.runContractAction(scheduleBatchesAction);
+  selectedIds.value = [7, 9];
+  currentAction = stillCurrent;
+  decision.resolve(true);
+  await pending;
+  assert.equal(captured, null, 'changed batches require a new confirmation');
+  assert.match(batchMessage.value, /勾选.*变化.*重新/);
+}
+currentAction = true;
+captured = null;
+batchMessage.value = '';
+confirmBatch = async () => false;
+await runtime.runContractAction(scheduleBatchesAction);
+assert.equal(captured, null);
+assert.equal(batchMessage.value, '');
+confirmBatch = async () => true;
+await runtime.runContractAction(scheduleBatchesAction);
+assert.deepEqual((captured as unknown as { res_id: number[] }).res_id, [7, 9]);
 selectedIds.value = [7];
 feedbackMessage = '';
 
