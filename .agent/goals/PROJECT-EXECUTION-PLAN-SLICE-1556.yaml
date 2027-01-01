@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: PROJECT-EXECUTION-PLAN-SLICE-1556
+  title: 项目执行结构只呈现现行或唯一可编辑计划
+  status: active
+  formal_product_layer: P1
+  layer_target: 项目执行结构动作
+  module:
+  - smart_construction_core
+  standard_vs_user_specific: industry_standard
+  objective: 修正项目执行结构入口会把现行执行计划与未生效调整计划节点混排的问题。
+  why_here: 现行计划与调整中计划的选择是施工项目执行结构的业务事实。
+  blast_radius:
+    exclusions:
+    - 权限与审批规则
+    - WBS 计划状态机
+    - 前端页面与版本文案
+    - 持久库数据写入
+  acceptance:
+  - 存在现行计划时只返回该现行计划的节点
+  - 尚无现行计划时只返回最新可编辑计划
+  - 当前项目及默认项目上下文保持当前项目

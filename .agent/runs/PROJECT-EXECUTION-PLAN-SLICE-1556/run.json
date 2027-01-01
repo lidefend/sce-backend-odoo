@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "577205d1225ee05a501c54653651b971c9c33084",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-EXECUTION-PLAN-SLICE-1556.yaml",
+    ".agent/runs/PROJECT-EXECUTION-PLAN-SLICE-1556/run.json",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/tests/test_boq_version_contract.py",
+    "addons/smart_construction_core/tests/test_project_structure_component_profile.py",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/project_execution_plan_slice_1556.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "worktree-scoped disposable synthetic test database"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "项目执行结构动作属于施工产品语义，需要静态选择与非零安装态产品事实闭环。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成与 owning-module 覆盖。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "前端如有共享契约目标，必须消费同一 run 与源码身份的通过回执。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/support/wbs_plan.py",
+        "addons/smart_construction_core/tests/test_boq_version_contract.py",
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/project-execution-plan-1556/product-fact-closure-final.log"
+      }
+    },
+    "changed_tests": {
+      "kind": "runtime",
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/support/wbs_plan.py",
+        "addons/smart_construction_core/tests/test_boq_version_contract.py",
+        "addons/smart_construction_core/tests/test_project_structure_component_profile.py",
+        "make/dev.mk",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/run_changed_odoo_tests.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/project-execution-plan-1556/changed-tests-final.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "整理精确候选并提交独立复核与精确 HEAD 集成检查，保持 #1556 的页面业务验收独立判定。",
+  "id": "PROJECT-EXECUTION-PLAN-SLICE-1556",
+  "branch": "fix/project-execution-plan-slice-1556-r2",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-EXECUTION-PLAN-SLICE-1556.yaml",
+  "record": "docs/ops/iterations/project_execution_plan_slice_1556.md"
+}
