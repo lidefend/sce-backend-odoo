@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple
 
 from .dictionary_scope_projection import (
+    COMPANY_SCOPE,
     DELIVERED_SCOPES,
     DISPOSITION_DELIVERED,
     DISPOSITION_UNKNOWN_SCOPE,
@@ -178,9 +179,14 @@ def _fetch_home_blocks(
         authorized_companies,
     )
     grouped: Dict[Tuple[str, int], List[Tuple[int, str, Any]]] = {}
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
+        if scope_type == COMPANY_SCOPE and scope_ref != current_company:
+            continue
         role_code, reason = scope_disposition(
             scope_type,
             scope_ref,
@@ -214,22 +220,26 @@ def _fetch_home_blocks(
     if not grouped:
         return []
 
-    return [
-        {
+    result = []
+    for (role_code, company_id), blocks in sorted(
+        grouped.items(), key=lambda item: (str(item[0][0]), item[0][1])
+    ):
+        block_keys = []
+        seen = set()
+        for _sequence, block_key, _owner in sorted(
+            blocks,
+            key=lambda item: (item[0], item[1], item[2]),
+        ):
+            if block_key in seen:
+                continue
+            seen.add(block_key)
+            block_keys.append(block_key)
+        result.append({
             "role_code": role_code,
             "company_id": company_id or False,
-            "blocks": [
-                item[1]
-                for item in sorted(
-                    blocks,
-                    key=lambda item: (item[0], item[1], item[2]),
-                )
-            ],
-        }
-        for (role_code, company_id), blocks in sorted(
-            grouped.items(), key=lambda item: (str(item[0][0]), item[0][1])
-        )
-    ]
+            "blocks": block_keys,
+        })
+    return result
 
 
 def apply_dictionary_startup_data(env, data: Dict[str, Any]) -> Dict[str, Any]:

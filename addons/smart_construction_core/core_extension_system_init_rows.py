@@ -8,6 +8,7 @@ from odoo import fields
 from odoo.exceptions import AccessError
 
 from odoo.addons.smart_core.core.dictionary_scope_projection import (
+    COMPANY_SCOPE,
     GLOBAL_BUCKET,
     authorized_company_references,
     deliverable_scope_domain,
@@ -34,12 +35,13 @@ def safe_search_read(
     fields: List[str],
     limit: int = 6,
     sudo: bool = False,
+    order: str = "write_date desc, id desc",
 ) -> List[Dict[str, Any]]:
     if model_name not in env:
         return []
     model = env[model_name].sudo() if sudo else env[model_name]
     try:
-        return model.search_read(domain, fields=fields, limit=limit, order="write_date desc, id desc")
+        return model.search_read(domain, fields=fields, limit=limit, order=order)
     except AccessError:
         return []
     except Exception as exc:
@@ -507,6 +509,7 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
         fields=dictionary_fields(env),
         limit=200,
         sudo=True,
+        order="sequence asc, id asc",
     )
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
     for row in rows:
@@ -587,11 +590,17 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
         fields=dictionary_fields(env),
         limit=200,
         sudo=True,
+        order="sequence asc, id asc",
     )
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))
+        if scope_type == COMPANY_SCOPE and scope_ref != current_company:
+            continue
         role_code, _reason = scope_disposition(
             scope_type,
             scope_ref,
@@ -638,13 +647,19 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
                 str(item.get("block_key") or ""),
             ),
         )
-        contract_rows.append(
-            {
-                "role_code": role_code,
-                "company_id": company_id or False,
-                "blocks": [str(item.get("block_key") or "") for item in sorted_blocks if str(item.get("block_key") or "")],
-            }
-        )
+        block_keys = []
+        seen = set()
+        for item in sorted_blocks:
+            block_key = str(item.get("block_key") or "")
+            if not block_key or block_key in seen:
+                continue
+            seen.add(block_key)
+            block_keys.append(block_key)
+        contract_rows.append({
+            "role_code": role_code,
+            "company_id": company_id or False,
+            "blocks": block_keys,
+        })
 
     return sorted(
         contract_rows,

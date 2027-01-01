@@ -17,7 +17,10 @@ from odoo.addons.smart_core.core.system_init_dictionary_data_helper import (
 )
 from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
 
-from ..core_extension_system_init_rows import build_role_entry_contract_rows
+from ..core_extension_system_init_rows import (
+    build_home_block_contract_rows,
+    build_role_entry_contract_rows,
+)
 
 
 @tagged('post_install', '-at_install', 'dictionary_scope_delivery')
@@ -155,8 +158,14 @@ class TestDictionaryScopeDelivery(TransactionCase):
             ])],
         })
 
-    def principal_env(self, user):
-        context = dict(self.env.context, allowed_company_ids=user.company_ids.ids)
+    def principal_env(self, user, current_company=None):
+        allowed = list(user.company_ids.ids)
+        if current_company:
+            allowed = [
+                current_company.id,
+                *[company_id for company_id in allowed if company_id != current_company.id],
+            ]
+        context = dict(self.env.context, allowed_company_ids=allowed)
         return self.env(user=user, context=context)
 
     def delivered_role_entries(self, data):
@@ -381,3 +390,98 @@ class TestDictionaryScopeDelivery(TransactionCase):
             {first.company_id.id, second.company_id.id},
         )
         self.assertEqual(len(extension_groups), 2)
+
+    def test_company_home_blocks_follow_current_company_and_are_deduplicated(self):
+        Dictionary = self.env['sc.dictionary'].sudo()
+        rows = (
+            ('dsl.home.current.a', self.customer_company, True),
+            ('dsl.home.current.a', self.second_customer_company, False),
+            ('dsl.home.current.b', self.customer_company, False),
+            ('dsl.home.current.b', self.second_customer_company, True),
+            ('dsl.home.current.both', self.customer_company, True),
+            ('dsl.home.current.both', self.second_customer_company, True),
+        )
+        for block_code, company, enabled in rows:
+            Dictionary.create({
+                'name': '%s %s' % (block_code, company.id),
+                'code': block_code,
+                'type': 'home_block',
+                'scope_type': 'company',
+                'scope_ref': str(company.id),
+                'company_id': company.id,
+                'value_json': {'is_enabled': enabled},
+                'sequence': 100,
+            })
+        multi_user = self.env['res.users'].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            'name': 'Dict scope home switcher',
+            'login': 'dict-scope-home-switcher',
+            'company_id': self.customer_company.id,
+            'company_ids': [Command.set([
+                self.customer_company.id,
+                self.second_customer_company.id,
+            ])],
+            'groups_id': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('base.group_multi_company').id,
+            ])],
+        })
+
+        for company, included, excluded in (
+            (self.customer_company, 'dsl.home.current.a', 'dsl.home.current.b'),
+            (self.second_customer_company, 'dsl.home.current.b', 'dsl.home.current.a'),
+        ):
+            with self.subTest(company=company.name):
+                principal = self.principal_env(multi_user, company)
+                startup_blocks = [
+                    block
+                    for group in apply_dictionary_startup_data(principal, {}).get('home_blocks') or []
+                    for block in group.get('blocks') or []
+                ]
+                self.assertIn(included, startup_blocks)
+                self.assertNotIn(excluded, startup_blocks)
+                self.assertEqual(startup_blocks.count('dsl.home.current.both'), 1)
+
+                extension_blocks = [
+                    block
+                    for group in build_home_block_contract_rows(principal)
+                    for block in group.get('blocks') or []
+                ]
+                self.assertIn(included, extension_blocks)
+                self.assertNotIn(excluded, extension_blocks)
+                self.assertEqual(extension_blocks.count('dsl.home.current.both'), 1)
+
+    def test_both_producers_apply_the_same_dictionary_limit_order(self):
+        Dictionary = self.env['sc.dictionary'].sudo()
+        created = Dictionary.create([
+            {
+                'name': 'Same sequence row %03d' % index,
+                'code': 'dsl.limit.order.%03d' % index,
+                'type': 'role_entry',
+                'scope_type': 'role',
+                'scope_ref': 'pm',
+                'company_id': self.customer_company.id,
+                'value_json': {'entry_type': 'menu', 'is_enabled': True},
+                'sequence': 500,
+            }
+            for index in range(201)
+        ])
+        principal = self.principal_env(self.customer_user)
+
+        startup_codes = {
+            entry.get('entry_key')
+            for group in apply_dictionary_startup_data(principal, {}).get('role_entries') or []
+            for entry in group.get('entries') or []
+            if str(entry.get('entry_key') or '').startswith('dsl.limit.order.')
+        }
+        extension_codes = {
+            entry.get('entry_key')
+            for group in build_role_entry_contract_rows(principal)
+            for entry in group.get('entries') or []
+            if str(entry.get('entry_key') or '').startswith('dsl.limit.order.')
+        }
+
+        self.assertEqual(startup_codes, extension_codes)
+        self.assertTrue(startup_codes)
+        self.assertNotIn(created[-1].code, startup_codes)

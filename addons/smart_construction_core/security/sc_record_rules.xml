@@ -38,12 +38,13 @@
             <field name="global" eval="True"/>
         </record>
 
-        <!-- Product business dictionaries are shared; company-scoped
-             enterprise extensions remain within the active companies. -->
+        <!-- Global product definitions are shared. Enterprise rows require a
+             verified company owner; unowned role/company rows stay visible
+             only to product maintenance until their ownership is resolved. -->
         <record id="rule_sc_dictionary_company_scope" model="ir.rule">
-            <field name="name">SC Dictionary - shipped defaults or active company extensions</field>
+            <field name="name">SC Dictionary - global definitions or verified company extensions</field>
             <field name="model_id" ref="model_sc_dictionary"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="domain_force">['|', '&amp;', ('scope_type', '=', 'global'), ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
             <field name="perm_create" eval="True"/>

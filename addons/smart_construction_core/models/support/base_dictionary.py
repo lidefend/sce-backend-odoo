@@ -204,6 +204,12 @@ class ScDictionary(models.Model):
                     raise AccessError("产品标准来源不能由企业配置修改。")
             elif not maintainer and record.is_product_default:
                 raise AccessError("产品标准字典只能由产品发布管理维护。")
+            if (
+                not maintainer
+                and not record.company_id
+                and str(record.scope_type or "").strip() != "global"
+            ):
+                raise AccessError("归属待核实的企业字典只能由产品维护。")
 
             merged = dict(values)
             for field_name in ("scope_type", "scope_ref", "company_id"):
@@ -240,8 +246,13 @@ class ScDictionary(models.Model):
         return True
 
     def unlink(self):
-        if not self._sc_is_product_maintainer() and any(
-            self.mapped("is_product_default")
-        ):
-            raise AccessError("产品标准字典不能由企业配置删除。")
+        if not self._sc_is_product_maintainer():
+            if any(self.mapped("is_product_default")):
+                raise AccessError("产品标准字典不能由企业配置删除。")
+            if any(
+                not record.company_id
+                and str(record.scope_type or "").strip() != "global"
+                for record in self
+            ):
+                raise AccessError("归属待核实的企业字典不能由企业配置删除。")
         return super().unlink()

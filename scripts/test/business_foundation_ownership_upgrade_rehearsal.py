@@ -2,6 +2,7 @@
 import json
 import os
 
+from psycopg2 import IntegrityError
 from odoo import api
 
 
@@ -191,6 +192,7 @@ def _evidence(env, state, phase):
             "sequence_prefix": state["sequence_prefix"],
             "old_constraint_removed": True,
             "scope_variants": 2,
+            "duplicate_rejected": True,
         }, ensure_ascii=False),
         flush=True,
     )
@@ -366,6 +368,21 @@ def run(env):
         })
         assert second.company_id == company_b
         state["second_dictionary_id"] = second.id
+        duplicate_rejected = False
+        try:
+            with env.cr.savepoint():
+                env["sc.dictionary"].sudo().create({
+                    "name": "PC-05 duplicate company A scope",
+                    "code": "PC05_UPGRADE_DICTIONARY",
+                    "type": "project_type",
+                    "scope_type": "company",
+                    "scope_ref": str(state["company_a_id"]),
+                })
+        except IntegrityError:
+            duplicate_rejected = True
+        assert duplicate_rejected, (
+            "same company/scope duplicate dictionary code must be rejected"
+        )
         params.set_param(STATE_KEY, json.dumps(state, ensure_ascii=False))
     _evidence(env, state, phase)
     if phase == "after_upgrade_1":

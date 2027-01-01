@@ -255,6 +255,49 @@ class TestBusinessFoundationOwnership(BusinessTransactionCase):
         ).write({"name": "企业 A 项目经理入口（更新）"})
         self.assertEqual(role_a.name, "企业 A 项目经理入口（更新）")
 
+    def test_unowned_enterprise_dictionary_remains_product_maintenance_only(self):
+        Dictionary = self.env["sc.dictionary"].sudo()
+        unowned = Dictionary.create({
+            "name": "归属待核实角色字典",
+            "code": "PC05_UNOWNED_ENTERPRISE_DICTIONARY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": self.role_a.code,
+            "company_id": self.company_a.id,
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
+        self.env.cr.execute(
+            "UPDATE sc_dictionary SET company_id = NULL WHERE id = %s",
+            (unowned.id,),
+        )
+        unowned.invalidate_recordset(["company_id"])
+        shipped_global = self.env.ref(
+            "smart_construction_core.seed_dict_doc_type_drawing"
+        )
+
+        for manager, company in (
+            (self.manager_a, self.company_a),
+            (self.manager_b, self.company_b),
+        ):
+            with self.subTest(company=company.name):
+                visible = self.env["sc.dictionary"].with_user(manager).with_context(
+                    allowed_company_ids=[company.id]
+                )
+                self.assertFalse(visible.search([("id", "=", unowned.id)]))
+                self.assertTrue(visible.search([("id", "=", shipped_global.id)]))
+                with self.assertRaises(AccessError), self.env.cr.savepoint():
+                    unowned.with_user(manager).with_context(
+                        allowed_company_ids=[company.id]
+                    ).write({"name": "企业尝试认领"})
+                with self.assertRaises(AccessError), self.env.cr.savepoint():
+                    unowned.with_user(manager).with_context(
+                        allowed_company_ids=[company.id]
+                    ).unlink()
+
+        unowned.invalidate_recordset(["company_id", "name"])
+        self.assertFalse(unowned.company_id)
+        self.assertEqual(unowned.name, "归属待核实角色字典")
+
     def test_enterprise_cost_and_stage_extensions_remain_maintainable(self):
         CostCode = self.env["project.cost.code"]
         cost_code = CostCode.with_user(self.manager_a).create({

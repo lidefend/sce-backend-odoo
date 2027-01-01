@@ -37,7 +37,7 @@ Generated from repository source files. This report is informational during the 
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3262 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
+| 3263 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3138 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
@@ -271,6 +271,7 @@ Generated from repository source files. This report is informational during the 
 | 893 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 892 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 885 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
@@ -279,7 +280,6 @@ Generated from repository source files. This report is informational during the 
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 872 | Python source | `scripts/release/release_candidate.py` |
 | 871 | Python source | `addons/smart_core/identity/identity_resolver.py` |
-| 870 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
 | 867 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
@@ -360,7 +360,7 @@ Generated from repository source files. This report is informational during the 
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3262 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
+| 3263 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3138 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
