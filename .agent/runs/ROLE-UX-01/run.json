@@ -60,19 +60,10 @@
         "frontend/apps/web/scripts/native_section_navigation_test.ts"
       ],
       "kind": "offline"
-    },
-    "role_browser": {
-      "target": "verify.frontend.purchase_draft.browser",
-      "kind": "runtime",
-      "inputs": [
-        "scripts/verify/business_closure_browser.mjs",
-        "scripts/dev/frontend_release_disposable.py"
-      ],
-      "selector": "SC_FE_STD_02=1 exercises installed role and user flows."
     }
   },
   "blockers": [],
-  "next_exact_step": "Exercise installed role list, create, edit, cancel, publish and assignment on the managed disposable browser carrier.",
+  "next_exact_step": "When issue 1550 supplies the role sections, verify the role list, detail and assignment preview with the published display contract.",
   "id": "ROLE-UX-01",
   "branch": "feature/role-ux-01",
   "status": "verification_pending",
@@ -85,13 +76,15 @@
     ],
     "browser": "Chromium, 1280px and 390px, synthetic role contracts: group disclosure and focus; simultaneous activation; sibling and conditional notebooks; keyed record change; partial member names; search, typing during load, Escape return; Space/Enter action once each.",
     "log": "frontend/apps/web/.runtime/role-ux/browser-full.log",
-    "coverage_limit": "Installed workflows require the disposable end-to-end carrier.",
+    "coverage_limit": "Actual Vue components and a synthetic display contract. The installed authorization workflow run was stopped at owner direction before browser role checks.",
     "local_checks": [
       ".runtime/native-layout.log",
       ".runtime/typecheck-final.log",
       ".runtime/lane.log",
       ".runtime/extended.log",
       ".runtime/recheck.log"
-    ]
+    ],
+    "geometry": "390px, 768px, 1280px: no horizontal document overflow with details closed/open or lookup dialog opened/dismissed; dialog within viewport.",
+    "geometry_log": "frontend/apps/web/.runtime/role-ux/geometry.log"
   }
 }
