@@ -578,6 +578,7 @@
     "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
     "feature/template-observation-03-main": ".agent/runs/DEV-VERIFY-TEMPLATE-OBSERVATION-03/run.json",
     "feature/dev-verify-template-reuse-03": ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-03/run.json",
+    "feature/verify-monetary-aggregation-1561": ".agent/runs/NATIVE-FIELD-AGGREGATION-1561/run.json",
     "feature/contract-create-id-1560": ".agent/runs/CONTRACT-CREATE-IDENTITY-1560/run.json"
   }
 }
