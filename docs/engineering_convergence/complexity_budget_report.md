@@ -90,15 +90,15 @@ Generated from repository source files. This report is informational during the 
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
-| 1789 | Python source | `scripts/dev/local_test_runner.py` |
+| 1793 | Python source | `scripts/dev/local_test_runner.py` |
 | 1774 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
+| 1758 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1745 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
-| 1723 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1687 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1687 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
@@ -411,7 +411,7 @@ Generated from repository source files. This report is informational during the 
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
-| 1789 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
+| 1793 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
 | 1774 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 
 ## Interpretation

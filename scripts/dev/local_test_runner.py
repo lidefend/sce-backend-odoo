@@ -795,17 +795,16 @@ def template_database_name(template_module):
     return name
 
 
-def swap_restored_template(pg, env, template, attempt):
-    """Atomically exchange the verified attempt and the old local template."""
-    if not ATTEMPT_DATABASE_RE.fullmatch(attempt) or not re.fullmatch(
-        r'sc_test_template__[a-z][a-z0-9_]*', template
-    ):
+def swap_restored_template(pg, env, template, attempt, key):
+    """Publish the restored template and its database identity in one transaction."""
+    if not ATTEMPT_DATABASE_RE.fullmatch(attempt):
         raise ValueError('invalid template swap identity')
+    comment = template_database_comment_sql(template, key)
     spare = attempt + '_old'
     command(pg + ['psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
                   f'BEGIN; ALTER DATABASE {template} RENAME TO {spare}; '
                   f'ALTER DATABASE {attempt} RENAME TO {template}; '
-                  f'ALTER DATABASE {spare} RENAME TO {attempt}; COMMIT'], env)
+                  f'ALTER DATABASE {spare} RENAME TO {attempt}; {comment}; COMMIT'], env)
 
 
 def template_marker(template_module):
@@ -854,15 +853,19 @@ def template_database_comment(dc, env, template_database):
     ).stdout.strip()
 
 
-def set_template_database_comment(dc, env, template_database, key):
+def template_database_comment_sql(template_database, key):
     if (
         not re.fullmatch(r'sc_test_template__[a-z][a-z0-9_]*', template_database)
         or not re.fullmatch('[a-f0-9]{64}', str(key or ''))
     ):
         raise ValueError('invalid template identity')
+    return f"COMMENT ON DATABASE {template_database} IS '{key}'"
+
+
+def set_template_database_comment(dc, env, template_database, key):
     command(
         dc + ['exec', '-T', 'db', 'psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
-              "COMMENT ON DATABASE " + template_database + " IS '" + key + "'"],
+              template_database_comment_sql(template_database, key)],
         env,
     )
 
@@ -1377,15 +1380,16 @@ def run_local(argv, counters):
                             if (image_identity(config, env) != image_id
                                     or hashlib.sha256(args.env_file.read_bytes()).hexdigest() != profile_sha):
                                 raise ValueError('test environment changed before publishing the template')
-                            swap_restored_template(pg, runtime_env, template_database, database)
+                            swap_restored_template(pg, runtime_env, template_database, database, template_key)
                         finally:
+                            # On commit this name holds the old slot; on rollback it holds the staging copy.
                             command(pg + ['dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
                     template_restore_seconds = (
                         time.monotonic() - restore_started
                     )
                     if archive_restored:
                         archive_origin = 'local'
-                if archive_restored:
+                if archive_restored and not template_exists:
                     set_template_database_comment(
                         dc,
                         runtime_env,
