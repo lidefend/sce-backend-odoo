@@ -252,7 +252,12 @@ def select_configuration_consumer_rows(
     for requirement in requirements:
         if not isinstance(requirement, dict):
             raise ValueError("invalid configuration consumer requirement")
+        source = requirement.get("source") or {}
+        if not isinstance(source, dict):
+            source = {"path": str(source)}
         requirement_models = set(requirement.get("models") or ())
+        if source.get("record_model") == "ir.ui.view":
+            requirement_models.clear()
         requirement_actions = set(requirement.get("actions") or ())
         requirement_menus = set(requirement.get("menus") or ())
         rows = [
@@ -263,9 +268,6 @@ def select_configuration_consumer_rows(
             or row["menu_xmlid"] in requirement_menus
         ]
         if not rows:
-            source = requirement.get("source") or {}
-            if not isinstance(source, dict):
-                source = {"path": str(source)}
             if (
                 source.get("record_model") == "ir.ui.view"
                 and source.get("native_view_id") in verified_native_views
@@ -951,7 +953,30 @@ class ConfigurationFactReconciliationMixin:
         self.assertTrue(matrix_path, "formal product entry matrix is unavailable")
         with matrix_path.open(encoding="utf-8", newline="") as handle:
             all_rows = list(csv.DictReader(handle))
+        for requirement in requirements:
+            source = requirement["source"]
+            if source["record_model"] != "ir.ui.view":
+                continue
+            view = self.env.ref(source["xmlid"])
+            if requirement["actions"]:
+                # Explicit auxiliary parent bindings are checked against the installed action above.
+                continue
+            for row in all_rows:
+                if row["model"] != view.model:
+                    continue
+                menu = self.env.ref(row["menu_xmlid"])
+                window = self.env.ref(row["action_xmlid"])
+                if not menu.active or menu.action != window or window._name != "ir.actions.act_window":
+                    continue
+                for view_id, mode in window.views:
+                    if mode != view.type:
+                        continue
+                    effective = self.env[view.model].get_view(view_id=view_id, view_type=mode, action_id=window.id)
+                    primary = self.env["ir.ui.view"].browse(effective["id"])
+                    if view == primary or (view.mode == "extension" and view in primary._get_inheriting_views()):
+                        requirement["menus"].append(row["menu_xmlid"])
         self._resolve_related_menu_consumers(requirements, all_rows)
+        self._resolve_project_form_consumers(requirements, all_rows)
         verified_native_views = set(verified_native_views)
         verified_native_views.update(self._assert_contract_ledger_native_consumers(requirements))
         verified_native_views.update(self._assert_material_storage_native_consumers(requirements))
@@ -963,6 +988,60 @@ class ConfigurationFactReconciliationMixin:
             )
         except ValueError as exc:
             self.fail(str(exc))
+
+    def _resolve_project_form_consumers(self, requirements, rows):
+        """Trace the installed project and tender form buttons to their exact targets."""
+        target_models = {"construction.work.breakdown", "sc.project.stage.requirement.item"}
+        targets = {}
+        for requirement in requirements:
+            source = requirement["source"]
+            if source["record_model"] in {"ir.ui.view", "ir.actions.act_window"} and source["target_model"] in target_models:
+                targets[source["record_model"], self.env.ref(source["xmlid"]).id] = requirement
+        if not targets:
+            return
+        project = self.env["project.project"].create({"name": "Project form consumer verification", "lifecycle_state": "in_progress"})
+        for row in rows:
+            if row["model"] not in {"project.project", "tender.bid"}:
+                continue
+            menu = self.env.ref(row["menu_xmlid"])
+            parent = self.env.ref(row["action_xmlid"])
+            if not menu.active or menu.action != parent or parent.res_model != row["model"]:
+                continue
+            modes = {mode: view for view, mode in parent.views}
+            if "form" not in modes:
+                continue
+            form = self.env[row["model"]].get_view(
+                view_id=modes["form"], view_type="form", action_id=parent.id,
+            )
+            arch = etree.fromstring(form["arch"].encode())
+            windows = self.env["ir.actions.act_window"]
+            if row["model"] == "project.project":
+                for method in ("action_view_stage_requirements", "action_open_wbs"):
+                    for button in arch.xpath("//button[@type='object' and @name=$method]", method=method):
+                        if safe_eval(button.get("invisible") or "False", {"lifecycle_state": project.lifecycle_state}):
+                            continue
+                        result = getattr(project, method)()
+                        if result.get("type") == "ir.actions.act_window" and result.get("id"):
+                            windows |= windows.browse(result["id"]).exists()
+            else:
+                ids = [int(name) for name in arch.xpath("//button[@type='action']/@name") if name.isdecimal()]
+                windows |= windows.browse(ids).exists()
+                if arch.xpath("//button[@type='object' and @name='action_open_project_wbs']"):
+                    tender = self.env["tender.bid"].create({"project_id": project.id, "tender_name": "WBS consumer"})
+                    result = tender.action_open_project_wbs()
+                    windows |= windows.browse(result["id"]).exists()
+            for window in windows:
+                if window.res_model not in target_models:
+                    continue
+                delivered = [("ir.actions.act_window", window.id)]
+                for view_id, mode in window.views:
+                    if mode == "tree":
+                        view = self.env[window.res_model].get_view(view_id=view_id, view_type=mode, action_id=window.id)
+                        delivered.append(("ir.ui.view", view["id"]))
+                for identity in delivered:
+                    requirement = targets.get(identity)
+                    if requirement and row["menu_xmlid"] not in requirement["menus"]:
+                        requirement["menus"].append(row["menu_xmlid"])
 
     def _assert_material_storage_native_consumers(self, requirements):
         sources = {requirement["source"]["xmlid"] for requirement in requirements}
@@ -1100,10 +1179,28 @@ class ConfigurationFactReconciliationMixin:
         # A designed scene can be the sole consumer of a leaf without an
         # act_window. Prove its installed placement and generated route here.
         declarations = {row["menu_xmlid"]: row for row in scene_entry_declarations()}
+        archived = set()
+        for path, identity, model in changed_records:
+            active = scope.get("changed_values", {}).get(path, {}).get(identity, {}).get("active")
+            if model == "ir.ui.menu" and active and not self.env.ref(
+                identity if "." in identity else f"{CONFIGURATION_MODULE}.{identity}"
+            ).active:
+                archived.add(identity)
         matrix_records = []
         scenes = set()
         for path, identity, model in dict.fromkeys(changed_records):
             xmlid = identity if "." in identity else CONFIGURATION_MODULE + "." + identity
+            if model == "ir.ui.menu" and identity in archived:
+                from odoo.addons.smart_core.delivery.runtime_route_authority import published_menu_ids, published_route_authority
+                from odoo.addons.smart_construction_scene.services.capability_scene_targets import native_capability_targets_by_menu
+
+                menu = self.env.ref(xmlid)
+                published = published_menu_ids(published_route_authority(self.env))
+                self.assertTrue(published, "published navigation evidence is empty")
+                self.assertNotIn(menu.id, published, xmlid)
+                self.assertNotIn(xmlid, native_capability_targets_by_menu(self.env), xmlid)
+                self.assertNotIn(xmlid, declarations)
+                continue
             if model != "ir.ui.menu" or xmlid not in declarations or self.env.ref(xmlid).action:
                 matrix_records.append((path, identity, model))
                 continue
@@ -1121,14 +1218,14 @@ class ConfigurationFactReconciliationMixin:
                                         "target": {"route": "/s/" + key}}])
             scenes.add(key)
         if not matrix_records:
-            return len(scenes)
+            return len(scenes) + len(archived)
         all_rows, rows = self._configuration_consumer_rows(
             scope,
             matrix_records,
             verified_native_views,
         )
         if not rows:
-            return len(scenes)
+            return len(scenes) + len(archived)
         adapter = type(
             "_ScopedConfigurationConsumerAudit",
             (ProductCapabilityContractFacts,),
@@ -1147,7 +1244,7 @@ class ConfigurationFactReconciliationMixin:
         root = self.env.ref("base.user_root")
         if company_actor is None:
             audit(self.env, root, rows)
-            return len(rows) + len(scenes)
+            return len(rows) + len(scenes) + len(archived)
 
         from odoo.addons.smart_core.delivery.runtime_route_authority import (
             published_menu_ids, published_route_authority,
@@ -1163,7 +1260,7 @@ class ConfigurationFactReconciliationMixin:
                 actor = company_actor()
                 audit(self.env(context=actor.context), actor.user, company_rows)
                 fixture.rollback()
-        return len(rows) + len(scenes)
+        return len(rows) + len(scenes) + len(archived)
 
     def _assert_initialization_functions(self, path, expected):
         relative = path.removeprefix(CONFIGURATION_PREFIX)

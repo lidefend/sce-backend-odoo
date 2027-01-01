@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: CONFIGURATION-CONSUMER-PROOF-1573
+  title: 安装态配置消费证据
+  status: active
+  formal_product_layer: P4
+  layer_target: 产品事实验证
+  module: [smart_construction_core/tests]
+  standard_vs_user_specific: platform_standard
+  objective: 核对正式入口、按钮动作与实际生效视图，拒绝同模型错误归因。
+  blast_radius:
+    exclusions: [前端产品代码, 授权规则, 运行时协议]
+  acceptance: [真实按钮消费, 同模型不同视图反例, 无消费者反例]

@@ -582,6 +582,7 @@
     "feature/contract-create-id-1560": ".agent/runs/CONTRACT-CREATE-IDENTITY-1560/run.json",
     "feature/native-candidate-context-1564": ".agent/runs/NATIVE-CANDIDATE-CONTEXT-1564/run.json",
     "feature/project-backend-1557": ".agent/runs/PROJECT-BACKEND-1557/run.json",
-    "fix/payment-fixture-date-1568": ".agent/runs/PAYMENT-FIXTURE-DATE-1568/run.json"
+    "fix/payment-fixture-date-1568": ".agent/runs/PAYMENT-FIXTURE-DATE-1568/run.json",
+    "feature/configuration-consumer-proof-1573": ".agent/runs/CONFIGURATION-CONSUMER-PROOF-1573/run.json"
   }
 }
