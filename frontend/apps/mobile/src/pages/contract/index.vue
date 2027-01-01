@@ -105,7 +105,7 @@
         <view v-for="id in Array.from(relationPicker.selected)" :key="id" class="relation-block__row">
           <text class="relation-block__summary">{{ relationPicker.labels.get(id) || `#${id}` }}</text>
           <button v-if="relationPicker.multiple || !relationPicker.field.required"
-            class="relation-block__remove" :disabled="relationPicker.creating" @click="removeRelationSelection(id)">{{ relationPicker.multiple ? '移除' : '清空' }}</button>
+            class="relation-block__remove" :disabled="relationPicker.creating || relationPicker.stale" @click="removeRelationSelection(id)">{{ relationPicker.multiple ? '移除' : '清空' }}</button>
         </view>
         <RelationPickerSearchControls v-if="relationPicker.controls"
           :controls="relationPicker.controls" :selection="relationPicker.selection" :facets="relationPicker.result?.facets"
@@ -129,7 +129,7 @@
             <text>{{ group.label }}</text>
             <view v-for="option in group.rows" :key="option.id" class="relation-block__row">
               <text class="relation-block__summary">{{ option.label }}</text>
-              <button class="relation-block__edit" :disabled="relationPicker.creating || relationPicker.selected.has(option.id)"
+              <button class="relation-block__edit" :disabled="relationPicker.creating || relationPicker.stale || relationPicker.selected.has(option.id)"
                 @click="chooseRelationOption(option.id, group.key)">{{ relationPicker.selected.has(option.id) ? '已选' : '选择' }}</button>
             </view>
             <text v-if="group.pageNotice">{{ group.pageNotice }}</text>
@@ -145,7 +145,7 @@
         </view>
         <view v-for="option in relationPicker.options" :key="option.id" class="relation-block__row">
           <text class="relation-block__summary">{{ option.label }}</text>
-          <button class="relation-block__edit" :disabled="relationPicker.creating || relationPicker.selected.has(option.id)"
+          <button class="relation-block__edit" :disabled="relationPicker.creating || relationPicker.stale || relationPicker.selected.has(option.id)"
             @click="chooseRelationOption(option.id)">{{ relationPicker.selected.has(option.id) ? '已选' : '选择' }}</button>
         </view>
         <text v-if="relationPicker.loading">正在加载候选…</text>
@@ -160,7 +160,7 @@
       <view class="relation-editor__actions">
         <button class="relation-editor__cancel" @click="closeRelationPicker">取消</button>
         <button class="relation-editor__save"
-          :disabled="relationPicker.creating || (!relationPicker.multiple && relationPicker.field.required && !relationPicker.selected.size)"
+          :disabled="!canApplyRelationSelection(relationPicker)"
           @click="confirmRelationSelection">应用选择</button>
       </view>
     </view>
@@ -517,7 +517,7 @@ import {
 } from './fieldSelection';
 import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from './many2manyMembers';
 import {
-  bindRelationPickerQuickCreate, commitMany2oneSelection, executeRelationPickerQuickCreate, hasRelationCandidateAuthority, relationCandidateLabelParams, relationCandidateParams, readMany2oneIdentity, readRelationOption,
+  bindRelationPickerQuickCreate, canApplyRelationSelection, commitMany2oneSelection, executeRelationPickerQuickCreate, hasRelationCandidateAuthority, relationCandidateLabelParams, relationCandidateParams, readMany2oneIdentity, readRelationOption,
   readRelationCandidatePage, type RelationOption,
   indexRelationPickerOccurrences, relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, readRelationPickerSearchPage,
 } from './relationCandidates';
@@ -2648,7 +2648,7 @@ function chooseRelationOption(id: number, groupKey?: string) {
 
 function removeRelationSelection(id: number) {
   const editor = relationPicker.value;
-  if (!editor?.ownsDraft() || editor.creating || (!editor.multiple && editor.field.required) || !editor.selected.has(id)) return;
+  if (!editor?.ownsDraft() || editor.creating || editor.stale || (!editor.multiple && editor.field.required) || !editor.selected.has(id)) return;
   const selected = toggleMemberSelection(editor.selected, [], id);
   relationPicker.value = { ...editor, selected };
 }
@@ -2661,7 +2661,7 @@ function closeRelationPicker() {
 
 function confirmRelationSelection() {
   const editor = relationPicker.value;
-  if (!editor?.ownsDraft() || editor.creating) return;
+  if (!editor?.ownsDraft() || !canApplyRelationSelection(editor)) return;
   const previous = records.value[0]?.[editor.field.fieldCode];
   if (editor.multiple) {
     const selection = [...editor.selected];
