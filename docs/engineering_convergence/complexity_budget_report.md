@@ -69,8 +69,8 @@ Generated from repository source files. This report is informational during the 
 | 2086 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2050 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2043 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
@@ -226,10 +226,10 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1060 | Python source | `addons/smart_core/models/platform_namespace.py` |
 | 1055 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
+| 1042 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1033 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 1029 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1024 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
-| 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1008 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
@@ -258,8 +258,8 @@ Generated from repository source files. This report is informational during the 
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 934 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 933 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
+| 932 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
-| 924 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 924 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 920 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
@@ -392,8 +392,8 @@ Generated from repository source files. This report is informational during the 
 | 2086 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2050 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2043 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |

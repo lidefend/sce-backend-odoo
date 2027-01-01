@@ -260,7 +260,7 @@ export async function fetchMyWorkSummary(
   },
 ) {
   const params = {
-    product_workspace: true,
+    product_workspace: 'global',
     limit,
     limit_each: limitEach,
     page: options?.page ?? 1,

@@ -155,8 +155,9 @@
           <field name="requester_id"/>
           <field name="handler_id"/>
           <field name="due_date"/>
-          <field name="source_model"/>
-          <field name="source_res_id"/>
+          <field name="source_model" column_invisible="1"/>
+          <field name="source_res_id" column_invisible="1"/>
+          <field name="source_display"/>
           <field name="state"/>
           <button name="action_open_source" type="object" string="打开来源单据"
                   invisible="not source_model or not source_res_id"/>

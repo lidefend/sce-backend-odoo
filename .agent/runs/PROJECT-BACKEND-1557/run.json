@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f0cca8489c500655c346f49d6919b709f65f60b2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-BACKEND-1557.yaml",
+    ".agent/runs/PROJECT-BACKEND-1557/run.json",
+    "addons/smart_construction_core/handlers/my_work_summary.py",
+    "addons/smart_construction_core/models/core/business_menu_facts.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/core/project_project_financial.py",
+    "addons/smart_construction_core/models/support/work_breakdown.py",
+    "addons/smart_construction_core/services/baseline_readiness.py",
+    "addons/smart_construction_core/services/review_work_item_service.py",
+    "addons/smart_construction_core/tests/test_boq_version_contract.py",
+    "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+    "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/views/core/execution_structure_views.xml",
+    "addons/smart_construction_core/views/core/project_overview_views.xml",
+    "addons/smart_construction_core/views/core/project_views.xml",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/ops/iterations/project_backend_1557.md",
+    "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/router/index.ts"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "受管一次性合成数据库"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "项目入口和工程分配专项，绑定实际安装态。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "当前候选的集成及产品事实"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/business_menu_facts.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/core/project_project_financial.py",
+        "addons/smart_construction_core/models/support/work_breakdown.py",
+        "addons/smart_construction_core/services/baseline_readiness.py",
+        "addons/smart_construction_core/tests/test_boq_version_contract.py",
+        "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/core/execution_structure_views.xml",
+        "addons/smart_construction_core/views/core/project_overview_views.xml",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_core/handlers/my_work_summary.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "修正项目模型和原生视图，回放登记场景。",
+  "id": "PROJECT-BACKEND-1557",
+  "branch": "feature/project-backend-1557",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PROJECT-BACKEND-1557.yaml",
+  "record": "docs/ops/iterations/project_backend_1557.md"
+}

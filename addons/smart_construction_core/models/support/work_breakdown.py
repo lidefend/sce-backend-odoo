@@ -128,14 +128,16 @@ class ConstructionWorkBreakdown(models.Model):
         "construction.execution.scope", "wbs_id", string="执行范围"
     )
 
-    boq_quantity_total = fields.Float(
-        "兼容工程量合计",
-        compute="_compute_totals",
-        store=True,
-        recursive=True,
+    allocation_quantity_display = fields.Char(
+        "本级分配工程量", compute="_compute_allocation_quantity_display", compute_sudo=False,
+    )
+    allocation_amount_direct = fields.Monetary(
+        "本级分配金额", compute="_compute_totals", store=True, currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     boq_amount_total = fields.Monetary(
-        "分配金额合计",
+        "含下级分配金额",
+        group_operator=False,
         compute="_compute_totals",
         store=True,
         currency_field="currency_id",
@@ -198,7 +200,6 @@ class ConstructionWorkBreakdown(models.Model):
         "execution_scope_ids.allocation_ids.active",
         "execution_scope_ids.allocation_ids.boq_line_id",
         "execution_scope_ids.allocation_ids.allocated_amount",
-        "child_ids.boq_quantity_total",
         "child_ids.boq_amount_total",
         "child_ids.boq_line_count",
     )
@@ -208,9 +209,22 @@ class ConstructionWorkBreakdown(models.Model):
             allocations = rec.execution_scope_ids.mapped("allocation_ids").filtered("active")
             self_amt = sum(allocations.mapped("allocated_amount"))
             child_amt = sum(rec.child_ids.mapped("boq_amount_total"))
-            rec.boq_quantity_total = 0.0
+            rec.allocation_amount_direct = self_amt
             rec.boq_amount_total = self_amt + child_amt
             rec.boq_line_count = len(allocations) + sum(rec.child_ids.mapped("boq_line_count"))
+
+    @api.depends("execution_scope_ids.allocation_ids.active",
+                 "execution_scope_ids.allocation_ids.allocated_quantity",
+                 "execution_scope_ids.allocation_ids.uom_id.name")
+    def _compute_allocation_quantity_display(self):
+        for node in self:
+            quantities = {}
+            for row in node.execution_scope_ids.mapped("allocation_ids").filtered("active"):
+                unit = row.uom_id
+                quantities[unit] = quantities.get(unit, 0.0) + row.allocated_quantity
+            node.allocation_quantity_display = "、".join(
+                f"{quantity:g} {unit.display_name or '未指定单位'}" for unit, quantity in quantities.items()
+            )
 
     @api.constrains("parent_id", "project_id", "plan_id")
     def _check_parent_project(self):

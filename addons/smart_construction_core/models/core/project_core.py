@@ -1471,15 +1471,22 @@ class ProjectProject(models.Model):
     def action_open_project_cost_ledger(self):
         return self._action_open_related('smart_construction_core.action_project_cost_ledger')
 
+    def action_complete_draft_details(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        action = self.get_formview_action()
+        view = self.env.ref("smart_construction_core.view_project_overview_form")
+        action.update(views=[(view.id, "form")], view_id=view.id, res_id=self.id)
+        return action
+
     def action_view_my_tasks(self):
         """Open tasks for current project with a 'my tasks' filter."""
         self.ensure_one()
         action = self.env.ref("project.action_view_task").read()[0]
         action["domain"] = [
             ("project_id", "=", self.id),
-            "|",
             ("user_ids", "in", [self.env.user.id]),
-            ("user_id", "=", self.env.user.id),
         ]
         ctx = dict(self._context or {})
         ctx.setdefault("default_project_id", self.id)

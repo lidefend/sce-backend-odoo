@@ -522,7 +522,7 @@ class MyWorkSummaryHandler(BaseIntentHandler):
         fields_map = Task._fields
         domain = []
         if "user_ids" in fields_map:
-            domain = [("user_ids", "in", user.id)]
+            domain = [("user_ids", "in", [user.id])]
         elif "user_id" in fields_map:
             domain = [("user_id", "=", user.id)]
         else:
@@ -729,8 +729,16 @@ class MyWorkSummaryHandler(BaseIntentHandler):
         params = params if isinstance(params, dict) else {}
         self._current_project_scope_id = selected_project_id_from_context(params, context)
         if bool(params.get("product_workspace")):
+            workspace_env = self.env
+            if params["product_workspace"] == "global":
+                # A global entry carries the active company, never a last-visited project.
+                keys = ("project_id", "selected_project_id", "current_project_id", "context")
+                params = {key: value for key, value in params.items() if key not in keys}
+                context = {key: value for key, value in context.items() if key not in keys}
+                context["company_id"] = self.env.company.id
+                workspace_env = self.env(context={key: value for key, value in self.env.context.items() if key not in keys})
             product_workspace = CurrentWorkItemService(
-                self.env,
+                workspace_env,
                 params=params,
                 context=context,
             ).build()

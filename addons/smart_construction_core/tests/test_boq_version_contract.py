@@ -171,8 +171,10 @@ class TestBoqVersionContract(TransactionCase):
 
     def test_wbs_is_user_planned_and_can_group_independent_boq_items(self):
         version = self._version("WBS-PLAN")
-        first = self._line(version, code="010101003001")
-        second = self._line(version, code="020202004001")
+        first = self._line(version, code="010101003001", price=100.0)
+        second = self._line(version, code="020202004001", price=100.0)
+        first.quantity = 10.0
+        second.uom_id = self.env.ref("uom.product_uom_meter")
         version.action_validate()
         version.action_publish()
         self.assertFalse(first.work_id | second.work_id)
@@ -237,7 +239,26 @@ class TestBoqVersionContract(TransactionCase):
         self.assertTrue(first.allocation_balanced)
         self.assertTrue(second.allocation_balanced)
         self.assertEqual(first_package.boq_line_count, 2)
-        self.assertEqual(first_package.boq_amount_total, 40.0)
+        self.assertEqual(first_package.boq_amount_total, 1200.0)
+        self.assertEqual(planned_root.boq_amount_total, 1200.0)
+        self.assertEqual(sum((planned_root | first_package | second_package).mapped("allocation_amount_direct")), 1200.0)
+        self.assertEqual(set(first_package.allocation_quantity_display.split("、")),
+                         {f"10 {self.uom.display_name}", f"2 {second.uom_id.display_name}"})
+        self.assertFalse(planned_root.allocation_quantity_display)
+
+    def test_project_entries_keep_record_and_assignment(self):
+        mine = self.env["project.task"].create({
+            "name": "Assigned task", "project_id": self.project.id, "user_ids": [(6, 0, self.env.user.ids)],
+        })
+        self.env["project.task"].create({
+            "name": "Unassigned task", "project_id": self.project.id, "user_ids": [(5, 0, 0)],
+        })
+        self.assertEqual(self.env["project.task"].search(self.project.action_view_my_tasks()["domain"]), mine)
+        self.assertFalse(self.env["project.task"].search(self.other_project.action_view_my_tasks()["domain"]))
+        self.assertEqual(self.project.action_complete_draft_details()["res_id"], self.project.id)
+        for action in (self.project.action_view_project_my_costs(), self.project.action_view_project_my_payments()):
+            self.assertIn(("project_id", "=", self.project.id), action["domain"])
+
 
     def test_wbs_plan_lifecycle_preserves_published_version(self):
         Plan = self.env["construction.wbs.plan"]

@@ -11,6 +11,9 @@ class ProjectProjectFinancial(models.Model):
     _sc_readonly_navigation_button_methods = (
         "action_open_project_contracts",
         "action_view_my_tasks",
+        "action_complete_draft_details",
+        "action_view_project_my_costs",
+        "action_view_project_my_payments",
         "action_view_stage_requirements",
     )
 
@@ -34,6 +37,23 @@ class ProjectProjectFinancial(models.Model):
         available = bool(self._project_contract_entry())
         for project in self:
             project.sc_project_contract_entry_available = available
+
+    def _open_personal_project_action(self, xmlid):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        action = self.env["ir.actions.actions"]._for_xml_id(xmlid)
+        self.env[action["res_model"]].check_access_rights("read")
+        values = {"uid": self.env.uid, "active_id": self.id, "context": self.env.context}
+        declared = safe_eval(action.get("domain") or "[]", values)
+        action["domain"] = expression.AND([declared, [("project_id", "=", self.id)]])
+        return action
+
+    def action_view_project_my_costs(self):
+        return self._open_personal_project_action("smart_construction_core.action_project_cost_ledger_my")
+
+    def action_view_project_my_payments(self):
+        return self._open_personal_project_action("smart_construction_core.action_payment_request_my")
 
     def action_open_project_budgets(self):
         """从项目详情页打开当前项目的预算列表。"""
