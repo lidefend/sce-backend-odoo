@@ -109,6 +109,14 @@ if status == 0:
         or progress.get("create_uid") != before["user"]["id"]
     ):
         raise SystemExit(f"#1498 final progress readback drifted: {progress}")
+    project = after.get("project") or {}
+    if (
+        project.get("progress_entry_count")
+        != project.get("progress_entry_source_count")
+        or project.get("progress_rate_latest")
+        != project.get("progress_rate_latest_source")
+    ):
+        raise SystemExit(f"#1500/#1504 final project progress summary drifted: {project}")
     print("[project.progress.1498] final clean readback PASS")
 else:
     print("[project.progress.1498] browser failed; fixture integrity preserved")

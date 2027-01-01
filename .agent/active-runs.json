@@ -12,6 +12,7 @@
     "audit/material-actual-1495-runtime-20270101": ".agent/runs/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101/run.json",
     "audit/material-stock-1496-runtime-20270101": ".agent/runs/MATERIAL-STOCK-1496-RUNTIME-20270101/run.json",
     "audit/retire-1498-superseded-20270101": ".agent/runs/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101/run.json",
+    "audit/project-progress-1500-1504-20270101": ".agent/runs/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101/run.json",
     "audit/custom-frontend-1489-runtime-20270101": ".agent/runs/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101/run.json",
     "audit/daily-dev-mainline-product-acceptance-closeout-20261009": ".agent/runs/DAILY-DEV-MAINLINE-PRODUCT-ACCEPTANCE-CLOSEOUT/run.json",
     "audit/fe-contract-runtime-00-20261012": ".agent/runs/FE-CONTRACT-RUNTIME-00/run.json",
