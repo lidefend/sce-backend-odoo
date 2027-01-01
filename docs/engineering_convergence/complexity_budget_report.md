@@ -60,8 +60,8 @@ Generated from repository source files. This report is informational during the 
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
+| 2153 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
-| 2147 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
@@ -381,8 +381,8 @@ Generated from repository source files. This report is informational during the 
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
+| 2153 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
-| 2147 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2135 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |

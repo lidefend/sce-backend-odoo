@@ -23,17 +23,25 @@
     "docs/product/ROLE-UX-01-usability.md",
     "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     "frontend/apps/web/src/pages/contractForm/types.ts",
-    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts"
+    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractFormDriverHost.vue",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/src/components/product-list/CollectionMobileRecordRow.vue",
+    "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "existing local Make tools; no database or service access"
+    "kind": "runtime",
+    "authority": "local.dev sc_dev_demo and branch candidate frontend"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Role detail, authorization and relation selection presentation; exercise actual Vue controls on desktop and narrow screens."
+      "reason": "Issue 1558 frontend modifier identity, action feedback, denied save and list rendering. Recheck affected business entries."
     },
     "remote_integration": {
       "status": "required",
@@ -80,10 +88,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate the remaining identity, query outcome and paging gaps in issue 1550 with the published role and selection contract.",
+  "next_exact_step": "Verify five #1558 business journeys on the branch candidate. Record published declaration gaps alongside browser results.",
   "id": "ROLE-UX-01",
   "branch": "feature/role-ux-01",
-  "status": "verification_pending",
+  "status": "active",
   "goal": ".agent/goals/ROLE-UX-01.yaml",
   "record": ".agent/runs/ROLE-UX-01/run.json",
   "frontend_verification": {

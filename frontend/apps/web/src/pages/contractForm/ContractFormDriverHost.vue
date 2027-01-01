@@ -3,8 +3,9 @@
     v-if="error || !renderModel"
     class="sc-form-driver-error"
     data-contract-form-driver-error
-    title="页面契约无法渲染"
-    :description="error || 'CANONICAL_FORM_RENDER_MODEL_MISSING'"
+    title="暂时无法打开表单"
+    description="请重新加载页面。如果仍无法打开，请联系管理员。"
+    :data-render-error="error || 'CANONICAL_FORM_RENDER_MODEL_MISSING'"
   />
   <section
     v-else
