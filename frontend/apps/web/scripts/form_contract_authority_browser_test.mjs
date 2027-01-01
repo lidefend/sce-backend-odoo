@@ -649,8 +649,11 @@ try {
         await page.getByRole('button', { name: 'search_more', exact: true }).click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('默认范围记录', { exact: true }).first().waitFor({ timeout: 8000 });
+        await dialog.getByText('常规（3）', { exact: true }).waitFor();
         await dialog.getByText('进行中', { exact: true }).click();
-        await dialog.getByText('常规（3）', { exact: true }).click();
+        assert.equal(await dialog.getByText('常规（3）', { exact: true }).count(), 0,
+          'changing the filter must hide the previous result count until the next search');
+        await dialog.getByText('常规', { exact: true }).click();
         await dialog.getByLabel('分组方式', { exact: true }).click();
         await page.getByText('按优先级', { exact: true }).click();
         await dialog.getByRole('button', { name: '搜索', exact: true }).click();
