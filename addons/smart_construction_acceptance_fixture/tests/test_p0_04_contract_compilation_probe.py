@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -1121,6 +1122,90 @@ class _ProbeDriver:
         )
 
 
+def _assert_isolated_probe_database(env):
+    """Fail before any fixture write unless this is the exact disposable test DB."""
+    database = str(getattr(getattr(env, "cr", None), "dbname", "") or "").strip()
+    expected = {
+        "SC_ENVIRONMENT": "test",
+        "SC_ALLOW_DEMO_DATA": "0",
+        "DB_NAME": database,
+        "SC_TEST_DB_NAME": database,
+        "ODOO_DBFILTER": "^%s$" % database,
+    }
+    problems = [
+        "%s=%r (expected %r)" % (key, os.environ.get(key), value)
+        for key, value in expected.items()
+        if os.environ.get(key) != value
+    ]
+    if not re.fullmatch(r"sc_test_[0-9a-f]{12}_[0-9a-f]{12}", database):
+        problems.append(
+            "database=%r (expected sc_test_<worktree-key>_<attempt-key>)" % database
+        )
+    if problems:
+        raise RuntimeError(
+            "P0-04 probe requires an exact isolated local.test attempt before "
+            "fixture writes: %s" % "; ".join(problems)
+        )
+
+
+def _assert_isolation_guard_rejects_bad_identity(test_case):
+    database = "sc_test_0123456789ab_fedcba987654"
+    valid = {
+        "SC_ENVIRONMENT": "test",
+        "SC_ALLOW_DEMO_DATA": "0",
+        "DB_NAME": database,
+        "SC_TEST_DB_NAME": database,
+        "ODOO_DBFILTER": "^%s$" % database,
+    }
+    fake_env = SimpleNamespace(
+        cr=SimpleNamespace(dbname=database),
+    )
+    cases = (
+        ("missing identity", {}),
+        ("wrong environment", dict(valid, SC_ENVIRONMENT="dev")),
+        ("shared database name", dict(
+            valid,
+            DB_NAME="sc_dev_demo",
+            SC_TEST_DB_NAME="sc_dev_demo",
+            ODOO_DBFILTER="^sc_dev_demo$",
+        )),
+    )
+    for _label, values in cases:
+        with patch.dict(os.environ, values, clear=True), test_case.assertRaisesRegex(
+            RuntimeError,
+            "requires an exact isolated local.test attempt",
+        ):
+            _assert_isolated_probe_database(fake_env)
+
+
+def _assert_tag_selector_isolation(test_case):
+    """Use Odoo's selector so ordinary module/class runs skip this probe."""
+    from odoo.tests.tag_selector import TagsSelector
+
+    probe = SimpleNamespace(
+        test_tags=set(getattr(type(test_case), "test_tags", set())),
+        test_module=getattr(type(test_case), "test_module", ""),
+        test_class=getattr(type(test_case), "test_class", ""),
+        _testMethodName=test_case._testMethodName,
+    )
+    for selector in (
+        "/smart_construction_acceptance_fixture",
+        "/smart_construction_acceptance_fixture:TestP004ContractCompilationProbe",
+    ):
+        if TagsSelector(selector).check(probe):
+            raise AssertionError("ordinary Odoo selector selected P0-04 probe: %s" % selector)
+    explicit = (
+        "p0_04_contract_compilation_probe/"
+        "smart_construction_acceptance_fixture:TestP004ContractCompilationProbe"
+    )
+    if not TagsSelector(explicit).check(probe):
+        raise AssertionError("explicit P0-04 tag did not select its probe")
+
+
+def _restart_page_proves_source_recovery(page):
+    return str((page or {}).get("cache_reason") or "") == "runtime_source_asset_hit"
+
+
 def ensure_minimal_probe_fixture(env):
     """Build only the companies, roles and records required by this observation.
 
@@ -1128,6 +1213,7 @@ def ensure_minimal_probe_fixture(env):
     approval journeys.  Reusing its small builders keeps this probe bounded and
     avoids coupling P0-04 sampling to those scenario resets.
     """
+    _assert_isolated_probe_database(env)
     snapshot = env["sc.edition.release.snapshot"].sudo().search([
         ("product_key", "=", "construction.standard"),
         ("state", "=", "released"),
@@ -1284,7 +1370,12 @@ def ensure_minimal_probe_fixture(env):
     }
 
 
-@tagged("post_install", "-at_install", "p0_04_contract_compilation_probe")
+@tagged(
+    "post_install",
+    "-at_install",
+    "-standard",
+    "p0_04_contract_compilation_probe",
+)
 class TestP004ContractCompilationProbe(TransactionCase):
     """Bounded observation only; values are evidence, not product thresholds."""
 
@@ -1509,6 +1600,9 @@ class TestP004ContractCompilationProbe(TransactionCase):
         return summary
 
     def test_current_main_contract_delivery_probe(self):
+        _assert_isolation_guard_rejects_bad_identity(self)
+        _assert_isolated_probe_database(self.env)
+        _assert_tag_selector_isolation(self)
         connection = db_connect(self.env.cr.dbname)
         with connection.cursor() as cr:
             env = api.Environment(cr, SUPERUSER_ID, {})
@@ -1524,6 +1618,10 @@ class TestP004ContractCompilationProbe(TransactionCase):
                 report["restart"]["cache_reasons"],
                 "second process observed no source cache reasons",
             )
+            if _restart_page_proves_source_recovery({
+                "cache_reason": "hot_cache_hit",
+            }):
+                self.fail("pure process hot hit must not prove persisted recovery")
             for page_key, page_report in report["pages"].items():
                 restart_page = report["restart"]["pages"][page_key]
                 self.assertEqual(
@@ -1533,11 +1631,12 @@ class TestP004ContractCompilationProbe(TransactionCase):
                     restart_page["semantic"]["contract_sha256"],
                     "new-process contract semantics changed: %s" % page_key,
                 )
-                self.assertIn(
-                    restart_page["cache_reason"],
-                    {"runtime_source_asset_hit", "hot_cache_hit"},
-                    "new process did not recover a persisted source: %s" % page_key,
-                )
+                if not _restart_page_proves_source_recovery(restart_page):
+                    self.fail(
+                        "new process did not prove first database-source recovery: %s "
+                        "(cache_reason=%s)"
+                        % (page_key, restart_page.get("cache_reason"))
+                    )
             print(
                 "P0_04_CONTRACT_COMPILATION_PROBE_REPORT "
                 + json.dumps(report, ensure_ascii=False, sort_keys=True)
@@ -6443,6 +6542,12 @@ def run_second_process_probe(env):
             "new_odoo_process",
         )
         sample["route_resolution_ms"] = round(route_ms, 3)
+        if not _restart_page_proves_source_recovery(sample):
+            raise AssertionError(
+                "second Odoo process did not recover a persisted source on first "
+                "request: %s (cache_reason=%s)"
+                % (page["key"], sample.get("cache_reason"))
+            )
         report["pages"][page["key"]] = sample
     report["cache_reasons"] = sorted(
         {

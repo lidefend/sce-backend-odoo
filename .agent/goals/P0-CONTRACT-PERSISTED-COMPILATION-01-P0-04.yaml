@@ -44,4 +44,10 @@ goal:
     - No persistent database mutation outside the disposable test attempt.
     - No claim of a true Odoo restart until a second exact-database process confirms it.
   rollback: >-
-    Remove the test-only observation class; no product runtime or persistent data changes remain.
+    Revert the PR commits as one unit to restore the prior Contract V2 assembler,
+    section projection/authority handlers, cache version and static guard pins.
+    No schema migration, backfill or persisted runtime data requires reversal.
+    If the owner retains the section-ownership producer but retires only the
+    on-demand research probe, remove the tagged probe and its coverage
+    disposition, then regenerate the tracked coverage/report snapshots while
+    keeping the current producer and v367 cache identity.

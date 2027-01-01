@@ -961,7 +961,7 @@ entries:
   status: on-demand
   owner: platform-team
   dispose: class-selected
-  gate: 'make:verify.changed_tests.orm :: /smart_construction_acceptance_fixture:TestP004ContractCompilationProbe'
+  gate: 'make:verify.changed_tests.orm :: p0_04_contract_compilation_probe/smart_construction_acceptance_fixture:TestP004ContractCompilationProbe'
   reason: Explicit P0-04 research execution binds Contract V2 delivery semantics, restored source recovery,
     roles, companies, and runtime invalidation to a disposable source-matched database. It is not a recurring
     product gate and does not expand the ordinary single product-fact ORM lane.

@@ -29,6 +29,10 @@
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/ui_contract_v2_contract_boundary_guard.py",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_changed_odoo_tests.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
     "scripts/verify/test_coverage_registry.yaml"
   ],
   "environment": {
@@ -109,7 +113,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "S8 is complete on exact managed attempt 1798783694701521734 and S9 rejects final-contract persistence because the current runtime path still overproduces all six carried sections. The next scoped action is S9-R1 only: a test-side single-page shadow runtime that loads carried sections and executes current Odoo identity/ACL/Rule/company checks plus R1/R2/R3/V1 without calling the full carried-core producer; prove zero semantic difference and the stated P95/SQL thresholds before any persistence implementation, migration, model, cache-identity, or production-path switch.",
+  "next_exact_step": "PR #1551 R1-01/R1-02 are addressed on exact managed attempt 1798785315381040229: the probe excludes standard, requires its explicit tag, validates isolated database identity before fixture writes, and accepts only runtime_source_asset_hit for first-request recovery in the second process. S9-R1 is explicitly not started; this round is limited to review closure on the existing PR.",
   "id": "P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04",
   "branch": "audit/p0-contract-persisted-compilation-01-p0-04",
   "status": "active",

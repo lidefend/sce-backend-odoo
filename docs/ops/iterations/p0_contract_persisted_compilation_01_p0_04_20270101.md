@@ -981,11 +981,11 @@ S7 只完成结构编排与现有语义回归；S8 的真实页面、角色、�
 
 ## S8 最终受管验证
 
-最终受管 attempt `1798783694701521734`：
+最终受管 attempt `1798785315381040229`：
 
-- 数据库：`sc_test_0b1290501e7a_4757aedaa4b7`。
-- 回执：`.runtime/test-baseline/1798783694701521734/receipt.json`。
-- 原始日志：`.runtime/test-baseline/1798783694701521734/odoo.log`。
+- 数据库：`sc_test_0b1290501e7a_1ba75cc228c2`。
+- 回执：`.runtime/test-baseline/1798785315381040229/receipt.json`。
+- 原始日志：`.runtime/test-baseline/1798785315381040229/odoo.log`。
 - 命令：`make verify.changed_tests.orm`。
 - 结果：1/1 非零通过，`ORM_RESULT_GUARD=PASS`，模板复用。
 
@@ -993,7 +993,7 @@ S7 只完成结构编排与现有语义回归；S8 的真实页面、角色、�
 
 - 五个 record-free 页面在冷源、数据库源恢复、热命中和同库第二 Odoo 进程中语义摘要一致。
 - 项目台账三角色及 owner 的 A/B 公司保持独立 identity 和语义。
-- 付款记录详情不能共享最终契约；热路径仍为 P50 2,115.0 ms / 467 SQL。
+- 付款记录详情不能共享最终契约；热路径仍为 P50 2,070.5 ms / 467 SQL。
 - 企业字段策略使 source token 改变并重建，但列表最终语义未变。
 - 撤销项目读取能力后，发布路由消失，权限门以 `AccessError` 拒绝。
 - Payment Request 全局拒绝 Record Rule 使记录契约立即以 `AccessError` 拒绝。
@@ -1009,9 +1009,9 @@ S7 只完成结构编排与现有语义回归；S8 的真实页面、角色、�
 S7 已完成分节 ownership 和顶层 O1 收口，但 S9 的完整影子仍调用运行时生产器并重复生产全部
 6 个 carried section：
 
-- owner：1,553.9 ms / 1,041 SQL；
-- 项目经理：2,290.5 ms / 1,285 SQL；
-- 项目普通成员：1,609.1 ms / 988 SQL；
+- owner：1,488.2 ms / 1,042 SQL；
+- 项目经理：2,084.3 ms / 1,285 SQL；
+- 项目普通成员：1,273.8 ms / 987 SQL；
 - 载体读回仅 0.4～0.9 ms，但语义合并后的完整路径没有实际减少 carried-core 计算。
 
 因此：
@@ -1025,3 +1025,25 @@ S7 已完成分节 ownership 和顶层 O1 收口，但 S9 的完整影子仍调�
 下一项明确任务为测试侧 S9-R1：对项目台账读取六个 carried section，独立执行当前原生身份、
 ACL、Record Rule、公司与 R1/R2/R3/V1，与完整生产逐路径对账和配对计时。达到语义零差异与量化
 门槛前不进入数据库持久化实现。
+
+## PR #1551 R1 整改
+
+R1-01：
+
+- 探针类显式带 `-standard`，只由
+  `p0_04_contract_compilation_probe/smart_construction_acceptance_fixture:TestP004ContractCompilationProbe`
+  选择。
+- `changed_odoo_tests` 对排除 standard 的显式标签类生成带标签选择器；普通
+  `/smart_construction_acceptance_fixture` 与裸模块类选择器不会被 Odoo `TagsSelector` 选中。
+- 探针在任何夹具操作和 `publish_scenarios` 前校验实际进程的
+  `SC_ENVIRONMENT=test`、`SC_ALLOW_DEMO_DATA=0`、`DB_NAME`、`SC_TEST_DB_NAME`、
+  `ODOO_DBFILTER` 和 `sc_test_<worktree>_<attempt>` 库名。缺少或错配时在夹具写入前拒绝。
+
+R1-02：
+
+- 第二进程五页首次请求只接受 `runtime_source_asset_hit`，不再接受普通 `hot_cache_hit`。
+- 第二进程内的生产探针和主测试断言均独立执行该判断；同时加入 `hot_cache_hit` 必失败反例。
+- 最终 attempt `1798785315381040229` 五页均为首次 `runtime_source_asset_hit`，语义摘要一致。
+
+本轮只完成上述评审整改与同一 PR 的定向回执，不启动 S9-R1、不新增表、不修改最终契约持久化
+边界，也不部署。

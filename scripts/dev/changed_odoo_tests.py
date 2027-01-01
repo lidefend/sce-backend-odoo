@@ -72,6 +72,37 @@ def _decorated_as_odoo_test(node: ast.ClassDef) -> bool:
     return False
 
 
+def _opt_in_selector_tag(node: ast.ClassDef) -> str:
+    """Return the positive tag for a class explicitly excluded from standard runs."""
+    builtins = {"standard", "at_install", "post_install"}
+    for decorator in node.decorator_list:
+        if not (
+            isinstance(decorator, ast.Call)
+            and isinstance(decorator.func, ast.Name)
+            and decorator.func.id == "tagged"
+        ):
+            continue
+        tags = [
+            value
+            for value in (
+                item.value
+                for item in decorator.args
+                if isinstance(item, ast.Constant)
+                and isinstance(item.value, str)
+            )
+        ]
+        if "-standard" not in tags:
+            continue
+        positive = sorted(
+            tag
+            for tag in tags
+            if not tag.startswith(("-", "+")) and tag not in builtins
+        )
+        if positive:
+            return positive[0]
+    return ""
+
+
 def _looks_like_test_class(node: ast.ClassDef) -> bool:
     return node.name.startswith("Test") or node.name.endswith(("Test", "Tests")) or _decorated_as_odoo_test(node)
 
@@ -165,8 +196,14 @@ def odoo_test_classes(path: Path) -> list[ast.ClassDef]:
 
 
 def classes(path: Path, module: str) -> list[str]:
-    names = sorted(node.name for node in odoo_test_classes(path))
-    return [f"/{module}:{name}" for name in names]
+    selectors = []
+    for node in odoo_test_classes(path):
+        explicit_tag = _opt_in_selector_tag(node)
+        if explicit_tag:
+            selectors.append(f"{explicit_tag}/{module}:{node.name}")
+        else:
+            selectors.append(f"/{module}:{node.name}")
+    return sorted(selectors)
 
 
 def selection(root: Path, module: str, *, paths: list[str] | None = None) -> list[str]:
