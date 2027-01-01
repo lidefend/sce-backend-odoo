@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="fieldRoot"
     class="professional-m2m-select"
     data-semantic-component="ProfessionalManyToManySelect"
     data-semantic-layer="professional-field"
@@ -75,10 +76,10 @@
     <details v-if="!field.readonly && selectedIds.length > collapsedTagLimit" class="m2m-review">
       <summary>核对全部 {{ selectedIds.length }} 个已选项</summary>
       <ul>
-        <li v-for="option in selectedDisplayOptions" :key="option.id">
+        <li v-for="(option, index) in selectedDisplayOptions" :key="option.id" tabindex="-1">
           <span>{{ option.label }}</span>
           <ScButton size="small" variant="ghost" :aria-label="`移除${option.label}`" :disabled="adapter.busy"
-            @click="removeReviewedOption(option.id)">移除</ScButton>
+            @click="removeReviewedOption(option.id, index, $event)">移除</ScButton>
         </li>
       </ul>
     </details>
@@ -92,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import ScButton from '../design-system/ScButton.vue';
 import ScTable from '../design-system/ScTable.vue';
@@ -130,6 +131,7 @@ const nativeColorColumns = computed(() => {
   return projection.colorFirst ? [color, name] : [name, color];
 });
 
+const fieldRoot = ref<HTMLElement | null>(null);
 const selectedIds = computed(() => props.adapter.relationIds(props.field.name).map(String));
 const collapsedTagLimit = 3;
 let popupOpen = false;
@@ -246,10 +248,17 @@ const selectOptions = computed<SelectOption[]>(() => {
   return options;
 });
 
-function removeReviewedOption(id: number) {
+async function removeReviewedOption(id: number, index: number, event: MouseEvent) {
   if (props.adapter.busy || props.field.readonly) return;
   const { name, key } = props.field;
+  const restoreFocus = event.currentTarget === document.activeElement;
   props.adapter.setRelationIds(name, props.adapter.relationIds(name).filter(selected => selected !== id), key);
+  if (!restoreFocus) return;
+  await nextTick();
+  if (!fieldRoot.value || document.activeElement !== document.body) return;
+  const rows = fieldRoot.value.querySelectorAll<HTMLElement>('.m2m-review li');
+  const target = rows[Math.min(index, rows.length - 1)] ?? fieldRoot.value.querySelector<HTMLInputElement>('.m2m-select input');
+  target?.focus();
 }
 
 function retrySearch() {
@@ -329,6 +338,10 @@ function tagColorStyle(color: unknown): Record<string, string> {
   justify-content: space-between;
   gap: var(--sc-product-space-2);
   overflow-wrap: anywhere;
+}
+.m2m-review li:focus-visible {
+  outline: 2px solid var(--sc-semantic-focus-ring);
+  outline-offset: -2px;
 }
 .m2m-review li button {
   flex: none;

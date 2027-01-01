@@ -145,13 +145,30 @@ try {
     await page.keyboard.press('Enter');
     assert.equal(await review.evaluate(node => node.open), false);
     await page.keyboard.press('Enter');
+    await page.evaluate(() => {
+      window.overlayState.members.options.push({ id: 16, label: '周平' });
+      window.overlayState.members.ids.push(16);
+    });
+    await review.getByRole('button', { name: '移除周平', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await review.getByRole('listitem').last().evaluate(row => row === document.activeElement),
+      'Removing the last member must focus the preceding member');
     await review.getByRole('button', { name: '移除王芳', exact: true }).focus();
     await page.keyboard.press('Enter');
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13, 98765]);
+    const remainingRow = review.getByRole('listitem').last();
+    assert.ok(await remainingRow.evaluate(row => row === document.activeElement),
+      'Removing a member must leave keyboard focus on the next member');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13, 98765]);
     await page.evaluate(() => { window.overlayState.members.options.push({ id: 98765, label: '赵洁' }); });
-    await review.getByRole('button', { name: '移除赵洁', exact: true }).click();
+    await page.keyboard.press('Tab');
+    assert.ok(await review.getByRole('button', { name: '移除赵洁', exact: true }).evaluate(button => button === document.activeElement));
+    await page.keyboard.press('Enter');
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13]);
     assert.equal(await review.count(), 0);
+    assert.ok(await picker.locator('input').first().evaluate(input => input === document.activeElement),
+      'Closing the short review must return keyboard focus to the member field');
     await page.evaluate(() => {
       window.overlayState.members = { ids: [11, 98765], options: [{ id: 11, label: '陈敏' }], readonly: false };
     });
