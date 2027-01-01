@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createServer } from '../../frontend/apps/web/node_modules/vite/dist/node/index.js';
 import { launchChromium } from './playwright_runtime.mjs';
 
@@ -25,6 +26,7 @@ const server = await createServer({
         import { createApp, h, reactive } from 'vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
+        import ManyToMany from '/src/components/professional-fields/ProfessionalManyToManySelect.vue';
         import Many2one from '/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue';
         import RelationSearchDialog from '/src/pages/contractForm/RelationSearchDialog.vue';
         import '/src/styles/product-patterns.css';
@@ -40,6 +42,16 @@ const server = await createServer({
             onSelect: () => { state.relation = state.candidates; },
           }),
           h('input', { id: 'after-relation' }),
+          state.members && h(ManyToMany, {
+            field: { name: 'user_ids', key: 'user_ids', label: '授权人员', readonly: state.members.readonly },
+            adapter: {
+              relationIds: () => state.members.ids,
+              selectedRelationOptions: () => state.members.options.filter(row => state.members.ids.includes(row.id)),
+              relationOptionsForField: () => state.members.options,
+              setRelationIds: (_, ids) => { state.members.ids = ids; },
+              setRelationKeyword() {}, closeRelationCandidatePanel() {},
+            },
+          }),
           state.relation && h(RelationSearchDialog, {
             dialog: state.relation, busy: false, recordCountLabel: '共 ' + state.relation.rows.length + ' 条',
             onClose: () => { state.relation = null; },
@@ -75,6 +87,35 @@ try {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`console:${message.text()}`); });
   page.on('pageerror', (error) => errors.push(`page:${error.message}`));
   await page.goto(`http://127.0.0.1:${address.port}/__overlay_lifecycle.html`);
+  const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.evaluate(() => {
+      window.overlayState.members = { ids: [11, 98765], options: [{ id: 11, label: '陈敏' }], readonly: false };
+    });
+    await picker.getByRole('status').waitFor();
+    assert.doesNotMatch(await picker.innerText(), /98765/);
+    assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
+    await picker.locator('.t-tag').first().locator('svg').click();
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [98765]);
+    await picker.getByText('第 1 个已选项（名称待核对）', { exact: true }).waitFor();
+    await page.evaluate(() => {
+      window.overlayState.members.ids = [11, 98765];
+      window.overlayState.members.readonly = true;
+    });
+    await picker.locator('.m2m-readonly').waitFor();
+    assert.deepEqual(await picker.locator('.m2m-readonly-tag').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
+    await page.evaluate(() => {
+      window.overlayState.members.readonly = false;
+      window.overlayState.members.options.push({ id: 98765, label: '王芳' });
+    });
+    await picker.getByText('王芳', { exact: true }).waitFor();
+    assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '王芳']);
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
+    await page.evaluate(() => { window.overlayState.members = null; });
+    await picker.waitFor({ state: 'detached' });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const structuredButton = page.locator('#structured-prop-button');
   await structuredButton.click();
   const initialStructuredActivations = await page.evaluate(() => window.overlayState.structuredActivations);

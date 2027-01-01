@@ -22,15 +22,12 @@
     </ScTable>
     <div v-else-if="field.readonly" class="m2m-readonly">
       <span
-        v-for="option in selectedOptions"
+        v-for="option in selectedDisplayOptions"
         :key="`m2m-ro-${field.name}-${option.id}`"
         class="m2m-readonly-tag"
         :style="tagColorStyle(option.color)"
       >{{ option.label }}</span>
-      <span v-if="unresolvedCount" class="m2m-readonly-summary">
-        {{ selectedOptions.length ? '另有关联' : '已关联' }} {{ unresolvedCount }} 条
-      </span>
-      <span v-else-if="!selectedOptions.length" class="m2m-readonly-empty">暂无</span>
+      <span v-if="!selectedDisplayOptions.length" class="m2m-readonly-empty">暂无</span>
     </div>
 
     <!-- 编辑态：TDesign Select 多选 -->
@@ -53,6 +50,14 @@
       @change="onChange"
       @popup-visible-change="onPopupVisibleChange"
     >
+      <template v-if="hasMissingCandidate" #valueDisplay="{ onClose }">
+        <TDesignTag
+          v-for="(option, index) in selectedDisplayOptions.slice(0, 3)"
+          :key="option.id"
+          :closable="!adapter.busy"
+          @close="({ e }) => { e.stopPropagation(); onClose(index); }"
+        >{{ option.label }}</TDesignTag>
+      </template>
       <!-- 自定义选项模板：支持颜色标识 -->
       <template #option="{ option }">
         <div class="m2m-option" :class="{ 'm2m-option-create': option.isCreate }">
@@ -62,6 +67,9 @@
         </div>
       </template>
     </TDesignSelect>
+    <span v-if="!field.readonly && unresolvedCount" role="status" class="m2m-readonly-empty">
+      有 {{ unresolvedCount }} 个已选项的名称待核对
+    </span>
   </div>
 </template>
 
@@ -70,7 +78,7 @@ import { computed } from 'vue';
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import ScTable from '../design-system/ScTable.vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
-import { TDesignSelect } from '../design-system/tdesignPrimitiveBridge';
+import { TDesignSelect, TDesignTag } from '../design-system/tdesignPrimitiveBridge';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
 import type { RelationFieldAdapter } from '../template/relationField.types';
 
@@ -108,13 +116,28 @@ let popupOpen = false;
 const selectedOptions = computed<RelationOption[]>(() =>
   props.adapter.selectedRelationOptions(props.field.name) || [],
 );
-const unresolvedCount = computed(() => selectedIds.value.length - selectedOptions.value.length);
 const nativeColorRows = computed(() => selectedOptions.value.map(({ id, label, color }) => ({ id, label, color })));
 
 
 const candidateOptions = computed<RelationOption[]>(() =>
   props.adapter.relationOptionsForField(props.field.name, props.field.key) || [],
 );
+
+// Keep the selection order even when a lookup returns only some of its labels.
+const knownOptions = computed(() => new Map(
+  [...selectedOptions.value, ...candidateOptions.value].map(option => [option.id, option]),
+));
+const unresolvedCount = computed(() => selectedIds.value.filter(value => !knownOptions.value.has(Number(value))).length);
+const hasMissingCandidate = computed(() => {
+  const candidates = new Set(candidateOptions.value.map(option => option.id));
+  return selectedIds.value.some(value => !candidates.has(Number(value)));
+});
+const selectedDisplayOptions = computed<RelationOption[]>(() => {
+  return selectedIds.value.map((value, index) => {
+    const id = Number(value);
+    return knownOptions.value.get(id) ?? { id, label: `第 ${index + 1} 个已选项（名称待核对）` };
+  });
+});
 
 const canInlineCreate = computed(() =>
   Boolean(props.adapter.canInlineCreateRelation?.(props.field.name, props.field.key)),
@@ -247,7 +270,6 @@ function tagColorStyle(color: unknown): Record<string, string> {
   color: var(--sc-app-text-primary);
 }
 
-.m2m-readonly-summary,
 .m2m-readonly-empty {
   font-size: 13px;
   color: var(--sc-app-text-secondary);

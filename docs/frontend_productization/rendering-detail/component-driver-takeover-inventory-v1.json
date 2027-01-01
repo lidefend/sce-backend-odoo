@@ -8,6 +8,10 @@
     {
       "officialComponent": "select",
       "source": "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue"
+    },
+    {
+      "officialComponent": "tag",
+      "source": "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue"
     }
   ],
   "capabilityAssessments": [
@@ -1282,9 +1286,15 @@
             "ScStatusBadge"
           ],
           "source": "frontend/apps/web/src/components/design-system/ScStatusBadge.vue"
+        },
+        {
+          "semanticAdapters": [],
+          "source": "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue"
         }
       ],
-      "bridgeBehaviorBypasses": [],
+      "bridgeBehaviorBypasses": [
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue"
+      ],
       "bridgeExports": [
         "TDesignTag"
       ],
@@ -1488,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "62793eee559fb2f11b94eff3a69d17bb31cd4e12852c2d5a270c6246642e731e",
+  "inputDigest": "2e1d27fdb079319f69eb507a2958ec808a0e4b3ef6eed50ad40bec46a213b261",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
@@ -1502,7 +1512,7 @@
     "adapter_present": 33,
     "adapter_unconsumed": 0,
     "auditedCapabilityCount": 5,
-    "bridgeBehaviorBypasses": 1,
+    "bridgeBehaviorBypasses": 2,
     "bridge_only": 0,
     "directLibraryImportBypasses": 0,
     "missing": 0,
