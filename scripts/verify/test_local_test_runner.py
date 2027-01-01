@@ -329,6 +329,8 @@ class LocalTestRunnerTest(unittest.TestCase):
         for scenario, module, valid in (
             ('payment_approval_order', 'smart_construction_core', True),
             ('payment_approval_order', 'smart_core', False),
+            ('approval_default_ownership', 'smart_construction_core', True),
+            ('approval_default_ownership', 'smart_core', False),
             ('unknown', 'smart_construction_core', False),
         ):
             with self.subTest(scenario=scenario, module=module), \
@@ -344,6 +346,8 @@ class LocalTestRunnerTest(unittest.TestCase):
         self.assertEqual(runner.upgrade_rehearsal_script('', 'smart_core', database), '')
         with self.assertRaises(ValueError):
             runner.upgrade_rehearsal_script('payment_approval_order', 'smart_core', database)
+        with self.assertRaises(ValueError):
+            runner.upgrade_rehearsal_script('approval_default_ownership', 'smart_core', database)
         with patch.object(runner, 'profile') as profile:
             self.assertEqual(runner.main(['prepare', '--upgrade-scenario', 'payment_approval_order']), 2)
             profile.assert_not_called()
@@ -351,6 +355,14 @@ class LocalTestRunnerTest(unittest.TestCase):
         self.assertIn(f'-d {database}', script)
         self.assertIn(f"--db-filter='^{database}$'", script)
         self.assertIn('-u smart_construction_core --stop-after-init', script)
+        self.assertIn(
+            'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
+            runner.upgrade_rehearsal_script(
+                'approval_default_ownership',
+                'smart_construction_core',
+                database,
+            ),
+        )
         self.assertNotIn('dropdb', script)
         self.assertNotIn('sc_dev_demo', script)
 
@@ -361,6 +373,18 @@ class LocalTestRunnerTest(unittest.TestCase):
         log = '\n'.join('APPROVAL_UPGRADE_EVIDENCE=' + json.dumps(row) for row in rows)
         log += '\nLOCAL_TEST_REAL_UPGRADE=after_upgrade_1\nLOCAL_TEST_REAL_UPGRADE=after_upgrade_2\n'
         self.assertEqual(len(runner.upgrade_rehearsal_outcome(log, 'payment_approval_order', database)), 3)
+        ownership_log = log.replace(
+            'APPROVAL_UPGRADE_EVIDENCE=',
+            'APPROVAL_OWNERSHIP_UPGRADE_EVIDENCE=',
+        )
+        self.assertEqual(
+            len(runner.upgrade_rehearsal_outcome(
+                ownership_log,
+                'approval_default_ownership',
+                database,
+            )),
+            3,
+        )
         for invalid in (log.replace('after_upgrade_2', 'after_upgrade_1'),
                         log.replace('"passed"', '"failed"'), log.replace(database, 'sc_dev_demo'),
                         log.replace('LOCAL_TEST_REAL_UPGRADE=after_upgrade_1', 'missing')):
@@ -552,6 +576,57 @@ INFO attempt odoo.service.server: 1 post-tests in 3.42s, 456 queries"""
             self.assertEqual(metrics['template_module_loads'], [
                 dict(modules=71, seconds=236.97, sql=352793, extra_sql=352794)])
             self.assertEqual(metrics['clone_seconds'], 0.44)
+
+    def test_restored_template_swap_is_one_transaction_with_scoped_names(self):
+        attempt = runner.attempt_database_name('12345')
+        slot = runner.template_database_name('smart_core')
+        with patch.object(runner, 'command') as command:
+            runner.swap_restored_template(['pg'], {}, slot, attempt, 'a' * 64)
+            sql = command.call_args.args[0][-1]
+            self.assertEqual(sql.split('; '), [
+                'BEGIN', f'ALTER DATABASE {slot} RENAME TO {attempt}_old',
+                f'ALTER DATABASE {attempt} RENAME TO {slot}',
+                f'ALTER DATABASE {attempt}_old RENAME TO {attempt}',
+                f"COMMENT ON DATABASE {slot} IS '{'a' * 64}'", 'COMMIT',
+            ])
+            for unsafe in [('postgres', attempt, 'a' * 64), (slot, 'postgres', 'a' * 64),
+                           (slot, attempt, 'invalid')]:
+                with self.assertRaises(ValueError):
+                    runner.swap_restored_template(['pg'], {}, *unsafe)
+            command.assert_called_once()
+
+    def test_failed_restore_publication_retains_old_slot_and_identity(self):
+        slot = runner.template_database_name('smart_core')
+        attempt = runner.attempt_database_name('12345')
+        original = {slot: ('old', 'b' * 64), attempt: ('restored', None)}
+        # Model the catalog visible after a psql connection exits. Only COMMIT
+        # publishes staged catalog changes; disconnection discards an open tx.
+        for failure in (f'ALTER DATABASE {attempt} RENAME', 'COMMENT ON DATABASE'):
+            with self.subTest(failure=failure):
+                catalog = original.copy()
+
+                def fail_statement(argv, env):
+                    staged = catalog
+                    for statement in argv[-1].split('; '):
+                        if statement.startswith(failure):
+                            raise subprocess.CalledProcessError(1, argv)
+                        words = statement.split()
+                        if statement == 'BEGIN':
+                            staged = catalog.copy()
+                        elif statement == 'COMMIT':
+                            catalog.update(staged)
+                            staged = catalog
+                        elif words[:2] == ['ALTER', 'DATABASE']:
+                            staged[words[-1]] = staged.pop(words[2])
+                        else:
+                            self.fail(f'unexpected SQL before failure: {statement}')
+
+                with patch.object(runner, 'command', side_effect=fail_statement):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        runner.swap_restored_template(['pg'], {}, slot, attempt, 'a' * 64)
+                self.assertEqual(catalog, original)
+                self.assertEqual(catalog.pop(attempt), ('restored', None))
+                self.assertEqual(catalog, {slot: ('old', 'b' * 64)})
 
     def test_template_phase_timings_keep_rebuild_and_restore_distinct(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1077,6 +1152,31 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             self.assertIsNone(
                 runner.prior_template_identity(marker, '0' * 64)
             )
+
+    def test_rebuild_retains_reason_previous_manifest_was_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'marker.json'
+            for payload, expected in (
+                (None, 'backfill_missing'),
+                ('{', 'replace_invalid'),
+                ('{"key": "other"}', 'replace_database_identity_mismatch'),
+            ):
+                with self.subTest(expected=expected):
+                    if payload is not None:
+                        marker.write_text(payload)
+                    action, previous = runner.inspect_template_identity_marker(
+                        marker, 'old'
+                    )
+                    report = runner.template_rebuild_report(
+                        previous_key='old', previous_identity=previous,
+                        previous_marker_action=action,
+                        current_identity={'template_key': 'new'},
+                        template_decision='rebuild:template_identity_changed',
+                    )
+                    self.assertEqual(report['previous_marker_action'], expected)
+                    self.assertFalse(report['previous_manifest_available'])
+                    self.assertIn('previous_identity_manifest_unavailable',
+                                  report['incomplete_reasons'])
 
     def test_reused_legacy_template_backfills_identity_before_next_change(self):
         with tempfile.TemporaryDirectory() as directory:

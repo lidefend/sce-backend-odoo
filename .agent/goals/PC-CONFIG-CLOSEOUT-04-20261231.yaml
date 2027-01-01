@@ -1,0 +1,51 @@
+schema_version: 1
+
+goal:
+  id: PC-CONFIG-CLOSEOUT-04-20261231
+  title: "审批配置产品化与在途审批边界收敛"
+  status: active
+  formal_product_layer: "P1 construction product configuration; P4 validation registration"
+  layer_target: >-
+    Approval policy defaults, company-owned policy overrides, approval-scope
+    staffing and product configuration entry ownership in
+    smart_construction_core.
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Preserve the existing approval policy, step, tier and approval-scope
+    mechanisms while establishing clear ownership between shipped product
+    defaults and company overrides, protecting in-flight approval chains from
+    later rule changes, deriving approver identity from existing role groups,
+    and proving the formal approval configuration entry and runtime readback.
+  why_here:
+    - smart_construction_core owns the construction approval policy, steps and approval-scope facts.
+    - The existing approval tier integration and business document approval chains already own runtime execution; this batch only exposes and validates responsibility boundaries.
+  why_not_elsewhere:
+    - The frontend cannot decide approver eligibility, policy ownership, rule scope or in-flight approval semantics.
+    - Do not introduce a parallel approval model, role system, entitlement source or hidden configuration key.
+    - PC-05 and PC-06 remediation is outside this batch.
+  blast_radius:
+    - Approval policy defaults and company overrides.
+    - Approval-step definitions, approval-scope staffing and business-document chain snapshots.
+    - The config.approval product scenario and generated contract projections.
+    - Affected static, ORM and product-fact validations.
+  acceptance:
+    - Product-default approval policy ownership is distinguishable from each company's own policy.
+    - A company override cannot mutate another company's effective policy.
+    - Changes to an approval policy do not rewrite an already-started approval chain.
+    - Approval-scope personnel are derived through existing valid roles and actual user identity.
+    - Approval configuration exposes the required policy and approver maintenance path, and runtime readback shows the effective result.
+    - An installed 17.0.0.203 database repairs only the 15 shipped default policy
+      XMLIDs to shared ownership, while enterprise policies and steps remain unchanged.
+    - No parallel approval mechanism, authorization model or frontend rule is introduced.
+  exclusions:
+    - No PC-05 or PC-06 remediation.
+    - No new approval runtime, role authority, ACL or Record Rule system.
+    - No deployment, persistent database mutation or practice-tenant write.
+  rollback: >-
+    Revert the batch branch to restore the prior approval configuration
+    responsibility declarations, validation coverage and additive ownership
+    migration. The migration changes only the company ownership field of the
+    known 15 product-default records; persistent databases are not modified
+    by this delivery.

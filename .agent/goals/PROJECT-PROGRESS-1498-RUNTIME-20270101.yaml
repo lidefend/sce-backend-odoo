@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: PROJECT-PROGRESS-1498-RUNTIME-20270101
+  title: "#1498 项目工作包维护与施工进度正式入口验收"
+  status: completed
+  formal_product_layer: P4 ops delivery tool
+  layer_target: 当前 main 已合并 P1 工作包维护与进度行为的安装态、正式浏览器和回读证据
+  module: local.clean/sc_clean, scripts/verify, docs/ops/iterations
+  standard_vs_user_specific: reusable_runtime_acceptance
+  why_here: >
+    #1498 的产品实现已由 PR #1510 合并进主线。本轮只补全正式入口实际办理和
+    安装后事实证据，属于可复用验收工具与运行态审计，不继续维护重复产品分支。
+  why_not_elsewhere: >
+    不修改 P0-P3 产品运行码、ACL、记录规则、公司范围或前端业务判断；
+    不使用持久 sc_dev_demo 补写产品样本。
+  objective: >
+    在当前 main 的 disposable local.clean 中由普通项目经理从正式项目台账创建并重开
+    本项目的工程结构，再从正式施工进度选择该结构完成保存、提交和重开，核对状态、
+    项目归属、工程量和累计完成比例。
+  acceptance:
+    - 当前 main 通过唯一产品事实安装态门槛 verify.product.fact_closure.orm。
+    - 普通项目经理可在正式项目台账“工程结构与工作包”新增并重新打开同项目工作包。
+    - 施工进度的工程结构候选只列同项目记录，异项目记录不可混选。
+    - 新建进度使用原生草稿状态，保存并提交累计完成比例 35，重新打开后状态、关联工作包和原值一致。
+    - 只读角色不能维护工作包，显式状态输入或跨项目错挂被服务端拒绝。
+  exclusions:
+    - product_runtime_code_change
+    - acl_or_record_rule_change
+    - persistent_dev_business_write
+    - production_deployment
+  rollback: 丢弃 disposable local.clean 验收载体并撤回本批 P4 提交；不涉及持久业务数据。

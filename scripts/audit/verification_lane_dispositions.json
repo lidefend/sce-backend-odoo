@@ -750,6 +750,16 @@
       "owner": "platform-team",
       "reason": "P4 本地 clean 完整财务办理旅程，仅人工受控调用；验证企业初始化、配置、付款提交和多级审批的真实页面闭环。"
     },
+    "verify.local.clean.project_create_1489": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 合并后定向用户旅程，仅人工受控调用；以普通默认项目负责人从正式立项入口创建并回读项目，验证源码、前端和数据库身份一致且不依赖额外缓存广播。"
+    },
+    "verify.local.clean.project_progress_1498": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 定向用户旅程，仅人工受控调用；以普通项目经理从正式项目台账维护工作包，再在正式施工进度入口验证同项目候选、保存提交、重开回读与服务端拒绝边界。"
+    },
     "local.clean.install": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
@@ -2477,6 +2487,31 @@
       "owner": "platform-team",
       "reason": "verify.local.dev.journal.save 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
       "review_by": "2027-03-31"
+    },
+    "verify.local.dev.material_acceptance_1495": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 持久 local.dev 样本上的合并后定向浏览器验收，仅人工受控调用；以普通物资经办从正式菜单新建未保存验收草稿，验证原采购单的计划数量保留且本次到场/合格/拒收默认值均为零，并核对样本指纹不变。"
+    },
+    "verify.local.dev.material_stock_1496": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 持久 local.dev 上的合并后定向浏览器验收，仅人工受控调用；在未保存的材料出库草稿中验证受保护库位和项目材料原生商品候选，并核对前后库存及业务指纹不变。"
+    },
+    "verify.local.dev.material_stock_1496.flow": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "P4 持久 Demo 的一次性受控库存闭环验收；要求精确确认词、写入租约、先决快照和事务级全量断言，不接入 CI 自动执行。"
+    },
+    "verify.local.dev.material_stock_1496.flow.run": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "内部受管执行子目标，只允许由 verify.local.dev.material_stock_1496.flow 在确认词和本地写租约保护下调用，不单独面向操作者。"
+    },
+    "verify.local.dev.material_stock_1496.readback": {
+      "disposition": "local_diagnostic",
+      "owner": "platform-team",
+      "reason": "只读回读 #1496 授权库存样本的单据、原生移动、估值、项目消耗和最终库位数量，不产生业务写入。"
     },
     "verify.local.dev.native_child.draft": {
       "disposition": "ops_runbook",

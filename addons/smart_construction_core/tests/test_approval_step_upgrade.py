@@ -48,6 +48,8 @@ class TestApprovalStepUpgrade(BusinessTransactionCase):
         ]
         for policy in policies:
             with self.subTest(policy=policy.code):
+                if policy != self.policy:
+                    self.assertFalse(policy.company_id)
                 self.assertFalse(policy.approval_required)
                 self.assertEqual(policy.mode, "none")
                 self.assertEqual(len(policy.step_ids), 1)

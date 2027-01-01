@@ -1,0 +1,34 @@
+schema_version: 1
+goal:
+  id: PROJECT-CREATE-DATA-RULE-CACHE-1489-20261231
+  title: 项目创建原生记录规则缓存与权限拒绝恢复
+  status: verification_pending
+  formal_product_layer: P0 platform kernel product
+  layer_target: Odoo ir.rule data-space cache identity and shared form save denial recovery
+  module: addons/smart_core, frontend/apps/web
+  standard_vs_user_specific: platform_engineering_standard
+  why_here: >
+    首个根因是通用 Odoo 规则缓存键遗漏当前数据域公司权威，导致长进程继续使用
+    旧域；第二个缺口是共享 ContractForm 保存错误路径把动作 403 升级成整页无权访问，
+    丢失可恢复操作状态。两者均属于 P0 通用平台机制，不涉及施工业务规则。
+  why_not_elsewhere: >
+    不得放宽 project.project 的原生 ACL、record rule 或公司边界；也不得在行业
+    前端增加 project.project 特判。P1 只提供真实 project.project 规则和普通项目
+    经理访问链的回归验证。
+  objective: >
+    让已生效的数据域身份/登记事实立即进入原生记录规则缓存身份，不依赖人工
+    registry cache 广播；同时让保存或创建遭 403 时保留当前草稿并提供可重试反馈，
+    不再跳到整页无权访问。
+  acceptance:
+    - 数据域成员授权或撤销后，原生 ir.rule 域在不清理/广播 registry cache 时读取当前事实。
+    - 真实 project.project 规则使用普通项目经理身份验证数据域切换，不放宽 ACL、规则域或公司范围。
+    - 新建/保存遭遇 403 时当前页面和草稿保留，显示非静默权限错误，不跳转 access-denied。
+    - 新增登记的方法级 ORM 入口只执行两个缓存回归；定向 ORM、前端恢复单测、lint 和严格类型检查非零通过。
+    - 不修改数据库结构、持久业务数据、运行环境、发布或部署状态。
+  exclusions:
+    - acl_or_record_rule_relaxation
+    - role_or_company_scope_change
+    - database_schema_or_persistent_data_write
+    - runtime_deployment
+    - unrelated_product_acceptance_repair
+  rollback: 撤回缓存键与保存拒绝恢复提交；不涉及数据库或外部状态恢复。

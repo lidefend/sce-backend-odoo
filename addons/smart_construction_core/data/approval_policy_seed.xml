@@ -5,6 +5,7 @@
         <record id="approval_policy_project_contract" model="sc.approval.policy">
             <field name="name">项目合同</field>
             <field name="code">project_contract_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">10</field>
             <field name="target_model">construction.contract</field>
             <field name="approval_required">0</field>
@@ -25,6 +26,7 @@
         <record id="approval_policy_general_contract" model="sc.approval.policy">
             <field name="name">一般合同</field>
             <field name="code">general_contract_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">20</field>
             <field name="target_model">sc.general.contract</field>
             <field name="approval_required">0</field>
@@ -45,6 +47,7 @@
         <record id="approval_policy_material_plan" model="sc.approval.policy">
             <field name="name">材料计划</field>
             <field name="code">material_plan_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">40</field>
             <field name="target_model">project.material.plan</field>
             <field name="approval_required">0</field>
@@ -65,6 +68,7 @@
         <record id="approval_policy_material_outbound" model="sc.approval.policy">
             <field name="name">材料出库及损耗</field>
             <field name="code">material_outbound_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">45</field>
             <field name="target_model">sc.material.outbound</field>
             <field name="approval_required">0</field>
@@ -85,6 +89,7 @@
         <record id="approval_policy_purchase_order" model="sc.approval.policy">
             <field name="name">采购订单</field>
             <field name="code">purchase_order_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">50</field>
             <field name="target_model">purchase.order</field>
             <field name="approval_required">0</field>
@@ -105,6 +110,7 @@
         <record id="approval_policy_settlement_order" model="sc.approval.policy">
             <field name="name">工程结算</field>
             <field name="code">settlement_order_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">60</field>
             <field name="target_model">sc.settlement.order</field>
             <field name="approval_required">0</field>
@@ -125,6 +131,7 @@
         <record id="approval_policy_payment_request" model="sc.approval.policy">
             <field name="name">付款及收款申请</field>
             <field name="code">payment_request_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">70</field>
             <field name="target_model">payment.request</field>
             <field name="approval_required">0</field>
@@ -145,6 +152,7 @@
         <record id="approval_policy_expense_claim" model="sc.approval.policy">
             <field name="name">费用及保证金</field>
             <field name="code">expense_claim_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">80</field>
             <field name="target_model">sc.expense.claim</field>
             <field name="approval_required">0</field>
@@ -165,6 +173,7 @@
         <record id="approval_policy_receipt_income" model="sc.approval.policy">
             <field name="name">收款登记</field>
             <field name="code">receipt_income_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">85</field>
             <field name="target_model">sc.receipt.income</field>
             <field name="approval_required">0</field>
@@ -185,6 +194,7 @@
         <record id="approval_policy_payment_execution" model="sc.approval.policy">
             <field name="name">付款执行</field>
             <field name="code">payment_execution_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">88</field>
             <field name="target_model">sc.payment.execution</field>
             <field name="approval_required">0</field>
@@ -205,6 +215,7 @@
         <record id="approval_policy_invoice_registration" model="sc.approval.policy">
             <field name="name">发票登记</field>
             <field name="code">invoice_registration_no_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">90</field>
             <field name="target_model">sc.invoice.registration</field>
             <field name="approval_required">0</field>
@@ -225,6 +236,7 @@
         <record id="approval_policy_financing_loan" model="sc.approval.policy">
             <field name="name">融资借款</field>
             <field name="code">financing_loan_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">100</field>
             <field name="target_model">sc.financing.loan</field>
             <field name="approval_required">0</field>
@@ -245,6 +257,7 @@
         <record id="approval_policy_self_funding_registration" model="sc.approval.policy">
             <field name="name">自筹垫付及退回</field>
             <field name="code">self_funding_registration_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">102</field>
             <field name="target_model">sc.self.funding.registration</field>
             <field name="approval_required">0</field>
@@ -265,6 +278,7 @@
         <record id="approval_policy_treasury_reconciliation" model="sc.approval.policy">
             <field name="name">资金对账</field>
             <field name="code">treasury_reconciliation_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">110</field>
             <field name="target_model">sc.treasury.reconciliation</field>
             <field name="approval_required">0</field>
@@ -285,6 +299,7 @@
         <record id="approval_policy_settlement_adjustment" model="sc.approval.policy">
             <field name="name">结算调整</field>
             <field name="code">settlement_adjustment_optional_approval</field>
+            <field name="company_id" eval="False"/>
             <field name="sequence">120</field>
             <field name="target_model">sc.settlement.adjustment</field>
             <field name="approval_required">0</field>

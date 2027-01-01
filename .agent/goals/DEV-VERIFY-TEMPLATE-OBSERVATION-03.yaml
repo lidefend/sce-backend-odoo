@@ -1,0 +1,7 @@
+schema_version: 1
+goal:
+  id: DEV-VERIFY-TEMPLATE-OBSERVATION-03
+  status: verification_pending
+  title: 模板重建前序身份清单诊断
+  formal_product_layer: P4
+  objective: 将读取旧身份清单时的校验分类保留在重建回执中。

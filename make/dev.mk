@@ -577,6 +577,12 @@ verify.frontend.professionalization.material_domain.browser: guard.prod.forbid l
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  bash scripts/verify/frontend_material_domain_browser.sh
 
+.PHONY: verify.local.dev.material_acceptance_1495
+verify.local.dev.material_acceptance_1495: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  EXPECTED_HEAD="$(or $(EXPECTED_HEAD),$(shell git rev-parse HEAD))" \
+	  bash scripts/dev/local_dev_material_acceptance_1495.sh
+
 .PHONY: verify.frontend.professionalization.quality_safety_domain.browser
 verify.frontend.professionalization.quality_safety_domain.browser: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
@@ -934,12 +940,46 @@ verify.material.stock_outbound.orm: guard.prod.forbid
 	  MODULE=smart_construction_core LOCAL_TEST_REUSE_DATABASE=1 \
 	  TEST_TAGS=/smart_construction_core:TestCostFactModelV2.test_native_project_material_warehouse_issue_return_and_cost,/smart_construction_core:TestCostFactModelV2.test_project_material_return_creates_negative_operational_fact,/smart_construction_core:TestCostFactConcurrencyV2.test_concurrent_project_returns_conserve_original_issue_quantity,/smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority,/smart_construction_core:TestCostFactModelV2.test_protected_material_inventory_count_uses_native_facts,/smart_construction_core:TestCostFactConcurrencyV2.test_protected_storage_orders_real_native_receipt_and_material_issue,/smart_construction_core:TestCostFactConcurrencyV2.test_material_storage_activation_drains_native_ordinary_snapshot
 
+.PHONY: verify.local.dev.material_stock_1496
+verify.local.dev.material_stock_1496: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  EXPECTED_HEAD="$(or $(EXPECTED_HEAD),$(shell git rev-parse HEAD))" \
+	  bash scripts/dev/local_dev_material_stock_1496.sh
+
+.PHONY: verify.local.dev.material_stock_1496.flow verify.local.dev.material_stock_1496.flow.run
+verify.local.dev.material_stock_1496.flow: guard.prod.forbid
+	@test "$(CONFIRM_MATERIAL_STOCK_1496_FLOW)" = "RUN_AUTHORIZED_SC_DEV_DEMO_1496" || \
+	  (echo "CONFIRM_MATERIAL_STOCK_1496_FLOW=RUN_AUTHORIZED_SC_DEV_DEMO_1496 is required" >&2; exit 2)
+	@ROOT_DIR="$(ROOT_DIR)" bash scripts/dev/local_dev_write_lease.sh "material_stock_1496_flow" -- \
+	  $(MAKE) --no-print-directory verify.local.dev.material_stock_1496.flow.run \
+	  CONFIRM_MATERIAL_STOCK_1496_FLOW="$(CONFIRM_MATERIAL_STOCK_1496_FLOW)"
+
+verify.local.dev.material_stock_1496.flow.run: guard.prod.forbid local.dev.ready local.dev.write_lease.require
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  DB_NAME=sc_dev_demo COMPOSE_PROJECT_NAME=sc-local-dev PROJECT=sc-local-dev \
+	  CONFIRM_MATERIAL_STOCK_1496_FLOW="$(CONFIRM_MATERIAL_STOCK_1496_FLOW)" \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/dev/local_dev_material_stock_1496_flow.py
+
+.PHONY: verify.local.dev.material_stock_1496.readback
+verify.local.dev.material_stock_1496.readback: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  DB_NAME=sc_dev_demo COMPOSE_PROJECT_NAME=sc-local-dev PROJECT=sc-local-dev \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/dev/local_dev_material_stock_1496_readback.py
+
 verify.changed.odoo.tests.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/dev/changed_odoo_tests.py scripts/dev/local_test_inputs.py scripts/dev/run_changed_odoo_tests.py scripts/ci/prepare_local_test_profile.py scripts/verify/test_local_test_runner.py scripts/dev/product_test_template_archive.py scripts/verify/test_product_test_template_archive.py scripts/verify/test_changed_odoo_tests.py scripts/verify/test_local_test_inputs.py scripts/verify/test_run_changed_odoo_tests.py
 	@python3 -m unittest scripts.verify.test_local_test_runner scripts.verify.test_product_test_template_archive scripts.verify.test_changed_odoo_tests scripts.verify.test_local_test_inputs scripts.verify.test_run_changed_odoo_tests
 
 verify.changed_tests.orm: guard.prod.forbid
 	@python3 scripts/dev/run_changed_odoo_tests.py
+
+.PHONY: verify.approval.default_ownership.upgrade.orm
+verify.approval.default_ownership.upgrade.orm: guard.prod.forbid
+	@LOCAL_TEST_UPGRADE_SCENARIO=approval_default_ownership \
+	  $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core \
+	  TEST_TAGS=/smart_construction_core:TestApprovalStepUpgrade \
+	  LOCAL_TEST_REUSE_DATABASE=0
 
 verify.local.test.template.bundle.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
@@ -1009,6 +1049,26 @@ local.clean.finance_e2e: guard.prod.forbid local.clean.require_env
 	  CONFIRM_LOCAL_CLEAN_FINANCE_E2E="$${CONFIRM_LOCAL_CLEAN_FINANCE_E2E:-}" \
 	  SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}" \
 	  bash scripts/dev/local_clean_finance_e2e.sh
+
+.PHONY: verify.local.clean.project_create_1489
+verify.local.clean.project_create_1489: guard.prod.forbid local.clean.require_env
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  SC_SOURCE_REVISION="$(SC_SOURCE_REVISION)" \
+	  FRONTEND_BUILD_SHA256="$(FRONTEND_BUILD_SHA256)" \
+	  CONFIRM_LOCAL_CLEAN_PROJECT_CREATE_1489="$(CONFIRM_LOCAL_CLEAN_PROJECT_CREATE_1489)" \
+	  SC_ACCEPTANCE_OUTPUT_DIR="$(SC_ACCEPTANCE_OUTPUT_DIR)" \
+	  PROJECT_CREATE_1489_PASSWORD="$(SC_ACCEPTANCE_FIXTURE_PASSWORD)" \
+	  PROVISION_LOCAL_CLEAN_PROJECT_MANAGER_1489="$(PROVISION_LOCAL_CLEAN_PROJECT_MANAGER_1489)" \
+	  bash scripts/dev/local_clean_project_create_1489.sh
+
+.PHONY: verify.local.clean.project_progress_1498
+verify.local.clean.project_progress_1498: guard.prod.forbid local.clean.require_env
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  SC_SOURCE_REVISION="$(SC_SOURCE_REVISION)" \
+	  CONFIRM_LOCAL_CLEAN_PROJECT_PROGRESS_1498="$(CONFIRM_LOCAL_CLEAN_PROJECT_PROGRESS_1498)" \
+	  SC_ACCEPTANCE_OUTPUT_DIR="$(SC_ACCEPTANCE_OUTPUT_DIR)" \
+	  SC_ACCEPTANCE_FIXTURE_PASSWORD="$(SC_ACCEPTANCE_FIXTURE_PASSWORD)" \
+	  bash scripts/dev/local_clean_project_progress_1498.sh
 
 .PHONY: local.clean.entry_identity.ensure local.clean.entry_identity.verify
 local.clean.entry_identity.ensure: guard.prod.forbid local.clean.require_env
@@ -1637,6 +1697,22 @@ verify.local.dev.data_space_identity_enrollment.orm: guard.prod.forbid
 verify.local.dev.data_space_uncached_membership.orm: guard.prod.forbid
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  MODULE=smart_core TEST_TAGS="data_space_uncached_membership" local.dev.test
+
+# Exact current-fact regressions for the native ir.rule domain cache. The
+# broader implementation classes carry unrelated baseline failures; these
+# selectors execute the two method witnesses in disposable local.test clones
+# without upgrading a persistent development database.
+.PHONY: verify.data_space.rule_domain_cache.orm
+verify.data_space.rule_domain_cache.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_core $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_core \
+	  TEST_TAGS=/smart_core:TestDataSpaceUncachedMembership.test_native_rule_domain_cache_tracks_out_of_band_grant
+
+.PHONY: verify.project.rule_domain_cache.orm
+verify.project.rule_domain_cache.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_core $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core \
+	  TEST_TAGS=/smart_construction_core:TestSourceBoundedDataSpaceRules.test_project_rule_domain_cache_tracks_out_of_band_identity_grant
 
 # Owner-authorized independent control/target rehearsal. Never uses local.dev DBs.
 .PHONY: platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup

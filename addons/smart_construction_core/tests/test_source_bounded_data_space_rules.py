@@ -188,3 +188,36 @@ class TestSourceBoundedDataSpaceRules(TransactionCase):
                 Model = self.model(name, actor, self.unknown)
                 with self.subTest(actor=actor.login, model=name):
                     self.assertFalse(Model.search([]))
+
+    def test_project_rule_domain_cache_tracks_out_of_band_identity_grant(self):
+        """A warmed project create denial must not outlive the identity grant."""
+        operator = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Source-bounded cached project manager",
+            "login": "source_bounded_cached_project_manager",
+            "company_id": self.demo.company_id.id,
+            "company_ids": [Command.set(self.demo.company_id.ids)],
+            "groups_id": [Command.set([
+                self.env.ref("base.group_user").id,
+                self.env.ref(
+                    "smart_construction_core.group_sc_cap_project_manager").id,
+            ])],
+        })
+        Projects = self.model("project.project", operator, self.demo.company_id)
+        project_values = {
+            "name": "Source-bounded cached project creation",
+            "company_id": self.demo.company_id.id,
+            "user_id": operator.id,
+        }
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            Projects.create(project_values)
+
+        identity_group = self.env.ref(
+            "smart_core.group_smart_core_non_customer_data_user")
+        self.env.cr.execute(
+            "INSERT INTO res_groups_users_rel (gid, uid) VALUES (%s, %s)",
+            (identity_group.id, operator.id),
+        )
+
+        project = Projects.create(project_values)
+        self.assertEqual(project.company_id, self.demo.company_id)
+        self.assertEqual(project.user_id, operator)

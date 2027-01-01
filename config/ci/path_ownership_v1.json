@@ -480,6 +480,22 @@
       "local_targeted": true
     },
     {
+      "id": "chatter_followers_archived_read",
+      "patterns": [
+        "addons/smart_core/handlers/chatter_followers.py",
+        "addons/smart_core/tests/test_chatter_followers_boundaries.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": false,
+      "tool_checks": [
+        "verify.smart_core.chatter_followers.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "collaboration_verification_policies",
       "patterns": [
         "scripts/verify/daily_demo_contract_ui_policy.mjs",
@@ -861,6 +877,12 @@
         "scripts/dev/local_clean_*_probe.mjs",
         "scripts/dev/local_clean_finance_e2e.sh",
         "scripts/dev/local_clean_finance_fixture.sh",
+        "scripts/dev/local_clean_project_create_1489.sh",
+        "scripts/dev/local_clean_project_progress_1498*",
+        "scripts/dev/local_dev_material_acceptance_1495.sh",
+        "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+        "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496*",
         "scripts/verify/*browser*.mjs",
         "scripts/verify/*browser*.js",
         "scripts/verify/*playwright*.mjs",

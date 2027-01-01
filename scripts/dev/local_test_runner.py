@@ -676,42 +676,34 @@ def template_identity_document_valid(document, expected_key):
     )
 
 
-def prior_template_identity(marker, expected_key):
+def inspect_template_identity_marker(marker, expected_key):
+    """Read the sidecar once and classify it against the database key."""
     try:
-        if marker.is_symlink() or not marker.is_file():
-            return None
+        if marker.is_symlink():
+            return 'replace_invalid', None
+        if not marker.exists():
+            return 'backfill_missing', None
+        if not marker.is_file():
+            return 'replace_invalid', None
         data = json.loads(marker.read_text())
-        identity = data.get('identity') if isinstance(data, dict) else None
-        if (
-            data.get('key') == expected_key
-            and template_identity_document_valid(identity, expected_key)
-        ):
-            return identity
+        if not isinstance(data, dict):
+            return 'replace_invalid', None
+        if data.get('key') != expected_key:
+            return 'replace_database_identity_mismatch', None
+        identity = data.get('identity')
+        if template_identity_document_valid(identity, expected_key):
+            return 'verified_existing', identity
     except (OSError, ValueError, AttributeError):
         pass
-    return None
+    return 'replace_invalid', None
+
+
+def prior_template_identity(marker, expected_key):
+    return inspect_template_identity_marker(marker, expected_key)[1]
 
 
 def template_identity_marker_action(marker, expected_key):
-    """Classify a sidecar against the database-authoritative template key."""
-    if marker.is_symlink():
-        return 'replace_invalid'
-    if not marker.exists():
-        return 'backfill_missing'
-    try:
-        if not marker.is_file():
-            return 'replace_invalid'
-        data = json.loads(marker.read_text())
-        if not isinstance(data, dict):
-            return 'replace_invalid'
-        identity = data.get('identity')
-        if data.get('key') != expected_key:
-            return 'replace_database_identity_mismatch'
-        if template_identity_document_valid(identity, expected_key):
-            return 'verified_existing'
-        return 'replace_invalid'
-    except (OSError, ValueError, AttributeError):
-        return 'replace_invalid'
+    return inspect_template_identity_marker(marker, expected_key)[0]
 
 
 def write_template_identity(path, value):
@@ -803,6 +795,18 @@ def template_database_name(template_module):
     return name
 
 
+def swap_restored_template(pg, env, template, attempt, key):
+    """Publish the restored template and its database identity in one transaction."""
+    if not ATTEMPT_DATABASE_RE.fullmatch(attempt):
+        raise ValueError('invalid template swap identity')
+    comment = template_database_comment_sql(template, key)
+    spare = attempt + '_old'
+    command(pg + ['psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
+                  f'BEGIN; ALTER DATABASE {template} RENAME TO {spare}; '
+                  f'ALTER DATABASE {attempt} RENAME TO {template}; '
+                  f'ALTER DATABASE {spare} RENAME TO {attempt}; {comment}; COMMIT'], env)
+
+
 def template_marker(template_module):
     template_database_name(template_module)
     return TEMPLATE_MARKER.parent / ('sc-test-template__' + template_module + '.json')
@@ -849,15 +853,19 @@ def template_database_comment(dc, env, template_database):
     ).stdout.strip()
 
 
-def set_template_database_comment(dc, env, template_database, key):
+def template_database_comment_sql(template_database, key):
     if (
         not re.fullmatch(r'sc_test_template__[a-z][a-z0-9_]*', template_database)
         or not re.fullmatch('[a-f0-9]{64}', str(key or ''))
     ):
         raise ValueError('invalid template identity')
+    return f"COMMENT ON DATABASE {template_database} IS '{key}'"
+
+
+def set_template_database_comment(dc, env, template_database, key):
     command(
         dc + ['exec', '-T', 'db', 'psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
-              "COMMENT ON DATABASE " + template_database + " IS '" + key + "'"],
+              template_database_comment_sql(template_database, key)],
         env,
     )
 
@@ -940,11 +948,25 @@ def cleanup_carrier(name, env, *, project_name=None):
     return 'removed_exact_carrier'
 
 
+UPGRADE_REHEARSAL_DEFINITIONS = {
+    'payment_approval_order': {
+        'script': '/mnt/scripts/test/payment_approval_upgrade_rehearsal.py',
+        'phase_env': 'SC_APPROVAL_UPGRADE_PHASE',
+        'evidence_prefix': 'APPROVAL_UPGRADE_EVIDENCE=',
+    },
+    'approval_default_ownership': {
+        'script': '/mnt/scripts/test/approval_default_ownership_upgrade_rehearsal.py',
+        'phase_env': 'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
+        'evidence_prefix': 'APPROVAL_OWNERSHIP_UPGRADE_EVIDENCE=',
+    },
+}
+
+
 def validate_upgrade_rehearsal(scenario, module):
     if not scenario:
         return ''
-    if scenario != 'payment_approval_order' or module != 'smart_construction_core':
-        raise ValueError('upgrade rehearsal requires the explicit payment approval module')
+    if scenario not in UPGRADE_REHEARSAL_DEFINITIONS or module != 'smart_construction_core':
+        raise ValueError('upgrade rehearsal requires an explicit registered construction module scenario')
 
 
 def upgrade_rehearsal_script(scenario, module, database):
@@ -953,24 +975,36 @@ def upgrade_rehearsal_script(scenario, module, database):
         return ''
     if not ATTEMPT_DATABASE_RE.fullmatch(str(database or '')):
         raise ValueError('upgrade rehearsal requires an exact attempt database')
+    definition = UPGRADE_REHEARSAL_DEFINITIONS[scenario]
     return r"""
 common=(--db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux --without-demo=all --no-http --workers=0 --max-cron-threads=0)
-export SC_TEST_UPGRADE_REHEARSAL=payment_approval_order
+export SC_TEST_UPGRADE_REHEARSAL=__SCENARIO__
 for phase in prepare after_upgrade_1 after_upgrade_2; do
   if [ "$phase" != prepare ]; then
     echo "LOCAL_TEST_REAL_UPGRADE=$phase"
     python3 /usr/bin/odoo "${common[@]}" -u smart_construction_core --stop-after-init
   fi
-  export SC_APPROVAL_UPGRADE_PHASE="$phase"
-  python3 /usr/bin/odoo shell "${common[@]}" --shell-interface=python < /mnt/scripts/test/payment_approval_upgrade_rehearsal.py
+  export __PHASE_ENV__="$phase"
+  python3 /usr/bin/odoo shell "${common[@]}" --shell-interface=python < __SCRIPT__
 done
-""".replace('__ATTEMPT_DATABASE__', database)
+""".replace('__ATTEMPT_DATABASE__', database).replace(
+        '__SCENARIO__', scenario
+    ).replace('__PHASE_ENV__', definition['phase_env']).replace(
+        '__SCRIPT__', definition['script']
+    )
 
 
 def upgrade_rehearsal_outcome(log, scenario, database):
     if not scenario:
         return []
-    rows = [json.loads(row) for row in re.findall(r'^APPROVAL_UPGRADE_EVIDENCE=(.+)$', log, re.M)]
+    definition = UPGRADE_REHEARSAL_DEFINITIONS.get(scenario)
+    if not definition:
+        raise ValueError('unsupported upgrade rehearsal scenario')
+    prefix = re.escape(definition['evidence_prefix'])
+    rows = [
+        json.loads(row)
+        for row in re.findall(r'^' + prefix + r'(.+)$', log, re.M)
+    ]
     phases = ['prepare', 'after_upgrade_1', 'after_upgrade_2']
     if ([row.get('phase') for row in rows] != phases
             or any(row.get('status') != 'passed' or row.get('database') != database for row in rows)
@@ -1018,7 +1052,8 @@ def run_local(argv, counters):
     ap.add_argument('--env-file', type=Path, default=PROFILE)
     ap.add_argument('--module', default='')
     ap.add_argument('--tags', default='')
-    ap.add_argument('--upgrade-scenario', choices=['', 'payment_approval_order'],
+    ap.add_argument('--upgrade-scenario',
+                    choices=[''] + sorted(UPGRADE_REHEARSAL_DEFINITIONS),
                     default=os.environ.get('LOCAL_TEST_UPGRADE_SCENARIO', ''))
     ap.add_argument('--order', choices=['forward','reverse','random'], default='forward')
     ap.add_argument('--reuse-database', action='store_true')
@@ -1204,7 +1239,7 @@ def run_local(argv, counters):
                         profile=values, template_module=template_module,
                     )
             if local_store is not None:
-                portable_sources, _ = (
+                portable_sources, portable_manifest = (
                     product_template_installation_identity(
                         env,
                         hidden_tests,
@@ -1265,6 +1300,7 @@ def run_local(argv, counters):
             template_exists = False
             database_comment = ""
             previous_key = None
+            previous_marker_action = None
             previous_identity = None
             requested_module_installed = False
             if args.reuse_database:
@@ -1281,19 +1317,21 @@ def run_local(argv, counters):
                         template_database,
                     ) or None
 
+                restore_database = template_database
+
                 def restored_template_is_installed():
                     return (
                         module_is_installed(
                             dc,
                             runtime_env,
                             template_module,
-                            template_database,
+                            restore_database,
                         )
                         and module_is_installed(
                             dc,
                             runtime_env,
                             module,
-                            template_database,
+                            restore_database,
                         )
                     )
 
@@ -1310,25 +1348,48 @@ def run_local(argv, counters):
                     if archive_restored:
                         archive_origin = 'ci'
                 elif (
-                    not template_exists
-                    and local_store is not None
+                    local_store is not None
                     and local_asset_identity is not None
+                    and (not template_exists or previous_key != template_key)
                 ):
+                    # Restore into the isolated attempt while the old slot is live.
+                    if template_exists:
+                        restore_database = database
                     restore_started = time.monotonic()
                     archive_restored = local_store.restore_template(
                         local_asset_identity,
                         pg,
                         runtime_env,
-                        template_database,
+                        restore_database,
                         restored_template_is_installed,
                         command=command,
                     )
+                    if archive_restored and unread:
+                        # The displaced slot's read observations do not describe
+                        # the restored installation. Bind all portable inputs.
+                        unread = ()
+                        installation_sources = portable_sources
+                        source_manifest = portable_manifest
+                        template_key_inputs['installation_sources'] = portable_sources
+                        template_key = hashlib.sha256(
+                            json.dumps(template_key_inputs, sort_keys=True).encode()
+                        ).hexdigest()
+                    if archive_restored and template_exists:
+                        try:
+                            check_frozen(env, head_before, source_before)
+                            if (image_identity(config, env) != image_id
+                                    or hashlib.sha256(args.env_file.read_bytes()).hexdigest() != profile_sha):
+                                raise ValueError('test environment changed before publishing the template')
+                            swap_restored_template(pg, runtime_env, template_database, database, template_key)
+                        finally:
+                            # On commit this name holds the old slot; on rollback it holds the staging copy.
+                            command(pg + ['dropdb', '-U', 'sc_test_odoo', '--if-exists', database], runtime_env)
                     template_restore_seconds = (
                         time.monotonic() - restore_started
                     )
                     if archive_restored:
                         archive_origin = 'local'
-                if archive_restored:
+                if archive_restored and not template_exists:
                     set_template_database_comment(
                         dc,
                         runtime_env,
@@ -1353,11 +1414,10 @@ def run_local(argv, counters):
                     requested_module_installed=requested_module_installed,
                 )
                 template_ready = template_decision == "reuse"
-                previous_identity = (
-                    prior_template_identity(marker, previous_key)
-                    if previous_key
-                    else None
-                )
+                if previous_key:
+                    previous_marker_action, previous_identity = (
+                        inspect_template_identity_marker(marker, previous_key)
+                    )
             if archive_restored:
                 template_decision = (
                     "reuse:verified_local_archive"
@@ -1397,6 +1457,7 @@ def run_local(argv, counters):
                 rebuild_report = template_rebuild_report(
                     previous_key=previous_key,
                     previous_identity=previous_identity,
+                    previous_marker_action=previous_marker_action,
                     current_identity=current_template_identity,
                     template_decision=template_decision,
                 )
@@ -1503,6 +1564,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                 rebuild_report = template_rebuild_report(
                     previous_key=previous_key,
                     previous_identity=previous_identity,
+                    previous_marker_action=previous_marker_action,
                     current_identity=current_template_identity,
                     template_decision=template_decision,
                 )

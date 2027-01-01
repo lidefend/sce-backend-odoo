@@ -1,0 +1,148 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "156c4e008139336d98f9799396439f433338b56f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
+    ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "docs/ops/iterations/pc_config_closeout_04_20261231.md",
+    "addons/smart_construction_core/data/approval_policy_seed.xml",
+    "addons/smart_construction_core/data/approval_scope_seed.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py",
+    "addons/smart_construction_core/tests/test_approval_scope_authority.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
+    "config/product_scenario_organization_v1.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/ops/iterations/verification_lane_disposition_review_20270101.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "make/dev.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered local.test isolation and exact-head remote CI; no persistent database or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected approval configuration and product-fact checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The four required checks must bind the exact candidate head and current target."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary fix candidate does not claim mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend source is changed; affected contract projections are checked through registered backend entries."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_menu_contract": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json"
+      ],
+      "kind": "offline"
+    },
+    "scenario_organization": {
+      "target": "verify.product.scenario.organization.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "config/product_scenario_organization_v1.json",
+        "addons/smart_construction_core/data/scenario_product_surface.json"
+      ],
+      "kind": "offline"
+    },
+    "precise_selection": {
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+      ],
+      "kind": "offline"
+    },
+    "approval_default_ownership_upgrade": {
+      "target": "verify.approval.default_ownership.upgrade.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py",
+        "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/approval_default_ownership_upgrade_rehearsal.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798735063220653744/receipt.json"
+      }
+    },
+    "approval_scope_authority": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/approval_policy_seed.xml",
+        "addons/smart_construction_core/tests/test_approval_scope_authority.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798728457212573966/receipt.json"
+      }
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/approval_policy_seed.xml",
+        "addons/smart_construction_core/data/approval_scope_seed.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798734412084715047/receipt.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the final complete local iteration, upgrade rehearsal and product-fact closure at the latest synchronized HEAD, publish it, and bind all four required checks before independent approval and protected merge.",
+  "id": "PC-CONFIG-CLOSEOUT-04-20261231",
+  "branch": "feature/pc-config-closeout-04-r2-20261231",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PC-CONFIG-CLOSEOUT-04-20261231.yaml",
+  "record": "docs/ops/iterations/pc_config_closeout_04_20261231.md"
+}

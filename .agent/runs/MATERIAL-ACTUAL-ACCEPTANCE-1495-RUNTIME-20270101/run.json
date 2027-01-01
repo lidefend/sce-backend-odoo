@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8b6ce5f1798e78ca2644bdab30e97276df2f0c6d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101.yaml",
+    ".agent/runs/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/material_actual_acceptance_1495_runtime_20270101.md",
+    "make/dev.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/dev/local_dev_material_acceptance_1495.sh",
+    "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+    "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing governed local.dev profile sc-local-dev/sc_dev_demo is bound by the runtime check readback; preserve existing records and volumes; no manual Compose, database, credential, or browser assembly"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "existing local.dev.* preparation and registered P4 browser/ORM acceptance entries",
+      "reason": "This batch binds merged main source, persistent Demo identity, formal form behavior and authoritative readback for #1495."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate on the exact P4 publication PR HEAD and current main base",
+      "reason": "The merged #1495 behavior is proven in local.dev runtime; publishing its P4 verifier and classification still requires exact-head protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is scoped material acceptance runtime verification, not release qualification or production delivery."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The browser journey consumes the merged backend contract/default semantics and must bind the exact served source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "material_acceptance_runtime": {
+      "target": "verify.local.dev.material_acceptance_1495",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_dev_material_acceptance_1495.sh",
+        "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+        "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "scripts/verify/frontend_authenticated_intent.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/released_navigation_target.mjs"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/material-1495/browser/receipt.json"
+      }
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "make/guards.mk",
+        "make/dev.mk",
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/dev/local_dev_material_acceptance_1495.sh",
+        "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+        "scripts/dev/local_dev_material_acceptance_1495_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py",
+        "scripts/dev/local_dev_material_acceptance_1495.sh",
+        "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+        "scripts/dev/local_dev_material_acceptance_1495_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "make/ci.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101.yaml",
+        ".agent/runs/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified P4 verifier and generated reports, publish the clean candidate through the protected PR workflow, and require all four current-head checks before merge.",
+  "id": "MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101",
+  "branch": "audit/material-actual-1495-runtime-20270101",
+  "status": "active",
+  "goal": ".agent/goals/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101.yaml",
+  "record": "docs/ops/iterations/material_actual_acceptance_1495_runtime_20270101.md"
+}

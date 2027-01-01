@@ -1,0 +1,24 @@
+schema_version: 1
+
+goal:
+  id: INIT-DATA-INVENTORY-READONLY-20270101
+  title: 初始化清单验证目标保持只读
+  status: active
+  formal_product_layer: P4 validation and delivery tooling
+  layer_target: INIT-DATA-01 static fact inventory verifier
+  module:
+    - smart_construction_core support audit tooling
+  standard_vs_user_specific: repository_wide_validation_contract
+  objective: >-
+    Keep the explicit static inventory refresh command, but make the governed
+    verification target render and compare in memory without rewriting tracked
+    audit reports.
+  acceptance:
+    - A clean generated inventory passes the verification target without a worktree change.
+    - A stale or missing generated inventory fails with the affected paths.
+    - Explicit refresh still writes the three generated files.
+    - Zero product, approval, permission or frontend runtime changes are introduced.
+  exclusions:
+    - Do not change PC-04 PR #1536 or any product source.
+    - Do not refresh unrelated generated reports.
+    - Do not deploy or write any persistent database.

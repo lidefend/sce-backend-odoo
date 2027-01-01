@@ -4649,9 +4649,18 @@ class TestScenarioDirectInitialization(
                 row
                 for group in delivery_groups
                 for row in group["menus"]
-                if row["menu_xmlid"] == "smart_construction_scene.menu_sc_enterprise_business_scope"
+                if row["menu_xmlid"]
+                == "smart_construction_core.menu_sc_product_scenario_business_config"
+            ]
+            legacy_scope_rows = [
+                row
+                for group in delivery_groups
+                for row in group["menus"]
+                if row["menu_xmlid"]
+                == "smart_construction_scene.menu_sc_enterprise_business_scope"
             ]
             self.assertEqual(len(scope_rows), 1)
+            self.assertFalse(legacy_scope_rows)
             self.assertEqual(
                 scope_rows[0]["entry_target"]["route"],
                 "/admin/enterprise-initialization/business-scope",
@@ -5947,13 +5956,14 @@ class TestScenarioDirectInitialization(
                 "amount": payment.amount,
                 "current_pay_amount": payment.amount,
             })
+            request_date = payment.date_request or fields.Date.context_today(payment)
             baseline = self.env["project.funding.baseline"].sudo().with_company(
                 company
             ).create({
                 "project_id": project.id,
                 "total_amount": 1000.0,
-                "period_start": "2026-01-01",
-                "period_end": "2026-12-31",
+                "period_start": request_date.replace(month=1, day=1),
+                "period_end": request_date.replace(month=12, day=31),
                 "line_ids": [(0, 0, {
                     "name": "INIT-DATA-05C 资金计划",
                     "planned_amount": 1000.0,

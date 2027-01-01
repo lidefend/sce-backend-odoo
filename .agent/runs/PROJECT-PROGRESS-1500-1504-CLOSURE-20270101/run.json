@@ -1,0 +1,145 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8340cd1c45edfacd92fa0f6f5abc54e626727184",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101.yaml",
+    ".agent/runs/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101/run.json",
+    "docs/ops/iterations/project_progress_1500_1504_closure_20270101.md",
+    "scripts/dev/local_clean_project_progress_1498.sh",
+    "scripts/dev/local_clean_project_progress_1498_fixture.py",
+    "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered disposable local.clean/sc_clean plus local.test carriers only; no persistent business data write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm, verify.local.clean.project_progress_1498 and affected P4 static checks",
+      "reason": "The product fixes are already in main; the open issue defects require current-main installed facts and ordinary-manager runtime readback."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-HEAD public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate",
+      "reason": "The reusable P4 closure verifier and records must pass current-base protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "Issue-level runtime closure does not establish release or deployment qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The formal progress browser journey consumes the installed current-main contract for already-merged P1 fixes."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/progress-1500-1504/product-fact-closure-r3.log"
+      }
+    },
+    "project_progress_browser": {
+      "target": "verify.local.clean.project_progress_1498",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "scripts/verify/frontend_authenticated_intent.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/released_navigation_target.mjs"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/project-progress-1500-1504/browser-r2/receipt.json"
+      }
+    },
+    "project_center_guard": {
+      "target": "verify.product.project_center.wave1.guard",
+      "inputs": [
+        "make/dev_test.mk",
+        "scripts/verify/product_project_center_wave1_guard.py",
+        "scripts/verify/test_product_project_center_wave1_guard.py",
+        "addons/smart_construction_core/actions/project_native_action_overrides.xml",
+        "addons/smart_construction_core/views/core/project_overview_views.xml",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/models/support/work_breakdown.py",
+        "addons/smart_construction_core/security/ir.model.access.csv"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1500-1504/project-center-guard.log"
+      }
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1500-1504/frontend-dev-incremental.log"
+      }
+    },
+    "playwright_vendor_coupling": {
+      "target": "verify.frontend.playwright_vendor_coupling.guard",
+      "inputs": [
+        "make/frontend.mk",
+        "scripts/verify/playwright_vendor_coupling_guard.py",
+        "scripts/verify/test_playwright_vendor_coupling_guard.py",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1500-1504/playwright-vendor-coupling.log"
+      }
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101.yaml",
+        ".agent/runs/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101/run.json"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/progress-1500-1504/agent-ledger.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified P4 closure candidate, run ci.delivery.freeze.prepare, publish the protected PR with Closes #1500 and Closes #1504, and merge after exact-HEAD checks.",
+  "id": "PROJECT-PROGRESS-1500-1504-CLOSURE-20270101",
+  "branch": "audit/project-progress-1500-1504-20270101",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101.yaml",
+  "record": "docs/ops/iterations/project_progress_1500_1504_closure_20270101.md"
+}

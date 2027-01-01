@@ -477,7 +477,7 @@ const businessRejection = () => new ApiError('金额必须大于零', 422, 'trac
 }
 
 // ---------------------------------------------------------------------------
-// permission denial stays a distinct, non-silent outcome
+// permission denial preserves an operation-scoped draft and recovery context
 // ---------------------------------------------------------------------------
 {
   const formData = { title: '越权标题' };
@@ -487,9 +487,32 @@ const businessRejection = () => new ApiError('金额必须大于零', 422, 'trac
   const rejected = await harness.actions.saveRecord();
 
   assert.equal(rejected, false);
-  assert.deepEqual(harness.calls.redirects, [{ name: 'access-denied' }], 'a permission denial routes to access-denied');
-  assert.deepEqual(formData, { title: '越权标题' }, 'the draft is not discarded by the redirect');
-  assert.equal(harness.refs.submissionFeedback.value, null, 'a permission denial is never reported as a successful save');
+  assert.deepEqual(harness.calls.redirects, [], 'a save denial must not discard the form by navigating away');
+  assert.deepEqual(formData, { title: '越权标题' }, 'the edited draft must remain available for recovery');
+  assert.equal(harness.refs.dirtyFieldSet.has('title'), true, 'a denied save must not clear dirty state');
+  assert.equal(harness.refs.submissionFeedback.value?.kind, 'error');
+  assert.match(harness.refs.submissionFeedback.value?.message ?? '', /已保留当前填写内容/);
+  assert.deepEqual(harness.refs.validationErrors.value, [harness.refs.submissionFeedback.value?.message]);
+
+  const createForm = { title: '越权新建标题' };
+  const createHarness = buildHarness({
+    recordId: null,
+    formData: createForm,
+    originalValues: {},
+    dirty: ['title'],
+  });
+  createHarness.failCreate(new ApiError('无创建权限', 403, 'trace-create-403', {
+    reasonCode: 'PERMISSION_DENIED',
+  }));
+  const createRejected = await createHarness.actions.saveRecord();
+
+  assert.equal(createRejected, false);
+  assert.deepEqual(createHarness.calls.redirects, [], 'a create denial must keep the create page');
+  assert.deepEqual(createForm, { title: '越权新建标题' }, 'the create draft must remain available');
+  assert.deepEqual(createHarness.calls.clearedIntakes, [], 'a denied create must retain local autosave');
+  assert.equal(createHarness.refs.dirtyFieldSet.has('title'), true);
+  assert.equal(createHarness.refs.submissionFeedback.value?.kind, 'error');
+  assert.match(createHarness.refs.submissionFeedback.value?.message ?? '', /创建该记录/);
 }
 
 console.log('[contract-form-save-failure-recovery] PASS: edit-retry, single-flight, create-retry, permission-denial');

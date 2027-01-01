@@ -21,6 +21,7 @@ INCLUDE_PATHS = {
     "scripts/test/odoo_ordered_tests.py",
     "scripts/test/product_fact_scope_transport.py",
     "scripts/test/payment_approval_upgrade_rehearsal.py",
+    "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
 }
 
 
@@ -417,6 +418,7 @@ def template_rebuild_report(
     *,
     previous_key,
     previous_identity,
+    previous_marker_action=None,
     current_identity,
     template_decision,
 ):
@@ -433,6 +435,7 @@ def template_rebuild_report(
         'current_key': current_key,
         'key_changed': previous_key != current_key,
         'previous_manifest_available': previous_available,
+        'previous_marker_action': previous_marker_action,
         'changed_inputs': [],
         'removed_inputs': [],
         'added_inputs': [],

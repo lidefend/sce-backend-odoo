@@ -1516,6 +1516,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                 )
         for path in (
+            "addons/smart_core/handlers/chatter_followers.py",
+            "addons/smart_core/tests/test_chatter_followers_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.chatter_followers.unit",
+                    select_targets([path]),
+                )
+        for path in (
             "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
             "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
             "frontend/apps/web/src/api/chatter.ts",
@@ -5263,6 +5272,20 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/dev/local_clean_finance_payment_journey_probe.mjs",
             "scripts/dev/local_clean_finance_e2e.sh",
             "scripts/dev/local_clean_finance_fixture.sh",
+            "scripts/dev/local_clean_project_create_1489.sh",
+            "scripts/dev/local_clean_project_create_1489_probe.mjs",
+            "scripts/dev/local_clean_project_progress_1498.sh",
+            "scripts/dev/local_clean_project_progress_1498_fixture.py",
+            "scripts/dev/local_clean_project_progress_1498_probe.mjs",
+            "scripts/dev/local_dev_material_acceptance_1495.sh",
+            "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+            "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496.sh",
+            "scripts/dev/local_dev_material_stock_1496_activate.py",
+            "scripts/dev/local_dev_material_stock_1496_flow.py",
+            "scripts/dev/local_dev_material_stock_1496_ids.py",
+            "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496_readback.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)

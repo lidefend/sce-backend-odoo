@@ -1,0 +1,7 @@
+schema_version: 1
+goal:
+  id: DEV-VERIFY-TEMPLATE-REUSE-03
+  status: verification_pending
+  title: 工作树模板身份回切时恢复共享资产
+  formal_product_layer: P4
+  objective: 通过真实车道遥测和 A→B→A 配对验证优化完整身份共享恢复。

@@ -12,6 +12,7 @@ import argparse
 import ast
 import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -1137,55 +1138,58 @@ def static_payload(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
-def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
+def render_static_outputs(
+    root: Path = ROOT,
+) -> tuple[dict[str, Any], dict[Path, str]]:
     payload = static_payload(root)
-    output_dir = root / OUTPUT_DIR.relative_to(ROOT)
-    output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = root / STATIC_CSV.relative_to(ROOT)
-    with csv_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(
-            handle,
-            fieldnames=[
-                "fact_id",
-                "module",
-                "model",
-                "xmlid",
-                "name",
-                "declared_count",
-                "installed_count",
-                "generation_method",
-                "generation_time",
-                "effective_scope",
-                "business_usage",
-                "user_maintenance_entry",
-                "upgrade_strategy",
-                "data_layer",
-                "recommendation",
-                "code",
-                "source_file",
-                "source_ref",
-                "noupdate",
-                "review_status",
-                "issues",
-                "installed_model_mismatch",
-                "record_name",
-            ],
-            lineterminator="\n",
-        )
-        writer.writeheader()
-        writer.writerows(payload["facts"])
+    csv_buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        csv_buffer,
+        fieldnames=[
+            "fact_id",
+            "module",
+            "model",
+            "xmlid",
+            "name",
+            "declared_count",
+            "installed_count",
+            "generation_method",
+            "generation_time",
+            "effective_scope",
+            "business_usage",
+            "user_maintenance_entry",
+            "upgrade_strategy",
+            "data_layer",
+            "recommendation",
+            "code",
+            "source_file",
+            "source_ref",
+            "noupdate",
+            "review_status",
+            "issues",
+            "installed_model_mismatch",
+            "record_name",
+        ],
+        lineterminator="\n",
+    )
+    writer.writeheader()
+    writer.writerows(payload["facts"])
+    csv_text = csv_buffer.getvalue()
     json_payload = {
         key: value
         for key, value in payload.items()
         if key != "facts"
     }
     json_payload["fact_record_file"] = STATIC_CSV.name
-    json_payload["fact_record_sha256"] = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    json_payload["fact_record_sha256"] = hashlib.sha256(
+        csv_text.encode("utf-8")
+    ).hexdigest()
     json_payload["fact_record_count"] = len(payload["facts"])
     json_path = root / STATIC_JSON.relative_to(ROOT)
-    json_path.write_text(
-        json.dumps(json_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
+    json_text = (
+        json.dumps(json_payload, ensure_ascii=False, indent=2, sort_keys=True)
+        + "\n"
     )
     md_path = root / STATIC_MD.relative_to(ROOT)
     summary = payload["summary"]
@@ -1243,7 +1247,35 @@ def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
             "",
         ]
     )
-    md_path.write_text("\n".join(lines), encoding="utf-8")
+    return payload, {
+        csv_path: csv_text,
+        json_path: json_text,
+        md_path: "\n".join(lines),
+    }
+
+
+def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
+    payload, rendered = render_static_outputs(root)
+    for path, content in rendered.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(content)
+    return payload
+
+
+def check_static_outputs(root: Path = ROOT) -> dict[str, Any]:
+    payload, rendered = render_static_outputs(root)
+    mismatches = []
+    for path, expected in rendered.items():
+        actual = path.read_text(encoding="utf-8") if path.is_file() else None
+        if actual != expected:
+            mismatches.append(path.relative_to(root).as_posix())
+    if mismatches:
+        raise RuntimeError(
+            "stale static outputs: "
+            + ", ".join(sorted(mismatches))
+            + "; run `python3 scripts/audit/init_data_fact_inventory.py static` explicitly"
+        )
     return payload
 
 
@@ -2330,14 +2362,26 @@ def runtime_audit(mode: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("static", "standard", "demo"))
+    parser.add_argument(
+        "command",
+        choices=("static", "write-static", "standard", "demo"),
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "static":
+            payload = check_static_outputs()
+            summary = payload["summary"]
+            print(
+                f"[init_data_audit:static-check] PASS facts={summary['fact_rows']} "
+                f"layers={json.dumps(summary['by_layer'], sort_keys=True)} "
+                f"recommendations={json.dumps(summary['by_recommendation'], sort_keys=True)}"
+            )
+            return 0
+        if args.command == "write-static":
             payload = write_static_outputs()
             summary = payload["summary"]
             print(
-                f"[init_data_audit:static] facts={summary['fact_rows']} "
+                f"[init_data_audit:static-write] facts={summary['fact_rows']} "
                 f"layers={json.dumps(summary['by_layer'], sort_keys=True)} "
                 f"recommendations={json.dumps(summary['by_recommendation'], sort_keys=True)}"
             )

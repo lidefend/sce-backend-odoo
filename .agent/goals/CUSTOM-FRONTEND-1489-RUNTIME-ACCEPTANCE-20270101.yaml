@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: CUSTOM-FRONTEND-1489-RUNTIME-ACCEPTANCE-20270101
+  title: "#1489 合并后受管环境项目创建验收"
+  status: completed
+  formal_product_layer: P4 ops delivery tool
+  layer_target: 合并主线产物在受管 local.clean 环境中的装载身份和普通项目负责人创建旅程
+  module: docs/ops/iterations, .agent/runs, optional P4 verification entry
+  standard_vs_user_specific: platform_engineering_standard
+  why_here: >
+    产品修复、独立复核和 PR 合并已经完成；当前只验证合并主线产物在既有受管
+    clean 环境中是否真实装载，并由正式入口完成用户旅程。证据与必要的受管
+    验收入口属于 P4，不应再次修改 P0/P1 产品语义。
+  why_not_elsewhere: >
+    不从验收失败反推放宽 project.project 的 ACL、record rule、公司或角色范围；
+    不手工登记数据空间、不广播 registry cache、不写业务数据绕过正式办理链，
+    也不在行业前端增加 project.project 特判。
+  objective: >
+    在不重建或清空 sc_clean 的前提下，将既有 sc-local-clean 服务切到主线
+    daf917f31d278f9fff055ae1515e987e8a59065e 对应的受管源码与前端产物，
+    确认服务、数据库和前端身份一致，再由普通默认项目经理通过正式“新项目立项”
+    入口创建项目并重新打开回读，不依赖额外 cache signal 或手工数据空间入列。
+  acceptance:
+    - 受管入口确认服务源码 revision 为 daf917f31d278f9fff055ae1515e987e8a59065e，数据库严格为 sc_clean。
+    - 保留 sc_clean 已有业务记录；装载只更换受管服务挂载和静态产物，不重建数据库或清空卷。
+    - 普通默认项目经理从正式入口打开发起表单，create 能力来自当前契约。
+    - 正式保存产生一个 project.project 新记录，HTTP 200，无额外 registry cache signal 或手工数据空间入列。
+    - 项目台账可重新打开同一记录，标题、公司、负责人和状态与创建输入及契约投影一致。
+    - 证据记录源码 SHA、前端 SHA、数据库身份、浏览器与视口、请求 trace 和原始业务回读。
+    - 所有者明确授权在一次性隔离库 sc_clean 上直接执行受管 smart_core 升级，并创建一个固定公司、默认项目经理角色的验收账号；不要求备份，不执行手工数据空间入列或缓存广播。
+  exclusions:
+    - product_code_change
+    - acl_or_record_rule_relaxation
+    - registry_cache_broadcast
+    - manual_data_space_enrollment
+    - database_rebuild_or_reset
+    - persistent_fixture_write
+    - unrelated_backlog_repair
+  rollback: >
+    本专题只增加审计记录和可选 P4 验收入口；产品回滚锚为主线上合并产品修复的
+    反向提交，不修改数据库结构或业务记录。

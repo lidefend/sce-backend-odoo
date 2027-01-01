@@ -1,0 +1,183 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d16ce79a441a9abdafffa2acc937d8168c63fa22",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-STOCK-1496-RUNTIME-20270101.yaml",
+    ".agent/runs/MATERIAL-STOCK-1496-RUNTIME-20270101/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/material_stock_1496_runtime_20270101.md",
+    "make/dev.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/dev/local_dev_material_stock_1496.sh",
+    "scripts/dev/local_dev_material_stock_1496_activate.py",
+    "scripts/dev/local_dev_material_stock_1496_flow.py",
+    "scripts/dev/local_dev_material_stock_1496_ids.py",
+    "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+    "scripts/dev/local_dev_material_stock_1496_readback.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered disposable local.test carrier for ORM evidence on current main; no persistent Demo business write without explicit owner authorization"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.material.stock_outbound.orm and affected P1/P4 targeted checks",
+      "reason": "The current main already contains the #1511 product implementation; remaining work is exact-main installed runtime evidence and any owning-layer repair proved by it."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-HEAD public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate for any new candidate",
+      "reason": "Any P1 repair or P4 verifier publication must pass current-base protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is a scoped issue closure and provides no release or deployment qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "A later browser journey consumes the exact installed stock and contract behavior for this run."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "material_stock_outbound": {
+      "target": "verify.material.stock_outbound.orm",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/support/stock_extend.py",
+        "addons/smart_construction_core/tests/material_stock_fixtures.py",
+        "addons/smart_construction_core/tests/test_cost_fact_model_v2.py",
+        "addons/smart_construction_core/tests/test_cost_fact_concurrency_v2.py",
+        "addons/smart_construction_core/tests/test_purchase_item_handoff.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/material-1496/stock-outbound.log"
+      }
+    },
+    "material_stock_browser": {
+      "target": "verify.local.dev.material_stock_1496",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_dev_material_stock_1496.sh",
+        "scripts/dev/local_dev_material_stock_1496_ids.py",
+        "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "scripts/verify/frontend_authenticated_intent.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/released_navigation_target.mjs"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/material-1496/browser/receipt.json"
+      }
+    },
+    "material_stock_flow": {
+      "target": "verify.local.dev.material_stock_1496.flow",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_dev_material_stock_1496_flow.py",
+        "scripts/dev/local_dev_write_lease.sh"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/material-1496/flow.log"
+      }
+    },
+    "material_stock_readback": {
+      "target": "verify.local.dev.material_stock_1496.readback",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_dev_material_stock_1496_readback.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/material-1496/readback.log"
+      }
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "make/guards.mk",
+        "make/dev.mk",
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/dev/local_dev_material_stock_1496.sh",
+        "scripts/dev/local_dev_material_stock_1496_activate.py",
+        "scripts/dev/local_dev_material_stock_1496_flow.py",
+        "scripts/dev/local_dev_material_stock_1496_ids.py",
+        "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496_readback.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py",
+        "scripts/dev/local_dev_material_stock_1496.sh",
+        "scripts/dev/local_dev_material_stock_1496_activate.py",
+        "scripts/dev/local_dev_material_stock_1496_flow.py",
+        "scripts/dev/local_dev_material_stock_1496_ids.py",
+        "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496_readback.py"
+      ],
+      "kind": "offline"
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "make/ci.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/MATERIAL-STOCK-1496-RUNTIME-20270101.yaml",
+        ".agent/runs/MATERIAL-STOCK-1496-RUNTIME-20270101/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified P4 tooling and generated reports, publish the clean candidate through the protected PR workflow, require exact-head checks, and close #1496 after merge.",
+  "id": "MATERIAL-STOCK-1496-RUNTIME-20270101",
+  "branch": "audit/material-stock-1496-runtime-20270101",
+  "status": "active",
+  "goal": ".agent/goals/MATERIAL-STOCK-1496-RUNTIME-20270101.yaml",
+  "record": "docs/ops/iterations/material_stock_1496_runtime_20270101.md"
+}

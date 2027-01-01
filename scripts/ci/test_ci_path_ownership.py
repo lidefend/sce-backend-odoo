@@ -357,6 +357,20 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             "scripts/dev/local_clean_finance_payment_journey_probe.mjs",
             "scripts/dev/local_clean_finance_e2e.sh",
             "scripts/dev/local_clean_finance_fixture.sh",
+            "scripts/dev/local_clean_project_create_1489.sh",
+            "scripts/dev/local_clean_project_create_1489_probe.mjs",
+            "scripts/dev/local_clean_project_progress_1498.sh",
+            "scripts/dev/local_clean_project_progress_1498_fixture.py",
+            "scripts/dev/local_clean_project_progress_1498_probe.mjs",
+            "scripts/dev/local_dev_material_acceptance_1495.sh",
+            "scripts/dev/local_dev_material_acceptance_1495_ids.py",
+            "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496.sh",
+            "scripts/dev/local_dev_material_stock_1496_activate.py",
+            "scripts/dev/local_dev_material_stock_1496_flow.py",
+            "scripts/dev/local_dev_material_stock_1496_ids.py",
+            "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496_readback.py",
         }
         result = ownership.classify_paths(paths)
         self.assertEqual(set(result.assignments.values()), {"browser_probe_tooling"})
@@ -596,6 +610,23 @@ class FiveCiScenarioTest(unittest.TestCase):
         self.assertTrue(backend["required"])
         self.assertIn("verify.ci.workflow.contract", backend["tool_checks"])
         self.assertEqual(backend["scope_status"], "NOT_APPLICABLE")
+
+    def test_chatter_followers_archived_read_uses_precise_unit_target(self):
+        paths = {
+            "addons/smart_core/handlers/chatter_followers.py",
+            "addons/smart_core/tests/test_chatter_followers_boundaries.py",
+        }
+        result = ownership.classify_paths(paths)
+        self.assertEqual(
+            set(result.assignments.values()),
+            {"chatter_followers_archived_read"},
+        )
+        self.assertTrue(result.backend_runtime_changed)
+        self.assertFalse(result.frontend_changed)
+        self.assertEqual(
+            set(result.tool_checks),
+            {"verify.smart_core.chatter_followers.unit"},
+        )
 
     def test_pure_p4_ci_contract_is_control_plane_not_backend_runtime(self):
         for path in (
