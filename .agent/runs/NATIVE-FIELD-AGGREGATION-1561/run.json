@@ -7,7 +7,8 @@
     "docs/ops/iterations/native-field-aggregation-1561.md",
     ".agent/active-runs.json",
     "scripts/ci/contract_mechanism_impact.py",
-    "scripts/ci/test_contract_mechanism_impact.py"
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_core/tests/native_model_field_reconciliation.py"
   ],
   "environment": {
     "kind": "offline",
@@ -47,7 +48,8 @@
       "target": "verify.contract.mechanism_impact.unit",
       "inputs": [
         "scripts/ci/contract_mechanism_impact.py",
-        "scripts/ci/test_contract_mechanism_impact.py"
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
       ]
     }
   },

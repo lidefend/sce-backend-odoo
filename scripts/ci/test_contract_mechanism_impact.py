@@ -1284,6 +1284,38 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                     self.assertNotIn("group_operator", properties)
                     self.assertTrue(reasons)
 
+    def test_installed_monetary_group_operator_requires_boolean_identity(self):
+        field = SimpleNamespace(type="monetary", group_operator=False)
+        model = Mock(_fields={"amount": field})
+        model.fields_get.return_value = {"amount": {}}
+        imports = {
+            "odoo.addons.smart_core.core.field_presentation_usage": Mock(),
+            "odoo.addons.smart_core.core.unified_page_contract_v2_assembler": Mock(),
+            "odoo.addons.smart_core.utils.native_field_descriptor": Mock(),
+        }
+        assembler = imports["odoo.addons.smart_core.core.unified_page_contract_v2_assembler"]
+        assembler._strict_field_descriptor.return_value = {"fieldCode": "amount", "fieldType": "monetary"}
+        projector = imports["odoo.addons.smart_core.utils.native_field_descriptor"]
+        projector.project_native_field_descriptor.return_value = {"sc_ui_usage": "display"}
+        path = impact.ROOT / "addons/smart_core/tests/native_model_field_reconciliation.py"
+        with patch.dict(sys.modules, imports):
+            mixin = runpy.run_path(str(path))["NativeModelFieldReconciliationMixin"]
+
+        class Case(mixin, unittest.TestCase):
+            env = {"demo.record": model}
+
+        scope = {
+            "schema_version": "native-model-field-scope/v1",
+            "mapping_status": "ready",
+            "fields": [{"model": "demo.record", "field": "amount", "field_type": "monetary",
+                        "change": "modified", "properties": {"group_operator": False}}],
+        }
+        Case().assert_native_model_field_reconciliation(scope)
+        for invalid in (0, 0.0, None, True, "sum"):
+            with self.subTest(installed=repr(invalid)), self.assertRaises(AssertionError):
+                field.group_operator = invalid
+                Case().assert_native_model_field_reconciliation(scope)
+
     def test_check_company_needs_a_many2one_boolean_literal(self):
         def properties(expr, previous=None):
             def call(declaration):

@@ -105,8 +105,8 @@ class NativeModelFieldReconciliationMixin:
                     self.assertIn(expected, dict(metadata["selection"]))
                     self.assertTrue(callable(field.default), (model_name, field_name))
                     actual = field.default(model)
-                elif key == "compute_sudo":
-                    self.assertIs(field.compute_sudo, expected, (model_name, field_name, key))
+                elif key in {"compute_sudo", "group_operator"}:
+                    self.assertIs(getattr(field, key), expected, (model_name, field_name, key))
                     continue
                 elif key == "relation":
                     actual = field.comodel_name
