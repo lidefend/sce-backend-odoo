@@ -9,6 +9,7 @@
                 <field name="lifecycle_state"/>
                 <field name="name"/>
                 <field name="required"/>
+                <field name="is_product_default" optional="hide"/>
                 <field name="active"/>
             </tree>
         </field>
@@ -21,12 +22,13 @@
             <form string="阶段要求配置">
                 <sheet>
                     <group>
-                        <field name="name"/>
-                        <field name="lifecycle_state"/>
-                        <field name="sequence"/>
-                        <field name="required"/>
-                        <field name="active"/>
-                        <field name="target_field"/>
+                        <field name="is_product_default"/>
+                        <field name="name" readonly="is_product_default"/>
+                        <field name="lifecycle_state" readonly="is_product_default"/>
+                        <field name="sequence" readonly="is_product_default"/>
+                        <field name="required" readonly="is_product_default"/>
+                        <field name="active" readonly="is_product_default"/>
+                        <field name="target_field" readonly="is_product_default"/>
                     </group>
                 </sheet>
             </form>

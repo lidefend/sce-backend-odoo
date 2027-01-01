@@ -1,0 +1,146 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8b6ce5f1798e78ca2644bdab30e97276df2f0c6d",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/PC-CONFIG-CLOSEOUT-05-20270101.yaml",
+    ".agent/runs/PC-CONFIG-CLOSEOUT-05-20270101/run.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/cost_code_data.xml",
+    "addons/smart_construction_core/data/contract_dictionary_data.xml",
+    "addons/smart_construction_core/data/document_dictionary_data.xml",
+    "addons/smart_construction_core/data/expense_contract_category_data.xml",
+    "addons/smart_construction_core/data/project_dictionary_data.xml",
+    "addons/smart_construction_core/data/project_stage_requirement_items.xml",
+    "addons/smart_construction_core/data/sequence.xml",
+    "addons/smart_construction_core/migrations/17.0.0.205/post-migrate.py",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/support/base_dictionary.py",
+    "addons/smart_construction_core/models/support/project_stage_requirements.py",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/tests/test_business_foundation_ownership.py",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_product_numbering_rule.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml",
+    "addons/smart_construction_core/views/support/sc_dictionary_views.xml",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/ops/iterations/pc_config_closeout_05_20270101.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/module_dependency_map.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "make/dev.mk",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/test/business_foundation_ownership_upgrade_rehearsal.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_coverage_registry.yaml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered local.test disposable isolation and exact-head remote CI; no persistent database or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate business foundation ownership, uniqueness, sequence protection and installed product facts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the synchronized feature candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This batch does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend source changes; config fields are delivered through existing contract projection."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "business_foundation_ownership": {
+      "target": "verify.business_foundation_ownership.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/cost_code_data.xml",
+        "addons/smart_construction_core/data/contract_dictionary_data.xml",
+        "addons/smart_construction_core/data/document_dictionary_data.xml",
+        "addons/smart_construction_core/data/expense_contract_category_data.xml",
+        "addons/smart_construction_core/data/project_dictionary_data.xml",
+        "addons/smart_construction_core/data/project_stage_requirement_items.xml",
+        "addons/smart_construction_core/data/sequence.xml",
+        "addons/smart_construction_core/migrations/17.0.0.205/post-migrate.py",
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/support/base_dictionary.py",
+        "addons/smart_construction_core/models/support/project_stage_requirements.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/tests/test_product_numbering_rule.py",
+        "addons/smart_construction_core/tests/test_dictionary_scope_delivery.py",
+        "addons/smart_construction_core/tests/test_business_foundation_ownership.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml",
+        "addons/smart_construction_core/views/support/sc_dictionary_views.xml",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/test/business_foundation_ownership_upgrade_rehearsal.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798765527457403259/receipt.json"
+      }
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/cost_code_data.xml",
+        "addons/smart_construction_core/data/contract_dictionary_data.xml",
+        "addons/smart_construction_core/data/document_dictionary_data.xml",
+        "addons/smart_construction_core/data/expense_contract_category_data.xml",
+        "addons/smart_construction_core/data/project_dictionary_data.xml",
+        "addons/smart_construction_core/data/project_stage_requirement_items.xml",
+        "addons/smart_construction_core/data/sequence.xml",
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/support/base_dictionary.py",
+        "addons/smart_construction_core/models/support/project_stage_requirements.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml",
+        "addons/smart_construction_core/views/support/sc_dictionary_views.xml"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798764621662269000/receipt.json"
+      }
+    }
+  },
+  "blockers": [
+    {
+      "id": "PIT-176",
+      "owner": "baseline_evidence_defect",
+      "detail": "The unchanged product-fact business regression hard-codes a 2026 funding control period and fails on 2027-01-01 before PC-05 assertions. PC-05 targeted ORM and the rest of ci.local.iteration pass; the full closure is not claimed as PASS."
+    }
+  ],
+  "next_exact_step": "Commit the scoped candidate, synchronize current main without rewriting unpublished history, publish the Draft PR, and collect exact-head four-check CI while PIT-176 remains an explicit independent-review disposition.",
+  "id": "PC-CONFIG-CLOSEOUT-05-20270101",
+  "branch": "feature/pc-config-closeout-05-20270101",
+  "status": "blocked",
+  "goal": ".agent/goals/PC-CONFIG-CLOSEOUT-05-20270101.yaml",
+  "record": "docs/ops/iterations/pc_config_closeout_05_20270101.md"
+}

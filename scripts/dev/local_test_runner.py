@@ -951,6 +951,11 @@ UPGRADE_REHEARSAL_DEFINITIONS = {
         'phase_env': 'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
         'evidence_prefix': 'APPROVAL_OWNERSHIP_UPGRADE_EVIDENCE=',
     },
+    'business_foundation_ownership': {
+        'script': '/mnt/scripts/test/business_foundation_ownership_upgrade_rehearsal.py',
+        'phase_env': 'SC_BUSINESS_FOUNDATION_UPGRADE_PHASE',
+        'evidence_prefix': 'BUSINESS_FOUNDATION_UPGRADE_EVIDENCE=',
+    },
 }
 
 

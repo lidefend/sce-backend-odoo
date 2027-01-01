@@ -1,0 +1,76 @@
+# PC-CONFIG-CLOSEOUT-05：业务基础配置产品标准与企业扩展边界
+
+## 身份与范围
+
+- 基线：`8b6ce5f1798e78ca2644bdab30e97276df2f0c6d`
+- 分支：`feature/pc-config-closeout-05-20270101`
+- 产品层：P1 施工行业标准配置数据
+- 模块：`smart_construction_core`
+
+本批复用现有 `sc.dictionary`、`project.cost.code` 和
+`sc.project.stage.requirement.item`，不新建预算类型、字典、阶段要求或编号模型。
+
+## 源码事实
+
+- 三类对象共 77 条 shipped 数据：字典 42、成本科目 29、阶段要求 6。
+- 现有种子使用 `noupdate="1"`，但模型没有产品来源与写入边界，企业管理员可以修改
+  产品标准记录，`noupdate` 不能阻止运行时污染。
+- `sc.dictionary` 的唯一约束只有 `(code,type)`，阻止公司/角色范围变体合法并存。
+- `sc.dictionary` 的 `scope_type/scope_ref` 继续作为运行时语义作用范围，不另建第二套
+  作用域模型；公司范围由既有引用派生 `company_id` 供企业配置隔离。
+- 成本科目已经是成本计划、台账、采购、结算等模型的既有事实源，菜单与动作名已统一为
+  “成本科目”，本批不回退名称，也不新增预算类型。
+- 阶段要求由项目阶段办理直接读取，产品标准与企业新增项共享同一有效清单。
+- `ir.sequence` 的字段白名单和产品序列限制已经成立；本批只补种子升级保护。
+
+## 整改方向
+
+1. 三模型增加显式 `is_product_default`，产品标准只读，企业扩展正常创建、修改和删除。
+2. 字典唯一键按类型、编码与作用域判定；公司范围企业扩展按 `company_id` 隔离。
+3. 77 条产品默认记录在种子中显式标记，旧安装通过定点迁移按精确 XMLID 标记，不触碰
+   企业记录业务字段。
+4. 产品编码序列种子启用 `noupdate`，保护企业已维护的格式；既有字段白名单继续执行。
+5. 字典字段默认保持静态：模型 `create` 将产品标准归为共享全局、将企业扩展默认归为
+   当前允许公司；不通过动态字段默认表达式绕过原生字段语义证明。
+
+## 验证
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| `make verify.business_foundation_ownership.orm` | PASS，16/16；真实执行 `prepare → after_upgrade_1 → after_upgrade_2` | `.runtime/test-baseline/1798765527457403259/receipt.json` |
+| 产品默认升级保留 | 77/77 标记恢复，业务字段逐项不变；3 条企业扩展不变 | 同上 |
+| 字典范围变体 | 两次升级后旧 `(code,type)` 约束移除，两公司同类型同编码仍并存 | 同上 |
+| 产品或用户编号保护 | 产品默认策略写入、删除及越权字段拒绝；自定义序列 `PC05-CUSTOM-` 与 `write_date` 保持 | 同上 |
+| `make verify.product.fact_closure.orm` | BLOCKED，最终业务回归被既有的 2026 硬编码资金控制期拒绝；与 PC-05 无关 | `.runtime/test-baseline/1798764621662269000/receipt.json` |
+| `make verify.init_data.fact_inventory.static` | PASS；23 个验证器单测及 5452 条静态初始化事实 | 本次候选回执 |
+
+升级回放新增存储计算字段 `company_id` 时，Odoo 会正常刷新字典记录的通用审计
+`write_date`；回放因此核对产品记录 ID、来源标记、业务字段及企业扩展不变，不把
+通用审计时间误报为业务覆盖。企业自定义编号的格式与 `write_date` 仍要求精确保持。
+
+失败记录与分类：
+
+- `.runtime/test-baseline/1798757221571642438/receipt.json`：
+  `validation_tool_defect`。回放把新增存储计算字段触发的通用 `write_date` 刷新误作
+  产品业务字段漂移；77 条默认记录及 3 条企业扩展业务值均保持不变。
+- `.runtime/test-baseline/1798757853390436065/receipt.json`：
+  `validation_tool_defect`。数据库 `datetime` 与 JSON 中 ISO 字符串值相同但类型不同。
+- `.runtime/test-baseline/1798758561069167211/receipt.json`：
+  `validation_tool_defect`。第一次升级后新建的企业字典未跨 Odoo shell 进程提交；
+  第一轮内存回读通过，第二轮升级因事务回滚看不到记录。
+- 三次修正均只作用于回放夹具；产品保护、唯一约束、序列白名单和企业扩展断言没有
+  放宽。相关规则登记为 `PIT-174`。
+- `ci.local.iteration` 的首次实质后端门禁发现新增字段使用动态默认表达式，安装态
+  原生字段语义无法静态证明，分类为 `product_defect`。按上述第 5 点改为静态字段
+  声明并在既有 `create` 边界归一，未增加字段映射或第二套语义表；修复后产品事实
+  闭包在 2026-12-31 的候选上 1/1，业务基础定向目标最终为 16/16。
+- `.runtime/test-baseline/1798764621662269000/receipt.json`：
+  `baseline_evidence_defect`。测试夹具把付款资金控制期硬编码为
+  `2026-01-01..2026-12-31`，而 2027-01-01 新建付款使用当前日期，故在 PC-05
+  断言之前被既有付款守卫拒绝。当日新建并发布的新模板 key
+  `213a65b3201e0684470fa8e6e9163ea3d5140cd682ee146a12c332fe0c4173bd`
+  仍复现同一失败，排除了模板跨日假设；规则登记为 `PIT-176`。
+
+`make ci.local.iteration` 的静态、生成、语言、契约、权限与文档检查均通过；整轮仅因
+上述无关的 2026 硬编码付款夹具在最终产品事实闭包停住，未记为 PASS。该问题不修改
+付款业务、日期守卫或 PC-05 产品源码，另案处理。

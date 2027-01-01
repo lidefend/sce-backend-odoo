@@ -38,6 +38,19 @@
             <field name="global" eval="True"/>
         </record>
 
+        <!-- Product business dictionaries are shared; company-scoped
+             enterprise extensions remain within the active companies. -->
+        <record id="rule_sc_dictionary_company_scope" model="ir.rule">
+            <field name="name">SC Dictionary - shipped defaults or active company extensions</field>
+            <field name="model_id" ref="model_sc_dictionary"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+            <field name="global" eval="True"/>
+        </record>
+
         <!-- =========================================================
              项目中心：项目 record rules
              - read/user: 仅限负责或关注的项目

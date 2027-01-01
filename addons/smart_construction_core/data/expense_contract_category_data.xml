@@ -2,6 +2,7 @@
 <odoo>
     <data noupdate="1">
     <record id="dict_expense_contract_category_material" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">材料</field>
         <field name="code">material</field>
         <field name="type">expense_contract_category</field>
@@ -10,6 +11,7 @@
     </record>
 
     <record id="dict_expense_contract_category_labor" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">劳务</field>
         <field name="code">labor</field>
         <field name="type">expense_contract_category</field>
@@ -18,6 +20,7 @@
     </record>
 
     <record id="dict_expense_contract_category_machine" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">机械</field>
         <field name="code">machine</field>
         <field name="type">expense_contract_category</field>
@@ -26,6 +29,7 @@
     </record>
 
     <record id="dict_expense_contract_category_rental" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">租赁</field>
         <field name="code">rental</field>
         <field name="type">expense_contract_category</field>
@@ -34,6 +38,7 @@
     </record>
 
     <record id="dict_expense_contract_category_subcontract" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">专业分包</field>
         <field name="code">subcontract</field>
         <field name="type">expense_contract_category</field>
@@ -42,6 +47,7 @@
     </record>
 
     <record id="dict_expense_contract_category_other" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">其他</field>
         <field name="code">other</field>
         <field name="type">expense_contract_category</field>
@@ -51,6 +57,7 @@
     </data>
 
     <record id="dict_settlement_stage_plan" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">结算计划</field>
         <field name="code">plan</field>
         <field name="type">settlement_stage</field>
@@ -59,6 +66,7 @@
     </record>
 
     <record id="dict_settlement_stage_declared" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">结算申报</field>
         <field name="code">declared</field>
         <field name="type">settlement_stage</field>
@@ -67,6 +75,7 @@
     </record>
 
     <record id="dict_settlement_stage_preliminary" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">工程初审</field>
         <field name="code">preliminary</field>
         <field name="type">settlement_stage</field>
@@ -75,6 +84,7 @@
     </record>
 
     <record id="dict_settlement_stage_first_review" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">一审</field>
         <field name="code">first_review</field>
         <field name="type">settlement_stage</field>
@@ -83,6 +93,7 @@
     </record>
 
     <record id="dict_settlement_stage_second_review" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">二审</field>
         <field name="code">second_review</field>
         <field name="type">settlement_stage</field>
@@ -91,6 +102,7 @@
     </record>
 
     <record id="dict_settlement_stage_final" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">结算定案</field>
         <field name="code">final</field>
         <field name="type">settlement_stage</field>
@@ -99,6 +111,7 @@
     </record>
 
     <record id="dict_settlement_stage_spot_check" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">结算抽查</field>
         <field name="code">spot_check</field>
         <field name="type">settlement_stage</field>

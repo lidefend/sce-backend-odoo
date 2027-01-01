@@ -1,0 +1,29 @@
+schema_version: 1
+
+goal:
+  id: PC-CONFIG-CLOSEOUT-05-20270101
+  title: 业务基础配置产品标准与企业扩展边界收敛
+  status: active
+  formal_product_layer: P1 construction industry configuration data
+  layer_target: sc.dictionary, project.cost.code and sc.project.stage.requirement.item ownership
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard_with_enterprise_extensions
+  objective: >-
+    Keep existing business foundation models and consumers, distinguish shipped
+    product defaults from enterprise additions, protect product defaults and
+    upgrade-maintained numbering configuration, and allow legal enterprise
+    extensions without adding a parallel model or authorization system.
+  acceptance:
+    - Product-default dictionaries, cost subjects and stage requirements are explicit and read-only to enterprise configuration administrators.
+    - Enterprise extensions remain maintainable and do not alter shipped product rows.
+    - Dictionary uniqueness supports legal scope variants, including different company/role scopes.
+    - Stage requirements keep one effective list and product defaults cannot change other enterprises.
+    - Existing ir.sequence field whitelist and product sequence boundaries remain intact, with seed configuration protected from upgrade overwrite.
+    - New install and upgrade facts reconcile and targeted positive/negative ORM checks pass non-zero.
+  exclusions:
+    - Do not rebuild dictionaries, cost subjects, stage requirements, numbering or permissions.
+    - Do not create a budget-type model.
+    - Do not change product menu identities or frontend rendering.
+    - Do not alter cross-company/project authorization semantics outside these configuration records.
+    - Do not deploy or write persistent databases.

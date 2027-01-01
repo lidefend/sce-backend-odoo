@@ -1227,12 +1227,20 @@ entries:
   review_by: '2026-12-31'
 - group: product_numbering_rule
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.business_foundation_ownership.orm :: TestProductNumberingRule'
+  reason: Encoding-rule seed protection and field whitelist are exercised with the business
+    foundation ownership regression.
+- group: business_foundation_ownership
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.business_foundation_ownership.orm :: TestBusinessFoundationOwnership'
+  reason: Product-default protection, scope-aware uniqueness and enterprise extension boundaries
+    require isolated multi-company ORM execution.
 - group: product_policy_fact_authority
   kind: odoo_tag
   status: unwired
