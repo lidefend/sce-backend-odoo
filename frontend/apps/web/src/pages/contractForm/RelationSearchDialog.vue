@@ -139,7 +139,9 @@ import {
   FIELD_VALUE_EMPTY_TEXT,
   FIELD_VALUE_FALSE_TEXT,
   FIELD_VALUE_TRUE_TEXT,
+  formatTemporalFieldValue,
 } from '../../utils/fieldSemantics.ts';
+import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScTable from '../../components/design-system/ScTable.vue';
 import ScDialog from '../../components/design-system/ScDialog.vue';
@@ -173,6 +175,7 @@ export type RelationSearchDialogState = {
   labels: RelationUiLabels;
 };
 
+const timeZone = useRuntimeTimeZone();
 const props = defineProps<{
   dialog: RelationSearchDialogState;
   busy: boolean;
@@ -289,6 +292,9 @@ function relationSearchCell(row: RelationSearchRow, column: RelationSearchColumn
   const value = row.values[column.name];
   if (value === null || value === undefined) return '';
   if (value === false) return column.type === 'boolean' ? FIELD_VALUE_FALSE_TEXT : '';
+  if (column.temporalKind) {
+    return formatTemporalFieldValue(value, column.temporalKind, 'compact', timeZone.value);
+  }
   if (typeof value === 'object' || typeof value === 'string') return relationSearchText(row, column.name, props.dialog.columns);
   if (value === true) return FIELD_VALUE_TRUE_TEXT;
   return String(value);

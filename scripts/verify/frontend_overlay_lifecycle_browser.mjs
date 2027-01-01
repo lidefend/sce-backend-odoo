@@ -24,6 +24,8 @@ const server = await createServer({
       if (id !== entryId) return undefined;
       return `
         import { createApp, h, reactive } from 'vue';
+        import { provideRuntimeTimeZone } from '/src/app/runtimeTimeZone';
+        import { relationSearchColumnsFromContract } from '/src/pages/contractForm/relationDescriptor';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
         import IntentConfirmationDialog from '/src/components/business/IntentConfirmationDialog.vue';
@@ -36,7 +38,8 @@ const server = await createServer({
         const state = reactive({ dialog: false, drawer: false, locked: false, empty: false, closes: 0, structuredDisabled: false, structuredLoading: false, structuredActivations: 0 });
         window.overlayState = state;
         document.querySelector('#opener').addEventListener('click', () => { state.dialog = true; });
-        createApp({ render() { return h('div', [
+        window.readCandidateColumns = columns => relationSearchColumnsFromContract({ columns });
+        createApp({ setup() { provideRuntimeTimeZone(() => 'Asia/Shanghai'); }, render() { return h('div', [
           h(Many2one, {
             controlId: 'relation-opener', placeholder: '选择关联记录',
             field: { type: 'many2one', many2oneSearchToken: '__search_more__', many2oneSearchLabel: '搜索更多' },
@@ -235,11 +238,17 @@ try {
     for (const count of [0, 4, 40]) {
       await page.evaluate((rowCount) => {
         const columns = ['名称', '编号', '类别', '说明', '负责人', '部门'].map((label, index) => ({ label, name: 'field' + index }));
-        if (rowCount === 4) columns.push({ name: 'active', label: '启用', type: 'boolean' });
+        if (rowCount === 4) {
+          columns.push(
+            { name: 'active', label: '启用', type: 'boolean' },
+            { name: 'published', label: '发布时间', type: 'datetime', temporal: { kind: 'datetime', timezoneAuthority: 'user' } },
+            { name: 'effective', label: '生效日期', type: 'date', temporal: { kind: 'date', timezoneAuthority: 'not_applicable' } },
+          );
+        }
         window.overlayState.confirmed = null;
         window.overlayState.candidates = {
           open: true, loading: false, error: '', scopeChanged: false, selectedId: null,
-          keyword: '', title: '搜索更多', labels: {}, columns, createMode: 'none',
+          keyword: '', title: '搜索更多', labels: {}, columns: window.readCandidateColumns(columns), createMode: 'none',
           controls: {
             filters: Array.from({ length: rowCount === 4 ? 2 : 10 }, (_, i) => ({
               id: String(i), label: '筛选条件 ' + i, available: true, periods: [], defaultPeriods: [],
@@ -249,7 +258,12 @@ try {
           selection: { filters: {}, group: '', facets: {}, groupOffset: 0, rowOffsets: {} },
           rows: Array.from({ length: rowCount }, (_, i) => ({
             id: i + 1, label: '记录 ' + i,
-            values: Object.fromEntries(columns.map(({ name, label }) => [name, name === 'active' ? [false, true, null, false][i] : label + i])),
+            values: {
+              ...Object.fromEntries(columns.map(({ name, label }) => [name, label + i])),
+              active: [false, true, null, false][i],
+              published: '2026-12-31 18:30:00',
+              effective: '2026-12-31',
+            },
           })),
         };
       }, count);
@@ -287,6 +301,9 @@ try {
         if (await rows.count() !== count) throw new Error('Missing relation candidates');
         if (count === 4) {
           const text = await rows.allTextContents();
+          if (!text[0].includes('2027-01-01 02:30') || !text[0].includes('2026-12-31') || text[0].includes('18:30')) {
+            throw new Error('Candidate publication time or effective date was displayed incorrectly');
+          }
           if (!text[0].includes('否') || !text[1].includes('是') || /[是否]/.test(text[2])) {
             throw new Error('Boolean candidate status did not distinguish false, true and missing');
           }

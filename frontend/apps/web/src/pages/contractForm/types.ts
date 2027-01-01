@@ -109,6 +109,7 @@ export type RelationSearchColumn = {
   name: string;
   label: string;
   type?: string;
+  temporalKind?: 'date' | 'datetime';
 };
 
 export type RelationSearchRow = {
