@@ -20,6 +20,7 @@ concurrency:
 jobs:
   classify:
     if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       (github.event_name != 'pull_request' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate')
     runs-on: ubuntu-24.04
@@ -207,7 +208,9 @@ jobs:
   release_candidate_gate:
     name: release_candidate_gate
     needs: wait_for_candidate_checks
-    if: always()
+    if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
+      (always())
     runs-on: ubuntu-24.04
     steps:
       - run: |

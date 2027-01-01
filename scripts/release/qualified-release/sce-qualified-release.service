@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish a qualified SCE mainline candidate
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/.local/lib/sce-qualified-release/consume.py
+TimeoutStartSec=8h
