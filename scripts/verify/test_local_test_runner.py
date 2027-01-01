@@ -577,6 +577,22 @@ INFO attempt odoo.service.server: 1 post-tests in 3.42s, 456 queries"""
                 dict(modules=71, seconds=236.97, sql=352793, extra_sql=352794)])
             self.assertEqual(metrics['clone_seconds'], 0.44)
 
+    def test_restored_template_swap_is_one_transaction_with_scoped_names(self):
+        attempt = runner.attempt_database_name('12345')
+        slot = runner.template_database_name('smart_core')
+        with patch.object(runner, 'command') as command:
+            runner.swap_restored_template(['pg'], {}, slot, attempt)
+            sql = command.call_args.args[0][-1]
+            self.assertEqual(sql.split('; '), [
+                'BEGIN', f'ALTER DATABASE {slot} RENAME TO {attempt}_old',
+                f'ALTER DATABASE {attempt} RENAME TO {slot}',
+                f'ALTER DATABASE {attempt}_old RENAME TO {attempt}', 'COMMIT',
+            ])
+            for unsafe in [('postgres', attempt), (slot, 'postgres')]:
+                with self.assertRaises(ValueError):
+                    runner.swap_restored_template(['pg'], {}, *unsafe)
+            command.assert_called_once()
+
     def test_template_phase_timings_keep_rebuild_and_restore_distinct(self):
         with tempfile.TemporaryDirectory() as folder:
             metrics = runner.preparation_metrics(
