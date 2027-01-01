@@ -8,7 +8,12 @@ from odoo import fields
 from odoo.exceptions import AccessError
 
 from odoo.addons.smart_core.core.dictionary_scope_projection import (
+    COMPANY_SCOPE,
+    GLOBAL_BUCKET,
     authorized_company_references,
+    deliverable_scope_domain,
+    dictionary_payload_company_id,
+    relation_company_reference,
     scope_disposition,
 )
 
@@ -23,12 +28,20 @@ def as_text(value: Any) -> str:
         return ""
     return str(value or "").strip()
 
-def safe_search_read(env, model_name: str, domain: List[Any], fields: List[str], limit: int = 6) -> List[Dict[str, Any]]:
+def safe_search_read(
+    env,
+    model_name: str,
+    domain: List[Any],
+    fields: List[str],
+    limit: int = 6,
+    sudo: bool = False,
+    order: str = "write_date desc, id desc",
+) -> List[Dict[str, Any]]:
     if model_name not in env:
         return []
-    model = env[model_name]
+    model = env[model_name].sudo() if sudo else env[model_name]
     try:
-        return model.search_read(domain, fields=fields, limit=limit, order="write_date desc, id desc")
+        return model.search_read(domain, fields=fields, limit=limit, order=order)
     except AccessError:
         return []
     except Exception as exc:
@@ -479,25 +492,35 @@ def build_home_object_rows(env) -> List[Dict[str, Any]]:
 
 def dictionary_fields(env) -> List[str]:
     fields_to_read = ["code", "name", "sequence"]
-    for field_name in ("scope_type", "scope_ref", "value_json"):
+    for field_name in ("scope_type", "scope_ref", "company_id", "value_json"):
         if model_has_field(env, "sc.dictionary", field_name):
             fields_to_read.append(field_name)
     return fields_to_read
 
 def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
+    authorized_companies, _authority = authorized_company_references(env)
     rows = safe_search_read(
         env,
         "sc.dictionary",
-        domain=[("type", "=", "role_entry"), ("active", "=", True)],
+        domain=[
+            ("type", "=", "role_entry"),
+            ("active", "=", True),
+        ] + deliverable_scope_domain(authorized_companies),
         fields=dictionary_fields(env),
         limit=200,
+        sudo=True,
+        order="sequence asc, id asc",
     )
-    authorized_companies, _authority = authorized_company_references(env)
-    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    grouped: Dict[tuple, List[Dict[str, Any]]] = {}
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))
-        role_code, _reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, _reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if not role_code:
             continue
 
@@ -518,17 +541,20 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
             enabled = True
         sequence = int(row.get("sequence") or 10)
 
-        grouped.setdefault(role_code, []).append(
+        company_id = dictionary_payload_company_id(row)
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "entry_key": entry_key,
                 "entry_type": entry_type,
                 "is_enabled": enabled,
                 "sequence": sequence,
+                "company_id": company_id or False,
             }
         )
 
     contract_rows: List[Dict[str, Any]] = []
-    for role_code, entries in grouped.items():
+    for (role_code, company_id), entries in grouped.items():
         sorted_entries = sorted(
             entries,
             key=lambda item: (
@@ -539,26 +565,51 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
         contract_rows.append(
             {
                 "role_code": role_code,
+                "company_id": company_id or False,
                 "entries": sorted_entries,
             }
         )
 
-    return sorted(contract_rows, key=lambda item: str(item.get("role_code") or ""))
+    return sorted(
+        contract_rows,
+        key=lambda item: (
+            str(item.get("role_code") or ""),
+            int(item.get("company_id") or 0),
+        ),
+    )
 
 def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
+    authorized_companies, _authority = authorized_company_references(env)
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     rows = safe_search_read(
         env,
         "sc.dictionary",
-        domain=[("type", "=", "home_block"), ("active", "=", True)],
+        domain=[
+            ("type", "=", "home_block"),
+            ("active", "=", True),
+        ] + deliverable_scope_domain(
+            authorized_companies,
+            current_company_ref=current_company,
+        ),
         fields=dictionary_fields(env),
         limit=200,
+        sudo=True,
+        order="sequence asc, id asc",
     )
-    authorized_companies, _authority = authorized_company_references(env)
-    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    grouped: Dict[tuple, List[Dict[str, Any]]] = {}
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))
-        role_code, _reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        if scope_type == COMPANY_SCOPE and scope_ref != current_company:
+            continue
+        role_code, _reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if not role_code:
             continue
 
@@ -580,15 +631,18 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
             continue
 
         sequence = int(row.get("sequence") or 10)
-        grouped.setdefault(role_code, []).append(
+        company_id = dictionary_payload_company_id(row)
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "block_key": block_key,
                 "sequence": sequence,
+                "company_id": company_id or False,
             }
         )
 
     contract_rows: List[Dict[str, Any]] = []
-    for role_code, blocks in grouped.items():
+    for (role_code, company_id), blocks in grouped.items():
         sorted_blocks = sorted(
             blocks,
             key=lambda item: (
@@ -596,14 +650,27 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
                 str(item.get("block_key") or ""),
             ),
         )
-        contract_rows.append(
-            {
-                "role_code": role_code,
-                "blocks": [str(item.get("block_key") or "") for item in sorted_blocks if str(item.get("block_key") or "")],
-            }
-        )
+        block_keys = []
+        seen = set()
+        for item in sorted_blocks:
+            block_key = str(item.get("block_key") or "")
+            if not block_key or block_key in seen:
+                continue
+            seen.add(block_key)
+            block_keys.append(block_key)
+        contract_rows.append({
+            "role_code": role_code,
+            "company_id": company_id or False,
+            "blocks": block_keys,
+        })
 
-    return sorted(contract_rows, key=lambda item: str(item.get("role_code") or ""))
+    return sorted(
+        contract_rows,
+        key=lambda item: (
+            str(item.get("role_code") or ""),
+            int(item.get("company_id") or 0),
+        ),
+    )
 
 def apply_system_init_profile_overrides(data: dict) -> dict:
     ext_facts = data.get("ext_facts")

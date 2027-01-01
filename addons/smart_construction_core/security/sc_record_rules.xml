@@ -38,6 +38,20 @@
             <field name="global" eval="True"/>
         </record>
 
+        <!-- Global product definitions are shared. Enterprise rows require a
+             verified company owner; unowned role/company rows stay visible
+             only to product maintenance until their ownership is resolved. -->
+        <record id="rule_sc_dictionary_company_scope" model="ir.rule">
+            <field name="name">SC Dictionary - global definitions or verified company extensions</field>
+            <field name="model_id" ref="model_sc_dictionary"/>
+            <field name="domain_force">['|', '&amp;', ('scope_type', '=', 'global'), ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+            <field name="global" eval="True"/>
+        </record>
+
         <!-- =========================================================
              项目中心：项目 record rules
              - read/user: 仅限负责或关注的项目

@@ -92,18 +92,55 @@ class _FakeModel:
         self._fields = fields
         self._rows = rows
 
+    def sudo(self):
+        return self
+
     def search_read(self, domain, fields, limit=6, order=None):
         del order
-        rows = list(self._rows)
-        for item in domain or []:
-            if not isinstance(item, tuple) or len(item) != 3:
-                continue
-            field_name, operator, expected = item
+        operators = {"|", "&"}
+
+        def parse(index):
+            token = domain[index]
+            if isinstance(token, str) and token in operators:
+                left, next_index = parse(index + 1)
+                right, next_index = parse(next_index)
+                return (token, left, right), next_index
+            return token, index + 1
+
+        expressions = []
+        index = 0
+        while index < len(domain):
+            expression, index = parse(index)
+            expressions.append(expression)
+
+        def matches(row, expression):
+            if expression[0] == "|":
+                return matches(row, expression[1]) or matches(row, expression[2])
+            if expression[0] == "&":
+                return matches(row, expression[1]) and matches(row, expression[2])
+            field_name, operator, expected = expression
+            actual = row.get(field_name)
+            if (
+                isinstance(actual, (list, tuple))
+                and actual
+                and isinstance(actual[0], int)
+            ):
+                actual = actual[0]
             if operator == "=":
-                rows = [row for row in rows if row.get(field_name) == expected]
+                return actual == expected
+            if operator == "in":
+                return actual in expected
+            return True
+
+        rows = [
+            row for row in self._rows
+            if all(matches(row, expression) for expression in expressions)
+        ]
+        if limit is not None:
+            rows = rows[:limit]
         return [
             {field: row.get(field) for field in fields if field in row}
-            for row in rows[:limit]
+            for row in rows
         ]
 
 
@@ -217,9 +254,17 @@ def main() -> int:
             errors.append("enterprise enablement must declare on-demand diagnosis for all domains")
         env = _FakeEnv({
             "sc.dictionary": _FakeModel(
-                {"code", "name", "value_json", "sequence", "scope_type", "scope_ref"},
+                {
+                    "code", "name", "value_json", "sequence", "scope_type",
+                    "scope_ref", "company_id",
+                },
                 [
-                    {"type": "role_entry", "active": True, "code": "role.menu", "scope_type": "role", "scope_ref": "pm", "value_json": {"entry_type": "menu"}, "sequence": 2},
+                    {
+                        "type": "role_entry", "active": True, "code": "role.menu",
+                        "scope_type": "role", "scope_ref": "pm",
+                        "company_id": [7, "示例企业"],
+                        "value_json": {"entry_type": "menu"}, "sequence": 2,
+                    },
                     {"type": "home_block", "active": True, "code": "home.block", "scope_type": "global", "value_json": {"is_enabled": True}, "sequence": 1},
                 ],
             ),
@@ -229,13 +274,14 @@ def main() -> int:
             ),
             "payment.request": _FakeModel(
                 {"id", "name", "project_id", "state", "amount", "date_request", "write_date"},
-                [{"id": 4, "name": "付款", "project_id": [9, "项目A"], "amount": 12}],
+                [{"id": 4, "name": "付款", "project_id": [9, "项目A"], "state": "draft", "amount": 12}],
             ),
             "project.project": _FakeModel(
                 {"id", "name", "health_state", "lifecycle_state", "write_date", "user_id", "manager_id"},
                 [{"id": 5, "name": "项目A", "health_state": "risk", "lifecycle_state": "draft", "active": True}],
             ),
         })
+        env.user = _FakeAuthorityUser([7])
         if not rows.build_task_action_rows(env, _FakeUser()):
             errors.append("task action rows must be built from read-side rows")
         if rows.build_payment_action_rows(env)[0].get("amount") != 12:
@@ -260,7 +306,10 @@ def main() -> int:
                 "sequence": 1,
             },
         ]
-        company_fields = {"code", "name", "value_json", "sequence", "scope_type", "scope_ref"}
+        company_fields = {
+            "code", "name", "value_json", "sequence",
+            "scope_type", "scope_ref", "company_id",
+        }
         unauthorized_env = _FakeEnv({"sc.dictionary": _FakeModel(company_fields, company_rows)})
         if rows.build_role_entry_contract_rows(unauthorized_env):
             errors.append("company-scoped rows must not be delivered without company authority")
@@ -273,6 +322,41 @@ def main() -> int:
         ]
         if delivered_keys != ["company.menu"]:
             errors.append("company-scoped rows must be delivered for the caller's authorized company")
+        crowded_rows = [
+            {
+                "type": "role_entry",
+                "active": True,
+                "code": "foreign.%03d" % index,
+                "scope_type": "role",
+                "scope_ref": "pm",
+                "company_id": [999, "其他企业"],
+                "value_json": {"entry_type": "menu"},
+                "sequence": 1,
+            }
+            for index in range(205)
+        ] + [{
+            "type": "role_entry",
+            "active": True,
+            "code": "company.menu",
+            "scope_type": "role",
+            "scope_ref": "pm",
+            "company_id": [7, "示例企业"],
+            "value_json": {"entry_type": "menu"},
+            "sequence": 30,
+        }]
+        crowded_env = _FakeEnv({
+            "sc.dictionary": _FakeModel(company_fields, crowded_rows),
+        })
+        crowded_env.user = _FakeAuthorityUser([7])
+        crowded_keys = [
+            entry.get("entry_key")
+            for group in rows.build_role_entry_contract_rows(crowded_env)
+            for entry in (group.get("entries") or [])
+        ]
+        if crowded_keys != ["company.menu"]:
+            errors.append(
+                "authorized delivery was starved by rows from unauthorized companies"
+            )
         foreign_env = _FakeEnv({"sc.dictionary": _FakeModel(company_fields, company_rows)})
         foreign_env.user = _FakeAuthorityUser([999])
         if rows.build_role_entry_contract_rows(foreign_env):

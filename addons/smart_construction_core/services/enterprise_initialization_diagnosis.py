@@ -1155,6 +1155,7 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
     }
     role_rows = active.filtered(
         lambda row: row.scope_type == "role"
+        and row.company_id.id == company.id
         and str(row.scope_ref or "").strip() in role_codes
     )
     dangling = active.filtered(

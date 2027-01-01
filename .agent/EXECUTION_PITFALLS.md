@@ -1404,3 +1404,27 @@
 - 必须：移除重复原生声明前必须按 manifest 加载顺序证明后置路径在基线和新候选均完整承接同一身份与模型；仅后置 groups 覆盖不能视为完整承接。menuitem.groups 与 ir.ui.menu.groups_id 作为同一权限字段组归一，但其他字段缺失仍 fail closed。
 - 验证：make verify.ci.precise_selection.unit：266 tests PASS；正例覆盖后置完整 menuitem 承接，负例覆盖后置仅 groups_id 覆盖仍被拒绝；随后 make ci.local.iteration 与唯一产品事实 ORM 1/1 PASS。
 - 来源：PC-CONFIG-CLOSEOUT-03-20261231: .runtime/test-baseline/1798710135707613571/receipt.json 与 .runtime/test-baseline/1798711167820350187/receipt.json；修复后回执 .runtime/test-baseline/1798711476574069486/receipt.json
+
+### PIT-174 — 升级回放夹具必须提交跨阶段事实并归一化序列化类型
+
+- 现象：PC-05 升级回放曾把 Odoo 正常刷新的 write_date 当作业务漂移、把 datetime 与 ISO 字符串跨类型比较判失败，并在第一次升级后未提交新建的跨公司字典，导致第二次升级看不到该记录。
+- 根因：回放比较未限定受保护业务字段，JSON 状态加载后的值未先序列化归一，且 Odoo shell 的写入只在同一事务中可见而没有跨进程提交。
+- 必须：升级回放必须用同一序列化函数比较持久事实，区分产品字段迁移允许刷新的审计时间与用户维护值的精确保留，并在下一次真实升级前显式提交阶段写入。
+- 验证：make verify.business_foundation_ownership.orm 通过 16 个 ORM 测试及 prepare、after_upgrade_1、after_upgrade_2 三阶段证据，收据 .runtime/test-baseline/1798759222164222513/receipt.json。
+- 来源：scripts/test/business_foundation_ownership_upgrade_rehearsal.py
+
+### PIT-175 — 日期敏感 ORM 测试模板不得跨 UTC 日直接复用
+
+- 现象：产品事实闭包在 UTC 跨日后复用前一日创建的 smart_construction_scene 模板，付款资金基线数据日期与测试当日不一致，导致 payment.request 提交被 P0_PAYMENT_FUNDING_BASELINE_INVALID 拒绝。
+- 根因：一次性 ORM 模板保存了依赖当日日期的合成资金基线，模板复用只按源码模板身份判断，没有包含 UTC 日期这一时间输入。
+- 必须：日期敏感安装态测试跨 UTC 日复用时，先通过受管目标并设置 LOCAL_TEST_REUSE_DATABASE=0 重建 worktree 隔离模板；按 environment_defect 分类，不改付款业务规则、不弱化日期校验。
+- 验证：LOCAL_TEST_REUSE_DATABASE=0 make verify.product.fact_closure.orm 通过 1/1，收据 .runtime/test-baseline/1798762258489578927/receipt.json。
+- 来源：scripts/dev/local_test_runner.py
+
+### PIT-176 — 产品事实闭包付款夹具的 2026 硬编码控制期跨年后永久失效
+
+- 现象：在 2027-01-01 新建并发布当日隔离模板后，verify.product.fact_closure.orm 的付款金额权限回归仍以 P0_PAYMENT_FUNDING_BASELINE_INVALID 拒绝提交，原因均为申请日期不在资金基线控制期内。
+- 根因：测试夹具把 project.funding.baseline 的 period_start/period_end 硬编码为 2026-01-01 至 2026-12-31，而 payment.request 新建时采用当前日期 2027-01-01；失败与模板创建日或 PC-05 配置无关。
+- 必须：此类跨年失效必须分类为 baseline_evidence_defect。测试应围绕被测付款日期构造相对控制期，或显式固定业务日期；不得重建模板冒充修复，也不得在无关配置批次修改付款守卫或弱化日期断言。
+- 验证：2027-01-01 当日重建模板 key 213a65b3201e0684470fa8e6e9163ea3d5140cd682ee146a12c332fe0c4173bd 后仍失败，收据 .runtime/test-baseline/1798764621662269000/receipt.json；PIT-175 的模板跨日假设由此被否定。
+- 来源：addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py

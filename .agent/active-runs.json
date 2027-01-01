@@ -451,6 +451,7 @@
     "fix/pc-config-closeout-02-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-02-20261231/run.json",
     "fix/pc-config-closeout-03-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-03-20261231/run.json",
     "feature/pc-config-closeout-04-r2-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
+    "feature/pc-config-closeout-05-20270101": ".agent/runs/PC-CONFIG-CLOSEOUT-05-20270101/run.json",
     "fix/plan-child-onchange-1464": ".agent/runs/PLAN-CHILD-ONCHANGE-1464/run.json",
     "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     "fix/platform-admin-surface-closure-20261018": ".agent/runs/PLATFORM-ADMIN-SURFACE-CLOSURE-20261018/run.json",

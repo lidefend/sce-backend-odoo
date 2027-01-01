@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from .state_machine import ScStateMachine
 
@@ -30,8 +30,43 @@ class ScProjectStageRequirementItem(models.Model):
         "关联字段",
         help="用于判断完成度的字段名，如 owner_id/location/manager_or_user",
     )
+    is_product_default = fields.Boolean(
+        "产品标准",
+        index=True,
+        readonly=True,
+        copy=False,
+        help="由产品交付的项目阶段要求；企业可新增要求项，但不能修改产品标准。",
+    )
+
+    def _sc_is_product_maintainer(self):
+        return self.env.su or self.env.user.has_group("base.group_system")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        maintainer = self._sc_is_product_maintainer()
+        normalized = []
+        for raw_values in vals_list:
+            values = dict(raw_values)
+            if not maintainer:
+                if values.get("is_product_default"):
+                    raise AccessError("产品标准阶段要求只能由产品发布管理维护。")
+                values["is_product_default"] = False
+            normalized.append(values)
+        return super().create(normalized)
+
+    def write(self, values):
+        if not self._sc_is_product_maintainer():
+            if "is_product_default" in values:
+                raise AccessError("产品标准阶段要求来源不能由企业配置修改。")
+            if any(self.mapped("is_product_default")):
+                raise AccessError("产品标准阶段要求只能由产品发布管理维护。")
+        return super().write(values)
 
     def unlink(self):
+        if not self._sc_is_product_maintainer() and any(
+            self.mapped("is_product_default")
+        ):
+            raise AccessError("产品标准阶段要求不能由企业配置删除。")
         active_items = self.filtered("active")
         if active_items:
             raise UserError("请先停用阶段要求项后再删除。")

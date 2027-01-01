@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
     <record id="dict_project_type_build" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">房屋建筑工程</field>
         <field name="code">PT_BUILD</field>
         <field name="type">project_type</field>
@@ -9,6 +10,7 @@
     </record>
 
     <record id="dict_project_type_municipal" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">市政公用工程</field>
         <field name="code">PT_MUNICIPAL</field>
         <field name="type">project_type</field>
@@ -17,6 +19,7 @@
     </record>
 
     <record id="dict_project_type_road" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">公路工程</field>
         <field name="code">PT_ROAD</field>
         <field name="type">project_type</field>
@@ -25,6 +28,7 @@
     </record>
 
     <record id="dict_project_type_water" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">水利水电工程</field>
         <field name="code">PT_WATER</field>
         <field name="type">project_type</field>
@@ -33,6 +37,7 @@
     </record>
 
     <record id="dict_project_type_power" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">电力工程</field>
         <field name="code">PT_POWER</field>
         <field name="type">project_type</field>
@@ -41,6 +46,7 @@
     </record>
 
     <record id="dict_project_type_mep" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">机电安装工程</field>
         <field name="code">PT_MEP</field>
         <field name="type">project_type</field>
@@ -49,6 +55,7 @@
     </record>
 
     <record id="dict_project_type_fitout" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">装饰装修工程</field>
         <field name="code">PT_FITOUT</field>
         <field name="type">project_type</field>
@@ -57,6 +64,7 @@
     </record>
 
     <record id="dict_project_type_landscape" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">园林绿化工程</field>
         <field name="code">PT_LANDSCAPE</field>
         <field name="type">project_type</field>
@@ -65,6 +73,7 @@
     </record>
 
     <record id="dict_project_type_other" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">其他工程</field>
         <field name="code">PT_OTHER</field>
         <field name="type">project_type</field>
@@ -73,6 +82,7 @@
     </record>
 
     <record id="dict_project_category_direct" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">公司直营</field>
         <field name="code">PROJECT_CATEGORY_DIRECT</field>
         <field name="type">project_category</field>
@@ -81,6 +91,7 @@
     </record>
 
     <record id="dict_project_category_joint" model="sc.dictionary">
+        <field name="is_product_default" eval="True"/>
         <field name="name">联营项目</field>
         <field name="code">PROJECT_CATEGORY_JOINT</field>
         <field name="type">project_category</field>
