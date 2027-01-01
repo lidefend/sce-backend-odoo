@@ -117,6 +117,13 @@ jobs:
             git pull --ff-only origin main
             make release.main_full.dispatch EXPECTED_MAIN="$landing"
           fi
+      - name: Remove disposable scanner caches before artifact discovery
+        if: always()
+        run: |
+          shopt -s nullglob
+          for cache in artifacts/release/candidates/*/attempts/*/trivy-cache; do
+            sudo rm -rf -- "$cache"
+          done
       - name: Preserve candidate and publication evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
