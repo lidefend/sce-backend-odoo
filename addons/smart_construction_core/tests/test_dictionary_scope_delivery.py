@@ -15,6 +15,9 @@ from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.system_init_dictionary_data_helper import (
     apply_dictionary_startup_data,
 )
+from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
+
+from ..core_extension_system_init_rows import build_role_entry_contract_rows
 
 
 @tagged('post_install', '-at_install', 'dictionary_scope_delivery')
@@ -46,6 +49,21 @@ class TestDictionaryScopeDelivery(TransactionCase):
             'source_module': 'dictionary_scope_unit',
             'source_external_key': 'unit-customer',
         })
+        cls.second_customer_company = cls.env['res.company'].create({
+            'name': 'Dict scope second customer'
+        })
+        cls.second_customer_registration = cls.Registration.with_context(
+            sc_tenant_payload_import=True
+        ).create({
+            'tenant_key': 'dict-scope-customer-second',
+            'company_id': cls.second_customer_company.id,
+            'source_module': 'dictionary_scope_unit',
+            'source_external_key': 'unit-customer-second',
+        })
+        license_multi_company(
+            cls.env,
+            cls.customer_company | cls.second_customer_company,
+        )
         cls.unregistered_company = cls.env['res.company'].create({'name': 'Dict scope unregistered'})
 
         Dictionary = cls.env['sc.dictionary'].sudo()
@@ -265,3 +283,101 @@ class TestDictionaryScopeDelivery(TransactionCase):
             self.meta(data).get('company_scope_authority'),
             {'source': 'res_users_sc_data_company_ids', 'authorized_company_count': 0},
         )
+
+    def test_other_company_rows_do_not_starve_the_authorized_delivery_limit(self):
+        self.env['sc.dictionary'].sudo().create([
+            {
+                'name': 'Crowded demo row %s' % index,
+                'code': 'dsl.crowded.demo.%03d' % index,
+                'type': 'role_entry',
+                'scope_type': 'company',
+                'scope_ref': str(self.demo.company_id.id),
+                'value_json': {'entry_type': 'menu', 'is_enabled': True},
+                'sequence': 1,
+            }
+            for index in range(205)
+        ])
+
+        data = self.startup_data(self.customer_user)
+        entries = self.delivered_role_entries(data)
+        self.assertEqual(entries.get('pm'), ['dsl.role.entry'])
+        self.assertIn('dsl.customer.entry', entries.get('__global__') or [])
+
+        extension_entries = [
+            entry.get('entry_key')
+            for group in build_role_entry_contract_rows(self.principal_env(self.customer_user))
+            for entry in group.get('entries') or []
+        ]
+        self.assertIn('dsl.role.entry', extension_entries)
+        self.assertIn('dsl.customer.entry', extension_entries)
+
+    def test_same_role_code_from_two_authorized_companies_keeps_distinct_owners(self):
+        shared_code = 'dsl.shared.multi.company'
+        shared_scope = 'pm'
+        Dictionary = self.env['sc.dictionary'].sudo()
+        first = Dictionary.create({
+            'name': 'Shared config company one',
+            'code': shared_code,
+            'type': 'role_entry',
+            'scope_type': 'role',
+            'scope_ref': shared_scope,
+            'company_id': self.customer_company.id,
+            'value_json': {'entry_type': 'menu', 'is_enabled': True},
+            'sequence': 30,
+        })
+        second = Dictionary.create({
+            'name': 'Shared config company two',
+            'code': shared_code,
+            'type': 'role_entry',
+            'scope_type': 'role',
+            'scope_ref': shared_scope,
+            'company_id': self.second_customer_company.id,
+            'value_json': {'entry_type': 'action', 'is_enabled': True},
+            'sequence': 30,
+        })
+        multi_user = self.env['res.users'].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            'name': 'Dict scope two-company user',
+            'login': 'dict-scope-two-company-user',
+            'company_id': self.customer_company.id,
+            'company_ids': [Command.set([
+                self.customer_company.id,
+                self.second_customer_company.id,
+            ])],
+            'groups_id': [Command.set([
+                self.env.ref('base.group_user').id,
+                self.env.ref('base.group_multi_company').id,
+            ])],
+        })
+        principal = self.principal_env(multi_user)
+
+        startup_groups = [
+            group
+            for group in apply_dictionary_startup_data(principal, {}).get('role_entries') or []
+            if group.get('role_code') == shared_scope
+            and any(
+                entry.get('entry_key') == shared_code
+                for entry in group.get('entries') or []
+            )
+        ]
+        self.assertEqual(
+            {group.get('company_id') for group in startup_groups},
+            {first.company_id.id, second.company_id.id},
+        )
+        self.assertEqual(len(startup_groups), 2)
+
+        extension_groups = [
+            group
+            for group in build_role_entry_contract_rows(principal)
+            if group.get('role_code') == shared_scope
+            and any(
+                entry.get('entry_key') == shared_code
+                for entry in group.get('entries') or []
+            )
+        ]
+        self.assertEqual(
+            {group.get('company_id') for group in extension_groups},
+            {first.company_id.id, second.company_id.id},
+        )
+        self.assertEqual(len(extension_groups), 2)

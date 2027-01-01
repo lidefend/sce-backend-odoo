@@ -44,6 +44,8 @@ FORBIDDEN_PRODUCER_TOKENS = (
 REQUIRED_PROJECTION_TOKENS = (
     'GLOBAL_BUCKET = "__global__"',
     'COMPANY_SCOPE = "company"',
+    "def deliverable_scope_domain(",
+    "def dictionary_payload_company_id(",
     "return None",
 )
 
@@ -85,6 +87,15 @@ def main() -> None:
             )
     if projection.DELIVERED_SCOPES != ("global", "company", "role"):
         raise SystemExit(f"delivered scope vocabulary drifted: {projection.DELIVERED_SCOPES}")
+    domain = projection.deliverable_scope_domain(["8"])
+    for expected in (
+        ("scope_ref", "in", ["8"]),
+        ("company_id", "in", [8]),
+    ):
+        if expected not in domain:
+            raise SystemExit(
+                f"scope-filtered delivery domain lost authorized company predicate: {expected}"
+            )
 
     source = PROJECTION.read_text(encoding="utf-8")
     missing = sorted(token for token in REQUIRED_PROJECTION_TOKENS if token not in source)
@@ -98,6 +109,14 @@ def main() -> None:
             raise SystemExit(f"{label} still derives a global bucket inline: {widened}")
         if "scope_disposition(" not in text:
             raise SystemExit(f"{label} does not consume the single scope projection")
+        if "deliverable_scope_domain(" not in text:
+            raise SystemExit(
+                f"{label} applies its delivery limit before filtering authorized scopes"
+            )
+        if "dictionary_payload_company_id(" not in text:
+            raise SystemExit(
+                f"{label} merges same-code rows across different owning companies"
+            )
     print(
         "OK system.init dictionary scope: global/company/role via one projection; "
         "company and role delivery require the caller's authorized company"

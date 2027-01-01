@@ -43,7 +43,7 @@ MODEL_SPECS = (
 )
 SEQUENCE_XMLID = "smart_construction_core.seq_sc_settlement_order"
 CUSTOM_SEQUENCE_PREFIX = "PC05-CUSTOM-"
-OLD_DICTIONARY_CONSTRAINT = "sc_dict_code_type_uniq"
+OLD_DICTIONARY_CONSTRAINT = "sc_dictionary_sc_dict_code_type_uniq"
 
 
 def _plain(value):
@@ -119,6 +119,19 @@ def _assert_enterprise_unchanged(env, state):
         assert _record_snapshot(record, business_fields) == expected, key
 
 
+def _assert_unresolved_role_unchanged(env, state):
+    dictionary = env["sc.dictionary"].sudo().browse(
+        state["unresolved_role_dictionary_id"]
+    )
+    assert dictionary.exists()
+    assert not dictionary.company_id, (
+        "migration guessed an owner from the creator's current default company"
+    )
+    assert dictionary.code == "PC05_UPGRADE_AMBIGUOUS_ROLE_DICTIONARY"
+    assert dictionary.scope_type == "role"
+    assert dictionary.scope_ref == "pc05_upgrade_shared_role"
+
+
 def _assert_sequence(env, state):
     sequence = env.ref(SEQUENCE_XMLID)
     assert sequence.id == state["sequence_id"]
@@ -157,6 +170,7 @@ def _evidence(env, state, phase):
     assert module.latest_version == CURRENT_VERSION, module.latest_version
     _assert_product_defaults(env, state)
     _assert_enterprise_unchanged(env, state)
+    _assert_unresolved_role_unchanged(env, state)
     _assert_sequence(env, state)
     assert not _constraint_exists(env, OLD_DICTIONARY_CONSTRAINT), (
         "old type/code uniqueness still blocks scope variants"
@@ -228,9 +242,28 @@ def run(env):
             "code": "pc05_upgrade_role",
             "company_id": company_a.id,
         })
+        env["sc.business.role"].sudo().create({
+            "name": "PC-05 upgrade company A shared role",
+            "code": "pc05_upgrade_shared_role",
+            "company_id": company_a.id,
+        })
+        env["sc.business.role"].sudo().create({
+            "name": "PC-05 upgrade company B shared role",
+            "code": "pc05_upgrade_shared_role",
+            "company_id": company_b.id,
+        })
         role_dictionary = env["sc.dictionary"].sudo().create({
             "name": "PC-05 enterprise upgrade role dictionary",
             "code": "PC05_UPGRADE_ROLE_DICTIONARY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": "pc05_upgrade_shared_role",
+            "company_id": company_a.id,
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
+        unresolved_role_dictionary = env["sc.dictionary"].sudo().create({
+            "name": "PC-05 ambiguous historical role dictionary",
+            "code": "PC05_UPGRADE_AMBIGUOUS_ROLE_DICTIONARY",
             "type": "role_entry",
             "scope_type": "role",
             "scope_ref": role.code,
@@ -275,7 +308,11 @@ def run(env):
         # company owner; the migration must recover both company and role rows.
         env.cr.execute(
             "UPDATE sc_dictionary SET company_id = NULL WHERE id = ANY(%s)",
-            ([dictionary.id, role_dictionary.id],),
+            ([
+                dictionary.id,
+                role_dictionary.id,
+                unresolved_role_dictionary.id,
+            ],),
         )
         env.cr.execute(
             f"""
@@ -293,6 +330,7 @@ def run(env):
             "sequence_id": sequence.id,
             "sequence_prefix": CUSTOM_SEQUENCE_PREFIX,
             "sequence_write_date": _plain(sequence.write_date),
+            "unresolved_role_dictionary_id": unresolved_role_dictionary.id,
         }
         params.set_param(STATE_KEY, json.dumps(state, ensure_ascii=False))
         print(

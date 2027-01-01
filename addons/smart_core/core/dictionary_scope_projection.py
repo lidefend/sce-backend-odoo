@@ -54,6 +54,28 @@ def company_scope_references(company_ids: Iterable) -> frozenset:
     return frozenset(str(int(company_id)) for company_id in company_ids or ())
 
 
+def deliverable_scope_domain(authorized_company_refs: Iterable = ()) -> list:
+    """Return the native ORM domain for rows this principal may receive.
+
+    Scope filtering belongs in the query that applies the delivery limit.
+    Filtering after ``limit=200`` lets another company's rows starve the
+    principal's legitimate rows, even though those rows are later discarded.
+    """
+    references = sorted(company_scope_references(authorized_company_refs))
+    company_ids = [int(reference) for reference in references]
+    return [
+        "|",
+        "|",
+        ("scope_type", "in", [GLOBAL_SCOPE, False]),
+        "&",
+        ("scope_type", "=", COMPANY_SCOPE),
+        ("scope_ref", "in", references),
+        "&",
+        ("scope_type", "=", ROLE_SCOPE),
+        ("company_id", "in", company_ids),
+    ]
+
+
 def relation_company_reference(value) -> str:
     """Normalize one read relation value into the string company reference."""
     if isinstance(value, (list, tuple)):
@@ -65,6 +87,14 @@ def relation_company_reference(value) -> str:
     except (TypeError, ValueError):
         return ""
     return str(company_id) if company_id > 0 else ""
+
+
+def dictionary_payload_company_id(row) -> int:
+    """Return the company that owns one delivered dictionary row, or ``0``."""
+    company = relation_company_reference((row or {}).get("company_id"))
+    if not company and (row or {}).get("scope_type") == COMPANY_SCOPE:
+        company = relation_company_reference((row or {}).get("scope_ref"))
+    return int(company) if company else 0
 
 
 def authorized_company_references(env) -> Tuple[frozenset, str]:

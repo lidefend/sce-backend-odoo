@@ -151,7 +151,7 @@ def migrate(cr, version):
     cr.execute(
         """
         ALTER TABLE sc_dictionary
-        DROP CONSTRAINT IF EXISTS sc_dict_code_type_uniq
+        DROP CONSTRAINT IF EXISTS sc_dictionary_sc_dict_code_type_uniq
         """
     )
     cr.execute(
@@ -201,23 +201,6 @@ def migrate(cr, version):
            SET company_id = unique_role_owner.company_id
           FROM unique_role_owner
          WHERE unique_role_owner.dictionary_id = dictionary.id
-        """
-    )
-    cr.execute(
-        """
-        UPDATE sc_dictionary AS dictionary
-           SET company_id = creator.company_id
-          FROM res_users AS creator
-         WHERE dictionary.is_product_default IS NOT TRUE
-           AND dictionary.scope_type = 'role'
-           AND dictionary.company_id IS NULL
-           AND dictionary.create_uid = creator.id
-           AND EXISTS (
-               SELECT 1
-                 FROM sc_business_role AS role
-                WHERE role.company_id = creator.company_id
-                  AND role.code = dictionary.scope_ref
-           )
         """
     )
     cr.execute(

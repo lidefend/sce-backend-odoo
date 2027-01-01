@@ -76,6 +76,30 @@ class ScopeDispositionTest(unittest.TestCase):
         self.assertEqual(projection.company_scope_references(None), frozenset())
         self.assertEqual(projection.company_scope_references([]), frozenset())
 
+    def test_query_domain_contains_only_global_and_authorized_company_scopes(self):
+        domain = projection.deliverable_scope_domain(["7", 3, "7"])
+        self.assertIn(("scope_type", "in", ["global", False]), domain)
+        self.assertIn(("scope_ref", "in", ["3", "7"]), domain)
+        self.assertIn(("company_id", "in", [3, 7]), domain)
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "role", "scope_ref": "pm", "company_id": [7, "C"]}
+            ),
+            7,
+        )
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "company", "scope_ref": "7"}
+            ),
+            7,
+        )
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "global", "scope_ref": False}
+            ),
+            0,
+        )
+
     def test_delivered_vocabulary_is_the_three_real_scopes(self):
         self.assertEqual(projection.DELIVERED_SCOPES, ("global", "company", "role"))
 
