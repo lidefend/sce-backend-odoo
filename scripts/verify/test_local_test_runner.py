@@ -1126,6 +1126,31 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 runner.prior_template_identity(marker, '0' * 64)
             )
 
+    def test_rebuild_retains_reason_previous_manifest_was_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'marker.json'
+            for payload, expected in (
+                (None, 'backfill_missing'),
+                ('{', 'replace_invalid'),
+                ('{"key": "other"}', 'replace_database_identity_mismatch'),
+            ):
+                with self.subTest(expected=expected):
+                    if payload is not None:
+                        marker.write_text(payload)
+                    action, previous = runner.inspect_template_identity_marker(
+                        marker, 'old'
+                    )
+                    report = runner.template_rebuild_report(
+                        previous_key='old', previous_identity=previous,
+                        previous_marker_action=action,
+                        current_identity={'template_key': 'new'},
+                        template_decision='rebuild:template_identity_changed',
+                    )
+                    self.assertEqual(report['previous_marker_action'], expected)
+                    self.assertFalse(report['previous_manifest_available'])
+                    self.assertIn('previous_identity_manifest_unavailable',
+                                  report['incomplete_reasons'])
+
     def test_reused_legacy_template_backfills_identity_before_next_change(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -12,6 +12,7 @@
     "audit/material-actual-1495-runtime-20270101": ".agent/runs/MATERIAL-ACTUAL-ACCEPTANCE-1495-RUNTIME-20270101/run.json",
     "audit/material-stock-1496-runtime-20270101": ".agent/runs/MATERIAL-STOCK-1496-RUNTIME-20270101/run.json",
     "audit/retire-1498-superseded-20270101": ".agent/runs/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101/run.json",
+    "audit/chatter-followers-1480-20270101": ".agent/runs/CHATTER-FOLLOWERS-1480-CLOSURE-20270101/run.json",
     "audit/project-progress-1500-1504-20270101": ".agent/runs/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101/run.json",
     "audit/custom-frontend-1489-runtime-20270101": ".agent/runs/CUSTOM-FRONTEND-1489-AUDIT-PUBLICATION-20270101/run.json",
     "audit/daily-dev-mainline-product-acceptance-closeout-20261009": ".agent/runs/DAILY-DEV-MAINLINE-PRODUCT-ACCEPTANCE-CLOSEOUT/run.json",
@@ -572,6 +573,7 @@
     "release/daily-main-mode-20261124": ".agent/runs/USER-BARRIERLESS-CLOSURE-20261125/run.json",
     "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
-    "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json"
+    "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
+    "feature/template-observation-03-main": ".agent/runs/DEV-VERIFY-TEMPLATE-OBSERVATION-03/run.json"
   }
 }
