@@ -1195,7 +1195,9 @@ class ConfigurationFactReconciliationMixin:
                 from odoo.addons.smart_construction_scene.services.capability_scene_targets import native_capability_targets_by_menu
 
                 menu = self.env.ref(xmlid)
-                self.assertNotIn(menu.id, published_menu_ids(published_route_authority(self.env)), xmlid)
+                published = published_menu_ids(published_route_authority(self.env))
+                self.assertTrue(published, "published navigation evidence is empty")
+                self.assertNotIn(menu.id, published, xmlid)
                 self.assertNotIn(xmlid, native_capability_targets_by_menu(self.env), xmlid)
                 self.assertNotIn(xmlid, declarations)
                 continue
