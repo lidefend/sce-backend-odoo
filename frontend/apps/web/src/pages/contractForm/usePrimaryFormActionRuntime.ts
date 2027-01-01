@@ -42,6 +42,7 @@ export function usePrimaryFormActionRuntime(params: {
   status: Ref<UiStatus>;
   submissionFeedback: Ref<SubmissionFeedback>;
   validationErrors: Ref<string[]>;
+  validateCreateFieldsBeforeConfirmation?: (ownsSurface: () => boolean) => Promise<boolean>;
   validateSubmissionRequirements?: (action: ContractAction) => boolean;
 }) {
   let running = false;
@@ -166,6 +167,10 @@ export function usePrimaryFormActionRuntime(params: {
       }
       if (!action.enabled || params.validateSubmissionRequirements?.(action) === false) return;
       const owner = params.beginActionFeedback?.();
+      if (footerAction && contractActionConfirmationPrompt(action)) {
+        const valid = await params.validateCreateFieldsBeforeConfirmation?.(() => owner?.owns() !== false);
+        if (valid === false) return;
+      }
       const actionParams = await preparePrimaryAction(action, owner);
       if (actionParams === null || owner?.owns() === false || params.busyKind.value) return;
       let submittedRecordId = params.recordId.value;

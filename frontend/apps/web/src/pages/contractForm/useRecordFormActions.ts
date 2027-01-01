@@ -15,6 +15,7 @@ import {
   buildRequiredFieldErrorPayload,
   canonicalizeSubmissionValues,
   createSingleFlightSave,
+  collectRequiredFieldValidation,
 } from './saveRecordHelpers';
 import {
   consumerComponentTrace,
@@ -401,10 +402,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
    * The rejected codes join the same error store the rest of the save chain
    * uses, so there is one summary, one per-field message and one focus entry.
    */
-  async function runAdoptedFormValidation(): Promise<{ ok: boolean; coveredFieldNames: string[]; superseded: boolean }> {
-    // The operation this run belongs to. `saveRecord` opens one before calling
-    // here, so the await below is bound to a surface the caller can re-verify.
-    const operation = activeSaveOperation;
+  async function runAdoptedFormValidation(ownsSurface = saveOperationOwnsSurface.bind(null, activeSaveOperation)): Promise<{ ok: boolean; coveredFieldNames: string[]; superseded: boolean }> {
     const authorityEpochAtStart = authorityEpoch.value;
     // The page's own responsibility, resolved from the effective contract and
     // read before any await, so this run's adoption belongs to the surface it
@@ -422,7 +420,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     // stale answer must not enter the error store, focus a field, or announce
     // "validation could not finish" on a page it never validated: the guard is
     // here, at the write, not only at the caller's return value.
-    if (!canSave.value || !saveOperationOwnsSurface(operation) || authorityEpoch.value !== authorityEpochAtStart) {
+    if (!canSave.value || !ownsSurface() || authorityEpoch.value !== authorityEpochAtStart) {
       return { ok: false, coveredFieldNames: [], superseded: true };
     }
     const coveredFieldNames = outcome?.ok && Array.isArray(outcome.coveredFieldNames)
@@ -454,6 +452,25 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     };
     await focusFirstValidationError();
     return { ok: false, coveredFieldNames: [], superseded: false };
+  }
+
+  async function validateCreateFieldsBeforeConfirmation(ownsSurface: () => boolean) {
+    if (busy.value || !canSave.value || !ownsSurface()) return false;
+    // The save flow settles linked fields and staged relation creates before validating them.
+    if (hasPendingOnchange?.() || one2manySettlementIssues?.().length || dependencies.pendingInlineCreateFields?.value.length) return true;
+    const adopted = await runAdoptedFormValidation(ownsSurface);
+    if (!adopted.ok || !ownsSurface()) return false;
+    const result = collectRequiredFieldValidation({
+      excludedFieldNames: adopted.coveredFieldNames, formData, isWritableFieldVisible,
+      layoutNodes: layoutNodes.value, model: model.value, normalizeFieldValue, recordId: null,
+      values: collectWritableValues(),
+    });
+    if (!result.messages.length) return true;
+    validationErrors.value = result.messages;
+    validationFieldErrors.value = result.fieldErrors;
+    submissionFeedback.value = null;
+    await focusFirstValidationError();
+    return false;
   }
 
   async function saveRecord(
@@ -873,5 +890,6 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     applyProjectionRefreshPolicy,
     completeCreatedActivity,
     saveRecord: singleFlightSaveRecord,
+    validateCreateFieldsBeforeConfirmation,
   };
 }

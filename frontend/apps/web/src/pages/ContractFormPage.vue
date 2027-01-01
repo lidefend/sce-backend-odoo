@@ -1462,6 +1462,7 @@ const collectContractActionParams = (action: ContractAction) => collectActionPar
 const {
   runPrimaryFormAction,
 } = usePrimaryFormActionRuntime({
+  validateCreateFieldsBeforeConfirmation: owns => validateCreateFieldsBeforeConfirmation(owns),
   collectActionParams: collectContractActionParams,
   beginActionFeedback: actionFeedback.begin,
   validateSubmissionRequirements,
@@ -2450,7 +2451,7 @@ const {
   onContractInlineFieldOrderDragLeave, onContractInlineFieldOrderDrop, onContractInlineFieldOrderGroupDrop, onContractInlineFieldOrderDragEnd, lowCodeApplyBaseParams,
   contractFieldSequence, fieldGroupTitleForDraft, routeQueryText, lowCodeReturnQuery, previewLowCodeConfiguredPage,
   previewCurrentFormConfiguration, returnToBusinessConfigDesigner, applyProjectionRefreshPolicy,
-  completeCreatedActivity, saveRecord: saveRecordRuntime,
+  completeCreatedActivity, saveRecord: saveRecordRuntime, validateCreateFieldsBeforeConfirmation,
 } = useRecordFormActions({
   ApiError, BUSINESS_CONFIG_ACTION_KEYS, BUSINESS_CONFIG_MODES,
   BUSINESS_CONFIG_ROUTE_FLAGS, RECORD_CONTEXT_CHANGED_EVENT, actionId,
@@ -2496,7 +2497,7 @@ const {
   nativeRequiredEditableFieldNames,
   validateAdoptedFormSections: () => standardFormComposition.validateAdoptedFields(),
   validateBeforeSaveRecord, validationErrors, validationFieldErrors,
-  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip,
+  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip, pendingInlineCreateFields,
   one2manySettlementIssues, settleOne2manyChanges,
   writeContractFormRecord,
 });

@@ -726,9 +726,19 @@ for (const create of [true, false]) {
 }
 console.log('[create-record-user-journey] submission prerequisites PASS count=14');
 
+const invalidCreateSteps: string[] = [];
+await usePrimaryFormActionRuntime({
+  primaryCreateFooterAction: () => ({ ...requirementAction, requiresConfirmation: true, confirmationMessage: '确认办理？', enabled: true }),
+  validateCreateFieldsBeforeConfirmation: async () => { invalidCreateSteps.push('validate'); return false; },
+  confirmActionSafety: async () => { invalidCreateSteps.push('confirm'); return true; },
+  saveRecord: async () => { invalidCreateSteps.push('create'); return 22; },
+} as never).runPrimaryFormAction();
+assert.deepEqual(invalidCreateSteps, ['validate']);
+
 const createdSubmitEvents: string[] = [];
 const createdSubmitRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, requiresConfirmation: true, confirmationMessage: '确认办理？', enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
+  validateCreateFieldsBeforeConfirmation: async () => { createdSubmitEvents.push('validate'); return true; },
   saveRecord: async () => { createdSubmitEvents.push('create'); return 902; },
   resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
     assert.equal(id, 902);
@@ -748,7 +758,7 @@ const createdSubmitRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await createdSubmitRuntime.runPrimaryFormAction();
-assert.deepEqual(createdSubmitEvents, ['create', 'revalidate', 'submit', 'open-created', 'complete-created']);
+assert.deepEqual(createdSubmitEvents, ['validate', 'create', 'revalidate', 'submit', 'open-created', 'complete-created']);
 console.log('[create-record-user-journey] created submit navigates generated identity PASS count=1');
 
 const navigatedCreateEvents: string[] = [];
