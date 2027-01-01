@@ -36,6 +36,7 @@ from .action_semantics_vocabulary import (
     is_declared as action_semantics_purpose_is_declared,
 )
 from .contract_lifecycle import payload_sha256, seal_unified_page_contract, strip_request_transport_identity
+from .contract_section_result import SectionProducerResult
 from .contract_runtime.semantic_resolver import (
     annotate_projected_semantics as _annotate_projected_semantics,
     is_field_semantic as _is_field_semantic,
@@ -840,8 +841,10 @@ def _tighten_relation_entry_authority(
         _tighten_relation_entry_authority(node.get("widgetList"), bound_widgets)
 
 
-def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
-    layout = _dict(contract.get("layoutContract"))
+def _produce_final_layout_dsl(
+    layout_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    layout = deepcopy(_dict(layout_snapshot))
     roots = layout.get("containerTree")
     if not isinstance(roots, list):
         raise ValueError("layoutContract.containerTree must be an array")
@@ -928,6 +931,27 @@ def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
     bind_owners(roots, "layoutContract.containerTree")
     _tighten_relation_entry_authority(roots, bound_widgets)
     layout["containerTree"] = roots
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract",),
+        "patches": {"layoutContract": layout},
+    }
+
+
+def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
+    result = _produce_final_layout_dsl(
+        _dict(contract.get("layoutContract"))
+    )
+    _apply_final_layout_dsl(contract, result)
+
+
+def _apply_final_layout_dsl(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    layout = _dict(contract.get("layoutContract"))
+    layout.clear()
+    layout.update(result["patches"]["layoutContract"])
     contract["layoutContract"] = layout
 
 
@@ -1320,6 +1344,52 @@ def _bind_native_occurrence_identities(
         contract["layoutContract"]["listProfile"] = profile
 
 
+def _evaluate_native_occurrence_identities(
+    contract_snapshot: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    view_identity: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    projection = deepcopy(_dict(contract_snapshot))
+    _bind_native_occurrence_identities(
+        projection,
+        source,
+        view_identity=view_identity,
+    )
+    return {
+        "layoutContract": _dict(projection.get("layoutContract")),
+        "actionContract": _dict(projection.get("actionContract")),
+    }
+
+
+def _produce_native_occurrence_layout(
+    evaluation: dict[str, Any],
+) -> SectionProducerResult:
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract",),
+        "patches": {
+            "layoutContract": deepcopy(
+                _dict(evaluation.get("layoutContract"))
+            ),
+        },
+    }
+
+
+def _produce_native_occurrence_actions(
+    evaluation: dict[str, Any],
+) -> SectionProducerResult:
+    return {
+        "owner": "R2",
+        "paths": ("actionContract",),
+        "patches": {
+            "actionContract": deepcopy(
+                _dict(evaluation.get("actionContract"))
+            ),
+        },
+    }
+
+
 def rebind_native_occurrence_identities(
     contract: dict[str, Any],
     source: dict[str, Any],
@@ -1390,7 +1460,10 @@ def _page_composition_widget_field_codes(contract: dict[str, Any]) -> set[str]:
     return codes
 
 
-def _page_composition_contract(contract: dict[str, Any], source: dict[str, Any]) -> None:
+def _produce_page_composition_contract(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+) -> SectionProducerResult:
     form_structure_source = _dict(source.get("formStructureContract") or source.get("form_structure_contract"))
     form_governance = _dict(source.get("form_governance"))
     raw_ownership = (
@@ -1481,13 +1554,42 @@ def _page_composition_contract(contract: dict[str, Any], source: dict[str, Any])
             "legacyCompatible": legacy_compatible,
         })
 
-    contract["fieldOwnership"] = normalized
-    contract["pageComposition"] = {
+    page_composition = {
         "class": composition_class,
         "diagnostics": diagnostics,
         "schemaVersion": _text(_dict(contract.get("pageInfo")).get("contractVersion")),
         "permissionSemanticsPreserved": True,
     }
+    return {
+        "owner": "C1",
+        "paths": ("fieldOwnership", "pageComposition"),
+        "patches": {
+            "fieldOwnership": normalized,
+            "pageComposition": page_composition,
+        },
+    }
+
+
+def _page_composition_contract(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+) -> None:
+    result = _produce_page_composition_contract(contract, source)
+    _apply_page_composition_contract(contract, result)
+
+
+def _apply_page_composition_contract(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    contract["fieldOwnership"] = _sync_contract_value(
+        contract.get("fieldOwnership"),
+        result["patches"]["fieldOwnership"],
+    )
+    contract["pageComposition"] = _sync_contract_value(
+        contract.get("pageComposition"),
+        result["patches"]["pageComposition"],
+    )
 
 
 def _native_relation_color_tree(subview: dict[str, Any]) -> dict[str, Any]:
@@ -1711,17 +1813,16 @@ def _strict_field_descriptor(
     return descriptor
 
 
-def _upgrade_contract_v2_field_descriptors(
-    contract: dict[str, Any],
+def _produce_upgraded_contract_layout(
+    contract_snapshot: dict[str, Any],
     *,
     env: Any = None,
-) -> dict[str, Any]:
-    out = dict(contract)
-    layout = _dict(out.get("layoutContract"))
-    out["layoutContract"] = layout
+) -> SectionProducerResult:
+    source_contract = _dict(contract_snapshot)
+    layout = deepcopy(_dict(source_contract.get("layoutContract")))
     currency_digits_by_field: dict[str, list[int]] = {}
-    main_data = _dict(_dict(out.get("dataContract")).get("mainData"))
-    page_info = _dict(out.get("pageInfo"))
+    main_data = _dict(_dict(source_contract.get("dataContract")).get("mainData"))
+    page_info = _dict(source_contract.get("pageInfo"))
     model_name = _text(page_info.get("model"))
     record_id = _positive_int(main_data.get("id"), 0)
     monetary_field_codes: set[str] = set()
@@ -1799,7 +1900,34 @@ def _upgrade_contract_v2_field_descriptors(
             walk(_list(node.get("children")))
 
     walk(_list(layout.get("containerTree")))
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract",),
+        "patches": {"layoutContract": layout},
+    }
+
+
+def _upgrade_contract_v2_field_descriptors(
+    contract: dict[str, Any],
+    *,
+    env: Any = None,
+) -> dict[str, Any]:
+    """Compatibility return wrapper around the pure C1 layout upgrade."""
+    result = _produce_upgraded_contract_layout(contract, env=env)
+    out = dict(contract)
+    out["layoutContract"] = result["patches"]["layoutContract"]
     return out
+
+
+def _apply_upgraded_contract_layout(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    layout_contract = _dict(contract.get("layoutContract"))
+    contract["layoutContract"] = _sync_contract_value(
+        layout_contract,
+        result["patches"]["layoutContract"],
+    )
 
 
 def _assert_no_frontend_implementation_identity(value: Any, path: str = "$") -> None:
@@ -1823,6 +1951,32 @@ def _assert_no_frontend_implementation_identity(value: Any, path: str = "$") -> 
         if key in opaque_value_keys:
             continue
         _assert_no_frontend_implementation_identity(child, f"{path}.{key}")
+
+
+def _produce_scene_envelope(
+    scene_envelope_snapshot: dict[str, Any] | None,
+) -> SectionProducerResult:
+    patches: dict[str, dict[str, Any]] = {}
+    if isinstance(scene_envelope_snapshot, dict) and scene_envelope_snapshot:
+        patches = {"sceneEnvelope": deepcopy(scene_envelope_snapshot)}
+    return {
+        "owner": "R3",
+        "paths": ("sceneEnvelope",),
+        "patches": patches,
+    }
+
+
+def _apply_scene_envelope(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("sceneEnvelope")
+    if not patch:
+        return
+    contract["sceneEnvelope"] = _sync_contract_value(
+        contract.get("sceneEnvelope"),
+        patch,
+    )
 
 
 def _assemble_unified_page_contract_v2(
@@ -1871,43 +2025,90 @@ def _assemble_unified_page_contract_v2(
         )
     else:
         contract = _assemble_unknown(source, client_type=client_type, request_id=request_id)
-    _complete_native_action_execution_targets(contract, node_actor_env)
+    native_target_result = _produce_native_action_execution_targets(
+        _dict(contract.get("actionContract")),
+        node_actor_env,
+    )
+    _apply_action_contract_result(contract, native_target_result)
     assembled_at = time.monotonic()
-    _bind_native_occurrence_identities(contract, source)
-    _project_native_view_widget_payloads(contract, node_actor_env)
-    _merge_action_rules_by_backend_identity(contract)
+    occurrence_evaluation = _evaluate_native_occurrence_identities(
+        contract,
+        source,
+    )
+    occurrence_layout_result = _produce_native_occurrence_layout(
+        occurrence_evaluation
+    )
+    occurrence_action_result = _produce_native_occurrence_actions(
+        occurrence_evaluation
+    )
+    _apply_collection_visual_profiles(contract, occurrence_layout_result)
+    _apply_action_contract_result(contract, occurrence_action_result)
+    widget_evaluation = _evaluate_native_view_widget_payloads(
+        contract,
+        node_actor_env,
+    )
+    widget_layout_result = _produce_native_widget_payload_layout(
+        _dict(contract.get("layoutContract")),
+        widget_evaluation,
+    )
+    widget_status_result = _produce_native_widget_payload_status(
+        _dict(contract.get("statusContract")),
+        widget_evaluation,
+    )
+    _apply_native_widget_payload_layout(contract, widget_layout_result)
+    _apply_native_widget_payload_status(contract, widget_status_result)
+    merge_result = _produce_merged_action_rules(contract)
+    _apply_action_contract_result(contract, merge_result)
+    merged_status_patch = merge_result["patches"].get("statusContract")
+    if merged_status_patch:
+        _apply_computed_action_button_statuses(
+            contract,
+            merged_status_patch["buttonStatus"],
+        )
     _validate_action_view_scope(
         contract,
         action_bound=bool(source.get("action_identity") and source.get("action_view_set")),
     )
-    _demote_native_inherited_actions_to_overflow(contract)
+    demotion_result = _produce_native_inherited_action_demotion(
+        _dict(contract.get("actionContract"))
+    )
+    _apply_action_contract_result(contract, demotion_result)
     actions_merged_at = time.monotonic()
-    _bind_native_layout_action_references(contract)
-    _finalize_layout_dsl(contract)
+    layout_action_result = _produce_native_layout_action_references(
+        _dict(contract.get("layoutContract")),
+        _dict(contract.get("actionContract")),
+    )
+    _apply_collection_visual_profiles(contract, layout_action_result)
+    final_layout_result = _produce_final_layout_dsl(
+        _dict(contract.get("layoutContract"))
+    )
+    _apply_final_layout_dsl(contract, final_layout_result)
     actions_bound_at = time.monotonic()
     if resolved in {
         "ui.contract",
         "native_form_projection",
         "native_surface_projection",
     }:
-        _page_composition_contract(contract, source)
-    projected_contract = (
-        _upgrade_contract_v2_field_descriptors({
-            **contract,
-            "pageInfo": {
-                **(_dict(contract.get("pageInfo"))),
-                "contractVersion": contract_version,
-            },
-        }, env=node_actor_env) if re.match(r"^2\.[67]\.", contract_version) else {
-            **contract,
-            "pageInfo": {
-                **(_dict(contract.get("pageInfo"))),
-                "contractVersion": contract_version,
-            },
-        }
-    )
-    if isinstance(scene_envelope, dict) and scene_envelope:
-        projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
+        page_composition_result = _produce_page_composition_contract(
+            contract,
+            source,
+        )
+        _apply_page_composition_contract(contract, page_composition_result)
+    if re.match(r"^2\.[67]\.", contract_version):
+        upgrade_result = _produce_upgraded_contract_layout(
+            contract,
+            env=node_actor_env,
+        )
+        _apply_upgraded_contract_layout(contract, upgrade_result)
+    projected_contract = {
+        **contract,
+        "pageInfo": {
+            **(_dict(contract.get("pageInfo"))),
+            "contractVersion": contract_version,
+        },
+    }
+    scene_result = _produce_scene_envelope(scene_envelope)
+    _apply_scene_envelope(projected_contract, scene_result)
     _assert_no_frontend_implementation_identity(projected_contract)
     seal_source = source if resolved in {
         "ui.contract", "native_form_projection", "native_surface_projection",
@@ -1939,8 +2140,11 @@ def _assemble_unified_page_contract_v2(
     return projected_contract
 
 
-def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> None:
-    """Ask the owning product layer for declared embedded-widget payloads.
+def _evaluate_native_view_widget_payloads(
+    contract: dict[str, Any],
+    env: Any,
+) -> dict[str, Any]:
+    """Evaluate declared embedded-widget payloads without mutating the Contract.
 
     The kernel owns only transport and validation. A product extension returns
     data keyed by the already-stable occurrence identity; it never supplies a
@@ -1967,90 +2171,254 @@ def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> 
 
     visit(_dict(contract.get("layoutContract")).get("containerTree"))
     if not nodes:
-        return
+        return {"outcomes": []}
     main_data = _dict(_dict(contract.get("dataContract")).get("mainData"))
+    occurrences: list[dict[str, Any]] = []
+    seen_occurrences: set[str] = set()
+    for node in nodes:
+        occurrence_key = _text(
+            _dict(node.get("nativeIdentity")).get("occurrenceKey")
+        )
+        if occurrence_key and occurrence_key in seen_occurrences:
+            raise ValueError(
+                f"NATIVE_VIEW_WIDGET_OCCURRENCE_DUPLICATED:{occurrence_key}"
+            )
+        if occurrence_key:
+            seen_occurrences.add(occurrence_key)
+        native_widget = _text(node.get("widget") or node.get("name"))
+        resolution = _project_native_embedded_widget_contract(native_widget)
+        occurrences.append({
+            "containerId": _text(node.get("containerId")),
+            "occurrenceKey": occurrence_key,
+            "nativeWidget": native_widget,
+            "semanticType": _text(node.get("semanticType")),
+            "title": _text(node.get("title") or node.get("label")),
+            "options": deepcopy(
+                _dict(node.get("componentConfig")).get("options")
+            ),
+            "payloadSchema": _text(resolution.get("payloadSchema")),
+        })
     request = {
         "model": _text(_dict(contract.get("pageInfo")).get("model")),
         "recordId": _positive_int(main_data.get("id"), 0),
         "viewType": _text(_dict(contract.get("pageInfo")).get("viewType")),
         "widgets": [
             {
-                "occurrenceKey": _text(_dict(node.get("nativeIdentity")).get("occurrenceKey")),
-                "nativeWidget": _text(node.get("widget") or node.get("name")),
-                "semanticType": _text(node.get("semanticType")),
-                "title": _text(node.get("title") or node.get("label")),
-                "options": deepcopy(_dict(node.get("componentConfig")).get("options")),
-                "payloadSchema": _project_native_embedded_widget_contract(
-                    _text(
-                        _dict(node.get("componentConfig")).get("nativeWidget")
-                        or node.get("widget")
-                        or node.get("name")
-                    )
-                )["payloadSchema"],
+                "occurrenceKey": occurrence["occurrenceKey"],
+                "nativeWidget": occurrence["nativeWidget"],
+                "semanticType": occurrence["semanticType"],
+                "title": occurrence["title"],
+                "options": deepcopy(occurrence["options"]),
+                "payloadSchema": occurrence["payloadSchema"],
             }
-            for node in nodes
+            for occurrence in occurrences
         ],
     }
-    response: dict[str, Any] = {}
+    payload: Any = {}
     if env is not None:
         try:
             from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
             payload = call_extension_hook_first(
-                env, "smart_core_native_view_widget_payload", env, request,
+                env,
+                "smart_core_native_view_widget_payload",
+                env,
+                deepcopy(request),
             )
-            response = _dict(payload.get("widgets")) if isinstance(payload, dict) else {}
         except Exception as error:
             _logger.warning("[native_view_widget_payload] provider failed: %s", error)
-
-    status_rows = {
-        _text(row.get("containerId")): row
-        for row in _list(_dict(contract.get("statusContract")).get("containerStatus"))
-        if isinstance(row, dict)
+            payload = {}
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        raise ValueError("NATIVE_VIEW_WIDGET_PAYLOAD_RESPONSE_INVALID")
+    response = payload.get("widgets", {})
+    if not isinstance(response, dict):
+        raise ValueError("NATIVE_VIEW_WIDGET_PAYLOAD_WIDGETS_INVALID")
+    known_occurrences = {
+        occurrence["occurrenceKey"]
+        for occurrence in occurrences
+        if occurrence["occurrenceKey"]
     }
-    for node in nodes:
-        container_id = _text(node.get("containerId"))
-        occurrence_key = _text(_dict(node.get("nativeIdentity")).get("occurrenceKey"))
-        resolution = _project_native_embedded_widget_contract(
-            _text(
-                _dict(node.get("componentConfig")).get("nativeWidget")
-                or node.get("widget")
-                or node.get("name")
-            )
+    unknown_occurrences = sorted(set(response) - known_occurrences)
+    if unknown_occurrences:
+        raise ValueError(
+            "NATIVE_VIEW_WIDGET_OCCURRENCE_UNKNOWN:"
+            + ",".join(str(item) for item in unknown_occurrences)
         )
-        expected_schema = _text(resolution.get("payloadSchema"))
-        row = _dict(response.get(occurrence_key))
-        valid = bool(
-            occurrence_key
-            and _text(row.get("payloadSchema")) == expected_schema
-            and isinstance(row.get("payload"), dict)
-            and isinstance(row.get("sourceAuthority"), dict)
-            and row.get("sourceAuthority")
-        )
-        config = _dict(node.get("componentConfig"))
-        status = status_rows.get(container_id)
-        if valid:
-            config.update({
-                "payloadSchema": expected_schema,
-                "payload": deepcopy(row["payload"]),
-                "payloadSourceAuthority": deepcopy(row["sourceAuthority"]),
+    outcomes: list[dict[str, Any]] = []
+    for occurrence in occurrences:
+        occurrence_key = occurrence["occurrenceKey"]
+        response_row = response.get(occurrence_key) if occurrence_key else None
+        if response_row is None:
+            outcomes.append({
+                "containerId": occurrence["containerId"],
+                "valid": False,
             })
-            node["componentConfig"] = config
-            if status is not None:
-                status["disabled"] = False
-                status.pop("reasonCode", None)
             continue
-        unsupported = _project_native_embedded_widget_contract("")
-        node["semanticType"] = unsupported["semanticType"]
-        config.update({
-            "widgetStatus": "unsupported",
-            "reasonCode": "NATIVE_VIEW_WIDGET_PAYLOAD_UNAVAILABLE",
+        if not isinstance(response_row, dict):
+            raise ValueError(
+                f"NATIVE_VIEW_WIDGET_PAYLOAD_ENTRY_INVALID:{occurrence_key}"
+            )
+        if (
+            _text(response_row.get("payloadSchema"))
+            != occurrence["payloadSchema"]
+        ):
+            raise ValueError(
+                f"NATIVE_VIEW_WIDGET_PAYLOAD_SCHEMA_MISMATCH:{occurrence_key}"
+            )
+        if not isinstance(response_row.get("payload"), dict):
+            raise ValueError(
+                f"NATIVE_VIEW_WIDGET_PAYLOAD_DATA_INVALID:{occurrence_key}"
+            )
+        authority = response_row.get("sourceAuthority")
+        if not (
+            isinstance(authority, dict)
+            and _text(authority.get("kind"))
+            and _text(authority.get("module"))
+            and isinstance(authority.get("projectionOnly"), bool)
+            and isinstance(authority.get("noBusinessFactAuthority"), bool)
+        ):
+            raise ValueError(
+                f"NATIVE_VIEW_WIDGET_PAYLOAD_AUTHORITY_INVALID:{occurrence_key}"
+            )
+        outcomes.append({
+            "containerId": occurrence["containerId"],
+            "valid": True,
+            "payloadSchema": occurrence["payloadSchema"],
+            "payload": deepcopy(response_row["payload"]),
+            "sourceAuthority": deepcopy(authority),
         })
-        for key in ("payloadSchema", "payload", "payloadSourceAuthority"):
-            config.pop(key, None)
-        node["componentConfig"] = config
-        if status is not None:
-            status["disabled"] = True
-            status["reasonCode"] = "NATIVE_VIEW_WIDGET_PAYLOAD_UNAVAILABLE"
+    return {"outcomes": outcomes}
+
+
+def _produce_native_widget_payload_layout(
+    layout_snapshot: dict[str, Any],
+    evaluation: dict[str, Any],
+) -> SectionProducerResult:
+    layout = deepcopy(_dict(layout_snapshot))
+    outcomes = {
+        _text(outcome.get("containerId")): outcome
+        for outcome in _list(evaluation.get("outcomes"))
+        if isinstance(outcome, dict) and _text(outcome.get("containerId"))
+    }
+
+    def visit(rows: Any) -> None:
+        for row in _list(rows):
+            if not isinstance(row, dict):
+                continue
+            outcome = outcomes.get(_text(row.get("containerId")))
+            if outcome is not None:
+                config = _dict(row.get("componentConfig"))
+                if outcome.get("valid") is True:
+                    config.update({
+                        "payloadSchema": outcome["payloadSchema"],
+                        "payload": deepcopy(outcome["payload"]),
+                        "payloadSourceAuthority": deepcopy(
+                            outcome["sourceAuthority"]
+                        ),
+                    })
+                else:
+                    unsupported = _project_native_embedded_widget_contract("")
+                    row["semanticType"] = unsupported["semanticType"]
+                    config.update({
+                        "widgetStatus": "unsupported",
+                        "reasonCode": "NATIVE_VIEW_WIDGET_PAYLOAD_UNAVAILABLE",
+                    })
+                    for key in (
+                        "payloadSchema",
+                        "payload",
+                        "payloadSourceAuthority",
+                    ):
+                        config.pop(key, None)
+                row["componentConfig"] = config
+            visit(row.get("children"))
+
+    visit(layout.get("containerTree"))
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/containerTree/widgets",),
+        "patches": (
+            {"layoutContract": layout}
+            if outcomes
+            else {}
+        ),
+    }
+
+
+def _produce_native_widget_payload_status(
+    status_snapshot: dict[str, Any],
+    evaluation: dict[str, Any],
+) -> SectionProducerResult:
+    status = deepcopy(_dict(status_snapshot))
+    outcomes = {
+        _text(outcome.get("containerId")): outcome
+        for outcome in _list(evaluation.get("outcomes"))
+        if isinstance(outcome, dict) and _text(outcome.get("containerId"))
+    }
+    for row in _list(status.get("containerStatus")):
+        if not isinstance(row, dict):
+            continue
+        outcome = outcomes.get(_text(row.get("containerId")))
+        if outcome is None:
+            continue
+        if outcome.get("valid") is True:
+            row["disabled"] = False
+            row.pop("reasonCode", None)
+        else:
+            row["disabled"] = True
+            row["reasonCode"] = "NATIVE_VIEW_WIDGET_PAYLOAD_UNAVAILABLE"
+    return {
+        "owner": "R1",
+        "paths": ("statusContract/containerStatus",),
+        "patches": (
+            {"statusContract": status}
+            if outcomes
+            else {}
+        ),
+    }
+
+
+def _apply_native_widget_payload_layout(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("layoutContract")
+    if not patch:
+        return
+    layout_contract = _dict(contract.get("layoutContract"))
+    contract["layoutContract"] = _sync_contract_value(
+        layout_contract,
+        patch,
+    )
+
+
+def _apply_native_widget_payload_status(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("statusContract")
+    if not patch:
+        return
+    status_contract = _dict(contract.get("statusContract"))
+    contract["statusContract"] = _sync_contract_value(
+        status_contract,
+        patch,
+    )
+
+
+def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> None:
+    """Validate one extension response, then apply its C1 and R1 projections."""
+    evaluation = _evaluate_native_view_widget_payloads(contract, env)
+    layout_result = _produce_native_widget_payload_layout(
+        _dict(contract.get("layoutContract")),
+        evaluation,
+    )
+    status_result = _produce_native_widget_payload_status(
+        _dict(contract.get("statusContract")),
+        evaluation,
+    )
+    _apply_native_widget_payload_layout(contract, layout_result)
+    _apply_native_widget_payload_status(contract, status_result)
 
 
 def _validate_action_view_scope(
@@ -2377,21 +2745,13 @@ def _assemble_ui_contract(
         source_payload=source,
         request_id=request_id,
     )
-    native_action_contract = build_native_action_contract(
+    native_action_result = _produce_native_action_contract_core(
+        _dict(source),
         model=model,
-        active_view_type=view_type,
-        action_identity=source.get("action_identity"),
-        view_set=source.get("action_view_set"),
-        search_identity=_dict(_dict(source.get("search")).get("nativeIdentity")),
-        domain=source.get("domain"),
-        domain_raw=source.get("domain_raw"),
-        context=source.get("context"),
-        context_raw=source.get("context_raw"),
-        access_policy=source.get("access_policy"),
-        entry_refs=source.get("action_entry_refs"),
+        view_type=view_type,
     )
-    if native_action_contract:
-        contract["nativeActionContract"] = native_action_contract
+    _apply_native_action_contract_core(contract, native_action_result)
+    native_action_contract = _dict(contract.get("nativeActionContract"))
     fields = _field_rows(source, ui, view_type=view_type)
     # The entity's declared field semantics (contracts/domain/*.yaml, projected
     # into the addon carrier) become a descriptor-level declaration here.  This
@@ -2429,501 +2789,228 @@ def _assemble_ui_contract(
     _annotate_projected_semantics(model, list(fields_by_name.values()))
     widgets = []
     form_layout = _dict(_dict(ui.get("views")).get("form"))
-    intake_autosave = _normalize_intake_autosave_policy(
-        form_layout.get("autosave"),
+    intake_result = _produce_form_intake_runtime(
+        form_layout,
         render_profile=render_profile,
     )
-    if intake_autosave:
-        contract["runtimeContract"]["intakeAutosave"] = intake_autosave
-    for field_name, modifiers in _dict(form_layout.get("field_modifiers")).items():
-        if not isinstance(modifiers, dict):
-            continue
-        normalized_name = _text(field_name)
-        if not normalized_name:
-            continue
-        field_source = fields_by_name.setdefault(normalized_name, {"name": normalized_name})
-        for key in ("readonly", "required", "invisible", "column_invisible"):
-            if key in modifiers and key not in field_source:
-                field_source[key] = deepcopy(modifiers.get(key))
-    layout_rows = form_layout.get("layout") if isinstance(form_layout.get("layout"), list) else []
-    native_layout_rows = [row for row in layout_rows if isinstance(row, dict)]
-    if not any(_text(row.get("type") or row.get("kind")).lower() == "header" for row in native_layout_rows):
-        header_buttons = []
-        for button_source in (form_layout.get("header_buttons"), source.get("header_buttons")):
-            if isinstance(button_source, list):
-                header_buttons.extend(button_source)
-        button_children = []
-        for button in header_buttons:
-            if not isinstance(button, dict):
-                continue
-            button_name = _text(button.get("name") or button.get("method") or _dict(button.get("payload")).get("method"))
-            if not button_name:
-                continue
-            button_label = _text(button.get("label") or button.get("string") or button_name, button_name)
-            button_kind = _text(button.get("kind") or _dict(button.get("payload")).get("type"), "object")
-            button_children.append({
-                "type": "button",
-                "name": button_name,
-                "label": button_label,
-                "string": button_label,
-                "buttonType": button_kind,
-                "action": deepcopy(button),
-            })
-        if button_children:
-            native_layout_rows.insert(0, {
-                "type": "header",
-                "children": button_children,
-                "sourceAuthority": {
-                    "kind": SOURCE_KIND,
-                    "runtime_carrier": "ui_contract_form_header_buttons",
-                    "no_business_fact_authority": True,
-                },
-            })
-    form_subviews = _dict(form_layout.get("subviews"))
-    form_structure_contract = deepcopy(
-        _dict(source.get("formStructureContract") or source.get("form_structure_contract"))
-    )
-    if form_structure_contract:
-        normalize_form_structure_contract_roles(form_structure_contract)
-    form_structure_applied = False
-    if layout_type == "form" and native_layout_rows:
-        native_widget_status: list[dict[str, Any]] = []
-        container_tree = _normalize_native_layout_nodes(
-            native_layout_rows,
-            fields_by_name,
-            layout_type=layout_type,
-            model=model,
-            form_subviews=form_subviews,
-            container_status=contract["statusContract"]["containerStatus"],
-            widget_status=native_widget_status,
-            context=form_modifier_record,
-        )
-        # A native Form is occurrence-authoritative.  Name-level status rows
-        # built from the compatibility field map have no layout owner and
-        # must not survive beside the exact occurrence rows.
-        contract["statusContract"]["widgetStatus"] = native_widget_status
-        if form_structure_contract:
-            form_structure_contract = _project_form_structure_to_layout(
-                form_structure_contract,
-                container_tree,
-                set(fields_by_name),
-            )
-            _apply_form_structure_roles_to_tree(container_tree, form_structure_contract)
-            form_structure_applied = True
-    elif layout_type == "form":
-        container_id = "main.form"
-        sheet_id = f"{container_id}.sheet"
-        group_id = f"{container_id}.group"
-        field_nodes = [
-            _native_field_node(
-                {"type": "field", "name": _text(field.get("name"), "")},
-                _dict(field),
-                layout_type=layout_type,
-            )
-            for field in fields[:60]
-            if _text(field.get("name"))
-        ]
-        container_tree = [
-            {
-                "type": "sheet",
-                "name": sheet_id,
-                "containerId": sheet_id,
-                "containerType": _formal_container_type("sheet"),
-                "string": contract["pageInfo"]["pageName"],
-                "label": contract["pageInfo"]["pageName"],
-                "span": 12,
-                "children": [
-                    {
-                        "type": "group",
-                        "name": group_id,
-                        "containerId": group_id,
-                        "containerType": "group",
-                        "string": contract["pageInfo"]["pageName"],
-                        "label": contract["pageInfo"]["pageName"],
-                        "children": field_nodes,
-                        "widgetList": [
-                            _field_widget(_dict(field), layout_type=layout_type)
-                            for field in fields[:60]
-                            if _text(field.get("name"))
-                        ],
-                    }
-                ],
-                "widgetList": [],
-            }
-        ]
-        for widget in container_tree[0]["children"][0]["widgetList"]:
-            contract["statusContract"]["widgetStatus"].append(_field_status(
-                next((row for row in fields if _text(row.get("name")) == _text(widget.get("fieldCode"))), {}),
-                widget["widgetId"],
-            ))
-        contract["statusContract"]["containerStatus"].extend([
-            {"containerId": sheet_id, "visible": True, "disabled": False},
-            {"containerId": group_id, "visible": True, "disabled": False},
-        ])
-        if form_structure_contract:
-            form_structure_contract = _project_form_structure_to_layout(
-                form_structure_contract,
-                container_tree,
-                set(fields_by_name),
-            )
-            _apply_form_structure_roles_to_tree(container_tree, form_structure_contract)
-            form_structure_applied = True
-    else:
-        container_id = "main.table"
-        widgets = []
-        for field in fields[:60]:
-            widget = _field_widget(field, layout_type=layout_type)
-            widgets.append(widget)
-            contract["statusContract"]["widgetStatus"].append(_field_status(field, widget["widgetId"]))
-        container_tree = [
-            {
-                "type": "section",
-                "name": container_id,
-                "containerId": container_id,
-                "containerType": "section",
-                "string": contract["pageInfo"]["pageName"],
-                "label": contract["pageInfo"]["pageName"],
-                "span": 12,
-                "styleToken": "tableSection",
-                "children": [],
-                "widgetList": widgets,
-            }
-        ]
-        contract["statusContract"]["containerStatus"].append({"containerId": container_id, "visible": True, "disabled": False})
-    # The governed section-heading channel.  The contract owns the semantic
-    # title of a form-body group; the native-section renderer may only present
-    # a heading the contract authored.  This writes semanticTitle /
-    # semanticAnchor metadata and never a user-visible title/label/string, so
-    # "declared" stays distinguishable from "missing".
-    from .layout_semantics import standardize_form_container_semantics
-    standardize_form_container_semantics(
-        container_tree,
+    _apply_runtime_contract_metadata(contract, intake_result)
+    carried_evaluation = _evaluate_ui_carried_core(
+        form_layout,
+        _dict(source),
+        fields,
+        fields_by_name,
+        _list(
+            _dict(contract.get("statusContract")).get("containerStatus")
+        ),
+        _list(
+            _dict(contract.get("statusContract")).get("widgetStatus")
+        ),
+        layout_type=layout_type,
         model=model,
         view_type=view_type,
-        source=source,
+        page_name=_text(
+            _dict(contract.get("pageInfo")).get("pageName")
+        ),
+        form_modifier_record=form_modifier_record,
     )
-    contract["layoutContract"]["containerTree"] = container_tree
+    fields_by_name = carried_evaluation["fieldsByName"]
+    form_structure_contract = carried_evaluation["formStructureContract"]
+    form_structure_applied = carried_evaluation["formStructureApplied"]
+    _apply_collection_visual_profiles(
+        contract,
+        carried_evaluation["layoutResult"],
+    )
+    _apply_ui_carried_core_status(
+        contract,
+        carried_evaluation["statusResult"],
+    )
     collection_view_key = "tree" if view_type in {"tree", "list"} else view_type
     collection_view = _dict(_dict(ui.get("views")).get(collection_view_key))
-    if view_type == "kanban":
-        kanban_block = _dict(collection_view.get("kanban"))
-        qweb_semantics = _dict(
-            kanban_block.get("template_semantics")
-            or collection_view.get("template_semantics")
-        )
-        if qweb_semantics:
-            profile = _dict(contract["layoutContract"].get("listProfile"))
-            existing_columns = [
-                _text(value)
-                for value in _list(profile.get("columns"))
-                if _text(value)
-            ]
-            semantic_columns = [
-                _text(value)
-                for value in _list(
-                    qweb_semantics.get("displayFieldNames")
-                    or qweb_semantics.get("fieldNames")
-                )
-                if _text(value)
-            ]
-            profile["columns"] = list(dict.fromkeys([*semantic_columns, *existing_columns]))
-            contract["layoutContract"]["listProfile"] = profile
-    collection_presentation = _dict(collection_view.get("collection_presentation"))
-    if collection_presentation:
-        contract["layoutContract"]["listProfile"]["collection_presentation"] = deepcopy(
-            collection_presentation
-        )
-        contract["layoutContract"]["listProfile"]["sourceAuthority"] = {
-            "kind": "native_collection_presentation_projection",
-            "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
-            "projection_only": True,
-            "no_business_fact_authority": True,
-            "runtime_carrier": "ui.contract.v2.layoutContract.listProfile",
-        }
-    if view_type == "activity":
-        native_activity = _validated_activity_projection(collection_view)
-        contract["layoutContract"]["activityProfile"] = {
-                "activityTypeSlots": deepcopy(_dict(native_activity.get("activity_type_slots"))),
-                "deadlineSlots": deepcopy(_dict(native_activity.get("deadline_slots"))),
-                "assigneeSlots": deepcopy(_dict(native_activity.get("assignee_slots"))),
-                "fieldOccurrences": deepcopy(native_activity["field_occurrences"]),
-                "nativeAttrs": deepcopy(_dict(native_activity.get("native_attrs"))),
-                "nodeOccurrences": deepcopy(native_activity["node_occurrences"]),
-                "template": deepcopy(_dict(native_activity.get("template"))),
-                "templateQwebPresent": bool(native_activity.get("template_qweb")),
-                "actions": deepcopy(native_activity["actions"]),
-                "actionCount": len(native_activity["actions"]),
-                "sourceAuthority": {
-                    "kind": "native_activity_view_projection",
-                    "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
-                    "projection_only": True,
-                    "no_business_fact_authority": True,
-                    "runtime_carrier": "ui.contract.v2.layoutContract.activityProfile",
-                },
-        }
-    if view_type == "calendar":
-        native_calendar = _validated_calendar_projection(collection_view)
-        contract["layoutContract"]["calendarProfile"] = {
-            "dateStart": _text(native_calendar.get("date_start")),
-            "dateStop": _text(native_calendar.get("date_stop")),
-            "color": _text(native_calendar.get("color")),
-            "defaultScale": _text(native_calendar.get("default_scale")),
-            "eventOpenPopup": native_calendar.get("event_open_popup"),
-            "fieldNames": [
-                _text(row.get("name"))
-                for row in _list(native_calendar.get("fields"))
-                if isinstance(row, dict) and _text(row.get("name"))
-            ],
-            "nativeAttrs": deepcopy(_dict(native_calendar.get("native_attrs"))),
-            "sourceAuthority": {
-                "kind": "native_calendar_view_projection",
-                "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
-                "projection_only": True,
-                "no_business_fact_authority": True,
-                "runtime_carrier": "ui.contract.v2.layoutContract.calendarProfile",
-            },
-        }
-    search_contract = _ui_search_contract(source, ui)
-    if view_type in {"pivot", "graph"} and collection_view.get(view_type):
-        native_analysis = _validated_analysis_projection(collection_view, view_type)
-        profile_key = f"{view_type}Profile"
-        profile = {
-            "measures": deepcopy(native_analysis["measures"]),
-            "dimensions": deepcopy(native_analysis["dimensions"]),
-            "defaults": deepcopy(_dict(native_analysis.get("defaults"))),
-            "sourceAuthority": {
-                "kind": f"native_{view_type}_view_projection",
-                "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
-                "projection_only": True,
-                "no_business_fact_authority": True,
-                "runtime_carrier": f"ui.contract.v2.layoutContract.{profile_key}",
-            },
-        }
-        if view_type == "graph":
-            profile["typeDefault"] = _text(native_analysis.get("type_default"), "bar")
-        action_facts = _dict(native_action_contract)
-        action_scope = _dict(action_facts.get("actionScope"))
-        analysis_views = [
-            (item.get("viewId"), item.get("viewXmlId"))
-            for item in _list(_dict(action_facts.get("viewSet")).get("orderedViews"))
-            if isinstance(item, dict) and item.get("viewType") == view_type
-        ]
-        profile["queryRevision"] = payload_sha256({
-            "profile": profile,
-            "action": action_facts.get("identity"),
-            "views": analysis_views,
-            "domain": action_scope.get("domainRaw") or action_scope.get("domain"),
-            "context": action_scope.get("contextRaw"),
-            "search_view": action_facts.get("search"),
-            "search_definition": {
-                key: search_contract[key]
-                for key in ("filters", "group_by", "fields", "search_panel")
-                if key in search_contract
-            },
-        })
-        contract["layoutContract"][profile_key] = profile
-    interaction_mode = _text(_dict(ui.get("head")).get("interaction_mode"))
-    if interaction_mode:
-        contract["runtimeContract"]["interactionMode"] = interaction_mode
-        contract["runtimeContract"]["actionTarget"] = _text(_dict(ui.get("head")).get("action_target"), "current")
-    record_version_policy = _dict(ui.get("record_version") or _dict(ui.get("head")).get("record_version"))
-    if record_version_policy:
-        contract["runtimeContract"]["recordVersionPolicy"] = deepcopy(record_version_policy)
-    declared_form_governance = _dict(ui.get("form_governance") or source.get("form_governance"))
-    if declared_form_governance:
-        runtime_contract = _dict(contract.get("runtimeContract"))
-        if not runtime_contract:
-            runtime_contract = {}
-            contract["runtimeContract"] = runtime_contract
-        runtime_governance = _dict(runtime_contract.get("governance"))
-        runtime_governance["form_governance"] = deepcopy(declared_form_governance)
-        runtime_contract["governance"] = runtime_governance
-    if form_structure_contract and form_structure_applied:
-        contract["formStructureContract"] = deepcopy(form_structure_contract)
-    contract["dataContract"]["dataMeta"]["fieldCount"] = len(fields)
-    record_identity = _dict(source.get("record_identity"))
-    if record_identity:
-        title_field = _text(record_identity.get("titleField"))
-        if record_identity.get("source") != "native_model_rec_name" or not title_field:
-            raise ValueError("record identity requires native model field authority")
-        contract["dataContract"]["dataMeta"]["recordIdentity"] = {
-            "source": "native_model_rec_name", "titleField": title_field,
-        }
-    form_capabilities = _dict(form_layout.get("capabilities"))
-    for key in (
-        "modelRights",
-        "recordRights",
-        "viewCapabilities",
-        "entryCapabilities",
-        "effectiveRecordCapabilities",
-    ):
-        verdict = _dict(form_capabilities.get(key))
-        if verdict:
-            contract["statusContract"]["globalStatus"][key] = deepcopy(verdict)
-    record_denied_reasons = _dict(
-        _dict(_dict(source.get("permissions")).get("record")).get("denied_reason")
+    visual_profile_result = _produce_collection_visual_profiles(
+        _dict(contract.get("layoutContract")),
+        view_type,
+        collection_view,
     )
-    if record_denied_reasons:
-        # The producer observed which authority denied a record operation (model
-        # ACL or record rules).  Publishing it lets the terminal name a disabled
-        # record action instead of inventing a business reason for it.
-        contract["statusContract"]["globalStatus"]["recordDeniedReasons"] = deepcopy(
-            record_denied_reasons
-        )
-    effective_record_capabilities = _ui_contract_permission_rights(_dict(source), _dict(ui))
+    _apply_collection_visual_profiles(contract, visual_profile_result)
+    search_result = _produce_search_contract(_dict(source), _dict(ui))
+    search_contract = search_result["patches"].get("searchContract", {})
+    analysis_profile_result = _produce_analysis_hierarchy_profiles(
+        _dict(contract.get("layoutContract")),
+        view_type,
+        collection_view,
+        _dict(native_action_contract),
+        search_contract,
+        model=model,
+        page_name=_text(_dict(contract.get("pageInfo")).get("pageName")),
+        source_snapshot=_dict(source),
+    )
+    _apply_collection_visual_profiles(contract, analysis_profile_result)
+    runtime_metadata_result = _produce_runtime_contract_metadata(
+        _dict(ui),
+        _dict(source),
+        _dict(form_structure_contract),
+        form_structure_applied=form_structure_applied,
+    )
+    _apply_runtime_contract_metadata(contract, runtime_metadata_result)
+    data_meta_result = _produce_data_meta_source_projection(
+        _dict(source),
+        field_count=len(fields),
+    )
+    _apply_data_meta_source_projection(contract, data_meta_result)
+    form_capabilities = _dict(form_layout.get("capabilities"))
+    global_status_result = _produce_global_status_projection(
+        form_capabilities,
+        _dict(source),
+        _dict(ui),
+        render_profile=render_profile,
+        source_context=source_context_context,
+    )
+    _apply_global_status_projection(contract, global_status_result)
+    global_status = _dict(
+        _dict(contract.get("statusContract")).get("globalStatus")
+    )
+    effective_record_capabilities = _dict(
+        global_status.get("effectiveRecordCapabilities")
+    )
     if effective_record_capabilities:
-        contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"] = deepcopy(
-            effective_record_capabilities
-        )
-        align_collection_import_with_effective_create(
-            contract,
+        collection_alignment = _produce_collection_import_alignment(
+            _dict(contract.get("actionContract")),
             effective_record_capabilities,
         )
-    view_capabilities = _dict(form_capabilities.get("viewCapabilities"))
-    if "create" not in view_capabilities and "can_create" in form_capabilities:
-        view_capabilities["create"] = _modifier_true(form_capabilities.get("can_create"))
-    entry_capabilities = _dict(form_capabilities.get("entryCapabilities"))
-    if "create" not in entry_capabilities:
-        context = _dict(source_context_context)
-        entry_capabilities["create"] = not (
-            ("create" in context and not _modifier_true(context.get("create")))
-            or _modifier_true(context.get("no_create"))
+        _apply_collection_import_alignment(
+            contract,
+            collection_alignment,
         )
-    effective_render_profile = reconcile_render_profile(
-        _text(form_capabilities.get("effectiveRenderProfile") or render_profile),
-        effective_record_capabilities,
-        view_capabilities=view_capabilities,
-        entry_capabilities=entry_capabilities,
+    effective_render_profile = (
+        _text(global_status.get("effectiveRenderProfile"))
+        or render_profile
     )
-    if effective_render_profile in {"create", "edit", "readonly"}:
-        contract["statusContract"]["globalStatus"]["effectiveRenderProfile"] = effective_render_profile
-    if effective_render_profile == "create" and effective_record_capabilities.get("create") is not True:
-        contract["statusContract"]["globalStatus"]["pageVisible"] = False
-        contract["statusContract"]["globalStatus"]["pageAuth"] = "none"
-        contract["statusContract"]["globalStatus"]["reasonCode"] = "FORM_CREATE_NOT_ALLOWED"
-    if view_type == "hierarchy":
-        native_hierarchy = _validated_hierarchy_projection(collection_view)
-        profile = deepcopy(native_hierarchy)
-        profile["sourceAuthority"] = {
-            "kind": "native_hierarchy_view_projection",
-            "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
-            "projection_only": True,
-            "no_business_fact_authority": True,
-            "runtime_carrier": "ui.contract.v2.layoutContract.listProfile.hierarchyProfile",
-        }
-        list_profile = _dict(contract["layoutContract"].get("listProfile"))
-        list_profile["hierarchyProfile"] = profile
-        list_profile["collection_presentation"] = {
-            "semantic": "hierarchy_browser",
-            "enabled": True,
-            "label": contract["pageInfo"]["pageName"],
-            "source": "native_hierarchy_view",
-            "config": _native_hierarchy_renderer_config(
-                native_hierarchy,
-                model=model,
-                page_name=contract["pageInfo"]["pageName"],
-                order=_text(native_hierarchy.get("order"), "id asc"),
-                domain=_list(
-                    _dict(source.get("action_scope")).get("domain")
-                    or source.get("domain")
-                ),
-            ),
-        }
-        contract["layoutContract"]["listProfile"] = list_profile
-    if source_context:
-        contract["dataContract"]["dataMeta"]["sourceContext"] = deepcopy(source_context)
-        contract["statusContract"]["globalStatus"]["pageAuth"] = _ui_contract_page_auth(
-            _dict(source),
-            _dict(ui),
-            effective_render_profile,
-            view_type,
-        )
-        if source_context.get("renderProfile") == "create":
-            defaults = _default_values_from_context(_dict(source_context.get("context")))
-            if defaults:
-                defaults = _project_default_relation_values(
-                    defaults,
-                    fields_by_name=fields_by_name,
-                    model=model,
-                    fact_env=fact_env,
-                )
-                contract["dataContract"]["mainData"].update(defaults)
-    _inject_collaboration_runtime_contract(contract, _dict(source.get("collaboration")))
-    source_record = _dict(source.get("record"))
-    if source_record:
-        contract["dataContract"]["mainData"].update(deepcopy(source_record))
-    main_data = _dict(contract["dataContract"].get("mainData"))
-    projected_main_data = _project_default_relation_values(
-        main_data,
+    page_auth_result = _produce_page_auth_projection(
+        _dict(source_context),
+        _dict(source),
+        _dict(ui),
+        effective_render_profile=effective_render_profile,
+        view_type=view_type,
+    )
+    data_runtime_result = _produce_data_runtime_projection(
+        _dict(source_context),
+        _dict(source),
+        _dict(_dict(contract.get("dataContract")).get("mainData")),
         fields_by_name=fields_by_name,
         model=model,
         fact_env=fact_env,
     )
-    contract["dataContract"]["mainData"] = projected_main_data
-    _decorate_button_display_labels(
-        contract["layoutContract"]["containerTree"],
-        contract["dataContract"]["mainData"],
+    _apply_global_status_projection(contract, page_auth_result)
+    _apply_data_runtime_projection(contract, data_runtime_result)
+    collaboration_result = _produce_collaboration_runtime_contract(
+        _dict(contract.get("runtimeContract")),
+        _dict(source.get("collaboration")),
+    )
+    _apply_collaboration_runtime_contract(contract, collaboration_result)
+    main_data = _dict(_dict(contract.get("dataContract")).get("mainData"))
+    decoration_result = _produce_button_display_labels(
+        _dict(contract.get("layoutContract")),
+        main_data,
         fields_by_name,
     )
-    data_source = _ui_contract_data_source(model=model, view_type=view_type, fields=fields, record_id=record_id, source=source, ui=ui)
-    if data_source:
-        contract["dataContract"]["dataSource"]["primary"] = data_source
-    if search_contract:
-        _align_search_contract_order(
-            search_contract,
-            _dict(_dict(data_source).get("params")).get("order"),
-        )
-        contract["searchContract"] = search_contract
-    business_operation_profile = _dict(source.get("business_operation_profile"))
-    if business_operation_profile:
-        profile_projection = deepcopy(business_operation_profile)
-        profile_projection["sourceAuthority"] = _metadata_projection_source_authority(
-            runtime_carrier="ui.contract.v2.dataMeta.businessOperationProfile",
-            source_key="business_operation_profile",
-        )
-        contract["dataContract"]["dataMeta"]["businessOperationProfile"] = profile_projection
-    visible_fields = [
-        _text(item)
-        for item in _list(source.get("visible_fields"))
-        if _text(item)
-    ]
-    if visible_fields:
-        contract["dataContract"]["dataMeta"]["visibleFields"] = {
-            "fields": visible_fields,
-            "sourceAuthority": _metadata_projection_source_authority(
-                runtime_carrier="ui.contract.v2.dataMeta.visibleFields",
-                source_key="visible_fields",
-            ),
-        }
-    field_groups = [deepcopy(item) for item in _list(source.get("field_groups")) if isinstance(item, dict)]
-    if field_groups:
-        contract["dataContract"]["dataMeta"]["fieldGroups"] = {
-            "groups": field_groups,
-            "sourceAuthority": _metadata_projection_source_authority(
-                runtime_carrier="ui.contract.v2.dataMeta.fieldGroups",
-                source_key="field_groups",
-            ),
-        }
-    _append_standard_form_save_action(
-        contract,
+    _apply_collection_visual_profiles(contract, decoration_result)
+    data_search_result = _produce_data_search_contract(
+        model=model,
+        view_type=view_type,
+        fields=fields,
+        record_id=record_id,
+        source_snapshot=_dict(source),
+        ui_snapshot=_dict(ui),
+        search_snapshot=search_contract,
+    )
+    _apply_data_search_contract(contract, data_search_result)
+    standard_save_result = _produce_standard_form_save_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
         source,
         ui,
         render_profile=render_profile,
         layout_type=layout_type,
     )
+    _apply_standard_form_save_action(contract, standard_save_result)
     if view_type == "form":
-        append_onchange_rules(contract["actionContract"], source)
-    _append_collection_create_entry_action(
-        contract,
+        onchange_result = _produce_onchange_action_rules(
+            _dict(contract.get("actionContract")),
+            source,
+        )
+        _apply_onchange_action_rules(contract, onchange_result)
+    collection_create_result = _produce_collection_create_entry_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
         source,
         model=model,
         view_type=view_type,
     )
-    _append_ui_contract_actions(contract, ui, source_widget_id="page.root", main_data=contract["dataContract"]["mainData"])
-    _append_ui_contract_tree_header_actions(contract, ui)
-    _append_ui_contract_row_actions(contract, ui, source=source)
-    _append_registered_kanban_row_action(contract, model=model, view_type=view_type, ui=ui, source=source)
-    _ensure_native_surface_policies(contract, source)
+    _apply_collection_create_entry_action(
+        contract,
+        collection_create_result,
+    )
+    page_action_result = _produce_ui_contract_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("layoutContract")),
+        ui,
+        source_widget_id="page.root",
+        main_data=contract["dataContract"]["mainData"],
+    )
+    _apply_appended_actions(contract, page_action_result)
+    tree_header_result = _produce_ui_contract_tree_header_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        ui,
+    )
+    _apply_appended_actions(contract, tree_header_result)
+    row_action_result = _produce_ui_contract_row_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        _dict(contract.get("nativeActionContract")),
+        ui,
+        source=source,
+    )
+    _apply_appended_actions(contract, row_action_result)
+    kanban_row_result = _produce_registered_kanban_row_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        _dict(contract.get("nativeActionContract")),
+        model=model,
+        view_type=view_type,
+        ui=ui,
+        source=source,
+    )
+    _apply_appended_actions(contract, kanban_row_result)
+    page_info = _dict(contract.get("pageInfo"))
+    layout_contract = _dict(contract.get("layoutContract"))
+    primary_surface_result = _complete_native_list_primary_field(
+        page_info,
+        layout_contract,
+        source,
+    )
+    primary_surface_patch = primary_surface_result["patches"].get("layoutContract")
+    projected_layout = dict(layout_contract)
+    if primary_surface_patch:
+        projected_layout["listProfile"] = primary_surface_patch["listProfile"]
+    layout_surface_result = _produce_collection_layout_policy(
+        page_info,
+        projected_layout,
+        source,
+    )
+    action_surface_result = _produce_collection_action_policy(
+        _dict(contract.get("actionContract")),
+        page_info,
+        _dict(contract.get("statusContract")),
+        source,
+    )
+    _apply_collection_layout_policy(contract, primary_surface_result)
+    _apply_collection_layout_policy(contract, layout_surface_result)
+    _apply_collection_action_policy(contract, action_surface_result)
     surface_policies = contract["actionContract"].get("surfacePolicies", {})
     surface_policies.pop("collection_field_actions", None)
     if view_type == "tree":
@@ -2936,7 +3023,12 @@ def _assemble_ui_contract(
         field_actions = collection_field_actions(fact_env, model, column_names)
         if field_actions:
             surface_policies["collection_field_actions"] = field_actions
-    reconcile_form_persistence_action(contract)
+    persistence_result = _produce_form_persistence_reconciliation(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("runtimeContract")),
+    )
+    _apply_form_persistence_reconciliation(contract, persistence_result)
     return contract
 
 
@@ -3161,6 +3253,536 @@ def _ui_search_contract(source: dict[str, Any], ui: dict[str, Any]) -> dict[str,
     if isinstance(search_panel, dict):
         out["search_panel"] = deepcopy(search_panel)
     return out
+
+
+def _produce_search_contract(
+    source_snapshot: dict[str, Any],
+    ui_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    search_contract = _ui_search_contract(source_snapshot, ui_snapshot)
+    return {
+        "owner": "R3",
+        "paths": ("searchContract",),
+        "patches": (
+            {"searchContract": search_contract}
+            if search_contract
+            else {}
+        ),
+    }
+
+
+def _produce_runtime_contract_metadata(
+    ui_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+    form_structure_snapshot: dict[str, Any],
+    *,
+    form_structure_applied: bool,
+) -> SectionProducerResult:
+    ui = _dict(ui_snapshot)
+    source = _dict(source_snapshot)
+    runtime_patch: dict[str, Any] = {}
+    interaction_mode = _text(_dict(ui.get("head")).get("interaction_mode"))
+    if interaction_mode:
+        runtime_patch["interactionMode"] = interaction_mode
+        runtime_patch["actionTarget"] = _text(
+            _dict(ui.get("head")).get("action_target"),
+            "current",
+        )
+    record_version_policy = _dict(
+        ui.get("record_version")
+        or _dict(ui.get("head")).get("record_version")
+    )
+    if record_version_policy:
+        runtime_patch["recordVersionPolicy"] = deepcopy(record_version_policy)
+    declared_form_governance = _dict(
+        ui.get("form_governance") or source.get("form_governance")
+    )
+    if declared_form_governance:
+        runtime_patch["governance"] = {
+            "form_governance": deepcopy(declared_form_governance),
+        }
+    patches: dict[str, dict[str, Any]] = {}
+    if runtime_patch:
+        patches["runtimeContract"] = runtime_patch
+    if form_structure_snapshot and form_structure_applied:
+        patches["formStructureContract"] = deepcopy(
+            _dict(form_structure_snapshot)
+        )
+    return {
+        "owner": "C1",
+        "paths": (
+            "runtimeContract/interactionMode",
+            "runtimeContract/actionTarget",
+            "runtimeContract/recordVersionPolicy",
+            "runtimeContract/governance/form_governance",
+            "formStructureContract",
+        ),
+        "patches": patches,
+    }
+
+
+def _produce_native_action_contract_core(
+    source_snapshot: dict[str, Any],
+    *,
+    model: str,
+    view_type: str,
+) -> SectionProducerResult:
+    source = _dict(source_snapshot)
+    native_action_contract = build_native_action_contract(
+        model=model,
+        active_view_type=view_type,
+        action_identity=source.get("action_identity"),
+        view_set=source.get("action_view_set"),
+        search_identity=_dict(
+            _dict(source.get("search")).get("nativeIdentity")
+        ),
+        domain=source.get("domain"),
+        domain_raw=source.get("domain_raw"),
+        context=source.get("context"),
+        context_raw=source.get("context_raw"),
+        access_policy=source.get("access_policy"),
+        entry_refs=source.get("action_entry_refs"),
+    )
+    return {
+        "owner": "C1",
+        "paths": ("nativeActionContract",),
+        "patches": (
+            {"nativeActionContract": deepcopy(native_action_contract)}
+            if native_action_contract
+            else {}
+        ),
+    }
+
+
+def _apply_native_action_contract_core(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("nativeActionContract")
+    if not patch:
+        return
+    contract["nativeActionContract"] = _sync_contract_value(
+        contract.get("nativeActionContract"),
+        patch,
+    )
+
+
+def _produce_form_intake_runtime(
+    form_layout_snapshot: dict[str, Any],
+    *,
+    render_profile: str,
+) -> SectionProducerResult:
+    policy = _normalize_intake_autosave_policy(
+        _dict(form_layout_snapshot).get("autosave"),
+        render_profile=render_profile,
+    )
+    return {
+        "owner": "C1",
+        "paths": ("runtimeContract/intakeAutosave",),
+        "patches": (
+            {"runtimeContract": {"intakeAutosave": policy}}
+            if policy
+            else {}
+        ),
+    }
+
+
+def _produce_global_status_projection(
+    form_capabilities_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+    ui_snapshot: dict[str, Any],
+    *,
+    render_profile: str,
+    source_context: dict[str, Any],
+) -> SectionProducerResult:
+    form_capabilities = deepcopy(_dict(form_capabilities_snapshot))
+    global_status: dict[str, Any] = {}
+    for key in (
+        "modelRights",
+        "recordRights",
+        "viewCapabilities",
+        "entryCapabilities",
+        "effectiveRecordCapabilities",
+    ):
+        verdict = _dict(form_capabilities.get(key))
+        if verdict:
+            global_status[key] = deepcopy(verdict)
+    record_denied_reasons = _dict(
+        _dict(_dict(_dict(source_snapshot).get("permissions")).get("record")).get(
+            "denied_reason"
+        )
+    )
+    if record_denied_reasons:
+        global_status["recordDeniedReasons"] = deepcopy(record_denied_reasons)
+    effective_record_capabilities = _ui_contract_permission_rights(
+        _dict(source_snapshot),
+        _dict(ui_snapshot),
+    )
+    if effective_record_capabilities:
+        global_status["effectiveRecordCapabilities"] = deepcopy(
+            effective_record_capabilities
+        )
+    view_capabilities = _dict(form_capabilities.get("viewCapabilities"))
+    if "create" not in view_capabilities and "can_create" in form_capabilities:
+        view_capabilities["create"] = _modifier_true(
+            form_capabilities.get("can_create")
+        )
+    entry_capabilities = _dict(form_capabilities.get("entryCapabilities"))
+    if "create" not in entry_capabilities:
+        context = _dict(source_context)
+        entry_capabilities["create"] = not (
+            ("create" in context and not _modifier_true(context.get("create")))
+            or _modifier_true(context.get("no_create"))
+        )
+    effective_render_profile = reconcile_render_profile(
+        _text(form_capabilities.get("effectiveRenderProfile") or render_profile),
+        effective_record_capabilities,
+        view_capabilities=view_capabilities,
+        entry_capabilities=entry_capabilities,
+    )
+    if effective_render_profile in {"create", "edit", "readonly"}:
+        global_status["effectiveRenderProfile"] = effective_render_profile
+    if (
+        effective_render_profile == "create"
+        and effective_record_capabilities.get("create") is not True
+    ):
+        global_status["pageVisible"] = False
+        global_status["pageAuth"] = "none"
+        global_status["reasonCode"] = "FORM_CREATE_NOT_ALLOWED"
+    return {
+        "owner": "R1",
+        "paths": (
+            "statusContract/globalStatus/modelRights",
+            "statusContract/globalStatus/recordRights",
+            "statusContract/globalStatus/viewCapabilities",
+            "statusContract/globalStatus/entryCapabilities",
+            "statusContract/globalStatus/effectiveRecordCapabilities",
+            "statusContract/globalStatus/recordDeniedReasons",
+            "statusContract/globalStatus/effectiveRenderProfile",
+            "statusContract/globalStatus/pageVisible",
+            "statusContract/globalStatus/pageAuth",
+            "statusContract/globalStatus/reasonCode",
+        ),
+        "patches": (
+            {"statusContract": {"globalStatus": global_status}}
+            if global_status
+            else {}
+        ),
+    }
+
+
+def _apply_global_status_projection(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("statusContract")
+    if not patch:
+        return
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        status_contract = {}
+        contract["statusContract"] = status_contract
+    global_status = _dict(status_contract.get("globalStatus"))
+    for key, value in patch["globalStatus"].items():
+        if key in global_status:
+            global_status[key] = _sync_contract_value(
+                global_status[key],
+                value,
+            )
+        else:
+            global_status[key] = value
+    status_contract["globalStatus"] = global_status
+
+
+def _apply_runtime_contract_metadata(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    runtime_patch = result["patches"].get("runtimeContract")
+    if runtime_patch:
+        runtime_contract = contract.get("runtimeContract")
+        if not isinstance(runtime_contract, dict):
+            runtime_contract = {}
+            contract["runtimeContract"] = runtime_contract
+        for key, value in runtime_patch.items():
+            if key == "governance":
+                governance = _dict(runtime_contract.get("governance"))
+                governance.update(deepcopy(value))
+                runtime_contract["governance"] = governance
+            elif key in runtime_contract:
+                runtime_contract[key] = _sync_contract_value(
+                    runtime_contract[key],
+                    value,
+                )
+            else:
+                runtime_contract[key] = value
+    form_structure = result["patches"].get("formStructureContract")
+    if form_structure:
+        contract["formStructureContract"] = _sync_contract_value(
+            contract.get("formStructureContract"),
+            form_structure,
+        )
+
+
+def _produce_data_meta_source_projection(
+    source_snapshot: dict[str, Any],
+    *,
+    field_count: int,
+) -> SectionProducerResult:
+    source = _dict(source_snapshot)
+    data_meta: dict[str, Any] = {"fieldCount": field_count}
+    record_identity = _dict(source.get("record_identity"))
+    if record_identity:
+        title_field = _text(record_identity.get("titleField"))
+        if record_identity.get("source") != "native_model_rec_name" or not title_field:
+            raise ValueError(
+                "record identity requires native model field authority"
+            )
+        data_meta["recordIdentity"] = {
+            "source": "native_model_rec_name",
+            "titleField": title_field,
+        }
+    business_operation_profile = _dict(
+        source.get("business_operation_profile")
+    )
+    if business_operation_profile:
+        profile_projection = deepcopy(business_operation_profile)
+        profile_projection["sourceAuthority"] = (
+            _metadata_projection_source_authority(
+                runtime_carrier="ui.contract.v2.dataMeta.businessOperationProfile",
+                source_key="business_operation_profile",
+            )
+        )
+        data_meta["businessOperationProfile"] = profile_projection
+    visible_fields = [
+        _text(item)
+        for item in _list(source.get("visible_fields"))
+        if _text(item)
+    ]
+    if visible_fields:
+        data_meta["visibleFields"] = {
+            "fields": visible_fields,
+            "sourceAuthority": _metadata_projection_source_authority(
+                runtime_carrier="ui.contract.v2.dataMeta.visibleFields",
+                source_key="visible_fields",
+            ),
+        }
+    field_groups = [
+        deepcopy(item)
+        for item in _list(source.get("field_groups"))
+        if isinstance(item, dict)
+    ]
+    if field_groups:
+        data_meta["fieldGroups"] = {
+            "groups": field_groups,
+            "sourceAuthority": _metadata_projection_source_authority(
+                runtime_carrier="ui.contract.v2.dataMeta.fieldGroups",
+                source_key="field_groups",
+            ),
+        }
+    return {
+        "owner": "R3",
+        "paths": (
+            "dataContract/dataMeta/fieldCount",
+            "dataContract/dataMeta/recordIdentity",
+            "dataContract/dataMeta/businessOperationProfile",
+            "dataContract/dataMeta/visibleFields",
+            "dataContract/dataMeta/fieldGroups",
+        ),
+        "patches": {
+            "dataContract": {"dataMeta": data_meta},
+        },
+    }
+
+
+def _apply_data_meta_source_projection(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("dataContract")
+    if not patch:
+        return
+    data_contract = contract.get("dataContract")
+    if not isinstance(data_contract, dict):
+        data_contract = {}
+        contract["dataContract"] = data_contract
+    data_meta = _dict(data_contract.get("dataMeta"))
+    for key, value in patch["dataMeta"].items():
+        if key in data_meta:
+            data_meta[key] = _sync_contract_value(data_meta[key], value)
+        else:
+            data_meta[key] = value
+    data_contract["dataMeta"] = data_meta
+
+
+def _produce_page_auth_projection(
+    source_context_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+    ui_snapshot: dict[str, Any],
+    *,
+    effective_render_profile: str,
+    view_type: str,
+) -> SectionProducerResult:
+    patches: dict[str, dict[str, Any]] = {}
+    if source_context_snapshot:
+        patches = {
+            "statusContract": {
+                "globalStatus": {
+                    "pageAuth": _ui_contract_page_auth(
+                        _dict(source_snapshot),
+                        _dict(ui_snapshot),
+                        effective_render_profile,
+                        view_type,
+                    ),
+                },
+            },
+        }
+    return {
+        "owner": "R1",
+        "paths": ("statusContract/globalStatus/pageAuth",),
+        "patches": patches,
+    }
+
+
+def _produce_data_runtime_projection(
+    source_context_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+    main_data_snapshot: dict[str, Any],
+    *,
+    fields_by_name: dict[str, dict[str, Any]],
+    model: str,
+    fact_env: Any,
+) -> SectionProducerResult:
+    source_context = _dict(source_context_snapshot)
+    source = _dict(source_snapshot)
+    main_data = deepcopy(_dict(main_data_snapshot))
+    data_meta: dict[str, Any] = {}
+    if source_context:
+        data_meta["sourceContext"] = deepcopy(source_context)
+        if source_context.get("renderProfile") == "create":
+            defaults = _default_values_from_context(
+                _dict(source_context.get("context"))
+            )
+            if defaults:
+                defaults = _project_default_relation_values(
+                    defaults,
+                    fields_by_name=fields_by_name,
+                    model=model,
+                    fact_env=fact_env,
+                )
+                main_data.update(defaults)
+    source_record = _dict(source.get("record"))
+    if source_record:
+        main_data.update(deepcopy(source_record))
+    projected_main_data = _project_default_relation_values(
+        main_data,
+        fields_by_name=fields_by_name,
+        model=model,
+        fact_env=fact_env,
+    )
+    data_patch: dict[str, Any] = {"mainData": projected_main_data}
+    if data_meta:
+        data_patch["dataMeta"] = data_meta
+    return {
+        "owner": "R3",
+        "paths": (
+            "dataContract/dataMeta/sourceContext",
+            "dataContract/mainData",
+        ),
+        "patches": {
+            "dataContract": data_patch,
+        },
+    }
+
+
+def _apply_data_runtime_projection(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("dataContract")
+    if not patch:
+        return
+    data_contract = contract.get("dataContract")
+    if not isinstance(data_contract, dict):
+        data_contract = {}
+        contract["dataContract"] = data_contract
+    if "dataMeta" in patch:
+        data_meta = _dict(data_contract.get("dataMeta"))
+        for key, value in patch["dataMeta"].items():
+            if key in data_meta:
+                data_meta[key] = _sync_contract_value(data_meta[key], value)
+            else:
+                data_meta[key] = value
+        data_contract["dataMeta"] = data_meta
+    if "mainData" in patch:
+        data_contract["mainData"] = _sync_contract_value(
+            data_contract.get("mainData"),
+            patch["mainData"],
+        )
+
+
+def _produce_data_search_contract(
+    *,
+    model: str,
+    view_type: str,
+    fields: list[Any],
+    record_id: int,
+    source_snapshot: dict[str, Any],
+    ui_snapshot: dict[str, Any],
+    search_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    data_source = _ui_contract_data_source(
+        model=model,
+        view_type=view_type,
+        fields=fields,
+        record_id=record_id,
+        source=source_snapshot,
+        ui=ui_snapshot,
+    )
+    patches: dict[str, dict[str, Any]] = {}
+    if data_source:
+        patches["dataContract"] = {
+            "dataSource": {"primary": data_source},
+        }
+    if search_snapshot:
+        alignment = _align_search_contract_order(
+            search_snapshot,
+            _dict(_dict(data_source).get("params")).get("order"),
+        )
+        patches["searchContract"] = (
+            alignment["patches"].get("searchContract")
+            or deepcopy(search_snapshot)
+        )
+    return {
+        "owner": "R3",
+        "paths": (
+            "dataContract/dataSource/primary",
+            "searchContract",
+        ),
+        "patches": patches,
+    }
+
+
+def _apply_data_search_contract(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    data_patch = result["patches"].get("dataContract")
+    if data_patch:
+        data_contract = _dict(contract.get("dataContract"))
+        data_source = _dict(data_contract.get("dataSource"))
+        data_source["primary"] = _sync_contract_value(
+            data_source.get("primary"),
+            data_patch["dataSource"]["primary"],
+        )
+        data_contract["dataSource"] = data_source
+        contract["dataContract"] = data_contract
+    search_patch = result["patches"].get("searchContract")
+    if search_patch:
+        contract["searchContract"] = _sync_contract_value(
+            contract.get("searchContract"),
+            search_patch,
+        )
 
 
 def _canonical_search_native_identity(value: dict[str, Any]) -> dict[str, Any]:
@@ -3690,14 +4312,48 @@ def _validate_collaboration_contract(value: Any) -> dict[str, Any]:
     return deepcopy(collaboration)
 
 
-def _inject_collaboration_runtime_contract(contract: dict[str, Any], collaboration: dict[str, Any]) -> None:
-    if not collaboration:
+def _produce_collaboration_runtime_contract(
+    runtime_snapshot: dict[str, Any],
+    collaboration_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    patches: dict[str, dict[str, Any]] = {}
+    if collaboration_snapshot:
+        patches = {
+            "runtimeContract": {
+                "collaboration": _validate_collaboration_contract(
+                    collaboration_snapshot
+                ),
+            },
+        }
+    return {
+        "owner": "C1",
+        "paths": ("runtimeContract/collaboration",),
+        "patches": patches,
+    }
+
+
+def _apply_collaboration_runtime_contract(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("runtimeContract")
+    if not patch:
         return
-    runtime = _dict(contract.get("runtimeContract"))
-    if not runtime:
-        runtime = {}
-        contract["runtimeContract"] = runtime
-    runtime["collaboration"] = _validate_collaboration_contract(collaboration)
+    runtime_contract = _dict(contract.get("runtimeContract"))
+    runtime_contract["collaboration"] = _sync_contract_value(
+        runtime_contract.get("collaboration"),
+        patch["collaboration"],
+    )
+    contract["runtimeContract"] = runtime_contract
+
+
+def _inject_collaboration_runtime_contract(contract: dict[str, Any], collaboration: dict[str, Any]) -> None:
+    """Compatibility wrapper around the C1 collaboration producer."""
+    result = _produce_collaboration_runtime_contract(
+        _dict(contract.get("runtimeContract")),
+        collaboration,
+    )
+    _apply_collaboration_runtime_contract(contract, result)
 
 
 def _field_rows(source: dict[str, Any], ui: dict[str, Any], *, view_type: str = "") -> list[dict[str, Any]]:
@@ -5059,16 +5715,26 @@ def _effective_collection_view_order(ui: dict[str, Any]) -> str:
     return ""
 
 
-def _align_search_contract_order(search_contract: dict[str, Any], order: Any) -> None:
+def _align_search_contract_order(
+    search_snapshot: dict[str, Any],
+    order: Any,
+) -> SectionProducerResult:
     effective_order = _text(order)
-    if not effective_order:
-        return
-    defaults = _dict(search_contract.get("defaults"))
-    defaults["order"] = effective_order
-    search_contract["defaults"] = defaults
-    for key in ("default_order", "default_sort"):
-        if key in search_contract:
-            search_contract[key] = effective_order
+    search_contract = deepcopy(_dict(search_snapshot))
+    patches: dict[str, dict[str, Any]] = {}
+    if effective_order:
+        defaults = _dict(search_contract.get("defaults"))
+        defaults["order"] = effective_order
+        search_contract["defaults"] = defaults
+        for key in ("default_order", "default_sort"):
+            if key in search_contract:
+                search_contract[key] = effective_order
+        patches = {"searchContract": search_contract}
+    return {
+        "owner": "R3",
+        "paths": ("searchContract",),
+        "patches": patches,
+    }
 
 
 def _ui_source_context(source: dict[str, Any], ui: dict[str, Any]) -> dict[str, Any]:
@@ -5177,33 +5843,65 @@ def _ui_contract_permission_rights(source: dict[str, Any], ui: dict[str, Any]) -
     return rights
 
 
+def _produce_collection_import_alignment(
+    action_snapshot: dict[str, Any],
+    effective_rights_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    """Remove list import when the final native creation capability is denied."""
+    action_contract = deepcopy(_dict(action_snapshot))
+    effective_rights = _dict(effective_rights_snapshot)
+    patches: dict[str, dict[str, Any]] = {}
+    if effective_rights.get("create") is not True:
+        surface_policies = _dict(action_contract.get("surfacePolicies"))
+        capabilities = _dict(surface_policies.get("collection_capabilities"))
+        actions = capabilities.get("actions")
+        if isinstance(actions, list):
+            retained = [
+                deepcopy(action)
+                for action in actions
+                if not (
+                    isinstance(action, dict)
+                    and _text(action.get("action")).lower() == "import"
+                    and _text(action.get("scope")).lower() == "collection"
+                )
+            ]
+            capabilities["actions"] = retained
+            capabilities["enabled"] = bool(retained)
+            surface_policies["collection_capabilities"] = capabilities
+            patches = {
+                "actionContract": {"surfacePolicies": surface_policies},
+            }
+    return {
+        "owner": "R2",
+        "paths": ("actionContract/surfacePolicies",),
+        "patches": patches,
+    }
+
+
 def align_collection_import_with_effective_create(
     contract: dict[str, Any],
     effective_rights: dict[str, Any],
 ) -> None:
-    """Remove list import when the final native creation capability is denied."""
+    """Apply collection import alignment through the narrow R2 write boundary."""
+    result = _produce_collection_import_alignment(
+        _dict(contract.get("actionContract")),
+        effective_rights,
+    )
+    _apply_collection_import_alignment(contract, result)
 
-    if effective_rights.get("create") is True:
+
+def _apply_collection_import_alignment(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
         return
     action_contract = _dict(contract.get("actionContract"))
-    surface_policies = _dict(action_contract.get("surfacePolicies"))
-    capabilities = _dict(surface_policies.get("collection_capabilities"))
-    actions = capabilities.get("actions")
-    if not isinstance(actions, list):
-        return
-    retained = [
-        deepcopy(action)
-        for action in actions
-        if not (
-            isinstance(action, dict)
-            and _text(action.get("action")).lower() == "import"
-            and _text(action.get("scope")).lower() == "collection"
-        )
-    ]
-    capabilities["actions"] = retained
-    capabilities["enabled"] = bool(retained)
-    surface_policies["collection_capabilities"] = capabilities
-    action_contract["surfacePolicies"] = surface_policies
+    action_contract["surfacePolicies"] = _sync_contract_value(
+        action_contract.get("surfacePolicies"),
+        patch["surfacePolicies"],
+    )
     contract["actionContract"] = action_contract
 
 
@@ -5238,13 +5936,13 @@ def _ui_contract_page_auth(source: dict[str, Any], ui: dict[str, Any], render_pr
     return "read" if view_type in _COLLECTION_VIEW_TYPES else "edit"
 
 
-def _append_collection_create_entry_action(
-    contract: dict[str, Any],
+def _collection_create_entry_action_rule(
     source: dict[str, Any],
+    status_snapshot: dict[str, Any],
     *,
     model: str,
     view_type: str,
-) -> None:
+) -> dict[str, Any] | None:
     """Project the producer's authorized collection 新建 action into V2.
 
     A collection entry's ``entryCapabilities.create`` is a presentation/entry
@@ -5259,10 +5957,10 @@ def _append_collection_create_entry_action(
     declaration fails closed.
     """
     if view_type not in _COLLECTION_VIEW_TYPES:
-        return
+        return None
     entry = _dict(source.get("collectionCreateEntry"))
     if not entry:
-        return
+        return None
     kind = _text(entry.get("kind"), "record_create")
     target_model = _text(entry.get("model") or model)
     if kind == "action":
@@ -5281,7 +5979,7 @@ def _append_collection_create_entry_action(
             target = {}
     else:
         effective_capabilities = _dict(
-            _dict(contract.get("statusContract")).get("globalStatus")
+            _dict(status_snapshot).get("globalStatus")
         ).get("effectiveRecordCapabilities")
         effective_capabilities = _dict(effective_capabilities)
         authorized = effective_capabilities.get("create") is True
@@ -5319,23 +6017,82 @@ def _append_collection_create_entry_action(
     reason_code = _text(entry.get("reasonCode"))
     if reason_code:
         action_rule["reasonCode"] = reason_code
-    contract["actionContract"]["actionRuleList"].append(action_rule)
+    return action_rule
 
 
-def _append_standard_form_save_action(
+def _produce_collection_create_entry_action(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    model: str,
+    view_type: str,
+) -> SectionProducerResult:
+    action_contract = deepcopy(_dict(action_snapshot))
+    action_rules = _list(action_contract.get("actionRuleList"))
+    action_rule = _collection_create_entry_action_rule(
+        source,
+        status_snapshot,
+        model=model,
+        view_type=view_type,
+    )
+    patches: dict[str, dict[str, Any]] = {}
+    if action_rule is not None:
+        action_rules.append(action_rule)
+        patches = {
+            "actionContract": {"actionRuleList": action_rules},
+        }
+    return {
+        "owner": "R2",
+        "paths": ("actionContract/actionRuleList",),
+        "patches": patches,
+    }
+
+
+def _apply_collection_create_entry_action(
     contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    action_contract["actionRuleList"] = _sync_contract_value(
+        action_contract.get("actionRuleList"),
+        patch["actionRuleList"],
+    )
+
+
+def _append_collection_create_entry_action(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    model: str,
+    view_type: str,
+) -> None:
+    result = _produce_collection_create_entry_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        source,
+        model=model,
+        view_type=view_type,
+    )
+    _apply_collection_create_entry_action(contract, result)
+
+
+def _standard_form_save_action_rule(
     source: dict[str, Any],
     ui: dict[str, Any],
     *,
     render_profile: str,
     layout_type: str,
-) -> None:
+) -> dict[str, Any] | None:
     if layout_type != "form" or render_profile not in {"create", "edit"}:
-        return
+        return None
     rights = _ui_contract_permission_rights(source, ui)
     required_right = "create" if render_profile == "create" else "write"
     if rights.get(required_right) is not True:
-        return
+        return None
     form_governance = _dict(source.get("form_governance"))
     governed_primary_label = _text(form_governance.get("primary_action_label"))
     persistence_purpose = _text(form_governance.get("primary_action_purpose")) or "save"
@@ -5349,7 +6106,7 @@ def _append_standard_form_save_action(
         )
     action_id = "form.save"
     backend_identity = "contract_action:form.save"
-    contract["actionContract"]["actionRuleList"].append({
+    return {
         "actionId": action_id,
         "actionKey": action_id,
         "sourceActionKey": action_id,
@@ -5391,14 +6148,288 @@ def _append_standard_form_save_action(
             "requiredRight": required_right,
             "entitlementEvaluated": True,
         }],
-    })
-    contract["actionContract"]["dependencyGraph"].setdefault("page.root", []).append(action_id)
-    contract["statusContract"]["buttonStatus"].append({
-        "btnId": "btn.form.save",
-        "backendIdentity": backend_identity,
-        "visible": True,
-        "disabled": False,
-    })
+    }
+
+
+def _produce_standard_form_save_action(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    source: dict[str, Any],
+    ui: dict[str, Any],
+    *,
+    render_profile: str,
+    layout_type: str,
+) -> SectionProducerResult:
+    action_contract = deepcopy(_dict(action_snapshot))
+    status_contract = deepcopy(_dict(status_snapshot))
+    action_rule = _standard_form_save_action_rule(
+        source,
+        ui,
+        render_profile=render_profile,
+        layout_type=layout_type,
+    )
+    patches: dict[str, dict[str, Any]] = {}
+    if action_rule is not None:
+        action_contract.setdefault("actionRuleList", []).append(action_rule)
+        action_contract.setdefault("dependencyGraph", {}).setdefault(
+            "page.root",
+            [],
+        ).append("form.save")
+        status_contract.setdefault("buttonStatus", []).append({
+            "btnId": "btn.form.save",
+            "backendIdentity": "contract_action:form.save",
+            "visible": True,
+            "disabled": False,
+        })
+        patches = {
+            "actionContract": {
+                "actionRuleList": action_contract["actionRuleList"],
+                "dependencyGraph": action_contract["dependencyGraph"],
+            },
+            "statusContract": {
+                "buttonStatus": status_contract["buttonStatus"],
+            },
+        }
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/actionRuleList",
+            "actionContract/dependencyGraph",
+            "statusContract/buttonStatus",
+        ),
+        "patches": patches,
+    }
+
+
+def _apply_standard_form_save_action(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    action_patch = result["patches"].get("actionContract")
+    if action_patch:
+        action_contract = _dict(contract.get("actionContract"))
+        action_contract["actionRuleList"] = _sync_contract_value(
+            action_contract.get("actionRuleList"),
+            action_patch["actionRuleList"],
+        )
+        action_contract["dependencyGraph"] = _sync_contract_value(
+            action_contract.get("dependencyGraph"),
+            action_patch["dependencyGraph"],
+        )
+    status_patch = result["patches"].get("statusContract")
+    if status_patch:
+        status_contract = _dict(contract.get("statusContract"))
+        status_contract["buttonStatus"] = _sync_contract_value(
+            status_contract.get("buttonStatus"),
+            status_patch["buttonStatus"],
+        )
+
+
+def _append_standard_form_save_action(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+    ui: dict[str, Any],
+    *,
+    render_profile: str,
+    layout_type: str,
+) -> None:
+    result = _produce_standard_form_save_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        source,
+        ui,
+        render_profile=render_profile,
+        layout_type=layout_type,
+    )
+    _apply_standard_form_save_action(contract, result)
+
+
+def _produce_form_persistence_reconciliation(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    runtime_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    """Produce the R2 form persistence action reconciliation."""
+    action_contract = deepcopy(_dict(action_snapshot))
+    status_contract = deepcopy(_dict(status_snapshot))
+    rules = [
+        row for row in _list(action_contract.get("actionRuleList"))
+        if isinstance(row, dict)
+    ]
+    save_rule = next((
+        row for row in rules
+        if row.get("actionId") == "form.save"
+        and _dict(row.get("actionSemantics")).get("executor") == "record.save"
+    ), None)
+    action_patch: dict[str, Any] = {}
+    status_patch: dict[str, Any] = {}
+    if save_rule is not None:
+        runtime_governance = _dict(
+            _dict(runtime_snapshot.get("governance"))
+        )
+        capabilities = _dict(
+            _dict(_dict(status_contract.get("globalStatus")).get(
+                "effectiveRecordCapabilities"
+            ))
+        )
+        if (
+            _dict(save_rule.get("target")).get("operation") == "write"
+            and capabilities.get("write") is False
+        ):
+            action_contract["actionRuleList"].remove(save_rule)
+            dependency_graph = _dict(action_contract.get("dependencyGraph"))
+            for action_ids in dependency_graph.values():
+                if isinstance(action_ids, list):
+                    action_ids[:] = [
+                        action_id
+                        for action_id in action_ids
+                        if action_id != "form.save"
+                    ]
+            action_contract["dependencyGraph"] = dependency_graph
+            status_contract["buttonStatus"] = [
+                row for row in _list(status_contract.get("buttonStatus"))
+                if _dict(row).get("backendIdentity") != save_rule["backendIdentity"]
+                and _dict(row).get("btnId") != "btn.form.save"
+            ]
+            action_patch = {
+                "actionRuleList": action_contract["actionRuleList"],
+                "dependencyGraph": dependency_graph,
+            }
+            status_patch = {
+                "buttonStatus": status_contract["buttonStatus"],
+            }
+        else:
+            form_governance = _dict(runtime_governance.get("form_governance"))
+            declared_purpose = _text(
+                form_governance.get("primary_action_purpose")
+            )
+            declared_label = _text(form_governance.get("primary_action_label"))
+            if declared_purpose and not action_semantics_purpose_is_declared(
+                "persistence",
+                declared_purpose,
+                "record.save",
+            ):
+                raise ValueError(
+                    f"FORM_PERSISTENCE_PURPOSE_UNSUPPORTED: {declared_purpose}"
+                )
+            purpose = declared_purpose or "save"
+            semantics = dict(_dict(save_rule.get("actionSemantics")))
+            semantics.update({
+                "kind": "persistence",
+                "purpose": purpose,
+                "executor": "record.save",
+                "origin": "platform_form_action",
+            })
+            save_rule["actionSemantics"] = semantics
+            if not declared_label:
+                save_rule["label"] = (
+                    "保存草稿" if purpose == "save_draft" else "保存"
+                )
+            action_patch = {
+                "actionRuleList": action_contract["actionRuleList"],
+            }
+    patches: dict[str, dict[str, Any]] = {}
+    if action_patch:
+        patches["actionContract"] = action_patch
+    if status_patch:
+        patches["statusContract"] = status_patch
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/actionRuleList",
+            "actionContract/dependencyGraph",
+            "statusContract/buttonStatus",
+        ),
+        "patches": patches,
+    }
+
+
+def _produce_onchange_action_rules(
+    action_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    action_contract = deepcopy(_dict(action_snapshot))
+    append_onchange_rules(action_contract, _dict(source_snapshot))
+    patches: dict[str, dict[str, Any]] = {}
+    if action_contract:
+        patches = {
+            "actionContract": {
+                "actionRuleList": action_contract.get("actionRuleList", []),
+                "dependencyGraph": action_contract.get("dependencyGraph", {}),
+            },
+        }
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/actionRuleList",
+            "actionContract/dependencyGraph",
+        ),
+        "patches": patches,
+    }
+
+
+def _apply_onchange_action_rules(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    action_contract["actionRuleList"] = _sync_contract_value(
+        action_contract.get("actionRuleList"),
+        patch["actionRuleList"],
+    )
+    action_contract["dependencyGraph"] = _sync_contract_value(
+        action_contract.get("dependencyGraph"),
+        patch["dependencyGraph"],
+    )
+
+
+def _produce_button_display_labels(
+    layout_snapshot: dict[str, Any],
+    main_data_snapshot: dict[str, Any],
+    fields_by_name_snapshot: dict[str, dict[str, Any]],
+) -> SectionProducerResult:
+    layout_contract = deepcopy(_dict(layout_snapshot))
+    nodes = _list(layout_contract.get("containerTree"))
+    _decorate_button_display_labels(
+        nodes,
+        deepcopy(_dict(main_data_snapshot)),
+        deepcopy(_dict(fields_by_name_snapshot)),
+    )
+    layout_contract["containerTree"] = nodes
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/containerTree",),
+        "patches": {"layoutContract": layout_contract},
+    }
+
+
+def _apply_form_persistence_reconciliation(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    action_patch = result["patches"].get("actionContract")
+    if action_patch:
+        action_contract = _dict(contract.get("actionContract"))
+        if "actionRuleList" in action_patch:
+            action_contract["actionRuleList"] = _sync_contract_value(
+                action_contract.get("actionRuleList"),
+                action_patch["actionRuleList"],
+            )
+        if "dependencyGraph" in action_patch:
+            action_contract["dependencyGraph"] = _sync_contract_value(
+                action_contract.get("dependencyGraph"),
+                action_patch["dependencyGraph"],
+            )
+    status_patch = result["patches"].get("statusContract")
+    if status_patch:
+        status_contract = _dict(contract.get("statusContract"))
+        status_contract["buttonStatus"] = _sync_contract_value(
+            status_contract.get("buttonStatus"),
+            status_patch["buttonStatus"],
+        )
 
 
 def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any]:
@@ -5414,58 +6445,12 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
     An explicit ``form_governance.primary_action_purpose`` remains authoritative.
     The label follows that purpose only when the form owner did not declare one.
     """
-    rules = [
-        row for row in _list(_dict(contract.get("actionContract")).get("actionRuleList"))
-        if isinstance(row, dict)
-    ]
-    save_rule = next((
-        row for row in rules
-        if row.get("actionId") == "form.save"
-        and _dict(row.get("actionSemantics")).get("executor") == "record.save"
-    ), None)
-    if save_rule is None:
-        return contract
-
-    runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
-    status_contract = _dict(contract.get("statusContract"))
-    capabilities = _dict(_dict(status_contract.get("globalStatus")).get("effectiveRecordCapabilities"))
-    if _dict(save_rule.get("target")).get("operation") == "write" and capabilities.get("write") is False:
-        action_contract = contract["actionContract"]
-        action_contract["actionRuleList"].remove(save_rule)
-        dependency_graph = _dict(action_contract.get("dependencyGraph"))
-        for action_ids in dependency_graph.values():
-            if isinstance(action_ids, list):
-                action_ids[:] = [action_id for action_id in action_ids if action_id != "form.save"]
-        status_contract["buttonStatus"] = [
-            row for row in _list(status_contract.get("buttonStatus"))
-            if _dict(row).get("backendIdentity") != save_rule["backendIdentity"]
-            and _dict(row).get("btnId") != "btn.form.save"
-        ]
-        return contract
-
-    form_governance = _dict(runtime_governance.get("form_governance"))
-    declared_purpose = _text(form_governance.get("primary_action_purpose"))
-    declared_label = _text(form_governance.get("primary_action_label"))
-    if declared_purpose and not action_semantics_purpose_is_declared(
-        "persistence",
-        declared_purpose,
-        "record.save",
-    ):
-        raise ValueError(
-            f"FORM_PERSISTENCE_PURPOSE_UNSUPPORTED: {declared_purpose}"
-        )
-
-    purpose = declared_purpose or "save"
-    semantics = dict(_dict(save_rule.get("actionSemantics")))
-    semantics.update({
-        "kind": "persistence",
-        "purpose": purpose,
-        "executor": "record.save",
-        "origin": "platform_form_action",
-    })
-    save_rule["actionSemantics"] = semantics
-    if not declared_label:
-        save_rule["label"] = "保存草稿" if purpose == "save_draft" else "保存"
+    result = _produce_form_persistence_reconciliation(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("runtimeContract")),
+    )
+    _apply_form_persistence_reconciliation(contract, result)
     return contract
 
 
@@ -5699,7 +6684,23 @@ def _field_status(
     }
 
 
-def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: str) -> None:
+def _produce_appended_actions(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    rows: Any,
+    *,
+    source_widget_id: str,
+) -> SectionProducerResult:
+    action_contract = deepcopy(_dict(action_snapshot))
+    action_contract.setdefault("actionRuleList", [])
+    action_contract.setdefault("dependencyGraph", {})
+    status_contract = deepcopy(_dict(status_snapshot))
+    status_contract.setdefault("buttonStatus", [])
+    contract = {
+        "actionContract": action_contract,
+        "statusContract": status_contract,
+    }
+    changed = False
     for row in _list(rows):
         if not isinstance(row, dict):
             continue
@@ -5823,6 +6824,66 @@ def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: st
             "disabled": disabled,
             **(reason_payload if disabled or authorization_hidden else {}),
         })
+        changed = True
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/actionRuleList",
+            "actionContract/dependencyGraph",
+            "statusContract/buttonStatus",
+        ),
+        "patches": (
+            {
+                "actionContract": {
+                    "actionRuleList": action_contract["actionRuleList"],
+                    "dependencyGraph": action_contract["dependencyGraph"],
+                },
+                "statusContract": {
+                    "buttonStatus": status_contract["buttonStatus"],
+                },
+            }
+            if changed
+            else {}
+        ),
+    }
+
+
+def _apply_appended_actions(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    action_patch = result["patches"].get("actionContract")
+    if action_patch:
+        action_contract = contract.get("actionContract")
+        if not isinstance(action_contract, dict):
+            action_contract = {}
+            contract["actionContract"] = action_contract
+        action_contract["actionRuleList"] = _sync_contract_value(
+            action_contract.get("actionRuleList"),
+            action_patch["actionRuleList"],
+        )
+        action_contract["dependencyGraph"] = _sync_contract_value(
+            action_contract.get("dependencyGraph"),
+            action_patch["dependencyGraph"],
+        )
+    status_patch = result["patches"].get("statusContract")
+    if status_patch:
+        status_contract = contract.get("statusContract")
+        if isinstance(status_contract, dict):
+            status_contract["buttonStatus"] = _sync_contract_value(
+                status_contract.get("buttonStatus"),
+                status_patch["buttonStatus"],
+            )
+
+
+def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: str) -> None:
+    result = _produce_appended_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        rows,
+        source_widget_id=source_widget_id,
+    )
+    _apply_appended_actions(contract, result)
 
 
 def project_print_actions(contract: dict[str, Any], reports) -> None:
@@ -6105,6 +7166,95 @@ def _bind_native_layout_action_references(contract: dict[str, Any]) -> None:
             "backendIdentity": identity,
             "actionId": _text(rule.get("actionId")),
         }
+
+
+def _produce_native_action_execution_targets(
+    action_snapshot: dict[str, Any],
+    env: Any,
+) -> SectionProducerResult:
+    projection = {"actionContract": deepcopy(_dict(action_snapshot))}
+    _complete_native_action_execution_targets(projection, env)
+    action_contract = _dict(projection.get("actionContract"))
+    return {
+        "owner": "R2",
+        "paths": ("actionContract",),
+        "patches": (
+            {"actionContract": action_contract}
+            if action_contract
+            else {}
+        ),
+    }
+
+
+def _produce_native_layout_action_references(
+    layout_snapshot: dict[str, Any],
+    action_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    projection = {
+        "layoutContract": deepcopy(_dict(layout_snapshot)),
+        "actionContract": deepcopy(_dict(action_snapshot)),
+    }
+    _bind_native_layout_action_references(projection)
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/containerTree",),
+        "patches": {
+            "layoutContract": _dict(projection.get("layoutContract")),
+        },
+    }
+
+
+def _produce_merged_action_rules(
+    contract_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    projection = deepcopy(_dict(contract_snapshot))
+    _merge_action_rules_by_backend_identity(projection)
+    action_contract = _dict(projection.get("actionContract"))
+    button_statuses = _list(
+        _dict(projection.get("statusContract")).get("buttonStatus")
+    )
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract",
+            "statusContract/buttonStatus",
+        ),
+        "patches": {
+            "actionContract": action_contract,
+            "statusContract": {"buttonStatus": button_statuses},
+        },
+    }
+
+
+def _apply_action_contract_result(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    contract["actionContract"] = _sync_contract_value(
+        action_contract,
+        patch,
+    )
+
+
+def _produce_native_inherited_action_demotion(
+    action_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    projection = {"actionContract": deepcopy(_dict(action_snapshot))}
+    _demote_native_inherited_actions_to_overflow(projection)
+    action_contract = _dict(projection.get("actionContract"))
+    return {
+        "owner": "R2",
+        "paths": ("actionContract",),
+        "patches": (
+            {"actionContract": action_contract}
+            if action_contract
+            else {}
+        ),
+    }
 
 
 def _complete_native_action_execution_targets(
@@ -6765,10 +7915,18 @@ def _enforce_single_effective_primary_action(contract: dict[str, Any]) -> None:
     }
 
 
-def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
+def _produce_action_authorization_visibility(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+) -> SectionProducerResult:
     """Actor denial hides the action; business-state denial may stay visible."""
-    statuses = _list(_dict(contract.get("statusContract")).get("buttonStatus"))
-    for rule in _list(_dict(contract.get("actionContract")).get("actionRuleList")):
+    action_contract = _dict(action_snapshot)
+    status_contract = dict(_dict(status_snapshot))
+    statuses = [
+        dict(status) if isinstance(status, dict) else status
+        for status in _list(status_contract.get("buttonStatus"))
+    ]
+    for rule in _list(action_contract.get("actionRuleList")):
         if not isinstance(rule, dict) or rule.get("authorizationAllowed") is not False:
             continue
         identity = _text(rule.get("backendIdentity"))
@@ -6792,15 +7950,80 @@ def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
             status["reasonCode"] = reason
             if _text(rule.get("reasonMessage")):
                 status["reasonMessage"] = rule["reasonMessage"]
+    status_contract["buttonStatus"] = statuses
+    return {
+        "owner": "R2",
+        "paths": ("statusContract/buttonStatus",),
+        "patches": {"statusContract": status_contract},
+    }
 
 
-def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id: Any = None) -> None:
+def _sync_dict_rows(
+    current_rows: Any,
+    computed_statuses: list[Any],
+) -> list[Any]:
+    """Synchronize computed rows while retaining existing list and row identities."""
+    statuses = current_rows if isinstance(current_rows, list) else []
+    for index, computed in enumerate(computed_statuses):
+        if index < len(statuses) and isinstance(statuses[index], dict) and isinstance(computed, dict):
+            statuses[index].clear()
+            statuses[index].update(computed)
+        elif index < len(statuses):
+            statuses[index] = computed
+        else:
+            statuses.append(computed)
+    return statuses
+
+
+def _apply_computed_action_button_statuses(
+    contract: dict[str, Any],
+    statuses: list[Any],
+) -> None:
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        return
+    status_contract["buttonStatus"] = _sync_dict_rows(
+        status_contract.get("buttonStatus"),
+        statuses,
+    )
+
+
+def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
+    action_contract = contract.get("actionContract")
+    status_contract = contract.get("statusContract")
+    if not isinstance(action_contract, dict) or not isinstance(status_contract, dict):
+        return
+    if "buttonStatus" not in status_contract:
+        return
+    result = _produce_action_authorization_visibility(
+        action_contract,
+        status_contract,
+    )
+    status_contract["buttonStatus"] = _sync_dict_rows(
+        status_contract.get("buttonStatus"),
+        result["patches"]["statusContract"]["buttonStatus"],
+    )
+
+
+def _evaluate_final_action_modifier_state(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    record_snapshot: dict[str, Any],
+    *,
+    record_id: Any = None,
+) -> SectionProducerResult:
     """Seal action visibility after late modifier dependencies are hydrated."""
-    action_contract = _dict(contract.get("actionContract"))
-    status_contract = _dict(contract.get("statusContract"))
-    rows = _list(action_contract.get("actionRuleList"))
-    statuses = _list(status_contract.get("buttonStatus"))
-    record = native_modifier_values(contract)
+    action_contract = _dict(action_snapshot)
+    status_contract = _dict(status_snapshot)
+    rows = [
+        dict(row) if isinstance(row, dict) else row
+        for row in _list(action_contract.get("actionRuleList"))
+    ]
+    statuses = [
+        dict(status) if isinstance(status, dict) else status
+        for status in _list(status_contract.get("buttonStatus"))
+    ]
+    record = _dict(record_snapshot)
     status_by_btn_id = {
         _text(status.get("btnId")): status
         for status in statuses
@@ -6976,13 +8199,64 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id:
                     "ACTION_NOT_ALLOWED", "ACTION_NOT_VISIBLE_IN_STATE", "ACTION_VISIBILITY_UNRESOLVED",
                 }:
                     status.pop("reasonCode", None)
-    status_contract["buttonStatus"] = statuses
-    contract["statusContract"] = status_contract
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/actionRuleList",
+            "statusContract/buttonStatus",
+        ),
+        "patches": {
+            "actionContract": {"actionRuleList": rows},
+            "statusContract": {"buttonStatus": statuses},
+        },
+    }
+
+
+def _apply_final_action_modifier_state(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    """Apply action/button R2 state without rewriting unrelated status facts."""
+    action_contract = contract.get("actionContract")
+    if isinstance(action_contract, dict):
+        action_rows = action_contract.get("actionRuleList")
+        computed_rows = result["patches"]["actionContract"]["actionRuleList"]
+        if isinstance(action_rows, list):
+            action_contract["actionRuleList"] = _sync_dict_rows(
+                action_rows,
+                computed_rows,
+            )
+    status_contract = contract.get("statusContract")
+    if isinstance(status_contract, dict):
+        status_contract["buttonStatus"] = _sync_dict_rows(
+            status_contract.get("buttonStatus"),
+            result["patches"]["statusContract"]["buttonStatus"],
+        )
+
+
+def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id: Any = None) -> None:
+    """Evaluate R2 action state, apply it, then seal primary and authorization."""
+    action_contract = _dict(contract.get("actionContract"))
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        status_contract = {}
+        contract["statusContract"] = status_contract
+    result = _evaluate_final_action_modifier_state(
+        action_contract,
+        status_contract,
+        native_modifier_values(contract),
+        record_id=record_id,
+    )
+    _apply_final_action_modifier_state(contract, result)
     _enforce_single_effective_primary_action(contract)
     _enforce_action_authorization_visibility(contract)
 
 
-def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
+def _produce_final_layout_modifier_status(
+    layout_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    record_snapshot: dict[str, Any],
+) -> SectionProducerResult:
     """Resolve native field/container visibility against final record data.
 
     Native view modifiers remain attached to the normalized node tree.  This
@@ -6990,14 +8264,20 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
     consumers receive the same ancestor visibility verdict as the Odoo form.
     Unknown dynamic predicates fail closed.
     """
-    if not isinstance(contract, dict):
-        return
-    layout = _dict(contract.get("layoutContract"))
+    layout = _dict(layout_snapshot)
     tree = _list(layout.get("containerTree"))
-    status_contract = _dict(contract.get("statusContract"))
-    record = native_modifier_values(contract)
+    status_contract = dict(_dict(status_snapshot))
+    record = _dict(record_snapshot)
     container_statuses = _list(status_contract.get("containerStatus"))
     widget_statuses = _list(status_contract.get("widgetStatus"))
+    container_statuses = [
+        dict(status) if isinstance(status, dict) else status
+        for status in container_statuses
+    ]
+    widget_statuses = [
+        dict(status) if isinstance(status, dict) else status
+        for status in widget_statuses
+    ]
     container_by_id = {
         _text(row.get("containerId")): row
         for row in container_statuses
@@ -7105,7 +8385,39 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
     visit(tree)
     status_contract["containerStatus"] = container_statuses
     status_contract["widgetStatus"] = widget_statuses
-    contract["statusContract"] = status_contract
+    return {
+        "owner": "R1",
+        "paths": (
+            "statusContract/containerStatus",
+            "statusContract/widgetStatus",
+        ),
+        "patches": {"statusContract": status_contract},
+    }
+
+
+def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
+    """Apply final layout visibility before the R2 authorization pass."""
+    if not isinstance(contract, dict):
+        return
+    layout_contract = _dict(contract.get("layoutContract"))
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        status_contract = {}
+        contract["statusContract"] = status_contract
+    result = _produce_final_layout_modifier_status(
+        layout_contract,
+        status_contract,
+        native_modifier_values(contract),
+    )
+    status_patch = result["patches"]["statusContract"]
+    status_contract["containerStatus"] = _sync_dict_rows(
+        status_contract.get("containerStatus"),
+        status_patch["containerStatus"],
+    )
+    status_contract["widgetStatus"] = _sync_dict_rows(
+        status_contract.get("widgetStatus"),
+        status_patch["widgetStatus"],
+    )
     _enforce_action_authorization_visibility(contract)
 
 
@@ -7253,13 +8565,16 @@ def _governed_platform_action_group_rows(ui: dict[str, Any]) -> list[dict[str, A
     return rows
 
 
-def _append_ui_contract_actions(
-    contract: dict[str, Any],
+def _produce_ui_contract_actions(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    layout_snapshot: dict[str, Any],
     ui: dict[str, Any],
     *,
     source_widget_id: str,
     main_data: dict[str, Any] | None = None,
-) -> None:
+) -> SectionProducerResult:
+    contract = {"layoutContract": deepcopy(_dict(layout_snapshot))}
     rows: list[dict[str, Any]] = []
     active_view_type = _text(ui.get("view_type") or _dict(ui.get("head")).get("view_type")).split(",")[0]
     if active_view_type == "list":
@@ -7689,7 +9004,30 @@ def _append_ui_contract_actions(
                 **_declared_action_input_contract(row),
             }
         )
-    _append_actions(contract, normalized, source_widget_id=source_widget_id)
+    return _produce_appended_actions(
+        action_snapshot,
+        status_snapshot,
+        normalized,
+        source_widget_id=source_widget_id,
+    )
+
+
+def _append_ui_contract_actions(
+    contract: dict[str, Any],
+    ui: dict[str, Any],
+    *,
+    source_widget_id: str,
+    main_data: dict[str, Any] | None = None,
+) -> None:
+    result = _produce_ui_contract_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("layoutContract")),
+        ui,
+        source_widget_id=source_widget_id,
+        main_data=main_data,
+    )
+    _apply_appended_actions(contract, result)
 
 
 # The published vocabulary of a declared action purpose
@@ -7853,51 +9191,54 @@ def _complete_native_row_record_entry(
 
 
 def _complete_native_list_primary_field(
-    contract: dict[str, Any],
+    page_info_snapshot: dict[str, Any],
+    layout_snapshot: dict[str, Any],
     source: dict[str, Any],
-) -> None:
-    """Publish the declared native Kanban title when a profile is present."""
-    page_info = _dict(contract.get("pageInfo"))
-    if _text(page_info.get("viewType")).lower() != "kanban":
-        return
-    layout = _dict(contract.get("layoutContract"))
-    profile = _dict(layout.get("listProfile"))
-    if not profile or _text(profile.get("primary_field")):
-        return
-    columns = [
-        _text(value)
-        for value in _list(profile.get("columns"))
-        if _text(value)
-    ]
-    if not columns:
-        return
-    source_profile = _dict(source.get("list_profile"))
-    kanban_view = _dict(_dict(source.get("views")).get("kanban"))
-    kanban_profile = _dict(kanban_view.get("kanban_profile"))
-    primary_fields = [
-        _text(value)
-        for value in _list(kanban_profile.get("primary_fields"))
-        if _text(value)
-    ]
-    candidates = (
-        _text(source_profile.get("primary_field")),
-        _text(source_profile.get("title_field")),
-        _text(kanban_profile.get("title_field")),
-        *(primary_fields[:1]),
-        "name",
-        columns[0],
-    )
-    primary_field = next(
-        (value for value in candidates if value and value in columns),
-        "",
-    )
-    if not primary_field:
-        return
-    profile["primary_field"] = primary_field
-    if not _text(profile.get("row_primary")):
-        profile["row_primary"] = primary_field
-    layout["listProfile"] = profile
-    contract["layoutContract"] = layout
+) -> SectionProducerResult:
+    """Produce the declared native Kanban title when a profile is present."""
+    page_info = _dict(page_info_snapshot)
+    patches: dict[str, dict[str, Any]] = {}
+    if _text(page_info.get("viewType")).lower() == "kanban":
+        layout = deepcopy(_dict(layout_snapshot))
+        profile = _dict(layout.get("listProfile"))
+        columns = [
+            _text(value)
+            for value in _list(profile.get("columns"))
+            if _text(value)
+        ]
+        if profile and not _text(profile.get("primary_field")) and columns:
+            source_profile = _dict(source.get("list_profile"))
+            kanban_view = _dict(_dict(source.get("views")).get("kanban"))
+            kanban_profile = _dict(kanban_view.get("kanban_profile"))
+            primary_fields = [
+                _text(value)
+                for value in _list(kanban_profile.get("primary_fields"))
+                if _text(value)
+            ]
+            candidates = (
+                _text(source_profile.get("primary_field")),
+                _text(source_profile.get("title_field")),
+                _text(kanban_profile.get("title_field")),
+                *(primary_fields[:1]),
+                "name",
+                columns[0],
+            )
+            primary_field = next(
+                (value for value in candidates if value and value in columns),
+                "",
+            )
+            if primary_field:
+                profile["primary_field"] = primary_field
+                if not _text(profile.get("row_primary")):
+                    profile["row_primary"] = primary_field
+                patches = {
+                    "layoutContract": {"listProfile": profile},
+                }
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/listProfile",),
+        "patches": patches,
+    }
 
 
 def _row_open_view_available(contract: dict[str, Any]) -> bool:
@@ -7917,12 +9258,20 @@ def _row_open_view_available(contract: dict[str, Any]) -> bool:
     return False
 
 
-def _append_ui_contract_row_actions(
-    contract: dict[str, Any],
+def _produce_ui_contract_row_actions(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    page_info_snapshot: dict[str, Any],
+    native_action_snapshot: dict[str, Any],
     ui: dict[str, Any],
     *,
     source: dict[str, Any] | None = None,
-) -> None:
+) -> SectionProducerResult:
+    contract = {
+        "pageInfo": deepcopy(_dict(page_info_snapshot)),
+        "nativeActionContract": deepcopy(_dict(native_action_snapshot)),
+        "statusContract": deepcopy(_dict(status_snapshot)),
+    }
     views = _dict(ui.get("views"))
     rows: list[dict[str, Any]] = []
     active_view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
@@ -8114,201 +9463,964 @@ def _append_ui_contract_row_actions(
             "presentation_priority": _positive_int(row.get("presentation_priority"), 100),
             "native_identity": deepcopy(native_identity),
         })
-    _append_actions(contract, normalized, source_widget_id="page.row")
+    return _produce_appended_actions(
+        action_snapshot,
+        status_snapshot,
+        normalized,
+        source_widget_id="page.row",
+    )
+
+
+def _append_ui_contract_row_actions(
+    contract: dict[str, Any],
+    ui: dict[str, Any],
+    *,
+    source: dict[str, Any] | None = None,
+) -> None:
+    result = _produce_ui_contract_row_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        _dict(contract.get("nativeActionContract")),
+        ui,
+        source=source,
+    )
+    _apply_appended_actions(contract, result)
+
+
+def _sync_contract_value(current_value: Any, computed_value: Any) -> Any:
+    """Apply detached section results without replacing stable container identities."""
+    if isinstance(current_value, dict) and isinstance(computed_value, dict):
+        for key in list(current_value):
+            if key not in computed_value:
+                current_value.pop(key)
+        for key, value in computed_value.items():
+            if key in current_value:
+                current_value[key] = _sync_contract_value(
+                    current_value[key],
+                    value,
+                )
+            else:
+                current_value[key] = value
+        return current_value
+    if isinstance(current_value, list) and isinstance(computed_value, list):
+        common_length = min(len(current_value), len(computed_value))
+        for index in range(common_length):
+            current_value[index] = _sync_contract_value(
+                current_value[index],
+                computed_value[index],
+            )
+        if len(current_value) > len(computed_value):
+            del current_value[common_length:]
+        elif len(computed_value) > len(current_value):
+            current_value.extend(computed_value[common_length:])
+        return current_value
+    return computed_value
+
+
+def _produce_collection_layout_policy(
+    page_info_snapshot: dict[str, Any],
+    layout_snapshot: dict[str, Any],
+    source: dict[str, Any],
+) -> SectionProducerResult:
+    page_info = _dict(page_info_snapshot)
+    view_type = _text(page_info.get("viewType")).lower()
+    patches: dict[str, dict[str, Any]] = {}
+    if view_type in {"tree", "list", "kanban"}:
+        layout = _dict(layout_snapshot)
+        list_profile = _dict(layout.get("listProfile"))
+        if list_profile and not _dict(list_profile.get("preference_policy")):
+            source_profile = _dict(source.get("list_profile"))
+            declared_preference = _dict(source_profile.get("preference_policy"))
+            columns = [
+                _text(value)
+                for value in _list(list_profile.get("columns"))
+                if _text(value)
+            ]
+            profile = deepcopy(list_profile)
+            profile["preference_policy"] = {
+                "scope": "ui_only",
+                "allow_visibility": True,
+                "allow_order": view_type != "kanban",
+                "allow_width": True,
+                "locked_columns": [],
+                **declared_preference,
+                "must_request_columns": columns,
+            }
+            patches = {
+                "layoutContract": {"listProfile": profile},
+            }
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/listProfile",),
+        "patches": patches,
+    }
+
+
+def _produce_collection_visual_profiles(
+    layout_snapshot: dict[str, Any],
+    view_type: str,
+    collection_view_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    layout = deepcopy(_dict(layout_snapshot))
+    collection_view = _dict(collection_view_snapshot)
+    changed = False
+    if view_type == "kanban":
+        kanban_block = _dict(collection_view.get("kanban"))
+        qweb_semantics = _dict(
+            kanban_block.get("template_semantics")
+            or collection_view.get("template_semantics")
+        )
+        if qweb_semantics:
+            profile = _dict(layout.get("listProfile"))
+            existing_columns = [
+                _text(value)
+                for value in _list(profile.get("columns"))
+                if _text(value)
+            ]
+            semantic_columns = [
+                _text(value)
+                for value in _list(
+                    qweb_semantics.get("displayFieldNames")
+                    or qweb_semantics.get("fieldNames")
+                )
+                if _text(value)
+            ]
+            profile["columns"] = list(
+                dict.fromkeys([*semantic_columns, *existing_columns])
+            )
+            layout["listProfile"] = profile
+            changed = True
+    collection_presentation = _dict(
+        collection_view.get("collection_presentation")
+    )
+    if collection_presentation:
+        profile = _dict(layout.get("listProfile"))
+        profile["collection_presentation"] = deepcopy(collection_presentation)
+        profile["sourceAuthority"] = {
+            "kind": "native_collection_presentation_projection",
+            "authorities": [
+                "ir.ui.view",
+                "ir.model.fields",
+                "ir.actions.act_window",
+            ],
+            "projection_only": True,
+            "no_business_fact_authority": True,
+            "runtime_carrier": "ui.contract.v2.layoutContract.listProfile",
+        }
+        layout["listProfile"] = profile
+        changed = True
+    if view_type == "activity":
+        native_activity = _validated_activity_projection(collection_view)
+        layout["activityProfile"] = {
+            "activityTypeSlots": deepcopy(
+                _dict(native_activity.get("activity_type_slots"))
+            ),
+            "deadlineSlots": deepcopy(
+                _dict(native_activity.get("deadline_slots"))
+            ),
+            "assigneeSlots": deepcopy(
+                _dict(native_activity.get("assignee_slots"))
+            ),
+            "fieldOccurrences": deepcopy(
+                native_activity["field_occurrences"]
+            ),
+            "nativeAttrs": deepcopy(
+                _dict(native_activity.get("native_attrs"))
+            ),
+            "nodeOccurrences": deepcopy(
+                native_activity["node_occurrences"]
+            ),
+            "template": deepcopy(_dict(native_activity.get("template"))),
+            "templateQwebPresent": bool(native_activity.get("template_qweb")),
+            "actions": deepcopy(native_activity["actions"]),
+            "actionCount": len(native_activity["actions"]),
+            "sourceAuthority": {
+                "kind": "native_activity_view_projection",
+                "authorities": [
+                    "ir.ui.view",
+                    "ir.model.fields",
+                    "ir.actions.act_window",
+                ],
+                "projection_only": True,
+                "no_business_fact_authority": True,
+                "runtime_carrier": "ui.contract.v2.layoutContract.activityProfile",
+            },
+        }
+        changed = True
+    if view_type == "calendar":
+        native_calendar = _validated_calendar_projection(collection_view)
+        layout["calendarProfile"] = {
+            "dateStart": _text(native_calendar.get("date_start")),
+            "dateStop": _text(native_calendar.get("date_stop")),
+            "color": _text(native_calendar.get("color")),
+            "defaultScale": _text(native_calendar.get("default_scale")),
+            "eventOpenPopup": native_calendar.get("event_open_popup"),
+            "fieldNames": [
+                _text(row.get("name"))
+                for row in _list(native_calendar.get("fields"))
+                if isinstance(row, dict) and _text(row.get("name"))
+            ],
+            "nativeAttrs": deepcopy(
+                _dict(native_calendar.get("native_attrs"))
+            ),
+            "sourceAuthority": {
+                "kind": "native_calendar_view_projection",
+                "authorities": [
+                    "ir.ui.view",
+                    "ir.model.fields",
+                    "ir.actions.act_window",
+                ],
+                "projection_only": True,
+                "no_business_fact_authority": True,
+                "runtime_carrier": "ui.contract.v2.layoutContract.calendarProfile",
+            },
+        }
+        changed = True
+    return {
+        "owner": "C1",
+        "paths": (
+            "layoutContract/listProfile",
+            "layoutContract/activityProfile",
+            "layoutContract/calendarProfile",
+        ),
+        "patches": (
+            {"layoutContract": layout}
+            if changed
+            else {}
+        ),
+    }
+
+
+def _evaluate_ui_carried_core(
+    form_layout_snapshot: dict[str, Any],
+    source_snapshot: dict[str, Any],
+    fields_snapshot: list[Any],
+    fields_by_name_snapshot: dict[str, dict[str, Any]],
+    container_status_snapshot: list[Any],
+    widget_status_snapshot: list[Any],
+    *,
+    layout_type: str,
+    model: str,
+    view_type: str,
+    page_name: str,
+    form_modifier_record: dict[str, Any],
+) -> dict[str, Any]:
+    form_layout = _dict(form_layout_snapshot)
+    source = _dict(source_snapshot)
+    fields = _list(fields_snapshot)
+    fields_by_name = deepcopy(_dict(fields_by_name_snapshot))
+    container_status = deepcopy(_list(container_status_snapshot))
+    widget_status = deepcopy(_list(widget_status_snapshot))
+    modifier_record = deepcopy(_dict(form_modifier_record))
+    for field_name, modifiers in _dict(
+        form_layout.get("field_modifiers")
+    ).items():
+        if not isinstance(modifiers, dict):
+            continue
+        normalized_name = _text(field_name)
+        if not normalized_name:
+            continue
+        field_source = fields_by_name.setdefault(
+            normalized_name,
+            {"name": normalized_name},
+        )
+        for key in ("readonly", "required", "invisible", "column_invisible"):
+            if key in modifiers and key not in field_source:
+                field_source[key] = deepcopy(modifiers.get(key))
+    layout_rows = (
+        form_layout.get("layout")
+        if isinstance(form_layout.get("layout"), list)
+        else []
+    )
+    native_layout_rows = [
+        deepcopy(row) for row in layout_rows if isinstance(row, dict)
+    ]
+    if not any(
+        _text(row.get("type") or row.get("kind")).lower() == "header"
+        for row in native_layout_rows
+    ):
+        header_buttons = []
+        for button_source in (
+            form_layout.get("header_buttons"),
+            source.get("header_buttons"),
+        ):
+            if isinstance(button_source, list):
+                header_buttons.extend(button_source)
+        button_children = []
+        for button in header_buttons:
+            if not isinstance(button, dict):
+                continue
+            button_name = _text(
+                button.get("name")
+                or button.get("method")
+                or _dict(button.get("payload")).get("method")
+            )
+            if not button_name:
+                continue
+            button_label = _text(
+                button.get("label") or button.get("string") or button_name,
+                button_name,
+            )
+            button_kind = _text(
+                button.get("kind")
+                or _dict(button.get("payload")).get("type"),
+                "object",
+            )
+            button_children.append({
+                "type": "button",
+                "name": button_name,
+                "label": button_label,
+                "string": button_label,
+                "buttonType": button_kind,
+                "action": deepcopy(button),
+            })
+        if button_children:
+            native_layout_rows.insert(0, {
+                "type": "header",
+                "children": button_children,
+                "sourceAuthority": {
+                    "kind": SOURCE_KIND,
+                    "runtime_carrier": "ui_contract_form_header_buttons",
+                    "no_business_fact_authority": True,
+                },
+            })
+    form_subviews = _dict(form_layout.get("subviews"))
+    form_structure_contract = deepcopy(
+        _dict(
+            source.get("formStructureContract")
+            or source.get("form_structure_contract")
+        )
+    )
+    if form_structure_contract:
+        normalize_form_structure_contract_roles(form_structure_contract)
+    form_structure_applied = False
+    if layout_type == "form" and native_layout_rows:
+        native_widget_status: list[dict[str, Any]] = []
+        container_tree = _normalize_native_layout_nodes(
+            native_layout_rows,
+            fields_by_name,
+            layout_type=layout_type,
+            model=model,
+            form_subviews=form_subviews,
+            container_status=container_status,
+            widget_status=native_widget_status,
+            context=modifier_record,
+        )
+        widget_status = native_widget_status
+        if form_structure_contract:
+            form_structure_contract = _project_form_structure_to_layout(
+                form_structure_contract,
+                container_tree,
+                set(fields_by_name),
+            )
+            _apply_form_structure_roles_to_tree(
+                container_tree,
+                form_structure_contract,
+            )
+            form_structure_applied = True
+    elif layout_type == "form":
+        container_id = "main.form"
+        sheet_id = f"{container_id}.sheet"
+        group_id = f"{container_id}.group"
+        field_nodes = [
+            _native_field_node(
+                {"type": "field", "name": _text(field.get("name"), "")},
+                _dict(field),
+                layout_type=layout_type,
+            )
+            for field in fields[:60]
+            if _text(field.get("name"))
+        ]
+        container_tree = [
+            {
+                "type": "sheet",
+                "name": sheet_id,
+                "containerId": sheet_id,
+                "containerType": _formal_container_type("sheet"),
+                "string": page_name,
+                "label": page_name,
+                "span": 12,
+                "children": [
+                    {
+                        "type": "group",
+                        "name": group_id,
+                        "containerId": group_id,
+                        "containerType": "group",
+                        "string": page_name,
+                        "label": page_name,
+                        "children": field_nodes,
+                        "widgetList": [
+                            _field_widget(_dict(field), layout_type=layout_type)
+                            for field in fields[:60]
+                            if _text(field.get("name"))
+                        ],
+                    }
+                ],
+                "widgetList": [],
+            }
+        ]
+        for widget in container_tree[0]["children"][0]["widgetList"]:
+            widget_status.append(_field_status(
+                next(
+                    (
+                        row
+                        for row in fields
+                        if _text(row.get("name"))
+                        == _text(widget.get("fieldCode"))
+                    ),
+                    {},
+                ),
+                widget["widgetId"],
+            ))
+        container_status.extend([
+            {
+                "containerId": sheet_id,
+                "visible": True,
+                "disabled": False,
+            },
+            {
+                "containerId": group_id,
+                "visible": True,
+                "disabled": False,
+            },
+        ])
+        if form_structure_contract:
+            form_structure_contract = _project_form_structure_to_layout(
+                form_structure_contract,
+                container_tree,
+                set(fields_by_name),
+            )
+            _apply_form_structure_roles_to_tree(
+                container_tree,
+                form_structure_contract,
+            )
+            form_structure_applied = True
+    else:
+        container_id = "main.table"
+        table_widgets = []
+        for field in fields[:60]:
+            widget = _field_widget(field, layout_type=layout_type)
+            table_widgets.append(widget)
+            widget_status.append(_field_status(field, widget["widgetId"]))
+        container_tree = [
+            {
+                "type": "section",
+                "name": container_id,
+                "containerId": container_id,
+                "containerType": "section",
+                "string": page_name,
+                "label": page_name,
+                "span": 12,
+                "styleToken": "tableSection",
+                "children": [],
+                "widgetList": table_widgets,
+            }
+        ]
+        container_status.append({
+            "containerId": container_id,
+            "visible": True,
+            "disabled": False,
+        })
+    from .layout_semantics import standardize_form_container_semantics
+    standardize_form_container_semantics(
+        container_tree,
+        model=model,
+        view_type=view_type,
+        source=source,
+    )
+    return {
+        "fieldsByName": fields_by_name,
+        "formStructureContract": form_structure_contract,
+        "formStructureApplied": form_structure_applied,
+        "layoutResult": {
+            "owner": "C1",
+            "paths": ("layoutContract/containerTree",),
+            "patches": {"layoutContract": {"containerTree": container_tree}},
+        },
+        "statusResult": {
+            "owner": "R1",
+            "paths": (
+                "statusContract/containerStatus",
+                "statusContract/widgetStatus",
+            ),
+            "patches": {
+                "statusContract": {
+                    "containerStatus": container_status,
+                    "widgetStatus": widget_status,
+                },
+            },
+        },
+    }
+
+
+def _apply_ui_carried_core_status(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("statusContract")
+    if not patch:
+        return
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        status_contract = {}
+        contract["statusContract"] = status_contract
+    if "containerStatus" in patch:
+        status_contract["containerStatus"] = _sync_contract_value(
+            status_contract.get("containerStatus"),
+            patch["containerStatus"],
+        )
+    if "widgetStatus" in patch:
+        status_contract["widgetStatus"] = _sync_contract_value(
+            status_contract.get("widgetStatus"),
+            patch["widgetStatus"],
+        )
+
+
+def _apply_collection_visual_profiles(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("layoutContract")
+    if not patch:
+        return
+    layout_contract = _dict(contract.get("layoutContract"))
+    for key, value in patch.items():
+        if key in layout_contract:
+            layout_contract[key] = _sync_contract_value(
+                layout_contract[key],
+                value,
+            )
+        else:
+            layout_contract[key] = value
+    contract["layoutContract"] = layout_contract
+
+
+def _produce_analysis_hierarchy_profiles(
+    layout_snapshot: dict[str, Any],
+    view_type: str,
+    collection_view_snapshot: dict[str, Any],
+    native_action_snapshot: dict[str, Any],
+    search_snapshot: dict[str, Any],
+    *,
+    model: str,
+    page_name: str,
+    source_snapshot: dict[str, Any],
+) -> SectionProducerResult:
+    layout = deepcopy(_dict(layout_snapshot))
+    collection_view = _dict(collection_view_snapshot)
+    search_contract = _dict(search_snapshot)
+    changed = False
+    if view_type in {"pivot", "graph"} and collection_view.get(view_type):
+        native_analysis = _validated_analysis_projection(
+            collection_view,
+            view_type,
+        )
+        profile_key = f"{view_type}Profile"
+        profile = {
+            "measures": deepcopy(native_analysis["measures"]),
+            "dimensions": deepcopy(native_analysis["dimensions"]),
+            "defaults": deepcopy(_dict(native_analysis.get("defaults"))),
+            "sourceAuthority": {
+                "kind": f"native_{view_type}_view_projection",
+                "authorities": [
+                    "ir.ui.view",
+                    "ir.model.fields",
+                    "ir.actions.act_window",
+                ],
+                "projection_only": True,
+                "no_business_fact_authority": True,
+                "runtime_carrier": (
+                    f"ui.contract.v2.layoutContract.{profile_key}"
+                ),
+            },
+        }
+        if view_type == "graph":
+            profile["typeDefault"] = _text(
+                native_analysis.get("type_default"),
+                "bar",
+            )
+        action_facts = _dict(native_action_snapshot)
+        action_scope = _dict(action_facts.get("actionScope"))
+        analysis_views = [
+            (item.get("viewId"), item.get("viewXmlId"))
+            for item in _list(
+                _dict(action_facts.get("viewSet")).get("orderedViews")
+            )
+            if isinstance(item, dict) and item.get("viewType") == view_type
+        ]
+        profile["queryRevision"] = payload_sha256({
+            "profile": profile,
+            "action": action_facts.get("identity"),
+            "views": analysis_views,
+            "domain": action_scope.get("domainRaw") or action_scope.get("domain"),
+            "context": action_scope.get("contextRaw"),
+            "search_view": action_facts.get("search"),
+            "search_definition": {
+                key: search_contract[key]
+                for key in ("filters", "group_by", "fields", "search_panel")
+                if key in search_contract
+            },
+        })
+        layout[profile_key] = profile
+        changed = True
+    if view_type == "hierarchy":
+        native_hierarchy = _validated_hierarchy_projection(collection_view)
+        profile = deepcopy(native_hierarchy)
+        profile["sourceAuthority"] = {
+            "kind": "native_hierarchy_view_projection",
+            "authorities": [
+                "ir.ui.view",
+                "ir.model.fields",
+                "ir.actions.act_window",
+            ],
+            "projection_only": True,
+            "no_business_fact_authority": True,
+            "runtime_carrier": (
+                "ui.contract.v2.layoutContract.listProfile.hierarchyProfile"
+            ),
+        }
+        list_profile = _dict(layout.get("listProfile"))
+        list_profile["hierarchyProfile"] = profile
+        list_profile["collection_presentation"] = {
+            "semantic": "hierarchy_browser",
+            "enabled": True,
+            "label": page_name,
+            "source": "native_hierarchy_view",
+            "config": _native_hierarchy_renderer_config(
+                native_hierarchy,
+                model=model,
+                page_name=page_name,
+                order=_text(native_hierarchy.get("order"), "id asc"),
+                domain=_list(
+                    _dict(_dict(source_snapshot).get("action_scope")).get("domain")
+                    or _dict(source_snapshot).get("domain")
+                ),
+            ),
+        }
+        layout["listProfile"] = list_profile
+        changed = True
+    return {
+        "owner": "C1",
+        "paths": (
+            "layoutContract/pivotProfile",
+            "layoutContract/graphProfile",
+            "layoutContract/listProfile/hierarchyProfile",
+            "layoutContract/listProfile/collection_presentation",
+        ),
+        "patches": (
+            {"layoutContract": layout}
+            if changed
+            else {}
+        ),
+    }
+
+
+def _apply_collection_layout_policy(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("layoutContract")
+    if not patch:
+        return
+    layout_contract = _dict(contract.get("layoutContract"))
+    layout_contract["listProfile"] = _sync_contract_value(
+        layout_contract.get("listProfile"),
+        patch["listProfile"],
+    )
+    contract["layoutContract"] = layout_contract
+
+
+def _produce_collection_action_policy(
+    action_snapshot: dict[str, Any],
+    page_info_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    source: dict[str, Any],
+) -> SectionProducerResult:
+    page_info = _dict(page_info_snapshot)
+    view_type = _text(page_info.get("viewType")).lower()
+    patches: dict[str, dict[str, Any]] = {}
+    if view_type in {"tree", "list", "kanban", "pivot", "graph"}:
+        action_contract = _dict(action_snapshot)
+        surface_policies = {
+            **deepcopy(_dict(source.get("surface_policies"))),
+            **deepcopy(_dict(action_contract.get("surfacePolicies"))),
+        }
+        surface_policies.setdefault("filters_primary_max", 4)
+        surface_policies.setdefault("filters_max", 8)
+        surface_policies.setdefault("actions_primary_max", 3)
+        surface_policies.setdefault("actions_max", 8)
+        if view_type not in {"pivot", "graph"}:
+            surface_policies.setdefault("delete_mode", "none")
+            surface_policies.setdefault("batch_policy", {
+                "enabled": False,
+                "active_field": "",
+                "archive_value": None,
+                "activate_value": None,
+                "delete_allowed": False,
+                "delete_only_mode": False,
+                "delete_mode": "none",
+                "available_actions": [],
+                "execution_intents": {},
+                "execution_operations": {},
+            })
+            surface_policies.setdefault("selection_policy", {
+                "enabled": True,
+                "mode": "multiple",
+                "scope": "current_page",
+                "requires_batch_action": False,
+                "action_source": "batch_policy.available_actions",
+            })
+            surface_policies.setdefault("collection_capabilities", {
+                "enabled": False,
+                "actions": [],
+            })
+            surface_policies.setdefault("record_open_policy", {
+                "carry_query_mode": "preserve",
+            })
+            native_view = _dict(_dict(source.get("views")).get(
+                "tree" if view_type == "list" else view_type
+            ))
+            native_capabilities = _dict(native_view.get("capabilities"))
+            effective_rights = _dict(
+                _dict(_dict(status_snapshot).get("globalStatus")).get(
+                    "effectiveRecordCapabilities"
+                )
+            )
+            if (
+                view_type in {"tree", "list"}
+                and not _list(_dict(surface_policies.get("collection_capabilities")).get("actions"))
+                and native_capabilities.get("can_import") is True
+                and effective_rights.get("create") is True
+            ):
+                capabilities = build_collection_capabilities(
+                    selection_actions=[],
+                    rights=effective_rights,
+                    fields_map=_dict(source.get("fields")),
+                    has_list_view=True,
+                )
+                if capabilities.get("actions"):
+                    surface_policies["collection_capabilities"] = capabilities
+            from .batch_result_protocol import batch_result_policy
+            from .import_idempotency_protocol import import_idempotency_policy
+
+            surface_policies["batch_failure_results"] = batch_result_policy()
+            surface_policies["import_idempotency"] = import_idempotency_policy()
+        patches = {
+            "actionContract": {"surfacePolicies": surface_policies},
+        }
+    return {
+        "owner": "R2",
+        "paths": ("actionContract/surfacePolicies",),
+        "patches": patches,
+    }
+
+
+def _apply_collection_action_policy(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    action_contract["surfacePolicies"] = _sync_contract_value(
+        action_contract.get("surfacePolicies"),
+        patch["surfacePolicies"],
+    )
+    contract["actionContract"] = action_contract
 
 
 def _ensure_native_surface_policies(
     contract: dict[str, Any],
     source: dict[str, Any],
 ) -> None:
-    """Publish shared collection controls and list-specific policies."""
-
-    _complete_native_list_primary_field(contract, source)
-    view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
-    if view_type not in {"tree", "list", "kanban", "pivot", "graph"}:
-        return
-    action_contract = _dict(contract.get("actionContract"))
-    surface_policies = _dict(action_contract.get("surfacePolicies"))
-    source_policies = _dict(source.get("surface_policies"))
-    surface_policies = {**deepcopy(source_policies), **surface_policies}
-    surface_policies.setdefault("filters_primary_max", 4)
-    surface_policies.setdefault("filters_max", 8)
-    surface_policies.setdefault("actions_primary_max", 3)
-    surface_policies.setdefault("actions_max", 8)
-    action_contract["surfacePolicies"] = surface_policies
-    contract["actionContract"] = action_contract
-    if view_type in {"pivot", "graph"}:
-        return
-    layout_contract = _dict(contract.get("layoutContract"))
-    list_profile = _dict(layout_contract.get("listProfile"))
-    if list_profile and not _dict(list_profile.get("preference_policy")):
-        source_profile = _dict(source.get("list_profile"))
-        declared_preference = _dict(source_profile.get("preference_policy"))
-        columns = [
-            _text(value)
-            for value in _list(list_profile.get("columns"))
-            if _text(value)
-        ]
-        preference_policy = {
-            "scope": "ui_only",
-            "allow_visibility": True,
-            "allow_order": view_type != "kanban",
-            "allow_width": True,
-            "locked_columns": [],
-            **declared_preference,
-            "must_request_columns": columns,
-        }
-        list_profile["preference_policy"] = preference_policy
-        layout_contract["listProfile"] = list_profile
-        contract["layoutContract"] = layout_contract
-    surface_policies.setdefault("delete_mode", "none")
-    surface_policies.setdefault("batch_policy", {
-        "enabled": False,
-        "active_field": "",
-        "archive_value": None,
-        "activate_value": None,
-        "delete_allowed": False,
-        "delete_only_mode": False,
-        "delete_mode": "none",
-        "available_actions": [],
-        "execution_intents": {},
-        "execution_operations": {},
-    })
-    surface_policies.setdefault("selection_policy", {
-        "enabled": True,
-        "mode": "multiple",
-        "scope": "current_page",
-        "requires_batch_action": False,
-        "action_source": "batch_policy.available_actions",
-    })
-    surface_policies.setdefault("collection_capabilities", {
-        "enabled": False,
-        "actions": [],
-    })
-    surface_policies.setdefault("record_open_policy", {
-        "carry_query_mode": "preserve",
-    })
+    """Evaluate C1 layout and R2 collection policies before atomic application."""
     page_info = _dict(contract.get("pageInfo"))
-    view_type = _text(page_info.get("viewType")).lower()
-    native_view = _dict(_dict(source.get("views")).get("tree" if view_type == "list" else view_type))
-    native_capabilities = _dict(native_view.get("capabilities"))
-    effective_rights = _dict(
-        _dict(_dict(contract.get("statusContract")).get("globalStatus")).get(
-            "effectiveRecordCapabilities"
-        )
+    layout_contract = _dict(contract.get("layoutContract"))
+    primary_result = _complete_native_list_primary_field(
+        page_info,
+        layout_contract,
+        source,
     )
-    if (
-        view_type in {"tree", "list"}
-        and not _list(_dict(surface_policies.get("collection_capabilities")).get("actions"))
-        and native_capabilities.get("can_import") is True
-        and effective_rights.get("create") is True
-    ):
-        capabilities = build_collection_capabilities(
-            selection_actions=[],
-            rights=effective_rights,
-            fields_map=_dict(source.get("fields")),
-            has_list_view=True,
-        )
-        if capabilities.get("actions"):
-            surface_policies["collection_capabilities"] = capabilities
-    from .batch_result_protocol import batch_result_policy
-    from .import_idempotency_protocol import import_idempotency_policy
+    primary_patch = primary_result["patches"].get("layoutContract")
+    projected_layout = dict(layout_contract)
+    if primary_patch:
+        projected_layout["listProfile"] = primary_patch["listProfile"]
+    layout_result = _produce_collection_layout_policy(
+        page_info,
+        projected_layout,
+        source,
+    )
+    action_result = _produce_collection_action_policy(
+        _dict(contract.get("actionContract")),
+        page_info,
+        _dict(contract.get("statusContract")),
+        source,
+    )
+    _apply_collection_layout_policy(contract, primary_result)
+    _apply_collection_layout_policy(contract, layout_result)
+    _apply_collection_action_policy(contract, action_result)
 
-    surface_policies["batch_failure_results"] = batch_result_policy()
-    surface_policies["import_idempotency"] = import_idempotency_policy()
-    action_contract["surfacePolicies"] = surface_policies
-    contract["actionContract"] = action_contract
+
+def _produce_ui_contract_tree_header_actions(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    page_info_snapshot: dict[str, Any],
+    ui: dict[str, Any],
+) -> SectionProducerResult:
+    """Project tree header buttons through the page header channel."""
+
+    view_type = _text(page_info_snapshot.get("viewType")).lower()
+    views = _dict(ui.get("views"))
+    view = _dict(views.get("tree") or views.get("list"))
+    rows = []
+    if view_type in {"tree", "list"}:
+        for row in _list(view.get("header_buttons")):
+            if not isinstance(row, dict):
+                continue
+            native_identity = _dict(
+                row.get("native_identity") or row.get("nativeIdentity")
+            )
+            locator = _text(
+                native_identity.get("native_locator")
+                or native_identity.get("nativeLocator")
+            )
+            projection_region = _text(
+                native_identity.get("projection_region")
+                or native_identity.get("projectionRegion")
+            )
+            if locator and "/header[" not in locator:
+                raise ValueError("NATIVE_TREE_HEADER_ACTION_LOCATOR_MISMATCH")
+            if projection_region and projection_region != "header_buttons":
+                raise ValueError("NATIVE_TREE_HEADER_ACTION_REGION_MISMATCH")
+            payload = _dict(row.get("payload"))
+            method = _text(
+                payload.get("method")
+                or _dict(row.get("button")).get("name")
+                or row.get("name")
+            )
+            if not method:
+                raise ValueError("NATIVE_TREE_HEADER_ACTION_IDENTITY_MISSING")
+            button_type = _text(
+                payload.get("type") or _dict(row.get("button")).get("type"),
+                "object",
+            ).lower()
+            rows.append({
+                **row,
+                "key": method,
+                "name": method,
+                "button": {
+                    **_dict(row.get("button")),
+                    "name": method,
+                    "type": button_type,
+                },
+                "trigger": "click",
+                "target_scope": "page",
+                "execution_scope": (
+                    "navigation"
+                    if button_type in {"action", "url"}
+                    else row.get("execution_scope")
+                ),
+                "source_widget_id": "page.header",
+                "source_channel": "native_tree_toolbar_action",
+            })
+    return _produce_appended_actions(
+        action_snapshot,
+        status_snapshot,
+        rows,
+        source_widget_id="page.header",
+    )
 
 
 def _append_ui_contract_tree_header_actions(
     contract: dict[str, Any],
     ui: dict[str, Any],
 ) -> None:
-    """Project tree header buttons through the page header channel."""
+    result = _produce_ui_contract_tree_header_actions(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        ui,
+    )
+    _apply_appended_actions(contract, result)
 
-    view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
-    if view_type not in {"tree", "list"}:
-        return
-    views = _dict(ui.get("views"))
-    view = _dict(views.get("tree") or views.get("list"))
-    rows = []
-    for row in _list(view.get("header_buttons")):
-        if not isinstance(row, dict):
-            continue
-        native_identity = _dict(
-            row.get("native_identity") or row.get("nativeIdentity")
+
+def _produce_registered_kanban_row_action(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    page_info_snapshot: dict[str, Any],
+    native_action_snapshot: dict[str, Any],
+    *,
+    model: str,
+    view_type: str,
+    ui: dict[str, Any],
+    source: dict[str, Any],
+) -> SectionProducerResult:
+    action = _KANBAN_ROW_ACTION_REGISTRY.get((_text(model), _text(view_type)))
+    rows: list[dict[str, Any]] = []
+    if action:
+        existing_rows = _list(_dict(action_snapshot).get("actionRuleList"))
+        already_projected = any(
+            isinstance(row, dict)
+            and (
+                _text(row.get("triggerType")) == "row_click"
+                or _text(row.get("sourceWidgetId")) == "page.row"
+            )
+            for row in existing_rows
         )
-        locator = _text(
-            native_identity.get("native_locator")
-            or native_identity.get("nativeLocator")
-        )
-        projection_region = _text(
-            native_identity.get("projection_region")
-            or native_identity.get("projectionRegion")
-        )
-        if locator and "/header[" not in locator:
-            raise ValueError("NATIVE_TREE_HEADER_ACTION_LOCATOR_MISMATCH")
-        if projection_region and projection_region != "header_buttons":
-            raise ValueError("NATIVE_TREE_HEADER_ACTION_REGION_MISMATCH")
-        payload = _dict(row.get("payload"))
-        method = _text(
-            payload.get("method")
-            or _dict(row.get("button")).get("name")
-            or row.get("name")
-        )
-        if not method:
-            raise ValueError("NATIVE_TREE_HEADER_ACTION_IDENTITY_MISSING")
-        button_type = _text(
-            payload.get("type") or _dict(row.get("button")).get("type"),
-            "object",
-        ).lower()
-        rows.append({
-            **row,
-            "key": method,
-            "name": method,
-            "button": {
-                **_dict(row.get("button")),
-                "name": method,
-                "type": button_type,
-            },
-            "trigger": "click",
-            "target_scope": "page",
-            "execution_scope": (
-                "navigation"
-                if button_type in {"action", "url"}
-                else row.get("execution_scope")
-            ),
-            "source_widget_id": "page.header",
-            "source_channel": "native_tree_toolbar_action",
-        })
-    _append_actions(
-        contract,
+        if not already_projected:
+            action = deepcopy(action)
+            target = _dict(action.get("target"))
+            projection_context = {
+                "pageInfo": deepcopy(_dict(page_info_snapshot)),
+                "nativeActionContract": deepcopy(
+                    _dict(native_action_snapshot)
+                ),
+                "statusContract": deepcopy(_dict(status_snapshot)),
+            }
+            if _default_native_row_open(action, target):
+                if _row_open_view_available(projection_context):
+                    _complete_native_row_record_entry(
+                        projection_context,
+                        ui,
+                        action,
+                        target,
+                        source=source,
+                    )
+                    if target.get("record_entry"):
+                        action["source_channel"] = "contract_kanban_row_action"
+                else:
+                    action = None
+            if action is not None:
+                rows = [action]
+    return _produce_appended_actions(
+        action_snapshot,
+        status_snapshot,
         rows,
-        source_widget_id="page.header",
+        source_widget_id="page.row",
     )
 
 
 def _append_registered_kanban_row_action(
-    contract: dict[str, Any], *, model: str, view_type: str, ui: dict[str, Any], source: dict[str, Any],
+    contract: dict[str, Any],
+    *,
+    model: str,
+    view_type: str,
+    ui: dict[str, Any],
+    source: dict[str, Any],
 ) -> None:
-    action = _KANBAN_ROW_ACTION_REGISTRY.get((_text(model), _text(view_type)))
-    if not action:
-        return
-    rows = _list(_dict(contract.get("actionContract")).get("actionRuleList"))
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        if _text(row.get("triggerType")) == "row_click" or _text(row.get("sourceWidgetId")) == "page.row":
-            return
-    action = deepcopy(action)
-    target = _dict(action.get("target"))
-    if _default_native_row_open(action, target):
-        if not _row_open_view_available(contract):
-            return
-        _complete_native_row_record_entry(contract, ui, action, target, source=source)
-        if target.get("record_entry"):
-            action["source_channel"] = "contract_kanban_row_action"
-    _append_actions(contract, [action], source_widget_id="page.row")
+    result = _produce_registered_kanban_row_action(
+        _dict(contract.get("actionContract")),
+        _dict(contract.get("statusContract")),
+        _dict(contract.get("pageInfo")),
+        _dict(contract.get("nativeActionContract")),
+        model=model,
+        view_type=view_type,
+        ui=ui,
+        source=source,
+    )
+    _apply_appended_actions(contract, result)
 
 
 def _assemble_unknown(source: dict[str, Any], *, client_type: str, request_id: str) -> dict[str, Any]:

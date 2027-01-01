@@ -4,25 +4,26 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 
 ## Summary
 
-- Split-plan files: `114`
+- Split-plan files: `116`
 - P0: `0`
-- P1: `46`
+- P1: `48`
 - P2: `68`
 
 ## Queue
 
 | Priority | Lines | Owner | File | Decomposition Direction |
 | --- | ---: | --- | --- | --- |
+| P1 | 10438 | Platform owner | `addons/smart_core/core/unified_page_contract_v2_assembler.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 8624 | DevOps owner | `scripts/audit/approval_authority_audit.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 8371 | DevOps owner | `scripts/verify/test_frontend_dev_incremental.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 8334 | DevOps owner | `scripts/verify/frontend_dev_incremental.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P1 | 8326 | Platform owner | `addons/smart_core/core/unified_page_contract_v2_assembler.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 7673 | Construction backend owner | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P1 | 7328 | Platform owner | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
-| P1 | 7303 | Platform owner | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
+| P1 | 7310 | Platform owner | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P1 | 7111 | DevOps owner | `scripts/verify/frontend_scene_component_bridge_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P1 | 6509 | Architecture owner | `addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P1 | 5273 | DevOps owner | `scripts/verify/business_config_approval_runtime_smoke.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P1 | 5115 | Platform owner | `addons/smart_core/handlers/ui_contract_v2.py` | Extract parsing, validation, assembly, and response mapping into owned services. |
+| P1 | 5129 | Platform owner | `addons/smart_core/handlers/ui_contract_v2.py` | Extract parsing, validation, assembly, and response mapping into owned services. |
 | P1 | 5028 | DevOps owner | `scripts/verify/local_dev_candidate_visual_smoke.mjs` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 4979 | DevOps owner | `scripts/verify/test_payment_approval_state_machine.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 4925 | Platform owner | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` | Separate parser/assembler/dispatcher responsibilities and preserve backend source-of-truth boundary. |
@@ -54,6 +55,7 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P1 | 1847 | Platform owner | `addons/smart_core/delivery/release_operator_read_model_service.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 1815 | Platform owner | `addons/smart_core/core/page_contracts_builder.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 1684 | Platform owner | `addons/smart_core/core/scene_ready_contract_builder.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P1 | 1659 | Platform owner | `addons/smart_core/handlers/ui_contract_v2_projection.py` | Extract parsing, validation, assembly, and response mapping into owned services. |
 | P1 | 1657 | Platform owner | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P1 | 1656 | Platform owner | `addons/smart_core/app_config_engine/models/app_view_config.py` | Separate parser/assembler/dispatcher responsibilities and preserve backend source-of-truth boundary. |
 | P1 | 1564 | Platform owner | `addons/smart_core/tests/test_load_contract_response_cache.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
@@ -81,7 +83,7 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 | P2 | 2111 | DevOps owner | `scripts/verify/frontend_professional_component_registry_guard.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2086 | Construction backend owner | `addons/smart_construction_core/models/support/business_role.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2068 | DevOps owner | `scripts/audit/generate_change_impact_verification_inventory.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
-| P2 | 2045 | DevOps owner | `scripts/verify/test_coverage_registry.yaml` | Define owner-specific decomposition plan before adding unrelated behavior. |
+| P2 | 2055 | DevOps owner | `scripts/verify/test_coverage_registry.yaml` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2043 | Construction backend owner | `addons/smart_construction_core/models/core/project_core.py` | Extract service methods for cross-model workflow, amount, and policy logic. |
 | P2 | 2037 | DevOps owner | `scripts/audit/build_role_authority_matrix.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P2 | 2004 | Construction backend owner | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |

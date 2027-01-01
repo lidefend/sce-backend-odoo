@@ -1,0 +1,47 @@
+schema_version: 1
+
+goal:
+  id: P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04
+  title: "Contract V2 分节生产、持久恢复与交付成本真实采样"
+  status: active
+  formal_product_layer: "P4 governed runtime observation supporting P0 architecture research"
+  layer_target: >-
+    Current-main contract delivery observation in a disposable, source-bound
+    acceptance-fixture test database.
+  module:
+    - smart_construction_acceptance_fixture
+  standard_vs_user_specific: platform_kernel_product
+  objective: >-
+    Obtain real current-main Contract V2 samples for representative project,
+    contract, settlement, payment and approval pages, separating native source
+    production, process hot reuse and database-persisted source recovery while
+    proving contract semantic equality; establish explicit section ownership
+    for the existing producer through S7 and use S8/S9 evidence to decide
+    whether persisted final-contract compilation is worth implementing.
+  why_here:
+    - Acceptance fixture already builds deterministic companies, roles and business records.
+    - The existing local.test runner binds the source tree, disposable database and nonzero test execution.
+    - The observation belongs to P4 research tooling and does not alter product delivery.
+  why_not_elsewhere:
+    - Do not repair or upgrade sc_dev_demo.
+    - Do not persist final Contract V2, change cache identity, add database structures, or skip runtime authorization.
+    - Do not add a new environment, port, volume or credential authority.
+    - Producer changes are limited to ownership extraction that preserves the current authoritative inputs, section semantics and delivery path.
+  blast_radius:
+    - Add one test-only contract-delivery observation class under smart_construction_acceptance_fixture.
+    - Extract ownership boundaries inside the existing Contract V2 producer without adding a second producer or delivery path.
+    - Run only in a disposable local.test attempt cloned from the managed acceptance fixture template.
+  acceptance:
+    - All five representative pages dispatch successfully for declared fixture roles.
+    - Every sampled delivery carries a valid contract seal and semantic digest.
+    - Cold, hot and process-hot-cache-cleared phases are separately identified.
+    - The report contains P50, P95, SQL counts, stage timings and section-level semantic digests.
+    - Semantic differences across structurally identical samples are either zero or explained.
+    - Permission revocation, restrictive record rules, enterprise configuration changes and native View changes cannot reuse stale authorization or source entries.
+    - Final persistence receives no implementation authorization unless an independent shadow runtime proves zero semantic difference and the declared P95/SQL thresholds.
+  exclusions:
+    - No persisted final-contract implementation or production-path cache reuse.
+    - No persistent database mutation outside the disposable test attempt.
+    - No claim of a true Odoo restart until a second exact-database process confirms it.
+  rollback: >-
+    Remove the test-only observation class; no product runtime or persistent data changes remain.

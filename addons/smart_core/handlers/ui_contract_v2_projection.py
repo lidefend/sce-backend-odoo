@@ -6,8 +6,9 @@ from copy import deepcopy
 from typing import Any
 
 from . import ui_contract_v2_adapters as _adapters
+from ..core.contract_section_result import SectionProducerResult
 from ..core.unified_page_contract_v2_assembler import (
-    align_collection_import_with_effective_create,
+    _produce_collection_import_alignment,
     declare_container_columns,
     hydrate_final_layout_modifier_status,
 )
@@ -269,10 +270,9 @@ def _stable_container_id(value: Any, fallback: str) -> str:
     return normalized if normalized[0].isascii() and normalized[0].isalpha() else f"id.{normalized}"
 
 
-def normalize_post_projected_container_tree(
-    contract: dict[str, Any],
-    container_tree: list[Any],
-) -> list[Any]:
+def _produce_normalized_projected_container_tree(
+    container_tree_snapshot: list[Any],
+) -> SectionProducerResult:
     """Restore the formal V2 container invariant after late projections.
 
     The assembler owns the original normalized tree.  A late projection may
@@ -281,31 +281,7 @@ def normalize_post_projected_container_tree(
     and status verdicts are preserved; only missing structural facts are
     completed deterministically.
     """
-    status_contract = contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {}
-    container_status = (
-        status_contract.get("containerStatus")
-        if isinstance(status_contract.get("containerStatus"), list)
-        else []
-    )
-    # A projection may register a verdict before the node identity is
-    # normalized (for example a raw native button name).  Reconcile the
-    # registry first so each container keeps exactly one formal identity and no
-    # row survives beside the node it describes.
-    reconciled_status: list[Any] = []
-    status_ids: set[str] = set()
-    for row in container_status:
-        if not isinstance(row, dict):
-            continue
-        raw_id = str(row.get("containerId") or "").strip()
-        if not raw_id:
-            continue
-        container_id = _stable_container_id(raw_id, "container")
-        if container_id in status_ids:
-            continue
-        row["containerId"] = container_id
-        status_ids.add(container_id)
-        reconciled_status.append(row)
-    container_status = reconciled_status
+    container_tree = deepcopy(container_tree_snapshot)
     seen_ids: set[str] = set()
 
     def normalize(nodes: list[Any], parent_id: str, inherited_leaf_span: int | None = None) -> list[Any]:
@@ -452,9 +428,6 @@ def normalize_post_projected_container_tree(
                         widget[widget_key] = deepcopy(owner.get(source_key))
                 normalized_widgets.append(widget)
             node["widgetList"] = normalized_widgets
-            if container_id not in status_ids:
-                container_status.append({"containerId": container_id, "visible": True, "disabled": False})
-                status_ids.add(container_id)
             out.append(node)
         return out
 
@@ -474,9 +447,123 @@ def normalize_post_projected_container_tree(
             validate_widget_owners(node.get("children") if isinstance(node.get("children"), list) else [])
 
     validate_widget_owners(normalized)
-    status_contract["containerStatus"] = container_status
-    contract["statusContract"] = status_contract
-    return normalized
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/containerTree",),
+        "patches": {"layoutContract": {"containerTree": normalized}},
+    }
+
+
+def _produce_reconciled_container_status(
+    status_snapshot: dict[str, Any],
+    layout_tree_snapshot: list[Any],
+) -> SectionProducerResult:
+    """Reconcile container status against a C1-normalized layout tree."""
+    status_contract = status_snapshot if isinstance(status_snapshot, dict) else {}
+    container_status = (
+        status_contract.get("containerStatus")
+        if isinstance(status_contract.get("containerStatus"), list)
+        else []
+    )
+    reconciled_status: list[Any] = []
+    status_ids: set[str] = set()
+    for row in container_status:
+        if not isinstance(row, dict):
+            continue
+        raw_id = str(row.get("containerId") or "").strip()
+        if not raw_id:
+            continue
+        container_id = _stable_container_id(raw_id, "container")
+        if container_id in status_ids:
+            continue
+        normalized_row = dict(row)
+        normalized_row["containerId"] = container_id
+        status_ids.add(container_id)
+        reconciled_status.append(normalized_row)
+
+    def append_missing_statuses(nodes: list[Any]) -> None:
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            children = node.get("children")
+            if isinstance(children, list):
+                append_missing_statuses(children)
+            container_id = str(node.get("containerId") or "").strip()
+            if container_id and container_id not in status_ids:
+                reconciled_status.append({
+                    "containerId": container_id,
+                    "visible": True,
+                    "disabled": False,
+                })
+                status_ids.add(container_id)
+
+    layout_tree = layout_tree_snapshot if isinstance(layout_tree_snapshot, list) else []
+    append_missing_statuses(layout_tree)
+    return {
+        "owner": "R1",
+        "paths": ("statusContract/containerStatus",),
+        "patches": {
+            "statusContract": {"containerStatus": reconciled_status},
+        },
+    }
+
+
+def _sync_projected_container_value(current_value: Any, computed_value: Any) -> Any:
+    """Apply detached producer results without replacing existing node identities."""
+    if isinstance(current_value, dict) and isinstance(computed_value, dict):
+        for key in list(current_value):
+            if key not in computed_value:
+                current_value.pop(key)
+        for key, value in computed_value.items():
+            if key in current_value:
+                current_value[key] = _sync_projected_container_value(
+                    current_value[key],
+                    value,
+                )
+            else:
+                current_value[key] = value
+        return current_value
+    if isinstance(current_value, list) and isinstance(computed_value, list):
+        common_length = min(len(current_value), len(computed_value))
+        for index in range(common_length):
+            current_value[index] = _sync_projected_container_value(
+                current_value[index],
+                computed_value[index],
+            )
+        if len(current_value) > len(computed_value):
+            del current_value[common_length:]
+        elif len(computed_value) > len(current_value):
+            current_value.extend(computed_value[common_length:])
+        return current_value
+    return computed_value
+
+
+def normalize_post_projected_container_tree(
+    contract: dict[str, Any],
+    container_tree: list[Any],
+) -> list[Any]:
+    """Apply C1 layout normalization, then reconcile only R1 container status."""
+    status_contract = contract.get("statusContract")
+    if not isinstance(status_contract, dict):
+        status_contract = {}
+    layout_result = _produce_normalized_projected_container_tree(container_tree)
+    normalized_tree = layout_result["patches"]["layoutContract"]["containerTree"]
+    status_result = _produce_reconciled_container_status(
+        status_contract,
+        normalized_tree,
+    )
+    applied_tree = (
+        _sync_projected_container_value(container_tree, normalized_tree)
+        if isinstance(container_tree, list)
+        else normalized_tree
+    )
+    status_contract["containerStatus"] = _sync_projected_container_value(
+        status_contract.get("containerStatus"),
+        status_result["patches"]["statusContract"]["containerStatus"],
+    )
+    if contract.get("statusContract") is not status_contract:
+        contract["statusContract"] = status_contract
+    return applied_tree
 
 
 # How a component renders is a frontend concern.  The contract declares the
@@ -491,12 +578,26 @@ CONTRACT_FORBIDDEN_COMPONENT_RENDER_KEYS = (
 )
 
 
+def _produce_normalized_component_registry(
+    layout: dict[str, Any],
+) -> SectionProducerResult:
+    normalized = dict(layout or {})
+    normalized.pop("componentRegistry", None)
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract",),
+        "patches": {"layoutContract": normalized},
+    }
+
+
 def normalize_component_registry_entries(contract: dict[str, Any]) -> None:
     """Retired V2.7 compatibility hook; component registry is a frontend fact."""
     if not isinstance(contract, dict):
         return
     layout = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}
-    layout.pop("componentRegistry", None)
+    result = _produce_normalized_component_registry(layout)
+    layout.clear()
+    layout.update(result["patches"]["layoutContract"])
     contract["layoutContract"] = layout
 
 
@@ -513,15 +614,33 @@ CONTRACT_FORBIDDEN_LAYOUT_HINT_RENDER_KEYS = (
 )
 
 
+def _produce_normalized_layout_hints(
+    layout: dict[str, Any],
+) -> SectionProducerResult:
+    normalized = dict(layout or {})
+    hints = (
+        normalized.get("layoutHints")
+        if isinstance(normalized.get("layoutHints"), dict)
+        else {}
+    )
+    for forbidden in CONTRACT_FORBIDDEN_LAYOUT_HINT_RENDER_KEYS:
+        hints.pop(forbidden, None)
+    normalized["layoutHints"] = hints
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/layoutHints",),
+        "patches": {"layoutContract": normalized},
+    }
+
+
 def normalize_layout_hints_entries(contract: dict[str, Any]) -> None:
     """Strip renderer-layout implementation from the delivered layout hints."""
     if not isinstance(contract, dict):
         return
     layout = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}
-    hints = layout.get("layoutHints") if isinstance(layout.get("layoutHints"), dict) else {}
-    for forbidden in CONTRACT_FORBIDDEN_LAYOUT_HINT_RENDER_KEYS:
-        hints.pop(forbidden, None)
-    layout["layoutHints"] = hints
+    result = _produce_normalized_layout_hints(layout)
+    layout.clear()
+    layout.update(result["patches"]["layoutContract"])
     contract["layoutContract"] = layout
 
 
@@ -536,20 +655,57 @@ def normalize_final_layout_contract(contract: dict[str, Any]) -> None:
     normalize_layout_hints_entries(contract)
 
 
+def _produce_v2_container_tree(
+    layout: dict[str, Any],
+    container_tree: list[Any],
+) -> SectionProducerResult:
+    normalized = dict(layout or {})
+    normalized["containerTree"] = container_tree
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/containerTree",),
+        "patches": {"layoutContract": normalized},
+    }
+
+
 def set_v2_container_tree(contract: dict[str, Any], container_tree: list[Any]) -> None:
     if not isinstance(contract, dict):
         return
     layout_contract = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}
-    layout_contract["containerTree"] = container_tree
+    result = _produce_v2_container_tree(layout_contract, container_tree)
+    layout_contract.clear()
+    layout_contract.update(result["patches"]["layoutContract"])
     contract["layoutContract"] = layout_contract
+
+
+def _produce_v2_widget_status(
+    status: dict[str, Any],
+    widget_status: list[dict[str, Any]],
+) -> SectionProducerResult:
+    normalized = dict(status or {})
+    normalized["widgetStatus"] = widget_status
+    return {
+        "owner": "R1",
+        "paths": ("statusContract/widgetStatus",),
+        "patches": {"statusContract": normalized},
+    }
 
 
 def set_v2_widget_status(contract: dict[str, Any], widget_status: list[dict[str, Any]]) -> None:
     if not isinstance(contract, dict):
         return
-    status_contract = contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {}
-    status_contract["widgetStatus"] = widget_status
-    contract["statusContract"] = status_contract
+    status_contract = (
+        contract.get("statusContract")
+        if isinstance(contract.get("statusContract"), dict)
+        else {}
+    )
+    result = _produce_v2_widget_status(status_contract, widget_status)
+    status_contract["widgetStatus"] = _sync_projected_container_value(
+        status_contract.get("widgetStatus"),
+        result["patches"]["statusContract"]["widgetStatus"],
+    )
+    if contract.get("statusContract") is not status_contract:
+        contract["statusContract"] = status_contract
 
 
 def set_v2_data_meta(contract: dict[str, Any], patch: dict[str, Any]) -> None:
@@ -598,46 +754,17 @@ def project_v2_collaboration_policies(contract: dict[str, Any], env: Any, *, mod
         contract["actionContract"]["surfacePolicies"].update(policies)
 
 
-def project_v2_source_policies(
-    contract: dict[str, Any],
+def _produce_layout_list_profile_source_policy(
+    layout_snapshot: dict[str, Any],
     source_contract: dict[str, Any],
     *,
     source_kind: str,
     no_business_fact_authority: bool,
-) -> None:
-    if not isinstance(contract, dict) or not isinstance(source_contract, dict):
-        return
-    if isinstance(source_contract.get("delete_policy"), dict):
-        delete_policy = dict(source_contract.get("delete_policy") or {})
-        action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
-        action_contract["deletePolicy"] = _adapters.v2_policy_projection(
-            delete_policy,
-            source_kind=source_kind,
-            no_business_fact_authority=no_business_fact_authority,
-            runtime_carrier="ui.contract.v2.actionContract.deletePolicy",
-            source_key="delete_policy",
-        )
-        contract["actionContract"] = action_contract
-    if isinstance(source_contract.get("surface_policies"), dict):
-        surface_policies = deepcopy(source_contract.get("surface_policies") or {})
-        action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
-        action_contract["surfacePolicies"] = _adapters.v2_policy_projection(
-            surface_policies,
-            source_kind=source_kind,
-            no_business_fact_authority=no_business_fact_authority,
-            runtime_carrier="ui.contract.v2.actionContract.surfacePolicies",
-            source_key="surface_policies",
-        )
-        contract["actionContract"] = action_contract
-        effective_rights = (
-            contract.get("statusContract", {})
-            .get("globalStatus", {})
-            .get("effectiveRecordCapabilities", {})
-        )
-        align_collection_import_with_effective_create(contract, effective_rights)
+) -> SectionProducerResult:
+    patches: dict[str, dict[str, Any]] = {}
     if isinstance(source_contract.get("list_profile"), dict):
         list_profile = deepcopy(source_contract.get("list_profile") or {})
-        layout_contract = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}
+        layout_contract = layout_snapshot if isinstance(layout_snapshot, dict) else {}
         existing_profile = (
             deepcopy(layout_contract.get("listProfile"))
             if isinstance(layout_contract.get("listProfile"), dict)
@@ -652,18 +779,171 @@ def project_v2_source_policies(
         )
         # The list policy is authoritative for the keys it projects, but it must
         # not erase independent native-view semantics already assembled into the
-        # same profile (for example collection_presentation).  Those semantics
-        # still use the standard list data source and Odoo model authority.
+        # same profile (for example collection_presentation).
         existing_profile.update(projected_profile)
-        layout_contract["listProfile"] = existing_profile
-        contract["layoutContract"] = layout_contract
-        sync_v2_list_widget_status_from_profile(contract, source_contract)
+        patches = {
+            "layoutContract": {"listProfile": existing_profile},
+        }
+    return {
+        "owner": "C1",
+        "paths": ("layoutContract/listProfile",),
+        "patches": patches,
+    }
 
 
-def sync_v2_list_widget_status_from_profile(
+def _produce_action_source_policy(
+    action_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    source_contract: dict[str, Any],
+    *,
+    source_kind: str,
+    no_business_fact_authority: bool,
+) -> SectionProducerResult:
+    action_contract = dict(action_snapshot) if isinstance(action_snapshot, dict) else {}
+    patches: dict[str, dict[str, Any]] = {}
+    if isinstance(source_contract.get("delete_policy"), dict):
+        delete_policy = dict(source_contract.get("delete_policy") or {})
+        projected_delete = _adapters.v2_policy_projection(
+            delete_policy,
+            source_kind=source_kind,
+            no_business_fact_authority=no_business_fact_authority,
+            runtime_carrier="ui.contract.v2.actionContract.deletePolicy",
+            source_key="delete_policy",
+        )
+        action_contract["deletePolicy"] = projected_delete
+        patches["deletePolicy"] = projected_delete
+    if isinstance(source_contract.get("surface_policies"), dict):
+        surface_policies = deepcopy(source_contract.get("surface_policies") or {})
+        projected_surface = _adapters.v2_policy_projection(
+            surface_policies,
+            source_kind=source_kind,
+            no_business_fact_authority=no_business_fact_authority,
+            runtime_carrier="ui.contract.v2.actionContract.surfacePolicies",
+            source_key="surface_policies",
+        )
+        action_contract["surfacePolicies"] = projected_surface
+        status_contract = status_snapshot if isinstance(status_snapshot, dict) else {}
+        global_status = status_contract.get("globalStatus")
+        global_status = global_status if isinstance(global_status, dict) else {}
+        effective_rights = global_status.get("effectiveRecordCapabilities")
+        effective_rights = (
+            effective_rights if isinstance(effective_rights, dict) else {}
+        )
+        alignment = _produce_collection_import_alignment(
+            action_contract,
+            effective_rights,
+        )
+        aligned_action = alignment["patches"].get("actionContract")
+        if aligned_action:
+            action_contract["surfacePolicies"] = aligned_action["surfacePolicies"]
+        patches["surfacePolicies"] = action_contract["surfacePolicies"]
+    return {
+        "owner": "R2",
+        "paths": (
+            "actionContract/deletePolicy",
+            "actionContract/surfacePolicies",
+        ),
+        "patches": (
+            {"actionContract": patches}
+            if patches
+            else {}
+        ),
+    }
+
+
+def _apply_action_source_policy(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("actionContract")
+    if not patch:
+        return
+    action_contract = (
+        contract.get("actionContract")
+        if isinstance(contract.get("actionContract"), dict)
+        else {}
+    )
+    for key, value in patch.items():
+        action_contract[key] = _sync_projected_container_value(
+            action_contract.get(key),
+            value,
+        )
+    contract["actionContract"] = action_contract
+
+
+def _apply_layout_list_profile_source_policy(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("layoutContract")
+    if not patch:
+        return
+    layout_contract = (
+        contract.get("layoutContract")
+        if isinstance(contract.get("layoutContract"), dict)
+        else {}
+    )
+    layout_contract["listProfile"] = _sync_projected_container_value(
+        layout_contract.get("listProfile"),
+        patch["listProfile"],
+    )
+    contract["layoutContract"] = layout_contract
+
+
+def project_v2_source_policies(
     contract: dict[str, Any],
     source_contract: dict[str, Any],
+    *,
+    source_kind: str,
+    no_business_fact_authority: bool,
 ) -> None:
+    if not isinstance(contract, dict) or not isinstance(source_contract, dict):
+        return
+    action_snapshot = contract.get("actionContract")
+    action_snapshot = action_snapshot if isinstance(action_snapshot, dict) else {}
+    status_snapshot = contract.get("statusContract")
+    status_snapshot = status_snapshot if isinstance(status_snapshot, dict) else {}
+    layout_snapshot = contract.get("layoutContract")
+    layout_snapshot = layout_snapshot if isinstance(layout_snapshot, dict) else {}
+    page_info_snapshot = contract.get("pageInfo")
+    page_info_snapshot = page_info_snapshot if isinstance(page_info_snapshot, dict) else {}
+    action_result = _produce_action_source_policy(
+        action_snapshot,
+        status_snapshot,
+        source_contract,
+        source_kind=source_kind,
+        no_business_fact_authority=no_business_fact_authority,
+    )
+    layout_result = _produce_layout_list_profile_source_policy(
+        layout_snapshot,
+        source_contract,
+        source_kind=source_kind,
+        no_business_fact_authority=no_business_fact_authority,
+    )
+    status_result = None
+    layout_patch = layout_result["patches"].get("layoutContract")
+    if layout_patch:
+        projected_layout = dict(layout_snapshot)
+        projected_layout["listProfile"] = layout_patch["listProfile"]
+        status_result = _produce_list_widget_status_from_profile(
+            page_info_snapshot,
+            projected_layout,
+            status_snapshot,
+            source_contract,
+        )
+
+    _apply_action_source_policy(contract, action_result)
+    _apply_layout_list_profile_source_policy(contract, layout_result)
+    if status_result is not None:
+        _apply_list_widget_status_projection(contract, status_result)
+
+
+def _produce_list_widget_status_from_profile(
+    page_info_snapshot: dict[str, Any],
+    layout_snapshot: dict[str, Any],
+    status_snapshot: dict[str, Any],
+    source_contract: dict[str, Any],
+) -> SectionProducerResult:
     """Align table status without widening an unproven field.
 
     The recovery list is computed before assembly while the full native and
@@ -671,15 +951,16 @@ def sync_v2_list_widget_status_from_profile(
     status rows remain fail-closed. Native optional columns keep their
     existing authorization while the list profile sets their default visibility.
     """
-    page_info = contract.get("pageInfo") if isinstance(contract.get("pageInfo"), dict) else {}
-    if str(page_info.get("viewType") or page_info.get("view_type") or "").strip().lower() not in {"tree", "list"}:
-        return
-    profile = source_contract.get("list_profile") if isinstance(source_contract.get("list_profile"), dict) else {}
+    page_info = page_info_snapshot if isinstance(page_info_snapshot, dict) else {}
+    layout = layout_snapshot if isinstance(layout_snapshot, dict) else {}
+    status_contract = status_snapshot if isinstance(status_snapshot, dict) else {}
+    source = source_contract if isinstance(source_contract, dict) else {}
+    profile = source.get("list_profile") if isinstance(source.get("list_profile"), dict) else {}
     recoverable_fields = {
         str(name or "").strip()
         for name in (
-            source_contract.get("_canonical_list_visible_status_fields")
-            if isinstance(source_contract.get("_canonical_list_visible_status_fields"), list)
+            source.get("_canonical_list_visible_status_fields")
+            if isinstance(source.get("_canonical_list_visible_status_fields"), list)
             else []
         )
         if str(name or "").strip()
@@ -693,10 +974,11 @@ def sync_v2_list_widget_status_from_profile(
         )
         if str(name or "").strip()
     }
-    hidden_fields.difference_update(source_contract.get("_native_optional_list_fields") or [])
-    if not recoverable_fields and not hidden_fields:
-        return
-    layout = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}
+    hidden_fields.difference_update(source.get("_native_optional_list_fields") or [])
+    is_list = (
+        str(page_info.get("viewType") or page_info.get("view_type") or "").strip().lower()
+        in {"tree", "list"}
+    )
     containers = layout.get("containerTree") if isinstance(layout.get("containerTree"), list) else []
     table_widgets: dict[str, str] = {}
 
@@ -725,27 +1007,71 @@ def sync_v2_list_widget_status_from_profile(
                 if isinstance(children, list):
                     visit(children)
 
-    visit(containers)
-    if not table_widgets:
-        return
+    if is_list and (recoverable_fields or hidden_fields):
+        visit(containers)
+    patches: dict[str, dict[str, Any]] = {}
+    if table_widgets:
+        widget_status = [
+            dict(row) if isinstance(row, dict) else row
+            for row in (
+                status_contract.get("widgetStatus")
+                if isinstance(status_contract.get("widgetStatus"), list)
+                else []
+            )
+        ]
+        for row in widget_status:
+            if not isinstance(row, dict):
+                continue
+            widget_id = str(row.get("widgetId") or "").strip()
+            field_code = table_widgets.get(widget_id)
+            if not field_code:
+                continue
+            if field_code in hidden_fields:
+                row["visible"] = False
+                row["auth"] = "none"
+            elif field_code in recoverable_fields and row.get("visible") is False:
+                row["visible"] = True
+                if row.get("auth") == "none":
+                    row["auth"] = "read"
+        patches = {"statusContract": {"widgetStatus": widget_status}}
+    return {
+        "owner": "R1",
+        "paths": ("statusContract/widgetStatus",),
+        "patches": patches,
+    }
 
-    status_contract = contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {}
-    widget_status = status_contract.get("widgetStatus") if isinstance(status_contract.get("widgetStatus"), list) else []
-    for row in widget_status:
-        if not isinstance(row, dict):
-            continue
-        widget_id = str(row.get("widgetId") or "").strip()
-        field_code = table_widgets.get(widget_id)
-        if not field_code:
-            continue
-        if field_code in hidden_fields:
-            row["visible"] = False
-            row["auth"] = "none"
-        elif field_code in recoverable_fields and row.get("visible") is False:
-            row["visible"] = True
-            if row.get("auth") == "none":
-                row["auth"] = "read"
-    set_v2_widget_status(contract, widget_status)
+
+def _apply_list_widget_status_projection(
+    contract: dict[str, Any],
+    result: SectionProducerResult,
+) -> None:
+    patch = result["patches"].get("statusContract")
+    if not patch:
+        return
+    status_contract = (
+        contract.get("statusContract")
+        if isinstance(contract.get("statusContract"), dict)
+        else {}
+    )
+    status_contract["widgetStatus"] = _sync_projected_container_value(
+        status_contract.get("widgetStatus"),
+        patch["widgetStatus"],
+    )
+    contract["statusContract"] = status_contract
+
+
+def sync_v2_list_widget_status_from_profile(
+    contract: dict[str, Any],
+    source_contract: dict[str, Any],
+) -> None:
+    """Evaluate and apply the list widget status R1 projection."""
+    result = _produce_list_widget_status_from_profile(
+        contract.get("pageInfo") if isinstance(contract.get("pageInfo"), dict) else {},
+        contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {},
+        contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {},
+        source_contract,
+    )
+    _apply_list_widget_status_projection(contract, result)
 
 
 def apply_create_initialization(contract, source_contract, initialization):
