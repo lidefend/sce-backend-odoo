@@ -111,13 +111,8 @@ def _issue(
         runner,
         root,
         gh_config_dir,
-        "issue",
-        "view",
-        str(issue),
-        "--repo",
-        repository,
-        "--json",
-        "number,state,isPullRequest,url,title",
+        "api",
+        "repos/%s/issues/%d" % (repository, issue),
     )
     try:
         payload = json.loads(raw)
@@ -125,9 +120,9 @@ def _issue(
         raise IssueReconciliationError("GitHub issue response is not JSON") from exc
     if not isinstance(payload, dict) or payload.get("number") != issue:
         raise IssueReconciliationError("GitHub issue identity mismatch")
-    if payload.get("isPullRequest") is not False:
+    if payload.get("pull_request") is not None:
         raise IssueReconciliationError("target is a pull request, not an issue")
-    if not isinstance(payload.get("url"), str) or not payload["url"]:
+    if not isinstance(payload.get("html_url"), str) or not payload["html_url"]:
         raise IssueReconciliationError("GitHub issue URL is missing")
     if not isinstance(payload.get("title"), str) or not payload["title"]:
         raise IssueReconciliationError("GitHub issue title is missing")
@@ -217,7 +212,7 @@ def reconcile(
             "issue": issue,
             "repository": repository,
             "title": payload["title"],
-            "url": payload["url"],
+            "url": payload["html_url"],
             "state": "CLOSED",
             "expected_main": expected_main,
             "evidence_file": str(evidence_path.relative_to(root)),
@@ -266,7 +261,7 @@ def reconcile(
         "issue": issue,
         "repository": repository,
         "title": readback["title"],
-        "url": readback["url"],
+        "url": readback["html_url"],
         "state": "CLOSED",
         "expected_main": expected_main,
         "evidence_file": str(evidence_path.relative_to(root)),

@@ -55,14 +55,14 @@ class Fixture:
             return completed()
         if command[:2] == ["git", "ls-remote"]:
             return completed("%s\trefs/heads/main\n" % self.remote_main)
-        if command[:3] == ["gh", "issue", "view"]:
+        if command[:2] == ["gh", "api"] and command[2] == "repos/%s/issues/%d" % (REPOSITORY, ISSUE):
             return completed(
                 __import__("json").dumps(
                     {
                         "number": ISSUE,
                         "state": self.state,
-                        "isPullRequest": self.is_pull_request,
-                        "url": "https://example.invalid/issues/1568",
+                        "pull_request": {} if self.is_pull_request else None,
+                        "html_url": "https://example.invalid/issues/1568",
                         "title": "Verified issue",
                     }
                 )
@@ -106,6 +106,7 @@ class GitHubIssueReconciliationTest(unittest.TestCase):
         close = next(i for i, row in enumerate(fixture.calls) if row[:3] == ["gh", "issue", "close"])
         self.assertLess(comment, close)
         self.assertIn(fixture.calls[close][fixture.calls[close].index("--reason") + 1], {"completed"})
+        self.assertFalse(any(row[:3] == ["gh", "issue", "view"] for row in fixture.calls))
 
     def test_exact_marker_makes_closed_issue_reconciliation_idempotent(self):
         evidence_sha = hashlib.sha256(

@@ -5,7 +5,7 @@
     "title": "按主线实证收口 GitHub Issue",
     "status": "active",
     "kind": "governed_delivery",
-    "baseline_sha": "138a6f0e62872e9eb24e70b4512b56e3832e7b66",
+    "baseline_sha": "d2e0cec18a59f30a6c78a949fd46e5b952e30168",
     "formal_product_layer": "P4",
     "layer_target": "GitHub issue evidence reconciliation",
     "module": "ops/github-governance",
