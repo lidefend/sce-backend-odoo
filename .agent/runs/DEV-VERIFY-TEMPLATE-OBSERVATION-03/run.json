@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "id": "DEV-VERIFY-TEMPLATE-OBSERVATION-03",
+  "branch": "feature/template-observation-03-main",
+  "baseline_sha": "4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f",
+  "goal": ".agent/goals/DEV-VERIFY-TEMPLATE-OBSERVATION-03.yaml",
+  "record": "docs/ops/iterations/template_observation_03.md",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-TEMPLATE-OBSERVATION-03.yaml",
+    ".agent/runs/DEV-VERIFY-TEMPLATE-OBSERVATION-03/run.json",
+    "docs/ops/iterations/template_observation_03.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 local test runner observation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit",
+      "reason": "Runner receipt classification and rebuild report serialization."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the observation change against the current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 infrastructure change does not qualify or publish a product release."
+    }
+  },
+  "checks": {
+    "marker_observation": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Submit the candidate for independent review and required PR CI.",
+  "observations": {
+    "local_targeted": {
+      "tests_passed": 94,
+      "log": ".runtime/template-observation-changed.log"
+    },
+    "local_iteration": {
+      "status": "passed",
+      "receipt": ".runtime/frontend-dev-validation/executions/20270101T041745Z-3575051-921567548/receipt.json"
+    }
+  }
+}
