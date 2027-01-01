@@ -131,6 +131,28 @@ try {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await page.evaluate(() => {
+      window.overlayState.members = { ids: [11, 12, 13, 14, 98765], readonly: false,
+        options: ['陈敏', '李明', '张宁', '王芳'].map((label, index) => ({ id: 11 + index, label })) };
+    });
+    assert.equal(await picker.locator('.t-tag').filter({ hasText: '王芳' }).count(), 0);
+    const review = picker.locator('details');
+    const toggle = review.getByText('核对全部 5 个已选项', { exact: true });
+    await toggle.click({ timeout: 3500 });
+    assert.ok(await review.evaluate(node => node.open));
+    await review.getByText('第 5 个已选项（名称待核对）', { exact: true }).waitFor();
+    assert.doesNotMatch(await picker.innerText(), /98765/);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await review.evaluate(node => node.open), false);
+    await page.keyboard.press('Enter');
+    await review.getByRole('button', { name: '移除王芳', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13, 98765]);
+    await page.evaluate(() => { window.overlayState.members.options.push({ id: 98765, label: '赵洁' }); });
+    await review.getByRole('button', { name: '移除赵洁', exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13]);
+    assert.equal(await review.count(), 0);
+    await page.evaluate(() => {
       window.overlayState.members = { ids: [11, 98765], options: [{ id: 11, label: '陈敏' }], readonly: false };
     });
     await picker.getByRole('status').waitFor();

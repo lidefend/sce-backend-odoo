@@ -41,7 +41,7 @@
       :placeholder="field.inputPlaceholder || `选择${field.label || ''}`"
       :disabled="adapter.busy"
       :clearable="false"
-      :min-collapsed-num="3"
+      :min-collapsed-num="collapsedTagLimit"
       size="medium"
       class="m2m-select"
       :popup-props="popupProps"
@@ -52,7 +52,7 @@
     >
       <template v-if="hasMissingCandidate" #valueDisplay="{ onClose }">
         <TDesignTag
-          v-for="(option, index) in selectedDisplayOptions.slice(0, 3)"
+          v-for="(option, index) in selectedDisplayOptions.slice(0, collapsedTagLimit)"
           :key="option.id"
           :closable="!adapter.busy"
           @close="({ e }) => { e.stopPropagation(); onClose(index); }"
@@ -72,6 +72,16 @@
         </div>
       </template>
     </TDesignSelect>
+    <details v-if="!field.readonly && selectedIds.length > collapsedTagLimit" class="m2m-review">
+      <summary>核对全部 {{ selectedIds.length }} 个已选项</summary>
+      <ul>
+        <li v-for="option in selectedDisplayOptions" :key="option.id">
+          <span>{{ option.label }}</span>
+          <ScButton size="small" variant="ghost" :aria-label="`移除${option.label}`" :disabled="adapter.busy"
+            @click="removeReviewedOption(option.id)">移除</ScButton>
+        </li>
+      </ul>
+    </details>
     <span v-if="selectedHasDuplicateLabel" role="status" class="m2m-readonly-empty">
       已选记录有同名项，仅凭名称无法区分。
     </span>
@@ -121,6 +131,7 @@ const nativeColorColumns = computed(() => {
 });
 
 const selectedIds = computed(() => props.adapter.relationIds(props.field.name).map(String));
+const collapsedTagLimit = 3;
 let popupOpen = false;
 
 const selectedOptions = computed<RelationOption[]>(() =>
@@ -235,6 +246,12 @@ const selectOptions = computed<SelectOption[]>(() => {
   return options;
 });
 
+function removeReviewedOption(id: number) {
+  if (props.adapter.busy || props.field.readonly) return;
+  const { name, key } = props.field;
+  props.adapter.setRelationIds(name, props.adapter.relationIds(name).filter(selected => selected !== id), key);
+}
+
 function retrySearch() {
   const { name, key } = props.field;
   props.adapter.setRelationKeyword(name, props.adapter.relationKeyword(name, key), key);
@@ -293,6 +310,28 @@ function tagColorStyle(color: unknown): Record<string, string> {
 
 .m2m-select {
   width: 100%;
+}
+
+.m2m-review summary {
+  cursor: pointer;
+  padding-block: var(--sc-product-space-2);
+}
+.m2m-review ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.m2m-review li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-product-space-2);
+  overflow-wrap: anywhere;
+}
+.m2m-review li button {
+  flex: none;
 }
 
 /* 只读态 */

@@ -257,7 +257,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 553,
+      "productionConsumerCount": 554,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,8 +1498,17 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "37054e03eb1fd507d37891990c70528b399f229a271bc9ecd1a00c36c5a0ec97",
-  "rawBehaviorSurfaces": [],
+  "inputDigest": "a263916e7f0f9a6a7e890028f4f8fb4a0e2b96cb2f856eb41c1bf0ff95f3c959",
+  "rawBehaviorSurfaces": [
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "details"
+      ],
+      "source": "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue"
+    }
+  ],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1519,7 +1528,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 0,
+    "unassessedRawBehaviorSurfaces": 1,
     "unassessedRequiredTakeovers": 0
   }
 }
