@@ -7260,6 +7260,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         affected = incremental.select_iteration_targets(
             changed_paths,
             root=fixture.root,
+            iteration_base=baseline_sha,
         )
         remote = incremental.remote_integration_targets(affected)
         targets = sorted(set(affected) - remote)
@@ -7315,6 +7316,76 @@ class RunScopedPlannerTest(unittest.TestCase):
         path = folder / "receipt.json"
         path.write_text(json.dumps(receipt), encoding="utf-8")
         return path
+
+    def test_nonempty_enterprise_scope_survives_historical_dictionary_replay(self):
+        from scripts.ci.test_product_fact_closure_evidence import fixture as closure_fixture
+        from scripts.dev import run_changed_odoo_tests
+
+        repo = self.fixture
+        self._install_checkpoint_authority()
+        runtime = "addons/smart_core/core/system_init_dictionary_data_helper.py"
+        regression = incremental.DICTIONARY_DELIVERY_TEST
+        enterprise = "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py"
+        for module in ("smart_core", "smart_construction_core"):
+            repo.write(f"addons/{module}/__manifest__.py", "{}")
+        repo.write(runtime, "def _fetch_home_blocks(): return 1")
+        test_class = "from odoo.tests import TransactionCase\nclass TestDictionaryScopeDelivery(TransactionCase):\n"
+        repo.write(regression, test_class + "    def test_delivery(self): pass\n")
+        repo.write(enterprise, "def diagnose(): return 1")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "baseline with installed dictionary consumers")
+        base = repo.git("rev-parse", "HEAD")
+        repo.run["baseline_sha"] = base
+        repo.save()
+        repo.write(enterprise, "def diagnose(): return 2")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "enterprise installation facts")
+        checkpoint = repo.git("rev-parse", "HEAD")
+        first_delta = incremental._committed_paths_between(repo.root, base, checkpoint)
+        scope = incremental.product_fact_closure_scope_for_iteration(first_delta, root=repo.root)
+        configuration = scope["configuration_fact_scope"]
+        self.assertEqual(configuration["business_regressions"], ["enterprise"])
+        self.assertEqual(configuration["head"], "WORKTREE")
+        proof, log = closure_fixture(configuration_scope=configuration, native_field_scope=scope["native_field_scope"])
+        proof["head"] = checkpoint
+        attempt = repo.root / ".runtime/test-baseline/100"
+        attempt.mkdir(parents=True)
+        (attempt / "receipt.json").write_text(json.dumps(proof))
+        (attempt / "odoo.log").write_bytes(log)
+        self._write_checkpoint_receipt(checkpoint, first_delta, baseline_sha=base)
+
+        repo.write(runtime, "def _fetch_home_blocks(): return 2")
+        repo.write(regression, test_class + "    def test_delivery(self): self.assertEqual(self.env.company, self.env.user.company_id)\n")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "dictionary delivery correction")
+        candidate = repo.git("rev-parse", "HEAD")
+        paths = sorted([regression, runtime])
+        local = incremental.select_iteration_targets(paths, root=repo.root, iteration_base=checkpoint)
+        self.assertIn("verify.changed_tests.orm", local)
+        self.assertNotIn("verify.product.fact_closure.orm", local)
+        replay, remote = incremental._historical_iteration_partition(repo.root, candidate, paths, checkpoint)
+        self.assertEqual(set(replay) | set(remote), set(local))
+        aggregate = self._write_checkpoint_receipt(
+            candidate, paths, baseline_sha=checkpoint, baseline_kind="verified_incremental_receipt")
+        self.assertTrue(incremental._checkpoint_receipt_closed(repo.root, json.loads(aggregate.read_text())))
+        self.assertEqual(iteration_scope(repo.root, repo.run), (candidate, "verified_incremental_receipt", []))
+        self.assertEqual(run_changed_odoo_tests.plan(repo.root),
+                         {"smart_construction_core": ["/smart_construction_core:TestDictionaryScopeDelivery"]})
+
+        for changed in ({"base": "f" * 40}, {"business_regressions": []}):
+            with self.subTest(changed=changed):
+                drifted = {**scope, "configuration_fact_scope": {**configuration, **changed}}
+                self.assertFalse(incremental.verified_checkpoint_closure(repo.root, checkpoint, drifted))
+        bad_scope = {**configuration, "head": candidate}
+        invalid, invalid_log = closure_fixture(configuration_scope=bad_scope, native_field_scope=scope["native_field_scope"])
+        (attempt / "receipt.json").write_text(json.dumps({**invalid, "head": checkpoint}))
+        (attempt / "odoo.log").write_bytes(invalid_log)
+        self.assertFalse(incremental.verified_checkpoint_closure(repo.root, checkpoint, scope))
+        (attempt / "receipt.json").write_text(json.dumps(proof))
+        (attempt / "odoo.log").write_bytes(log + b"corrupted")
+        fallback = incremental.select_iteration_targets(paths, root=repo.root, iteration_base=checkpoint)
+        self.assertIn("verify.product.fact_closure.orm", fallback)
+        self.assertNotIn("verify.changed_tests.orm", fallback)
 
     def test_registered_run_does_not_need_origin_or_reinventory_branch_history(self):
         fixture = self.fixture

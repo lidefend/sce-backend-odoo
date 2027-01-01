@@ -5351,19 +5351,23 @@ def verified_checkpoint_closure(root, checkpoint, scope):
             if (not isinstance(row, dict) or row.get("head") != checkpoint
                     or row.get("dirty") != "" or row.get("status") != "passed"):
                 continue
-            native = scope["native_field_scope"]
-            # Offline historical replay names the commit. Local execution
-            # records WORKTREE, whose clean commit is bound by validate_evidence.
-            if native is not None:
-                recorded = row.get("native_field_scope")
-                if not isinstance(recorded, dict) or recorded.get("head") not in {"WORKTREE", checkpoint}:
-                    continue
-                native = {**native, "head": recorded["head"]}
+            # Historical selectors name the candidate commit. Installed evidence
+            # names the clean checkpoint or WORKTREE. Align only this marker on
+            # the computed scopes; all other fields remain independently bound.
+            expected_scopes = {}
+            for key in ("configuration_fact_scope", "native_field_scope"):
+                expected = scope[key]
+                if expected is not None and (key == "native_field_scope" or "head" in expected):
+                    recorded = row.get(key)
+                    if not isinstance(recorded, dict) or recorded.get("head") not in {"WORKTREE", checkpoint}:
+                        raise ValueError("invalid checkpoint scope head")
+                    expected = {**expected, "head": recorded["head"]}
+                expected_scopes[key] = expected
             product_fact_closure_evidence.validate_evidence(
                 raw, path.with_name("odoo.log").read_bytes(),
                 expected_head=checkpoint, require_clean_head=True, root=root,
-                expected_configuration_scope=scope["configuration_fact_scope"],
-                expected_native_field_scope=native,
+                expected_configuration_scope=expected_scopes["configuration_fact_scope"],
+                expected_native_field_scope=expected_scopes["native_field_scope"],
             )
             return True
         except (OSError, ValueError, TypeError, KeyError):
