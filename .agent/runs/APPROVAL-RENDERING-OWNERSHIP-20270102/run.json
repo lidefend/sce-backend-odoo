@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "id": "APPROVAL-RENDERING-OWNERSHIP-20270102",
+  "goal": ".agent/goals/APPROVAL-RENDERING-OWNERSHIP-20270102.yaml",
+  "record": ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/scope.md",
+  "branch": "fix/approval-rendering-ownership-20270102",
+  "baseline_sha": "68d8869c0ff2420c6bc57dd2eddaad9301e51919",
+  "status": "active",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/APPROVAL-RENDERING-OWNERSHIP-20270102.yaml",
+    ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/run.json",
+    ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/scope.md",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Python and generated-evidence guards; no database or service access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.rendering_detail_state.unit",
+      "reason": "Prove ApprovalView has a valid P0 governed-component binding and all generated inventories converge with zero unassigned or internal vendor selector gaps."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The ownership registry and generated inventory closure must pass the protected PR path."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is a bounded P0 rendering ownership declaration correction and grants no formal product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend rendering ownership only; no shared runtime contract changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "rendering_detail_state": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "frontend/apps/web/src/views/ApprovalView.vue",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the clean P0 ownership candidate, use exact-head PR CI as the next gate, and keep the unrelated contract-fixture authorization failure separate."
+}

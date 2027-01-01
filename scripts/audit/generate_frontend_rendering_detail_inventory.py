@@ -259,6 +259,17 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/views/AccessDeniedView.vue": {"scpage": {"attrs": {"data-semantic-component": "AccessDeniedView", "data-state": "error"}}},
         "frontend/apps/web/src/views/AccountActivationView.vue": {"main": {"attrs": {"data-semantic-component": "AccountActivationView"}}},
         "frontend/apps/web/src/views/ApiKeyManagementView.vue": {"scpage": {"attrs": {"data-semantic-component": "ApiKeyManagementView", ":aria-busy": "loading || undefined"}}},
+        "frontend/apps/web/src/views/ApprovalView.vue": {
+            "scpage": {
+                "import": "ScPage",
+                "attrs": {"data-semantic-component": "ApprovalView", ":aria-busy": "busy"},
+            },
+            "statuspanel": {"minimum": 3},
+            "scbutton": {"import": "ScButton", "minimum": 8},
+            "scinput": {"import": "ScInput", "minimum": 3},
+            "scselect": {"import": "ScSelect", "minimum": 2},
+            "scemptystate": {"import": "ScEmptyState", "minimum": 1},
+        },
         "frontend/apps/web/src/views/LoginView.vue": {"main": {"attrs": {"data-semantic-component": "LoginView", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/views/MenuView.vue": {"section": {"attrs": {"data-semantic-component": "MenuView", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/views/MyWorkView.vue": {"scpage": {"attrs": {"data-semantic-component": "MyWorkView"}}},

@@ -110,6 +110,7 @@
         "frontend/apps/web/src/views/AccessDeniedView.vue",
         "frontend/apps/web/src/views/AccountActivationView.vue",
         "frontend/apps/web/src/views/ApiKeyManagementView.vue",
+        "frontend/apps/web/src/views/ApprovalView.vue",
         "frontend/apps/web/src/views/LoginView.vue",
         "frontend/apps/web/src/views/MenuView.vue",
         "frontend/apps/web/src/views/MyWorkView.vue",

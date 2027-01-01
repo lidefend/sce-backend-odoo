@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "c9157caaac85b963bff5450d0d9e3849c1289e6aa844a3f90e4679da4bd4bff6",
+  "inputDigest": "f1137a1638166c3ee181583f9145aa9296330f64afc574120fe7c9bdc073b4c5",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -444,6 +444,7 @@
       "appearance": "readonly-relation",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScButton.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
         "frontend/apps/web/src/components/template/FormSection.vue"
       ],
       "selectors": [
@@ -579,7 +580,8 @@
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
         "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
-        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue"
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+        "frontend/apps/web/src/views/ApprovalView.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='structured-content']"
@@ -704,6 +706,7 @@
         "frontend/apps/web/src/router/index.ts",
         "frontend/apps/web/src/stores/session.ts",
         "frontend/apps/web/src/stores/sessionPersistence.ts",
+        "frontend/apps/web/src/views/ApprovalView.vue",
         "frontend/apps/web/src/views/MyWorkView.vue",
         "frontend/apps/web/src/views/PlaceholderView.vue"
       ],
