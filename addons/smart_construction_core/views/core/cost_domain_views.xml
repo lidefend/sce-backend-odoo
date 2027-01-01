@@ -113,6 +113,7 @@
                 <field name="name"/>
                 <field name="type"/>
                 <field name="level" optional="hide"/>
+                <field name="is_product_default" optional="hide"/>
                 <field name="active"/>
                 <field name="note" optional="hide"/>
             </tree>
@@ -125,13 +126,14 @@
             <form string="成本科目">
                 <sheet>
                     <group>
-                        <field name="name"/>
-                        <field name="code"/>
-                        <field name="parent_id"/>
-                        <field name="type"/>
+                        <field name="is_product_default"/>
+                        <field name="name" readonly="is_product_default"/>
+                        <field name="code" readonly="is_product_default"/>
+                        <field name="parent_id" readonly="is_product_default"/>
+                        <field name="type" readonly="is_product_default"/>
                         <field name="level"/>
-                        <field name="active"/>
-                        <field name="note"/>
+                        <field name="active" readonly="is_product_default"/>
+                        <field name="note" readonly="is_product_default"/>
                     </group>
                 </sheet>
             </form>

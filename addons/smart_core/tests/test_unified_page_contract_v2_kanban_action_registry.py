@@ -1019,7 +1019,12 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
 
         def provider(_env, hook_name, _hook_env, request):
             self.assertEqual(hook_name, "smart_core_native_view_widget_payload")
+            self.assertEqual(
+                set(request),
+                {"model", "recordId", "viewType", "widgets"},
+            )
             self.assertEqual(request["recordId"], 7)
+            request["widgets"][0]["options"]["limit"] = 99
             return {
                 "widgets": {
                     occurrence: {
@@ -1059,6 +1064,7 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
             node = projected["layoutContract"]["containerTree"][0]
             self.assertEqual(node["componentConfig"]["payloadSchema"], "action_list.v1")
             self.assertEqual(node["componentConfig"]["payload"]["items"][0]["title"], "项目地点")
+            self.assertEqual(node["componentConfig"]["options"]["limit"], 3)
             self.assertFalse(projected["statusContract"]["containerStatus"][0]["disabled"])
 
             missing = contract()
@@ -1071,6 +1077,85 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
                 "NATIVE_VIEW_WIDGET_PAYLOAD_UNAVAILABLE",
             )
             self.assertTrue(missing["statusContract"]["containerStatus"][0]["disabled"])
+
+            invalid = contract()
+            invalid_snapshot = copy.deepcopy(invalid)
+            hooks.call_extension_hook_first = lambda *_args, **_kwargs: {
+                "widgets": {"occ.unknown": {}}
+            }
+            with self.assertRaisesRegex(
+                ValueError,
+                "NATIVE_VIEW_WIDGET_OCCURRENCE_UNKNOWN",
+            ):
+                self.assembler._project_native_view_widget_payloads(
+                    invalid,
+                    object(),
+                )
+            self.assertEqual(invalid, invalid_snapshot)
+
+            invalid = contract()
+            invalid_snapshot = copy.deepcopy(invalid)
+            hooks.call_extension_hook_first = lambda *_args, **_kwargs: {
+                "widgets": {
+                    occurrence: {
+                        "payload": {},
+                        "sourceAuthority": {
+                            "kind": "declared",
+                            "module": "smart_construction_core",
+                            "projectionOnly": False,
+                            "noBusinessFactAuthority": False,
+                        },
+                    },
+                },
+            }
+            with self.assertRaisesRegex(
+                ValueError,
+                "NATIVE_VIEW_WIDGET_PAYLOAD_SCHEMA_MISMATCH",
+            ):
+                self.assembler._project_native_view_widget_payloads(
+                    invalid,
+                    object(),
+                )
+            self.assertEqual(invalid, invalid_snapshot)
+
+            invalid = contract()
+            invalid_snapshot = copy.deepcopy(invalid)
+            hooks.call_extension_hook_first = lambda *_args, **_kwargs: {
+                "widgets": {
+                    occurrence: {
+                        "payloadSchema": "action_list.v1",
+                        "payload": {},
+                        "sourceAuthority": {"kind": "declared"},
+                    },
+                },
+            }
+            with self.assertRaisesRegex(
+                ValueError,
+                "NATIVE_VIEW_WIDGET_PAYLOAD_AUTHORITY_INVALID",
+            ):
+                self.assembler._project_native_view_widget_payloads(
+                    invalid,
+                    object(),
+                )
+            self.assertEqual(invalid, invalid_snapshot)
+
+            duplicated = contract()
+            duplicate = copy.deepcopy(duplicated["layoutContract"]["containerTree"][0])
+            duplicate["containerId"] = "widget.stage.2"
+            duplicated["layoutContract"]["containerTree"].append(duplicate)
+            duplicated_snapshot = copy.deepcopy(duplicated)
+            hooks.call_extension_hook_first = lambda *_args, **_kwargs: {
+                "widgets": {}
+            }
+            with self.assertRaisesRegex(
+                ValueError,
+                "NATIVE_VIEW_WIDGET_OCCURRENCE_DUPLICATED",
+            ):
+                self.assembler._project_native_view_widget_payloads(
+                    duplicated,
+                    object(),
+                )
+            self.assertEqual(duplicated, duplicated_snapshot)
         finally:
             if previous is None:
                 sys.modules.pop("odoo.addons.smart_core.utils.extension_hooks", None)

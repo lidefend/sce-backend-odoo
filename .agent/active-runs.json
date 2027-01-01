@@ -2,6 +2,7 @@
   "schema_version": 1,
   "branches": {
     "feature/role-ux-01": ".agent/runs/ROLE-UX-01/run.json",
+    "feature/local-verification-layer-20270101": ".agent/runs/DEV-VERIFY-DICTIONARY-DELIVERY-01/run.json",
     "fix/release-candidate-isolated-env-20261231": ".agent/runs/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231/run.json",
     "release/v2.0.1-language-identity-20261231": ".agent/runs/PRODUCTION-V201-RELEASE-20261231/run.json",
     "feature/production-language-identity-closure-20261231": ".agent/runs/PRODUCTION-LANGUAGE-IDENTITY-CLOSURE-20261231/run.json",
@@ -34,6 +35,7 @@
     "audit/native-scene-01-b-semantic-conversion-20261116": ".agent/runs/NATIVE-SCENE-01-B-SEMANTIC-CONVERSION/run.json",
     "audit/native-view-config-01a-20261225": ".agent/runs/NATIVE-VIEW-CONFIG-01A/run.json",
     "audit/p0-contract-persisted-compilation-01": ".agent/runs/P0-CONTRACT-PERSISTED-COMPILATION-01/run.json",
+    "audit/p0-contract-persisted-compilation-01-p0-04": ".agent/runs/P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04/run.json",
     "audit/platform-admin-governance-01": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
     "audit/scene-first-release-draft-20261217": ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
     "audit/system-init-contract-integrity-01-20261208": ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json",
@@ -450,6 +452,7 @@
     "fix/pc-config-closeout-02-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-02-20261231/run.json",
     "fix/pc-config-closeout-03-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-03-20261231/run.json",
     "feature/pc-config-closeout-04-r2-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
+    "feature/pc-config-closeout-05-20270101": ".agent/runs/PC-CONFIG-CLOSEOUT-05-20270101/run.json",
     "fix/plan-child-onchange-1464": ".agent/runs/PLAN-CHILD-ONCHANGE-1464/run.json",
     "fix/plan-subview-1464": ".agent/runs/PLAN-SUBVIEW-1464/run.json",
     "fix/platform-admin-surface-closure-20261018": ".agent/runs/PLATFORM-ADMIN-SURFACE-CLOSURE-20261018/run.json",
@@ -575,6 +578,7 @@
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
     "release/v2.0.0-rc2-prep-20261221": ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
     "feature/template-observation-03-main": ".agent/runs/DEV-VERIFY-TEMPLATE-OBSERVATION-03/run.json",
-    "feature/dev-verify-template-reuse-03": ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-03/run.json"
+    "feature/dev-verify-template-reuse-03": ".agent/runs/DEV-VERIFY-TEMPLATE-REUSE-03/run.json",
+    "feature/verify-monetary-aggregation-1561": ".agent/runs/NATIVE-FIELD-AGGREGATION-1561/run.json"
   }
 }

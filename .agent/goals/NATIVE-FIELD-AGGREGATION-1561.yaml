@@ -1,0 +1,18 @@
+schema_version: 1
+goal:
+  id: NATIVE-FIELD-AGGREGATION-1561
+  title: 金额字段禁止聚合的验证映射
+  status: active
+  formal_product_layer: P4
+  layer_target: 验证工具
+  module:
+  - scripts/ci
+  standard_vs_user_specific: platform_standard
+  objective: 分类器为金额字段的字面量 group_operator=False 生成原生属性核对，未知动态值维持阻断。
+  blast_radius:
+    exclusions:
+    - 行业业务
+    - 权限变更
+    - 持久库写入
+  acceptance:
+  - 分类器为金额字段的字面量 group_operator=False 生成原生属性核对，未知动态值维持阻断。

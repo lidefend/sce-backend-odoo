@@ -143,6 +143,7 @@ class _Env(dict):
 
 def _install_odoo_stub():
     odoo = types.ModuleType("odoo")
+    odoo.__path__ = []
     odoo.models = types.SimpleNamespace(Model=object, AbstractModel=object)
     odoo.fields = _FieldFactory()
     odoo.api = _Api()
@@ -156,11 +157,30 @@ def _install_odoo_stub():
     sys.modules["odoo"] = odoo
     sys.modules["odoo.tools"] = tools
     sys.modules["odoo.tools.safe_eval"] = safe_eval_mod
+    for module_name, package_path in (
+        ("odoo.addons", ROOT / "addons"),
+        ("odoo.addons.smart_core", ROOT / "addons/smart_core"),
+        (
+            "odoo.addons.smart_core.app_config_engine",
+            ROOT / "addons/smart_core/app_config_engine",
+        ),
+        (
+            "odoo.addons.smart_core.app_config_engine.models",
+            ROOT / "addons/smart_core/app_config_engine/models",
+        ),
+        ("odoo.addons.smart_core.core", ROOT / "addons/smart_core/core"),
+    ):
+        package = types.ModuleType(module_name)
+        package.__path__ = [str(package_path)]
+        sys.modules[module_name] = package
 
 
 def _load_module():
     _install_odoo_stub()
-    spec = importlib.util.spec_from_file_location("smart_core_test_saved_search_capability", SEARCH_PATH)
+    spec = importlib.util.spec_from_file_location(
+        "odoo.addons.smart_core.app_config_engine.models.app_search_config",
+        SEARCH_PATH,
+    )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     assert spec and spec.loader
@@ -366,7 +386,7 @@ class CachedFavoriteRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'authority unavailable'):
             record.refresh_saved_search_runtime({'saved_filters': [{'id': 7}]}, 'x.demo', action_id=775)
 
-    def test_runtime_seal_refreshes_before_sealing(self):
+    def test_runtime_prepass_refreshes_before_sealing(self):
         events = []
 
         class Search:
@@ -379,6 +399,7 @@ class CachedFavoriteRuntimeTests(unittest.TestCase):
             return contract
 
         namespace = _load_module_definitions(AUTHORITY_PATH, {
+            'deepcopy': deepcopy,
             'logging': logging,
             'seal_unified_page_contract': seal,
             'verify_unified_page_contract_integrity': lambda _sealed: (True, ''),
@@ -395,6 +416,9 @@ class CachedFavoriteRuntimeTests(unittest.TestCase):
             source_authority_contract=lambda: {},
         )
         contract = {'searchContract': {'saved_filters': [{'id': 7}]}}
+        namespace['project_runtime_contract_state'](
+            owner, contract, {'model': 'x.demo'}, 'ui.contract', action_id=775,
+        )
         namespace['seal_runtime_contract'](
             owner, contract, {'model': 'x.demo'}, 'ui.contract', 'r', 't', 'web_pc', action_id=775,
         )

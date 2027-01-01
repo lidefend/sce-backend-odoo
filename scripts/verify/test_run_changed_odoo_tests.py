@@ -20,6 +20,15 @@ class RunChangedOdooTestsTest(unittest.TestCase):
         self.addCleanup(env.stop)
         os.environ.pop("LOCAL_TEST_EXPECTED_HEAD", None)
 
+    def test_tagged_selector_maps_back_to_executed_class_identity(self):
+        self.assertEqual(
+            runner.class_identity(
+                "p0_probe/smart_construction_acceptance_fixture:TestProbe",
+                "smart_construction_acceptance_fixture",
+            ),
+            "/smart_construction_acceptance_fixture:TestProbe",
+        )
+
     def test_verified_iteration_scope_reaches_actual_class_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -29,9 +38,10 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 path.write_text(f'from odoo.tests.common import TransactionCase\nclass Test{name}(TransactionCase):\n    pass\n')
             current = ['addons/example/tests/test_current.py']
             with mock.patch.object(runner, 'resolve_run', return_value=('run', {'baseline_sha': 'a' * 40})), \
-                    mock.patch.object(runner, 'iteration_scope', return_value=('b' * 40, 'verified_incremental_receipt', current)), \
+                    mock.patch.object(runner, 'iteration_scope', return_value=('b' * 40, 'verified_incremental_receipt', current)) as scope, \
                     mock.patch.object(runner.changed_odoo_tests, 'delta_paths', side_effect=AssertionError('must not widen to original run')):
                 self.assertEqual(runner.plan(root), {'example': ['/example:TestCurrent']})
+                scope.assert_called_once_with(root, {'baseline_sha': 'a' * 40}, replay_closed_delta=True)
 
     def test_plan_keeps_changed_tests_even_when_production_code_changed(self):
         paths = [

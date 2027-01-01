@@ -20,10 +20,25 @@ class ScopeDispositionTest(unittest.TestCase):
         )
 
     def test_role_uses_its_own_code_and_refuses_an_empty_reference(self):
-        self.assertEqual(projection.projection_bucket("role", "pm"), "pm")
-        self.assertIsNone(projection.projection_bucket("role", "   "))
         self.assertEqual(
-            projection.scope_disposition("role", ""), (None, projection.DISPOSITION_MISSING_REFERENCE)
+            projection.projection_bucket("role", "pm", ["8"], "8"),
+            "pm",
+        )
+        self.assertIsNone(
+            projection.projection_bucket("role", "   ", ["8"], "8")
+        )
+        self.assertIsNone(projection.projection_bucket("role", "pm", ["8"]))
+        self.assertIsNone(projection.projection_bucket("role", "pm", (), "8"))
+        self.assertIsNone(
+            projection.projection_bucket("role", "pm", ["9"], "8")
+        )
+        self.assertEqual(
+            projection.scope_disposition("role", "", ["8"], "8"),
+            (None, projection.DISPOSITION_MISSING_REFERENCE),
+        )
+        self.assertEqual(
+            projection.scope_disposition("role", "pm", ["8"], ""),
+            (None, projection.DISPOSITION_MISSING_COMPANY_OWNER),
         )
 
     def test_company_delivers_only_for_an_authorized_company(self):
@@ -60,6 +75,46 @@ class ScopeDispositionTest(unittest.TestCase):
         self.assertEqual(projection.company_scope_references([3, "7", 3]), frozenset({"3", "7"}))
         self.assertEqual(projection.company_scope_references(None), frozenset())
         self.assertEqual(projection.company_scope_references([]), frozenset())
+
+    def test_query_domain_contains_only_global_and_authorized_company_scopes(self):
+        domain = projection.deliverable_scope_domain(["7", 3, "7"])
+        self.assertIn(("scope_type", "=", "global"), domain)
+        self.assertIn(("scope_ref", "in", ["3", "7"]), domain)
+        self.assertIn(("company_id", "in", [3, 7]), domain)
+        current = projection.deliverable_scope_domain(
+            ["3", "7"],
+            current_company_ref="7",
+        )
+        self.assertIn(("scope_ref", "in", ["7"]), current)
+        self.assertIn(("company_id", "in", [3, 7]), current)
+        for authorized, role_companies in (([], []), (["3"], [3])):
+            with self.subTest(authorized=authorized):
+                domain = projection.deliverable_scope_domain(authorized, current_company_ref="7")
+                self.assertIn(("scope_ref", "in", []), domain)
+                self.assertIn(("company_id", "in", role_companies), domain)
+        missing_current = projection.deliverable_scope_domain(
+            ["3", "7"],
+            current_company_ref="",
+        )
+        self.assertIn(("scope_ref", "in", []), missing_current)
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "role", "scope_ref": "pm", "company_id": [7, "C"]}
+            ),
+            7,
+        )
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "company", "scope_ref": "7"}
+            ),
+            7,
+        )
+        self.assertEqual(
+            projection.dictionary_payload_company_id(
+                {"scope_type": "global", "scope_ref": False}
+            ),
+            0,
+        )
 
     def test_delivered_vocabulary_is_the_three_real_scopes(self):
         self.assertEqual(projection.DELIVERED_SCOPES, ("global", "company", "role"))

@@ -956,6 +956,16 @@ entries:
     selection of that file is the single class-method target make verify.workflow_contract.backend (TestUserFeedbackBusinessViews.test_deduction_registration_action_creates_deduction_bill_lines),
     which does not reach this group.
   review_by: '2026-12-31'
+- group: p0_04_contract_compilation_probe
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.changed_tests.orm :: p0_04_contract_compilation_probe/smart_construction_acceptance_fixture:TestP004ContractCompilationProbe'
+  reason: Explicit P0-04 research execution binds Contract V2 delivery semantics, restored source recovery,
+    roles, companies, and runtime invalidation to a disposable source-matched database. It is not a recurring
+    product gate and does not expand the ordinary single product-fact ORM lane.
+  review_by: '2027-03-31'
 - group: p0_contract_descriptor_conformance_evidence
   kind: odoo_tag
   status: on-demand
@@ -1227,12 +1237,20 @@ entries:
   review_by: '2026-12-31'
 - group: product_numbering_rule
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.business_foundation_ownership.orm :: TestProductNumberingRule'
+  reason: Encoding-rule seed protection and field whitelist are exercised with the business
+    foundation ownership regression.
+- group: business_foundation_ownership
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.business_foundation_ownership.orm :: TestBusinessFoundationOwnership'
+  reason: Product-default protection, scope-aware uniqueness and enterprise extension boundaries
+    require isolated multi-company ORM execution.
 - group: product_policy_fact_authority
   kind: odoo_tag
   status: unwired

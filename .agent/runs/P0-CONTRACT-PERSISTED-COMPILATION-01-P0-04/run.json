@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04.yaml",
+    ".agent/runs/P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/__init__.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py",
+    "addons/smart_core/core/contract_section_result.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/tests/test_contract_section_producer_boundaries.py",
+    "addons/smart_core/tests/test_saved_search_capability_projection.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "make/contract.mk",
+    "docs/ops/iterations/p0_contract_persisted_compilation_01_p0_04_20270101.md",
+    "docs/research/p0_contract_persisted_compilation_01/01-contract-production-chain-audit.md",
+    "docs/research/p0_contract_persisted_compilation_01/02-persisted-compilation-architecture-comparison.md",
+    "docs/research/p0_contract_persisted_compilation_01/03-asset-identity-invalidation-security.md",
+    "docs/research/p0_contract_persisted_compilation_01/04-implementation-task-list.md",
+    "docs/research/p0_contract_persisted_compilation_01/05-p0-04-current-main-contract-probe.md",
+    "docs/research/p0_contract_persisted_compilation_01/06-g1-stable-path-classification.md",
+    "docs/research/p0_contract_persisted_compilation_01/07-sectionized-producer-ownership-v1.md",
+    "docs/research/p0_contract_persisted_compilation_01/README.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/ui_contract_v2_contract_boundary_guard.py",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_changed_odoo_tests.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
+    "scripts/verify/test_coverage_registry.yaml"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "managed local.test disposable attempt database, rebuilt or reused only after exact template identity verification"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.node_component_validation.unit; make verify.changed_tests.orm",
+      "reason": "Execute the S1-S7 ownership/boundary regressions and the final isolated Contract V2 semantic and runtime-invalidation probe with nonzero output."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Any committed test-only research probe must pass exact-head repository gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This observation does not qualify or deploy a product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend source is changed; samples observe backend contract delivery directly."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "contract_compilation_probe": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/models/app_view_config.py",
+        "addons/smart_core/app_config_engine/services/native_parse_service.py",
+        "addons/smart_core/app_config_engine/services/parse_fallback_service.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/base.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/core/view_orchestrator.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/core/contract_section_result.py",
+        "addons/smart_core/core/unified_page_contract_v2_status.py",
+        "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+        "addons/smart_core/core/ui_base_contract_asset_repository.py",
+        "addons/smart_core/models/ui_base_contract_asset.py",
+        "addons/smart_core/core/native_view_parsed_cache.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "runtime"
+    },
+    "section_producer_ownership_guard": {
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/tests/test_contract_section_producer_boundaries.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "make/contract.mk",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/core/unified_page_contract_v2_status.py",
+        "addons/smart_core/core/unified_page_contract_v2_runtime_actions.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "PR #1551 R1-01/R1-02 are addressed on exact managed attempt 1798785315381040229: the probe excludes standard, requires its explicit tag, validates isolated database identity before fixture writes, and accepts only runtime_source_asset_hit for first-request recovery in the second process. S9-R1 is explicitly not started; this round is limited to review closure on the existing PR.",
+  "id": "P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04",
+  "branch": "audit/p0-contract-persisted-compilation-01-p0-04",
+  "status": "active",
+  "goal": ".agent/goals/P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04.yaml",
+  "record": "docs/ops/iterations/p0_contract_persisted_compilation_01_p0_04_20270101.md"
+}

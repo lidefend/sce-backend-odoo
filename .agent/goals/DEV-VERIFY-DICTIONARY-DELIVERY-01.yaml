@@ -1,0 +1,7 @@
+schema_version: 1
+goal:
+  id: DEV-VERIFY-DICTIONARY-DELIVERY-01
+  status: verification_pending
+  title: 首页区块查询变更的本地 ORM 选测
+  formal_product_layer: P4
+  objective: 用完整迭代差异和已验证的安装事实回执确定本地变更类，精确 HEAD 的远端门禁验证最终产品事实。

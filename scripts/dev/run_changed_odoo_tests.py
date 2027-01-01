@@ -24,7 +24,7 @@ def plan(root: Path) -> dict[str, list[str]]:
     if selected is None:
         raise ValueError("no registered run")
     _, run = selected
-    _, _, paths = iteration_scope(root, run)
+    _, _, paths = iteration_scope(root, run, replay_closed_delta=True)
     test_modules: set[str] = set()
     for path in paths:
         match = re.match(r"addons/([a-z][a-z0-9_]*)/(.+)$", path)
@@ -154,6 +154,14 @@ def receipt_count(root: Path, relative: str) -> int:
     return count
 
 
+def class_identity(selector: str, module: str) -> str:
+    """Return the `/module:Class` identity represented by a tagged selector."""
+    marker = f"/{module}:"
+    if marker not in selector:
+        raise ValueError(f"selector is not module-qualified: {selector}")
+    return selector[selector.index(marker):]
+
+
 def current_runtime(root: Path, module: str) -> dict:
     """Compare with today's governed worktree, not just the previous run's flags."""
     profile = Path(os.environ.get("LOCAL_TEST_ENV_FILE") or local.PROFILE)
@@ -253,7 +261,8 @@ def reusable_receipt(
             cases = local.outcome(text, module, receipt["attempt_database"])
             executed = {f"/{module}:" + case.partition(":")[2].partition(".")[0]
                         for case in cases if case.startswith(module + ".tests.")}
-            if (executed != set(tags) or cases != receipt.get("cases") or len(cases) != receipt["count"]
+            expected = {class_identity(tag, module) for tag in tags}
+            if (executed != expected or cases != receipt.get("cases") or len(cases) != receipt["count"]
                     or not re.fullmatch("[a-f0-9]{64}", receipt["packages_sha256"])
                     or not logged_execution_matches(text, receipt)):
                 continue

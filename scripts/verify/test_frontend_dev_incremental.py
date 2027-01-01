@@ -55,6 +55,70 @@ from scripts.verify.frontend_style_system_guard import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class DictionaryDeliveryIterationTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.git("init", "-q")
+        self.runtime = "addons/smart_core/core/system_init_dictionary_data_helper.py"
+        self.regression = incremental.DICTIONARY_DELIVERY_TEST
+        self.paths = [self.runtime, self.regression]
+        for name in self.paths:
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        self.write(self.runtime, "def _fetch_home_blocks(): return 1")
+        self.write(self.regression, "class TestDictionaryScopeDelivery: pass")
+        self.git("add", ".")
+        self.git("-c", "user.email=test@example.org", "-c", "user.name=Test",
+                 "commit", "-qm", "baseline")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write(self.runtime, "def _fetch_home_blocks(): return 2")
+        self.write(self.regression, "class TestDictionaryScopeDelivery: value = 2")
+        self.scope = {"target": "verify.product.fact_closure.orm",
+                      "native_field_scope": {"head": "WORKTREE"}, "configuration_fact_scope": None}
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True)
+
+    def write(self, name, value):
+        (self.root / name).write_text(value + "\n")
+
+    def classify(self):
+        with mock.patch.object(incremental, "resolve_run", return_value=None), mock.patch.object(
+            incremental.contract_mechanism_impact, "product_fact_closure_scope", return_value=self.scope
+        ):
+            return incremental.product_fact_closure_scope_for_iteration(
+                self.paths, root=self.root, iteration_base=self.base)
+
+    def test_historical_proof_and_complete_consumer_delta_required(self):
+        self.assertEqual(self.classify(), self.scope)
+        with mock.patch.object(incremental, "verified_checkpoint_closure", return_value=True):
+            local = self.classify()
+            self.assertEqual(local["localOrmTarget"], "verify.changed_tests.orm")
+            self.assertEqual(local["verifiedHead"], self.base)
+            self.assertEqual(local["target"], self.scope["target"])
+            self.write("unlisted.xml", "<odoo/>")
+            self.assertEqual(self.classify(), self.scope)
+            (self.root / "unlisted.xml").unlink()
+            self.write(self.runtime, "def unrelated(): return 2")
+            self.assertEqual(self.classify(), self.scope)
+
+    def test_invalid_or_missing_log_cannot_replace_product_closure(self):
+        directory = self.root / ".runtime/test-baseline/1234"
+        directory.mkdir(parents=True)
+        row = {"head": self.base, "status": "passed", "dirty": "",
+               "native_field_scope": {"head": "WORKTREE"}}
+        (directory / "receipt.json").write_text(json.dumps(row))
+        with mock.patch.object(incremental.product_fact_closure_evidence, "validate_evidence",
+                               side_effect=ValueError("digest mismatch")) as validate:
+            self.assertFalse(incremental.verified_checkpoint_closure(self.root, self.base, self.scope))
+            validate.assert_not_called()
+            (directory / "odoo.log").write_text("invalid")
+            self.assertFalse(incremental.verified_checkpoint_closure(self.root, self.base, self.scope))
+            self.assertEqual(validate.call_args.kwargs["expected_head"], self.base)
+            self.assertTrue(validate.call_args.kwargs["require_clean_head"])
+
+
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def setUp(self) -> None:
         closure = mock.patch.object(
@@ -7196,6 +7260,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         affected = incremental.select_iteration_targets(
             changed_paths,
             root=fixture.root,
+            iteration_base=baseline_sha,
         )
         remote = incremental.remote_integration_targets(affected)
         targets = sorted(set(affected) - remote)
@@ -7252,6 +7317,76 @@ class RunScopedPlannerTest(unittest.TestCase):
         path.write_text(json.dumps(receipt), encoding="utf-8")
         return path
 
+    def test_nonempty_enterprise_scope_survives_historical_dictionary_replay(self):
+        from scripts.ci.test_product_fact_closure_evidence import fixture as closure_fixture
+        from scripts.dev import run_changed_odoo_tests
+
+        repo = self.fixture
+        self._install_checkpoint_authority()
+        runtime = "addons/smart_core/core/system_init_dictionary_data_helper.py"
+        regression = incremental.DICTIONARY_DELIVERY_TEST
+        enterprise = "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py"
+        for module in ("smart_core", "smart_construction_core"):
+            repo.write(f"addons/{module}/__manifest__.py", "{}")
+        repo.write(runtime, "def _fetch_home_blocks(): return 1")
+        test_class = "from odoo.tests import TransactionCase\nclass TestDictionaryScopeDelivery(TransactionCase):\n"
+        repo.write(regression, test_class + "    def test_delivery(self): pass\n")
+        repo.write(enterprise, "def diagnose(): return 1")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "baseline with installed dictionary consumers")
+        base = repo.git("rev-parse", "HEAD")
+        repo.run["baseline_sha"] = base
+        repo.save()
+        repo.write(enterprise, "def diagnose(): return 2")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "enterprise installation facts")
+        checkpoint = repo.git("rev-parse", "HEAD")
+        first_delta = incremental._committed_paths_between(repo.root, base, checkpoint)
+        scope = incremental.product_fact_closure_scope_for_iteration(first_delta, root=repo.root)
+        configuration = scope["configuration_fact_scope"]
+        self.assertEqual(configuration["business_regressions"], ["enterprise"])
+        self.assertEqual(configuration["head"], "WORKTREE")
+        proof, log = closure_fixture(configuration_scope=configuration, native_field_scope=scope["native_field_scope"])
+        proof["head"] = checkpoint
+        attempt = repo.root / ".runtime/test-baseline/100"
+        attempt.mkdir(parents=True)
+        (attempt / "receipt.json").write_text(json.dumps(proof))
+        (attempt / "odoo.log").write_bytes(log)
+        self._write_checkpoint_receipt(checkpoint, first_delta, baseline_sha=base)
+
+        repo.write(runtime, "def _fetch_home_blocks(): return 2")
+        repo.write(regression, test_class + "    def test_delivery(self): self.assertEqual(self.env.company, self.env.user.company_id)\n")
+        repo.git("add", ".")
+        repo.git("commit", "-qm", "dictionary delivery correction")
+        candidate = repo.git("rev-parse", "HEAD")
+        paths = sorted([regression, runtime])
+        local = incremental.select_iteration_targets(paths, root=repo.root, iteration_base=checkpoint)
+        self.assertIn("verify.changed_tests.orm", local)
+        self.assertNotIn("verify.product.fact_closure.orm", local)
+        replay, remote = incremental._historical_iteration_partition(repo.root, candidate, paths, checkpoint)
+        self.assertEqual(set(replay) | set(remote), set(local))
+        aggregate = self._write_checkpoint_receipt(
+            candidate, paths, baseline_sha=checkpoint, baseline_kind="verified_incremental_receipt")
+        self.assertTrue(incremental._checkpoint_receipt_closed(repo.root, json.loads(aggregate.read_text())))
+        self.assertEqual(iteration_scope(repo.root, repo.run), (candidate, "verified_incremental_receipt", []))
+        self.assertEqual(run_changed_odoo_tests.plan(repo.root),
+                         {"smart_construction_core": ["/smart_construction_core:TestDictionaryScopeDelivery"]})
+
+        for changed in ({"base": "f" * 40}, {"business_regressions": []}):
+            with self.subTest(changed=changed):
+                drifted = {**scope, "configuration_fact_scope": {**configuration, **changed}}
+                self.assertFalse(incremental.verified_checkpoint_closure(repo.root, checkpoint, drifted))
+        bad_scope = {**configuration, "head": candidate}
+        invalid, invalid_log = closure_fixture(configuration_scope=bad_scope, native_field_scope=scope["native_field_scope"])
+        (attempt / "receipt.json").write_text(json.dumps({**invalid, "head": checkpoint}))
+        (attempt / "odoo.log").write_bytes(invalid_log)
+        self.assertFalse(incremental.verified_checkpoint_closure(repo.root, checkpoint, scope))
+        (attempt / "receipt.json").write_text(json.dumps(proof))
+        (attempt / "odoo.log").write_bytes(log + b"corrupted")
+        fallback = incremental.select_iteration_targets(paths, root=repo.root, iteration_base=checkpoint)
+        self.assertIn("verify.product.fact_closure.orm", fallback)
+        self.assertNotIn("verify.changed_tests.orm", fallback)
+
     def test_registered_run_does_not_need_origin_or_reinventory_branch_history(self):
         fixture = self.fixture
         fixture.run['baseline_sha'] = fixture.git('rev-parse', 'HEAD')
@@ -7286,6 +7421,10 @@ class RunScopedPlannerTest(unittest.TestCase):
                 'reuseReason': 'verified source row',
             }),
         )
+        self.assertEqual(iteration_scope(fixture.root, fixture.run),
+                         (checkpoint, "verified_incremental_receipt", []))
+        self.assertEqual(iteration_scope(fixture.root, fixture.run, replay_closed_delta=True),
+                         (fixture.run["baseline_sha"], "run_baseline", checkpoint_paths))
         fixture.write(latest_path, 'latest')
         fixture.git('add', '.')
         fixture.git('commit', '-qm', 'latest')
@@ -7294,6 +7433,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(resolved_checkpoint, checkpoint)
         self.assertEqual(kind, 'verified_incremental_receipt')
         self.assertEqual(paths, [latest_path])
+        self.assertEqual(iteration_scope(fixture.root, fixture.run, replay_closed_delta=True)[2], [latest_path])
 
         output = io.StringIO()
         with redirect_stdout(output):

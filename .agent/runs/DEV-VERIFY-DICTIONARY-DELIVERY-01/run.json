@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "id": "DEV-VERIFY-DICTIONARY-DELIVERY-01",
+  "branch": "feature/local-verification-layer-20270101",
+  "baseline_sha": "eba2af283e8191f85a1ec30cb9e843fd4e55a943",
+  "goal": ".agent/goals/DEV-VERIFY-DICTIONARY-DELIVERY-01.yaml",
+  "record": "docs/ops/iterations/dev_verify_dictionary_delivery_01.md",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEV-VERIFY-DICTIONARY-DELIVERY-01.yaml",
+    ".agent/runs/DEV-VERIFY-DICTIONARY-DELIVERY-01/run.json",
+    "docs/ops/iterations/dev_verify_dictionary_delivery_01.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_run_changed_odoo_tests.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 local planner and real #1542 receipt replay."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.dev.incremental.unit",
+      "reason": "Local selection, evidence and exact-head checkpoint replay."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Independent integration of the governance change."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Delivery tooling only."
+    }
+  },
+  "checks": {
+    "planner": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "changed_classes": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Independent review of the exact candidate."
+}
