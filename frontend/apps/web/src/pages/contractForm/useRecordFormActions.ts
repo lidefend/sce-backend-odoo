@@ -763,7 +763,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         const message = `当前账号无权${deniedAction}。已保留当前填写内容；请核对当前公司、岗位或业务范围后重试，如仍不可用请联系管理员。`;
         validationErrors.value = [message];
         validationFieldErrors.value = {};
-        submissionFeedback.value = null;
+        submissionFeedback.value = { kind: 'error', message };
         await focusFirstValidationError();
         return false;
       }

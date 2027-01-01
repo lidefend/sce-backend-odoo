@@ -144,7 +144,7 @@
         <p v-if="inlineOnchangeWarnings.length" class="validation-warn">
           {{ inlineOnchangeWarnings.map((item) => item.message || item.title || '').filter(Boolean).join('；') }}
         </p>
-        <p v-if="submissionFeedback" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`">
+        <p v-if="submissionFeedback && !nonSceneValidationErrors.includes(submissionFeedback.message)" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`">
           {{ submissionFeedback.message }}
         </p>
         <BoundFormSettingsPanel
