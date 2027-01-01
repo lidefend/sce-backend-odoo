@@ -1,0 +1,35 @@
+schema_version: 1
+
+goal:
+  id: PIT-176-FUNDING-PERIOD-20270101
+  title: 产品事实闭包跨年与企业范围正式菜单基线
+  status: active
+  formal_product_layer: P4 validation baseline
+  layer_target: TestScenarioDirectInitialization 的付款金额权限测试夹具
+  module:
+    - smart_construction_core tests
+  standard_vs_user_specific: standard test baseline
+  why_here: >-
+    控制期是测试夹具为被测付款申请准备的数据，不是付款业务规则或产品配置。
+    测试必须按申请日期构造同一自然年的资金控制期，才能跨日历年稳定验证原守卫。
+  why_not_elsewhere: >-
+    不修改付款模型、资金基线守卫、ACL、Record Rule 或任何 PC-05 业务配置；
+    也不重建模板或弱化日期范围断言。
+  objective: >-
+    以 payment.request 的实际申请日期推导项目资金基线控制期，使 2026、2027
+    及后续年份的安装态产品事实闭包验证同一付款业务行为；同时让企业设置回归
+    核对 PC-03 已启用的正式企业业务范围菜单并确认重定向历史菜单不可见。
+  acceptance:
+    - 资金基线控制期开始和结束日期来自被测付款申请日期所在自然年。
+    - 申请日期位于控制期内，原付款提交、金额权限和资金上限断言保持不变。
+    - 12 月 31 日与 1 月 1 日不再因夹具固定年份产生跨年失败。
+    - 唯一安装态产品事实闭包以非零测试通过。
+    - 企业范围办理只通过 formal product menu 出现，停用的历史 XML-ID 不再投递。
+  exclusions:
+    - payment_request_business_rule_changes
+    - funding_baseline_guard_changes
+    - ACL_or_record_rule_changes
+    - pc05_product_configuration_changes
+    - template_rebuild_as_fix
+    - deployment_or_persistent_database_writes
+  rollback: 撤回测试夹具日期推导提交；产品运行逻辑和持久数据不受影响。

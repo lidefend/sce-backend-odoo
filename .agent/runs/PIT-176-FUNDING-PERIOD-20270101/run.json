@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c093cd6ab940515187fac1aa26dab5d67147d17f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PIT-176-FUNDING-PERIOD-20270101.yaml",
+    ".agent/runs/PIT-176-FUNDING-PERIOD-20270101/run.json",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/pit176_funding_period_20270101.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered local.test disposable isolation and exact-head remote CI; no persistent database or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Execute the sole installed product-fact closure through the relative funding period fixture."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Prove the test-baseline fix remains valid on the exact published candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This test-only correction does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No product contract or frontend source changes; only the test business date is made relative to its control period."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798772146108108482/receipt.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the P4 test-baseline corrections, publish a Draft PR and collect exact-head required CI.",
+  "id": "PIT-176-FUNDING-PERIOD-20270101",
+  "branch": "fix/pit-176-funding-period-20270101",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PIT-176-FUNDING-PERIOD-20270101.yaml",
+  "record": "docs/ops/iterations/pit176_funding_period_20270101.md"
+}
