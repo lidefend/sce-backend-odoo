@@ -1770,6 +1770,7 @@ const actionEntryHeading = computed(() => nativeActionEntryHeading(canonicalForm
 provide('native-action-entry-page-heading', actionEntryHeading);
 const pageIdentityInput = computed(() => {
   const identity = buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
+  declaredFormTitle: canonicalFormRenderState.value.model?.shell.title,
   contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: ['model-form', 'page'].includes(String(route.name || '')), menuName: currentMenuTitle.value, modelName: model.value,
   recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value });
   return actionEntryHeading.value
