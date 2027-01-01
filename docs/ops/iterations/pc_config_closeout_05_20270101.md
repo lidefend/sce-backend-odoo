@@ -127,10 +127,10 @@ squash merge 为 main `8340cd1c45edfacd92fa0f6f5abc54e626727184`，获批源码�
 同步该精确主线并形成候选 `6f50c3cf1177ba58e3073770918ce4a2235e46e9`；产品源码
 树未因同步改变。最终回执必须绑定该候选重新取得，不能沿用上一主线的结果。
 
-最终验证候选为
+上一轮同步候选的验证为
 `cfedc3898ad71fe4128418ecc70a1a98dfcee5ab`，其对当前 main
 `4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f` 的基线绑定与上面的同步候选一致。
-在该精确候选上重新取得：
+该候选上重新取得：
 
 - `make verify.business_foundation_ownership.orm`：PASS，18/18；真实完成
   `prepare → after_upgrade_1 → after_upgrade_2`；回执
@@ -143,3 +143,10 @@ squash merge 为 main `8340cd1c45edfacd92fa0f6f5abc54e626727184`，获批源码�
   `.runtime/frontend-dev-validation/executions/20270101T043131Z-3813546-777729198/receipt.json`。
 
 以上为本地精准验证。PR 合并仍以待发布提交的四项精确 HEAD 远端 CI 和独立终审为准。
+
+发布前复核发现 main 又通过 PR #1547、#1548 前进到
+`aed95d33809bc483548d7a1c69457bf013f6cfd0`，其中包含本地测试执行器与增量
+工具修改。PR #1542 已通过受管两阶段 `workspace.branch.merge-main` 同步，
+形成保留双亲的候选 `60b150613690e8ce7f39cbfaeca7582577daa3ad`。机械生成报告
+按合并后源码重新生成；由于验证工具输入已经变化，上述 `cfedc3898` 回执仅保留为
+上一候选证据，最终证据必须在 `60b150613` 及后续仅元数据提交上重新取得。
