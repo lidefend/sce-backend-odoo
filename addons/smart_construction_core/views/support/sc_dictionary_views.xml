@@ -29,9 +29,9 @@
                         <field name="type" readonly="is_product_default"/>
                         <field name="code" readonly="is_product_default"/>
                         <field name="name" readonly="is_product_default"/>
-                        <field name="company_id"/>
+                        <field name="company_id" invisible="scope_type == 'global'" required="scope_type != 'global'" readonly="is_product_default"/>
                         <field name="scope_type" readonly="is_product_default"/>
-                        <field name="scope_ref" invisible="scope_type == 'global'" required="scope_type != 'global'" readonly="is_product_default"/>
+                        <field name="scope_ref" invisible="scope_type != 'role'" required="scope_type == 'role'" readonly="is_product_default"/>
                         <field name="value_json" widget="json" invisible="type not in ['role_entry', 'home_block']"/>
                         <field name="sequence" readonly="is_product_default"/>
                         <field name="active" readonly="is_product_default"/>

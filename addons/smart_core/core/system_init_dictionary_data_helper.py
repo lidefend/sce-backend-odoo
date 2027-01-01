@@ -9,6 +9,7 @@ from .dictionary_scope_projection import (
     DELIVERED_SCOPES,
     DISPOSITION_UNKNOWN_SCOPE,
     authorized_company_references,
+    relation_company_reference,
     scope_disposition,
 )
 from .source_authority import build_source_authority_contract
@@ -68,7 +69,10 @@ def _fetch_role_entries(
 ) -> List[dict]:
     rows = env["sc.dictionary"].sudo().search_read(
         [("type", "=", "role_entry"), ("active", "=", True)],
-        fields=["code", "name", "scope_type", "scope_ref", "value_json", "sequence"],
+        fields=[
+            "code", "name", "scope_type", "scope_ref", "company_id",
+            "value_json", "sequence",
+        ],
         limit=200,
         order="sequence asc, id asc",
     )
@@ -76,7 +80,12 @@ def _fetch_role_entries(
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
-        role_code, reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if role_code is None:
             _count_withheld(withheld, undelivered, scope_type, reason)
             continue
@@ -111,7 +120,10 @@ def _fetch_home_blocks(
 ) -> List[dict]:
     rows = env["sc.dictionary"].sudo().search_read(
         [("type", "=", "home_block"), ("active", "=", True)],
-        fields=["code", "name", "scope_type", "scope_ref", "value_json", "sequence"],
+        fields=[
+            "code", "name", "scope_type", "scope_ref", "company_id",
+            "value_json", "sequence",
+        ],
         limit=200,
         order="sequence asc, id asc",
     )
@@ -119,7 +131,12 @@ def _fetch_home_blocks(
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
-        role_code, reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if role_code is None:
             _count_withheld(withheld, undelivered, scope_type, reason)
             continue

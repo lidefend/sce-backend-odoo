@@ -57,7 +57,20 @@ class TestDictionaryScopeDelivery(TransactionCase):
             'role': Dictionary.create({
                 'name': 'Role entry', 'code': 'dsl.role.entry', 'type': 'role_entry',
                 'scope_type': 'role', 'scope_ref': 'pm',
+                'company_id': cls.customer_company.id,
                 'value_json': {'entry_type': 'menu'}, 'sequence': 20,
+            }),
+            'demo_role': Dictionary.create({
+                'name': 'Demo role entry', 'code': 'dsl.demo.role.entry',
+                'type': 'role_entry', 'scope_type': 'role', 'scope_ref': 'pm',
+                'company_id': cls.demo.company_id.id,
+                'value_json': {'entry_type': 'menu'}, 'sequence': 25,
+            }),
+            'demo_qa_role': Dictionary.create({
+                'name': 'Demo QA role entry', 'code': 'dsl.demo.qa.role.entry',
+                'type': 'role_entry', 'scope_type': 'role', 'scope_ref': 'qa',
+                'company_id': cls.demo.company_id.id,
+                'value_json': {'entry_type': 'menu'}, 'sequence': 26,
             }),
             'customer': Dictionary.create({
                 'name': 'Customer company entry', 'code': 'dsl.customer.entry',
@@ -91,6 +104,16 @@ class TestDictionaryScopeDelivery(TransactionCase):
                 'value_json': {'is_enabled': True}, 'sequence': 30,
             }),
         }
+        # New writes normalize a blank company reference. Preserve one legacy
+        # database row through SQL so delivery still proves it is withheld.
+        cls.env.cr.execute(
+            """
+            UPDATE sc_dictionary
+               SET scope_ref = NULL, company_id = NULL
+             WHERE id = %s
+            """,
+            (cls.rows['blank_ref_block'].id,),
+        )
 
         cls.orphan_user = cls.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Dict scope orphan user', 'login': 'dict-scope-orphan-user',
@@ -166,7 +189,11 @@ class TestDictionaryScopeDelivery(TransactionCase):
         meta = self.meta(data)
         self.assertEqual(
             meta.get('withheld_scope_counts'),
-            {'company:missing_reference': 1, 'company:unauthorized_company': 2},
+            {
+                'company:missing_reference': 1,
+                'company:unauthorized_company': 2,
+                'role:unauthorized_company': 2,
+            },
         )
         self.assertEqual(meta.get('undelivered_scope_counts'), {})
         self.assertEqual(
@@ -181,11 +208,17 @@ class TestDictionaryScopeDelivery(TransactionCase):
         self.assertEqual(entries.get('__global__'), ['dsl.demo.entry', 'dsl.global.entry'])
         shipped = [key for keys in entries.values() for key in keys]
         self.assertNotIn('dsl.customer.entry', shipped)
+        self.assertEqual(entries.get('pm'), ['dsl.demo.role.entry'])
+        self.assertEqual(entries.get('qa'), ['dsl.demo.qa.role.entry'])
         self.assertEqual(
             self.delivered_home_blocks(data).get('__global__'), ['dsl.global.block'])
         self.assertEqual(
             self.meta(data).get('withheld_scope_counts'),
-            {'company:missing_reference': 1, 'company:unauthorized_company': 3},
+            {
+                'company:missing_reference': 1,
+                'company:unauthorized_company': 3,
+                'role:unauthorized_company': 1,
+            },
         )
 
     def test_company_delivery_follows_the_registration_not_the_scope_name(self):
@@ -196,7 +229,11 @@ class TestDictionaryScopeDelivery(TransactionCase):
         self.assertEqual(entries.get('__global__'), ['dsl.global.entry'])
         self.assertEqual(
             self.meta(data).get('withheld_scope_counts'),
-            {'company:missing_reference': 1, 'company:unauthorized_company': 4},
+            {
+                'company:missing_reference': 1,
+                'company:unauthorized_company': 4,
+                'role:unauthorized_company': 3,
+            },
         )
         self.assertEqual(
             self.meta(data).get('company_scope_authority').get('authorized_company_count'), 0)
@@ -218,7 +255,11 @@ class TestDictionaryScopeDelivery(TransactionCase):
         self.assertEqual(self.delivered_home_blocks(data).get('__global__'), ['dsl.global.block'])
         self.assertEqual(
             self.meta(data).get('withheld_scope_counts'),
-            {'company:missing_reference': 1, 'company:unauthorized_company': 4},
+            {
+                'company:missing_reference': 1,
+                'company:unauthorized_company': 4,
+                'role:unauthorized_company': 3,
+            },
         )
         self.assertEqual(
             self.meta(data).get('company_scope_authority'),

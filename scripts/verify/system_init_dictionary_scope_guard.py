@@ -59,20 +59,28 @@ def load_projection():
 def main() -> None:
     projection = load_projection()
     cases = {
-        ("global", "anything", ()): "__global__",
-        ("role", "role_manager", ()): "role_manager",
-        ("role", "", ()): None,
-        ("company", "8", ()): None,
-        ("company", "8", ("8",)): "__global__",
-        ("company", "", ("8",)): None,
-        ("company", "9", ("8",)): None,
-        ("", "8", ()): None,
+        ("global", "anything", (), ""): "__global__",
+        ("role", "role_manager", ("8",), "8"): "role_manager",
+        ("role", "role_manager", (), "8"): None,
+        ("role", "role_manager", ("8",), ""): None,
+        ("role", "", ("8",), "8"): None,
+        ("company", "8", (), ""): None,
+        ("company", "8", ("8",), ""): "__global__",
+        ("company", "", ("8",), ""): None,
+        ("company", "9", ("8",), ""): None,
+        ("", "8", (), ""): None,
     }
-    for (scope_type, scope_ref, authorized), expected in cases.items():
-        actual = projection.projection_bucket(scope_type, scope_ref, authorized)
+    for (scope_type, scope_ref, authorized, company), expected in cases.items():
+        actual = projection.projection_bucket(
+            scope_type,
+            scope_ref,
+            authorized,
+            company,
+        )
         if actual != expected:
             raise SystemExit(
-                f"dictionary scope projection drifted: {(scope_type, scope_ref, authorized)} "
+                f"dictionary scope projection drifted: "
+                f"{(scope_type, scope_ref, authorized, company)} "
                 f"-> {actual!r}, expected {expected!r}"
             )
     if projection.DELIVERED_SCOPES != ("global", "company", "role"):
@@ -92,7 +100,7 @@ def main() -> None:
             raise SystemExit(f"{label} does not consume the single scope projection")
     print(
         "OK system.init dictionary scope: global/company/role via one projection; "
-        "company delivery requires the caller's authorized company reference"
+        "company and role delivery require the caller's authorized company"
     )
 
 

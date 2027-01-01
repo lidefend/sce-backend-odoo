@@ -9,6 +9,7 @@ from odoo.exceptions import AccessError
 
 from odoo.addons.smart_core.core.dictionary_scope_projection import (
     authorized_company_references,
+    relation_company_reference,
     scope_disposition,
 )
 
@@ -479,7 +480,7 @@ def build_home_object_rows(env) -> List[Dict[str, Any]]:
 
 def dictionary_fields(env) -> List[str]:
     fields_to_read = ["code", "name", "sequence"]
-    for field_name in ("scope_type", "scope_ref", "value_json"):
+    for field_name in ("scope_type", "scope_ref", "company_id", "value_json"):
         if model_has_field(env, "sc.dictionary", field_name):
             fields_to_read.append(field_name)
     return fields_to_read
@@ -497,7 +498,12 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))
-        role_code, _reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, _reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if not role_code:
             continue
 
@@ -558,7 +564,12 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))
-        role_code, _reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, _reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if not role_code:
             continue
 

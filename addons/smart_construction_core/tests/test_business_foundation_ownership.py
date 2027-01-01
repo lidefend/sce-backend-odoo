@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
+import importlib.util
+from pathlib import Path
+
 from odoo import Command
 from odoo.exceptions import AccessError
+from odoo.modules.module import get_module_path
 from odoo.tests.common import tagged
 
 from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
@@ -41,6 +45,22 @@ class TestBusinessFoundationOwnership(BusinessTransactionCase):
             cls.company_b,
             group,
         )
+        Role = cls.env["sc.business.role"].sudo()
+        cls.role_a = Role.create({
+            "name": "PC-05 项目经理 A",
+            "code": "pc05_pm",
+            "company_id": cls.company_a.id,
+        })
+        cls.role_b = Role.create({
+            "name": "PC-05 项目经理 B",
+            "code": "pc05_pm",
+            "company_id": cls.company_b.id,
+        })
+        cls.role_a_other = Role.create({
+            "name": "PC-05 质量经理 A",
+            "code": "pc05_qm",
+            "company_id": cls.company_a.id,
+        })
 
     @classmethod
     def _create_manager(cls, login, company, group):
@@ -154,6 +174,87 @@ class TestBusinessFoundationOwnership(BusinessTransactionCase):
         ).unlink()
         self.assertFalse(record_a.exists())
 
+    def test_enterprise_role_dictionary_scope_is_company_owned(self):
+        Dictionary = self.env["sc.dictionary"]
+        role_a = Dictionary.with_user(self.manager_a).with_context(
+            allowed_company_ids=[self.company_a.id]
+        ).create({
+            "name": "企业 A 项目经理入口",
+            "code": "PC05_ROLE_SCOPE_ENTRY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": "pc05_pm",
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
+        role_b = Dictionary.with_user(self.manager_b).with_context(
+            allowed_company_ids=[self.company_b.id]
+        ).create({
+            "name": "企业 B 项目经理入口",
+            "code": "PC05_ROLE_SCOPE_ENTRY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": "pc05_pm",
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
+        same_role_other = Dictionary.with_user(self.manager_a).with_context(
+            allowed_company_ids=[self.company_a.id]
+        ).create({
+            "name": "企业 A 质量经理入口",
+            "code": "PC05_ROLE_SCOPE_ENTRY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": "pc05_qm",
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
+
+        self.assertEqual(role_a.company_id, self.company_a)
+        self.assertEqual(role_b.company_id, self.company_b)
+        self.assertEqual(same_role_other.company_id, self.company_a)
+        self.assertNotEqual(role_a.id, role_b.id)
+        self.assertEqual(
+            role_a,
+            Dictionary.with_user(self.manager_a).with_context(
+                allowed_company_ids=[self.company_a.id]
+            ).search([
+                ("code", "=", "PC05_ROLE_SCOPE_ENTRY"),
+                ("company_id", "=", self.company_a.id),
+                ("scope_type", "=", "role"),
+                ("scope_ref", "=", "pc05_pm"),
+            ]),
+        )
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            role_b.with_user(self.manager_a).with_context(
+                allowed_company_ids=[self.company_a.id]
+            ).write({"name": "越权修改企业 B 角色入口"})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            Dictionary.with_user(self.manager_a).with_context(
+                allowed_company_ids=[self.company_a.id]
+            ).create({
+                "name": "不存在的角色入口",
+                "code": "PC05_UNKNOWN_ROLE",
+                "type": "role_entry",
+                "scope_type": "role",
+                "scope_ref": "missing_role",
+                "value_json": {"entry_type": "menu"},
+            })
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            Dictionary.with_user(self.manager_a).with_context(
+                allowed_company_ids=[self.company_a.id]
+            ).create({
+                "name": "越权归属公司角色入口",
+                "code": "PC05_FOREIGN_COMPANY_ROLE",
+                "type": "role_entry",
+                "scope_type": "role",
+                "scope_ref": "pc05_pm",
+                "company_id": self.company_b.id,
+                "value_json": {"entry_type": "menu"},
+            })
+
+        role_a.with_user(self.manager_a).with_context(
+            allowed_company_ids=[self.company_a.id]
+        ).write({"name": "企业 A 项目经理入口（更新）"})
+        self.assertEqual(role_a.name, "企业 A 项目经理入口（更新）")
+
     def test_enterprise_cost_and_stage_extensions_remain_maintainable(self):
         CostCode = self.env["project.cost.code"]
         cost_code = CostCode.with_user(self.manager_a).create({
@@ -223,3 +324,43 @@ class TestBusinessFoundationOwnership(BusinessTransactionCase):
         ], limit=1)
         self.assertTrue(data)
         self.assertTrue(data.noupdate)
+
+    def test_upgrade_inventory_matches_product_and_sequence_identities(self):
+        migration_path = (
+            Path(get_module_path("smart_construction_core"))
+            / "migrations"
+            / "17.0.0.205"
+            / "post-migrate.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "pc05_post_migrate",
+            migration_path,
+        )
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+
+        Identity = self.env["ir.model.data"].sudo().search([
+            ("module", "=", "smart_construction_core"),
+            ("model", "in", list(migration.PRODUCT_CONFIG_XMLIDS)),
+        ])
+        for model_name, expected_xmlids in migration.PRODUCT_CONFIG_XMLIDS.items():
+            with self.subTest(model=model_name):
+                rows = Identity.filtered(lambda row: row.model == model_name)
+                self.assertEqual(set(rows.mapped("name")), set(expected_xmlids))
+                self.assertTrue(
+                    all(
+                        self.env[model_name].sudo().browse(row.res_id).is_product_default
+                        for row in rows
+                    )
+                )
+
+        sequence_rows = self.env["ir.model.data"].sudo().search([
+            ("module", "=", "smart_construction_core"),
+            ("model", "=", "ir.sequence"),
+        ])
+        self.assertEqual(len(migration.PRODUCT_SEQUENCE_XMLIDS), 53)
+        self.assertEqual(
+            set(sequence_rows.mapped("name")),
+            set(migration.PRODUCT_SEQUENCE_XMLIDS),
+        )
+        self.assertTrue(all(sequence_rows.mapped("noupdate")))

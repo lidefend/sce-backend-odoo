@@ -84,3 +84,33 @@
 同步后的业务基础定向目标再次通过 16/16 及三阶段真实升级，证据为
 `.runtime/test-baseline/1798766433891748674/receipt.json`；同步未改变 PC-05 产品
 语义。`PIT-176` 仍是与批次无关的最终产品闭包阻断。
+
+## R1 角色范围与精确升级身份
+
+独立终审指出唯一索引虽支持 `role`，企业配置管理员写入边界却只允许 `company`。
+复核确认 `role` 是正式交付范围：`role_entry` 与 `home_block` 按角色编码投递，企业
+初始化诊断也把角色范围字典归到字典管理入口。因此本批补齐企业维护能力：
+
+- 企业角色的公司归属来自既有 `sc.business.role(company_id, code)`，角色编码必须
+  存在于目标公司；企业只能创建或修改当前允许公司的角色范围字典。
+- `sc.dictionary.company_id` 是企业公司/角色扩展的明确归属；唯一身份包含公司归属，
+  允许两家公司在同一角色编码下分别维护各自字典。
+- `smart_core` 的既有作用域投影增加归属公司条件，两个启动数据生产者都只在调用者
+  授权公司内投递角色范围行，不再因 `sudo()` 读取而广播到其他企业。
+- 升级回放模拟旧库 `company_id` 为空的公司/角色行，验证迁移分别按公司引用与唯一
+  角色归属恢复，企业业务字段保持不变。
+
+迁移中的产品配置身份收窄为 77 个明确 XML-ID；53 个 `noupdate` 序列身份也逐一列出，
+全部对应 `data/sequence.xml`，不再按模块名下所有 `ir.sequence` 泛化冻结。
+
+R1 验证：
+
+- `make verify.business_foundation_ownership.orm`：PASS，18/18，并完成三阶段升级；
+  回执 `.runtime/test-baseline/1798769443150583760/receipt.json`。
+- `make verify.system_init.menu_boundary.guard`：PASS。
+- `make verify.system_init.contract.schema.guard`：PASS。
+- 构造启动行投影守卫与初始化事实静态检查：PASS。
+
+`PIT-176` 已按独立边界处理为 Draft PR #1543，精确 HEAD
+`e0094503bd61d3baba59396dff1bc6d21a5cacb4`，其产品事实闭包 1/1 通过。该 PR 不经由
+PC-05 合并；在它独立合并前，PR #1542 不宣称最终产品事实闭包通过。

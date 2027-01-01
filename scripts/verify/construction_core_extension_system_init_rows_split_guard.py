@@ -217,9 +217,17 @@ def main() -> int:
             errors.append("enterprise enablement must declare on-demand diagnosis for all domains")
         env = _FakeEnv({
             "sc.dictionary": _FakeModel(
-                {"code", "name", "value_json", "sequence", "scope_type", "scope_ref"},
+                {
+                    "code", "name", "value_json", "sequence", "scope_type",
+                    "scope_ref", "company_id",
+                },
                 [
-                    {"type": "role_entry", "active": True, "code": "role.menu", "scope_type": "role", "scope_ref": "pm", "value_json": {"entry_type": "menu"}, "sequence": 2},
+                    {
+                        "type": "role_entry", "active": True, "code": "role.menu",
+                        "scope_type": "role", "scope_ref": "pm",
+                        "company_id": [7, "示例企业"],
+                        "value_json": {"entry_type": "menu"}, "sequence": 2,
+                    },
                     {"type": "home_block", "active": True, "code": "home.block", "scope_type": "global", "value_json": {"is_enabled": True}, "sequence": 1},
                 ],
             ),
@@ -236,6 +244,7 @@ def main() -> int:
                 [{"id": 5, "name": "项目A", "health_state": "risk", "lifecycle_state": "draft", "active": True}],
             ),
         })
+        env.user = _FakeAuthorityUser([7])
         if not rows.build_task_action_rows(env, _FakeUser()):
             errors.append("task action rows must be built from read-side rows")
         if rows.build_payment_action_rows(env)[0].get("amount") != 12:

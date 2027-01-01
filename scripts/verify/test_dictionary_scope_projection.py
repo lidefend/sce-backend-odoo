@@ -20,10 +20,25 @@ class ScopeDispositionTest(unittest.TestCase):
         )
 
     def test_role_uses_its_own_code_and_refuses_an_empty_reference(self):
-        self.assertEqual(projection.projection_bucket("role", "pm"), "pm")
-        self.assertIsNone(projection.projection_bucket("role", "   "))
         self.assertEqual(
-            projection.scope_disposition("role", ""), (None, projection.DISPOSITION_MISSING_REFERENCE)
+            projection.projection_bucket("role", "pm", ["8"], "8"),
+            "pm",
+        )
+        self.assertIsNone(
+            projection.projection_bucket("role", "   ", ["8"], "8")
+        )
+        self.assertIsNone(projection.projection_bucket("role", "pm", ["8"]))
+        self.assertIsNone(projection.projection_bucket("role", "pm", (), "8"))
+        self.assertIsNone(
+            projection.projection_bucket("role", "pm", ["9"], "8")
+        )
+        self.assertEqual(
+            projection.scope_disposition("role", "", ["8"], "8"),
+            (None, projection.DISPOSITION_MISSING_REFERENCE),
+        )
+        self.assertEqual(
+            projection.scope_disposition("role", "pm", ["8"], ""),
+            (None, projection.DISPOSITION_MISSING_COMPANY_OWNER),
         )
 
     def test_company_delivers_only_for_an_authorized_company(self):

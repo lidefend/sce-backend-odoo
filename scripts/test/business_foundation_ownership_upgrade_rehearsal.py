@@ -18,6 +18,7 @@ MODEL_SPECS = (
             "type",
             "scope_type",
             "scope_ref",
+            "company_id",
             "value_json",
             "sequence",
             "active",
@@ -222,6 +223,20 @@ def run(env):
             "scope_type": "company",
             "scope_ref": str(company_a.id),
         })
+        role = env["sc.business.role"].sudo().create({
+            "name": "PC-05 upgrade project manager",
+            "code": "pc05_upgrade_role",
+            "company_id": company_a.id,
+        })
+        role_dictionary = env["sc.dictionary"].sudo().create({
+            "name": "PC-05 enterprise upgrade role dictionary",
+            "code": "PC05_UPGRADE_ROLE_DICTIONARY",
+            "type": "role_entry",
+            "scope_type": "role",
+            "scope_ref": role.code,
+            "company_id": company_a.id,
+            "value_json": {"entry_type": "menu", "is_enabled": True},
+        })
         cost_code = env["project.cost.code"].sudo().create({
             "name": "PC-05 enterprise upgrade cost",
             "code": "PC05_UPGRADE_COST",
@@ -235,6 +250,9 @@ def run(env):
         enterprise_snapshots = {
             f"sc.dictionary:{dictionary.id}": _record_snapshot(
                 dictionary, MODEL_SPECS[0][1]
+            ),
+            f"sc.dictionary:{role_dictionary.id}": _record_snapshot(
+                role_dictionary, MODEL_SPECS[0][1]
             ),
             f"project.cost.code:{cost_code.id}": _record_snapshot(
                 cost_code, MODEL_SPECS[1][1]
@@ -253,6 +271,12 @@ def run(env):
         ], limit=1)
         sequence_data.write({"noupdate": False})
 
+        # Simulate the pre-205 schema: enterprise dictionaries had no stored
+        # company owner; the migration must recover both company and role rows.
+        env.cr.execute(
+            "UPDATE sc_dictionary SET company_id = NULL WHERE id = ANY(%s)",
+            ([dictionary.id, role_dictionary.id],),
+        )
         env.cr.execute(
             f"""
             ALTER TABLE sc_dictionary
