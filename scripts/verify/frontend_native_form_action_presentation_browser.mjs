@@ -29,6 +29,7 @@ const server = await createServer({
           label: '完整声明的较长操作名称 ' + index,
           action: { actionKey: 'action_' + index, level: 'smart', kind: 'object' },
         }));
+        const ordinary = (name, tier) => ({ type: 'button', name, label: name, action: { actionKey: name, tier } });
         window.nativeActionEvidence = { selected: [], declared: actions.filter(a => a.visible).map(a => a.action.actionKey) };
         const busy = ref(true);
         window.setButtonBusy = async (value) => { busy.value = value; await nextTick(); };
@@ -41,7 +42,9 @@ const server = await createServer({
           createApp({ render: () => h(Dropdown, { items: [{value:'blocked',label:'办理',disabled:true,reasonMessage:'先补齐依据'}],
             onSelect: value => window.denialEvents.push(value) }, { trigger: () => h(Button, {}, () => '操作') }) }).mount('#app');
         } else createApp({ render() { return h(Renderer, {
-          nodes: [{ type: 'div', span: 24, class: 'oe_button_box', children: actions }],
+          nodes: [{ type: 'div', span: 24, class: 'oe_button_box', children: actions },
+            ordinary('standalone', 'primary'), { type: 'div', span: 24,
+              children: [ordinary('grouped', 'primary'), ordinary('other', 'secondary')] }],
           fieldSchemasForNodes: () => [], isNodeVisible: node => node.visible !== false,
           nativeActionStateResolver: node => ({ disabled: node.name === 'action_4' }),
           onNativeAction: action => window.nativeActionEvidence.selected.push(action.actionKey),
@@ -99,6 +102,14 @@ try {
       }
       return { samples, enabledOpaque: samples.every(row => !row.disabled && row.opacity === 1) };
     });
+    for (const [key, tier] of [['standalone', 'primary'], ['grouped', 'primary'], ['other', 'secondary']]) {
+      const button = page.getByRole('button', { name: key, exact: true });
+      await button.waitFor();
+      if (await button.getAttribute('data-action-tier') !== tier ||
+          !await button.evaluate((el, expected) => el.classList.contains('sc-btn-' + expected), tier)) {
+        throw new Error(`Button ${key} at ${width}px did not render its declared ${tier} tier`);
+      }
+    }
     const buttons = page.locator('.native-actions--smart [data-action-key]');
     await buttons.first().waitFor({ state: 'visible' });
     const declared = await page.evaluate(() => window.nativeActionEvidence.declared);
