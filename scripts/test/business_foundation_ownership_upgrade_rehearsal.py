@@ -257,7 +257,7 @@ def run(env):
             "code": "PC05_UPGRADE_ROLE_DICTIONARY",
             "type": "role_entry",
             "scope_type": "role",
-            "scope_ref": "pc05_upgrade_shared_role",
+            "scope_ref": role.code,
             "company_id": company_a.id,
             "value_json": {"entry_type": "menu", "is_enabled": True},
         })
@@ -266,7 +266,7 @@ def run(env):
             "code": "PC05_UPGRADE_AMBIGUOUS_ROLE_DICTIONARY",
             "type": "role_entry",
             "scope_type": "role",
-            "scope_ref": role.code,
+            "scope_ref": "pc05_upgrade_shared_role",
             "company_id": company_a.id,
             "value_json": {"entry_type": "menu", "is_enabled": True},
         })
