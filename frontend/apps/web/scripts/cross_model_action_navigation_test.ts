@@ -287,6 +287,12 @@ const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdent
 }));
 assert.equal(targetPageIdentity.title, '新建Create target settlement', 'create identity consumes the authoritative action name without a URL title');
 
+const wizardIdentity = buildContractFormPageIdentity({
+  action: null, contract: {}, formData: {}, isCreate: true, isEdit: false,
+  declaredFormTitle: '分配人员', recordMissing: false, renderError: false, status: 'ready',
+});
+assert.equal(resolveProductPageIdentity(wizardIdentity).title, '分配人员');
+
 const directCreatePageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({
   action: { name: '新项目立项', model_label: '项目立项' },
   authoritativeActionName: '项目立项',

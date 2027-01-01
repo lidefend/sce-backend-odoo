@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  bindRelationPickerQuickCreate, executeRelationPickerQuickCreate, commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
+  bindRelationPickerQuickCreate, canApplyRelationSelection, executeRelationPickerQuickCreate, commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
   indexRelationPickerOccurrences, readRelationPickerSearchPage, relationPickerOccurrence, relationPickerSearchControls,
   relationPickerSearchParams, type RelationCandidateField,
 } from '../src/pages/contract/relationCandidates';
@@ -322,4 +322,15 @@ test('quick-create sends one scoped request and discards late receipts', async (
     throw new Error('RELATION_QUICK_CREATE_CONFLICT');
   }), /RELATION_QUICK_CREATE_CONFLICT/);
   assert.equal(attempts, 1);
+});
+
+test('applies a selection only after the candidate request returns with current rules', () => {
+  for (const multiple of [false, true]) {
+    const ready = { multiple, loading: false, stale: false, field: { required: true }, selected: choice(19) };
+    assert.equal(canApplyRelationSelection(ready), true);
+    for (const blocked of [{ loading: true }, { creating: true }, { stale: true }]) {
+      assert.equal(canApplyRelationSelection({ ...ready, ...blocked }), false);
+    }
+    assert.equal(canApplyRelationSelection({ ...ready, selected: new Set() }), multiple);
+  }
 });

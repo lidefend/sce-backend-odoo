@@ -515,6 +515,19 @@ const businessRejection = () => new ApiError('金额必须大于零', 422, 'trac
   assert.match(createHarness.refs.submissionFeedback.value?.message ?? '', /创建该记录/);
 }
 
+{
+  const formData = { title: '采购经办' };
+  const form = buildHarness({ recordId: null, formData, originalValues: {}, dirty: ['title'] });
+  form.failCreate(new ApiError('Failed to fetch', 0, 'lost-receipt', { reasonCode: 'NETWORK_ERROR' }));
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.creates.length, 1);
+  assert.deepEqual(form.calls.redirects, []);
+  assert.deepEqual(form.calls.clearedIntakes, []);
+  assert.equal(form.refs.dirtyFieldSet.has('title'), true);
+  assert.deepEqual(formData, { title: '采购经办' });
+  assert.match(form.refs.submissionFeedback.value?.message ?? '', /暂时无法确认保存结果/);
+}
+console.log('[contract-form-save-failure-recovery] PASS: missing create receipt retains draft');
 console.log('[contract-form-save-failure-recovery] PASS: edit-retry, single-flight, create-retry, permission-denial');
 
 {

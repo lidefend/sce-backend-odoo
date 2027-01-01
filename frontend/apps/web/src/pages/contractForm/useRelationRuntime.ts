@@ -1,3 +1,4 @@
+import type { RelationCandidateStatus } from '../../components/template/relationField.types';
 import type { FieldDescriptor } from '@sc/schema';
 import { computed, getCurrentScope, onScopeDispose, reactive, ref, watch, type WatchStopHandle } from 'vue';
 import { isContractGapError } from '../../app/contract/contractGap';
@@ -29,7 +30,7 @@ export function useRelationRuntime() {
   const deniedRelationModels = new Set<string>();
   const relationQueryTimers: Record<string, ReturnType<typeof setTimeout>> = {};
 
-  const candidateScopes = reactive(new Map<string, { keyword: string; isCurrent: () => boolean; rows: RelationOption[] | null }>());
+  const candidateScopes = reactive(new Map<string, { keyword: string; isCurrent: () => boolean; rows: RelationOption[] | null; status?: RelationCandidateStatus }>());
   const relationRuntimeGeneration = ref(0);
   const requestOwners = new Map<string, object>();
   let disposed = false;
@@ -51,6 +52,10 @@ export function useRelationRuntime() {
   function currentRelationCandidateScope(candidateKey: string) {
     const scope = candidateScopes.get(candidateKey);
     return scope?.isCurrent() && scope.keyword === String(relationKeywords[candidateKey] || '').trim() ? scope : undefined;
+  }
+
+  function relationCandidateStatus(name: string, widgetId?: string) {
+    return currentRelationCandidateScope(relationCandidateKey(name, widgetId))?.status;
   }
 
   function hasCurrentRelationCandidates(name: string, candidateKey = name) {
@@ -76,10 +81,15 @@ export function useRelationRuntime() {
     delete relationQueryTimers[name];
   }
 
-  function invalidateRelationCandidates(name: string) {
+  function invalidateRelationCandidates(name: string, unavailableWhile?: () => boolean) {
     clearCandidateTimer(name);
-    captureRelationRequest(`query:${name}`);
-    candidateScopes.set(name, { keyword: '', isCurrent: () => false, rows: null });
+    const ownsRequest = captureRelationRequest(`query:${name}`);
+    candidateScopes.set(name, {
+      keyword: String(relationKeywords[name] || '').trim(),
+      isCurrent: () => Boolean(unavailableWhile && ownsRequest() && unavailableWhile()),
+      rows: null,
+      status: unavailableWhile ? 'unavailable' : undefined,
+    });
   }
 
   function closeRelationCandidatePanel(name: string, widgetId: string) {
@@ -103,9 +113,11 @@ export function useRelationRuntime() {
     const previous = String(relationKeywords[candidateKey] || '').trim();
     relationKeywords[candidateKey] = keyword;
     const requested = keyword.trim();
-    if (requested === previous && (relationQueryTimers[candidateKey] || currentRelationCandidateScope(candidateKey))) return;
+    const current = currentRelationCandidateScope(candidateKey);
+    if (requested === previous && (relationQueryTimers[candidateKey] || (current && current.status !== 'failed'))) return;
     invalidateRelationCandidates(candidateKey);
     const ownsTimer = captureRelationRequest(`query:${candidateKey}`);
+    candidateScopes.set(candidateKey, { keyword: requested, isCurrent: ownsTimer, rows: null, status: 'loading' });
     relationQueryTimers[candidateKey] = setTimeout(() => {
       delete relationQueryTimers[candidateKey];
       if (ownsTimer() && String(relationKeywords[candidateKey] || '').trim() === requested) void query(requested);
@@ -404,6 +416,7 @@ export function useRelationRuntime() {
     ownsScope?: () => boolean;
     currentValue: unknown;
     readCurrentValue?: () => unknown;
+    dependencyError?: string;
     optionsLimit: number;
     optionsSearchLimit: number;
     fetchOptions: (keyword: string, limit: number) => Promise<RelationOption[]>;
@@ -423,15 +436,15 @@ export function useRelationRuntime() {
       search = '';
       relationKeywords[params.fieldName] = '';
     }
-    const recordCandidateScope = (rows: RelationOption[] | null) => {
-      candidateScopes.set(candidateKey, { keyword: search, isCurrent: rows === null ? isCurrent : ownsScope, rows });
+    const recordCandidateScope = (rows: RelationOption[] | null, status: RelationCandidateStatus) => {
+      candidateScopes.set(candidateKey, { keyword: search, isCurrent: rows === null ? isCurrent : ownsScope, rows, status });
     };
     if (!isCurrent()) return [];
     if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) {
       invalidateRelationCandidates(candidateKey);
       return [];
     }
-    recordCandidateScope(null);
+    recordCandidateScope(null, 'loading');
     try {
       const matched = await params.fetchOptions(search, search ? params.optionsSearchLimit : params.optionsLimit);
       if (!isCurrent()) return [];
@@ -443,13 +456,17 @@ export function useRelationRuntime() {
           [params.fieldName]: mergeRelationOptionRows(selected, matched),
         };
       }
-      recordCandidateScope(matched);
+      recordCandidateScope(matched, params.dependencyError ? 'unavailable' : matched.length ? 'ready' : 'empty');
       return matched;
     } catch (err) {
       if (!isCurrent()) return [];
-      invalidateRelationCandidates(candidateKey);
-      if (isContractGapError(err)) throw err;
-      if (candidateKey === params.fieldName && params.isDeniedError(err)) deniedRelationModels.add(relation);
+      if (isContractGapError(err)) {
+        invalidateRelationCandidates(candidateKey);
+        throw err;
+      }
+      const denied = params.isDeniedError(err);
+      recordCandidateScope(null, denied ? 'denied' : 'failed');
+      if (candidateKey === params.fieldName && denied) deniedRelationModels.add(relation);
       return [];
     }
   }
@@ -478,6 +495,7 @@ export function useRelationRuntime() {
     deniedRelationModels,
     relationQueryTimers,
     relationKeyword,
+    relationCandidateStatus,
     relationOptionsForField,
     selectedRelationOptions,
     scheduleRelationOptions,

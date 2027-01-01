@@ -45,8 +45,9 @@
         data-fact-visibility="primary"
       >
         <small>{{ fact.label }}</small>
+        <NativeWeightedRelationDisplay v-if="fact.weightedRelation" v-bind="fact.weightedRelation" />
         <span
-          v-if="fact.relationItems?.length"
+          v-else-if="fact.relationItems?.length"
           class="collection-mobile-record-row__relation-tags"
           data-semantic-cell-kind="relation-tags"
         >
@@ -58,7 +59,8 @@
         <span class="collection-mobile-record-row__additional-facts">
           <span v-for="fact in additionalFacts" :key="fact.key" class="collection-mobile-record-row__fact" :class="{ 'is-wide': isWideFact(fact) }" :data-fact-key="fact.key" :data-fact-role="fact.layoutRole || 'text'" data-fact-visibility="additional">
             <small>{{ fact.label }}</small>
-            <span v-if="fact.relationItems?.length" class="collection-mobile-record-row__relation-tags" data-semantic-cell-kind="relation-tags">
+            <NativeWeightedRelationDisplay v-if="fact.weightedRelation" v-bind="fact.weightedRelation" />
+        <span v-else-if="fact.relationItems?.length" class="collection-mobile-record-row__relation-tags" data-semantic-cell-kind="relation-tags">
               <b v-for="item in fact.relationItems" :key="item.id" class="collection-mobile-record-row__relation-tag" :title="item.label">{{ item.label }}</b>
             </span>
             <b v-else :class="{ 'is-single-line': fact.singleLine }" :title="fact.value">{{ fact.value }}</b>
@@ -78,6 +80,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import NativeWeightedRelationDisplay from '../template/NativeWeightedRelationDisplay.vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScDisclosure from '../design-system/ScDisclosure.vue';
 import ScIcon from '../design-system/ScIcon.vue';
@@ -89,6 +92,7 @@ export type CollectionMobileRecordFact = {
   key: string;
   label: string;
   value: string;
+  weightedRelation?: { declaration?: Record<string, unknown>; context?: Record<string, unknown>; value: unknown };
   singleLine?: boolean;
   layoutRole?: 'identity' | 'description' | 'relation' | 'text' | 'status' | 'money' | 'date' | 'actions';
   relationItems?: Array<{ id: number; label: string }>;

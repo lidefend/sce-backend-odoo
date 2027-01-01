@@ -29,20 +29,26 @@
           policy="readonly"
           :content="field.value"
         />
-        <div
+        <ScButton
           v-else-if="taskActionFor(props.field)"
-          role="button"
-          tabindex="0"
-          class="professional-base-field-control__readonly professional-base-field-control__readonly--action"
+          type="button"
+          variant="ghost"
+          appearance="readonly-relation"
+
           :aria-label="`${taskActionLabel(props.field)}（办理动作）`"
           @click="taskActionRun(props.field)"
-          @keydown.enter.prevent="taskActionRun(props.field)"
-        >{{ taskActionLabel(props.field) }}</div>
+        >{{ taskActionLabel(props.field) }}</ScButton>
         <time
           v-else-if="normalizedType === 'date' || normalizedType === 'datetime'"
           class="professional-base-field-control__readonly"
           :datetime="readonlyDateTimeValue"
         >{{ readonlyText }}</time>
+        <template v-else-if="readonlyLines.length > previewLineCount">
+          <span class="professional-base-field-control__readonly">{{ readonlyLines.slice(0, previewLineCount).join('\n') }}</span>
+          <ScNativeDisclosure :key="readonlyText" :title="`其余内容（${readonlyLines.length - previewLineCount} 行）`">
+            <span class="professional-base-field-control__readonly">{{ readonlyLines.slice(previewLineCount).join('\n') }}</span>
+          </ScNativeDisclosure>
+        </template>
         <span v-else class="professional-base-field-control__readonly">{{ readonlyText }}</span>
       </template>
     </template>
@@ -131,8 +137,10 @@
 import { computed, inject } from 'vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
 import ScDateField from '../design-system/ScDateField.vue';
+import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
+import ScNativeDisclosure from '../design-system/ScNativeDisclosure.vue';
 import ScNumberInput from '../design-system/ScNumberInput.vue';
 import ScSelect from '../design-system/ScSelect.vue';
 import ScTextarea from '../design-system/ScTextarea.vue';
@@ -207,6 +215,9 @@ const readonlyText = computed(() => presentDeclaredBusinessValue({
   emptyText: resolveReadonlyEmptyText(props.field),
   timeZone: timeZone.value,
 }).text);
+// Presentation limit for multiline text in read-only form fields.
+const previewLineCount = 6;
+const readonlyLines = computed(() => normalizedType.value === 'text' ? readonlyText.value.split(/\r?\n/) : []);
 const readonlyDateTimeValue = computed(() => {
   const value = normalizedReadonlyValue.value;
   return value === null || typeof value === 'undefined' ? '' : String(value);
@@ -268,33 +279,6 @@ function emitValue(value: string | number | boolean | null) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-/* A readonly fact that is actually the next business action (下一步办理).
- * Pressable action link so the "当前任务" card is a real entry point.
- * Kept at the readonly weight (400) so the density baseline
- * (form.readonly-weight-uniform) stays green - the click affordance is
- * carried by the link color, underline and pointer cursor instead. */
-.professional-base-field-control__readonly--action {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--sc-text-link, var(--sc-app-accent));
-  font-weight: 400;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.professional-base-field-control__readonly--action:hover {
-  opacity: 0.8;
-}
-
-.professional-base-field-control__readonly--action:focus-visible {
-  outline: 2px solid var(--sc-app-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 .professional-base-field-control[data-professional-field-type='integer'] :deep(.sc-input),

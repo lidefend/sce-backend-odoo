@@ -1,6 +1,6 @@
 <template>
   <span class="native-weighted-display" data-semantic-component="NativeWeightedRelationDisplay" :data-display-state="state">
-    <ScInlineState v-if="state === 'error'" state="error" label="无法显示结构化关系，请检查字段声明和读取权限" />
+    <ScInlineState v-if="state === 'error'" state="error" label="暂时无法显示分配明细，请联系管理员" />
     <ScInlineState v-else-if="state === 'loading'" state="loading" label="正在读取关系名称" />
     <span v-else-if="text === declaration?.empty_text">{{ text }}</span>
     <ScPopover

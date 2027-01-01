@@ -41,6 +41,7 @@ function primaryRecordName(contract: BusinessMetadata, formData: Record<string, 
 export function buildContractFormPageIdentity(input: {
   action: BusinessMetadata;
   authoritativeActionName?: unknown;
+  declaredFormTitle?: unknown;
   breadcrumbs?: PageBreadcrumb[];
   contract: BusinessMetadata;
   formData: Record<string, unknown>;
@@ -61,13 +62,18 @@ export function buildContractFormPageIdentity(input: {
   const identityName = input.isCreate
     ? input.authoritativeActionName || modelLabel || businessName
     : businessName;
+  // A create form opened from a button can have a declared navigation title
+  // without a published menu or model label. Use that title as written.
+  const formTitle = input.isCreate && !productIdentityText(identityName) && !productIdentityText(input.menuName)
+    ? productIdentityText(input.declaredFormTitle)
+    : '';
   // Identity may be absent from body controls but present in the authorized
   // record snapshot. Keep it out of the writable draft; current edits win.
   const identityRecord = input.isCreate ? input.formData : { ...input.recordData, ...input.formData };
   const recordName = primaryRecordName(input.contract, identityRecord);
   return {
-    kind: input.isCreate ? 'create' : input.isEdit ? 'edit' : 'detail',
-    actionName: identityName,
+    kind: formTitle ? 'page' : input.isCreate ? 'create' : input.isEdit ? 'edit' : 'detail',
+    actionName: formTitle || identityName,
     menuName: input.menuName,
     modelName: input.modelName,
     modelLabel,

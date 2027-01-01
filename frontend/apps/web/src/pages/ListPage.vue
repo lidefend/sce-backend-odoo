@@ -314,6 +314,7 @@ import CollectionGroupPageControls from '../components/product-list/CollectionGr
 import CollectionMobileRecordRow, { type CollectionMobileRecordFact } from '../components/product-list/CollectionMobileRecordRow.vue';
 import CollectionPaginationFooter from '../components/product-list/CollectionPaginationFooter.vue';
 import CollectionGroupingToolbar from '../components/product-list/CollectionGroupingToolbar.vue';
+import NativeWeightedRelationDisplay from '../components/template/NativeWeightedRelationDisplay.vue';
 import CollectionRowCell, { type CollectionRowCellKind } from '../components/product-list/CollectionRowCell.vue';
 import CollectionSelectionControl from '../components/product-list/CollectionSelectionControl.vue';
 import CollectionSummaryStrip from '../components/product-list/CollectionSummaryStrip.vue';
@@ -371,6 +372,7 @@ import {
 import type { CollectionBatchAction as SelectionAction } from '../app/presentation/collectionActionSettlement';
 
 type ColumnOption = {
+  weightedRelation?: { declaration?: Record<string, unknown>; context?: Record<string, unknown> };
   activityExceptionIconField?: string;
   name: string;
   label: string;
@@ -778,10 +780,12 @@ function mobileRecordFacts(row: Record<string, unknown>): CollectionMobileRecord
   return mobileFactColumns.value.map((column) => {
     const relationItems = relationDisplayItems(row, column);
     const layoutRole = columnLayoutRole(column);
+    const weighted = columnOption(column)?.weightedRelation;
     return {
       key: column,
       label: columnLabel(column),
-      value: semanticCell(column, columnValue(row, column), relationItems, row).text,
+      weightedRelation: weighted ? { ...weighted, value: columnValue(row, column) } : undefined,
+      value: weighted ? '' : semanticCell(column, columnValue(row, column), relationItems, row).text,
       layoutRole,
       singleLine: layoutRole === 'text' && columnOption(column)?.type !== 'selection',
       relationItems,
@@ -1584,6 +1588,8 @@ function collectionCell(row: Record<string, unknown>, field: string) {
       ? h(ScMoney, { display, label: columnLabel(field) })
       : display;
   }
+  const weighted = columnOption(field)?.weightedRelation;
+  if (weighted) return h(NativeWeightedRelationDisplay, { ...weighted, value: columnValue(row, field) });
   const cellProps = collectionRowCellProps(row, field);
   if (cellProps.kind === 'status') {
     return h(ScStatusBadge, {

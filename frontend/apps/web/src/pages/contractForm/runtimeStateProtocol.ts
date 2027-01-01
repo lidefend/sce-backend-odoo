@@ -6,6 +6,7 @@ export type FormSubmissionFeedbackKind = 'success' | 'warn' | 'error';
 export type FormSubmissionFeedback = {
   kind: FormSubmissionFeedbackKind;
   message: string;
+  checkCreatedRecord?: true;
 } | null;
 
 export type FormRuntimeStatusRefs = {

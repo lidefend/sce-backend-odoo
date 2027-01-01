@@ -323,7 +323,7 @@ assert.ok(treeSource.includes('!props.insideDetailCard'));
 assert.ok(treeSource.includes(':is="isDetailCard(node) ? ScCard'));
 assert.ok(treeSource.includes(':inside-detail-card="insideDetailCard || isDetailCard(node)"'));
 assert.ok(treeSource.includes("nodeType(node) === 'notebook'"));
-assert.ok(treeSource.includes(':model-value="activePageIndex"'));
+assert.ok(treeSource.includes(':model-value="activePageIndex(node, index)"'));
 assert.ok(treeSource.includes(':nodes="notebookPageChildren(node, Number(item.value))"'));
 assert.equal(
   (treeSource.match(/<NativeFormTreeRenderer/g) || []).length,

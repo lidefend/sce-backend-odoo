@@ -1,9 +1,11 @@
 import type { Ref } from 'vue';
+import { ApiError } from '../../api/client';
 import type { ExecuteButtonRequest, PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
 import { collectActionParams, contractActionConfirmationPrompt, type ActionPromptDeclaration, type ReasonPresentation } from '../contract/actionPrompt';
 import type { buildContractActionButtonRequest } from '../runtime/actionViewContractActionRuntime';
 import { actionFeedbackFor } from '../contract/actionFeedback';
+import { sameBatchSelection } from '../runtime/actionViewBatchRuntime';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
 import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
@@ -107,7 +109,7 @@ type UseActionViewActionRuntimeOptions = {
   executeButton: (payload: ExecuteButtonRequest) => Promise<unknown>;
   buildButtonRequest: typeof buildContractActionButtonRequest;
   isActionCurrent?: (action: ContractActionButtonLike) => boolean;
-  requestConfirmation?: (prompt: { actionLabel: string; message: string }) => Promise<boolean>;
+  requestConfirmation?: (prompt: { actionLabel: string; message: string; selectedCount?: number }) => Promise<boolean>;
   requestReason?: (prompt: ReasonPresentation) => Promise<string | null>;
   resolveResponseNavigation: (response: unknown) => ContractActionResponseNavigation;
   shouldNavigate: (input: ContractActionResponseNavigation) => boolean;
@@ -169,17 +171,34 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     try {
       let actionParams: Dict = {};
       if (action.requiresConfirmation || action.actionSafety?.requiresConfirm || action.requiresReason || action.requiredParams?.length) {
+        const promptedSelection = !invocation && (action.selection === 'single' || action.selection === 'multi')
+          ? [...options.selectedIds.value] : null;
+        const canFinishPrompt = () => {
+          if (!ownsView()) return false;
+          if (promptedSelection && !sameBatchSelection(promptedSelection, options.selectedIds.value)) {
+            options.batchMessage.value = options.pageText(
+              'batch_msg_selection_changed', '勾选的记录已变化，请重新核对后再办理。',
+            );
+            return false;
+          }
+          return ownsOperation() && (!invocation || invocation.canDispatch());
+        };
         try {
           const confirmation = contractActionConfirmationPrompt(action);
-          if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
-          if (!ownsOperation() || (invocation && !invocation.canDispatch())) return;
+          if (confirmation) {
+            const prompt = promptedSelection && action.selection === 'multi' && action.executionScope === 'recordset'
+              ? { ...confirmation, selectedCount: promptedSelection.length }
+              : confirmation;
+            if (!await options.requestConfirmation?.(prompt)) return;
+          }
+          if (!canFinishPrompt()) return;
           const supplied = await collectActionParams(action, (failure) => {
             if (!ownsOperation()) return;
             options.batchMessage.value = failure === 'unsupported_params'
               ? '当前动作包含未支持的必填参数'
               : failure === 'missing_contract' ? '当前动作缺少原因输入声明' : '请填写操作原因';
           }, options.requestReason);
-          if (supplied === null || !ownsOperation()) return;
+          if (supplied === null || !canFinishPrompt()) return;
           actionParams = supplied;
         } catch (error) {
           if (ownsOperation()) options.batchMessage.value = error instanceof Error ? error.message : '当前动作缺少确认声明';
@@ -306,6 +325,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     let successCount = 0;
     let failureCount = 0;
     let terminalFeedback: PageBlockActionFeedback | undefined;
+    let recordsetBusinessError = '';
     if (
       selection === 'multi'
       && action.executionScope !== 'record'
@@ -348,6 +368,9 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       } catch (error) {
         if (!ownsOperation()) return;
         terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
+        if (action.executionScope === 'recordset' && error instanceof ApiError && error.reasonCode === 'BUSINESS_RULE_FAILED') {
+          recordsetBusinessError = error.message.trim();
+        }
         ({ successCount, failureCount } = options.resolveCounters({
           successCount,
           failureCount,
@@ -355,8 +378,16 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         }));
       }
     }
-    options.batchMessage.value = terminalFeedback?.message
-      || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    const resultMessage = terminalFeedback?.message || recordsetBusinessError;
+    if (resultMessage) {
+      options.batchMessage.value = resultMessage;
+    } else if (selection === 'multi' && action.executionScope === 'recordset' && successCount === 1 && !failureCount) {
+      options.batchMessage.value = options.pageText(
+        'batch_msg_recordset_acknowledged', '已选 {count} 条记录。本次请求已处理，实际变更数量未提供。',
+      ).replace('{count}', String(execIds.length));
+    } else {
+      options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    }
     if (successCount > 0) {
       try {
         await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);

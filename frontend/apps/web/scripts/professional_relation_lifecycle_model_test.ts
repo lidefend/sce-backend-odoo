@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { computed, effectScope, reactive, ref, watch, nextTick } from 'vue';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
 import * as relationDescriptor from '../src/pages/contractForm/relationDescriptor';
+import { fieldType } from '../src/pages/contractForm/fieldUtils';
 import { pickContractNavQuery } from '../src/app/navigationContext';
 import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
@@ -51,6 +52,12 @@ import {
   }, [], true, controls).groups[0];
   assert.equal(group.next, undefined);
   assert.match(group.pageNotice || '', /服务端调整/);
+  const unknown = readRelationSearchResult({ records: [{ id: 1, name: '甲' }], next_offset: 1 }, [], false, undefined, { offset: 0, limit: 1 });
+  assert.equal(unknown.page?.total, undefined);
+  assert.equal(unknown.page?.next, 1);
+  const exhausted = readRelationSearchResult({ records: [], next_offset: 1 }, [], false, undefined, { offset: 1, limit: 1 });
+  assert.equal(exhausted.page?.previous, 0);
+  assert.equal(exhausted.page?.next, undefined);
   console.log('[professional_relation_lifecycle_model_test] PASS scene-relation-search-controls=4');
 }
 
@@ -320,13 +327,14 @@ function deferred<T>() {
       ]),
     };
   });
-  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string; relation_context?: unknown };
-    complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[] }>> }> = [];
+  const requests: Array<{ params: { model: string; offset?: number; need_total?: boolean; domain: unknown[]; fields: string[]; search_term?: string; relation_context?: unknown };
+    complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[]; next_offset?: number; total?: number }>> }> = [];
   const selected: Array<[number, string | undefined]> = [];
   const dialogs: Array<{ ownsSelection: () => boolean; occurrenceKey?: string }> = [];
   const relationships = useRecordRelationships({
     ...runtime, ...relationDescriptor, formData: {}, route: { query: {} },
     recordId, v2ContractStore: store, nativeFormLayoutNodes: ref([]),
+    fieldType,
     fieldOccurrenceDecision: (_field: string, key: string) => key === 'first-partner' || writable.value ? 'writable' : 'blocked',
     findNativeFieldNodeInTree: () => { throw new Error('Relation search cannot resolve a field by name'); },
     relationModelFromDescriptor: relationDescriptor.relationModel,
@@ -349,7 +357,7 @@ function deferred<T>() {
     openRelationCreateDialog: (dialog: (typeof dialogs)[number]) => dialogs.push(dialog),
     router: { resolve: () => ({ href: '/p/entry.partner' }) },
     listContractFormRecords: (params: (typeof requests)[number]['params']) => {
-      const complete = deferred<{ records: Record<string, unknown>[] }>();
+      const complete = deferred<{ records: Record<string, unknown>[]; next_offset?: number; total?: number }>();
       requests.push({ params, complete });
       return complete.promise;
     },
@@ -520,11 +528,30 @@ function deferred<T>() {
   assert.equal(runtime.relationKeyword('partner_id', 'first-partner'), '');
   assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), []);
   const failed = relationships.queryRelationOptions('partner_id', 'Customer', 'first-partner');
+  assert.equal(runtime.relationCandidateStatus('partner_id', 'first-partner'), 'loading');
   requests[9].complete.reject(new Error('temporary read failure'));
   assert.deepEqual(await failed, []);
+  assert.equal(runtime.relationCandidateStatus('partner_id', 'first-partner'), 'failed');
   schedule('first-partner', 'Customer');
   assert.ok(runtime.relationQueryTimers[leftKey], 'the same input can be retried after a failed read');
   runtime.clearRelationFieldCandidates('partner_id');
+  const firstPage = relationships.openRelationSearchDialog('partner_id', 'first-partner');
+  await Promise.resolve();
+  const initial = requests[10];
+  assert.equal(initial.params.need_total, true);
+  assert.equal(initial.params.offset, 0);
+  initial.complete.resolve({ records: [{ id: 11, name: '甲' }, { id: 12, name: '乙' }], total: 3, next_offset: 2 });
+  await firstPage;
+  assert.equal(runtime.relationSearchDialog.result?.page?.next, 2);
+  runtime.selectRelationSearchRow({ id: 12 });
+  const secondPage = relationships.runRelationSearch(2);
+  assert.equal(runtime.relationSearchDialog.selectedId, null);
+  assert.deepEqual(requests[11].params, { ...initial.params, offset: 2 });
+  requests[11].complete.resolve({ records: [{ id: 13, name: '丙' }], total: 3, next_offset: 3 });
+  await secondPage;
+  assert.deepEqual(runtime.relationSearchDialog.result?.page, { offset: 2, total: 3, previous: 0, next: undefined });
+  relationships.confirmRelationSearchSelection(runtime.relationSearchDialog.rows[0]);
+  assert.deepEqual(selected.at(-1), [13, 'first-partner']);
   console.log('[professional_relation_lifecycle_model_test] PASS inline-candidate-occurrence-and-context=5');
   console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=11');
 }
@@ -936,9 +963,14 @@ console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lif
   const query = (keyword: string, rows: Promise<Option[]>) => runtime.queryRelationOptions({
     fieldName: name, candidateKey: key, keyword, relation: 'project.tags', canRead: true,
     currentValue: [], optionsLimit: 6, optionsSearchLimit: 12,
-    fetchOptions: () => rows, isDeniedError: () => false,
+    fetchOptions: () => rows, isDeniedError: error => error === 'denied',
   });
+  await query('王', Promise.reject('denied'));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'denied');
+  await query('陈', Promise.resolve([]));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'empty');
   await query('', Promise.resolve([{ id: 1, label: 'Initial' }]));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'ready');
   runtime.closeRelationCandidatePanel(name, widgetId);
   assert.deepEqual(runtime.relationOptionsForField(name, [], key), [{ id: 1, label: 'Initial' }]);
   const pending = deferred<Option[]>();

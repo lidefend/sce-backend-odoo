@@ -120,6 +120,18 @@ async function main() {
       throw new Error(`unexpected prompt dependency ${name}`);
     },
   }, { filename: promptPath });
+  const apiClient = { ApiError: class ApiError extends Error {} };
+  const batchPath = path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewBatchRuntime.ts');
+  const batchModule = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(batchPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, {
+    module: batchModule, exports: batchModule.exports,
+    require: (name) => {
+      if (name === '../../api/client') return apiClient;
+      throw new Error(`unexpected batch dependency ${name}`);
+    },
+  }, { filename: batchPath });
   const hookPath = path.join(ROOT, 'frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts');
   const hookModule = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(hookPath, 'utf8'), {
@@ -127,6 +139,8 @@ async function main() {
   }).outputText, {
     module: hookModule, exports: hookModule.exports,
     require: (name) => {
+      if (name === '../../api/client') return apiClient;
+      if (name === '../runtime/actionViewBatchRuntime') return batchModule.exports;
       if (name.endsWith('actionPrompt')) return promptModule.exports;
       if (name.endsWith('contextEpoch')) return { beginBooleanActivity: (busy) => { busy.value = true; return () => { busy.value = false; }; } };
       if (name.endsWith('actionFeedback')) return { actionFeedbackFor: (response) => response?.runtimePatch?.actionFeedback?.[0] };
@@ -201,7 +215,7 @@ async function main() {
   navigate = false;
   pendingButton = async () => ({});
   await hook.runContractAction({ ...collectionAction, refreshPolicy: { mode: 'none', on_success: [] } });
-  assertState(events.length === 0 && batchMessage.value === 'done:1', 'explicit no-refresh still publishes action completion');
+  assertState(events.length === 0 && batchMessage.value === '已选 3 条记录。本次请求已处理，实际变更数量未提供。', 'explicit no-refresh still publishes action completion');
 
   await hook.runContractAction({
     ...collectionAction, refreshPolicy: { on_success: ['workbench_projection', 'role_surface_projection'] },

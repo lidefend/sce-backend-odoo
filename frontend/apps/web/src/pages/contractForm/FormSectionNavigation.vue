@@ -95,6 +95,7 @@ let bindingPending = false;
 let overflowPending = false;
 let activationReleaseTimer = 0;
 let activatedKey = '';
+let activationGeneration = 0;
 // A horizontal track position is owned by the reader once they move it: the
 // automatic follow that runs on every body scroll may highlight another entry
 // but must not slide the track, because an entry that moves between the moment
@@ -272,23 +273,26 @@ function revealControl(item: SectionNavigationItem) {
   )) || null;
 }
 
-async function revealTarget(item: SectionNavigationItem) {
-  let target = visibleTarget(item);
-  for (let depth = 0; !target && depth < 8; depth += 1) {
+async function revealTarget(item: SectionNavigationItem, generation: number) {
+  const visited = new Set<HTMLElement>();
+  while (generation === activationGeneration) {
+    const target = visibleTarget(item);
+    if (target && target.dataset.collapsed !== 'true') return target;
     const control = revealControl(item);
-    if (!control) return null;
+    if (!control || visited.has(control)) return target;
+    visited.add(control);
     control.click();
     await nextTick();
     await nextPaint();
-    target = visibleTarget(item);
   }
-  return target;
+  return null;
 }
 
 async function activate(item: SectionNavigationItem) {
   releaseUserTrackPosition();
-  const target = await revealTarget(item);
-  if (!target) return;
+  const generation = ++activationGeneration;
+  const target = await revealTarget(item, generation);
+  if (!target || generation !== activationGeneration) return;
   activatedKey = item.key;
   navRef.value?.setAttribute('data-section-activation-pending', item.key);
   if (activationReleaseTimer) window.clearTimeout(activationReleaseTimer);
@@ -312,6 +316,7 @@ async function activate(item: SectionNavigationItem) {
 }
 
 function bindNavigation() {
+  activationGeneration += 1;
   releaseUserTrackPosition();
   bindingPending = true;
   overflowPending = true;
@@ -330,6 +335,7 @@ onMounted(() => {
 });
 watch(() => props.items.map((item) => `${item.key}:${item.selector}`).join('|'), bindNavigation);
 onBeforeUnmount(() => {
+  activationGeneration += 1;
   window.removeEventListener('pointerup', onTrackPointerUp, true);
   window.removeEventListener('pointercancel', onTrackPointerUp, true);
   if (scrollOwner) scrollOwner.removeEventListener('scroll', queueActiveSection);

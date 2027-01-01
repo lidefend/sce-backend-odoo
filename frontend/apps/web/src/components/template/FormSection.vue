@@ -92,15 +92,15 @@
           policy="readonly"
           :content="detailFactField(item).value"
         />
-        <div
+        <ScButton
           v-else-if="taskActionFor(detailFactField(item))"
-          role="button"
-          tabindex="0"
-          class="readonly-value readonly-value--action"
+          type="button"
+          variant="ghost"
+          appearance="readonly-relation"
+
           :aria-label="`${taskActionLabel(detailFactField(item))}（办理动作）`"
           @click="taskActionRun(detailFactField(item))"
-          @keydown.enter.prevent="taskActionRun(detailFactField(item))"
-        >{{ taskActionLabel(detailFactField(item)) }}</div>
+        >{{ taskActionLabel(detailFactField(item)) }}</ScButton>
         <slot v-else name="readonly" :field="detailFactField(item)">
           <span class="readonly-value">{{ readonlyText(detailFactField(item)) }}</span>
         </slot>
@@ -311,15 +311,15 @@
                     policy="readonly"
                     :content="field.value"
                   />
-                  <div
+                  <ScButton
                     v-else-if="taskActionFor(field)"
-                    role="button"
-                    tabindex="0"
-                    class="readonly-value readonly-value--action"
+                    type="button"
+                    variant="ghost"
+                    appearance="readonly-relation"
+
                     :aria-label="`${taskActionLabel(field)}（办理动作）`"
                     @click="taskActionRun(field)"
-                    @keydown.enter.prevent="taskActionRun(field)"
-                  >{{ taskActionLabel(field) }}</div>
+                  >{{ taskActionLabel(field) }}</ScButton>
                   <span v-else class="readonly-value">{{ readonlyText(field) }}</span>
                 </slot>
               </template>
@@ -1624,31 +1624,6 @@ function emitFieldSelect(field: FormSectionFieldSchema, event?: Event) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-/* A readonly fact that is actually the next business action (下一步办理).
- * It is rendered as a pressable action link instead of dead text so the
- * "当前任务" card is a real entry point, not a static hint. */
-.readonly-value--action {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--sc-text-link, var(--sc-app-accent));
-  font-weight: 400;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.readonly-value--action:hover {
-  opacity: 0.8;
-}
-
-.readonly-value--action:focus-visible {
-  outline: 2px solid var(--sc-app-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 .readonly-relation-label {

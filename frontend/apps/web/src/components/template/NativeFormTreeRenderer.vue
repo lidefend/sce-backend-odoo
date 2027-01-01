@@ -66,8 +66,12 @@
             size="small"
             appearance="context-action"
             :aria-expanded="String(!isContainerCollapsed(node, index))"
+            :data-section-reveal-targets="isContainerCollapsed(node, index) ? JSON.stringify(sectionRevealTargets(node)) : undefined"
             @click="toggleContainerCollapsed(node, index)"
-          >{{ displayContainerTitle(node) }}</ScButton>
+          >
+            <ScIcon :name="isContainerCollapsed(node, index) ? 'chevron-right' : 'chevron-down'" :size="16" aria-hidden="true" />
+            {{ displayContainerTitle(node) }}
+          </ScButton>
           <h3 v-else>{{ displayContainerTitle(node) }}</h3>
         </header>
         <div
@@ -93,15 +97,15 @@
         <template v-if="nodeType(node) === 'notebook'">
           <ScTabs
             class="native-tabs"
-            :model-value="activePageIndex"
+            :model-value="activePageIndex(node, index)"
             :items="notebookTabItems(node)"
             :lazy="false"
             :destroy-on-hide="false"
             size="small"
-            @update:model-value="activePageIndex = Number($event)"
+            @update:model-value="selectNotebookPage(node, index, Number($event))"
           >
             <template #panel="{ item }">
-          <div v-show="Number(item.value) === activePageIndex" class="native-tab-panel" :data-contract-container-id="notebookPages(node)[Number(item.value)]?.containerId" tabindex="-1">
+          <div v-show="Number(item.value) === activePageIndex(node, index)" class="native-tab-panel" :data-contract-container-id="notebookPages(node)[Number(item.value)]?.containerId" tabindex="-1">
             <NativeFormTreeRenderer
               :nodes="notebookPageChildren(node, Number(item.value))"
               :field-schemas-for-nodes="fieldSchemasForNodes"
@@ -281,7 +285,7 @@
                 :size="nativeActionEntryHelp(buttonNode) ? 'medium' : 'small'"
                 :appearance="nativeActionEntryHelp(buttonNode) ? 'surface-tile' : 'default'"
                 :aria-label="nativeActionEntryHelp(buttonNode) ? buttonLabel(buttonNode) : undefined"
-                variant="secondary"
+                :variant="nodeAction(buttonNode).tier === 'primary' ? 'primary' : 'secondary'"
                 :disabled="nativeActionDisabled(buttonNode)"
                 :loading="nativeActionLoading(buttonNode)"
                 :loading-label="`${buttonLabel(buttonNode)}处理中`"
@@ -430,7 +434,7 @@
           :size="nativeActionEntryHelp(node) ? 'medium' : 'small'"
           :appearance="nativeActionEntryHelp(node) ? 'surface-tile' : 'default'"
           :aria-label="nativeActionEntryHelp(node) ? buttonLabel(node) : undefined"
-          variant="secondary"
+          :variant="nodeAction(node).tier === 'primary' ? 'primary' : 'secondary'"
           :disabled="nativeActionDisabled(node)"
           :loading="nativeActionLoading(node)"
           :loading-label="`${buttonLabel(node)}处理中`"
@@ -640,7 +644,7 @@ function navigateExplicit(node: NativeFormLayoutNode, event: Event) {
   navigateToDeclaredNode(root, node.nodeComponent.targetContainerId);
 }
 
-const activePageIndex = ref(0);
+const selectedNotebookPages = ref<Record<string, string>>({});
 const collapsedContainers = ref<Record<string, boolean>>({});
 
 function validateNativePresentationDeclarations(nodes: NativeFormLayoutNode[], seen = new Set<object>()) {
@@ -731,7 +735,7 @@ function nodeType(node: NativeFormLayoutNode) {
 }
 
 function nodeKey(node: NativeFormLayoutNode, index: number) {
-  return `${nodeType(node) || 'node'}-${String(node?.name || node?.string || node?.label || index)}`;
+  return node.containerId || `${nodeType(node) || 'node'}-${String(node?.name || node?.string || node?.label || index)}`;
 }
 
 function nativeBoolean(value: unknown): boolean {
@@ -947,13 +951,24 @@ function sectionRevealTargets(node: NativeFormLayoutNode) {
   return targets;
 }
 
+function activePageIndex(node: NativeFormLayoutNode, index: number) {
+  const selected = selectedNotebookPages.value[nodeKey(node, index)];
+  return Math.max(0, notebookPages(node).findIndex((page, i) => nodeKey(page, i) === selected));
+}
+
+function selectNotebookPage(node: NativeFormLayoutNode, index: number, pageIndex: number) {
+  const page = notebookPages(node)[pageIndex];
+  if (page) selectedNotebookPages.value[nodeKey(node, index)] = nodeKey(page, pageIndex);
+}
+
 function notebookTabItems(node: NativeFormLayoutNode): ScTabItem[] {
+  const activeIndex = activePageIndex(node, visibleNodes.value.indexOf(node));
   return notebookPages(node).map((page, pageIndex) => {
     const label = containerTitle(page) || `页签 ${pageIndex + 1}`;
     return {
       value: pageIndex,
       label,
-      labelClass: `native-tab${pageIndex === activePageIndex.value ? ' native-tab--active' : ''}`,
+      labelClass: `native-tab${pageIndex === activeIndex ? ' native-tab--active' : ''}`,
       labelAttributes: {
         'data-section-tab': label,
         'data-section-reveal-targets': JSON.stringify(sectionRevealTargets(page)),

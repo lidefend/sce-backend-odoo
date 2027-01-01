@@ -367,14 +367,14 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');
       return relationOptionsFromRecords(listed.records, descriptor);
     };
-    return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
+    return { model: request.model, dependencyError, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
   }
 
   async function queryRelationOptions(name: string, keyword: string, widgetId?: string): Promise<RelationOption[]> {
     const candidateKey = relationCandidateKey(name, widgetId);
     const scope = relationCandidateScope(name, widgetId);
     if (!scope) {
-      invalidateRelationCandidates(candidateKey);
+      invalidateRelationCandidates(candidateKey, () => !relationCandidateScope(name, widgetId));
       return [];
     }
     return queryRelationOptionsFromRuntime({
@@ -422,6 +422,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const candidate = relationCandidateRequest(name, widgetId);
     return {
       owner: relationOccurrenceOwner(name, widgetId),
+      singleRelation: fieldType(descriptor) === 'many2one',
       model,
       fieldInfo,
       dialog: relationSearchDialogContract(descriptor),
@@ -446,7 +447,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     }
   }
 
-  async function fetchRelationSearchRows(name: string, keyword: string) {
+  async function fetchRelationSearchRows(name: string, keyword: string, offset: number) {
     const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);
     if (!source) return [];
     const { dialog, model, domain, context, nativeContext, fieldInfo, dependencyError } = source;
@@ -465,9 +466,11 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     if (controls?.reasonCode === relationDraftRequired) throw new Error(relationSavedParentMessage);
     const request = controls && buildRelationSearchRequest(controls, selection);
     const limit = relationSearchLimit(dialog);
+    const paging = !request?.group_by && (request || source.singleRelation) ? { offset, limit } : undefined;
     const listed = await listContractFormRecords({
       model,
       fields: relationSearchReadFields(columns, dialog),
+      ...(paging && { offset, need_total: true }),
       limit,
       context,
       ...(request ? {
@@ -481,7 +484,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });
-    return readRelationSearchResult(listed, columns, Boolean(request?.group_by), controls);
+    return readRelationSearchResult(listed, columns, Boolean(request?.group_by), controls, paging);
   }
 
   function onRelationDialogDocumentKeydown(event: KeyboardEvent) {
@@ -515,9 +518,9 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     });
   }
 
-  async function runRelationSearch() {
+  async function runRelationSearch(offset = 0) {
     await runRelationSearchFromRuntime({
-      fetchRows: (fieldName, keyword) => fetchRelationSearchRows(fieldName, keyword),
+      fetchRows: (fieldName, keyword) => fetchRelationSearchRows(fieldName, keyword, offset),
       sanitizeError: (error, fallback) => {
         if (error instanceof ApiError && error.reasonCode === 'RELATION_SEARCH_CHANGED') {
           return '关系搜索条件已更新，请重新加载当前表单后再搜索。';

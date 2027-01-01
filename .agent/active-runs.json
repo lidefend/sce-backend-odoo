@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "feature/role-ux-01": ".agent/runs/ROLE-UX-01/run.json",
     "feature/local-verification-layer-20270101": ".agent/runs/DEV-VERIFY-DICTIONARY-DELIVERY-01/run.json",
     "fix/release-candidate-isolated-env-20261231": ".agent/runs/PRODUCTION-V201-CANDIDATE-ENV-CLOSURE-20261231/run.json",
     "release/v2.0.1-language-identity-20261231": ".agent/runs/PRODUCTION-V201-RELEASE-20261231/run.json",
