@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "82197ce077ef5934e6f74e5e020460963cb635b7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCT-PROJECTION-SYNC-1570.yaml",
+    ".agent/runs/PRODUCT-PROJECTION-SYNC-1570/run.json",
+    "config/ci/path_ownership_v1.json",
+    "contracts/generated/contract-registry.json",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "contracts/registry.yaml",
+    "docs/audit/guard_registry/guard_registry.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/contract/exports/intent_catalog.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/product-projection-sync-1570.md",
+    "make/ci.mk",
+    "make/codex.mk",
+    "make/dev_test.mk",
+    "make/frontend.mk",
+    "scripts/audit/test_verification_lane_coverage.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/contract/export_contract_registry.py",
+    "scripts/ops/generated_evidence_paths.py",
+    "scripts/ops/pre-commit_refresh_generated.sh",
+    "scripts/ops/safe_branch_sync_main.py"
+  ],
+  "environment": {
+    "kind": "static",
+    "authority": "isolated Git index and repository Make gates"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.generated_evidence.preflight",
+      "reason": "提交按 Git 暂存事实重放既有生成链，冻结与只读门禁核对菜单、场景、运行面及安装种子。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 必需 CI"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "kind": "static",
+      "target": "ci.generated_evidence.preflight",
+      "inputs": [
+        "make/ci.mk",
+        "make/dev_test.mk",
+        "scripts/ops/pre-commit_refresh_generated.sh"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "定向回归并提交独立评审。",
+  "id": "PRODUCT-PROJECTION-SYNC-1570",
+  "branch": "fix/scenario-derived-sync",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCT-PROJECTION-SYNC-1570.yaml",
+  "record": "docs/ops/iterations/product-projection-sync-1570.md"
+}

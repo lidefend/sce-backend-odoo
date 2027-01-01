@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "8601d39663d73663db51798a599c46acd009833449a497fbd1271d3a1cf682f8",
+  "sourceIdentity": "fe7e9bf5a4b3b65ea2bad183b6ce94072039c47260c5d525d05170a521fc9a08",
   "generatorDigest": "093085fbac4a7095ea93ecf8c7dcec8adfae0fdadf85650e63d1a51570c2eda4",
   "ownershipDigest": "4d3952a017b79c56d850e405ed73c71b433aad729a9d35a0e5a75af26c363ade",
-  "inputDigest": "ce18e9d4c12ac62405c252988ff2ace2006db9bb965bb13eb084e957a2aa8bfe",
+  "inputDigest": "4ada108a6dfdbef523dfb84c78e69e81cf3480de777f3d44bb4a56dcbda6e567",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,18 +20,20 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 200,
+    "surfaceCount": 201,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
-    "gap": 0,
+    "gap": 1,
     "governed_composite": 132,
     "governed_primitive": 49,
     "p3_out_of_scope": 19,
-    "unassignedGapSourceCount": 0
+    "unassignedGapSourceCount": 1
   },
   "nextBatch": null,
-  "unassignedGapSources": [],
+  "unassignedGapSources": [
+    "frontend/apps/web/src/views/ApprovalView.vue"
+  ],
   "surfaces": [
     {
       "source": "frontend/apps/web/src/App.vue",
@@ -2451,6 +2453,23 @@
         "ScEmptyState"
       ],
       "targetBatch": "p0-shared-utility-scene-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/views/ApprovalView.vue",
+      "formalProductLayer": "P0",
+      "status": "gap",
+      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "stateTypes": [
+        "empty",
+        "error",
+        "disabled",
+        "focus"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScEmptyState"
+      ],
+      "targetBatch": null
     },
     {
       "source": "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",

@@ -21,7 +21,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 109,
+      "test_refs": 113,
       "request_schema_hint": [
         "context",
         "fields",
@@ -419,7 +419,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 11,
+      "test_refs": 9,
       "request_schema_hint": [
         "action",
         "assignee_id",
@@ -481,7 +481,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 12,
+      "test_refs": 13,
       "request_schema_hint": [
         "dry_run",
         "model",
@@ -985,7 +985,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 43,
+      "test_refs": 44,
       "request_schema_hint": [],
       "response_data_schema_hint": [],
       "error_schema_hint": [],
@@ -1004,7 +1004,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 13,
+      "test_refs": 18,
       "request_schema_hint": [
         "changed",
         "changed[]",
@@ -1597,7 +1597,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 1,
+      "test_refs": 0,
       "request_schema_hint": [
         "batch_id",
         "cursor",
@@ -2343,7 +2343,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "include_audit",
         "limit",
@@ -3442,6 +3442,47 @@
       "behavioral_acceptance": "not_established_by_catalog"
     },
     {
+      "intent": "enterprise.initialization.catalog.get",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/enterprise_initialization.py",
+        "class": "EnterpriseInitializationCatalogGetHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 0,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "enterprise.initialization.domain.get",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/enterprise_initialization.py",
+        "class": "EnterpriseInitializationDomainGetHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [
+        "domainId",
+        "domain_id"
+      ],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
       "intent": "execute_button",
       "owner": {
         "module": "addons/smart_core/handlers/execute_button.py",
@@ -3450,7 +3491,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 43,
+      "test_refs": 47,
       "request_schema_hint": [
         "button",
         "button.actionId",
@@ -3534,16 +3575,24 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 5,
+      "test_refs": 12,
       "request_schema_hint": [
+        "action_id",
         "attachment_id",
+        "context",
         "id",
+        "menu_id",
         "model",
         "name",
+        "params",
         "record_id",
+        "report_action_id",
         "res_id",
+        "res_ids",
         "res_model",
-        "url"
+        "scene_key",
+        "url",
+        "view_type"
       ],
       "response_data_schema_hint": [
         "datas",
@@ -3594,7 +3643,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 5,
+      "test_refs": 4,
       "request_schema_hint": [
         "data",
         "if_match",
@@ -26071,7 +26120,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 975,
+      "test_refs": 1085,
       "request_schema_hint": [
         "company_id",
         "credential",
@@ -29472,7 +29521,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 96,
+      "test_refs": 97,
       "request_schema_hint": [
         "params",
         "project_id"
@@ -40468,7 +40517,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 232,
+      "test_refs": 246,
       "request_schema_hint": [
         "op",
         "source_mode"
@@ -40780,7 +40829,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 41,
+      "test_refs": 45,
       "request_schema_hint": [
         "_request_carrier",
         "acceptedContractVersions",
@@ -40796,6 +40845,7 @@
         "context",
         "contextRaw",
         "context_raw",
+        "create_initialization",
         "delivery_profile",
         "domainRaw",
         "domain_raw",

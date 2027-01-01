@@ -399,7 +399,7 @@
     },
     {
       "category": "overlay",
-      "digest": "ccfcc0e9705b73aecfd4a9244423424467b0989a243c6725e736d36e294d9e57",
+      "digest": "d53f1d429c68a681fbbcb433ca5d815f869e8460352c4e7b0c6675cafe2a0b2d",
       "nativeStyleSelectors": [],
       "path": "components/business/ContractReasonDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -427,7 +427,7 @@
     },
     {
       "category": "other",
-      "digest": "877420c902e1397fb29ca6b2ff61475b7ce7e5704786949659d56d4890eb20d3",
+      "digest": "98d016460b8aead677814f65c28f4d24d9caf5949a50bce7ca61f65f41ebe2d6",
       "nativeStyleSelectors": [],
       "path": "components/business/MyWorkApprovalWorkspace.vue",
       "referenceNativeStyleSelectors": [
@@ -2312,7 +2312,7 @@
     },
     {
       "category": "shell",
-      "digest": "9470cd88d8c70385a1d2072b5593500380ccc54c061fbe33d4c79c5c6e9cdfc7",
+      "digest": "c608c9ddd2fc969327922a3dfac2492bcb18bf539502d23722ecdcfdab5c97a3",
       "nativeStyleSelectors": [],
       "path": "layouts/AppShell.vue",
       "referenceNativeStyleSelectors": [],
@@ -2424,7 +2424,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "2eec75bc188eae7216e849f4926706b30f7c9824c6ece0212a7cc702e0a6113b",
+      "digest": "0d78f3ce7f0de31193b32e305d7ec4bde85f94bf5f601ce69bc354033e90ef61",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
@@ -2480,7 +2480,7 @@
     },
     {
       "category": "collection",
-      "digest": "76ebbad894e31d1c1dc3a802eedc2c70e83e11a566407cf3b761b8d0d0d4188d",
+      "digest": "da5f62ec69078122faac903f78b892883e9ac80a578fc0ae70e1ea1589cc0e58",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2888,7 +2888,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "621f49ea62a4a738063876ea5a7724186ac5cdf23fc8bfc3a7c55f9a57f2d8a3",
+      "digest": "706895d14b8b46f5379b7f4532f609e0bda929c71456bbc2ab50eb9974036db7",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/RelationSearchDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2997,6 +2997,22 @@
     },
     {
       "category": "other",
+      "digest": "e9ab2b4eab0763e1df9e4a3ee875285a680d262b4f5c114b15198511585eb1e3",
+      "nativeStyleSelectors": [],
+      "path": "views/ApprovalView.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScEmptyState",
+        "ScInput",
+        "ScPage",
+        "ScSelect"
+      ]
+    },
+    {
+      "category": "other",
       "digest": "143e615f813e5dfb068e0f44337ac1faeb3917d6c0f1ba83aaff42713165803e",
       "nativeStyleSelectors": [],
       "path": "views/BusinessConfigSurfaceView.vue",
@@ -3090,7 +3106,7 @@
     },
     {
       "category": "other",
-      "digest": "2b76b7bd20c75a85e2538b20c76233add425c2cb665b6b25a4b6169886d965bc",
+      "digest": "143a3a3c7c382cee05d13eeb39dacc38b7c3e432efd42c8acfed92d91ed3de9c",
       "nativeStyleSelectors": [],
       "path": "views/MyWorkView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3539,7 +3555,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "9df0b91238d71762c53b88a658ab36999743921c45433a56f97fdcab1b983491",
+  "currentInputDigest": "ecdd931ed6980781f98ae3a97439ece2a1af396526531b732d62b8928a6edf74",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3751,7 +3767,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "2eec75bc188eae7216e849f4926706b30f7c9824c6ece0212a7cc702e0a6113b",
+      "digest": "0d78f3ce7f0de31193b32e305d7ec4bde85f94bf5f601ce69bc354033e90ef61",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
@@ -3805,9 +3821,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 244,
+    "changedSourceCount": 245,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 255,
+    "currentSourceCount": 256,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

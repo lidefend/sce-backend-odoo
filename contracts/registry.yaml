@@ -70,7 +70,7 @@ contracts:
   - path: domain/boq-line-patch.yaml
     kind: domain
     domain: boq_line_patch
-    version: 1
+    version: 2
   - path: schemas/common.yaml
     kind: schema
     version: 1
@@ -107,3 +107,36 @@ contracts:
   - path: registry/semantic.yaml
     kind: schema
     version: 3
+  - path: domain/overview-rich-text-patch.yaml
+    kind: domain
+    version: 1
+  - path: product/native-view-capability-reason-codes-v1.yaml
+    kind: product
+    version: 1
+  - path: product/native-view-capability-taxonomy-v1.yaml
+    kind: product
+    version: 1
+  - path: product/native-view-frontend-capability-map-v1.yaml
+    kind: product
+    version: 1
+  - path: product/native-view-normalized-capability-map-v1.yaml
+    kind: product
+    version: 1
+  - path: schemas/native-view-capability-reason-codes-v1.yaml
+    kind: schema
+    version: 1
+  - path: schemas/native-view-capability-taxonomy-v1.yaml
+    kind: schema
+    version: 1
+  - path: schemas/native-view-frontend-capability-map-v1.yaml
+    kind: schema
+    version: 1
+  - path: schemas/native-view-normalized-capability-map-v1.yaml
+    kind: schema
+    version: 1
+  - path: schemas/product-view-capability-ledger-v1.yaml
+    kind: schema
+    version: 1
+  - path: schemas/product-view-contract-carriers-v1.yaml
+    kind: schema
+    version: 1

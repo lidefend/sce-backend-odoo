@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "c9157caaac85b963bff5450d0d9e3849c1289e6aa844a3f90e4679da4bd4bff6",
+  "inputDigest": "f0dc2ffb82c2513c2fb8e4acbd1aa267a37f8b751a373acdf3d38b114847d629",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -579,7 +579,8 @@
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
         "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
-        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue"
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+        "frontend/apps/web/src/views/ApprovalView.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='structured-content']"
@@ -704,6 +705,7 @@
         "frontend/apps/web/src/router/index.ts",
         "frontend/apps/web/src/stores/session.ts",
         "frontend/apps/web/src/stores/sessionPersistence.ts",
+        "frontend/apps/web/src/views/ApprovalView.vue",
         "frontend/apps/web/src/views/MyWorkView.vue",
         "frontend/apps/web/src/views/PlaceholderView.vue"
       ],
@@ -717,7 +719,7 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 241,
+    "formalStyleSourceCount": 242,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,

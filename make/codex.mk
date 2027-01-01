@@ -1997,7 +1997,7 @@ verify.quick.evidence.unit: guard.prod.forbid
 .PHONY: agent.hooks.install
 agent.hooks.install: guard.prod.forbid
 	@hook_dir="$$(git rev-parse --git-path hooks)"; \
-	cp scripts/ops/pre-commit_refresh_generated.sh "$$hook_dir/pre-commit"; \
+	printf '%s\n' '#!/usr/bin/env bash' 'exec bash scripts/ops/pre-commit_refresh_generated.sh' > "$$hook_dir/pre-commit"; \
 	chmod +x "$$hook_dir/pre-commit"
 	@echo "[agent.hooks.install] pre-commit auto-refresh hook installed"
 

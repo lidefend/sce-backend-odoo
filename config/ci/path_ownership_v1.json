@@ -204,6 +204,23 @@
       "local_targeted": true
     },
     {
+      "id": "contract_registry_projection",
+      "patterns": [
+        "contracts/registry.yaml",
+        "contracts/generated/contract-registry.json",
+        "scripts/contract/export_contract_registry.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.generated_evidence.staged"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "system_init_contract_generated_fingerprint",
       "patterns": [
         "contracts/generated/contract_structure_fingerprint.json"

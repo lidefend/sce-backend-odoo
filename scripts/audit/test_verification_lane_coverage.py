@@ -529,8 +529,8 @@ class PreCommitRefreshTest(unittest.TestCase):
         hook = (ROOT / "scripts/ops/pre-commit_refresh_generated.sh").read_text(
             encoding="utf-8"
         )
-        refresh = hook.index("make --no-print-directory refresh.generated_evidence")
-        stage = hook.index("git add -u")
+        refresh = hook.index("make --no-print-directory refresh.generated_evidence.outputs")
+        stage = hook.index("git apply --cached")
         check = hook.index(
             "make --no-print-directory audit.verification.lane_coverage.check"
         )

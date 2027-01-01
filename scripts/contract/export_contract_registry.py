@@ -64,6 +64,11 @@ def main() -> int:
         doc = load_yaml(doc_path)
         if kind in {"product", "domain", "extension"}:
             doc_version = doc.get("version")
+            if doc_version is None and kind == "product":
+                # Declarative capability documents publish their version in the schema ID.
+                identity = str(doc.get("schema", "")).rpartition("/v")
+                if identity[0] and identity[1] and identity[2].isdigit():
+                    doc_version = int(identity[2])
             if doc_version != version:
                 errors.append(
                     f"{rel}: registry version {version!r} != document version {doc_version!r}"

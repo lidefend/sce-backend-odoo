@@ -1095,7 +1095,11 @@ verify.contract_form_split_evidence: guard.prod.forbid
 refresh.contract_form_split_evidence: guard.prod.forbid
 	@python3 scripts/ci/verify_contract_form_split_evidence.py --write
 
-ci.generated_evidence.preflight: guard.prod.forbid verify.frontend.decision_authority.guard ci.generated_reports.guard verify.frontend.component_driver_takeover.unit verify.contract_form_split_evidence
+.PHONY: verify.generated_evidence.staged
+verify.generated_evidence.staged: guard.prod.forbid
+	@bash scripts/ops/pre-commit_refresh_generated.sh --check
+
+ci.generated_evidence.preflight: verify.generated_evidence.staged guard.prod.forbid verify.frontend.decision_authority.guard ci.generated_reports.guard verify.frontend.component_driver_takeover.unit verify.contract_form_split_evidence
 	@echo "[ci.generated_evidence.preflight] PASS all content-bound generated evidence is current"
 
 .PHONY: verify.scene.fact_data.boundary.unit
@@ -1149,9 +1153,19 @@ refresh.generated_reports: guard.prod.forbid
 # The single refresh-only surface. Auto-refresh before commit; the Quick and
 # push preflight stay read-only and fail only when the generators drift or a
 # derived file was edited by hand.
-.PHONY: refresh.generated_evidence
-refresh.generated_evidence: guard.prod.forbid refresh.generated_reports refresh.frontend.component_driver_takeover.inventory refresh.contract_form_split_evidence contract.semantic.registry.generate
-	@echo "[refresh.generated_evidence] derived artifacts refreshed; stage and commit before push"
+.PHONY: refresh.generated_evidence refresh.generated_evidence.outputs
+# Older installed hook copies already invoke this target from git commit.
+refresh.generated_evidence: guard.prod.forbid
+ifdef GIT_INDEX_FILE
+	@bash scripts/ops/pre-commit_refresh_generated.sh --stage
+else
+	@$(MAKE) --no-print-directory refresh.generated_evidence.outputs
+endif
+
+.NOTPARALLEL: refresh.generated_evidence.outputs
+refresh.generated_evidence.outputs: guard.prod.forbid contract.schema.declaration.sync refresh.generated_reports refresh.frontend.component_driver_takeover.inventory refresh.contract_form_split_evidence contract.semantic.registry.generate contract.registry.export contract.catalog.export guard.registry.export contract.product_menu.generate refresh.frontend.rendering_detail.inventory verify.sc_data_scope.ceiling.sync
+	@python3 scripts/contract/generate_system_init_contract.py
+	@python3 scripts/audit/init_data_fact_inventory.py write-static
 
 verify.tenant.data_responsibility_boundary: guard.prod.forbid
 	@python3 scripts/verify/tenant_data_responsibility_boundary.py

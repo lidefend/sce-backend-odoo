@@ -157,8 +157,8 @@ Generated from repository source files. This report is informational during the 
 | 1313 | Python source | `addons/smart_construction_core/models/core/expense_claim.py` |
 | 1313 | Python source | `addons/smart_construction_core/tests/test_p1_funding_authority.py` |
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
+| 1303 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1302 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
-| 1301 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1297 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
 | 1294 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/types.ts` |
 | 1290 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
