@@ -255,6 +255,10 @@ class TestBoqVersionContract(TransactionCase):
         })
         self.assertEqual(self.env["project.task"].search(self.project.action_view_my_tasks()["domain"]), mine)
         self.assertFalse(self.env["project.task"].search(self.other_project.action_view_my_tasks()["domain"]))
+        stage = self.project.action_view_stage_requirements()
+        read_action = self.env.ref("smart_construction_core.action_sc_project_stage_requirements_read")
+        self.assertEqual(stage["id"], read_action.id)
+        self.assertEqual(stage["domain"], [("active", "=", True), ("lifecycle_state", "=", self.project.lifecycle_state)])
         self.assertEqual(self.project.action_complete_draft_details()["res_id"], self.project.id)
         for action in (self.project.action_view_project_my_costs(), self.project.action_view_project_my_payments()):
             self.assertIn(("project_id", "=", self.project.id), action["domain"])

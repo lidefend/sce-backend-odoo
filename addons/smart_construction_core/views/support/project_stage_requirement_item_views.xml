@@ -35,6 +35,29 @@
         </field>
     </record>
 
+    <record id="view_sc_project_stage_requirements_read_tree" model="ir.ui.view">
+        <field name="name">sc.project.stage.requirement.item.project.read</field>
+        <field name="model">sc.project.stage.requirement.item</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <tree string="阶段要求" create="0" edit="0" delete="0">
+                <field name="sequence"/>
+                <field name="lifecycle_state"/>
+                <field name="name"/>
+                <field name="required"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_sc_project_stage_requirements_read" model="ir.actions.act_window">
+        <field name="name">阶段要求</field>
+        <field name="res_model">sc.project.stage.requirement.item</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="view_sc_project_stage_requirements_read_tree"/>
+        <field name="groups_id" eval="[(6, 0, [ref('group_sc_cap_project_workspace_read')])]"/>
+        <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
+    </record>
+
     <record id="action_sc_project_stage_requirement_items" model="ir.actions.act_window">
         <field name="name">阶段要求配置</field>
         <field name="res_model">sc.project.stage.requirement.item</field>

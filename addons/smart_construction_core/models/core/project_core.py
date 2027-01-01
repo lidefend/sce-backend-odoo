@@ -1887,17 +1887,9 @@ class ProjectProject(models.Model):
     def action_view_stage_requirements(self):
         """Open stage requirements read-only; never create a transient wizard."""
         self.ensure_one()
-        view = self.env.ref("smart_construction_core.view_sc_project_stage_requirement_item_tree")
-        return {
-            "name": "阶段要求",
-            "type": "ir.actions.act_window",
-            "res_model": "sc.project.stage.requirement.item",
-            "view_mode": "tree",
-            "view_id": view.id,
-            "domain": [("active", "=", True), ("lifecycle_state", "=", self.lifecycle_state)],
-            "target": "current",
-            "context": {"create": False, "edit": False, "delete": False},
-        }
+        action = self.env.ref("smart_construction_core.action_sc_project_stage_requirements_read").read()[0]
+        action["domain"] = [("active", "=", True), ("lifecycle_state", "=", self.lifecycle_state)]
+        return action
 
     def _validate_lifecycle_transition(self, target_state):
         for project in self:

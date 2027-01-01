@@ -146,6 +146,9 @@ class TestContractExecutionComponentProfile(TransactionCase):
                         ],
                         case["leading_columns"],
                     )
+                precision = {column["field"]: column.get("precision") for column in config["sheet"]["columns"]}
+                self.assertEqual(precision["amount_untaxed"], 2)
+                self.assertEqual(precision["amount_final"], 2)
                 self.assertGreater(len(config["sheet"]["columns"]), 5)
                 self.assertIn("name", config["sheet"]["fields"])
                 self.assertEqual(
