@@ -803,7 +803,7 @@ async function returnPaymentCreateToList(page, target, label) {
   if (await confirmation.isVisible()) {
     check(await confirmation.count() === 1, `${label}: leave confirmation identity is not unique`);
     check((await confirmation.innerText()).includes('当前修改尚未保存'), `${label}: unexpected confirmation while leaving create`);
-    await confirmation.getByRole('button', { name: '确认离开页面', exact: true }).click();
+    await confirmation.getByRole('button', { name: '放弃修改并离开', exact: true }).click();
     await confirmation.waitFor({ state: 'hidden', timeout: 15000 });
     discarded = true;
   }

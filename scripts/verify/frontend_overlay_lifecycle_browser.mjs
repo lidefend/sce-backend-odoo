@@ -105,25 +105,26 @@ try {
   page.on('pageerror', (error) => errors.push(`page:${error.message}`));
   await page.goto(`http://127.0.0.1:${address.port}/__overlay_lifecycle.html`);
   await page.waitForFunction(() => typeof window.confirmDialog?.confirm === 'function');
-  for (const { label, expected, width, selectedCount } of [
+  for (const { label, expected, width, selectedCount, choices } of [
     { label: '确认批量办理', expected: '确认批量办理', width: 1440, selectedCount: 2 },
     { label: '确认批量办理', expected: '确认批量办理', width: 390, selectedCount: 3 },
     { label: '确认授权', expected: '确认授权', width: 390 },
+    { label: '离开页面', expected: '确认离开页面', width: 390, choices: { cancel: '继续编辑', confirm: '放弃修改并离开' } },
     { label: '停用角色', expected: '确认停用角色', width: 1440 },
   ]) {
     await page.setViewportSize({ width, height: 850 });
     await page.evaluate(prompt => {
       window.confirmResult = window.confirmDialog.confirm(prompt);
-    }, { actionLabel: label, message: '请核对本次操作。', selectedCount });
+    }, { actionLabel: label, message: '请核对本次操作。', selectedCount, choices });
     const confirmation = page.getByRole('dialog', { name: expected, exact: true });
-    await confirmation.getByRole('button', { name: expected, exact: true }).waitFor();
-    assert.equal(await confirmation.locator('#intent-confirmation-message').innerText(), '请核对本次操作。');
+    await confirmation.getByRole('button', { name: choices?.confirm || expected, exact: true }).waitFor();
+    assert.equal(await confirmation.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent), '请核对本次操作。');
     if (selectedCount !== undefined) {
       await confirmation.getByText(`本次勾选了 ${selectedCount} 条列表记录。`, { exact: true }).waitFor();
     } else {
       assert.doesNotMatch(await confirmation.innerText(), /本次勾选/);
     }
-    await confirmation.getByRole('button', { name: '取消', exact: true }).click();
+    await confirmation.getByRole('button', { name: choices?.cancel || '取消', exact: true }).click();
     assert.equal(await page.evaluate(() => window.confirmResult), false);
     await confirmation.waitFor({ state: 'hidden' });
   }

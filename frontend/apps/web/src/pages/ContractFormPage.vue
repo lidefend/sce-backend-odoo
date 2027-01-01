@@ -2511,7 +2511,8 @@ async function saveRecord(...args: Parameters<typeof saveRecordRuntime>) {
 const unsavedFormGuard = useUnsavedFormGuard({ dirty: () => hasChanges.value, busy,
   consumeAuthorizedNavigation: () => session.consumeActivityPageNavigationAuthorization(),
   confirmLeave: async () => intentConfirmationRef.value?.confirm({
-    actionLabel: '离开页面', message: '当前修改尚未保存。离开后这些修改将丢失，是否继续？' }) ?? false });
+    actionLabel: '离开页面', message: '当前修改尚未保存。离开将放弃本次修改。',
+    choices: { cancel: '继续编辑', confirm: '放弃修改并离开' } }) ?? false });
 // Route/actor/context ownership changes invalidate candidates, selected labels,
 // child hydration and dialog work before any queued response can publish.
 watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_code,

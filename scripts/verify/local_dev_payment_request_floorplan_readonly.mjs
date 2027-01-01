@@ -233,7 +233,7 @@ async function main() {
           await button.click();
           const dialog = page.locator('[data-dialog-purpose="intent-confirmation"][data-state="open"]');
           await dialog.waitFor();
-          check((await dialog.locator('#intent-confirmation-message').innerText()).includes(guidance.message), 'official confirmation omitted native warning');
+          check(await dialog.getByText(guidance.message, { exact: true }).isVisible(), 'official confirmation omitted native warning');
           const confirmationScreenshot = `${report.observationRunId}-${guidanceKey.replaceAll(':','-')}-confirmation.png`;
           await page.screenshot({ path: path.join(output, confirmationScreenshot), fullPage: true, animations: 'disabled' });
           await dialog.getByRole('button', { name: '取消', exact: true }).click();
