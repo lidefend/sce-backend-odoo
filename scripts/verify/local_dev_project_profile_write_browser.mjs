@@ -599,7 +599,7 @@ async function verifyMany2manyTagSelect(browser, page, report, beforeFacts) {
   const selectableLabels = async () => (await optionLabels()).filter((label) => !label.startsWith('创建'));
   const draftClean = () => page.getByText('尚未修改', { exact: true }).isVisible();
   const draftDirty = async () => !(await draftClean());
-  const dirtyIndicatorShown = async () => (await page.getByText('有未保存修改', { exact: true }).count()) > 0;
+  const dirtyIndicatorShown = async () => (await page.locator('.record-header-context:visible').getByText(/^有未保存修改(?:（\d+ 项）)?$/).count()) > 0;
   // A control that already holds chips collapses the official TagInput input to
   // a sliver until it is focused, so a freshly loaded control has no clickable
   // input box and the interaction has to start from the control itself. The

@@ -588,7 +588,7 @@ try {
         await control.fill('REF-700');
         await page.getByRole('option', { name: '阶段 10', exact: true }).click();
         await page.waitForFunction(() => document.querySelector('[data-semantic-component="ScRelationField"] input')?.value === '阶段 10');
-        await form.getByText('已修改 1 项', { exact: true }).waitFor();
+        await form.getByText('有未保存修改（1 项）', { exact: true }).waitFor();
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
       }
       if (manyCase) {
@@ -623,7 +623,7 @@ try {
         await searched.click();
         await name.click();
         await tags.getByText('搜索结果标签', { exact: true }).waitFor();
-        await form.getByText('已修改 1 项', { exact: true }).waitFor();
+        await form.getByText('有未保存修改（1 项）', { exact: true }).waitFor();
         await page.waitForTimeout(400);
         assert.deepEqual(candidateCalls().map(call => call.search), [undefined, 'remote']);
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));

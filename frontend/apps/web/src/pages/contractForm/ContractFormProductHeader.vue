@@ -28,7 +28,7 @@
           <strong>{{ modeLabel }}</strong>
           <span v-if="busyKind === 'save'">正在保存…</span>
           <span v-else-if="busy">正在处理…</span>
-          <span v-else-if="dirty">{{ changedFieldCount > 0 ? `已修改 ${changedFieldCount} 项` : '有未保存修改' }}</span>
+          <span v-else-if="dirty">{{ changedFieldCount > 0 ? `有未保存修改（${changedFieldCount} 项）` : '有未保存修改' }}</span>
           <span v-else-if="mode !== 'readonly'">尚未修改</span>
         </div>
         <div v-if="intakeMode" class="record-header-intake">
