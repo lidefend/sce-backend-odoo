@@ -1,0 +1,9 @@
+schema_version: 1
+goal:
+  id: ROLE-UX-01
+  status: active
+  title: 企业角色与授权信息业务化表达
+  formal_product_layer: P0
+  layer_target: 前端原生表单渲染与章节导航
+  objective: 在契约声明的可折叠明细中清晰显示状态，隔离同名分组，并支持章节导航展开及聚焦；后端契约内容归 GitHub 1550。
+  exclusions: [授权执行, 发布快照结构, 审批流程, 持久库变更]

@@ -273,16 +273,17 @@ function revealControl(item: SectionNavigationItem) {
 }
 
 async function revealTarget(item: SectionNavigationItem) {
-  let target = visibleTarget(item);
-  for (let depth = 0; !target && depth < 8; depth += 1) {
+  const visited = new Set<HTMLElement>();
+  while (true) {
+    const target = visibleTarget(item);
+    if (target && target.dataset.collapsed !== 'true') return target;
     const control = revealControl(item);
-    if (!control) return null;
+    if (!control || visited.has(control)) return target;
+    visited.add(control);
     control.click();
     await nextTick();
     await nextPaint();
-    target = visibleTarget(item);
   }
-  return target;
 }
 
 async function activate(item: SectionNavigationItem) {

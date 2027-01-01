@@ -66,8 +66,12 @@
             size="small"
             appearance="context-action"
             :aria-expanded="String(!isContainerCollapsed(node, index))"
+            :data-section-reveal-targets="isContainerCollapsed(node, index) ? JSON.stringify(sectionRevealTargets(node)) : undefined"
             @click="toggleContainerCollapsed(node, index)"
-          >{{ displayContainerTitle(node) }}</ScButton>
+          >
+            <ScIcon :name="isContainerCollapsed(node, index) ? 'chevron-right' : 'chevron-down'" :size="16" aria-hidden="true" />
+            {{ displayContainerTitle(node) }}
+          </ScButton>
           <h3 v-else>{{ displayContainerTitle(node) }}</h3>
         </header>
         <div
@@ -731,7 +735,7 @@ function nodeType(node: NativeFormLayoutNode) {
 }
 
 function nodeKey(node: NativeFormLayoutNode, index: number) {
-  return `${nodeType(node) || 'node'}-${String(node?.name || node?.string || node?.label || index)}`;
+  return node.containerId || `${nodeType(node) || 'node'}-${String(node?.name || node?.string || node?.label || index)}`;
 }
 
 function nativeBoolean(value: unknown): boolean {

@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2",
+  "scope": [
+    "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
+    "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",
+    ".agent/goals/ROLE-UX-01.yaml",
+    ".agent/runs/ROLE-UX-01/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Frontend disclosure and section navigation only. Chromium checks same-label groups and nested reveal."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Candidate HEAD against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation": {
+      "target": "verify.frontend.native_section_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
+        "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Integrate with issue #1550 published role content and verify the installed role detail page.",
+  "id": "ROLE-UX-01",
+  "branch": "feature/role-ux-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ROLE-UX-01.yaml",
+  "record": ".agent/runs/ROLE-UX-01/run.json",
+  "frontend_verification": {
+    "targeted": [
+      "verify.frontend.native_section_navigation.unit PASS",
+      "verify.frontend.native_form_structure_responsibility.unit PASS (18 cases)"
+    ],
+    "browser": "Chromium, actual Vue components with a synthetic contract, 1280px and 390px. Checked initial state, Space and Enter, sibling isolation, direct and nested navigation, and resulting focus.",
+    "log": "frontend/apps/web/.runtime/role-ux/browser.log",
+    "coverage_limit": "No authenticated role record, cross-record transition or installed role contract exercised."
+  }
+}
