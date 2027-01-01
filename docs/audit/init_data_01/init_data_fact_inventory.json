@@ -15,9 +15,9 @@
   ],
   "fact_record_count": 5452,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "fa3946adb22cd103ee5b787690204bad7ff03f0995f7c0c85e583ee3717c1e7c",
+  "fact_record_sha256": "61e36ed291cec5d618ce6c991ac8cf614cf3b2d39d2a3e80878a89198a98064b",
   "identity": {
-    "source_digest": "de17d81e77cd806acd2a37187470fc8c9254b567e303450a7d067a527ee6ce19"
+    "source_digest": "da9f0c52f362c874283df5273dc664bf8d3b22d103b58ad16d4b3fc23ffa3eb9"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -921,6 +921,7 @@
     "addons/smart_core/core/contract_runtime/native_widget_contract.py",
     "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
     "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+    "addons/smart_core/core/contract_section_result.py",
     "addons/smart_core/core/contract_slo_persistence.py",
     "addons/smart_core/core/contract_slo_telemetry.py",
     "addons/smart_core/core/contract_source_extensions.py",
@@ -1918,7 +1919,7 @@
     "dynamic_unknown_count": 436,
     "fact_rows": 5452,
     "hook_producers": 8,
-    "initialization_source_files": 1439,
+    "initialization_source_files": 1440,
     "issue_counts": {
       "action_target": 582,
       "ascii_only_user_label": 205,
