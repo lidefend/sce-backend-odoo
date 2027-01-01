@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: PROJECT-PROGRESS-1500-1504-CLOSURE-20270101
+  title: "#1500 / #1504 施工进度草稿保存与项目汇总闭环"
+  status: active
+  formal_product_layer: P4 runtime acceptance
+  layer_target: 当前 main 已合并的 P1 进度草稿与项目汇总行为
+  module: local.clean/sc_clean, scripts/dev, docs/ops/iterations
+  standard_vs_user_specific: reusable_runtime_closure
+  why_here: >
+    #1500 与 #1504 的产品修复已由 PR #1510 合并进主线。本批只扩展既有
+    P4 正式入口验收，证明普通项目经理保存草稿、正式提交后项目汇总计数和最高比例一致。
+  why_not_elsewhere: >
+    不修改 P0-P3 产品运行码、ACL、记录规则或前端业务判断；复用当前安装态产品事实和
+    disposable local.clean 载体。
+  objective: >
+    在当前 main 的正式项目与施工进度入口验证：#1500 新建进度不显式传 state 仍保存为草稿，
+    正式提交后可重开；#1504 同一普通项目经理读取项目进度记录数与最高累计完成比例，
+    结果与原生进度记录逐项一致。
+  acceptance:
+    - 当前 main 通过唯一产品事实安装态门槛 verify.product.fact_closure.orm。
+    - 普通项目经理在正式施工进度入口保存的原生草稿可提交并重开，字段值与状态一致。
+    - 提交后项目 progress_entry_count 等于同项目进度记录条数。
+    - 提交后项目 progress_rate_latest 等于同项目进度记录最高比例。
+    - 浏览器浏览器会话与夹具最终回读得到相同汇总。
+  exclusions:
+    - product_runtime_code_change
+    - acl_or_record_rule_change
+    - persistent_dev_business_write
+    - production_deployment
+  rollback: 撤回本批 P4 验收工具与记录；不涉及产品代码、持久业务库或生产环境。

@@ -25,7 +25,7 @@ const PROJECT_MENU_XMLID = 'smart_construction_core.menu_sc_project_project';
 const PROGRESS_MENU_XMLID = 'smart_construction_core.menu_sc_construction_progress';
 const TARGET_WBS_NAME = 'P4-1498-RUNTIME-WP-20270101';
 const TARGET_WBS_CODE = 'P4-1498-RT-WP-20270101';
-const PROGRESS_NOTE = 'P4-1498-RUNTIME-PROGRESS-20270101';
+const PROGRESS_NOTE = 'P4-1500-1504-RUNTIME-PROGRESS-20270101';
 
 function check(condition, message, detail = undefined) {
   if (condition) return;
@@ -556,6 +556,33 @@ try {
   'reopened submitted progress controls do not preserve original values', {
     projectValue, wbsValue, qtyValue, rateValue,
   });
+
+  const expectedSummaryCount = Number(target.project.progress_entry_source_count || 0)
+    + (progressExisted ? 0 : 1);
+  const expectedSummaryRate = Math.max(
+    Number(target.project.progress_rate_latest_source || 0),
+    35,
+  );
+  const projectSummary = await waitForRecord(
+    replayIntent,
+    'project.project',
+    [['id', '=', target.project.id]],
+    ['id', 'progress_entry_count', 'progress_rate_latest'],
+  );
+  check(Number(projectSummary.progress_entry_count) === expectedSummaryCount
+    && Number(projectSummary.progress_rate_latest) === expectedSummaryRate,
+  'project progress summary does not match native progress records', {
+    projectSummary,
+    expectedSummaryCount,
+    expectedSummaryRate,
+  });
+  report.project_progress_summary = {
+    project_id: target.project.id,
+    progress_entry_count: Number(projectSummary.progress_entry_count),
+    progress_rate_latest: Number(projectSummary.progress_rate_latest),
+    source_progress_entry_count: expectedSummaryCount,
+    source_progress_rate_latest: expectedSummaryRate,
+  };
 
   const foreignNote = 'P4-1498-CROSS-PROJECT-REJECTED';
   const crossProjectFailure = await expectIntentRejected(
