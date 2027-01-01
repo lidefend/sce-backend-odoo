@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f0cca8489c500655c346f49d6919b709f65f60b2",
+  "scope": [
+    ".agent/goals/NATIVE-FIELD-AGGREGATION-1561.yaml",
+    ".agent/runs/NATIVE-FIELD-AGGREGATION-1561/run.json",
+    "docs/ops/iterations/native-field-aggregation-1561.md",
+    ".agent/active-runs.json",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.contract.mechanism_impact.unit",
+      "reason": "分类器为金额字段的字面量 group_operator=False 生成原生属性核对，未知动态值维持阻断。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 必需 CI"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "kind": "offline",
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "定向回归并提交独立评审。",
+  "id": "NATIVE-FIELD-AGGREGATION-1561",
+  "branch": "feature/verify-monetary-aggregation-1561",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-FIELD-AGGREGATION-1561.yaml",
+  "record": "docs/ops/iterations/native-field-aggregation-1561.md"
+}

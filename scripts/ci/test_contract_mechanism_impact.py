@@ -1264,6 +1264,26 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                 self.assertNotIn("compute_sudo", values)
                 self.assertIn("compute_sudo requires a boolean literal on an explicit computed field", reasons)
 
+    def test_only_explicit_disabled_monetary_aggregation_is_mapped(self):
+        for declaration, supported in (
+            ("Monetary(group_operator=False)", True),
+            ("Monetary(group_operator=True)", False),
+            ("Monetary(group_operator=0)", False),
+            ("Monetary(group_operator=resolve_operator())", False),
+            ('Monetary(group_operator="sum")', False),
+            ("Float(group_operator=False)", False),
+        ):
+            with self.subTest(declaration=declaration):
+                source = f'class Demo:\n    _name = "demo.record"\n    amount = fields.{declaration}\n'
+                call = impact._declared_fields(source, "demo.py")[("Demo", "amount")]["call"]
+                _, properties, reasons = impact._field_change_properties(None, call, field_name="amount")
+                if supported:
+                    self.assertIs(properties["group_operator"], False)
+                    self.assertEqual(reasons, [])
+                else:
+                    self.assertNotIn("group_operator", properties)
+                    self.assertTrue(reasons)
+
     def test_check_company_needs_a_many2one_boolean_literal(self):
         def properties(expr, previous=None):
             def call(declaration):
