@@ -42,8 +42,8 @@ Generated from repository source files. This report is informational during the 
 | 3169 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3138 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
+| 2837 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2836 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
-| 2816 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2814 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
@@ -71,11 +71,11 @@ Generated from repository source files. This report is informational during the 
 | 2063 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2047 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2043 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2041 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
-| 1946 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
@@ -365,8 +365,8 @@ Generated from repository source files. This report is informational during the 
 | 3169 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 3138 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
+| 2837 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2836 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
-| 2816 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 2814 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
@@ -394,11 +394,11 @@ Generated from repository source files. This report is informational during the 
 | 2063 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2047 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2043 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2041 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
-| 1946 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
