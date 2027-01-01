@@ -50,7 +50,7 @@ Generated from repository source files. This report is informational during the 
 | 2654 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2547 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2542 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | Python source | `scripts/audit/build_scenario_product_organization.py` |
@@ -373,7 +373,7 @@ Generated from repository source files. This report is informational during the 
 | 2654 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2547 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2542 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |

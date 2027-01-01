@@ -29,9 +29,7 @@
     "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
     "addons/smart_construction_core/views/projection/project_dashboard_kanban.xml",
     "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-    "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
-    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "config/ci/contract_mechanism_impact_v1.json",
     "docs/audit/init_data_01/init_data_fact_inventory.csv",
     "docs/audit/init_data_01/init_data_fact_inventory.json",
@@ -45,7 +43,6 @@
     "frontend/apps/web/src/app/productSystemParameterProjection.ts",
     "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/src/views/systemParameter/SystemParameterCatalogView.vue",
-    "scripts/ci/contract_mechanism_impact.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {

@@ -1572,7 +1572,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         return Model(), contract
 
     def test_create_modifier_id_dependency_has_no_persisted_identity(self):
-        model, contract = self._create_modifier_fixture(broken="defaults")
+        model, contract = self._create_modifier_fixture()
         model._fields = {**model._fields, "id": type(model._fields["has_lines"])("integer")}
         contract["layoutContract"]["containerTree"][0]["modifiers"] = {
             "readonly": {"kind": "field_truthy", "field": "id"}}
