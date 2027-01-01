@@ -972,8 +972,13 @@ class ConfigurationFactReconciliationMixin:
                     if mode != view.type:
                         continue
                     effective = self.env[view.model].get_view(view_id=view_id, view_type=mode, action_id=window.id)
-                    primary = self.env["ir.ui.view"].browse(effective["id"])
-                    if view == primary or (view.mode == "extension" and view in primary._get_inheriting_views()):
+                    selected = self.env["ir.ui.view"].browse(effective["id"])
+                    # An action may select an extension directly. Its declared
+                    # parents also participate in the architecture Odoo builds.
+                    ancestor = selected
+                    while ancestor and ancestor != view:
+                        ancestor = ancestor.inherit_id
+                    if ancestor or (view.mode == "extension" and view in selected._get_inheriting_views()):
                         requirement["menus"].append(row["menu_xmlid"])
         self._resolve_related_menu_consumers(requirements, all_rows)
         self._resolve_project_form_consumers(requirements, all_rows)
