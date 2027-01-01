@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "DEV-VERIFY-DICTIONARY-DELIVERY-01",
   "branch": "feature/local-verification-layer-20270101",
-  "baseline_sha": "b5d52ec2f0ba19007ea54b515a0057e844de769d",
+  "baseline_sha": "eba2af283e8191f85a1ec30cb9e843fd4e55a943",
   "goal": ".agent/goals/DEV-VERIFY-DICTIONARY-DELIVERY-01.yaml",
   "record": "docs/ops/iterations/dev_verify_dictionary_delivery_01.md",
   "status": "verification_pending",
