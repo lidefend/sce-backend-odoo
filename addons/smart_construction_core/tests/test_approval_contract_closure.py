@@ -265,6 +265,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         payment = self.env["payment.request"].sudo().create(
             {
                 "name": "Synthetic U06 payment request",
+                "date_request": "2026-06-15",
                 "type": "pay",
                 "project_id": project.id,
                 "partner_id": partner.id,
