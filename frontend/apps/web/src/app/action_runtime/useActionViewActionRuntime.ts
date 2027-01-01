@@ -1,4 +1,5 @@
 import type { Ref } from 'vue';
+import { ApiError } from '../../api/client';
 import type { ExecuteButtonRequest, PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
 import { collectActionParams, contractActionConfirmationPrompt, type ActionPromptDeclaration, type ReasonPresentation } from '../contract/actionPrompt';
@@ -306,6 +307,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     let successCount = 0;
     let failureCount = 0;
     let terminalFeedback: PageBlockActionFeedback | undefined;
+    let recordsetBusinessError = '';
     if (
       selection === 'multi'
       && action.executionScope !== 'record'
@@ -348,6 +350,9 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       } catch (error) {
         if (!ownsOperation()) return;
         terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
+        if (action.executionScope === 'recordset' && error instanceof ApiError && error.reasonCode === 'BUSINESS_RULE_FAILED') {
+          recordsetBusinessError = error.message.trim();
+        }
         ({ successCount, failureCount } = options.resolveCounters({
           successCount,
           failureCount,
@@ -355,8 +360,9 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         }));
       }
     }
-    if (terminalFeedback?.message) {
-      options.batchMessage.value = terminalFeedback.message;
+    const resultMessage = terminalFeedback?.message || recordsetBusinessError;
+    if (resultMessage) {
+      options.batchMessage.value = resultMessage;
     } else if (selection === 'multi' && action.executionScope === 'recordset' && successCount === 1 && !failureCount) {
       options.batchMessage.value = options.pageText(
         'batch_msg_recordset_acknowledged', '已选 {count} 条记录。本次请求已处理，实际变更数量未提供。',

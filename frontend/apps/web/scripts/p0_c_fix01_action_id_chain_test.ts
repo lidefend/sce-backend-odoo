@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ref } from 'vue';
+import { ApiError } from '../src/api/client';
 
 import { normalizeSceneActionProtocol } from '../src/app/sceneActionProtocol';
 import { normalizeV2ActionRows } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { useActionViewContractActionButtonRuntime } from '../src/app/action_runtime/useActionViewContractActionButtonRuntime';
 import { useActionViewActionRuntime } from '../src/app/action_runtime/useActionViewActionRuntime';
-import { buildContractActionButtonRequest } from '../src/app/runtime/actionViewContractActionRuntime';
+import { buildContractActionButtonRequest, resolveContractActionDoneMessage } from '../src/app/runtime/actionViewContractActionRuntime';
 import { decodeContractV2ActionRule } from '../src/app/contracts/v2/schema';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 
@@ -211,6 +212,7 @@ assert.deepEqual(built.button, requestFixture);
 
 let captured: unknown = null;
 let feedbackMessage = '';
+let buttonError: ApiError | undefined;
 const batchMessage = ref('');
 const reports: Array<[string, number[]]> = [];
 const runtime = useActionViewActionRuntime({
@@ -236,7 +238,7 @@ const runtime = useActionViewActionRuntime({
     successCount: successCount + (ok ? 1 : 0),
     failureCount: failureCount + (ok ? 0 : 1),
   }),
-  resolveDoneMessage: () => 'done',
+  resolveDoneMessage: resolveContractActionDoneMessage,
   resolveRequiresRecordContextMessage: () => '',
   resolveSelectionBlockMessage: () => '',
   resolveMissingModelMessage: () => '',
@@ -244,6 +246,7 @@ const runtime = useActionViewActionRuntime({
   executeSceneMutation: async () => undefined,
   executeButton: async (payload) => {
     captured = payload;
+    if (buttonError) throw buttonError;
     return {
       result: { type: 'refresh', success: true, reason_code: 'OK' },
       runtimePatch: {
@@ -279,6 +282,25 @@ assert.equal(batchMessage.value, '已选 3 条记录。本次请求已处理，�
 feedbackMessage = '三人均已撤销，本次无需变更。';
 await runtime.runContractAction(recordsetAction);
 assert.equal(batchMessage.value, feedbackMessage);
+const revokeRoleAction = {
+  ...recordsetAction,
+  key: 'action_revoke',
+  label: '移除选中用户的角色职责',
+  methodName: 'action_revoke',
+  model: 'sc.user.role.assignment',
+  contractActionId: 'action.action_revoke',
+};
+buttonError = new ApiError('请选择同一角色下需要调整的用户。', 400, undefined, { reasonCode: 'BUSINESS_RULE_FAILED' });
+await runtime.runContractAction(revokeRoleAction);
+assert.equal(batchMessage.value, buttonError.message);
+assert.deepEqual(selectedIds.value, [7, 8, 9]);
+buttonError.details = { runtimePatch: { actionFeedback: [{
+  schemaVersion: '1.0.0', actionId: revokeRoleAction.contractActionId, status: 'denied',
+  reasonCode: 'ROLE_SCOPE', message: '请分开办理采购和仓管。', traceId: 'role-test',
+}] } };
+await runtime.runContractAction(revokeRoleAction);
+assert.equal(batchMessage.value, '请分开办理采购和仓管。');
+buttonError = undefined;
 selectedIds.value = [7];
 feedbackMessage = '';
 
