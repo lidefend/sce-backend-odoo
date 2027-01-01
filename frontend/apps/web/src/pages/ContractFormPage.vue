@@ -148,7 +148,7 @@
           :role="submissionFeedback.kind === 'error' ? 'alert' : 'status'">
           {{ submissionFeedback.message }}
           <RouterLink v-if="submissionFeedback.checkCreatedRecord"
-            :to="currentRouteAuthority?.route || '/'" target="_blank" rel="noopener">
+            :to="formSceneKey ? buildPagePath(formSceneKey) : '/'" target="_blank" rel="noopener">
             在新标签页核对记录
           </RouterLink>
         </p>
@@ -337,6 +337,7 @@
 </template>
 <script setup lang="ts">
 import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
+import { buildPagePath } from '../app/contracts/v2/pageEntry';
 import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import DocumentLayoutDialog from './contractForm/DocumentLayoutDialog.vue';
