@@ -3,8 +3,8 @@
   "id": "GITHUB-ISSUE-RECONCILIATION-20270101",
   "goal": ".agent/goals/GITHUB-ISSUE-RECONCILIATION-20270101.yaml",
   "record": ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/scope.md",
-  "branch": "feature/github-issue-reconciliation-20270101",
-  "baseline_sha": "138a6f0e62872e9eb24e70b4512b56e3832e7b66",
+  "branch": "fix/github-issue-reconciliation-20270101",
+  "baseline_sha": "d2e0cec18a59f30a6c78a949fd46e5b952e30168",
   "status": "active",
   "scope": [
     ".agent/active-runs.json",

@@ -21,4 +21,8 @@ The manual mutation target is registered in the existing zero-reference disposit
 
 No live GitHub issue was commented on, closed or otherwise mutated by the candidate verification.
 
+## Host CLI correction
+
+The first live close attempt stopped before mutation because the installed `gh issue view --json` surface does not expose `isPullRequest`. The operation now reads the REST Issue object and distinguishes pull requests by `pull_request`, matching the host API. A regression assertion proves the target no longer depends on the unsupported CLI JSON field.
+
 The owner ruling is to close issues that have empirical evidence of repair on the latest main and keep unresolved issues open for remediation. The governed entry therefore accepts one issue at a time, requires a clean main worktree equal to the live remote main, requires the full expected SHA and issue reference in the evidence file, records a deterministic marker to prevent duplicate comments, closes only after the evidence comment, and reads the closed state back.
