@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "id": "GITHUB-ISSUE-RECONCILIATION-20270101",
+  "goal": ".agent/goals/GITHUB-ISSUE-RECONCILIATION-20270101.yaml",
+  "record": ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/scope.md",
+  "branch": "feature/github-issue-reconciliation-20270101",
+  "baseline_sha": "138a6f0e62872e9eb24e70b4512b56e3832e7b66",
+  "status": "active",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/GITHUB-ISSUE-RECONCILIATION-20270101.yaml",
+    ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/run.json",
+    ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/scope.md",
+    "make/codex.mk",
+    "scripts/ops/github_issue_reconciliation.py",
+    "scripts/ops/test_github_issue_reconciliation.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/audit/verification_lane_baseline.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Offline unit checks use fake GitHub responses. The real close operation runs only through the governed main target after exact evidence is prepared."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.github.issue_reconciliation.unit",
+      "reason": "Prove fail-closed exact-main/evidence checks, marker idempotency, comment-before-close ordering and closed-state readback."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The governed issue mutation entry must be reviewed and integrated before it is used on live GitHub issues."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This P4 operation changes GitHub issue administration only and grants no product release or production deployment eligibility."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "P4 governance tooling only; no product contract or frontend changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
+  "checks": {
+    "issue_reconciliation": {
+      "target": "verify.github.issue_reconciliation.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/ops/github_issue_reconciliation.py",
+        "scripts/ops/test_github_issue_reconciliation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish this clean P4 candidate, complete exact-head required CI and protected mainline integration, then prepare exact-main evidence files and close only verified GitHub issues through github.issue.close_verified."
+}

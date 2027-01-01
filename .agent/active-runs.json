@@ -110,6 +110,7 @@
     "feature/frontend-presentation-convergence-20261212": ".agent/runs/FRONTEND-PRESENTATION-CI-09-20261212/run.json",
     "feature/frontend-presentation-field-name-inference-16-20261213": ".agent/runs/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213/run.json",
     "feature/frontend-presentation-followup-20261213": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213/run.json",
+    "feature/github-issue-reconciliation-20270101": ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/run.json",
     "feature/frontend-presentation-identity-20261213": ".agent/runs/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213/run.json",
     "feature/frontend-presentation-legacy-renderer-retirement-20261213": ".agent/runs/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213/run.json",
     "feature/frontend-presentation-record-title-authority-17-20261213": ".agent/runs/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213/run.json",

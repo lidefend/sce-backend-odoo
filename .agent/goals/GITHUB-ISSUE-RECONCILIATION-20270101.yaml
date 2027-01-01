@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "GITHUB-ISSUE-RECONCILIATION-20270101",
+    "title": "按主线实证收口 GitHub Issue",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "138a6f0e62872e9eb24e70b4512b56e3832e7b66",
+    "formal_product_layer": "P4",
+    "layer_target": "GitHub issue evidence reconciliation",
+    "module": "ops/github-governance",
+    "standard_vs_user_specific": "platform generic delivery governance",
+    "why_here": "Issue state changes are delivery-governance operations and must bind the exact live main, verified evidence and a readback receipt before closing work that is already fixed.",
+    "why_not_elsewhere": "Product layers must not carry GitHub administration state, and developers must not bypass the repository Make boundary with direct gh issue mutations.",
+    "blast_radius": [
+      "GitHub issue comment and close mutation",
+      "exact-main and evidence verification before issue state changes"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/GITHUB-ISSUE-RECONCILIATION-20270101.yaml",
+      ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/run.json",
+      ".agent/runs/GITHUB-ISSUE-RECONCILIATION-20270101/scope.md",
+      "make/codex.mk",
+      "scripts/ops/github_issue_reconciliation.py",
+      "scripts/ops/test_github_issue_reconciliation.py",
+      "scripts/verify/frontend_dev_incremental.py",
+      "scripts/audit/verification_lane_dispositions.json",
+      "scripts/audit/verification_lane_baseline.json"
+    ],
+    "exclusions": [
+      "product code, contracts, frontend behavior and database data",
+      "closing an issue without current-main evidence",
+      "closing pull requests",
+      "production deployment and official release publication"
+    ],
+    "verification": [
+      "Offline unit tests for evidence, exact-main, idempotent comment, close and readback behavior",
+      "Exact-head required PR checks",
+      "One real issue reconciliation readback after the governed target is integrated"
+    ],
+    "rollback": "Reopen an incorrectly closed issue manually through the same governed target once implemented; no product data or runtime rollback is involved."
+  }
+}

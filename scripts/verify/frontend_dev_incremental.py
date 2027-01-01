@@ -3206,6 +3206,12 @@ RULES = (
         "verify.agent.resume.unit",
     )),
     Rule((
+        "scripts/ops/github_issue_reconciliation.py",
+        "scripts/ops/test_github_issue_reconciliation.py",
+    ), (
+        "verify.github.issue_reconciliation.unit",
+    )),
+    Rule((
         "scripts/ops/safe_branch_sync_main.py",
         "scripts/ops/generated_evidence_paths.py",
         "scripts/ops/test_safe_branch_sync_main.py",
