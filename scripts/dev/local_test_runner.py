@@ -676,42 +676,34 @@ def template_identity_document_valid(document, expected_key):
     )
 
 
-def prior_template_identity(marker, expected_key):
+def inspect_template_identity_marker(marker, expected_key):
+    """Read the sidecar once and classify it against the database key."""
     try:
-        if marker.is_symlink() or not marker.is_file():
-            return None
+        if marker.is_symlink():
+            return 'replace_invalid', None
+        if not marker.exists():
+            return 'backfill_missing', None
+        if not marker.is_file():
+            return 'replace_invalid', None
         data = json.loads(marker.read_text())
-        identity = data.get('identity') if isinstance(data, dict) else None
-        if (
-            data.get('key') == expected_key
-            and template_identity_document_valid(identity, expected_key)
-        ):
-            return identity
+        if not isinstance(data, dict):
+            return 'replace_invalid', None
+        if data.get('key') != expected_key:
+            return 'replace_database_identity_mismatch', None
+        identity = data.get('identity')
+        if template_identity_document_valid(identity, expected_key):
+            return 'verified_existing', identity
     except (OSError, ValueError, AttributeError):
         pass
-    return None
+    return 'replace_invalid', None
+
+
+def prior_template_identity(marker, expected_key):
+    return inspect_template_identity_marker(marker, expected_key)[1]
 
 
 def template_identity_marker_action(marker, expected_key):
-    """Classify a sidecar against the database-authoritative template key."""
-    if marker.is_symlink():
-        return 'replace_invalid'
-    if not marker.exists():
-        return 'backfill_missing'
-    try:
-        if not marker.is_file():
-            return 'replace_invalid'
-        data = json.loads(marker.read_text())
-        if not isinstance(data, dict):
-            return 'replace_invalid'
-        identity = data.get('identity')
-        if data.get('key') != expected_key:
-            return 'replace_database_identity_mismatch'
-        if template_identity_document_valid(identity, expected_key):
-            return 'verified_existing'
-        return 'replace_invalid'
-    except (OSError, ValueError, AttributeError):
-        return 'replace_invalid'
+    return inspect_template_identity_marker(marker, expected_key)[0]
 
 
 def write_template_identity(path, value):
@@ -1292,6 +1284,7 @@ def run_local(argv, counters):
             template_exists = False
             database_comment = ""
             previous_key = None
+            previous_marker_action = None
             previous_identity = None
             requested_module_installed = False
             if args.reuse_database:
@@ -1380,11 +1373,10 @@ def run_local(argv, counters):
                     requested_module_installed=requested_module_installed,
                 )
                 template_ready = template_decision == "reuse"
-                previous_identity = (
-                    prior_template_identity(marker, previous_key)
-                    if previous_key
-                    else None
-                )
+                if previous_key:
+                    previous_marker_action, previous_identity = (
+                        inspect_template_identity_marker(marker, previous_key)
+                    )
             if archive_restored:
                 template_decision = (
                     "reuse:verified_local_archive"
@@ -1424,6 +1416,7 @@ def run_local(argv, counters):
                 rebuild_report = template_rebuild_report(
                     previous_key=previous_key,
                     previous_identity=previous_identity,
+                    previous_marker_action=previous_marker_action,
                     current_identity=current_template_identity,
                     template_decision=template_decision,
                 )
@@ -1530,6 +1523,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                 rebuild_report = template_rebuild_report(
                     previous_key=previous_key,
                     previous_identity=previous_identity,
+                    previous_marker_action=previous_marker_action,
                     current_identity=current_template_identity,
                     template_decision=template_decision,
                 )
