@@ -67,10 +67,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "核对施工净差及离线发布预检，原 739f85e64 隔离回执保留为分项证据，按新基线受影响输入验证。",
+  "next_exact_step": "Superseded by merged PR #1544 and Issue #1498 closure; retained as historical evidence.",
   "id": "PROJECT-PROGRESS-1498",
-  "branch": "feature/project-progress-1498",
-  "status": "active",
+  "branch": "superseded/project-progress-1498",
+  "status": "superseded",
   "goal": ".agent/goals/PROJECT-PROGRESS-1498.yaml",
   "record": ".agent/goals/PROJECT-PROGRESS-1498.yaml"
 }

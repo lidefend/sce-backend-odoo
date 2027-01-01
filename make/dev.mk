@@ -1069,6 +1069,15 @@ verify.local.clean.project_create_1489: guard.prod.forbid local.clean.require_en
 	  PROVISION_LOCAL_CLEAN_PROJECT_MANAGER_1489="$(PROVISION_LOCAL_CLEAN_PROJECT_MANAGER_1489)" \
 	  bash scripts/dev/local_clean_project_create_1489.sh
 
+.PHONY: verify.local.clean.project_progress_1498
+verify.local.clean.project_progress_1498: guard.prod.forbid local.clean.require_env
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  SC_SOURCE_REVISION="$(SC_SOURCE_REVISION)" \
+	  CONFIRM_LOCAL_CLEAN_PROJECT_PROGRESS_1498="$(CONFIRM_LOCAL_CLEAN_PROJECT_PROGRESS_1498)" \
+	  SC_ACCEPTANCE_OUTPUT_DIR="$(SC_ACCEPTANCE_OUTPUT_DIR)" \
+	  SC_ACCEPTANCE_FIXTURE_PASSWORD="$(SC_ACCEPTANCE_FIXTURE_PASSWORD)" \
+	  bash scripts/dev/local_clean_project_progress_1498.sh
+
 .PHONY: local.clean.entry_identity.ensure local.clean.entry_identity.verify
 local.clean.entry_identity.ensure: guard.prod.forbid local.clean.require_env
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \

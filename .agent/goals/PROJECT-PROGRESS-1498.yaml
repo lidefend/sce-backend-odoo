@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal": {
     "id": "PROJECT-PROGRESS-1498",
-    "status": "active",
+    "status": "superseded",
     "title": "项目经理维护工作包、提交进度和查询汇总",
     "objective": "通过项目台账原生工作包维护与进度计量提交，按项目读取进度汇总。状态和汇总归属行业模型，不在前端计算，不改变授权。 施工进度需新增原生项目归属约束。两个同公司项目均可访问时，候选域不能防止创建错挂、只改工作包或只改项目。由进度模型在保存时统一校验，保留原有记录规则与提交权限。",
     "formal_product_layer": "P1 smart_construction_core",
