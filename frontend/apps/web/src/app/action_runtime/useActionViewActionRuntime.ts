@@ -173,7 +173,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       if (action.requiresConfirmation || action.actionSafety?.requiresConfirm || action.requiresReason || action.requiredParams?.length) {
         const promptedSelection = !invocation && (action.selection === 'single' || action.selection === 'multi')
           ? [...options.selectedIds.value] : null;
-        function canFinishPrompt() {
+        const canFinishPrompt = () => {
           if (!ownsView()) return false;
           if (promptedSelection && !sameBatchSelection(promptedSelection, options.selectedIds.value)) {
             options.batchMessage.value = options.pageText(
@@ -182,7 +182,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
             return false;
           }
           return ownsOperation() && (!invocation || invocation.canDispatch());
-        }
+        };
         try {
           const confirmation = contractActionConfirmationPrompt(action);
           if (confirmation) {

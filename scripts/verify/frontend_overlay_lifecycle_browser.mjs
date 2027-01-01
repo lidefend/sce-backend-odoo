@@ -167,7 +167,7 @@ try {
       window.overlayState.members = { ids: [11, 12, 13, 14, 98765], readonly: false,
         options: ['陈敏', '李明', '张宁', '王芳'].map((label, index) => ({ id: 11 + index, label })) };
     });
-    assert.equal(await picker.locator('.t-tag').filter({ hasText: '王芳' }).count(), 0);
+    assert.equal(await picker.locator('.m2m-select').getByText('王芳', { exact: true }).count(), 0);
     const review = picker.locator('details');
     const toggle = review.getByText('核对全部 5 个已选项', { exact: true });
     await toggle.click({ timeout: 3500 });
@@ -207,8 +207,8 @@ try {
     });
     await picker.getByRole('status').waitFor();
     assert.doesNotMatch(await picker.innerText(), /98765/);
-    assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
-    await picker.locator('.t-tag').first().locator('svg').click();
+    assert.deepEqual(await picker.locator('[data-selected-option-id]').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
+    await picker.locator('[data-selected-option-id="11"]').locator('svg').click();
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [98765]);
     await picker.getByText('第 1 个已选项（名称待核对）', { exact: true }).waitFor();
     await page.evaluate(() => {
@@ -222,7 +222,7 @@ try {
       window.overlayState.members.options.push({ id: 98765, label: '王芳' });
     });
     await picker.getByText('王芳', { exact: true }).waitFor();
-    assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '王芳']);
+    assert.deepEqual(await picker.locator('.m2m-select').innerText().then(text => text.trim().split(/\s+/)), ['陈敏', '王芳']);
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
     await picker.locator('input').first().click();
     await page.evaluate(() => {

@@ -55,6 +55,7 @@
         <TDesignTag
           v-for="(option, index) in selectedDisplayOptions.slice(0, collapsedTagLimit)"
           :key="option.id"
+          :data-selected-option-id="option.id"
           :closable="!adapter.busy"
           @close="({ e }) => { e.stopPropagation(); onClose(index); }"
         >{{ option.label }}</TDesignTag>
