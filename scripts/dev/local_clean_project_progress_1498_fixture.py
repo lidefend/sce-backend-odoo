@@ -9,7 +9,7 @@ from odoo.exceptions import AccessDenied
 
 TARGET_WBS_NAME = "P4-1498-RUNTIME-WP-20270101"
 TARGET_WBS_CODE = "P4-1498-RT-WP-20270101"
-PROGRESS_NOTE = "P4-1498-RUNTIME-PROGRESS-20270101"
+PROGRESS_NOTE = "P4-1500-1504-RUNTIME-PROGRESS-20270101"
 FOREIGN_PROJECT_NAME = "P4-1498-OTHER-PROJECT"
 FOREIGN_WBS_NAME = "P4-1498-FOREIGN-WP"
 READER_LOGIN = "p4_1498_project_reader"
@@ -147,6 +147,14 @@ unrelated_progress = env["project.progress.entry"].sudo().search([
     ("project_id", "=", project.id),
     ("id", "not in", target_progress.ids),
 ], order="id")
+project_progress = env["project.progress.entry"].sudo().search([
+    ("project_id", "=", project.id),
+], order="id")
+project_progress_source_count = len(project_progress)
+project_progress_source_rate = max(
+    (float(row.progress_rate or 0.0) for row in project_progress),
+    default=0.0,
+)
 fixture_state = {
     "foreign_project": {
         "id": int(foreign_project.id),
@@ -195,6 +203,10 @@ target = {
         "id": int(project.id),
         "name": project.name,
         "manager_id": int(project.user_id.id),
+        "progress_entry_count": int(project.progress_entry_count),
+        "progress_rate_latest": float(project.progress_rate_latest),
+        "progress_entry_source_count": project_progress_source_count,
+        "progress_rate_latest_source": project_progress_source_rate,
     },
     "project_entry": {
         "menu": {"id": int(project_menu.id), "xmlid": xmlid(project_menu)},
