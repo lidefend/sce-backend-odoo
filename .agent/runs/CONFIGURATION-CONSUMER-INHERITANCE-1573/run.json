@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "79a3518a8d1d30c0df9f6a33b650087111ae6462",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONFIGURATION-CONSUMER-PROOF-1573.yaml",
+    ".agent/runs/CONFIGURATION-CONSUMER-INHERITANCE-1573/run.json",
+    "docs/ops/iterations/configuration-consumer-proof-1573.md",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "scripts/ci/test_contract_mechanism_impact.py"
+  ],
+  "environment": {
+    "kind": "static",
+    "authority": "isolated Git index and repository Make gates"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.precise_selection.unit",
+      "reason": "核对同模型错配与无消费者反例。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 必需 CI"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "kind": "static",
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "核对驾驶舱继承父视图与两个独立项目表单后执行精确提交 CI。",
+  "id": "CONFIGURATION-CONSUMER-INHERITANCE-1573",
+  "branch": "fix/configuration-consumer-inheritance-1573",
+  "status": "active",
+  "goal": ".agent/goals/CONFIGURATION-CONSUMER-PROOF-1573.yaml",
+  "record": "docs/ops/iterations/configuration-consumer-proof-1573.md"
+}
