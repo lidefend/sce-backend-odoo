@@ -92,6 +92,9 @@ class _FakeModel:
         self._fields = fields
         self._rows = rows
 
+    def sudo(self):
+        return self
+
     def search_read(self, domain, fields, limit=6, order=None):
         del order
         operators = {"|", "&"}

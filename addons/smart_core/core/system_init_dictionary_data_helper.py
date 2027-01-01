@@ -9,6 +9,7 @@ from .dictionary_scope_projection import (
     DELIVERED_SCOPES,
     DISPOSITION_DELIVERED,
     DISPOSITION_UNKNOWN_SCOPE,
+    GLOBAL_BUCKET,
     authorized_company_references,
     deliverable_scope_domain,
     dictionary_payload_company_id,
@@ -136,12 +137,14 @@ def _fetch_role_entries(
         if not entry_key:
             continue
         company_id = dictionary_payload_company_id(row)
-        grouped.setdefault((role_code, company_id), []).append(
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "entry_key": entry_key,
                 "entry_type": str(value_json.get("entry_type") or "menu").strip() or "menu",
                 "is_enabled": bool(value_json.get("is_enabled", True)),
                 "sequence": int(row.get("sequence") or 10),
+                "company_id": company_id or False,
             }
         )
 
@@ -174,7 +177,7 @@ def _fetch_home_blocks(
         withheld,
         authorized_companies,
     )
-    grouped: Dict[Tuple[str, int], List[Tuple[int, str]]] = {}
+    grouped: Dict[Tuple[str, int], List[Tuple[int, str, Any]]] = {}
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
@@ -202,7 +205,11 @@ def _fetch_home_blocks(
 
         sequence = int(row.get("sequence") or 10)
         company_id = dictionary_payload_company_id(row)
-        grouped.setdefault((role_code, company_id), []).append((sequence, block_key))
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault(
+            (role_code, group_company_id),
+            [],
+        ).append((sequence, block_key, company_id or False))
 
     if not grouped:
         return []
@@ -211,7 +218,13 @@ def _fetch_home_blocks(
         {
             "role_code": role_code,
             "company_id": company_id or False,
-            "blocks": [item[1] for item in sorted(blocks, key=lambda pair: (pair[0], pair[1]))],
+            "blocks": [
+                item[1]
+                for item in sorted(
+                    blocks,
+                    key=lambda item: (item[0], item[1], item[2]),
+                )
+            ],
         }
         for (role_code, company_id), blocks in sorted(
             grouped.items(), key=lambda item: (str(item[0][0]), item[0][1])

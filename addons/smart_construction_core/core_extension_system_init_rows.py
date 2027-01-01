@@ -8,6 +8,7 @@ from odoo import fields
 from odoo.exceptions import AccessError
 
 from odoo.addons.smart_core.core.dictionary_scope_projection import (
+    GLOBAL_BUCKET,
     authorized_company_references,
     deliverable_scope_domain,
     dictionary_payload_company_id,
@@ -26,10 +27,17 @@ def as_text(value: Any) -> str:
         return ""
     return str(value or "").strip()
 
-def safe_search_read(env, model_name: str, domain: List[Any], fields: List[str], limit: int = 6) -> List[Dict[str, Any]]:
+def safe_search_read(
+    env,
+    model_name: str,
+    domain: List[Any],
+    fields: List[str],
+    limit: int = 6,
+    sudo: bool = False,
+) -> List[Dict[str, Any]]:
     if model_name not in env:
         return []
-    model = env[model_name]
+    model = env[model_name].sudo() if sudo else env[model_name]
     try:
         return model.search_read(domain, fields=fields, limit=limit, order="write_date desc, id desc")
     except AccessError:
@@ -498,6 +506,7 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
         ] + deliverable_scope_domain(authorized_companies),
         fields=dictionary_fields(env),
         limit=200,
+        sudo=True,
     )
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
     for row in rows:
@@ -530,12 +539,14 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
         sequence = int(row.get("sequence") or 10)
 
         company_id = dictionary_payload_company_id(row)
-        grouped.setdefault((role_code, company_id), []).append(
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "entry_key": entry_key,
                 "entry_type": entry_type,
                 "is_enabled": enabled,
                 "sequence": sequence,
+                "company_id": company_id or False,
             }
         )
 
@@ -575,6 +586,7 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
         ] + deliverable_scope_domain(authorized_companies),
         fields=dictionary_fields(env),
         limit=200,
+        sudo=True,
     )
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
     for row in rows:
@@ -608,10 +620,12 @@ def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
 
         sequence = int(row.get("sequence") or 10)
         company_id = dictionary_payload_company_id(row)
-        grouped.setdefault((role_code, company_id), []).append(
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "block_key": block_key,
                 "sequence": sequence,
+                "company_id": company_id or False,
             }
         )
 
