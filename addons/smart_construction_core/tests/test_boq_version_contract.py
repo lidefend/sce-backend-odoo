@@ -264,6 +264,13 @@ class TestBoqVersionContract(TransactionCase):
             self.assertIn(("project_id", "=", self.project.id), action["domain"])
 
 
+    def test_unsaved_task_computes_boq_before_assignment_is_saved(self):
+        task = self.env["project.task"].new({"project_id": self.project.id})
+        self.assertFalse(task.boq_line_ids)
+        self.assertEqual(task.boq_quantity_total, 0)
+        self.assertEqual(task.boq_amount_total, 0)
+        self.assertFalse(task.boq_uom_id)
+
     def test_wbs_plan_lifecycle_preserves_published_version(self):
         Plan = self.env["construction.wbs.plan"]
         Work = self.env["construction.work.breakdown"]

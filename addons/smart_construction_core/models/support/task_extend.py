@@ -117,27 +117,26 @@ class ProjectTask(models.Model):
         readonly=True,
     )
 
+    def _scalar_boq_lines_by_task(self):
+        origin_ids = self._origin.ids
+        if not origin_ids:
+            return {}
+        lines = self.env["project.boq.line"].search([("task_id", "in", origin_ids)])
+        return {task.id: records for task, records in lines.grouped("task_id").items()}
+
     @api.depends("legacy_boq_line_ids")
     def _compute_boq_line_ids(self):
-        BoqLine = self.env["project.boq.line"]
-        scalar_lines = BoqLine.search([("task_id", "in", self.ids)]) if self.ids else BoqLine
-        scalar_by_task = {}
-        for line in scalar_lines:
-            scalar_by_task.setdefault(int(line.task_id.id), BoqLine)
-            scalar_by_task[int(line.task_id.id)] |= line
+        scalar_lines = self._scalar_boq_lines_by_task()
+        empty = self.env["project.boq.line"]
         for task in self:
-            task.boq_line_ids = task.legacy_boq_line_ids | scalar_by_task.get(int(task.id), BoqLine)
+            task.boq_line_ids = task.legacy_boq_line_ids | scalar_lines.get(task._origin.id, empty)
 
     @api.depends("legacy_boq_line_ids")
     def _compute_boq_totals(self):
-        BoqLine = self.env["project.boq.line"]
-        scalar_lines = BoqLine.search([("task_id", "in", self.ids)]) if self.ids else BoqLine
-        scalar_by_task = {}
-        for line in scalar_lines:
-            scalar_by_task.setdefault(int(line.task_id.id), BoqLine)
-            scalar_by_task[int(line.task_id.id)] |= line
+        scalar_lines = self._scalar_boq_lines_by_task()
+        empty = self.env["project.boq.line"]
         for task in self:
-            lines = task.legacy_boq_line_ids | scalar_by_task.get(int(task.id), BoqLine)
+            lines = task.legacy_boq_line_ids | scalar_lines.get(task._origin.id, empty)
             qty = sum(lines.mapped("quantity"))
             amount = sum(lines.mapped("amount"))
             task.boq_quantity_total = qty
