@@ -15,9 +15,9 @@
   ],
   "fact_record_count": 5454,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "c63f40d994da000aae8bc74268f0880a08cb01a9cdde25489b563bc7d77830ba",
+  "fact_record_sha256": "7c92b13c9ad2bf1c23513539bba564972e0a18436b653ee1e9559043cece9be7",
   "identity": {
-    "source_digest": "a01c19c4114913b6df203c088d1144292a7114d1fdd176884e9191cd8193392f"
+    "source_digest": "cdc2138bfd0d3c7c51f8f118877a1739b1aea57ec9d7efd14fa4553b0847b38a"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",

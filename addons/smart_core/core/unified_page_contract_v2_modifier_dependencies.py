@@ -337,6 +337,11 @@ def _hydrate_create_modifier_dependencies(
         readable = set(Model.check_field_access_rights("read", None))
         missing = [name for name in missing if name in readable]
         relations = [name for name in relations if name in readable]
+        if "id" in missing:
+            # The unsaved record has no database id. No field default or
+            # onchange is needed to publish this declared, readable input.
+            main["id"] = False
+            missing.remove("id")
         if not missing and not relations:
             return
         # default_get supplies native relation commands; never feed display
@@ -395,8 +400,7 @@ def _hydrate_create_modifier_dependencies(
 
     for name in missing:
         try:
-            # Odoo NewId is an in-memory identity, never a delivered record id.
-            main[name] = False if name == "id" else fields[name].convert_to_read(draft[name], draft, use_display_name=False)
+            main[name] = fields[name].convert_to_read(draft[name], draft, use_display_name=False)
         except Exception:
             # A failed compute/access is unknown, never a manufactured False.
             if logger is not None:
@@ -673,7 +677,10 @@ def hydrate_final_field_contexts(
         identity = node.get("nativeIdentity") or {}
         name = node.get("name") or info.get("name")
         reference = None
-        if ((raw is None or isinstance(raw, str)) and info.get("type") in RELATION_TYPES
+        # Field metadata may supply a resolved dictionary when the native
+        # occurrence has no context expression of its own.
+        candidate_context = attributes.get("context") if isinstance(raw, dict) else raw
+        if ((candidate_context is None or isinstance(candidate_context, str)) and info.get("type") in RELATION_TYPES
                 and identity.get("authoritative") is True and identity.get("model") == model
                 and identity.get("viewType") == "form" and identity.get("viewId") and identity.get("nativeLocator")):
             reference = {
@@ -681,7 +688,7 @@ def hydrate_final_field_contexts(
                 "field": name, "locator": identity["nativeLocator"],
             }
             info["relationContext"] = reference
-            status, binding = candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain"))
+            status, binding = candidate_dependency_status(relation_parent, actual_id, name, candidate_context, attributes.get("domain"))
             declare_parent_dependency(info, "candidate_query", status, binding)
         if parsed is not None:
             info["contextRaw"] = raw
