@@ -1,0 +1,18 @@
+schema_version: 1
+goal:
+  id: PRODUCT-PROJECTION-SYNC-1570
+  title: 菜单事实与场景派生产物自动同步
+  status: active
+  formal_product_layer: P4
+  layer_target: 验证工具
+  module:
+  - scripts/ops
+  standard_vs_user_specific: platform_standard
+  objective: 提交按 Git 暂存事实重放既有生成链，冻结与只读门禁核对菜单、场景、运行面及安装种子。
+  blast_radius:
+    exclusions:
+    - 行业业务
+    - 权限变更
+    - 持久库写入
+  acceptance:
+  - 提交按 Git 暂存事实重放既有生成链，冻结与只读门禁核对菜单、场景、运行面及安装种子。

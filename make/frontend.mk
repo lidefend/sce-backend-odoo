@@ -960,7 +960,7 @@ verify.frontend.collection_field_action.unit: guard.prod.forbid
 		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/collection_field_action_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile="$$bundle" >/dev/null; \
 		node --test --test-reporter=tap "$$bundle"
 
-verify.frontend.pr.unit: verify.frontend.collection_field_action.unit verify.frontend.action_view_batch_result.unit
+verify.frontend.pr.unit: verify.generated_evidence.staged verify.frontend.collection_field_action.unit verify.frontend.action_view_batch_result.unit
 
 .PHONY: verify.frontend.action_view_batch_result.unit
 verify.frontend.action_view_batch_result.unit: guard.prod.forbid

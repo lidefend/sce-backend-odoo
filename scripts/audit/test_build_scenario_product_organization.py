@@ -221,6 +221,17 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
                 builder.verify_installation_seed(restored, surface)
                 self.assertEqual(builder.render_installation_seed(restored, surface), restored)
 
+    def test_seed_refresh_preserves_authored_xml_bytes(self):
+        original = builder.SEED_OUTPUT.read_text()
+        marker = "<!-- authored note -->\n  <data   noupdate='0'>"
+        seed = original.replace('<data noupdate="0">', marker)
+        surface = builder.build_runtime_surface(self.payload)
+        surface["direct_platform_pages"] = []
+        refreshed = builder.render_installation_seed(seed, surface)
+        self.assertIn(marker, refreshed)
+        builder.verify_installation_seed(refreshed, surface)
+        self.assertEqual(refreshed, builder.render_installation_seed(refreshed, surface))
+
     def test_installation_seed_rejects_skipped_and_duplicate_loader_calls(self):
         seed = builder.SEED_OUTPUT.read_text(encoding="utf-8")
         surface = builder.build_runtime_surface(self.payload)

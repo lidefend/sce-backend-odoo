@@ -994,9 +994,11 @@ def regenerate_reports(plan: SyncPlan) -> str | None:
             result = subprocess.run(["make", "--no-print-directory", target], cwd=plan.root,
                                     env=environment, stdout=stream, stderr=subprocess.STDOUT,
                                     check=False, timeout=300)
-            verify_writes()
+            outputs = verify_writes()
             if result.returncode:
                 raise SyncError(f"original generator/check failed: {target}; log={log}")
+            if target == "refresh.generated_evidence" and outputs:
+                run(plan.root, "add", "--", *outputs)
     changed = verify_writes()
     if not changed:
         return None

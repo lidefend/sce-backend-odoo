@@ -53,7 +53,7 @@ Generated from repository source files. This report is informational during the 
 | 2547 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
-| 2421 | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2442 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2399 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2351 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
@@ -157,8 +157,8 @@ Generated from repository source files. This report is informational during the 
 | 1313 | Python source | `addons/smart_construction_core/models/core/expense_claim.py` |
 | 1313 | Python source | `addons/smart_construction_core/tests/test_p1_funding_authority.py` |
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
+| 1303 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1302 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
-| 1301 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1297 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
 | 1294 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/types.ts` |
 | 1290 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
@@ -376,7 +376,7 @@ Generated from repository source files. This report is informational during the 
 | 2547 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
-| 2421 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
+| 2442 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2399 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2351 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |

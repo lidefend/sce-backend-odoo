@@ -1095,7 +1095,11 @@ verify.contract_form_split_evidence: guard.prod.forbid
 refresh.contract_form_split_evidence: guard.prod.forbid
 	@python3 scripts/ci/verify_contract_form_split_evidence.py --write
 
-ci.generated_evidence.preflight: guard.prod.forbid verify.frontend.decision_authority.guard ci.generated_reports.guard verify.frontend.component_driver_takeover.unit verify.contract_form_split_evidence
+.PHONY: verify.generated_evidence.staged
+verify.generated_evidence.staged: guard.prod.forbid
+	@bash scripts/ops/pre-commit_refresh_generated.sh --check
+
+ci.generated_evidence.preflight: verify.generated_evidence.staged guard.prod.forbid verify.frontend.decision_authority.guard ci.generated_reports.guard verify.frontend.component_driver_takeover.unit verify.contract_form_split_evidence
 	@echo "[ci.generated_evidence.preflight] PASS all content-bound generated evidence is current"
 
 .PHONY: verify.scene.fact_data.boundary.unit
@@ -1149,9 +1153,29 @@ refresh.generated_reports: guard.prod.forbid
 # The single refresh-only surface. Auto-refresh before commit; the Quick and
 # push preflight stay read-only and fail only when the generators drift or a
 # derived file was edited by hand.
-.PHONY: refresh.generated_evidence
-refresh.generated_evidence: guard.prod.forbid refresh.generated_reports refresh.frontend.component_driver_takeover.inventory refresh.contract_form_split_evidence contract.semantic.registry.generate
-	@echo "[refresh.generated_evidence] derived artifacts refreshed; stage and commit before push"
+.PHONY: refresh.generated_evidence refresh.generated_evidence.outputs
+# Older installed hook copies already invoke this target from git commit.
+refresh.generated_evidence: guard.prod.forbid
+ifdef GIT_INDEX_FILE
+	@hook="$$(git rev-parse --git-path hooks/pre-commit)"; \
+	if test "$$(sha256sum < "$$hook" | cut -d' ' -f1)" = ab24235ce33bc9f1a05599da048d8c3afdc43662e4d447dee722359745687a60; then \
+	  $(MAKE) --no-print-directory agent.hooks.install || exit 1; \
+	  echo "Legacy pre-commit migrated. Retry this commit with the unchanged index." >&2; \
+	else echo "Unrecognized hook calling refresh.generated_evidence during commit: $$hook" >&2; fi; \
+	exit 1
+else
+	@$(MAKE) --no-print-directory refresh.generated_evidence.outputs
+endif
+
+.NOTPARALLEL: refresh.generated_evidence.outputs
+# Produce runtime code and data before catalogs, inventories and size reports.
+refresh.generated_evidence.outputs: guard.prod.forbid contract.semantic.registry.generate contract.schema.declaration.sync verify.sc_data_scope.ceiling.sync contract.registry.export contract.product_menu.generate
+	@python3 scripts/contract/generate_system_init_contract.py
+	@$(MAKE) --no-print-directory contract.catalog.export guard.registry.export
+	@$(MAKE) --no-print-directory refresh.frontend.rendering_detail.inventory refresh.frontend.component_driver_takeover.inventory
+	@$(MAKE) --no-print-directory refresh.contract_form_split_evidence
+	@python3 scripts/audit/init_data_fact_inventory.py write-static
+	@$(MAKE) --no-print-directory refresh.generated_reports
 
 verify.tenant.data_responsibility_boundary: guard.prod.forbid
 	@python3 scripts/verify/tenant_data_responsibility_boundary.py

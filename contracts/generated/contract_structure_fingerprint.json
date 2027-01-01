@@ -466,6 +466,45 @@
     },
     {
       "contract_fields": [
+        "content_after / content_digest_after / length_after",
+        "expected_overview_digest",
+        "idempotency_key",
+        "new_overview_html",
+        "project_id",
+        "sanitized_input_changed"
+      ],
+      "contract_states": [],
+      "contract_transitions": [],
+      "entity": "OverviewRichTextPatchDecision",
+      "id": "overview-rich-text-patch",
+      "model": "OverviewRichTextPatchDecision",
+      "model_fields": {
+        "content_after / content_digest_after / length_after": {
+          "_status": "model_file_not_found"
+        },
+        "expected_overview_digest": {
+          "_status": "model_file_not_found"
+        },
+        "idempotency_key": {
+          "_status": "model_file_not_found"
+        },
+        "new_overview_html": {
+          "_status": "model_file_not_found"
+        },
+        "project_id": {
+          "_status": "model_file_not_found"
+        },
+        "sanitized_input_changed": {
+          "_status": "model_file_not_found"
+        }
+      },
+      "model_file": null,
+      "module": "",
+      "odoo_model": null,
+      "version": 1
+    },
+    {
+      "contract_fields": [
         "cancellation_kind",
         "contract",
         "partner",
@@ -855,6 +894,26 @@
   "generated_by": "scripts/ci/generate_contract_structure_fingerprint.py",
   "product_contracts": [
     {
+      "content_hash": "ca50824c1683b544",
+      "path": "product/native-view-capability-reason-codes-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "7c1f0ee3b2c2b3ed",
+      "path": "product/native-view-capability-taxonomy-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "ff4a49d5d3a94f13",
+      "path": "product/native-view-frontend-capability-map-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "257117c58450cd0f",
+      "path": "product/native-view-normalized-capability-map-v1.yaml",
+      "version": 1
+    },
+    {
       "content_hash": "d82af2935a70e001",
       "path": "product/payment-request.yaml",
       "version": 1
@@ -882,8 +941,38 @@
       "version": 1
     },
     {
+      "content_hash": "c834fb34e529ff02",
+      "path": "schemas/native-view-capability-reason-codes-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "1791984e77cc6dd0",
+      "path": "schemas/native-view-capability-taxonomy-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "cb4dfde247c53528",
+      "path": "schemas/native-view-frontend-capability-map-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "acab90d60173f283",
+      "path": "schemas/native-view-normalized-capability-map-v1.yaml",
+      "version": 1
+    },
+    {
       "content_hash": "47ae0093d41f72c6",
       "path": "schemas/payment-request.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "c368a800df24f308",
+      "path": "schemas/product-view-capability-ledger-v1.yaml",
+      "version": 1
+    },
+    {
+      "content_hash": "ea579e56350752e1",
+      "path": "schemas/product-view-contract-carriers-v1.yaml",
       "version": 1
     },
     {
