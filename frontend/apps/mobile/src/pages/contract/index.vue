@@ -102,8 +102,17 @@
       <view class="relation-editor__body">
         <text v-if="relationPicker.multiple">已选成员（{{ relationPicker.selected.size }}）</text>
         <text v-else-if="relationPicker.selected.size">已选记录</text>
-        <view v-for="id in Array.from(relationPicker.selected)" :key="id" class="relation-block__row">
-          <text class="relation-block__summary">{{ relationPicker.labels.get(id) || `#${id}` }}</text>
+        <view v-if="unresolvedSelectionCount" class="relation-block__row">
+          <text v-if="relationPicker.labelStatus === 'failed'" role="status">名称读取中断，还有 {{ unresolvedSelectionCount }} 条已选记录待核对。</text>
+          <text v-else role="status">{{ unresolvedSelectionCount }} 条已选记录{{ relationPicker.labelStatus === 'loading' ? '正在加载名称' : '尚未显示名称' }}</text>
+          <button v-if="relationPicker.labelStatus !== 'loading'" class="relation-block__more"
+            :disabled="relationPicker.stale || relationPicker.creating || relationPicker.loading"
+            @click="loadSelectedRelationLabels()">重新读取名称</button>
+          <button v-if="!relationPicker.multiple && !relationPicker.field.required" class="relation-block__remove"
+            :disabled="relationPicker.creating || relationPicker.stale" @click="removeRelationSelection(Array.from(relationPicker.selected)[0])">清空</button>
+        </view>
+        <view v-for="id in namedSelectionIds" :key="id" class="relation-block__row">
+          <text class="relation-block__summary">{{ relationPicker.labels.get(id) }}</text>
           <button v-if="relationPicker.multiple || !relationPicker.field.required"
             class="relation-block__remove" :disabled="relationPicker.creating || relationPicker.stale" @click="removeRelationSelection(id)">{{ relationPicker.multiple ? '移除' : '清空' }}</button>
         </view>
@@ -661,7 +670,7 @@ interface RelationPickerState {
   creating?: boolean;
   createMessage?: string;
   createError?: string;
-  labelsRequested: boolean;
+  labelStatus: 'idle' | 'loading' | 'attempted' | 'failed';
   stale: boolean;
   next: number | null;
   loading: boolean;
@@ -712,6 +721,11 @@ const remoteSelectionLoadingKey = ref('');
 const warningMessages = ref<string[]>([]);
 const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
 const relationPicker = shallowRef<RelationPickerState | null>(null);
+const namedSelectionIds = computed(() => {
+  const picker = relationPicker.value;
+  return picker ? [...picker.selected].filter(id => picker.labels.has(id)) : [];
+});
+const unresolvedSelectionCount = computed(() => (relationPicker.value?.selected.size ?? 0) - namedSelectionIds.value.length);
 const selectionEditor = shallowRef<SelectionEditorState | null>(null);
 const attachmentTimeline = shallowRef<{
   ownsRead: () => boolean;
@@ -2517,7 +2531,7 @@ async function openRelationPicker(requestedField: ContractWidget) {
     multiple: isMemberWidget(field), field, ownsDraft, label: field.label, canSearch: Number.isSafeInteger(field.relationEntry.options_search_limit)
       && Number(field.relationEntry.options_search_limit) > 0,
     selected: new Set(selected), labels, options: [], searchInput: '', search: '', next: null, loading: false, error: '',
-    controls, selection, searchPending: false, retryAppend: false, labelsRequested: false, stale: false,
+    controls, selection, searchPending: false, retryAppend: false, labelStatus: 'idle', stale: false,
   };
   void loadRelationCandidates(false);
 }
@@ -2537,6 +2551,53 @@ function mergeRelationLabels(labels: Map<number, string>, options: RelationOptio
   for (const option of options) labels.set(option.id, option.label);
 }
 
+function pickerCandidateParams(field: ContractWidget, baseline: MobilePersistenceBaseline, keyword: string, offset: number) {
+  const draft = records.value[0]!;
+  return relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), keyword, offset,
+    { model: baseline.model, id: baseline.id, viewId: formOnchangeViewId(), locator: asText(field.nativeOccurrence.nativeLocator) || undefined });
+}
+
+async function loadSelectedRelationLabels() {
+  const editor = relationPicker.value;
+  const runtime = resolveRuntimeEndpoint();
+  const baseline = persistenceBaseline.value;
+  if (!editor?.ownsDraft() || !runtime || !baseline || editor.stale || editor.creating || editor.labelStatus === 'loading') return;
+  const pending = [...editor.selected].filter(id => !editor.labels.has(id));
+  if (!pending.length) return;
+  const ownsRead = () => relationPicker.value?.ownsDraft === editor.ownsDraft && editor.ownsDraft() && !relationPicker.value.stale;
+  relationPicker.value = { ...editor, labelStatus: 'loading' };
+  try {
+    const params = pickerCandidateParams(editor.field, baseline, '', 0);
+    const trace = contractTraceParams(contract.value);
+    const displayField = asText(editor.field.relationEntry.display_field);
+    for (let start = 0; start < pending.length; start += params.limit) {
+      const live = relationPicker.value;
+      if (!ownsRead() || !live) return;
+      const missingIds = pending.slice(start, start + params.limit).filter(id => live.selected.has(id) && !live.labels.has(id));
+      if (!missingIds.length) continue;
+      const query = relationCandidateLabelParams(params, baseline.scope, missingIds);
+      const response = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data', params: { ...query, ...trace } });
+      const current: RelationPickerState | null = relationPicker.value;
+      if (!ownsRead() || !current) return;
+      const labels: Map<number, string> = new Map(current.labels);
+      for (const row of asList(asDict(response.data).records)) {
+        const option = readRelationOption(row, displayField);
+        if (option && missingIds.includes(option.id) && current.selected.has(option.id)) labels.set(option.id, option.label);
+      }
+      relationPicker.value = { ...current, labels };
+    }
+  } catch (err) {
+    if (!ownsRead() || !relationPicker.value) return;
+    const stale = asDict(err).reason_code === 'RELATION_SEARCH_CHANGED';
+    relationPicker.value = { ...relationPicker.value, labelStatus: 'failed',
+      ...(stale && { stale, loading: false, error: '关系搜索配置已更新。请关闭选择器并刷新页面。' }) };
+  } finally {
+    if (relationPicker.value?.ownsDraft === editor.ownsDraft && relationPicker.value.labelStatus === 'loading') {
+      relationPicker.value = { ...relationPicker.value, labelStatus: 'attempted' };
+    }
+  }
+}
+
 async function loadRelationCandidates(append: boolean) {
   const editor = relationPicker.value;
   const runtime = resolveRuntimeEndpoint();
@@ -2548,18 +2609,13 @@ async function loadRelationCandidates(append: boolean) {
     ...(!append ? { options: [], next: null, search: editor.searchInput.trim(),
       labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) } : {}) };
   const { field, search } = relationPicker.value;
-  const draft = records.value[0]!;
   const displayField = asText(field.relationEntry.display_field);
   const trace = contractTraceParams(contract.value);
   try {
-    const ordinaryParams = (keyword: string, pageOffset: number) => relationCandidateParams(
-      field, baseline.scope, name => relationDomainDependency(draft, name), keyword, pageOffset,
-      { model: baseline.model, id: baseline.id, viewId: formOnchangeViewId(), locator: asText(field.nativeOccurrence.nativeLocator) || undefined },
-    );
     const formal = relationPickerSearchParams(field, baseline.scope, editor.controls, editor.selection, search, offset);
-    const params = formal ?? ordinaryParams(search, offset);
+    const params = formal ?? pickerCandidateParams(field, baseline, search, offset);
     const response = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data', params: { ...params, ...trace } });
-    if (!ownsRead() || !relationPicker.value) return;
+    if (!ownsRead() || !relationPicker.value || relationPicker.value.stale) return;
     const formalPage = formal && editor.controls
       ? readRelationPickerSearchPage(response.data, displayField, offset, params.limit, Boolean(formal.relation_search.group_by), editor.controls)
       : undefined;
@@ -2575,19 +2631,7 @@ async function loadRelationCandidates(append: boolean) {
       ...live, labels, options: [...live.options, ...page.options.filter(option => !previousIds.has(option.id))],
       next: page.next, loading: false, result: formalPage?.result,
     };
-    if (offset !== 0 || search || live.labelsRequested) return;
-    const missingIds = [...live.selected].filter(id => !labels.has(id)).slice(0, params.limit);
-    if (!missingIds.length) return;
-    relationPicker.value = { ...relationPicker.value, labelsRequested: true };
-    const labelParams = relationCandidateLabelParams(ordinaryParams('', 0), baseline.scope, missingIds);
-    const existing = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data',
-      params: { ...labelParams, ...trace } });
-    if (!ownsRead() || !relationPicker.value) return;
-    const allowed = new Set(missingIds);
-    const currentLabels = new Map(relationPicker.value.labels);
-    mergeRelationLabels(currentLabels, asList(asDict(existing.data).records).map(row => readRelationOption(row, displayField))
-      .filter((option): option is RelationOption => Boolean(option && allowed.has(option.id))));
-    relationPicker.value = { ...relationPicker.value, labels: currentLabels };
+    if (!offset && !search && live.labelStatus === 'idle') await loadSelectedRelationLabels();
   } catch (err) {
     if (ownsRead() && relationPicker.value?.loading) {
       const stale = asDict(err).reason_code === 'RELATION_SEARCH_CHANGED';
