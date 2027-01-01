@@ -1384,6 +1384,12 @@ RULES = (
         "verify.smart_core.chatter_post.unit",
     )),
     Rule((
+        "addons/smart_core/handlers/chatter_followers.py",
+        "addons/smart_core/tests/test_chatter_followers_boundaries.py",
+    ), (
+        "verify.smart_core.chatter_followers.unit",
+    )),
+    Rule((
         "addons/smart_core/handlers/file_download.py",
         "addons/smart_core/tests/test_file_download_authorization.py",
     ), ("verify.smart_core.file_download.orm",)),
