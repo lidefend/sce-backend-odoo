@@ -45,22 +45,21 @@ class QualifiedReleaseTests(unittest.TestCase):
                 self.assertEqual(bump.called, tag_head != self.head)
                 run.assert_not_called()
 
-    def test_nightly_dispatch_requires_its_own_successful_gate(self):
+    def test_timer_only_dispatches_once_per_shanghai_slot(self):
         path = Path(__file__).resolve().parents[2] / "scripts/release/qualified-release/consume.py"
         spec = importlib.util.spec_from_file_location("release_consumer", path)
         consumer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(consumer)
-        row = dict(workflow=consumer.WORKFLOW, run_id=12, attempt=1, conclusion="success")
-        manifest = dict(expected_main=self.head, repository=consumer.REPOSITORY,
-                        event="workflow_dispatch", head_branch="main", workflows=[row])
-        self.assertEqual(consumer.gate_attempt(manifest, self.head), row)
-        for bad in (dict(manifest, event="pull_request"), dict(manifest, expected_main=self.tree),
-                    dict(manifest, workflows=[dict(row, conclusion="failure")])):
-            with self.assertRaises(ValueError):
-                consumer.gate_attempt(bad, self.head)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(consumer.subprocess, "check_output", return_value=self.head), \
+                patch.object(consumer.subprocess, "run") as run:
+            for _ in range(2):
+                consumer.dispatch(self.head, "2027-01-02", Path(tmp))
+            self.assertEqual([call.args[0][3] for call in run.call_args_list], list(consumer.WORKFLOWS))
+            consumer.dispatch(self.head, "manual", Path(tmp), manual=True)
+            self.assertEqual(run.call_count, 2 * len(consumer.WORKFLOWS))
 
     def test_ready_candidate_passes_exact_identities_to_the_publication_transaction(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(publication, "ExternalBackend") as cls, \
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", GITHUB_ACTIONS="false"), patch.object(publication, "ExternalBackend") as cls, \
                 patch.object(publication, "artifact_directory", return_value=Path(tmp)), \
                 patch.object(publication.subprocess, "run") as run:
             version = Path("VERSION").read_text().strip()

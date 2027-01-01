@@ -1,6 +1,7 @@
 """Stage the next product identity through a protected version-only PR."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -73,7 +74,10 @@ def prepare_version_pr(head, current):
         write_version(work, current, new)
         subprocess.run(["make", "verify.product.release.version"], cwd=work, check=True)
         subprocess.run(["git", "add", "--", "VERSION", *DERIVED_VERSION_OBSERVATIONS], cwd=work, check=True)
-        subprocess.run(["git", "commit", "-m", f"release: advance product version to {new}"], cwd=work, check=True)
+        timestamp = output("git", "show", "-s", "--format=%cI", head)
+        env = dict(os.environ, GIT_AUTHOR_DATE=timestamp, GIT_COMMITTER_DATE=timestamp)
+        subprocess.run(["git", "commit", "-m", f"release: advance product version to {new}"],
+                       cwd=work, env=env, check=True)
     candidate = output("git", "rev-parse", "HEAD")
     expected_paths = {"VERSION", *map(str, DERIVED_VERSION_OBSERVATIONS)}
     if (output("git", "rev-parse", "HEAD^") != head or output("git", "status", "--porcelain")
@@ -87,7 +91,7 @@ def prepare_version_pr(head, current):
 
     rows = pulls()
     if not rows:
-        subprocess.run(["make", "fe.install.cached"], cwd=work, check=True)
+        subprocess.run(["pnpm", "-C", "frontend", "install", "--frozen-lockfile", "--ignore-scripts"], cwd=work, check=True)
         body = work / ".runtime/automatic-version.md"
         body.parent.mkdir(exist_ok=True)
         body.write_text(f"Advance VERSION and its registered projection to {new} after main {head} qualified.\n")

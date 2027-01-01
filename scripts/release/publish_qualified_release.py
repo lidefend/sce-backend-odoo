@@ -56,7 +56,8 @@ def publish(condition, head, event):
         return
     subprocess.run(["make", "mirror.main.gitee", "ENV=dev"], check=True)
     latest = load_latest_attempt(root)
-    if not latest or latest["status"] != "ready":
+    restored_ready = latest and latest["status"] == "ready"
+    if not restored_ready:
         env = dict(os.environ, RELEASE_CANDIDATE_MAIN_SYNCED="1", RELEASE_CANDIDATE_QUALIFIED_MAIN=head)
         if latest and latest["status"] == "running":
             env["RELEASE_CANDIDATE_ATTEMPT_ID"] = latest["attempt_id"]
@@ -68,6 +69,12 @@ def publish(condition, head, event):
             or source["commit_sha"] != head or source["tree_sha"] != tree
             or source["required_checks_head_sha"] != head or source["product_version"] != version):
         raise ValueError("candidate build and qualification identities differ")
+    if restored_ready and os.environ.get("GITHUB_ACTIONS") == "true":
+        from release_publication import candidate_identity
+        candidate_identity(version, latest["attempt_id"], head)
+        directory = attempt_report_path(root, latest["attempt_id"]).parent
+        for archive in ("candidate-image.tar", "candidate-frontend-image.tar"):
+            subprocess.run(["docker", "load", "--input", str(directory / archive)], check=True)
     args = ["make", "release.publish", "ENV=dev", f"VERSION={version}",
             f"CANDIDATE_ATTEMPT_ID={latest['attempt_id']}", f"EXPECTED_SOURCE_SHA={head}",
             f"EXPECTED_LIVE_MAIN_SHA={head}", f"EXPECTED_PUBLICATION_TOOL_SHA={head}"]

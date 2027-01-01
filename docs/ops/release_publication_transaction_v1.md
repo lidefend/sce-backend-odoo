@@ -90,7 +90,7 @@ fail closed。完成的同版本重复调用不会重复发布。
 
 - 当前版本已从同一提交发布时，重复触发直接结束。
 - 当前版本已发布、合格主线向前推进时，稳定版递增补丁号，RC 递增同系列序号。版本 PR 只更新 `VERSION` 和已登记的投影，通过受保护合并后重新触发精确主线资格。
-- 已在仓库明确提升的版本直接进入候选构建。主线合格后沿用构建、扫描、SBOM、双远端和不可变发布检查。发布执行器保留按 SHA 隔离的工作区供同一候选重试。
+- 已在仓库明确提升的版本直接进入候选构建。主线合格后沿用构建、扫描、SBOM、双远端和不可变发布检查。GitHub Actions 归档候选及发布回执。
 - 自动发布授权涵盖镜像、双远端标签和 GitHub Release。生产部署保留独立入口。
 
-运行位置为持有既有 GitHub、Gitee、GHCR 发布凭据的发布机。用户服务 `sce-qualified-release.timer` 按 Asia/Shanghai 每天 02:00 派发并等待 GitHub 主线 CI，停机错过时于下次启动补跑。仓库变量 SCE_NIGHTLY_TRIGGER=local 将四条工作流的定时任务交给本机，PR 和手动检查照常执行。版本 PR 合并后对新主线再次派发资格检查。相同运行及尝试成功处理后留存回执。通过 `journalctl --user -u sce-qualified-release.service` 查看处理结果。
+本机用户服务 `sce-qualified-release.timer` 在北京时间 02:00 派发 GitHub 的四条主线资格工作流，记录派发结果后退出。错过时于开机补跑。将仓库变量 `SCE_NIGHTLY_TRIGGER` 设为 `local` 可避免 GitHub 原定时任务重复跑同一批 CI。手动执行 `~/.local/bin/sce-release-dispatch --manual` 可独立再触发一次。资格成功后，`publish_qualified_release` 自动启动。资格、受保护版本 PR、构建、扫描及发布都在 GitHub 托管的 Ubuntu 运行器执行。发布环境 `release-publication` 仅允许 main 分支，使用发布身份的 GitHub 令牌 `SCE_RELEASE_TOKEN`、包写入令牌 `SCE_GHCR_TOKEN`、Gitee 专用写密钥 `SCE_GITEE_RELEASE_KEY` 及预先核实的主机公钥变量 `SCE_GITEE_KNOWN_HOSTS`。GitHub 身份须满足现有主线全量 CI 的仓库所有者检查。
