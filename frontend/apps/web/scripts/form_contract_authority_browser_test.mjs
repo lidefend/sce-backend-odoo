@@ -37,6 +37,7 @@ function formContract(mode) {
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = createCase ? 'create' : readonly ? 'readonly' : 'edit';
   if (createCase) {
+    snapshot.pageInfo.pageName = mode === 'create-defaults-early' ? '分配项目人员' : '核对办理范围';
     snapshot.dataContract.mainData = {};
     snapshot.dataContract.dataSource.primary = {
       query: 'api.data', intent: 'api.data', cachePolicy: 'none', consistency: 'strong',
@@ -170,7 +171,7 @@ function formContract(mode) {
       create: createCase && mode !== 'create-defaults-no-grant', unlink: false, duplicate: false };
   }
   if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-collection', 'relation-controls', 'onchange-authority',
-    'create-defaults-early', 'create-defaults-no-grant'].includes(mode)) {
+    'create-defaults-early', 'create-defaults-no-grant', 'create-defaults-missing-title'].includes(mode)) {
     const operation = createCase || mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
@@ -185,6 +186,7 @@ function formContract(mode) {
       btnId: 'form.save', backendIdentity: legacySave.backendIdentity, visible: true, disabled: false,
     });
   }
+  if (mode === 'create-defaults-missing-title') delete snapshot.pageInfo.pageName;
   return snapshot;
 }
 const server = await createServer({
@@ -294,7 +296,7 @@ try {
   browser = await launchChromium({ headless: true });
   const base = `http://127.0.0.1:${address.port}`;
   const cases = [
-    ['create-defaults-early'], ['relation-collection'],
+    ['create-defaults-early'], ['create-defaults-missing-title'], ['relation-collection'],
     ['capabilities', 'statusContract.globalStatus.effectiveRecordCapabilities', '页面有效操作能力未声明'],
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
@@ -308,6 +310,7 @@ try {
     const manyCase = mode === 'relation-tags' || collectionCase;
     const createCase = mode.startsWith('create-defaults-');
     const page = await browser.newPage();
+    let declaredCreateTitle;
     const errors = [];
     const calls = [];
     const renderers = [];
@@ -401,6 +404,7 @@ try {
       if (params?.op === 'read' && recordGate) await recordGate;
       const formMode = mode.startsWith('early-read') || mode === 'delayed-read' ? 'valid' : mode;
       const data = intent === 'ui.contract.v2' ? formContract(formMode) : { records };
+      if (createCase && intent === 'ui.contract.v2') declaredCreateTitle = data.pageInfo.pageName;
       await route.fulfill({ json: { ok: true, data } });
       if (intent === 'ui.contract.v2') releasePageModule?.();
     });
@@ -412,6 +416,13 @@ try {
       }, { timeout: 20000 }) : null;
       await page.goto(`${base}/__form_contract_authority.html?case=${mode}`, { waitUntil: 'commit' });
       const form = page.locator('[data-semantic-component="ContractFormPage"]');
+      if (mode === 'create-defaults-missing-title') {
+        await page.getByRole('alert').first().waitFor({ timeout: 20000 });
+        assert.equal(await form.count(), 0, 'a missing required title must block the form before editing');
+        assert.deepEqual(calls.map(({ intent }) => intent), ['ui.contract.v2']);
+        console.log('[form_contract_authority_browser] create-defaults-missing-title PASS');
+        continue;
+      }
       if (mode === 'create-defaults-no-grant') {
         await page.waitForSelector('[data-state="loading"]');
         if (!renderers.some(url => url.includes('/ContractFormPage.vue'))) {
@@ -444,6 +455,10 @@ try {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         if (createCase) {
+          assert.ok(declaredCreateTitle, 'the supplied create contract must declare its page title');
+          const heading = form.getByRole('heading', { level: 1 });
+          assert.equal(await heading.innerText(), declaredCreateTitle,
+            'the visible form heading must match the title returned by the contract');
           const defaults = calls.filter(({ intent, op }) => intent === 'api.data' && op === 'default_get');
           assert.equal(defaults.length, 1, 'the create form consumes one defaults request');
           assert.deepEqual(defaults[0].fields, ['name']);
