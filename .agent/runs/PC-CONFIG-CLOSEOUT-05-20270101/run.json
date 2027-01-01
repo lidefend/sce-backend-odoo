@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "aed95d33809bc483548d7a1c69457bf013f6cfd0",
+  "baseline_sha": "dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
