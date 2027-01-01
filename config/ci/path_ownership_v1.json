@@ -865,6 +865,7 @@
         "scripts/dev/local_dev_material_acceptance_1495.sh",
         "scripts/dev/local_dev_material_acceptance_1495_ids.py",
         "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496*",
         "scripts/verify/*browser*.mjs",
         "scripts/verify/*browser*.js",
         "scripts/verify/*playwright*.mjs",

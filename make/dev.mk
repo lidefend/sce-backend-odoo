@@ -940,6 +940,32 @@ verify.material.stock_outbound.orm: guard.prod.forbid
 	  MODULE=smart_construction_core LOCAL_TEST_REUSE_DATABASE=1 \
 	  TEST_TAGS=/smart_construction_core:TestCostFactModelV2.test_native_project_material_warehouse_issue_return_and_cost,/smart_construction_core:TestCostFactModelV2.test_project_material_return_creates_negative_operational_fact,/smart_construction_core:TestCostFactConcurrencyV2.test_concurrent_project_returns_conserve_original_issue_quantity,/smart_construction_core:TestPurchaseItemHandoff.test_mixed_receipt_authority,/smart_construction_core:TestCostFactModelV2.test_protected_material_inventory_count_uses_native_facts,/smart_construction_core:TestCostFactConcurrencyV2.test_protected_storage_orders_real_native_receipt_and_material_issue,/smart_construction_core:TestCostFactConcurrencyV2.test_material_storage_activation_drains_native_ordinary_snapshot
 
+.PHONY: verify.local.dev.material_stock_1496
+verify.local.dev.material_stock_1496: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  EXPECTED_HEAD="$(or $(EXPECTED_HEAD),$(shell git rev-parse HEAD))" \
+	  bash scripts/dev/local_dev_material_stock_1496.sh
+
+.PHONY: verify.local.dev.material_stock_1496.flow verify.local.dev.material_stock_1496.flow.run
+verify.local.dev.material_stock_1496.flow: guard.prod.forbid
+	@test "$(CONFIRM_MATERIAL_STOCK_1496_FLOW)" = "RUN_AUTHORIZED_SC_DEV_DEMO_1496" || \
+	  (echo "CONFIRM_MATERIAL_STOCK_1496_FLOW=RUN_AUTHORIZED_SC_DEV_DEMO_1496 is required" >&2; exit 2)
+	@ROOT_DIR="$(ROOT_DIR)" bash scripts/dev/local_dev_write_lease.sh "material_stock_1496_flow" -- \
+	  $(MAKE) --no-print-directory verify.local.dev.material_stock_1496.flow.run \
+	  CONFIRM_MATERIAL_STOCK_1496_FLOW="$(CONFIRM_MATERIAL_STOCK_1496_FLOW)"
+
+verify.local.dev.material_stock_1496.flow.run: guard.prod.forbid local.dev.ready local.dev.write_lease.require
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  DB_NAME=sc_dev_demo COMPOSE_PROJECT_NAME=sc-local-dev PROJECT=sc-local-dev \
+	  CONFIRM_MATERIAL_STOCK_1496_FLOW="$(CONFIRM_MATERIAL_STOCK_1496_FLOW)" \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/dev/local_dev_material_stock_1496_flow.py
+
+.PHONY: verify.local.dev.material_stock_1496.readback
+verify.local.dev.material_stock_1496.readback: guard.prod.forbid local.dev.ready
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  DB_NAME=sc_dev_demo COMPOSE_PROJECT_NAME=sc-local-dev PROJECT=sc-local-dev \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/dev/local_dev_material_stock_1496_readback.py
+
 verify.changed.odoo.tests.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/dev/changed_odoo_tests.py scripts/dev/local_test_inputs.py scripts/dev/run_changed_odoo_tests.py scripts/ci/prepare_local_test_profile.py scripts/verify/test_local_test_runner.py scripts/dev/product_test_template_archive.py scripts/verify/test_product_test_template_archive.py scripts/verify/test_changed_odoo_tests.py scripts/verify/test_local_test_inputs.py scripts/verify/test_run_changed_odoo_tests.py
 	@python3 -m unittest scripts.verify.test_local_test_runner scripts.verify.test_product_test_template_archive scripts.verify.test_changed_odoo_tests scripts.verify.test_local_test_inputs scripts.verify.test_run_changed_odoo_tests

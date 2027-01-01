@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: MATERIAL-STOCK-1496-RUNTIME-20270101
+  title: "#1496 项目材料原生库存执行运行态闭环"
+  status: active
+  formal_product_layer: P1 construction industry standard product
+  layer_target: 项目材料调拨、领用、退库的原生库存执行与项目消耗
+  module: smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  why_here: >
+    项目材料资格、来源追溯、实际来源库位和项目消耗属于施工行业标准业务事实，
+    由 smart_construction_core 在 Odoo 原生 stock.move、stock.quant 与估值之上承载。
+  why_not_elsewhere: >
+    不在共享前端推导材料资格或库存数量，不放宽 ACL、record rule 或公司范围；
+    不修改 Odoo 原生库存源码，也不使用销售或采购标志替代项目材料用途事实。
+  objective: >
+    在当前 main 的受管隔离载体中证明采购承接的项目材料能够按实际来源库位完成调拨、
+    领用和退库，并由原生库存移动驱动项目消耗；随后在持久 Demo 获得明确写入授权后
+    完成正式页面证据闭环。
+  acceptance:
+    - 原采购和验收入库的中央仓库库存可被正式材料出库入口按原生商品选择，材料档案保持可选补充资料。
+    - 中央仓 60 件依次调拨 40 到现场、现场领用 30、中央领用 5、原现场领用退库 5，最终中央 15、现场 15、累计消耗 30。
+    - 现场余料调回、原单与移动追溯、原生估值、超量拒绝、失败回滚和安全重复确认均有非零安装态验证。
+    - 普通自有商品和被错误库位/批次来源污染的库存不能借材料入口执行；同商品兼有不同用途库存时不得混用。
+    - 候选查询、保存和确认使用一致的材料资格、来源和范围，服务端拒绝越权或伪造请求。
+  exclusions:
+    - progress_1498_and_open_pr_1509
+    - acl_or_record_rule_relaxation
+    - manual_display_field_backfill
+    - production_deployment
+    - persistent_demo_business_writes_without_explicit_authorization
+  rollback: 撤回本批 P1/P4 提交；一次性测试载体可丢弃，持久环境在获得授权前不写入业务样本。

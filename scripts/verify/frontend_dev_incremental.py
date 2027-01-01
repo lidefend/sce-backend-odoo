@@ -2429,6 +2429,12 @@ RULES = (
         "scripts/dev/local_dev_material_acceptance_1495.sh",
         "scripts/dev/local_dev_material_acceptance_1495_ids.py",
         "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496.sh",
+        "scripts/dev/local_dev_material_stock_1496_activate.py",
+        "scripts/dev/local_dev_material_stock_1496_flow.py",
+        "scripts/dev/local_dev_material_stock_1496_ids.py",
+        "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+        "scripts/dev/local_dev_material_stock_1496_readback.py",
     ), (
         "verify.local.development_lifecycle.unit",
         "verify.frontend.playwright_vendor_coupling.guard",

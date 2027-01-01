@@ -362,6 +362,12 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             "scripts/dev/local_dev_material_acceptance_1495.sh",
             "scripts/dev/local_dev_material_acceptance_1495_ids.py",
             "scripts/dev/local_dev_material_acceptance_1495_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496.sh",
+            "scripts/dev/local_dev_material_stock_1496_activate.py",
+            "scripts/dev/local_dev_material_stock_1496_flow.py",
+            "scripts/dev/local_dev_material_stock_1496_ids.py",
+            "scripts/dev/local_dev_material_stock_1496_probe.mjs",
+            "scripts/dev/local_dev_material_stock_1496_readback.py",
         }
         result = ownership.classify_paths(paths)
         self.assertEqual(set(result.assignments.values()), {"browser_probe_tooling"})
