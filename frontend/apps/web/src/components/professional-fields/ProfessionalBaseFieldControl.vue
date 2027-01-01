@@ -43,6 +43,12 @@
           class="professional-base-field-control__readonly"
           :datetime="readonlyDateTimeValue"
         >{{ readonlyText }}</time>
+        <template v-else-if="readonlyLines.length > previewLineCount">
+          <span class="professional-base-field-control__readonly">{{ readonlyLines.slice(0, previewLineCount).join('\n') }}</span>
+          <ScNativeDisclosure :key="readonlyText" :title="`其余内容（${readonlyLines.length - previewLineCount} 行）`">
+            <span class="professional-base-field-control__readonly">{{ readonlyLines.slice(previewLineCount).join('\n') }}</span>
+          </ScNativeDisclosure>
+        </template>
         <span v-else class="professional-base-field-control__readonly">{{ readonlyText }}</span>
       </template>
     </template>
@@ -134,6 +140,7 @@ import ScDateField from '../design-system/ScDateField.vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
+import ScNativeDisclosure from '../design-system/ScNativeDisclosure.vue';
 import ScNumberInput from '../design-system/ScNumberInput.vue';
 import ScSelect from '../design-system/ScSelect.vue';
 import ScTextarea from '../design-system/ScTextarea.vue';
@@ -208,6 +215,9 @@ const readonlyText = computed(() => presentDeclaredBusinessValue({
   emptyText: resolveReadonlyEmptyText(props.field),
   timeZone: timeZone.value,
 }).text);
+// Presentation limit for multiline text in read-only form fields.
+const previewLineCount = 6;
+const readonlyLines = computed(() => normalizedType.value === 'text' ? readonlyText.value.split(/\r?\n/) : []);
 const readonlyDateTimeValue = computed(() => {
   const value = normalizedReadonlyValue.value;
   return value === null || typeof value === 'undefined' ? '' : String(value);
