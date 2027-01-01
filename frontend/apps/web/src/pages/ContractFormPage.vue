@@ -308,13 +308,13 @@
       v-if="relationSearchDialog.open"
       :busy="busy"
       :dialog="relationSearchDialog"
-      :record-count-label="relationRecordCountLabel"
       @close="closeRelationSearchDialog"
       @confirm="confirmRelationSearchSelection"
       @create="createRelationFromSearchDialog"
       @keyword-change="setRelationSearchKeyword"
       @selection-change="setRelationSearchSelection"
       @active-group="selectRelationSearchGroup"
+      @page="runRelationSearch"
       @group-page="setRelationSearchSelection($event); runRelationSearch()"
       @search="runRelationSearch"
       @select-row="selectRelationSearchRow"
@@ -1682,11 +1682,6 @@ const canSave = computed(() => (
 const { driverConfig: contractFormDriverConfig, changeDriver: changeContractFormDriver } = useContractFormComponentDriverRuntime({
   actionId: () => actionId.value || 0, model: () => model.value, renderMode: () => renderProfile.value,
   featureFlag: () => session.featureFlags.scene_component_drivers_v1, previewKit: () => typeof route.query.scene_ui_kit === 'string' ? route.query.scene_ui_kit : '', isActive: () => isComponentActive.value && isFormPageRouteOwner(route.name),
-});
-const relationRecordCountLabel = computed(() => {
-  const template = relationSearchDialog.labels.record_count || '%s 条记录';
-  const count = String(relationSearchDialog.rows.length);
-  return template.includes('%s') ? template.replace('%s', count) : `${count} ${template}`.trim();
 });
 const isQuickIntakeMode = computed(() => {
   if (recordId.value) return false;

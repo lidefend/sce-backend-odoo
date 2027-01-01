@@ -64,7 +64,13 @@ const server = await createServer({
             },
           }),
           state.relation && h(RelationSearchDialog, {
-            dialog: state.relation, busy: false, recordCountLabel: '共 ' + state.relation.rows.length + ' 条',
+            dialog: state.relation, busy: false,
+            onPage: offset => {
+              const dialog = state.relation;
+              dialog.selectedId = null;
+              dialog.rows = window.pagingRows.slice(offset, offset + 2);
+              dialog.result.page = { offset, total: 3, previous: offset ? 0 : undefined, next: offset ? undefined : 2 };
+            },
             onClose: () => { state.relation = null; },
             onSelectRow: row => { state.relation.selectedId = row.id; },
             onConfirm: () => { state.confirmed = state.relation.selectedId; state.relation = null; },
@@ -393,6 +399,28 @@ try {
       }
       console.log('[relation-dialog]', JSON.stringify(evidence));
     }
+  }
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => {
+      window.pagingRows = ['采购经办', '仓管', '项目经理'].map((label, index) => ({ id: index + 1, label, values: { name: label } }));
+      window.overlayState.candidates = { ...window.overlayState.candidates, selectedId: null, rows: window.pagingRows.slice(0, 2),
+        columns: [{ name: 'name', label: '角色' }], controls: undefined,
+        result: { rows: [], groups: [], facets: [], page: { offset: 0, total: 3, next: 2 } } };
+    });
+    await page.getByPlaceholder('选择关联记录').click();
+    await page.getByRole('button', { name: '搜索更多' }).click();
+    const dialog = page.locator('[data-professional-relation-lifecycle="search"]');
+    await dialog.getByText('显示第 1–2 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '下一页' }).click();
+    await dialog.getByText('显示第 3 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '上一页' }).click();
+    await dialog.getByText('显示第 1–2 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '下一页' }).click();
+    await dialog.getByRole('option', { name: /项目经理/ }).click();
+    await dialog.getByRole('button', { name: '选择', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.overlayState.confirmed), 3);
   }
 
   const pass = initialOverlayResidueCount === 0 && closedDrawerResidueCount === 0

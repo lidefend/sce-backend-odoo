@@ -58,6 +58,13 @@
           @click="changeGroupPage(currentGroup.next)"
         >分组下一页</ScButton>
       </div>
+      <div v-if="dialog.result?.page && !dialog.loading && !dialog.error && !pendingSearch
+        && (dialog.result.page.previous !== undefined || dialog.result.page.next !== undefined)" class="relation-dialog-search">
+        <ScButton v-if="dialog.result.page.previous !== undefined" variant="ghost"
+          @click="emit('page', dialog.result.page.previous)">上一页</ScButton>
+        <ScButton v-if="dialog.result.page.next !== undefined" variant="ghost"
+          @click="emit('page', dialog.result.page.next)">下一页</ScButton>
+      </div>
       <p v-if="currentGroup?.pageNotice" role="status">{{ currentGroup.pageNotice }}</p>
       <p v-if="dialog.error" class="validation-error" role="alert">{{ dialog.error }}</p>
       <p v-if="pendingSearch && !dialog.error" role="status">按回车或点击“搜索”查看结果</p>
@@ -70,7 +77,7 @@
           role="listbox"
           :row-class-name="relationRowClassName" :row-attributes="relationRowAttributes"
           @row-click="onTableSelect" @row-dblclick="onTableConfirm" />
-        <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
+        <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="emptyPageLabel" />
       </div>
       <div v-if="!dialog.loading && !dialog.error && !pendingSearch" class="relation-dialog-mobile-results" role="listbox" :aria-label="dialog.title" :aria-busy="dialog.loading || undefined">
         <div
@@ -104,7 +111,7 @@
             </span>
           </span>
         </div>
-        <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="dialog.labels.empty || '未找到匹配记录'" />
+        <ScEmptyState v-if="!dialog.loading && !dialog.rows.length" :title="emptyPageLabel" />
       </div>
     </div>
       <footer class="relation-dialog-footer">
@@ -180,12 +187,28 @@ const timeZone = useRuntimeTimeZone();
 const props = defineProps<{
   dialog: RelationSearchDialogState;
   busy: boolean;
-  recordCountLabel: string;
 }>();
+
+const emptyPageLabel = computed(() => props.dialog.result?.page?.previous !== undefined
+  ? '本页已无记录，可返回上一页。' : props.dialog.labels.empty || '未找到匹配记录');
+
+const recordCountLabel = computed(() => {
+  const page = props.dialog.result?.page;
+  if (page) {
+    const count = props.dialog.rows.length;
+    const position = count > 1 ? `${page.offset + 1}–${page.offset + count}` : String(page.offset + 1);
+    const range = count ? `显示第 ${position} 条` : '本页显示 0 条';
+    return page.total === undefined ? range : `${range}，共 ${page.total} 条`;
+  }
+  const template = props.dialog.labels.record_count || '%s 条记录';
+  const count = String(props.dialog.rows.length);
+  return '当前显示 ' + (template.includes('%s') ? template.replace('%s', count) : `${count} ${template}`.trim());
+});
 
 const emit = defineEmits<{
   close: [];
   search: [];
+  page: [offset: number];
   create: [];
   confirm: [row?: RelationSearchRow];
   'select-row': [row: RelationSearchRow];
