@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "563808b1bcb3cea28b42dbc7cb431f9382afd84d",
+  "baseline_sha": "8340cd1c45edfacd92fa0f6f5abc54e626727184",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PROJECT-PROGRESS-1500-1504-CLOSURE-20270101.yaml",
@@ -50,7 +50,7 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/progress-1500-1504/product-fact-closure.log"
+        "artifact": ".runtime/progress-1500-1504/product-fact-closure-r3.log"
       }
     },
     "project_progress_browser": {
