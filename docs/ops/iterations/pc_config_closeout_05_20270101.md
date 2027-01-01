@@ -216,3 +216,20 @@ PR #1549，前进到 `dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2`，并再次修�
 形成候选 `3c66ec41738ee8081f550ad11242e6b45413ba70`。该主线变化触及 P0 契约
 生产链，因此业务基础 ORM 回执继续有效，最终产品事实闭包与本地迭代必须在合并后的
 候选上重新取得。
+
+最终 R2 发布候选为
+`50507bd6c6a0e0287dca54918e41d87bdc00416c`，基线为
+`b5d52ec2f0ba19007ea54b515a0057e844de769d`。最终回执：
+
+- 业务基础 ORM：PASS，20/20，真实三阶段升级；候选
+  `0b7c2b35d` 与最终候选的迁移、模型及测试文件内容一致；回执
+  `.runtime/test-baseline/1798786753504211804/receipt.json`。
+- 产品事实闭包：PASS，1/1；安装态事实与生成契约一致；回执
+  `.runtime/test-baseline/1798787450249433698/receipt.json`。
+- `ci.local.iteration`：PASS；24 个受影响目标中受管复用器实际执行 8 个、复用
+  16 个，阻断 0、未运行 0；本轮执行非零测试 327。trusted scan 因扫描权威发生
+  变化，显式以 full 模式执行 secrets、personal、history 三类扫描。汇总回执
+  `.runtime/frontend-dev-validation/executions/20270101T071546Z-1294656-944486972/receipt.json`。
+
+R2-01～R2-03 已由真实安装态三阶段升级与最终产品事实闭包同时验证。PR #1542
+继续保持 Draft，等待最终待发布 HEAD 的四项远端 CI 与独立终审。
