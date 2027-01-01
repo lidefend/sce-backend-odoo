@@ -1,0 +1,28 @@
+schema_version: 1
+goal:
+  id: PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101
+  title: "#1498 旧草稿 PR 运行时载体清理"
+  status: active
+  formal_product_layer: P4 governance cleanup
+  layer_target: .agent 活动索引与历史 run/goal 生命周期
+  module: .agent ledger
+  standard_vs_user_specific: reusable_governance_cleanup
+  why_here: >
+    #1498 的产品实现与正式运行态审计均已进入 main。PR #1509 已关闭，
+    剩余旧 Draft PR #1541 的关闭前检查要求移除历史分支在活动运行载体中的引用。
+  why_not_elsewhere: >
+    本批只改治理台账和迭代记录，不修改产品源码、数据库、分支保护或远端分支生命。
+  objective: >
+    将历史 #1498 工作包 run/goal 标记为 superseded，将已交付的正式运行态审计
+    run/goal 标记为 completed，并只保留当前清理分支的活动映射。
+  acceptance:
+    - 历史 #1498 run 与 goal 均为 superseded，且不再出现在活动分支索引中。
+    - 已合并审计 run 与 goal 均为 completed，且不再出现在活动分支索引中。
+    - 新的清理分支只映射到当前清理 run，Agent ledger 检查通过。
+    - 旧 #1541 分支名不再被 .agent 运行时载体引用，分支本身保持存在。
+  exclusions:
+    - product_runtime_code_change
+    - remote_branch_deletion
+    - database_write
+    - production_deployment
+  rollback: 撤回本批治理记录提交；不涉及产品运行码、数据库或远端分支删除。
