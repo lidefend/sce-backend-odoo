@@ -81,6 +81,17 @@ class ScopeDispositionTest(unittest.TestCase):
         self.assertIn(("scope_type", "=", "global"), domain)
         self.assertIn(("scope_ref", "in", ["3", "7"]), domain)
         self.assertIn(("company_id", "in", [3, 7]), domain)
+        current = projection.deliverable_scope_domain(
+            ["3", "7"],
+            current_company_ref="7",
+        )
+        self.assertIn(("scope_ref", "in", ["7"]), current)
+        self.assertIn(("company_id", "in", [3, 7]), current)
+        missing_current = projection.deliverable_scope_domain(
+            ["3", "7"],
+            current_company_ref="",
+        )
+        self.assertIn(("scope_ref", "in", []), missing_current)
         self.assertEqual(
             projection.dictionary_payload_company_id(
                 {"scope_type": "role", "scope_ref": "pm", "company_id": [7, "C"]}

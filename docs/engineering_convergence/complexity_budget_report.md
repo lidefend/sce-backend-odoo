@@ -270,8 +270,8 @@ Generated from repository source files. This report is informational during the 
 | 896 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 893 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 892 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
+| 888 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
-| 885 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |

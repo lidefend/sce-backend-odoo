@@ -96,6 +96,14 @@ def main() -> None:
             raise SystemExit(
                 f"scope-filtered delivery domain lost authorized company predicate: {expected}"
             )
+    current_domain = projection.deliverable_scope_domain(
+        ["7", "8"],
+        current_company_ref="8",
+    )
+    if ("scope_ref", "in", ["8"]) not in current_domain:
+        raise SystemExit(
+            "home-block delivery domain does not bind company scope to current company"
+        )
 
     source = PROJECTION.read_text(encoding="utf-8")
     missing = sorted(token for token in REQUIRED_PROJECTION_TOKENS if token not in source)

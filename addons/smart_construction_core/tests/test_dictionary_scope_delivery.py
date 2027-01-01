@@ -394,14 +394,14 @@ class TestDictionaryScopeDelivery(TransactionCase):
     def test_company_home_blocks_follow_current_company_and_are_deduplicated(self):
         Dictionary = self.env['sc.dictionary'].sudo()
         rows = (
-            ('dsl.home.current.a', self.customer_company, True),
-            ('dsl.home.current.a', self.second_customer_company, False),
-            ('dsl.home.current.b', self.customer_company, False),
-            ('dsl.home.current.b', self.second_customer_company, True),
-            ('dsl.home.current.both', self.customer_company, True),
-            ('dsl.home.current.both', self.second_customer_company, True),
+            ('dsl.home.current.a', self.customer_company, True, 100),
+            ('dsl.home.current.a', self.second_customer_company, False, 100),
+            ('dsl.home.current.b', self.customer_company, False, 100),
+            ('dsl.home.current.b', self.second_customer_company, True, 0),
+            ('dsl.home.current.both', self.customer_company, True, 100),
+            ('dsl.home.current.both', self.second_customer_company, True, 0),
         )
-        for block_code, company, enabled in rows:
+        for block_code, company, enabled, sequence in rows:
             Dictionary.create({
                 'name': '%s %s' % (block_code, company.id),
                 'code': block_code,
@@ -410,8 +410,21 @@ class TestDictionaryScopeDelivery(TransactionCase):
                 'scope_ref': str(company.id),
                 'company_id': company.id,
                 'value_json': {'is_enabled': enabled},
-                'sequence': 100,
+                'sequence': sequence,
             })
+        Dictionary.create([
+            {
+                'name': 'High-priority company B home block %03d' % index,
+                'code': 'dsl.home.crowd.b.%03d' % index,
+                'type': 'home_block',
+                'scope_type': 'company',
+                'scope_ref': str(self.second_customer_company.id),
+                'company_id': self.second_customer_company.id,
+                'value_json': {'is_enabled': True},
+                'sequence': 1,
+            }
+            for index in range(205)
+        ])
         multi_user = self.env['res.users'].sudo().with_context(
             no_reset_password=True
         ).create({

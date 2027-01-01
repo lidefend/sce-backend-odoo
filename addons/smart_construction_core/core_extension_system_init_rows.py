@@ -580,22 +580,25 @@ def build_role_entry_contract_rows(env) -> List[Dict[str, Any]]:
 
 def build_home_block_contract_rows(env) -> List[Dict[str, Any]]:
     authorized_companies, _authority = authorized_company_references(env)
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     rows = safe_search_read(
         env,
         "sc.dictionary",
         domain=[
             ("type", "=", "home_block"),
             ("active", "=", True),
-        ] + deliverable_scope_domain(authorized_companies),
+        ] + deliverable_scope_domain(
+            authorized_companies,
+            current_company_ref=current_company,
+        ),
         fields=dictionary_fields(env),
         limit=200,
         sudo=True,
         order="sequence asc, id asc",
     )
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
-    current_company = relation_company_reference(
-        getattr(getattr(env, "company", None), "id", None)
-    )
     for row in rows:
         scope_type = as_text(row.get("scope_type")) or "global"
         scope_ref = as_text(row.get("scope_ref"))

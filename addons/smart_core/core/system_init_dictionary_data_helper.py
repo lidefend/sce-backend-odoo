@@ -76,6 +76,7 @@ def _deliverable_rows(
     undelivered: Dict[str, int],
     withheld: Dict[str, int],
     authorized_companies: frozenset,
+    current_company_ref=None,
 ) -> List[dict]:
     base_domain = [("type", "=", dictionary_type), ("active", "=", True)]
     model = env["sc.dictionary"].sudo()
@@ -96,7 +97,10 @@ def _deliverable_rows(
         if reason != DISPOSITION_DELIVERED:
             _count_withheld(withheld, undelivered, scope_type, reason)
     return model.search_read(
-        base_domain + deliverable_scope_domain(authorized_companies),
+        base_domain + deliverable_scope_domain(
+            authorized_companies,
+            current_company_ref=current_company_ref,
+        ),
         fields=fields,
         limit=200,
         order="sequence asc, id asc",
@@ -106,6 +110,9 @@ def _deliverable_rows(
 def _fetch_role_entries(
     env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
 ) -> List[dict]:
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     rows = _deliverable_rows(
         env,
         "role_entry",
@@ -177,11 +184,9 @@ def _fetch_home_blocks(
         undelivered,
         withheld,
         authorized_companies,
+        current_company_ref=current_company,
     )
     grouped: Dict[Tuple[str, int], List[Tuple[int, str, Any]]] = {}
-    current_company = relation_company_reference(
-        getattr(getattr(env, "company", None), "id", None)
-    )
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()

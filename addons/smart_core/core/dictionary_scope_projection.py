@@ -54,22 +54,30 @@ def company_scope_references(company_ids: Iterable) -> frozenset:
     return frozenset(str(int(company_id)) for company_id in company_ids or ())
 
 
-def deliverable_scope_domain(authorized_company_refs: Iterable = ()) -> list:
+def deliverable_scope_domain(
+    authorized_company_refs: Iterable = (),
+    current_company_ref=None,
+) -> list:
     """Return the native ORM domain for rows this principal may receive.
 
     Scope filtering belongs in the query that applies the delivery limit.
     Filtering after ``limit=200`` lets another company's rows starve the
     principal's legitimate rows, even though those rows are later discarded.
     """
-    references = sorted(company_scope_references(authorized_company_refs))
-    company_ids = [int(reference) for reference in references]
+    authorized = company_scope_references(authorized_company_refs)
+    company_ids = sorted(int(reference) for reference in authorized)
+    if current_company_ref is None:
+        company_scope_refs = sorted(authorized)
+    else:
+        normalized_current = relation_company_reference(current_company_ref)
+        company_scope_refs = [normalized_current] if normalized_current else []
     return [
         "|",
         "|",
         ("scope_type", "=", GLOBAL_SCOPE),
         "&",
         ("scope_type", "=", COMPANY_SCOPE),
-        ("scope_ref", "in", references),
+        ("scope_ref", "in", company_scope_refs),
         "&",
         ("scope_type", "=", ROLE_SCOPE),
         ("company_id", "in", company_ids),
