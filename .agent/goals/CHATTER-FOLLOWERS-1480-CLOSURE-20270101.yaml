@@ -1,0 +1,28 @@
+schema_version: 1
+goal:
+  id: CHATTER-FOLLOWERS-1480-CLOSURE-20270101
+  title: "#1480 停用员工关注者读取精准验证闭环"
+  status: active
+  formal_product_layer: P4 verification tooling and governance closure
+  layer_target: smart_core followers 边界测试、路径归属与增量选测
+  module: smart_core, make/ci, config/ci, scripts/verify
+  standard_vs_user_specific: reusable_verification
+  why_here: >
+    #1480 的产品修复已由主线提交 798c4ce9e 合入。本批只把现有 followers
+    边界测试登记为精准受管入口，并补齐路径归属与选测选择。
+  why_not_elsewhere: >
+    不修改 chatter_followers 产品行为、ACL、记录规则或权限语义；不新增平行业务判断。
+  objective: >
+    在已安装当前 main 上通过可复用精准入口验证活跃与停用记录关注者读取、公司范围、
+    原生读取规则、关注者伙伴规则和更新拒绝边界。
+  acceptance:
+    - verify.smart_core.chatter_followers.unit 执行非零边界测试并通过。
+    - 专业质量后端车道和增量规划器都选择该入口。
+    - 路径归属将两个文件登记为 backend_runtime 且只绑定该精准目标。
+    - verify.product.fact_closure.orm 在当前 main 通过。
+  exclusions:
+    - product_runtime_code_change
+    - acl_or_record_rule_change
+    - database_migration
+    - production_deployment
+  rollback: 撤回本批 P4 测试入口与登记；不涉及产品代码、数据库或部署。
