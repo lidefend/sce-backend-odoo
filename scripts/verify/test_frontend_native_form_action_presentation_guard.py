@@ -59,6 +59,7 @@ class NativeFormActionPresentationGuardTest(unittest.TestCase):
                       if 'v-else-if="isCollapsibleContainer(node)"' in button)
         cases = (
             (button, "", "container disclosure"),
+            ('JSON.stringify(sectionRevealTargets(node))', 'writeRecord()', "only toggle"),
             (button, button + button, "container disclosure"),
             (button, button.replace('type="button"', 'type="button" :onDblclick="writeRecord"'), "only toggle"),
             (button, button.replace('type="button"', 'type="button" :[eventName]="writeRecord"'), "only toggle"),

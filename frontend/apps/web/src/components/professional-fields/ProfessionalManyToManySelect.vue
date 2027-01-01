@@ -27,8 +27,8 @@
         class="m2m-readonly-tag"
         :style="tagColorStyle(option.color)"
       >{{ option.label }}</span>
-      <span v-if="!selectedOptions.length && adapter.relationIds(field.name).length" class="m2m-readonly-summary">
-        已关联 {{ adapter.relationIds(field.name).length }} 条
+      <span v-if="unresolvedCount" class="m2m-readonly-summary">
+        {{ selectedOptions.length ? '另有关联' : '已关联' }} {{ unresolvedCount }} 条
       </span>
       <span v-else-if="!selectedOptions.length" class="m2m-readonly-empty">暂无</span>
     </div>
@@ -108,6 +108,7 @@ let popupOpen = false;
 const selectedOptions = computed<RelationOption[]>(() =>
   props.adapter.selectedRelationOptions(props.field.name) || [],
 );
+const unresolvedCount = computed(() => selectedIds.value.length - selectedOptions.value.length);
 const nativeColorRows = computed(() => selectedOptions.value.map(({ id, label, color }) => ({ id, label, color })));
 
 

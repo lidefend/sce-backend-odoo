@@ -92,15 +92,15 @@
           policy="readonly"
           :content="detailFactField(item).value"
         />
-        <div
+        <ScButton
           v-else-if="taskActionFor(detailFactField(item))"
-          role="button"
-          tabindex="0"
+          type="button"
+          variant="ghost"
+          appearance="readonly-relation"
           class="readonly-value readonly-value--action"
           :aria-label="`${taskActionLabel(detailFactField(item))}（办理动作）`"
           @click="taskActionRun(detailFactField(item))"
-          @keydown.enter.prevent="taskActionRun(detailFactField(item))"
-        >{{ taskActionLabel(detailFactField(item)) }}</div>
+        >{{ taskActionLabel(detailFactField(item)) }}</ScButton>
         <slot v-else name="readonly" :field="detailFactField(item)">
           <span class="readonly-value">{{ readonlyText(detailFactField(item)) }}</span>
         </slot>
@@ -311,15 +311,15 @@
                     policy="readonly"
                     :content="field.value"
                   />
-                  <div
+                  <ScButton
                     v-else-if="taskActionFor(field)"
-                    role="button"
-                    tabindex="0"
+                    type="button"
+                    variant="ghost"
+                    appearance="readonly-relation"
                     class="readonly-value readonly-value--action"
                     :aria-label="`${taskActionLabel(field)}（办理动作）`"
                     @click="taskActionRun(field)"
-                    @keydown.enter.prevent="taskActionRun(field)"
-                  >{{ taskActionLabel(field) }}</div>
+                  >{{ taskActionLabel(field) }}</ScButton>
                   <span v-else class="readonly-value">{{ readonlyText(field) }}</span>
                 </slot>
               </template>

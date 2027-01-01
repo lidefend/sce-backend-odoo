@@ -29,15 +29,15 @@
           policy="readonly"
           :content="field.value"
         />
-        <div
+        <ScButton
           v-else-if="taskActionFor(props.field)"
-          role="button"
-          tabindex="0"
+          type="button"
+          variant="ghost"
+          appearance="readonly-relation"
           class="professional-base-field-control__readonly professional-base-field-control__readonly--action"
           :aria-label="`${taskActionLabel(props.field)}（办理动作）`"
           @click="taskActionRun(props.field)"
-          @keydown.enter.prevent="taskActionRun(props.field)"
-        >{{ taskActionLabel(props.field) }}</div>
+        >{{ taskActionLabel(props.field) }}</ScButton>
         <time
           v-else-if="normalizedType === 'date' || normalizedType === 'datetime'"
           class="professional-base-field-control__readonly"
@@ -131,6 +131,7 @@
 import { computed, inject } from 'vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
 import ScDateField from '../design-system/ScDateField.vue';
+import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScNumberInput from '../design-system/ScNumberInput.vue';

@@ -6,7 +6,18 @@
     "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",
     ".agent/goals/ROLE-UX-01.yaml",
     ".agent/runs/ROLE-UX-01/run.json",
-    ".agent/active-runs.json"
+    ".agent/active-runs.json",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
+    "frontend/apps/web/src/components/template/FormSection.vue",
+    "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts",
+    "frontend/apps/web/scripts/native_form_structure_responsibility_test.ts",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "scripts/verify/frontend_native_form_action_presentation_guard.py",
+    "scripts/verify/test_frontend_native_form_action_presentation_guard.py",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -49,10 +60,19 @@
         "frontend/apps/web/scripts/native_section_navigation_test.ts"
       ],
       "kind": "offline"
+    },
+    "role_browser": {
+      "target": "verify.frontend.purchase_draft.browser",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/verify/business_closure_browser.mjs",
+        "scripts/dev/frontend_release_disposable.py"
+      ],
+      "selector": "SC_FE_STD_02=1 exercises installed role and user flows."
     }
   },
   "blockers": [],
-  "next_exact_step": "Integrate with issue #1550 published role content and verify the installed role detail page.",
+  "next_exact_step": "Exercise installed role list, create, edit, cancel, publish and assignment on the managed disposable browser carrier.",
   "id": "ROLE-UX-01",
   "branch": "feature/role-ux-01",
   "status": "verification_pending",
@@ -63,8 +83,15 @@
       "verify.frontend.native_section_navigation.unit PASS",
       "verify.frontend.native_form_structure_responsibility.unit PASS (18 cases)"
     ],
-    "browser": "Chromium, actual Vue components with a synthetic contract, 1280px and 390px. Checked initial state, Space and Enter, sibling isolation, direct and nested navigation, and resulting focus.",
-    "log": "frontend/apps/web/.runtime/role-ux/browser.log",
-    "coverage_limit": "No authenticated role record, cross-record transition or installed role contract exercised."
+    "browser": "Chromium, 1280px and 390px, synthetic role contracts: group disclosure and focus; simultaneous activation; sibling and conditional notebooks; keyed record change; partial member names; search, typing during load, Escape return; Space/Enter action once each.",
+    "log": "frontend/apps/web/.runtime/role-ux/browser-full.log",
+    "coverage_limit": "Installed workflows require the disposable end-to-end carrier.",
+    "local_checks": [
+      ".runtime/native-layout.log",
+      ".runtime/typecheck-final.log",
+      ".runtime/lane.log",
+      ".runtime/extended.log",
+      ".runtime/recheck.log"
+    ]
   }
 }

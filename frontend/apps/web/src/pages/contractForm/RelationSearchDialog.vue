@@ -17,7 +17,7 @@
           autofocus
           :model-value="dialog.keyword"
           :placeholder="dialog.labels.search_placeholder || '输入名称搜索'"
-          :loading="dialog.loading"
+          :aria-busy="dialog.loading || undefined"
           :aria-label="dialog.labels.search_placeholder || '输入名称搜索'"
           @update:model-value="updateKeyword"
           @keydown.enter.prevent="!dialog.loading && $emit('search')"
@@ -217,7 +217,7 @@ function changeGroupPage(offset: number) {
   });
 }
 
-const searchInputRef = ref<{ $el?: HTMLInputElement } | null>(null);
+const searchInputRef = ref<InstanceType<typeof ScInput> | null>(null);
 const relationTableRows = computed(() => props.dialog.rows.map((row) => ({ ...row.values, ...row, id: row.id })));
 const relationTableColumns = computed(() => props.dialog.columns.map((column) => ({
   colKey: column.name,
@@ -262,7 +262,7 @@ watch(
     pendingSearch.value = false;
     if (!open) return;
     await nextTick();
-    searchInputRef.value?.$el?.focus();
+    searchInputRef.value?.focus();
   },
   { immediate: true },
 );

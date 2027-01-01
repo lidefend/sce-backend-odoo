@@ -52,6 +52,7 @@ def native_button_ownership_errors(source: str) -> list[str]:
             failures.append(f"native ordinary action must retain disabled and event authority: {node}")
     expected = {"type": "button", "variant": "ghost", "appearance": "context-action",
                 ":aria-expanded": "String(!isContainerCollapsed(node, index))",
+                ":data-section-reveal-targets": "isContainerCollapsed(node, index) ? JSON.stringify(sectionRevealTargets(node)) : undefined",
                 "@click": "toggleContainerCollapsed(node, index)"}
     if (len(toggles) != 1 or any(toggles[0].get(key) != value for key, value in expected.items())
             or set(toggles[0]) - {*expected, "v-else-if", "size"}):

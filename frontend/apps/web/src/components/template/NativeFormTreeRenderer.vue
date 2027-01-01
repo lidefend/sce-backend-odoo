@@ -97,15 +97,15 @@
         <template v-if="nodeType(node) === 'notebook'">
           <ScTabs
             class="native-tabs"
-            :model-value="activePageIndex"
+            :model-value="activePageIndex(node, index)"
             :items="notebookTabItems(node)"
             :lazy="false"
             :destroy-on-hide="false"
             size="small"
-            @update:model-value="activePageIndex = Number($event)"
+            @update:model-value="selectNotebookPage(node, index, Number($event))"
           >
             <template #panel="{ item }">
-          <div v-show="Number(item.value) === activePageIndex" class="native-tab-panel" :data-contract-container-id="notebookPages(node)[Number(item.value)]?.containerId" tabindex="-1">
+          <div v-show="Number(item.value) === activePageIndex(node, index)" class="native-tab-panel" :data-contract-container-id="notebookPages(node)[Number(item.value)]?.containerId" tabindex="-1">
             <NativeFormTreeRenderer
               :nodes="notebookPageChildren(node, Number(item.value))"
               :field-schemas-for-nodes="fieldSchemasForNodes"
@@ -644,7 +644,7 @@ function navigateExplicit(node: NativeFormLayoutNode, event: Event) {
   navigateToDeclaredNode(root, node.nodeComponent.targetContainerId);
 }
 
-const activePageIndex = ref(0);
+const selectedNotebookPages = ref<Record<string, string>>({});
 const collapsedContainers = ref<Record<string, boolean>>({});
 
 function validateNativePresentationDeclarations(nodes: NativeFormLayoutNode[], seen = new Set<object>()) {
@@ -951,13 +951,24 @@ function sectionRevealTargets(node: NativeFormLayoutNode) {
   return targets;
 }
 
+function activePageIndex(node: NativeFormLayoutNode, index: number) {
+  const selected = selectedNotebookPages.value[nodeKey(node, index)];
+  return Math.max(0, notebookPages(node).findIndex((page, i) => nodeKey(page, i) === selected));
+}
+
+function selectNotebookPage(node: NativeFormLayoutNode, index: number, pageIndex: number) {
+  const page = notebookPages(node)[pageIndex];
+  if (page) selectedNotebookPages.value[nodeKey(node, index)] = nodeKey(page, pageIndex);
+}
+
 function notebookTabItems(node: NativeFormLayoutNode): ScTabItem[] {
+  const activeIndex = activePageIndex(node, visibleNodes.value.indexOf(node));
   return notebookPages(node).map((page, pageIndex) => {
     const label = containerTitle(page) || `页签 ${pageIndex + 1}`;
     return {
       value: pageIndex,
       label,
-      labelClass: `native-tab${pageIndex === activePageIndex.value ? ' native-tab--active' : ''}`,
+      labelClass: `native-tab${pageIndex === activeIndex ? ' native-tab--active' : ''}`,
       labelAttributes: {
         'data-section-tab': label,
         'data-section-reveal-targets': JSON.stringify(sectionRevealTargets(page)),
