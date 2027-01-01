@@ -1,7 +1,7 @@
 <template>
   <ScDialog
     :open="open"
-    :title="`确认${actionLabel}`"
+    :title="confirmationLabel"
     close-label="取消操作"
     panel-class="intent-confirmation"
     data-professional-workflow-component="confirm-dialog"
@@ -12,7 +12,7 @@
     <p id="intent-confirmation-message">{{ message }}</p>
     <template #actions>
       <ScButton variant="ghost" autofocus @click="settle(false)">取消</ScButton>
-      <ScButton variant="primary" @click="settle(true)">确认{{ actionLabel }}</ScButton>
+      <ScButton variant="primary" @click="settle(true)">{{ confirmationLabel }}</ScButton>
     </template>
   </ScDialog>
 </template>
@@ -23,7 +23,7 @@ import ScButton from '../design-system/ScButton.vue';
 import ScDialog from '../design-system/ScDialog.vue';
 
 const open = ref(false);
-const actionLabel = ref('操作');
+const confirmationLabel = ref('确认操作');
 const message = ref('');
 let pendingResolve: ((confirmed: boolean) => void) | null = null;
 let trigger: HTMLElement | null = null;
@@ -33,7 +33,8 @@ function confirm(input: { actionLabel: string; message: string }, owner?: object
   if (pendingResolve) return Promise.resolve(false);
   promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  actionLabel.value = input.actionLabel || '操作';
+  const label = input.actionLabel?.trim() || '操作';
+  confirmationLabel.value = label.startsWith('确认') ? label : `确认${label}`;
   message.value = input.message || '该操作执行后将立即生效，请确认是否继续。';
   open.value = true;
   return new Promise<boolean>((resolve) => { pendingResolve = resolve; });

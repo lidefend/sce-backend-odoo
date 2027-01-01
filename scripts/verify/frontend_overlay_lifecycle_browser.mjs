@@ -26,6 +26,7 @@ const server = await createServer({
         import { createApp, h, reactive } from 'vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
+        import IntentConfirmationDialog from '/src/components/business/IntentConfirmationDialog.vue';
         import ManyToMany from '/src/components/professional-fields/ProfessionalManyToManySelect.vue';
         import Many2one from '/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue';
         import RelationSearchDialog from '/src/pages/contractForm/RelationSearchDialog.vue';
@@ -42,6 +43,7 @@ const server = await createServer({
             onSelect: () => { state.relation = state.candidates; },
           }),
           h('input', { id: 'after-relation' }),
+          h(IntentConfirmationDialog, { ref: dialog => { window.confirmDialog = dialog; } }),
           state.members && h(ManyToMany, {
             field: { name: 'user_ids', key: 'user_ids', label: '授权人员', readonly: state.members.readonly },
             adapter: {
@@ -87,6 +89,17 @@ try {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`console:${message.text()}`); });
   page.on('pageerror', (error) => errors.push(`page:${error.message}`));
   await page.goto(`http://127.0.0.1:${address.port}/__overlay_lifecycle.html`);
+  await page.waitForFunction(() => typeof window.confirmDialog?.confirm === 'function');
+  for (const [label, expected] of [['确认授权', '确认授权'], ['停用角色', '确认停用角色']]) {
+    await page.evaluate(actionLabel => {
+      window.confirmResult = window.confirmDialog.confirm({ actionLabel, message: '请核对本次操作。' });
+    }, label);
+    const confirmation = page.getByRole('dialog', { name: expected, exact: true });
+    await confirmation.getByRole('button', { name: expected, exact: true }).waitFor();
+    await confirmation.getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.confirmResult), false);
+    await confirmation.waitFor({ state: 'hidden' });
+  }
   const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
