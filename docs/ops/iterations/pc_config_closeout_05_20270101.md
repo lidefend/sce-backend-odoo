@@ -175,3 +175,44 @@ PR #1549，前进到 `dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2`，并再次修�
 
 三项回执均绑定候选 `82180a533`。后续仅文档/元数据提交不改变产品输入，发布候选
 仍需以推送后的精确 HEAD 四项远端 CI 和独立终审为准。
+
+## R2：角色归属、跨公司投递与真实旧约束名
+
+独立终审指出的三项阻断已按原模型和原迁移版本修正：
+
+- R2-01：删除 `17.0.0.205` 中按 `create_uid` 默认公司猜测角色字典归属的回退。只有
+  角色编码在所有公司中唯一时才恢复归属；多公司同码且缺少明确归属的历史记录保持
+  `company_id=NULL`，启动投递按缺失公司归属 fail-closed。
+- R2-02：`smart_core` 与行业扩展生产者都把授权公司过滤下推到带 `limit=200` 的查询，
+  不再先读其他公司的前 200 条再丢弃。角色桶按 `(role_code, company_id)` 隔离同码
+  企业；既有 `__global__` 桶仍保持单组，entry 携带所属公司以区分来源。
+- R2-03：迁移改为删除 Odoo 对 `_sql_constraints` 实际生成的
+  `sc_dictionary_sc_dict_code_type_uniq`；三阶段升级回放也创建同一真实约束名，不再
+  以手工简称掩盖升级问题。
+
+真实安装态定向回执：
+
+- `make verify.business_foundation_ownership.orm`：PASS，20/20；真实执行
+  `prepare → after_upgrade_1 → after_upgrade_2`，77 条产品配置、4 条企业扩展、
+  两条公司范围变体和真实旧约束删除全部通过；回执
+  `.runtime/test-baseline/1798786753504211804/receipt.json`。
+- 该回执包含：205 条越权公司高优先级记录不挤占真实授权记录、两家授权公司相同角色
+  编码配置按所属公司分开、歧义历史角色字典两次升级后均保持未归属。
+
+整改过程失败记录按原回执保留：
+
+- `.runtime/test-baseline/1798785217848389942/receipt.json`：`product_defect`。
+  首次查询下推实现错误地把 `False` 混入三项合法 scope，并把 `__global__` 按公司
+  拆组；同时新增扩展断言缺少与正式上下文一致的读模型提升。
+- `.runtime/test-baseline/1798785703222779247/receipt.json`：`product_defect`。
+  移除混合 scope 值后，`__global__` 仍因按公司拆组而丢失原有全局记录；改为全局桶
+  保持单组、entry 携带公司归属。
+- `.runtime/test-baseline/1798786186645047898/receipt.json`：`validation_tool_defect`。
+  20 项运行测试已全部通过，升级夹具把“唯一角色码”和“共享角色码”两个历史字典
+  标反；修正夹具后真实三阶段升级通过。
+
+发布前 main 又通过 PR #1551 前进到
+`b5d52ec2f0ba19007ea54b515a0057e844de769d`。PR #1542 使用受管两阶段入口同步，
+形成候选 `3c66ec41738ee8081f550ad11242e6b45413ba70`。该主线变化触及 P0 契约
+生产链，因此业务基础 ORM 回执继续有效，最终产品事实闭包与本地迭代必须在合并后的
+候选上重新取得。
