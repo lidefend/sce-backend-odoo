@@ -1,6 +1,8 @@
 <template>
   <view class="picker-controls">
-    <text v-if="controls.reasonCode">高级搜索条件不可用（{{ controls.reasonCode }}）。</text>
+    <text v-if="controls.reasonCode" role="status">
+      {{ controls.reasonCode === relationDraftRequired ? '请先保存当前表单，再使用高级筛选。' : '高级筛选暂不可用。' }}
+    </text>
     <view v-if="controls.filters.length">
       <text>筛选</text>
       <view v-for="filter in controls.filters" :key="filter.id">
@@ -9,8 +11,8 @@
           :class="{ selected: hasFilter(filter.id) }"
           @click="emit('change', toggleRelationSearchFilter(selection, filter.id, !hasFilter(filter.id), filter.defaultPeriods))"
         >{{ filter.label }}</button>
-        <text v-if="!filter.available">{{ filter.reasonCode }}</text>
-        <view v-if="hasFilter(filter.id)" class="picker-choices">
+        <text v-if="!filter.available">暂时无法按“{{ filter.label }}”筛选。</text>
+        <view v-if="filter.available && hasFilter(filter.id)" class="picker-choices">
           <button
             v-for="period in filter.periods" :key="period.id"
             :disabled="disabled"
@@ -34,8 +36,8 @@
     </view>
     <view v-for="facet in controls.facets" :key="facet.id">
       <text>{{ facet.label }}</text>
-      <text v-if="!facet.available || facetResult(facet.id)?.status === 'unavailable'">
-        {{ facet.reasonCode || facetResult(facet.id)?.reason_code }}
+      <text v-if="!facet.available || facetResult(facet.id)?.status === 'unavailable'" role="status">
+        暂时无法按{{ facet.label }}筛选。
       </text>
       <view v-else class="picker-choices">
         <button
@@ -44,14 +46,15 @@
           :class="{ selected: selection.facets[facet.id]?.includes(item.id) }"
           @click="changeFacet(facet.id, item.id, facet.select)"
         >{{ item.count === undefined ? item.label : item.label + '（' + item.count + '）' }}</button>
-        <button v-if="selection.facets[facet.id]?.length" :disabled="disabled"
-          @click="emit('change', clearRelationSearchFacet(selection, facet.id))">清除{{ facet.label }}</button>
       </view>
+      <button v-if="selection.facets[facet.id]?.length" :disabled="disabled"
+        @click="emit('change', clearRelationSearchFacet(selection, facet.id))">清除{{ facet.label }}</button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { relationDraftRequired } from '../../../../../packages/schema/src/nativeRelationDraft';
 import {
   clearRelationSearchFacet, toggleRelationSearchFacet, toggleRelationSearchFilter, toggleRelationSearchPeriod,
   updateRelationSearchSelection, type FacetValue, type RelationSearchControls, type RelationSearchResult,
