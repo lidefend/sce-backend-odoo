@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c093cd6ab940515187fac1aa26dab5d67147d17f",
+  "baseline_sha": "8340cd1c45edfacd92fa0f6f5abc54e626727184",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
@@ -143,14 +143,8 @@
       "kind": "runtime"
     }
   },
-  "blockers": [
-    {
-      "id": "PIT-176",
-      "owner": "baseline_evidence_defect",
-      "detail": "Independent PR #1543 moves the unchanged payment fixture to a payment-date-relative control period. PC-05 product-fact closure must be synchronized and rerun after that PR is independently merged."
-    }
-  ],
-  "next_exact_step": "Commit and push the PC-05 R1 candidate for independent review; after PR #1543 merges, synchronize main and rerun the complete product-fact closure.",
+  "blockers": [],
+  "next_exact_step": "Run the complete business-foundation ORM, product-fact closure and ci.local.iteration on the synchronized R1 candidate, then publish the exact HEAD for final CI and independent review.",
   "id": "PC-CONFIG-CLOSEOUT-05-20270101",
   "branch": "feature/pc-config-closeout-05-20270101",
   "status": "verification_pending",

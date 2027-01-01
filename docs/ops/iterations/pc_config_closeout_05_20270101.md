@@ -111,6 +111,6 @@ R1 验证：
 - `make verify.system_init.contract.schema.guard`：PASS。
 - 构造启动行投影守卫与初始化事实静态检查：PASS。
 
-`PIT-176` 已按独立边界处理为 Draft PR #1543，精确 HEAD
-`e0094503bd61d3baba59396dff1bc6d21a5cacb4`，其产品事实闭包 1/1 通过。该 PR 不经由
-PC-05 合并；在它独立合并前，PR #1542 不宣称最终产品事实闭包通过。
+`PIT-176` 与 PC-03 正式菜单测试基线由独立 PR #1543 处理。该 PR 经独立终审批准后
+squash merge 为 main `8340cd1c45edfacd92fa0f6f5abc54e626727184`，获批源码树与合并
+结果一致。PR #1542 随后通过受管 merge-main 同步到该精确 main，开始最终四项验证。
