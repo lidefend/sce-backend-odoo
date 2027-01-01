@@ -46,7 +46,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2764 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
-| 2650 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2654 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
 | 2542 | Python source | `scripts/ci/contract_mechanism_impact.py` |
@@ -271,6 +271,7 @@ Generated from repository source files. This report is informational during the 
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
+| 877 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
@@ -279,7 +280,6 @@ Generated from repository source files. This report is informational during the 
 | 871 | Python source | `addons/smart_core/identity/identity_resolver.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
-| 867 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 866 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 863 | Python source | `scripts/ops/test_daily_runtime_release_orchestration.py` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
@@ -367,7 +367,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2764 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
-| 2650 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2654 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
 | 2542 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |

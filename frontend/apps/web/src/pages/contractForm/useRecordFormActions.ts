@@ -706,43 +706,53 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           v2ContractStore: v2ContractStore.value,
         }),
       );
-      const created = await createContractFormRecord({ model: operation.model, vals: values, context });
-      if (created?.id) {
-        // Creation is the authoritative success boundary. Retire only the
-        // draft captured by this operation; a newer page owns any newer draft.
-        clearIntakeAutosave(operation.intakeAutosave);
+      let created: { id: number } | undefined;
+      try {
+        created = await createContractFormRecord({ model: operation.model, vals: values, context });
+      } catch (err) {
+        if (!(err instanceof ApiError && err.reasonCode === 'NETWORK_ERROR')) throw err;
       }
+      if (!created?.id) {
+        if (saveOperationOwnsSurface(operation)) {
+          submissionFeedback.value = {
+            kind: 'warn', checkCreatedRecord: true,
+            message: '未收到新记录编号，暂时无法确认保存结果。已保留填写内容，请先在当前公司查找刚填写的记录，再决定是否重新保存。',
+          };
+        }
+        return false;
+      }
+      // Creation is the authoritative success boundary. Retire only the
+      // draft captured by this operation; a newer page owns any newer draft.
+      clearIntakeAutosave(operation.intakeAutosave);
       if (!saveOperationOwnsSurface(operation)) return false;
-      if (created?.id) {
-        pendingCreatedActivityPageKey = operation.activityPageKey;
-        const attachmentsUploaded = await uploadPendingNativeAttachments(
-          Number(created.id), () => saveOperationOwnsSurface(operation),
-        );
-        if (!saveOperationOwnsSurface(operation)) return false;
-        if (!attachmentsUploaded) {
-          // Creation already committed. Continue on that record rather than
-          // leave a new-form surface whose next save would create again.
-          const navigated = await navigateCreatedRecord({
-            createdId: created.id,
-            refreshPolicy: appliedRefreshPolicy, recovery: 'upload', ownsOperation: () => saveOperationOwnsSurface(operation),
-          });
-          if (navigated) completeCreatedActivity();
-          return false;
-        }
-        const title = String(v2ContractStore.value?.snapshot.pageInfo.pageName || '').trim();
-        submissionFeedback.value = { kind: 'success', message: `${title || '记录'}已创建` };
-        if (options.navigateAfterCreate === false) {
-          return Number(created.id);
-        }
+      pendingCreatedActivityPageKey = operation.activityPageKey;
+      const attachmentsUploaded = await uploadPendingNativeAttachments(
+        Number(created.id), () => saveOperationOwnsSurface(operation),
+      );
+      if (!saveOperationOwnsSurface(operation)) return false;
+      if (!attachmentsUploaded) {
+        // Creation already committed. Continue on that record rather than
+        // leave a new-form surface whose next save would create again.
         const navigated = await navigateCreatedRecord({
           createdId: created.id,
-          createdLabel: String(formData.display_name || formData.name || title || '').trim(),
-          refreshPolicy: appliedRefreshPolicy,
-          ownsOperation: () => saveOperationOwnsSurface(operation),
+          refreshPolicy: appliedRefreshPolicy, recovery: 'upload', ownsOperation: () => saveOperationOwnsSurface(operation),
         });
         if (navigated) completeCreatedActivity();
-        return navigated;
+        return false;
       }
+      const title = String(v2ContractStore.value?.snapshot.pageInfo.pageName || '').trim();
+      submissionFeedback.value = { kind: 'success', message: `${title || '记录'}已创建` };
+      if (options.navigateAfterCreate === false) {
+        return Number(created.id);
+      }
+      const navigated = await navigateCreatedRecord({
+        createdId: created.id,
+        createdLabel: String(formData.display_name || formData.name || title || '').trim(),
+        refreshPolicy: appliedRefreshPolicy,
+        ownsOperation: () => saveOperationOwnsSurface(operation),
+      });
+      if (navigated) completeCreatedActivity();
+      return navigated;
     } catch (err) {
       // A rejection that names a page the user has left must not mark the
       // current record, steal its focus, or drive it to login/denied.

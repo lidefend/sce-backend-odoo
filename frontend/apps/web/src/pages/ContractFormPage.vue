@@ -147,6 +147,10 @@
         <p v-if="submissionFeedback && !nonSceneValidationErrors.includes(submissionFeedback.message)" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`"
           :role="submissionFeedback.kind === 'error' ? 'alert' : 'status'">
           {{ submissionFeedback.message }}
+          <RouterLink v-if="submissionFeedback.checkCreatedRecord"
+            :to="currentRouteAuthority?.route || '/'" target="_blank" rel="noopener">
+            在新标签页核对记录
+          </RouterLink>
         </p>
         <BoundFormSettingsPanel
           v-if="showCurrentFormFieldConfigScope && boundFormDesignerSnapshot"
