@@ -48,10 +48,12 @@ def native_button_ownership_errors(source: str) -> list[str]:
         expected = {"v-if": f"!isSmartButtonNode({node})", "v-bind": f"nativeActionEvidenceAttributes({node})",
                     "type": "button", ":disabled": f"nativeActionDisabled({node})", ":title": f"nativeActionTitle({node})",
                     "@click.stop.prevent": f"emitNativeAction({node})"}
+        expected[":variant"] = f"nodeAction({node}).tier === 'primary' ? 'primary' : 'secondary'"
         if sum(all(item.get(key) == value for key, value in expected.items()) for item in actions) != 1:
             failures.append(f"native ordinary action must retain disabled and event authority: {node}")
     expected = {"type": "button", "variant": "ghost", "appearance": "context-action",
                 ":aria-expanded": "String(!isContainerCollapsed(node, index))",
+                ":data-section-reveal-targets": "isContainerCollapsed(node, index) ? JSON.stringify(sectionRevealTargets(node)) : undefined",
                 "@click": "toggleContainerCollapsed(node, index)"}
     if (len(toggles) != 1 or any(toggles[0].get(key) != value for key, value in expected.items())
             or set(toggles[0]) - {*expected, "v-else-if", "size"}):
@@ -101,7 +103,6 @@ def validate(
         'v-if="!isSmartButtonNode(buttonNode)"',
         'class="native-action-btn"',
         'size="small"',
-        'variant="secondary"',
         '@click.stop.prevent="emitNativeAction(buttonNode)"',
         'v-else-if="nodeType(node) === \'button\'"',
         'v-if="!isSmartButtonNode(node)"',

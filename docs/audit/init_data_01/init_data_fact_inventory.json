@@ -13,11 +13,11 @@
     "smart_construction_demo.sc_demo_exec_receipt_treasury_ledger",
     "smart_construction_demo.sc_demo_treasury_ledger_070_daily"
   ],
-  "fact_record_count": 5452,
+  "fact_record_count": 5454,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "ad820a6fc060429b1f804264625a9cd86c06cb7de283ebf61e617d28254cc036",
+  "fact_record_sha256": "2d88b8808b1b68607e1882dc84bc53a3952392bf5bcca168b9e982c0b89d83a4",
   "identity": {
-    "source_digest": "1318447d842955de67ad6b649bfb258ea10a28bb274d6c428913098464394458"
+    "source_digest": "6b1f599c4565f3214aa09100b759be76f29070c11b15aa94c767d86005a251a5"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -1888,7 +1888,7 @@
   "schema": "sce.init_data_fact_inventory.v1",
   "summary": {
     "by_layer": {
-      "L0": 4153,
+      "L0": 4155,
       "L1": 517,
       "L2": 179,
       "L3": 6,
@@ -1899,7 +1899,7 @@
       "sc_norm_engine": 40,
       "smart_construction_bootstrap": 8,
       "smart_construction_bundle": 8,
-      "smart_construction_core": 4536,
+      "smart_construction_core": 4538,
       "smart_construction_demo": 571,
       "smart_construction_portal": 6,
       "smart_construction_scene": 71,
@@ -1910,18 +1910,18 @@
     "by_recommendation": {
       "COMPLETE": 55,
       "ISOLATE": 571,
-      "KEEP": 3158,
+      "KEEP": 3160,
       "MERGE": 1348,
       "NORMALIZE": 155,
       "TEMPLATE": 165
     },
     "csv_records": 892,
     "dynamic_unknown_count": 436,
-    "fact_rows": 5452,
+    "fact_rows": 5454,
     "hook_producers": 8,
     "initialization_source_files": 1440,
     "issue_counts": {
-      "action_target": 582,
+      "action_target": 583,
       "ascii_only_user_label": 205,
       "duplicate_model_code": 24,
       "duplicate_model_name": 64,
@@ -1936,6 +1936,6 @@
     "migration_producers": 21,
     "model_logic_producers": 212,
     "seed_producers": 130,
-    "xml_records": 3953
+    "xml_records": 3955
   }
 }

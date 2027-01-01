@@ -669,6 +669,12 @@
       "owner": "platform-team",
       "reason": "Gitee 镜像/bot 运维工具目标。"
     },
+    "github.issue.close_verified": {
+      "disposition": "ops_tooling",
+      "owner": "platform-team",
+      "reason": "Manual, confirmation-gated GitHub issue reconciliation entry. It is intentionally not part of local or remote CI; its unit target is wired to the incremental planner, while the mutation target must only run after exact evidence is reviewed.",
+      "review_by": "2027-07-01"
+    },
     "github.mirror.non_mirror_push.test": {
       "disposition": "candidate",
       "owner": "platform-team",
@@ -734,16 +740,6 @@
       "disposition": "browser_acceptance_probe",
       "owner": "platform-team",
       "reason": "P4 本地 clean 完整财务办理旅程，仅人工受控调用；验证企业初始化、配置、付款提交和多级审批的真实页面闭环。"
-    },
-    "verify.local.clean.project_create_1489": {
-      "disposition": "browser_acceptance_probe",
-      "owner": "platform-team",
-      "reason": "P4 本地 clean 合并后定向用户旅程，仅人工受控调用；以普通默认项目负责人从正式立项入口创建并回读项目，验证源码、前端和数据库身份一致且不依赖额外缓存广播。"
-    },
-    "verify.local.clean.project_progress_1498": {
-      "disposition": "browser_acceptance_probe",
-      "owner": "platform-team",
-      "reason": "P4 本地 clean 定向用户旅程，仅人工受控调用；以普通项目经理从正式项目台账维护工作包，再在正式施工进度入口验证同项目候选、保存提交、重开回读与服务端拒绝边界。"
     },
     "local.clean.install": {
       "disposition": "ops_runbook",
@@ -2403,6 +2399,16 @@
       "disposition": "history_probe_runbook",
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
+    },
+    "verify.local.clean.project_create_1489": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 合并后定向用户旅程，仅人工受控调用；以普通默认项目负责人从正式立项入口创建并回读项目，验证源码、前端和数据库身份一致且不依赖额外缓存广播。"
+    },
+    "verify.local.clean.project_progress_1498": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 定向用户旅程，仅人工受控调用；以普通项目经理从正式项目台账维护工作包，再在正式施工进度入口验证同项目候选、保存提交、重开回读与服务端拒绝边界。"
     },
     "verify.local.dev.analysis": {
       "disposition": "ops_runbook",

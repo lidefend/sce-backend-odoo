@@ -141,6 +141,7 @@ verify.production.release_contract:
 	@python3 scripts/release/test_candidate_scan_contract.py
 	@python3 scripts/release/test_release_candidate.py
 	@python3 scripts/release/test_release_publication.py
+	@python3 scripts/release/test_publish_qualified_release.py
 	@python3 scripts/release/test_product_release.py
 	@python3 scripts/release/test_release_source_identity.py
 	@python3 scripts/release/test_production_compose_contract.py

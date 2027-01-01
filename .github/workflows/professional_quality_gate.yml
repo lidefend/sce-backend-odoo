@@ -21,7 +21,9 @@ concurrency:
 jobs:
   professional_authorization:
     name: professional_authorization
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
+    if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -1053,6 +1055,7 @@ jobs:
     name: professional_quality_gate
     needs: [professional_authorization, owned_logic_checks, contract_checks, professional_quality_checks, python310_runtime_compatibility]
     if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
       always() && !cancelled() &&
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       github.repository == 'lidefend/sce-backend-odoo' &&

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   relationCreateMode,
   relationSearchLabel,
+  relationSearchColumnsFromContract,
   relationSearchText,
   relationSearchRowsFromRecords,
   relationEntry,
@@ -19,6 +20,11 @@ import { nativeNodeFieldDescriptor } from '../src/pages/contractForm/nativeLayou
 import { resolveContractV2FormFieldMap } from '../src/app/contracts/v2/store';
 import { isContractGapError } from '../src/app/contract/contractGap';
 import type { ContractGapError } from '../src/app/contract/contractGap';
+
+assert.deepEqual(relationSearchColumnsFromContract({ columns: [
+  { name: 'active', label: '启用', type: 'boolean' },
+  { name: 'company_id', label: '公司', type: 'many2one' },
+] }).map(column => column.type), ['boolean', 'many2one']);
 
 // Behaviour lock for relation-entry option-volume consumption.
 //

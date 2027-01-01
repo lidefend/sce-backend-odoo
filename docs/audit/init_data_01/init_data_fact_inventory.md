@@ -2,10 +2,10 @@
 
 Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_REPORT.md)
 
-- Source digest: `1318447d842955de67ad6b649bfb258ea10a28bb274d6c428913098464394458`
+- Source digest: `6b1f599c4565f3214aa09100b759be76f29070c11b15aa94c767d86005a251a5`
 - Initialization source files: `1440`
-- Fact rows: `5452`
-- XML records/functions: `3953`
+- Fact rows: `5454`
+- XML records/functions: `3955`
 - CSV records: `892`
 - Hook producers: `8`
 - Seed producers: `130`
@@ -17,7 +17,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 
 | Layer | Rows |
 | --- | ---: |
-| L0 | 4153 |
+| L0 | 4155 |
 | L1 | 517 |
 | L2 | 179 |
 | L3 | 6 |
@@ -30,7 +30,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 | --- | ---: |
 | COMPLETE | 55 |
 | ISOLATE | 571 |
-| KEEP | 3158 |
+| KEEP | 3160 |
 | MERGE | 1348 |
 | NORMALIZE | 155 |
 | TEMPLATE | 165 |
@@ -39,7 +39,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 
 | Signal | Rows |
 | --- | ---: |
-| action_target | 582 |
+| action_target | 583 |
 | ascii_only_user_label | 205 |
 | duplicate_model_code | 24 |
 | duplicate_model_name | 64 |

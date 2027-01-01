@@ -84,11 +84,11 @@
                             <field name="initiation_date" required="1" />
                             <field name="manager_id" string="项目经理" required="1" />
                             <field name="operation_strategy" />
-                            <field name="owner_id" />
                         </group>
                     </group>
                     <group name="project_create_optional" data-sc-anchor="project_create_optional" string="项目标识（可选）" col="2" invisible="context.get('intake_mode') == 'quick'">
                         <group>
+                            <field name="owner_id" />
                             <field name="project_type_id" />
                             <field name="project_category_id" invisible="1" />
                         </group>
@@ -319,7 +319,7 @@
                             <field name="level_type" />
                             <field name="parent_id" />
                             <field name="sequence" widget="handle" />
-                            <field name="boq_quantity_total" />
+                            <field name="allocation_quantity_display"/>
                             <field name="boq_amount_total" />
                         </tree>
                     </field>

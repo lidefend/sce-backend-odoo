@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="fieldRoot"
     class="professional-m2m-select"
     data-semantic-component="ProfessionalManyToManySelect"
     data-semantic-layer="professional-field"
@@ -22,15 +23,12 @@
     </ScTable>
     <div v-else-if="field.readonly" class="m2m-readonly">
       <span
-        v-for="option in selectedOptions"
+        v-for="option in selectedDisplayOptions"
         :key="`m2m-ro-${field.name}-${option.id}`"
         class="m2m-readonly-tag"
         :style="tagColorStyle(option.color)"
       >{{ option.label }}</span>
-      <span v-if="!selectedOptions.length && adapter.relationIds(field.name).length" class="m2m-readonly-summary">
-        已关联 {{ adapter.relationIds(field.name).length }} 条
-      </span>
-      <span v-else-if="!selectedOptions.length" class="m2m-readonly-empty">暂无</span>
+      <span v-if="!selectedDisplayOptions.length" class="m2m-readonly-empty">暂无</span>
     </div>
 
     <!-- 编辑态：TDesign Select 多选 -->
@@ -44,7 +42,7 @@
       :placeholder="field.inputPlaceholder || `选择${field.label || ''}`"
       :disabled="adapter.busy"
       :clearable="false"
-      :min-collapsed-num="3"
+      :min-collapsed-num="collapsedTagLimit"
       size="medium"
       class="m2m-select"
       :popup-props="popupProps"
@@ -53,6 +51,20 @@
       @change="onChange"
       @popup-visible-change="onPopupVisibleChange"
     >
+      <template v-if="hasMissingCandidate" #valueDisplay="{ onClose }">
+        <TDesignTag
+          v-for="(option, index) in selectedDisplayOptions.slice(0, collapsedTagLimit)"
+          :key="option.id"
+          :data-selected-option-id="option.id"
+          :closable="!adapter.busy"
+          @close="({ e }) => { e.stopPropagation(); onClose(index); }"
+        >{{ option.label }}</TDesignTag>
+      </template>
+      <template v-if="candidateMessage" #empty>
+        <span role="status">{{ candidateMessage }}</span>
+        <ScButton v-if="candidateStatus === 'failed'" variant="ghost" size="small"
+          @mousedown.prevent @click.stop="retrySearch">重试查询</ScButton>
+      </template>
       <!-- 自定义选项模板：支持颜色标识 -->
       <template #option="{ option }">
         <div class="m2m-option" :class="{ 'm2m-option-create': option.isCreate }">
@@ -62,15 +74,33 @@
         </div>
       </template>
     </TDesignSelect>
+    <ScNativeDisclosure v-if="!field.readonly && selectedIds.length > collapsedTagLimit"
+      class="m2m-review" :title="`核对全部 ${selectedIds.length} 个已选项`">
+      <ul>
+        <li v-for="(option, index) in selectedDisplayOptions" :key="option.id" tabindex="-1">
+          <span>{{ option.label }}</span>
+          <ScButton size="small" variant="ghost" :aria-label="`移除${option.label}`" :disabled="adapter.busy"
+            @click="removeReviewedOption(option.id, index, $event)">移除</ScButton>
+        </li>
+      </ul>
+    </ScNativeDisclosure>
+    <span v-if="selectedHasDuplicateLabel" role="status" class="m2m-readonly-empty">
+      已选记录有同名项，仅凭名称无法区分。
+    </span>
+    <span v-if="!field.readonly && unresolvedCount" role="status" class="m2m-readonly-empty">
+      有 {{ unresolvedCount }} 个已选项的名称待核对
+    </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
+import ScButton from '../design-system/ScButton.vue';
+import ScNativeDisclosure from '../design-system/ScNativeDisclosure.vue';
 import ScTable from '../design-system/ScTable.vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
-import { TDesignSelect } from '../design-system/tdesignPrimitiveBridge';
+import { TDesignSelect, TDesignTag } from '../design-system/tdesignPrimitiveBridge';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
 import type { RelationFieldAdapter } from '../template/relationField.types';
 
@@ -84,6 +114,7 @@ interface SelectOption {
   value: string;
   label: string;
   color?: unknown;
+  content?: string;
   isCreate?: boolean;
   disabled?: boolean;
 }
@@ -102,7 +133,9 @@ const nativeColorColumns = computed(() => {
   return projection.colorFirst ? [color, name] : [name, color];
 });
 
+const fieldRoot = ref<HTMLElement | null>(null);
 const selectedIds = computed(() => props.adapter.relationIds(props.field.name).map(String));
+const collapsedTagLimit = 3;
 let popupOpen = false;
 
 const selectedOptions = computed<RelationOption[]>(() =>
@@ -114,6 +147,48 @@ const nativeColorRows = computed(() => selectedOptions.value.map(({ id, label, c
 const candidateOptions = computed<RelationOption[]>(() =>
   props.adapter.relationOptionsForField(props.field.name, props.field.key) || [],
 );
+
+// Keep the selection order even when a lookup returns only some of its labels.
+const knownOptions = computed(() => new Map(
+  [...selectedOptions.value, ...candidateOptions.value].map(option => [option.id, option]),
+));
+const duplicateLabels = computed(() => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { label } of knownOptions.value.values()) {
+    if (seen.has(label)) duplicates.add(label);
+    seen.add(label);
+  }
+  return duplicates;
+});
+const selectedHasDuplicateLabel = computed(() => selectedIds.value.some(value => {
+  const option = knownOptions.value.get(Number(value));
+  return option && duplicateLabels.value.has(option.label);
+}));
+const unresolvedCount = computed(() => selectedIds.value.filter(value => !knownOptions.value.has(Number(value))).length);
+const candidateStatus = computed(() => props.adapter.relationCandidateStatus?.(props.field.name, props.field.key));
+const candidateMessage = computed(() => {
+  switch (candidateStatus.value) {
+    case 'loading': return '正在查询可选记录…';
+    case 'failed': return '未能完成查询，请重试。';
+    case 'denied': return '当前账号无权读取候选列表。';
+    case 'unavailable': return '当前条件下无法查询候选记录。';
+    case 'empty': return props.adapter.relationKeyword(props.field.name, props.field.key).trim()
+      ? '未找到匹配项，可更换关键词。' : '当前范围内没有可选记录。';
+    default: return '';
+  }
+});
+const hasMissingCandidate = computed(() => {
+  if (candidateMessage.value && selectedIds.value.length) return true;
+  const candidates = new Set(candidateOptions.value.map(option => option.id));
+  return selectedIds.value.some(value => !candidates.has(Number(value)));
+});
+const selectedDisplayOptions = computed<RelationOption[]>(() => {
+  return selectedIds.value.map((value, index) => {
+    const id = Number(value);
+    return knownOptions.value.get(id) ?? { id, label: `第 ${index + 1} 个已选项（名称待核对）` };
+  });
+});
 
 const canInlineCreate = computed(() =>
   Boolean(props.adapter.canInlineCreateRelation?.(props.field.name, props.field.key)),
@@ -147,6 +222,7 @@ const tagInputProps = { max: -1 };
 
 const createOption = computed<SelectOption | null>(() => {
   if (!canInlineCreate.value) return null;
+  if (props.adapter.relationCandidateStatus && candidateStatus.value !== 'empty' && candidateStatus.value !== 'ready') return null;
   const keyword = props.adapter.relationKeyword(props.field.name, props.field.key)?.trim();
   if (!keyword) return null;
   // 搜索无精确匹配时显示创建选项
@@ -162,9 +238,10 @@ const createOption = computed<SelectOption | null>(() => {
 });
 
 const selectOptions = computed<SelectOption[]>(() => {
-  const options: SelectOption[] = candidateOptions.value.map((opt) => ({
+  const options: SelectOption[] = (candidateMessage.value ? [] : candidateOptions.value).map((opt) => ({
     value: String(opt.id),
     label: opt.label,
+    ...(duplicateLabels.value.has(opt.label) && { content: `${opt.label}（同名选项）` }),
     color: opt.color,
   }));
   if (createOption.value) {
@@ -172,6 +249,24 @@ const selectOptions = computed<SelectOption[]>(() => {
   }
   return options;
 });
+
+async function removeReviewedOption(id: number, index: number, event: MouseEvent) {
+  if (props.adapter.busy || props.field.readonly) return;
+  const { name, key } = props.field;
+  const restoreFocus = event.currentTarget === document.activeElement;
+  props.adapter.setRelationIds(name, props.adapter.relationIds(name).filter(selected => selected !== id), key);
+  if (!restoreFocus) return;
+  await nextTick();
+  if (!fieldRoot.value || document.activeElement !== document.body) return;
+  const rows = fieldRoot.value.querySelectorAll<HTMLElement>('.m2m-review li');
+  const target = rows[Math.min(index, rows.length - 1)] ?? fieldRoot.value.querySelector<HTMLInputElement>('.m2m-select input');
+  target?.focus();
+}
+
+function retrySearch() {
+  const { name, key } = props.field;
+  props.adapter.setRelationKeyword(name, props.adapter.relationKeyword(name, key), key);
+}
 
 function onSearch(keyword: string) {
   if (popupOpen) props.adapter.setRelationKeyword(props.field.name, keyword || '', props.field.key);
@@ -228,6 +323,31 @@ function tagColorStyle(color: unknown): Record<string, string> {
   width: 100%;
 }
 
+.m2m-review :deep([data-disclosure-trigger]) {
+  padding-block: var(--sc-product-space-2);
+}
+.m2m-review ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.m2m-review li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-product-space-2);
+  overflow-wrap: anywhere;
+}
+.m2m-review li:focus-visible {
+  outline: 2px solid var(--sc-semantic-focus-ring);
+  outline-offset: -2px;
+}
+.m2m-review li button {
+  flex: none;
+}
+
 /* 只读态 */
 .m2m-readonly {
   display: flex;
@@ -246,7 +366,6 @@ function tagColorStyle(color: unknown): Record<string, string> {
   color: var(--sc-app-text-primary);
 }
 
-.m2m-readonly-summary,
 .m2m-readonly-empty {
   font-size: 13px;
   color: var(--sc-app-text-secondary);

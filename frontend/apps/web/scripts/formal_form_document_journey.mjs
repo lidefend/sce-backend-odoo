@@ -126,7 +126,7 @@ export async function checkConfigurationEntry({ page, scope, intent, out, report
       await page.getByRole('button', { name: '新建', exact: true }).waitFor();
       await page.getByRole('button', { name: '新建', exact: true }).click();
       await page.waitForURL(/\/f\/ui.business.config.contract\/new/);
-      await page.getByText('页面契约无法渲染', { exact: true }).waitFor();
+      await page.locator('[data-contract-form-driver-error]').waitFor();
     }
     if (verify) {
       await page.waitForURL(/\/admin\/business-config/);

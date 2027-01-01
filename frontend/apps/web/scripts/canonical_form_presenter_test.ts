@@ -1399,6 +1399,23 @@ unknownComparisonSnapshot.layoutContract.containerTree[0].children[0].readonly =
 assert.throws(() => presentContractV2Form(createContractV2Store(decodeContractV2Snapshot(unknownComparisonSnapshot)), 'edit'),
   { name: 'ContractGapError' }, 'unknown comparison semantics must stop canonical presentation');
 console.log('[canonical_form_presenter] typed native comparison cases PASS count=4');
+// Page mode cannot supply the record identity referenced by a native condition.
+for (const [profile, id] of [['create', false], ['edit', 42], ['create', 42], ['create', undefined]] as const) {
+  const candidate = snapshot();
+  candidate.dataContract.dataMeta.sourceContext = { renderProfile: profile };
+  if (id === undefined) delete candidate.dataContract.mainData.id;
+  else candidate.dataContract.mainData.id = id;
+  candidate.layoutContract.containerTree[0].children[0].readonly = { kind: 'field_truthy', field: 'id' };
+  const store = createContractV2Store(decodeContractV2Snapshot(candidate));
+  if (id === undefined) {
+    assert.throws(() => presentContractV2Form(store, profile), /dependency\.id/);
+  } else {
+    assert.equal(resolveContractV2ModifierValues(store).id, id);
+    const fields = presentContractV2Form(store, profile).zones.primary[0].children.flatMap(node => node.fields);
+    assert.equal(fields.find(field => field.fieldCode === 'name')?.readonly, Boolean(id));
+  }
+}
+console.log('[canonical_form_presenter] published record identity PASS cases=4');
 // Context is a declared namespace: missing key uses its declared default;
 // absent namespace is a contract defect and editable values cannot forge it.
 const contextTruthy = { kind: 'value_truthy', semantics: 'python',

@@ -144,8 +144,13 @@
         <p v-if="inlineOnchangeWarnings.length" class="validation-warn">
           {{ inlineOnchangeWarnings.map((item) => item.message || item.title || '').filter(Boolean).join('；') }}
         </p>
-        <p v-if="submissionFeedback" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`">
+        <p v-if="submissionFeedback && !nonSceneValidationErrors.includes(submissionFeedback.message)" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`"
+          :role="submissionFeedback.kind === 'error' ? 'alert' : 'status'">
           {{ submissionFeedback.message }}
+          <RouterLink v-if="submissionFeedback.checkCreatedRecord"
+            :to="formSceneKey ? buildPagePath(formSceneKey) : '/'" target="_blank" rel="noopener">
+            在新标签页核对记录
+          </RouterLink>
         </p>
         <BoundFormSettingsPanel
           v-if="showCurrentFormFieldConfigScope && boundFormDesignerSnapshot"
@@ -204,7 +209,7 @@
           @selected-group-title-change="onSelectedFormSettingsGroupTitleChange"
           @selected-group-visibility-change="onSelectedFormSettingsGroupVisibilityChange"
         />
-        <ContractFormDriverHost v-if="!showCurrentFormFieldConfigScope" actions-in-header :render-model="canonicalFormRenderState.model" :error="canonicalFormDriverError" :driver-config="contractFormDriverConfig" :busy="busy" :claimed-statusbar-node-identity="nativeStatusbarNodeIdentity" :claimed-statusbar-field-code="nativeStatusbar.field" :collaboration-panel-listeners="nativeCollaborationPanelListeners" :collaboration-panel-props="nativeCollaborationPanelProps" :relation-adapter="relationFieldAdapter" :show-collaboration-panel="showNativeCollaborationPanel"
+        <ContractFormDriverHost :key="formRouteIdentity()" v-if="!showCurrentFormFieldConfigScope" actions-in-header :render-model="canonicalFormRenderState.model" :error="canonicalFormDriverError" :driver-config="contractFormDriverConfig" :busy="busy" :claimed-statusbar-node-identity="nativeStatusbarNodeIdentity" :claimed-statusbar-field-code="nativeStatusbar.field" :collaboration-panel-listeners="nativeCollaborationPanelListeners" :collaboration-panel-props="nativeCollaborationPanelProps" :relation-adapter="relationFieldAdapter" :show-collaboration-panel="showNativeCollaborationPanel"
           :surfaces="formStructureSurfaces"
           :suppress-collaboration="dispatchContextCollaboration"
           @driver-change="changeContractFormDriver"
@@ -308,13 +313,13 @@
       v-if="relationSearchDialog.open"
       :busy="busy"
       :dialog="relationSearchDialog"
-      :record-count-label="relationRecordCountLabel"
       @close="closeRelationSearchDialog"
       @confirm="confirmRelationSearchSelection"
       @create="createRelationFromSearchDialog"
       @keyword-change="setRelationSearchKeyword"
       @selection-change="setRelationSearchSelection"
       @active-group="selectRelationSearchGroup"
+      @page="runRelationSearch"
       @group-page="setRelationSearchSelection($event); runRelationSearch()"
       @search="runRelationSearch"
       @select-row="selectRelationSearchRow"
@@ -332,6 +337,7 @@
 </template>
 <script setup lang="ts">
 import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
+import { buildPagePath } from '../app/contracts/v2/pageEntry';
 import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import DocumentLayoutDialog from './contractForm/DocumentLayoutDialog.vue';
@@ -1008,7 +1014,7 @@ const {
   clearedDynamicRelationFields,
   relationSearchDialog,
   relationKeyword,
-  relationOptionsForField: relationOptionsForFieldFromRuntime,
+  relationCandidateStatus, relationOptionsForField: relationOptionsForFieldFromRuntime,
   selectedRelationOptions: selectedRelationOptionsFromRuntime,
   scheduleRelationOptions,
   invalidateRelationCandidates,
@@ -1456,6 +1462,7 @@ const collectContractActionParams = (action: ContractAction) => collectActionPar
 const {
   runPrimaryFormAction,
 } = usePrimaryFormActionRuntime({
+  validateCreateFieldsBeforeConfirmation: owns => validateCreateFieldsBeforeConfirmation(owns),
   collectActionParams: collectContractActionParams,
   beginActionFeedback: actionFeedback.begin,
   validateSubmissionRequirements,
@@ -1683,11 +1690,6 @@ const { driverConfig: contractFormDriverConfig, changeDriver: changeContractForm
   actionId: () => actionId.value || 0, model: () => model.value, renderMode: () => renderProfile.value,
   featureFlag: () => session.featureFlags.scene_component_drivers_v1, previewKit: () => typeof route.query.scene_ui_kit === 'string' ? route.query.scene_ui_kit : '', isActive: () => isComponentActive.value && isFormPageRouteOwner(route.name),
 });
-const relationRecordCountLabel = computed(() => {
-  const template = relationSearchDialog.labels.record_count || '%s 条记录';
-  const count = String(relationSearchDialog.rows.length);
-  return template.includes('%s') ? template.replace('%s', count) : `${count} ${template}`.trim();
-});
 const isQuickIntakeMode = computed(() => {
   if (recordId.value) return false;
   return String(route.query.intake_mode || '').trim().toLowerCase() === 'quick';
@@ -1769,6 +1771,7 @@ const actionEntryHeading = computed(() => nativeActionEntryHeading(canonicalForm
 provide('native-action-entry-page-heading', actionEntryHeading);
 const pageIdentityInput = computed(() => {
   const identity = buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
+  declaredFormTitle: canonicalFormRenderState.value.model?.shell.title,
   contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: ['model-form', 'page'].includes(String(route.name || '')), menuName: currentMenuTitle.value, modelName: model.value,
   recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value });
   return actionEntryHeading.value
@@ -2193,7 +2196,7 @@ const {
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(), executeButton, fieldGroupBase,
   fieldGroupDraft, fieldInputType, fieldMoveTargetDraft,
   fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft,
-  closeRelationCandidatePanel, focusProductFormValidationError, formConflict,
+  relationCandidateStatus, closeRelationCandidatePanel, focusProductFormValidationError, formConflict,
   formData, formLayoutColumnsDraft, inputFieldValue,
   intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue,
   isIntakeCreateMode, isQuickIntakeMode,
@@ -2448,7 +2451,7 @@ const {
   onContractInlineFieldOrderDragLeave, onContractInlineFieldOrderDrop, onContractInlineFieldOrderGroupDrop, onContractInlineFieldOrderDragEnd, lowCodeApplyBaseParams,
   contractFieldSequence, fieldGroupTitleForDraft, routeQueryText, lowCodeReturnQuery, previewLowCodeConfiguredPage,
   previewCurrentFormConfiguration, returnToBusinessConfigDesigner, applyProjectionRefreshPolicy,
-  completeCreatedActivity, saveRecord: saveRecordRuntime,
+  completeCreatedActivity, saveRecord: saveRecordRuntime, validateCreateFieldsBeforeConfirmation,
 } = useRecordFormActions({
   ApiError, BUSINESS_CONFIG_ACTION_KEYS, BUSINESS_CONFIG_MODES,
   BUSINESS_CONFIG_ROUTE_FLAGS, RECORD_CONTEXT_CHANGED_EVENT, actionId,
@@ -2494,7 +2497,7 @@ const {
   nativeRequiredEditableFieldNames,
   validateAdoptedFormSections: () => standardFormComposition.validateAdoptedFields(),
   validateBeforeSaveRecord, validationErrors, validationFieldErrors,
-  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip,
+  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip, pendingInlineCreateFields,
   one2manySettlementIssues, settleOne2manyChanges,
   writeContractFormRecord,
 });
@@ -2509,7 +2512,8 @@ async function saveRecord(...args: Parameters<typeof saveRecordRuntime>) {
 const unsavedFormGuard = useUnsavedFormGuard({ dirty: () => hasChanges.value, busy,
   consumeAuthorizedNavigation: () => session.consumeActivityPageNavigationAuthorization(),
   confirmLeave: async () => intentConfirmationRef.value?.confirm({
-    actionLabel: '离开页面', message: '当前修改尚未保存。离开后这些修改将丢失，是否继续？' }) ?? false });
+    actionLabel: '离开页面', message: '当前修改尚未保存。离开将放弃本次修改。',
+    choices: { cancel: '继续编辑', confirm: '放弃修改并离开' } }) ?? false });
 // Route/actor/context ownership changes invalidate candidates, selected labels,
 // child hydration and dialog work before any queued response can publish.
 watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_code,

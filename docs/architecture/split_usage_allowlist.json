@@ -38,6 +38,10 @@
       "owner": "frontend.presentation",
       "reason": "Parses locale and display-label syntax."
     },
+    "multiline_display_text": {
+      "owner": "frontend.presentation",
+      "reason": "Separates lines of a read-only text value for the collapsed preview and full disclosure."
+    },
     "mime_type": {
       "owner": "frontend.collaboration",
       "reason": "Parses MIME type syntax for a display label."
@@ -152,6 +156,10 @@
     "frontend/apps/web/src/app/suggested_action/parser.ts": {
       "count": 4,
       "mechanism": "suggested_action_payload"
+    },
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue": {
+      "count": 1,
+      "mechanism": "multiline_display_text"
     },
     "frontend/apps/web/src/components/professional-fields/paymentSettlementIntroduceDialogModel.ts": {
       "count": 1,

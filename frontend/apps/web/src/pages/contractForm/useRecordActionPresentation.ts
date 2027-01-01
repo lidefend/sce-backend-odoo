@@ -267,6 +267,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     closeRelationCandidatePanel,
     relationIds,
     selectedRelationOptions,
+    relationCandidateStatus: dependencies.relationCandidateStatus,
     relationOptionsForField,
     setRelationMultiField,
     setRelationIds,

@@ -79,6 +79,25 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
     const spans = () => all(n => n.props['data-field-name']).map(n => [n.props['data-field-name'], n.props['data-field-span']]);
     equal(spans(), [['direct', 24], ['a', 12], ['b', 8]], 'direct child fills occupied cell; group fields keep parent spans');
     equal(all(n => n.props.style?.['--sc-layout-span'] === '12').length > 0, true, 'direct outer placement still consumes declared parent 12');
+    const notebook = id => ({ type: 'notebook', containerId: id, span: 24, children:
+      ['overview', 'details', 'people'].map(name => ({
+        type: 'page', containerId: id + name, string: name, span: 24, children: [direct],
+      })),
+    });
+    const first = notebook('first');
+    const second = notebook('second');
+    props.value = { ...props.value, nodes: [first, second], isNodeVisible: n => n.visible !== false };
+    await tick();
+    const tabs = () => all(n => n.props.class === 'native-tabs');
+    tabs()[0].props['onUpdate:modelValue'](1);
+    await tick();
+    equal(tabs().map(n => n.props['model-value']), [1, 0], 'sibling notebooks have independent selections');
+    props.value.nodes[0].children[0].visible = false;
+    await tick();
+    equal(tabs()[0].props.items[tabs()[0].props['model-value']].label, 'details', 'hiding a preceding page preserves selected identity');
+    props.value.nodes[0].children[1].visible = false;
+    await tick();
+    equal(tabs()[0].props.items[tabs()[0].props['model-value']].label, 'people', 'a hidden selection falls back to a visible page');
     const emptyFields = [
       { type: 'field', name: 'declared_empty', span: 12, value: '', readonlyEmptyText: '尚未生成' },
       { type: 'field', name: 'empty_without_copy', span: 12, value: null },

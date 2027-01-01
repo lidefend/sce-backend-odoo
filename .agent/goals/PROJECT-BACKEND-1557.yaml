@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: PROJECT-BACKEND-1557
+  title: 项目业务域后端集中整改
+  status: active
+  formal_product_layer: P1
+  module:
+  - smart_construction_core
+  standard_vs_user_specific: industry_standard
+  objective: '集中交付 #1550、#1554、#1555、#1556、#1557、#1558 中已登记的问题，按业务事实及消费责任逐项验证。'
+  layer_target: 项目业务模型、原生动作及视图
+  why_here: 行业层持有工程分配、项目入口及待办发布事实
+  blast_radius:
+    exclusions:
+    - 授权执行规则变更
+    - 持久库数据写入
+  acceptance:
+  - 本人任务与当前项目筛选
+  - 工程分配层级金额
+  - 按单位展示工程量
+  - 立项必填区与新建提示
+  - 草稿资料补录
+  - 项目成本与财务入口
+  - 我的工作任务入口
+  - 待办来源标识
+  - 企业角色发布事实业务表达及人员分配预览
+  - 公司日常事项、项目任务与跨公司负例
+  - 企业参数标签及角色分配导航
+  - 备用金与扣款分表单
+  - 风险库与驾驶舱业务名称
+  - 任务新建、阶段要求和列表表达

@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "39dcb26fb20bfabad43055a874402e374b54d7df",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-UX-01.yaml",
+    ".agent/runs/ROLE-UX-01/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/product/ROLE-UX-01-usability.md",
+    "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
+    "frontend/apps/mobile/src/pages/contract/RelationPickerSearchControls.vue",
+    "frontend/apps/mobile/src/pages/contract/index.vue",
+    "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
+    "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+    "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "frontend/apps/web/scripts/formal_form_document_journey.mjs",
+    "frontend/apps/web/scripts/native_form_structure_responsibility_test.ts",
+    "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
+    "frontend/apps/web/scripts/standard_form_composition_adoption_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+    "frontend/apps/web/src/app/pageIdentityAdapters.ts",
+    "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+    "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
+    "frontend/apps/web/src/components/product-list/CollectionMobileRecordRow.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
+    "frontend/apps/web/src/components/role-home/WorkspaceHome.vue",
+    "frontend/apps/web/src/components/template/FormSection.vue",
+    "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
+    "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
+    "frontend/apps/web/src/components/template/relationField.types.ts",
+    "frontend/apps/web/src/composables/useModalLifecycle.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractFormDriverHost.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+    "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/src/pages/contractForm/relationSearchControls.ts",
+    "frontend/apps/web/src/pages/contractForm/runtimeStateProtocol.ts",
+    "frontend/apps/web/src/pages/contractForm/types.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_detail_form_productization_guard.py",
+    "scripts/verify/frontend_native_form_action_presentation_browser.mjs",
+    "scripts/verify/frontend_native_form_action_presentation_guard.py",
+    "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+    "scripts/verify/local_dev_payment_request_floorplan_readonly.mjs",
+    "scripts/verify/local_dev_project_profile_write_browser.mjs",
+    "scripts/verify/local_dev_workspace_feedback.mjs",
+    "scripts/verify/test_frontend_native_form_action_presentation_guard.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/verify/unified_page_contract_v2_intent_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "local.dev sc_dev_demo and branch candidate frontend"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Issue 1558 frontend modifier identity, action feedback, denied save and list rendering. Recheck affected business entries."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Candidate HEAD against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation": {
+      "target": "verify.frontend.native_section_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
+        "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "relation_selection": {
+      "target": "verify.frontend.overlay_lifecycle.browser",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+        "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/src/pages/contractForm/types.ts"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the integrated frontend candidate for PR review after the targeted checks. Recheck the assignment and message journeys on the integrated frontend.",
+  "id": "ROLE-UX-01",
+  "branch": "feature/role-ux-01",
+  "status": "active",
+  "goal": ".agent/goals/ROLE-UX-01.yaml",
+  "record": ".agent/runs/ROLE-UX-01/run.json",
+  "frontend_verification": {
+    "targeted": [
+      "verify.frontend.native_section_navigation.unit PASS",
+      "verify.frontend.native_form_structure_responsibility.unit PASS (18 cases)"
+    ],
+    "browser": "Chromium, 1280px and 390px, synthetic role contracts: group disclosure and focus; simultaneous activation; sibling and conditional notebooks; keyed record change; partial member names; search, typing during load, Escape return; Space/Enter action once each.",
+    "log": "frontend/apps/web/.runtime/role-ux/browser-full.log",
+    "coverage_limit": "Actual Vue components and a synthetic display contract. The installed authorization workflow run was stopped at owner direction before browser role checks.",
+    "local_checks": [
+      ".runtime/native-layout.log",
+      ".runtime/typecheck-final.log",
+      ".runtime/lane.log",
+      ".runtime/extended.log",
+      ".runtime/recheck.log"
+    ],
+    "geometry": "390px, 768px, 1280px: no horizontal document overflow with details closed/open or lookup dialog opened/dismissed; dialog within viewport.",
+    "geometry_log": "frontend/apps/web/.runtime/role-ux/geometry.log",
+    "relation_selection": {
+      "issue": 1550,
+      "locally_fixed": [
+        31,
+        33,
+        34,
+        35,
+        37,
+        38
+      ],
+      "verified": "Actual Chromium component tests with synthetic records. 1440px and 390px, 0/4/40 rows. Changing the selected candidate by keyboard or clicking a different card confirms the final ID. Checked loading, pending filter and unavailable facet copy separately.",
+      "logs": [
+        ".runtime/role-ux-overlay-browser.log",
+        ".runtime/role-ux-after.log",
+        ".runtime/role-ux-guards.log",
+        ".runtime/role-ux-typecheck.log"
+      ]
+    }
+  }
+}

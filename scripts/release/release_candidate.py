@@ -393,6 +393,11 @@ def ls_remote(remote: str, ref: str) -> str:
 def required_check_results(source_sha: str) -> tuple[str, dict[str, str]]:
     parents = command_output(["git", "show", "-s", "--format=%P", source_sha]).split()
     check_head_sha = parents[1] if len(parents) == 2 else source_sha
+    qualified_main = os.environ.get("RELEASE_CANDIDATE_QUALIFIED_MAIN")
+    if qualified_main is not None:
+        if qualified_main != source_sha:
+            raise CandidatePipelineError("qualified main changed before candidate construction")
+        check_head_sha = source_sha
     raw = command_output(
         [
             "gh",

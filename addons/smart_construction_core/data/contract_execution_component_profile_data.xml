@@ -35,6 +35,7 @@
                 },
                 'column_precisions': {
                     'amount_final': 2,
+                    'amount_untaxed': 2,
                     'settlement_amount': 2,
                     'invoice_amount': 2,
                     'received_amount': 2,
@@ -84,6 +85,7 @@
                 },
                 'column_precisions': {
                     'amount_final': 2,
+                    'amount_untaxed': 2,
                     'settlement_amount': 2,
                     'invoice_amount': 2,
                     'paid_amount': 2,

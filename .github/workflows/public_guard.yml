@@ -21,7 +21,9 @@ concurrency:
 jobs:
   classify:
     name: public_guard_classify
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
+    if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate')
     runs-on: ubuntu-24.04
     outputs:
       lane: ${{ steps.risk.outputs.lane }}

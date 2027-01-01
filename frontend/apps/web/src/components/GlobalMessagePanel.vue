@@ -19,7 +19,6 @@
       title="消息"
       description="站内沟通与协作提醒"
       size="wide"
-      panel-class="global-message__panel"
       close-label="关闭消息"
       @close="close"
     >
@@ -126,7 +125,7 @@
               v-if="!messages.length"
               class="global-message__empty"
               :state="loadingMessages ? 'loading' : 'empty'"
-              :label="loadingMessages ? '消息加载中...' : composeMode ? '发送后将自动形成会话' : '请选择左侧会话'"
+              :label="loadingMessages ? '消息加载中...' : composeMode ? '发送后将自动形成会话' : activeConversation ? '此会话暂无消息' : '请选择会话'"
             />
           </div>
 
@@ -473,14 +472,6 @@ onUnmounted(() => {
   margin-left: 4px;
 }
 
-:deep(.global-message__panel) {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: min(620px, calc(100vw - 16px));
-  height: 100dvh;
-  padding: 0;
-}
-
 .global-message__section-head,
 .global-message__thread-head,
 .global-message__meta,
@@ -533,6 +524,7 @@ onUnmounted(() => {
 
 .global-message__conversation-list {
   min-height: 0;
+  max-height: 65dvh;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -575,6 +567,7 @@ onUnmounted(() => {
   min-height: 0;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-width: 0;
 }
 
 .global-message__thread-head {
@@ -629,6 +622,8 @@ onUnmounted(() => {
 }
 
 .global-message__items {
+  grid-row: 3;
+  max-height: 55dvh;
   min-height: 0;
   overflow: auto;
   display: flex;
@@ -668,6 +663,7 @@ onUnmounted(() => {
 }
 
 .global-message__composer {
+  grid-row: 4;
   display: grid;
   gap: 8px;
   padding: 10px 12px;
@@ -692,11 +688,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 720px) {
-  :deep(.global-message__panel) {
-    width: 100vw;
-    height: 100dvh;
-  }
-
   .global-message__workspace {
     grid-template-columns: 1fr;
   }

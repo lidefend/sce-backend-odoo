@@ -1,12 +1,12 @@
 <template>
   <div v-if="controls" class="search-controls">
-    <p v-if="controls.reasonCode" role="status">高级搜索条件不可用（{{ controls.reasonCode }}）。</p>
+    <p v-if="controls.reasonCode" role="status">高级筛选暂不可用。</p>
     <fieldset v-if="controls.filters.length" :disabled="disabled">
       <legend>筛选</legend>
       <div v-for="filter in controls.filters" :key="filter.id">
         <ScCheckbox
           :label="filter.label"
-          :title="filter.reasonCode || undefined"
+          :title="filter.available ? undefined : '此筛选条件暂不可用'"
           :disabled="disabled || !filter.available"
           :checked="Object.hasOwn(selection.filters, filter.id)"
           @change="toggleFilter(filter.id, $event, filter.defaultPeriods)"
@@ -36,13 +36,13 @@
     <fieldset v-for="facet in controls.facets" :key="facet.id" :disabled="disabled">
       <legend>{{ facet.label }}</legend>
       <p v-if="!facet.available || facetResult(facet.id)?.status === 'unavailable'" role="status">
-        {{ facet.reasonCode || facetResult(facet.id)?.reason_code }}
+        暂时无法按{{ facet.label }}筛选。
       </p>
       <div v-else class="search-choices">
         <ScCheckbox
           v-for="item in facetResult(facet.id)?.values ?? []"
           :key="item.id"
-          :label="item.count === undefined ? item.label : `${item.label}（${item.count}）`"
+          :label="!showCounts || item.count === undefined ? item.label : `${item.label}（${item.count}）`"
           :disabled="disabled"
           :checked="selection.facets[facet.id]?.includes(item.id)"
           @change="toggleFacet(facet.id, item.id, $event, facet.select)"
@@ -70,6 +70,7 @@ const props = defineProps<{
   selection: RelationSearchSelection;
   result?: RelationSearchResult;
   disabled: boolean;
+  showCounts: boolean;
 }>();
 const emit = defineEmits<{ 'selection-change': [selection: RelationSearchSelection] }>();
 

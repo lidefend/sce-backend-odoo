@@ -64,7 +64,7 @@ class ConstructionWorkBreakdown(models.Model):
             ("other", "其他"),
         ],
         string="节点角色",
-        help="可选管理属性，不决定 WBS 层级；层级由上级 WBS 和缩进操作形成。",
+        help="校验版本前须选择节点角色；层级由上级 WBS 和缩进操作形成。",
     )
     source_type = fields.Selection(
         [("manual", "用户规划"), ("template", "模板生成")],
@@ -128,14 +128,16 @@ class ConstructionWorkBreakdown(models.Model):
         "construction.execution.scope", "wbs_id", string="执行范围"
     )
 
-    boq_quantity_total = fields.Float(
-        "兼容工程量合计",
-        compute="_compute_totals",
-        store=True,
-        recursive=True,
+    allocation_quantity_display = fields.Char(
+        "本级分配工程量", compute="_compute_allocation_quantity_display", compute_sudo=False,
+    )
+    allocation_amount_direct = fields.Monetary(
+        "本级分配金额", compute="_compute_totals", store=True, currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     boq_amount_total = fields.Monetary(
-        "分配金额合计",
+        "含下级分配金额",
+        group_operator=False,
         compute="_compute_totals",
         store=True,
         currency_field="currency_id",
@@ -173,12 +175,12 @@ class ConstructionWorkBreakdown(models.Model):
         """Expose row-specific structure action authority without frontend inference."""
         grouped = {}
         for rec in self:
-            key = (rec.project_id.id, rec.parent_id.id or False)
+            key = (rec.project_id.id, rec.plan_id.id or False, rec.parent_id.id or False)
             grouped.setdefault(key, []).append(rec)
         positions = {}
-        for project_id, parent_id in grouped:
+        for project_id, plan_id, parent_id in grouped:
             siblings = self.search(
-                [("project_id", "=", project_id), ("parent_id", "=", parent_id)],
+                [("project_id", "=", project_id), ("plan_id", "=", plan_id), ("parent_id", "=", parent_id)],
                 order="sequence,id",
             )
             for index, sibling in enumerate(siblings):
@@ -198,7 +200,6 @@ class ConstructionWorkBreakdown(models.Model):
         "execution_scope_ids.allocation_ids.active",
         "execution_scope_ids.allocation_ids.boq_line_id",
         "execution_scope_ids.allocation_ids.allocated_amount",
-        "child_ids.boq_quantity_total",
         "child_ids.boq_amount_total",
         "child_ids.boq_line_count",
     )
@@ -208,9 +209,22 @@ class ConstructionWorkBreakdown(models.Model):
             allocations = rec.execution_scope_ids.mapped("allocation_ids").filtered("active")
             self_amt = sum(allocations.mapped("allocated_amount"))
             child_amt = sum(rec.child_ids.mapped("boq_amount_total"))
-            rec.boq_quantity_total = 0.0
+            rec.allocation_amount_direct = self_amt
             rec.boq_amount_total = self_amt + child_amt
             rec.boq_line_count = len(allocations) + sum(rec.child_ids.mapped("boq_line_count"))
+
+    @api.depends("execution_scope_ids.allocation_ids.active",
+                 "execution_scope_ids.allocation_ids.allocated_quantity",
+                 "execution_scope_ids.allocation_ids.uom_id.name")
+    def _compute_allocation_quantity_display(self):
+        for node in self:
+            quantities = {}
+            for row in node.execution_scope_ids.mapped("allocation_ids").filtered("active"):
+                unit = row.uom_id
+                quantities[unit] = quantities.get(unit, 0.0) + row.allocated_quantity
+            node.allocation_quantity_display = "、".join(
+                f"{quantity:g} {unit.display_name or '未指定单位'}" for unit, quantity in quantities.items()
+            )
 
     @api.constrains("parent_id", "project_id", "plan_id")
     def _check_parent_project(self):
@@ -244,7 +258,7 @@ class ConstructionWorkBreakdown(models.Model):
 
     def _ordered_siblings(self):
         self.ensure_one()
-        domain = [("project_id", "=", self.project_id.id)]
+        domain = [("project_id", "=", self.project_id.id), ("plan_id", "=", self.plan_id.id or False)]
         domain.append(("parent_id", "=", self.parent_id.id or False))
         return self.search(domain, order="sequence,id")
 
@@ -256,11 +270,15 @@ class ConstructionWorkBreakdown(models.Model):
             [
                 ("project_id", "=", self.project_id.id),
                 ("parent_id", "=", parent.id or False),
+                ("plan_id", "=", self.plan_id.id or False),
             ],
             order="sequence,id",
         )
         ordinal = len(siblings) + 1
         prefix = parent.code if parent and parent.code else self.project_id.code
+        existing = set(siblings.mapped("code"))
+        while prefix and f"{prefix}.{ordinal}" in existing:
+            ordinal += 1
         code = f"{prefix}.{ordinal}" if prefix else False
         return self.create(
             {
@@ -352,49 +370,8 @@ class ConstructionWorkBreakdown(models.Model):
     ]
 
     def _exec_structure_action(self):
-        ctx = dict(self.env.context or {})
-        project_id = False
-        if self and self[0].project_id:
-            project_id = self[0].project_id.id
-        project_id = project_id or ctx.get("default_project_id") or ctx.get("project_id") or ctx.get("active_id")
-        if not project_id:
-            next_action = {
-                "type": "ir.actions.act_window",
-                "name": "项目列表",
-                "res_model": "project.project",
-                "view_mode": "kanban,tree,form",
-                "views": [(False, "kanban"), (False, "tree"), (False, "form")],
-                "target": "current",
-                "context": ctx,
-            }
-            return {
-                "type": "ir.actions.client",
-                "tag": "display_notification",
-                "params": {
-                    "title": "执行结构",
-                    "message": "请先选择项目，将跳转到项目列表。",
-                    "type": "warning",
-                    "sticky": False,
-                    "next": next_action,
-                },
-            }
-
-        ctx.setdefault("default_project_id", project_id)
-        ctx.setdefault("search_default_project_id", project_id)
-        ctx["sc_exec_view"] = "wbs"
-        view = self.env.ref("smart_construction_core.view_exec_structure_wbs_tree")
-        search_view = self.env.ref("smart_construction_core.view_project_wbs_search")
-        return {
-            "type": "ir.actions.act_window",
-            "name": "执行结构",
-            "res_model": "construction.work.breakdown",
-            "view_mode": "tree,form",
-            "views": [(view.id, "tree"), (False, "form")],
-            "search_view_id": search_view.id,
-            "domain": [("project_id", "=", project_id)],
-            "context": ctx,
-            "target": "current",
-        }
+        project = self[:1].project_id or self.env["project.project"]
+        return project._exec_structure_action()
 
     def action_open_exec_wbs(self):
         return self._exec_structure_action()

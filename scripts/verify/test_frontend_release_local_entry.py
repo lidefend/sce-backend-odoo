@@ -609,7 +609,7 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
     async count() { return 1; },
     async innerText() { return unexpected ? 'confirm delete record' : '当前修改尚未保存'; },
     getByRole(role, options) {
-      assert.equal(role, 'button'); assert.equal(options.name, '确认离开页面'); assert.ok(options.exact);
+      assert.equal(role, 'button'); assert.equal(options.name, '放弃修改并离开'); assert.ok(options.exact);
       return {click: async () => { assert.ok(dialogVisible); events.push('confirm-discard'); finish(); }};
     },
     async waitFor(options) { assert.equal(options.state, 'hidden'); assert.ok(!dialogVisible); },

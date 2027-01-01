@@ -81,14 +81,31 @@ CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
 
 
 def _published_capability_summary(snapshot):
-    labels = []
-    for fact_key in ('capability_group_facts', 'handling_capability_facts'):
-        for fact in (snapshot.get(fact_key) or {}).values():
-            if isinstance(fact, dict):
-                label = str(fact.get('label') or '').strip()
-                if label:
-                    labels.append(label)
-    return '\n'.join(dict.fromkeys(labels))
+    if not snapshot:
+        return ""
+    lines = [snapshot["description"]] if snapshot.get("description") else []
+    for key, caption, choices in (
+        ("company_scope_mode", "企业范围", COMPANY_SCOPE_MODES),
+        ("operation_strategy_scope", "经营方式", OPERATION_STRATEGY_SCOPES),
+    ):
+        label = dict(choices).get(snapshot.get(key))
+        if label:
+            lines.append(f"{caption}：{label}")
+    if "project_amount_access" in snapshot:
+        amounts = [label for key, label in AMOUNT_ACCESS_LABELS.items() if key in snapshot["project_amount_access"]]
+        lines.append("可见金额：" + ("、".join(amounts) or "无"))
+    if snapshot.get("approval_handling") == "enterprise_rules":
+        lines.append("审批按企业审批规则确定。")
+    business = snapshot.get("business_capability_facts") or {}
+    groups = snapshot.get("capability_group_facts") or {}
+    business_by_group = {fact["group_xmlid"]: fact for fact in business.values() if fact.get("group_xmlid")}
+    for group, fact in groups.items():
+        label = (business_by_group.get(group) or fact).get("label")
+        if label:
+            lines.append(label)
+    lines.extend(fact["label"] for fact in (snapshot.get("handling_capability_facts") or {}).values()
+                 if fact.get("label"))
+    return "\n".join(dict.fromkeys(lines))
 
 
 def _editable_capabilities(env, snapshot):

@@ -44,7 +44,10 @@ export type RelationRemovalLabels = {
   pendingRemoval: string;
 };
 
+export type RelationCandidateStatus = 'loading' | 'empty' | 'ready' | 'failed' | 'denied' | 'unavailable';
+
 export type RelationFieldAdapter = {
+  relationCandidateStatus?: (name: string, occurrenceKey?: string) => RelationCandidateStatus | undefined;
   readContext?: Record<string, unknown>;
   busy: boolean;
   showOne2manyErrors: boolean;

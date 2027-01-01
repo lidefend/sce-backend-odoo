@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-SOURCE-DEPLOY-20270101",
+    "title": "恢复日常开发源码部署不依赖正式发版",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "0fccef437c3fb984f9eae8ab6b7d29d130c3e6e7",
+    "formal_product_layer": "P4",
+    "layer_target": "daily runtime source and version deployment",
+    "module": "ops/daily-runtime",
+    "standard_vs_user_specific": "platform generic daily development operations",
+    "why_here": "The P4 daily runtime version planner binds one exact source revision to the version shared by the build and runtime duties. It is the owner of daily source deployment admission.",
+    "why_not_elsewhere": "Daily deployment admission must not be encoded in product VERSION, the release publisher, production promotion scripts, runtime environment files, or business layers. Formal publication proof belongs only to formal release and production delivery.",
+    "blast_radius": [
+      "daily mainline and branch source deployment version planning",
+      "daily frontend build, runtime refresh, source-revision alignment, and readback version identity"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/DAILY-SOURCE-DEPLOY-20270101.yaml",
+      ".agent/runs/DAILY-SOURCE-DEPLOY-20270101/run.json",
+      ".agent/runs/DAILY-SOURCE-DEPLOY-20270101/scope.md",
+      "scripts/ops/daily_runtime_product_version.py",
+      "scripts/ops/test_daily_runtime_product_version.py"
+    ],
+    "exclusions": [
+      "production deployment and production release admission",
+      "formal release publication and GitHub or Gitee release mutations",
+      "Odoo product code, contracts, frontend source, runtime environment files, or business data",
+      "daily development server mutation until the corrected rule is integrated"
+    ],
+    "verification": [
+      "Non-zero daily runtime product-version tests covering stable mainline and branch source revisions without publication evidence",
+      "Daily deployment identity tests proving exact source-to-runtime identity remains mandatory",
+      "Local governed iteration and exact-head PR checks"
+    ],
+    "rollback": "Revert the daily runtime version-planner change. Formal release publication and production deployment gates are unchanged, and no runtime rollback is required unless deployment has already used the corrected entry."
+  }
+}

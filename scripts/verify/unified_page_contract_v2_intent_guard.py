@@ -199,7 +199,8 @@ def main() -> int:
             _fail(errors, f"mobile attachment pagination must preserve its current read owner and continuation: {token}")
     for token in ("relationContextSource: !occurrence && widget.ownerContainerId && widget.nativeLocator ? null : fieldInfo.relationContext",
                   "active.relationContextSource === field.relationContextSource",
-                  "relationCandidateLabelParams(ordinaryParams('', 0), baseline.scope, missingIds)"):
+                  "const params = pickerCandidateParams(editor.field, baseline, '', 0)",
+                  "relationCandidateLabelParams(params, baseline.scope, missingIds)"):
         if token not in mobile_source:
             _fail(errors, f"mobile relation candidates must carry the published field occurrence: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):

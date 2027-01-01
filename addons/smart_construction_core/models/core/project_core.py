@@ -7,6 +7,7 @@ import uuid
 from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo import models, fields, api
 from odoo.tools.float_utils import float_compare
+from odoo.tools.safe_eval import safe_eval
 
 from ..support.role_scope import check_role_scope_after_write
 from ..support.state_guard import raise_guard
@@ -114,41 +115,19 @@ class ProjectProject(models.Model):
                 },
             }
 
-        ctx.setdefault("default_project_id", project_id)
-        ctx.setdefault("search_default_project_id", project_id)
-        ctx["sc_exec_view"] = "wbs"
-        ctx["hierarchy_scope"] = {
-            "field": "project_id",
-            "context_field": "default_project_id",
+        window = self.env.ref("smart_construction_core.action_exec_structure_wbs")
+        ctx.update(default_project_id=project_id, search_default_project_id=project_id)
+        evaluation = {
+            "context": ctx, "uid": self.env.uid, "active_id": project_id,
+            "active_ids": [project_id], "active_model": "project.project",
         }
-        ctx["hierarchy_levels"] = [
-            {
-                "field": "project_id",
-                "label_field": "name",
-            },
-            {
-                "field": "parent_id",
-                "code_field": "code",
-                "label_field": "name",
-                "parent_field": "project_id",
-                "self_parent_field": "parent_id",
-                "domain_operator": "child_of",
-                "order": "project_id, parent_path, sequence, id",
-            },
-        ]
-        view = self.env.ref("smart_construction_core.view_exec_structure_wbs_tree")
-        search_view = self.env.ref("smart_construction_core.view_project_wbs_search")
-        return {
-            "type": "ir.actions.act_window",
-            "name": "执行结构",
-            "res_model": "construction.work.breakdown",
-            "view_mode": "tree,form",
-            "views": [(view.id, "tree"), (False, "form")],
-            "search_view_id": search_view.id,
-            "domain": [("project_id", "=", project_id)],
-            "context": ctx,
-            "target": "current",
-        }
+        ctx.update(safe_eval(window.context or "{}", evaluation))
+        action = window.read()[0]
+        action.update(
+            context=ctx, domain=safe_eval(window.domain or "[]", evaluation),
+            search_view_id=window.search_view_id.id,
+        )
+        return action
 
     # ---------- 默认阶段 ----------
     @api.model
@@ -875,8 +854,8 @@ class ProjectProject(models.Model):
 
         # context：统一注入默认/搜索项目
         ctx = dict(self._context or {})
-        ctx.setdefault('default_project_id', self.id)
-        ctx.setdefault('search_default_project_id', self.id)
+        ctx['default_project_id'] = self.id
+        ctx['search_default_project_id'] = self.id
         if extra_context:
             ctx.update(extra_context)
         action['context'] = ctx
@@ -1471,19 +1450,26 @@ class ProjectProject(models.Model):
     def action_open_project_cost_ledger(self):
         return self._action_open_related('smart_construction_core.action_project_cost_ledger')
 
+    def action_complete_draft_details(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        action = self.get_formview_action()
+        view = self.env.ref("smart_construction_core.view_project_overview_form")
+        action.update(views=[(view.id, "form")], view_id=view.id, res_id=self.id)
+        return action
+
     def action_view_my_tasks(self):
         """Open tasks for current project with a 'my tasks' filter."""
         self.ensure_one()
         action = self.env.ref("project.action_view_task").read()[0]
         action["domain"] = [
             ("project_id", "=", self.id),
-            "|",
             ("user_ids", "in", [self.env.user.id]),
-            ("user_id", "=", self.env.user.id),
         ]
         ctx = dict(self._context or {})
-        ctx.setdefault("default_project_id", self.id)
-        ctx.setdefault("search_default_project_id", self.id)
+        ctx["default_project_id"] = self.id
+        ctx["search_default_project_id"] = self.id
         action["context"] = ctx
         return action
 
@@ -1559,8 +1545,8 @@ class ProjectProject(models.Model):
         ctx = dict(self.env.context or {})
         if payload and isinstance(payload, dict):
             ctx.update(payload)
-        ctx.setdefault("default_project_id", self.id)
-        ctx.setdefault("search_default_project_id", self.id)
+        ctx["default_project_id"] = self.id
+        ctx["search_default_project_id"] = self.id
         if action_type == "act_window_xmlid":
             try:
                 action = self.env.ref(action_ref).read()[0]
@@ -1880,17 +1866,9 @@ class ProjectProject(models.Model):
     def action_view_stage_requirements(self):
         """Open stage requirements read-only; never create a transient wizard."""
         self.ensure_one()
-        view = self.env.ref("smart_construction_core.view_sc_project_stage_requirement_item_tree")
-        return {
-            "name": "阶段要求",
-            "type": "ir.actions.act_window",
-            "res_model": "sc.project.stage.requirement.item",
-            "view_mode": "tree",
-            "view_id": view.id,
-            "domain": [("active", "=", True), ("lifecycle_state", "=", self.lifecycle_state)],
-            "target": "current",
-            "context": {"create": False, "edit": False, "delete": False},
-        }
+        action = self.env.ref("smart_construction_core.action_sc_project_stage_requirements_read").read()[0]
+        action["domain"] = [("active", "=", True), ("lifecycle_state", "=", self.lifecycle_state)]
+        return action
 
     def _validate_lifecycle_transition(self, target_state):
         for project in self:

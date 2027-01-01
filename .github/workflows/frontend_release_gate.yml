@@ -46,6 +46,7 @@ jobs:
   frontend_release_gate:
     name: frontend_release_gate
     if: >-
+      (github.event_name != 'schedule' || vars.SCE_NIGHTLY_TRIGGER != 'local') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       ((github.event_name == 'pull_request' &&

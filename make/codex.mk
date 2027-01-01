@@ -14,6 +14,7 @@ CODEX_ALLOWED_WRITE_BRANCH_PREFIXES := feature/* fix/* refactor/* audit/* releas
 .PHONY: verify.codex.agent_controller agent.controller.install agent.controller.config.check
 .PHONY: agent.controller.notify.test agent.controller.enable agent.controller.disable
 .PHONY: agent.controller.status agent.controller.logs agent.controller.watch agent.controller.issue.create
+.PHONY: verify.github.issue_reconciliation.unit github.issue.close_verified
 .PHONY: agent.controller.linger.enable
 .PHONY: agent.feishu_bridge.install agent.feishu_bridge.config.check agent.feishu_bridge.enable
 .PHONY: agent.feishu_bridge.disable agent.feishu_bridge.status agent.feishu_bridge.logs
@@ -102,6 +103,31 @@ agent.controller.issue.create: guard.prod.forbid
 	@gh issue create --repo "$(AGENT_CONTROLLER_GITHUB_REPOSITORY)" \
 	  --title "Codex 长期任务控制台" \
 	  --body-file deploy/agent-controller/control_issue_body.md
+
+GITHUB_ISSUE_REPOSITORY ?= lidefend/sce-backend-odoo
+GITHUB_ISSUE_NUMBER ?=
+GITHUB_ISSUE_EXPECTED_MAIN ?=
+GITHUB_ISSUE_EVIDENCE_FILE ?=
+GITHUB_ISSUE_GH_CONFIG_DIR ?= /home/lidefend/.config/gh-new-account
+GITHUB_ISSUE_REPORT ?= .runtime/github-issue-reconciliation/issue-$(GITHUB_ISSUE_NUMBER).json
+GITHUB_ISSUE_CONFIRM ?=
+
+verify.github.issue_reconciliation.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/github_issue_reconciliation.py scripts/ops/test_github_issue_reconciliation.py
+	@python3 scripts/ops/test_github_issue_reconciliation.py
+
+github.issue.close_verified: guard.prod.forbid
+	@test -n "$(GITHUB_ISSUE_NUMBER)" || { echo "❌ GITHUB_ISSUE_NUMBER is required"; exit 2; }
+	@test -n "$(GITHUB_ISSUE_EXPECTED_MAIN)" || { echo "❌ GITHUB_ISSUE_EXPECTED_MAIN is required"; exit 2; }
+	@test -n "$(GITHUB_ISSUE_EVIDENCE_FILE)" || { echo "❌ GITHUB_ISSUE_EVIDENCE_FILE is required"; exit 2; }
+	@python3 scripts/ops/github_issue_reconciliation.py \
+		--repository "$(GITHUB_ISSUE_REPOSITORY)" \
+		--issue "$(GITHUB_ISSUE_NUMBER)" \
+		--expected-main "$(GITHUB_ISSUE_EXPECTED_MAIN)" \
+		--evidence-file "$(GITHUB_ISSUE_EVIDENCE_FILE)" \
+		--gh-config-dir "$(GITHUB_ISSUE_GH_CONFIG_DIR)" \
+		--confirm "$(GITHUB_ISSUE_CONFIRM)" \
+		--report "$(GITHUB_ISSUE_REPORT)"
 
 verify.gitee.webhook.ci: guard.prod.forbid
 	@python3 -m py_compile scripts/ci/gitee_webhook_ci.py scripts/verify/test_gitee_webhook_ci.py scripts/verify/test_gitee_to_github_mirror.py scripts/verify/test_controlled_main_cutover.py scripts/ops/configure_gitee_ci_repository.py scripts/ops/controlled_main_cutover.py scripts/ops/gitee_pr_bot.py

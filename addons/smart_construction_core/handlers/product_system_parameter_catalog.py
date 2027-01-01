@@ -11,6 +11,8 @@ from ..services.product_system_parameter_catalog import (
     impact_preview,
     load_manifest,
 )
+from ..services.role_catalog_contract import load_database_role_contract
+from ..services.locked_menu_policy_contract import role_catalog
 from ..services.product_system_parameter_change import read_parameter_value
 
 
@@ -74,7 +76,11 @@ class ProductSystemParameterCatalogHandler(BaseIntentHandler):
                 },
             }
         data = build_catalog(manifest)
+        catalog = role_catalog(load_database_role_contract(self.env))
+        role_labels = {r["role_code"]: r["label"] for r in catalog.get("default_roles", [])}
         for row in data["parameters"]:
+            row["scope_label"] = "当前公司" if row["scope"] == "company" else ""
+            row["maintainer_role_label"] = role_labels.get(row["maintainer_role"], "")
             if not row["available"]:
                 continue
             try:

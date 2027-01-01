@@ -325,8 +325,10 @@ check(
 );
 
 const actionsSource = readSource('frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts');
+const adoptedSaveCheck = actionsSource.indexOf('const adoptedValidation = await runAdoptedFormValidation()');
+const remainingSaveCheck = actionsSource.indexOf('return validateBeforeSaveRecord({');
 check(
-  actionsSource.indexOf('await runAdoptedFormValidation()') < actionsSource.indexOf('await validateBeforeSaveRecord({'),
+  adoptedSaveCheck >= 0 && remainingSaveCheck > adoptedSaveCheck,
   true,
   'the adopted engine is asked before the write, not after it',
 );

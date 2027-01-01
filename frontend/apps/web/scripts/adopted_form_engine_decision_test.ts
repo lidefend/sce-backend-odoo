@@ -828,7 +828,7 @@ check(
 const nativeNotebookSource = readSource('frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue');
 check(nativeNotebookSource.includes(':lazy="false"') && nativeNotebookSource.includes(':destroy-on-hide="false"'), true,
   'H: native notebook selects the tested persistent panel lifecycle');
-check(nativeNotebookSource.includes('v-show="Number(item.value) === activePageIndex"')
+check(nativeNotebookSource.includes('v-show="Number(item.value) === activePageIndex(node, index)"')
   && nativeNotebookSource.includes(':nodes="notebookPageChildren(node, Number(item.value))"')
   && nativeNotebookSource.includes('notebookPages(node)[Number(item.value)]?.containerId'), true,
   'H: each persistent panel binds its own children and identity');

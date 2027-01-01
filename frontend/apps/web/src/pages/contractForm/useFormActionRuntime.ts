@@ -6,7 +6,7 @@ import { actionFeedbackFor } from '../../app/contract/actionFeedback';
 import { executeButton } from '../../api/executeButton';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import { buildEntryTargetRouteTarget } from '../../app/routeQuery';
-import { contractGapError } from '../../app/contract/contractGap';
+import { contractGapError, isContractGapError } from '../../app/contract/contractGap';
 import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import {
   applyFormRuntimeStatusEvent,
@@ -238,6 +238,10 @@ export function useFormActionRuntime(params: {
         return;
       } catch (err) {
         if (!ownsOperation()) return;
+        if (isContractGapError(err) && ['entry_target.scene_key', 'action_response.entry_target.scene_key'].includes(err.defect.missing)) {
+          params.submissionFeedback.value = { kind: 'error', message: `暂时无法打开「${action.label}」对应的页面，请联系管理员。` };
+          return;
+        }
         if (committed) {
           params.submissionFeedback.value = { kind: 'warn', message: '操作已完成，但页面未能更新，请重新加载查看。' };
           return;

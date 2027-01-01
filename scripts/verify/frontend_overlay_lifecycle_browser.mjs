@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createServer } from '../../frontend/apps/web/node_modules/vite/dist/node/index.js';
 import { launchChromium } from './playwright_runtime.mjs';
 
@@ -23,8 +24,14 @@ const server = await createServer({
       if (id !== entryId) return undefined;
       return `
         import { createApp, h, reactive } from 'vue';
+        import { provideRuntimeTimeZone } from '/src/app/runtimeTimeZone';
+        import { relationSearchColumnsFromContract } from '/src/pages/contractForm/relationDescriptor';
+        import { createPinia } from 'pinia';
+        import GlobalMessagePanel from '/src/components/GlobalMessagePanel.vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
+        import IntentConfirmationDialog from '/src/components/business/IntentConfirmationDialog.vue';
+        import ManyToMany from '/src/components/professional-fields/ProfessionalManyToManySelect.vue';
         import Many2one from '/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue';
         import RelationSearchDialog from '/src/pages/contractForm/RelationSearchDialog.vue';
         import '/src/styles/product-patterns.css';
@@ -33,15 +40,40 @@ const server = await createServer({
         const state = reactive({ dialog: false, drawer: false, locked: false, empty: false, closes: 0, structuredDisabled: false, structuredLoading: false, structuredActivations: 0 });
         window.overlayState = state;
         document.querySelector('#opener').addEventListener('click', () => { state.dialog = true; });
-        createApp({ render() { return h('div', [
+        window.readCandidateColumns = columns => relationSearchColumnsFromContract({ columns });
+        createApp({ setup() { provideRuntimeTimeZone(() => 'Asia/Shanghai'); }, render() { return h('div', [
           h(Many2one, {
             controlId: 'relation-opener', placeholder: '选择关联记录',
             field: { type: 'many2one', many2oneSearchToken: '__search_more__', many2oneSearchLabel: '搜索更多' },
             onSelect: () => { state.relation = state.candidates; },
           }),
           h('input', { id: 'after-relation' }),
+          state.showMessages && h(GlobalMessagePanel),
+          h(IntentConfirmationDialog, { ref: dialog => { window.confirmDialog = dialog; } }),
+          state.members && h(ManyToMany, {
+            field: { name: 'user_ids', key: 'user_ids', label: '授权人员', readonly: state.members.readonly },
+            adapter: {
+              relationIds: () => state.members.ids,
+              selectedRelationOptions: () => state.members.options.filter(row => state.members.ids.includes(row.id)),
+              relationOptionsForField: () => state.members.options,
+              setRelationIds: (_, ids) => { state.members.ids = ids; },
+              relationCandidateStatus: () => state.members.status,
+              relationKeyword: () => state.members.keyword || '',
+              setRelationKeyword(_, keyword) {
+                if (state.members.status === 'failed' && keyword === state.members.keyword) state.members.status = 'empty';
+                state.members.keyword = keyword;
+              },
+              closeRelationCandidatePanel() {},
+            },
+          }),
           state.relation && h(RelationSearchDialog, {
-            dialog: state.relation, busy: false, recordCountLabel: '共 ' + state.relation.rows.length + ' 条',
+            dialog: state.relation, busy: false,
+            onPage: offset => {
+              const dialog = state.relation;
+              dialog.selectedId = null;
+              dialog.rows = window.pagingRows.slice(offset, offset + 2);
+              dialog.result.page = { offset, total: 3, previous: offset ? 0 : undefined, next: offset ? undefined : 2 };
+            },
             onClose: () => { state.relation = null; },
             onSelectRow: row => { state.relation.selectedId = row.id; },
             onConfirm: () => { state.confirmed = state.relation.selectedId; state.relation = null; },
@@ -59,7 +91,7 @@ const server = await createServer({
           }),
           h(Dialog, { open: state.locked, title: '不可关闭', dismissible: false, onClose: () => { state.locked = false; state.closes += 1; } }, { default: () => h('p', '处理中') }),
           h(Dialog, { open: state.empty, title: '无控件', dismissible: false, onClose: () => { state.empty = false; } }, { default: () => h('p', '只读内容') }),
-        ]); } }).mount('#app');
+        ]); } }).use(createPinia()).mount('#app');
       `;
     },
   }],
@@ -75,6 +107,153 @@ try {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`console:${message.text()}`); });
   page.on('pageerror', (error) => errors.push(`page:${error.message}`));
   await page.goto(`http://127.0.0.1:${address.port}/__overlay_lifecycle.html`);
+  await page.waitForFunction(() => typeof window.confirmDialog?.confirm === 'function');
+  for (const { label, expected, width, selectedCount, choices } of [
+    { label: '确认批量办理', expected: '确认批量办理', width: 1440, selectedCount: 2 },
+    { label: '确认批量办理', expected: '确认批量办理', width: 390, selectedCount: 3 },
+    { label: '确认授权', expected: '确认授权', width: 390 },
+    { label: '离开页面', expected: '确认离开页面', width: 390, choices: { cancel: '继续编辑', confirm: '放弃修改并离开' } },
+    { label: '停用角色', expected: '确认停用角色', width: 1440 },
+  ]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.locator('#opener').focus();
+    await page.evaluate(prompt => {
+      window.confirmResult = window.confirmDialog.confirm(prompt);
+    }, { actionLabel: label, message: '请核对本次操作。', selectedCount, choices });
+    const confirmation = page.getByRole('dialog', { name: expected, exact: true });
+    await confirmation.getByRole('button', { name: choices?.confirm || expected, exact: true }).waitFor();
+    assert.equal(await confirmation.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent), '请核对本次操作。');
+    if (selectedCount !== undefined) {
+      await confirmation.getByText(`本次勾选了 ${selectedCount} 条列表记录。`, { exact: true }).waitFor();
+    } else {
+      assert.doesNotMatch(await confirmation.innerText(), /本次勾选/);
+    }
+    const stay = confirmation.getByRole('button', { name: choices?.cancel || '取消', exact: true });
+    await page.waitForFunction(label => document.activeElement?.textContent?.trim() === label, choices?.cancel || '取消');
+    assert.ok(await stay.evaluate(el => el === document.activeElement));
+    await page.keyboard.press(choices ? 'Enter' : 'Escape');
+    assert.equal(await page.evaluate(() => window.confirmResult), false);
+    await confirmation.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.id === 'opener');
+  }
+  await page.locator('#opener').focus();
+  await page.evaluate(() => {
+    window.confirmDialog.confirm({ actionLabel: '确认授权' }).then(confirmed => {
+      if (confirmed) document.querySelector('#after-relation').focus();
+    });
+  });
+  await page.getByRole('dialog').getByRole('button', { name: '确认授权', exact: true }).click();
+  // Allow every scheduled close/restore frame to run after validation moved focus.
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame);
+  });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'after-relation');
+  await page.evaluate(() => { window.overlayState.showMessages = true; });
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: '消息', exact: true }).click();
+    const messages = page.getByRole('dialog', { name: '消息', exact: true });
+    await messages.getByRole('button', { name: '刷新', exact: true }).click({ trial: true, timeout: 4000 });
+    await messages.getByPlaceholder('输入沟通内容').fill('草稿');
+    await messages.getByRole('button', { name: '发送', exact: true }).click({ trial: true, timeout: 4000 });
+    await messages.getByRole('button', { name: '关闭消息', exact: true }).click();
+    await messages.waitFor({ state: 'hidden' });
+  }
+  await page.evaluate(() => { window.overlayState.showMessages = false; });
+  const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.evaluate(() => {
+      window.overlayState.members = { ids: [11, 12, 13, 14, 98765], readonly: false,
+        options: ['陈敏', '李明', '张宁', '王芳'].map((label, index) => ({ id: 11 + index, label })) };
+    });
+    assert.equal(await picker.locator('.m2m-select').getByText('王芳', { exact: true }).count(), 0);
+    const review = picker.locator('details');
+    const toggle = review.getByText('核对全部 5 个已选项', { exact: true });
+    await toggle.click({ timeout: 3500 });
+    assert.ok(await review.evaluate(node => node.open));
+    await review.getByText('第 5 个已选项（名称待核对）', { exact: true }).waitFor();
+    assert.doesNotMatch(await picker.innerText(), /98765/);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await review.evaluate(node => node.open), false);
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => {
+      window.overlayState.members.options.push({ id: 16, label: '周平' });
+      window.overlayState.members.ids.push(16);
+    });
+    await review.getByRole('button', { name: '移除周平', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await review.getByRole('listitem').last().evaluate(row => row === document.activeElement),
+      'Removing the last member must focus the preceding member');
+    await review.getByRole('button', { name: '移除王芳', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13, 98765]);
+    const remainingRow = review.getByRole('listitem').last();
+    assert.ok(await remainingRow.evaluate(row => row === document.activeElement),
+      'Removing a member must leave keyboard focus on the next member');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13, 98765]);
+    await page.evaluate(() => { window.overlayState.members.options.push({ id: 98765, label: '赵洁' }); });
+    await page.keyboard.press('Tab');
+    assert.ok(await review.getByRole('button', { name: '移除赵洁', exact: true }).evaluate(button => button === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 12, 13]);
+    assert.equal(await review.count(), 0);
+    assert.ok(await picker.locator('input').first().evaluate(input => input === document.activeElement),
+      'Closing the short review must return keyboard focus to the member field');
+    await page.evaluate(() => {
+      window.overlayState.members = { ids: [11, 98765], options: [{ id: 11, label: '陈敏' }], readonly: false };
+    });
+    await picker.getByRole('status').waitFor();
+    assert.doesNotMatch(await picker.innerText(), /98765/);
+    assert.deepEqual(await picker.locator('[data-selected-option-id]').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
+    await picker.locator('[data-selected-option-id="11"]').locator('svg').click();
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [98765]);
+    await picker.getByText('第 1 个已选项（名称待核对）', { exact: true }).waitFor();
+    await page.evaluate(() => {
+      window.overlayState.members.ids = [11, 98765];
+      window.overlayState.members.readonly = true;
+    });
+    await picker.locator('.m2m-readonly').waitFor();
+    assert.deepEqual(await picker.locator('.m2m-readonly-tag').allTextContents(), ['陈敏', '第 2 个已选项（名称待核对）']);
+    await page.evaluate(() => {
+      window.overlayState.members.readonly = false;
+      window.overlayState.members.options.push({ id: 98765, label: '王芳' });
+    });
+    await picker.getByText('王芳', { exact: true }).waitFor();
+    assert.deepEqual(await picker.locator('.m2m-select').innerText().then(text => text.trim().split(/\s+/)), ['陈敏', '王芳']);
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
+    await picker.locator('input').first().click();
+    await page.evaluate(() => {
+      window.overlayState.members.options.push({ id: 73, label: '陈敏' });
+    });
+    const duplicateRows = page.getByText('陈敏（同名选项）', { exact: true });
+    await duplicateRows.first().waitFor({ timeout: 5000 });
+    assert.equal(await duplicateRows.count(), 2);
+    await picker.getByText('已选记录有同名项，仅凭名称无法区分。').waitFor();
+    await duplicateRows.last().click();
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765, 73]);
+    await page.evaluate(() => {
+      window.overlayState.members.options[2].label = '陈敏（项目部）';
+    });
+    assert.equal(await duplicateRows.count(), 0);
+    await picker.getByText('陈敏（项目部）', { exact: true }).waitFor();
+    assert.equal(await picker.getByText('已选记录有同名项，仅凭名称无法区分。').count(), 0);
+    await page.evaluate(() => { window.overlayState.members.ids = [11, 98765]; });
+    await picker.locator('input').first().fill('王');
+    await page.evaluate(() => { window.overlayState.members.status = 'failed'; });
+    await page.getByRole('button', { name: '重试查询' }).click({ timeout: 4000 });
+    await page.getByText('未找到匹配项，可更换关键词。', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await page.evaluate(() => window.overlayState.members.keyword), '王');
+    await page.evaluate(() => { window.overlayState.members.status = 'denied'; });
+    await page.getByText('当前账号无权读取候选列表。', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await page.getByRole('button', { name: '重试查询' }).count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
+    await page.evaluate(() => { window.overlayState.members = null; });
+    await picker.waitFor({ state: 'detached' });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const structuredButton = page.locator('#structured-prop-button');
   await structuredButton.click();
   const initialStructuredActivations = await page.evaluate(() => window.overlayState.structuredActivations);
@@ -169,10 +348,17 @@ try {
     for (const count of [0, 4, 40]) {
       await page.evaluate((rowCount) => {
         const columns = ['名称', '编号', '类别', '说明', '负责人', '部门'].map((label, index) => ({ label, name: 'field' + index }));
+        if (rowCount === 4) {
+          columns.push(
+            { name: 'active', label: '启用', type: 'boolean' },
+            { name: 'published', label: '发布时间', type: 'datetime', temporal: { kind: 'datetime', timezoneAuthority: 'user' } },
+            { name: 'effective', label: '生效日期', type: 'date', temporal: { kind: 'date', timezoneAuthority: 'not_applicable' } },
+          );
+        }
         window.overlayState.confirmed = null;
         window.overlayState.candidates = {
           open: true, loading: false, error: '', scopeChanged: false, selectedId: null,
-          keyword: '', title: '搜索更多', labels: {}, columns, createMode: 'none',
+          keyword: '', title: '搜索更多', labels: {}, columns: window.readCandidateColumns(columns), createMode: 'none',
           controls: {
             filters: Array.from({ length: rowCount === 4 ? 2 : 10 }, (_, i) => ({
               id: String(i), label: '筛选条件 ' + i, available: true, periods: [], defaultPeriods: [],
@@ -182,7 +368,12 @@ try {
           selection: { filters: {}, group: '', facets: {}, groupOffset: 0, rowOffsets: {} },
           rows: Array.from({ length: rowCount }, (_, i) => ({
             id: i + 1, label: '记录 ' + i,
-            values: Object.fromEntries(columns.map(({ name, label }) => [name, label + i])),
+            values: {
+              ...Object.fromEntries(columns.map(({ name, label }) => [name, label + i])),
+              active: [false, true, null, false][i],
+              published: '2026-12-31 18:30:00',
+              effective: '2026-12-31',
+            },
           })),
         };
       }, count);
@@ -218,9 +409,24 @@ try {
       if (count) {
         const rows = dialog.locator('[data-semantic-component="RelationSearchResult"]:visible');
         if (await rows.count() !== count) throw new Error('Missing relation candidates');
+        if (count === 4) {
+          const text = await rows.allTextContents();
+          if (!text[0].includes('2027-01-01 02:30') || !text[0].includes('2026-12-31') || text[0].includes('18:30')) {
+            throw new Error('Candidate publication time or effective date was displayed incorrectly');
+          }
+          if (!text[0].includes('否') || !text[1].includes('是') || /[是否]/.test(text[2])) {
+            throw new Error('Boolean candidate status did not distinguish false, true and missing');
+          }
+        }
         const last = rows.last();
-        await last.focus();
+        await rows.first().focus();
         await page.keyboard.press('Space');
+        if (width === 390) {
+          await last.locator('strong').click();
+        } else {
+          await page.keyboard.press('End');
+          if (!await last.evaluate(row => row === document.activeElement)) throw new Error('End did not focus the last candidate');
+        }
         if (await last.getAttribute('aria-selected') !== 'true') throw new Error('Keyboard selection failed');
         if (!await confirm.isEnabled()) throw new Error('Selected result cannot be confirmed');
         const scroll = await last.evaluate(row => {
@@ -238,7 +444,33 @@ try {
         if (await page.evaluate(() => window.overlayState.confirmed) !== count) throw new Error('Wrong relation confirmed');
       } else {
         await dialog.getByRole('heading', { name: '未找到匹配记录' }).waitFor();
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.controls.facets = [{ id: 'company', label: '公司', available: true, select: 'multi' }];
+          dialog.selection.facets = { company: [7] };
+          dialog.result = { rows: [], groups: [], facets: [{ id: 'company', status: 'available',
+            values: [{ id: 7, label: '甲公司', count: 12 }] }] };
+        });
+        const company = dialog.getByRole('checkbox', { name: '甲公司（12）' });
+        await company.waitFor();
         await search.fill('未匹配');
+        const selectedCompany = dialog.getByRole('checkbox', { name: '甲公司', exact: true });
+        assert.equal(await company.count(), 0, 'Changed keyword retained the previous candidate count');
+        assert.ok(await selectedCompany.isChecked());
+        await page.evaluate(() => { window.overlayState.relation.loading = true; });
+        assert.equal(await company.count(), 0);
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.loading = false;
+          dialog.error = '查询失败';
+        });
+        assert.equal(await company.count(), 0);
+        await page.evaluate(() => {
+          const dialog = window.overlayState.relation;
+          dialog.error = '';
+          dialog.result.facets[0].values[0].count = 0;
+        });
+        assert.ok(await dialog.getByRole('checkbox', { name: '甲公司（0）' }).isChecked());
         await page.keyboard.press('Tab');
         if (!await dialog.evaluate(node => node.contains(document.activeElement))) throw new Error('Focus escaped dialog');
         if (width === 390) await page.keyboard.press('Escape');
@@ -255,6 +487,28 @@ try {
       }
       console.log('[relation-dialog]', JSON.stringify(evidence));
     }
+  }
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => {
+      window.pagingRows = ['采购经办', '仓管', '项目经理'].map((label, index) => ({ id: index + 1, label, values: { name: label } }));
+      window.overlayState.candidates = { ...window.overlayState.candidates, selectedId: null, rows: window.pagingRows.slice(0, 2),
+        columns: [{ name: 'name', label: '角色' }], controls: undefined,
+        result: { rows: [], groups: [], facets: [], page: { offset: 0, total: 3, next: 2 } } };
+    });
+    await page.getByPlaceholder('选择关联记录').click();
+    await page.getByRole('button', { name: '搜索更多' }).click();
+    const dialog = page.locator('[data-professional-relation-lifecycle="search"]');
+    await dialog.getByText('显示第 1–2 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '下一页' }).click();
+    await dialog.getByText('显示第 3 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '上一页' }).click();
+    await dialog.getByText('显示第 1–2 条，共 3 条').waitFor();
+    await dialog.getByRole('button', { name: '下一页' }).click();
+    await dialog.getByRole('option', { name: /项目经理/ }).click();
+    await dialog.getByRole('button', { name: '选择', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.overlayState.confirmed), 3);
   }
 
   const pass = initialOverlayResidueCount === 0 && closedDrawerResidueCount === 0

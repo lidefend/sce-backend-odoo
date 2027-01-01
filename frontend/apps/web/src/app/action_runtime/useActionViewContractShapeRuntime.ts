@@ -63,6 +63,7 @@ type SortOption = {
 };
 
 type ListColumnOption = {
+  weightedRelation?: { declaration?: Dict; context?: Dict };
   activityExceptionIconField?: string;
   activityPreviewFields?: { summary?: string; state?: string; exception?: string };
   nativeLabelClasses?: Record<string, unknown>;
@@ -364,6 +365,9 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
           sortable: typeof sortableRaw === 'boolean' ? sortableRaw : undefined,
           type: type || undefined,
           widget: widget || undefined,
+          ...(widget === 'analytic_distribution' || field?.widgetOptions?.kind === 'weighted_relation' ? {
+            weightedRelation: { declaration: field?.widgetOptions, context: store?.snapshot.dataContract.dataMeta?.sourceContext?.context },
+          } : {}),
           ...(widget === 'kanban_activity' ? {
             activityPreviewFields: field?.widgetOptions?.activityPreviewFields as ListColumnOption['activityPreviewFields'],
           } : {}),

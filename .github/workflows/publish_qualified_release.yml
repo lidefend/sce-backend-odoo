@@ -1,0 +1,141 @@
+name: publish_qualified_release
+on:
+  workflow_run:
+    workflows: [release_candidate_gate]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qualified-release-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'lidefend/sce-backend-odoo' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/release_candidate_gate.yml' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    environment: release-publication
+    env:
+      EXPECTED_MAIN: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: release-condition-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ github.event.workflow_run.head_sha }}
+          path: .runtime/qualification
+      - name: Verify qualified main and exact producer evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_ID: ${{ github.event.workflow_run.id }}
+          GATE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED_MAIN"
+          PYTHONPATH=scripts/ci python3 - <<'PYTHON'
+          import json, os, subprocess
+          from pathlib import Path
+          from main_full_release_evidence import verify_evidence
+          head = os.environ["EXPECTED_MAIN"]
+          condition = json.loads(Path(".runtime/qualification/release-condition.json").read_text())
+          rows = [{"workflow": Path(r["workflow"]).name, "head_sha": head, "run_id": r["run_id"],
+                   "attempt": r["run_attempt"]} for r in condition["required_workflows"]]
+          rows.append({"workflow":"release_candidate_gate.yml","head_sha":head,
+                       "run_id":int(os.environ["GATE_ID"]), "attempt":int(os.environ["GATE_ATTEMPT"])})
+          tree = subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          evidence = verify_evidence({"expected_main":head,"expected_tree":tree,"workflows":rows})
+          Path(".runtime/qualification/verified.json").write_text(json.dumps(evidence))
+          PYTHON
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.17.0
+      - name: Prepare publication tools
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare pnpm@9.12.3 --activate
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/release-python"
+          "$RUNNER_TEMP/release-python/bin/pip" install jsonschema PyYAML
+          echo "$RUNNER_TEMP/release-python/bin" >> "$GITHUB_PATH"
+      - name: Restore the previous attempt of this release run
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="release-evidence-$GITHUB_RUN_ID-$((GITHUB_RUN_ATTEMPT - 1))"
+          present="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$previous" --jq '.total_count')"
+          if [[ "$present" == 1 ]]; then
+            gh run download "$GITHUB_RUN_ID" --name "$previous" --dir "$RUNNER_TEMP/previous-release"
+            prior="$RUNNER_TEMP/previous-release/artifacts/release/candidates"
+            if [[ -d "$prior" ]]; then
+              mkdir -p artifacts/release
+              cp -a "$prior" artifacts/release/
+            fi
+          fi
+      - name: Build, scan and publish the qualified version
+        env:
+          GH_TOKEN: ${{ secrets.SCE_RELEASE_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.SCE_GHCR_TOKEN }}
+          GITEE_KEY: ${{ secrets.SCE_GITEE_RELEASE_KEY }}
+          GITEE_KNOWN_HOSTS: ${{ vars.SCE_GITEE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GH_TOKEN:?configure SCE_RELEASE_TOKEN}" "${GHCR_TOKEN:?configure SCE_GHCR_TOKEN}" "${GITEE_KEY:?configure SCE_GITEE_RELEASE_KEY}" "${GITEE_KNOWN_HOSTS:?configure SCE_GITEE_KNOWN_HOSTS}"
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$GITEE_KEY" > "$RUNNER_TEMP/gitee-release-key"
+          printf '%s\n' "$GITEE_KNOWN_HOSTS" > "$RUNNER_TEMP/gitee-known-hosts"
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/gitee-known-hosts -o IdentitiesOnly=yes -i $RUNNER_TEMP/gitee-release-key"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_REPOSITORY_OWNER" --password-stdin
+          unset GHCR_TOKEN GITEE_KEY
+          test "$(gh api user --jq .login)" = "$GITHUB_REPOSITORY_OWNER"
+          gh auth setup-git
+          git remote set-url origin https://github.com/lidefend/sce-backend-odoo.git
+          git config --global user.name sce-release
+          git config --global user.email sce-release@users.noreply.github.com
+          git remote add gitee-mirror git@gitee.com:leegege/sce-product-odoo.git
+          python3 scripts/release/publish_qualified_release.py .runtime/qualification/release-condition.json "$EXPECTED_MAIN" workflow_dispatch .runtime/release-result.json
+          landing="$(jq -r '.version_pr_merge // empty' .runtime/release-result.json)"
+          if [[ -n "$landing" ]]; then
+            git pull --ff-only origin main
+            make release.main_full.dispatch EXPECTED_MAIN="$landing"
+          fi
+      - name: Remove disposable scanner caches before artifact discovery
+        if: always()
+        run: |
+          shopt -s nullglob
+          for cache in artifacts/release/candidates/*/attempts/*/trivy-cache; do
+            sudo rm -rf -- "$cache"
+          done
+      - name: Preserve candidate and publication evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .runtime/main-full-release/
+            .runtime/qualification/
+            .runtime/release-result.json
+            artifacts/release/candidates/
+            !artifacts/release/candidates/**/source-repository/**
+            !artifacts/release/candidates/**/trivy-cache/**
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn

@@ -11,8 +11,9 @@
                 <field name="parent_id" optional="hide"/>
                 <field name="level_type"/>
                 <field name="level"/>
-                <field name="boq_quantity_total" sum="清单工程量合计"/>
-                <field name="boq_amount_total" sum="清单金额合计"/>
+                <field name="allocation_quantity_display"/>
+                <field name="allocation_amount_direct" sum="本级分配金额合计"/>
+                <field name="boq_amount_total"/>
             </tree>
         </field>
     </record>

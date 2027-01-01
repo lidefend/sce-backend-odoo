@@ -131,6 +131,14 @@ export function readMany2oneIdentity(value: unknown): number | false | null {
   return null;
 }
 
+export function canApplyRelationSelection(editor: {
+  loading: boolean; creating?: boolean; stale: boolean; multiple: boolean;
+  field: { required: boolean }; selected: ReadonlySet<number>;
+}) {
+  return !editor.loading && !editor.creating && !editor.stale
+    && (editor.multiple || !editor.field.required || editor.selected.size > 0);
+}
+
 export function commitMany2oneSelection(
   previous: unknown, selected: ReadonlySet<number>, labels: ReadonlyMap<number, string>, required: boolean,
 ): { changed: false } | { changed: true; value: [number, string] | false } | null {

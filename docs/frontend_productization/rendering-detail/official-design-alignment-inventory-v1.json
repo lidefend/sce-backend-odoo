@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "f0dc2ffb82c2513c2fb8e4acbd1aa267a37f8b751a373acdf3d38b114847d629",
+  "inputDigest": "f1137a1638166c3ee181583f9145aa9296330f64afc574120fe7c9bdc073b4c5",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -444,6 +444,7 @@
       "appearance": "readonly-relation",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScButton.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
         "frontend/apps/web/src/components/template/FormSection.vue"
       ],
       "selectors": [
@@ -719,7 +720,7 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 242,
+    "formalStyleSourceCount": 241,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,

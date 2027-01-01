@@ -749,7 +749,8 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertIn(purchase_group, snapshot['capability_group_xmlids'])
         self.assertIn('work.my_queue', snapshot['handling_capability_keys'])
 
-        purchase_label = snapshot['capability_group_facts'][purchase_group]['label']
+        purchase_label = next(fact['label'] for fact in snapshot['business_capability_facts'].values()
+                              if fact.get('group_xmlid') == purchase_group)
         workbench_label = snapshot['handling_capability_facts']['work.my_queue']['label']
         labels = role.current_capabilities_text.splitlines()
         self.assertIn(purchase_label, labels)

@@ -5652,7 +5652,7 @@
       "referenced_by_files": [
         "make/frontend.mk"
       ],
-      "lines": 83
+      "lines": 90
     },
     {
       "script": "frontend_dev_incremental.py",
@@ -5689,7 +5689,7 @@
         "scripts/verify/test_incremental_environment.py",
         "scripts/verify/test_pr_publish_preflight.py"
       ],
-      "lines": 8459
+      "lines": 8465
     },
     {
       "script": "frontend_dev_process_isolation_guard.py",
@@ -6158,7 +6158,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_native_form_action_presentation_guard.py"
       ],
-      "lines": 185
+      "lines": 186
     },
     {
       "script": "frontend_navigation_access_runtime_ids.py",
@@ -12889,6 +12889,7 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/tenant_boundary.mk",
+        "scripts/release/qualified_version_pr.py",
         "scripts/release/test_product_release.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_product_release_version_guard.py"
@@ -18646,7 +18647,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 122
+      "lines": 123
     },
     {
       "script": "test_frontend_navigation_shell_guard.py",
@@ -22999,7 +23000,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 458
+      "lines": 459
     },
     {
       "script": "unified_page_contract_v2_regression_audit.py",

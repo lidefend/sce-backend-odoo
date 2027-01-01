@@ -499,7 +499,7 @@ export function relationSearchColumnsFromContract(dialog: Record<string, unknown
       requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
     }, '关系搜索缺少已声明的列。');
   }
-  return dialog.columns.map((row: { name?: unknown; label?: unknown }, index) => {
+  return dialog.columns.map((row: { name?: unknown; label?: unknown; type?: unknown; temporal?: unknown }, index) => {
     if (!row || typeof row.name !== 'string' || !row.name.trim()
       || typeof row.label !== 'string' || !row.label.trim()) {
       throw contractGapError({
@@ -509,7 +509,17 @@ export function relationSearchColumnsFromContract(dialog: Record<string, unknown
         requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
       }, '关系搜索的列缺少字段或标签。');
     }
-    return { name: row.name, label: row.label };
+    const column: RelationSearchColumn = { name: row.name, label: row.label };
+    if (typeof row.type === 'string') column.type = row.type;
+    const temporal = row.temporal;
+    if (temporal && typeof temporal === 'object' && 'kind' in temporal && 'timezoneAuthority' in temporal) {
+      if (column.type === 'datetime' && temporal.kind === 'datetime' && temporal.timezoneAuthority === 'user') {
+        column.temporalKind = 'datetime';
+      } else if (column.type === 'date' && temporal.kind === 'date' && temporal.timezoneAuthority === 'not_applicable') {
+        column.temporalKind = 'date';
+      }
+    }
+    return column;
   });
 }
 
