@@ -371,7 +371,6 @@ export function resolveContractV2ModifierValues(
     if (value === undefined && !Object.prototype.hasOwnProperty.call(snapshot, key)) return;
     merged[key] = value;
   });
-  if (store?.snapshot.dataContract.dataMeta?.sourceContext?.renderProfile === 'create') merged.id = false;
   return bindNativeFieldTypes(bindNativeContext(merged, store?.snapshot.dataContract.dataMeta?.sourceContext),
     store?.snapshot.dataContract.dataMeta?.nativeModifierFieldTypes, store?.snapshot.dataContract.dataMeta?.nativeModifierRelationSnapshots);
 }
