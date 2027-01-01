@@ -26,6 +26,8 @@ const server = await createServer({
         import { createApp, h, reactive } from 'vue';
         import { provideRuntimeTimeZone } from '/src/app/runtimeTimeZone';
         import { relationSearchColumnsFromContract } from '/src/pages/contractForm/relationDescriptor';
+        import { createPinia } from 'pinia';
+        import GlobalMessagePanel from '/src/components/GlobalMessagePanel.vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import Dialog from '/src/components/design-system/ScDialog.vue';
         import IntentConfirmationDialog from '/src/components/business/IntentConfirmationDialog.vue';
@@ -46,6 +48,7 @@ const server = await createServer({
             onSelect: () => { state.relation = state.candidates; },
           }),
           h('input', { id: 'after-relation' }),
+          state.showMessages && h(GlobalMessagePanel),
           h(IntentConfirmationDialog, { ref: dialog => { window.confirmDialog = dialog; } }),
           state.members && h(ManyToMany, {
             field: { name: 'user_ids', key: 'user_ids', label: '授权人员', readonly: state.members.readonly },
@@ -88,7 +91,7 @@ const server = await createServer({
           }),
           h(Dialog, { open: state.locked, title: '不可关闭', dismissible: false, onClose: () => { state.locked = false; state.closes += 1; } }, { default: () => h('p', '处理中') }),
           h(Dialog, { open: state.empty, title: '无控件', dismissible: false, onClose: () => { state.empty = false; } }, { default: () => h('p', '只读内容') }),
-        ]); } }).mount('#app');
+        ]); } }).use(createPinia()).mount('#app');
       `;
     },
   }],
@@ -145,6 +148,18 @@ try {
     for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame);
   });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'after-relation');
+  await page.evaluate(() => { window.overlayState.showMessages = true; });
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: '消息', exact: true }).click();
+    const messages = page.getByRole('dialog', { name: '消息', exact: true });
+    await messages.getByRole('button', { name: '刷新', exact: true }).click({ trial: true, timeout: 4000 });
+    await messages.getByPlaceholder('输入沟通内容').fill('草稿');
+    await messages.getByRole('button', { name: '发送', exact: true }).click({ trial: true, timeout: 4000 });
+    await messages.getByRole('button', { name: '关闭消息', exact: true }).click();
+    await messages.waitFor({ state: 'hidden' });
+  }
+  await page.evaluate(() => { window.overlayState.showMessages = false; });
   const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
