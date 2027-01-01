@@ -149,10 +149,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the final clean browser acceptance and agent ledger check on the completed P4 record, then freeze and publish the exact audit candidate.",
+  "next_exact_step": "Delivered by PR #1544 and Issue #1498 closed; governed runtime acceptance evidence is retained.",
   "id": "PROJECT-PROGRESS-1498-RUNTIME-20270101",
   "branch": "audit/project-progress-1498-runtime-20270101",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
   "record": "docs/ops/iterations/project_progress_1498_runtime_20270101.md"
 }

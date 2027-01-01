@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: PROJECT-PROGRESS-1498-RUNTIME-20270101
   title: "#1498 项目工作包维护与施工进度正式入口验收"
-  status: active
+  status: completed
   formal_product_layer: P4 ops delivery tool
   layer_target: 当前 main 已合并 P1 工作包维护与进度行为的安装态、正式浏览器和回读证据
   module: local.clean/sc_clean, scripts/verify, docs/ops/iterations

@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6e97fe9a5024be4defac1cbb3ff730f7071c2921",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-PROGRESS-1498.yaml",
+    ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
+    ".agent/goals/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101.yaml",
+    ".agent/runs/PROJECT-PROGRESS-1498/run.json",
+    ".agent/runs/PROJECT-PROGRESS-1498-RUNTIME-20270101/run.json",
+    ".agent/runs/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101/run.json",
+    "docs/ops/iterations/project_progress_1498_superseded_cleanup_20270101.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository-local governance metadata only; no product, database or remote branch mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.agent.ledger.unit and verify.pr.close.superseded",
+      "reason": "The cleanup changes active-run routing and lifecycle states consumed by the governance ledger and superseded-PR carrier guard."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-HEAD public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate",
+      "reason": "The governance cleanup must pass the protected PR checks for its exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This bookkeeping change does not establish release or deployment qualification."
+    }
+  },
+  "checks": {
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/PROJECT-PROGRESS-1498.yaml",
+        ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
+        ".agent/goals/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101.yaml",
+        ".agent/runs/PROJECT-PROGRESS-1498/run.json",
+        ".agent/runs/PROJECT-PROGRESS-1498-RUNTIME-20270101/run.json",
+        ".agent/runs/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101/run.json"
+      ],
+      "kind": "offline"
+    },
+    "superseded_close": {
+      "target": "verify.pr.close.superseded",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/ops/close_superseded_pr.py",
+        "scripts/ops/retire_historical_branch_refs.py",
+        "scripts/ops/test_close_superseded_pr.py",
+        "scripts/ops/test_retire_historical_branch_refs.py",
+        ".agent/active-runs.json",
+        ".agent/runs/PROJECT-PROGRESS-1498/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the governed carrier cleanup, require exact-HEAD protected checks, and merge it into main.",
+  "id": "PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101",
+  "branch": "audit/retire-1498-superseded-20270101",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-PROGRESS-1498-SUPERSEDED-CLEANUP-20270101.yaml",
+  "record": "docs/ops/iterations/project_progress_1498_superseded_cleanup_20270101.md"
+}
