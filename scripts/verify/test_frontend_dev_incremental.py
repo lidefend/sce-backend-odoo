@@ -55,6 +55,70 @@ from scripts.verify.frontend_style_system_guard import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class DictionaryDeliveryIterationTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.git("init", "-q")
+        self.runtime = "addons/smart_core/core/system_init_dictionary_data_helper.py"
+        self.regression = incremental.DICTIONARY_DELIVERY_TEST
+        self.paths = [self.runtime, self.regression]
+        for name in self.paths:
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        self.write(self.runtime, "def _fetch_home_blocks(): return 1")
+        self.write(self.regression, "class TestDictionaryScopeDelivery: pass")
+        self.git("add", ".")
+        self.git("-c", "user.email=test@example.org", "-c", "user.name=Test",
+                 "commit", "-qm", "baseline")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write(self.runtime, "def _fetch_home_blocks(): return 2")
+        self.write(self.regression, "class TestDictionaryScopeDelivery: value = 2")
+        self.scope = {"target": "verify.product.fact_closure.orm",
+                      "native_field_scope": {"head": "WORKTREE"}, "configuration_fact_scope": None}
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True)
+
+    def write(self, name, value):
+        (self.root / name).write_text(value + "\n")
+
+    def classify(self):
+        with mock.patch.object(incremental, "resolve_run", return_value=None), mock.patch.object(
+            incremental.contract_mechanism_impact, "product_fact_closure_scope", return_value=self.scope
+        ):
+            return incremental.product_fact_closure_scope_for_iteration(
+                self.paths, root=self.root, iteration_base=self.base)
+
+    def test_historical_proof_and_complete_consumer_delta_required(self):
+        self.assertEqual(self.classify(), self.scope)
+        with mock.patch.object(incremental, "verified_checkpoint_closure", return_value=True):
+            local = self.classify()
+            self.assertEqual(local["localOrmTarget"], "verify.changed_tests.orm")
+            self.assertEqual(local["verifiedHead"], self.base)
+            self.assertEqual(local["target"], self.scope["target"])
+            self.write("unlisted.xml", "<odoo/>")
+            self.assertEqual(self.classify(), self.scope)
+            (self.root / "unlisted.xml").unlink()
+            self.write(self.runtime, "def unrelated(): return 2")
+            self.assertEqual(self.classify(), self.scope)
+
+    def test_invalid_or_missing_log_cannot_replace_product_closure(self):
+        directory = self.root / ".runtime/test-baseline/1234"
+        directory.mkdir(parents=True)
+        row = {"head": self.base, "status": "passed", "dirty": "",
+               "native_field_scope": {"head": "WORKTREE"}}
+        (directory / "receipt.json").write_text(json.dumps(row))
+        with mock.patch.object(incremental.product_fact_closure_evidence, "validate_evidence",
+                               side_effect=ValueError("digest mismatch")) as validate:
+            self.assertFalse(incremental.verified_checkpoint_closure(self.root, self.base, self.scope))
+            validate.assert_not_called()
+            (directory / "odoo.log").write_text("invalid")
+            self.assertFalse(incremental.verified_checkpoint_closure(self.root, self.base, self.scope))
+            self.assertEqual(validate.call_args.kwargs["expected_head"], self.base)
+            self.assertTrue(validate.call_args.kwargs["require_clean_head"])
+
+
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def setUp(self) -> None:
         closure = mock.patch.object(

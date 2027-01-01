@@ -48,7 +48,7 @@ from scripts.ops.owned_logic_validation import (
     load_baseline as load_owned_logic_baseline,
 )
 from scripts.dev import changed_odoo_tests
-from scripts.ci import ci_path_ownership, contract_mechanism_impact
+from scripts.ci import ci_path_ownership, contract_mechanism_impact, product_fact_closure_evidence
 from scripts.test.product_fact_scope_transport import encode_scope
 from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
 
@@ -5294,11 +5294,88 @@ def select_targets(paths: list[str]) -> list[str]:
     return targets
 
 
+# These functions consume installed dictionary facts. The product-fact
+# classifier still owns the full branch at the remote integration gate.
+DICTIONARY_DELIVERY_METHODS = {
+    "addons/smart_core/core/dictionary_scope_projection.py": {"deliverable_scope_domain"},
+    "addons/smart_core/core/system_init_dictionary_data_helper.py": {
+        "_deliverable_rows", "_fetch_home_blocks", "_fetch_role_entries",
+    },
+    "addons/smart_construction_core/core_extension_system_init_rows.py": {
+        "build_home_block_contract_rows",
+    },
+}
+DICTIONARY_DELIVERY_TEST = "addons/smart_construction_core/tests/test_dictionary_scope_delivery.py"
+
+
+def local_dictionary_delivery_delta(root, paths, checkpoint, head):
+    changed = set(paths)
+    runtime = changed.intersection(DICTIONARY_DELIVERY_METHODS)
+    if not runtime or DICTIONARY_DELIVERY_TEST not in changed or not _full_sha(checkpoint):
+        return False
+    # Permit only the owning regression, guards and accompanying reports.
+    companions = {
+        DICTIONARY_DELIVERY_TEST,
+        "docs/audit/init_data_01/init_data_fact_inventory.json",
+        "docs/audit/init_data_01/init_data_fact_inventory.md",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "scripts/verify/system_init_dictionary_scope_guard.py",
+        "scripts/verify/test_dictionary_scope_projection.py",
+    }
+    if changed - runtime - companions:
+        return False
+    candidate = "HEAD" if head == "WORKTREE" else head
+    if not _is_ancestor(root, checkpoint, candidate):
+        return False
+    actual = (_paths_since(root, checkpoint) if head == "WORKTREE"
+              else _committed_paths_between(root, checkpoint, head))
+    if set(actual) != changed:
+        return False
+    for path in runtime:
+        methods, uncertain = contract_mechanism_impact._method_delta(
+            path, root=root, base=checkpoint, head=head,
+        )
+        if uncertain or not methods or not methods <= DICTIONARY_DELIVERY_METHODS[path]:
+            return False
+    return True
+
+
+def verified_checkpoint_closure(root, checkpoint, scope):
+    # The previous head supplies historical evidence only. Do not issue a
+    # product-fact receipt for the candidate without executing its closure.
+    for path in sorted((root / ".runtime/test-baseline").glob("[0-9]*/receipt.json"), reverse=True):
+        try:
+            raw = path.read_bytes()
+            row = json.loads(raw)
+            if (not isinstance(row, dict) or row.get("head") != checkpoint
+                    or row.get("dirty") != "" or row.get("status") != "passed"):
+                continue
+            native = scope["native_field_scope"]
+            # Offline historical replay names the commit. Local execution
+            # records WORKTREE, whose clean commit is bound by validate_evidence.
+            if native is not None:
+                recorded = row.get("native_field_scope")
+                if not isinstance(recorded, dict) or recorded.get("head") not in {"WORKTREE", checkpoint}:
+                    continue
+                native = {**native, "head": recorded["head"]}
+            product_fact_closure_evidence.validate_evidence(
+                raw, path.with_name("odoo.log").read_bytes(),
+                expected_head=checkpoint, require_clean_head=True, root=root,
+                expected_configuration_scope=scope["configuration_fact_scope"],
+                expected_native_field_scope=native,
+            )
+            return True
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return False
+
+
 def product_fact_closure_scope_for_iteration(
     paths: list[str],
     *,
     root: Path = ROOT,
     source_head: str = "WORKTREE",
+    iteration_base: str = "",
 ) -> dict | None:
     """Resolve one exact product-fact scope for planning and execution."""
     base = ""
@@ -5324,7 +5401,7 @@ def product_fact_closure_scope_for_iteration(
     except (RunError, ValueError, OSError, subprocess.CalledProcessError):
         pass
     try:
-        return contract_mechanism_impact.product_fact_closure_scope(
+        scope = contract_mechanism_impact.product_fact_closure_scope(
             scoped_paths,
             root=root,
             base=base,
@@ -5332,6 +5409,13 @@ def product_fact_closure_scope_for_iteration(
         )
     except (ValueError, OSError, subprocess.CalledProcessError):
         return None
+    try:
+        if (scope and local_dictionary_delivery_delta(root, paths, iteration_base, source_head)
+                and verified_checkpoint_closure(root, iteration_base, scope)):
+            return {**scope, "localOrmTarget": "verify.changed_tests.orm", "verifiedHead": iteration_base}
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        pass
+    return scope
 
 
 def product_fact_closure_targets_for_iteration(
@@ -5455,19 +5539,21 @@ def is_orm_target(target: str) -> bool:
 def require_sole_product_orm_target(targets, product_scope) -> None:
     if product_scope:
         selected = {target for target in targets if is_orm_target(target)}
-        if selected != {product_scope["target"]}:
+        local_target = product_scope.get("localOrmTarget", product_scope["target"])
+        if selected != {local_target}:
             raise RunError(
                 "product iteration requires the sole ORM target "
-                + product_scope["target"] + "; selected: " + ", ".join(sorted(selected))
+                + local_target + "; selected: " + ", ".join(sorted(selected))
             )
 
 
-def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT):
+def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT, iteration_base=""):
     # One frozen configuration decision per plan, not one Git/XML scan per path.
     product_fact_scope = product_fact_closure_scope_for_iteration(
         paths,
         root=root,
         source_head=source_head,
+        iteration_base=iteration_base,
     )
     scope = configuration_scope_for_iteration(paths, source_head=source_head)
     generation = generation_scope_for_iteration(paths, source_head=source_head)
@@ -5482,7 +5568,7 @@ def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT):
                                               ))) for path in paths}
 
 
-def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
+def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE", iteration_base: str = "",
                              root: Path = ROOT,
                              configuration_scope=_CONFIGURATION_SCOPE_UNSET,
                              generation_scope=_CONFIGURATION_SCOPE_UNSET,
@@ -5497,7 +5583,7 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
         product_fact_closure_scope_for_iteration(
             paths,
             root=root,
-            source_head=source_head,
+            source_head=source_head, iteration_base=iteration_base,
         )
         if product_fact_scope is _PRODUCT_FACT_SCOPE_UNSET
         else product_fact_scope
@@ -5508,7 +5594,7 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
             for target in select_targets(paths)
             if not is_orm_target(target)
         }
-        selected.add(closure["target"])
+        selected.add(closure.get("localOrmTarget", closure["target"]))
         if any(is_registry_audit_input(path) for path in paths):
             selected.add(REGISTRY_AUDIT_TARGET)
         if any(
@@ -6009,7 +6095,7 @@ def _historical_blob(root: Path, head: str, path: str) -> bytes:
     ).stdout
 
 
-def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> tuple[list[str], list[str]]:
+def _historical_iteration_partition(root: Path, head: str, paths: list[str], iteration_base: str = "") -> tuple[list[str], list[str]]:
     """Replay the committed local selector and its remote responsibility split."""
     source_path = "scripts/verify/frontend_dev_incremental.py"
     source = _historical_blob(root, head, source_path)
@@ -6026,7 +6112,8 @@ def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> 
     if not callable(selector) or not callable(partition):
         raise ValueError("historical verifier has no iteration responsibility selector")
     import inspect
-    selected = (selector(paths, source_head=head, root=root)
+    kwargs = {"iteration_base": iteration_base} if "iteration_base" in inspect.signature(selector).parameters else {}
+    selected = (selector(paths, source_head=head, root=root, **kwargs)
                 if "source_head" in inspect.signature(selector).parameters else selector(paths))
     if (
         not isinstance(selected, list)
@@ -6113,7 +6200,7 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
             return False
         if sorted(changed_paths) != _committed_paths_between(root, baseline, head):
             return False
-        expected_targets, expected_remote = _historical_iteration_partition(root, head, changed_paths)
+        expected_targets, expected_remote = _historical_iteration_partition(root, head, changed_paths, baseline)
         # A local checkpoint closes only the local lane. Remote obligations stay
         # explicit and cannot be used as passed local results or merge evidence.
         if (expected_targets != required
@@ -6342,10 +6429,11 @@ def selected_iteration_targets(
     paths: list[str],
     *,
     root: Path = ROOT,
+    iteration_base: str = "",
 ) -> set[str]:
     product_scope = product_fact_closure_scope_for_iteration(
         paths,
-        root=root,
+        root=root, iteration_base=iteration_base,
     )
     if product_scope:
         return set(select_iteration_targets(
@@ -6370,7 +6458,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     checks = check_states(root, run)
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
-    required = selected_iteration_targets(run, paths, root=root)
+    required = selected_iteration_targets(run, paths, root=root, iteration_base=checkpoint)
     registered = registered_iteration_targets(run, required)
     return print_plan(
         paths,
@@ -6403,6 +6491,7 @@ def print_plan(
     product_scope = product_fact_closure_scope_for_iteration(
         paths,
         root=root,
+        iteration_base=iteration_baseline_sha,
     )
     closure_targets = (
         [product_scope["target"]] if product_scope else None
@@ -6437,13 +6526,15 @@ def print_plan(
         blocked=blocked,
         include_all_exact=True,
     )
+    if product_scope and product_scope.get("localOrmTarget"):
+        reusable.discard(product_scope["localOrmTarget"])
     # Recorded checks explain reuse/staleness. They are not additional work for
     # this delta unless the current changed paths selected them.
     targets = set(required_targets)
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
-    path_targets = iteration_path_targets(paths, root=root)
+    path_targets = iteration_path_targets(paths, root=root, iteration_base=iteration_baseline_sha)
     unmapped_paths = [
         path
         for path in paths
@@ -6474,6 +6565,8 @@ def print_plan(
         "productFactScope": (
             {
                 "target": product_scope["target"],
+                **({key: product_scope[key] for key in ("localOrmTarget", "verifiedHead")}
+                   if "localOrmTarget" in product_scope else {}),
                 "scopeSha256": product_scope["scope_sha256"],
                 "residualRuntimePaths": product_scope[
                     "residual_runtime_paths"
@@ -7487,6 +7580,7 @@ def execute_targets(
     product_scope = product_fact_closure_scope_for_iteration(
         paths,
         root=root,
+        iteration_base=iteration_checkpoint_sha,
     )
     full_affected = [
         target
@@ -7539,11 +7633,9 @@ def execute_targets(
     reusable = sorted(
         (set(required_targets) & (reusable_targets or set())) - set(blocked)
     )
-    if product_scope and product_scope["target"] in reusable:
-        reusable = [
-            target for target in reusable
-            if target != product_scope["target"]
-        ]
+    if product_scope:
+        local_orm = product_scope.get("localOrmTarget", product_scope["target"])
+        reusable = [target for target in reusable if target != local_orm]
     reusable_results = {
         target: dict(row)
         for target, row in (reusable_results or {}).items()
@@ -7573,7 +7665,7 @@ def execute_targets(
             )
         )
     handoff_targets = set(handoff_results) if not handoff_missing else set()
-    path_targets = iteration_path_targets(paths, root=root)
+    path_targets = iteration_path_targets(paths, root=root, iteration_base=iteration_checkpoint_sha)
     targets = [
         target
         for target in required_targets
@@ -7620,6 +7712,8 @@ def execute_targets(
         "productFactScope": (
             {
                 "target": product_scope["target"],
+                **({key: product_scope[key] for key in ("localOrmTarget", "verifiedHead")}
+                   if "localOrmTarget" in product_scope else {}),
                 "scopeSha256": product_scope["scope_sha256"],
                 "residualRuntimePaths": product_scope[
                     "residual_runtime_paths"
@@ -7846,6 +7940,7 @@ def execute_targets(
             target: row
             for target, row in carried_results.items()
             if target not in (non_reusable_targets or set())
+            and target != (product_scope or {}).get("localOrmTarget")
             and (
                 not product_scope
                 or target != product_scope["target"]
@@ -8168,7 +8263,7 @@ def execute_worktree(
         paths = consumption["changed_paths"]
     excluded = validation_exclusion_targets(run)
     inclusions = validation_inclusion_targets(run)
-    required = selected_iteration_targets(run, paths)
+    required = selected_iteration_targets(run, paths, root=root, iteration_base=checkpoint)
     if consumption is not None and set(consumption["targets"]) & excluded:
         raise RunError("unified required Check conflicts with local exclusions")
     checks = check_states(root, run)
