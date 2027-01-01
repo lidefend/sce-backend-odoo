@@ -70,7 +70,12 @@ export function useModalLifecycle(options: {
 
   function restoreOpener(target: HTMLElement | null, generation: number, attempt = 0) {
     if (disposed || generation !== focusGeneration || options.open()) return;
-    if (!target?.isConnected) {
+    const active = document.activeElement;
+    // A parent modal owns focus again after its nested overlay closes.
+    // On the page, validation or navigation may already have focused another control.
+    const focusMovedOnPage = bodyLockDepth === 0 && active && active !== document.body
+      && active !== target && !resolveSurfaceElement(options.surface.value)?.contains(active);
+    if (!target?.isConnected || window.location.href !== openerUrl || focusMovedOnPage) {
       opener.value = null;
       return;
     }

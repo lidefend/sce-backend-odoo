@@ -133,6 +133,18 @@ try {
     await confirmation.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.activeElement?.id === 'opener');
   }
+  await page.locator('#opener').focus();
+  await page.evaluate(() => {
+    window.confirmDialog.confirm({ actionLabel: '确认授权' }).then(confirmed => {
+      if (confirmed) document.querySelector('#after-relation').focus();
+    });
+  });
+  await page.getByRole('dialog').getByRole('button', { name: '确认授权', exact: true }).click();
+  // Allow every scheduled close/restore frame to run after validation moved focus.
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame);
+  });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'after-relation');
   const picker = page.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });

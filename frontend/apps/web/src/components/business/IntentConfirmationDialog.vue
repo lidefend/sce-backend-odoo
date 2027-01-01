@@ -59,7 +59,7 @@ function complete(confirmed: boolean) {
 async function settle(confirmed: boolean) {
   const focusTarget = complete(confirmed);
   await nextTick();
-  focusTarget?.focus();
+  if (document.activeElement === document.body) focusTarget?.focus();
 }
 
 function cancel(owner?: object) {
