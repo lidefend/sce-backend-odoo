@@ -157,3 +157,21 @@ PR #1549，前进到 `dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2`，并再次修�
 `scripts/dev/local_test_runner.py`。PR #1542 通过受管两阶段入口同步形成候选
 `c6f333c7958b4a95b2b772e690dffe69c9955a36`；上一候选回执保留为历史，最终回执
 必须在当前候选上重新取得。
+
+最终精确候选为
+`82180a53382aa5b227faba36a1b8338b9ca4b9f3`，基线为
+`dcbc0fe14a5b9793b0a73f977644dd9ca1ed99c2`。在该候选上重新取得：
+
+- `make verify.business_foundation_ownership.orm`：PASS，18/18；重复升级后
+  77 条产品配置、4 条企业扩展、两条范围变体及企业编号格式保持；三阶段回执
+  `.runtime/test-baseline/1798781897048548955/receipt.json`。
+- `make verify.product.fact_closure.orm`：PASS，1/1；安装态事实与生成契约一致；
+  回执 `.runtime/test-baseline/1798782608073645706/receipt.json`。
+- `make ci.local.iteration`：PASS；24 个相等目标中由受管复用器实际执行 6 个、
+  复用 18 个，阻断 0、未运行 0；本轮执行非零测试 300。trusted scan 因当前
+  扫描权威发生变化，显式以 full 模式执行 secrets、personal、history 三类扫描。
+  汇总回执
+  `.runtime/frontend-dev-validation/executions/20270101T055706Z-836177-821778957/receipt.json`。
+
+三项回执均绑定候选 `82180a533`。后续仅文档/元数据提交不改变产品输入，发布候选
+仍需以推送后的精确 HEAD 四项远端 CI 和独立终审为准。
