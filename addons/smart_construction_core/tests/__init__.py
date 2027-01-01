@@ -117,6 +117,7 @@ from . import test_product_system_settings
 from . import test_data_permission_surface
 from . import test_data_permission_native_lowcode
 from . import test_product_numbering_rule
+from . import test_business_foundation_ownership
 from . import test_product_job
 from . import test_office_asset
 from . import test_product_message_notification

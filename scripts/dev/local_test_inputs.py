@@ -22,6 +22,7 @@ INCLUDE_PATHS = {
     "scripts/test/product_fact_scope_transport.py",
     "scripts/test/payment_approval_upgrade_rehearsal.py",
     "scripts/test/approval_default_ownership_upgrade_rehearsal.py",
+    "scripts/test/business_foundation_ownership_upgrade_rehearsal.py",
 }
 
 

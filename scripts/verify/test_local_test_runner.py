@@ -331,6 +331,8 @@ class LocalTestRunnerTest(unittest.TestCase):
             ('payment_approval_order', 'smart_core', False),
             ('approval_default_ownership', 'smart_construction_core', True),
             ('approval_default_ownership', 'smart_core', False),
+            ('business_foundation_ownership', 'smart_construction_core', True),
+            ('business_foundation_ownership', 'smart_core', False),
             ('unknown', 'smart_construction_core', False),
         ):
             with self.subTest(scenario=scenario, module=module), \
@@ -348,6 +350,8 @@ class LocalTestRunnerTest(unittest.TestCase):
             runner.upgrade_rehearsal_script('payment_approval_order', 'smart_core', database)
         with self.assertRaises(ValueError):
             runner.upgrade_rehearsal_script('approval_default_ownership', 'smart_core', database)
+        with self.assertRaises(ValueError):
+            runner.upgrade_rehearsal_script('business_foundation_ownership', 'smart_core', database)
         with patch.object(runner, 'profile') as profile:
             self.assertEqual(runner.main(['prepare', '--upgrade-scenario', 'payment_approval_order']), 2)
             profile.assert_not_called()
@@ -359,6 +363,14 @@ class LocalTestRunnerTest(unittest.TestCase):
             'SC_APPROVAL_OWNERSHIP_UPGRADE_PHASE',
             runner.upgrade_rehearsal_script(
                 'approval_default_ownership',
+                'smart_construction_core',
+                database,
+            ),
+        )
+        self.assertIn(
+            'SC_BUSINESS_FOUNDATION_UPGRADE_PHASE',
+            runner.upgrade_rehearsal_script(
+                'business_foundation_ownership',
                 'smart_construction_core',
                 database,
             ),
@@ -381,6 +393,18 @@ class LocalTestRunnerTest(unittest.TestCase):
             len(runner.upgrade_rehearsal_outcome(
                 ownership_log,
                 'approval_default_ownership',
+                database,
+            )),
+            3,
+        )
+        foundation_log = log.replace(
+            'APPROVAL_UPGRADE_EVIDENCE=',
+            'BUSINESS_FOUNDATION_UPGRADE_EVIDENCE=',
+        )
+        self.assertEqual(
+            len(runner.upgrade_rehearsal_outcome(
+                foundation_log,
+                'business_foundation_ownership',
                 database,
             )),
             3,

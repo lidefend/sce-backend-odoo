@@ -6,9 +6,15 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple
 
 from .dictionary_scope_projection import (
+    COMPANY_SCOPE,
     DELIVERED_SCOPES,
+    DISPOSITION_DELIVERED,
     DISPOSITION_UNKNOWN_SCOPE,
+    GLOBAL_BUCKET,
     authorized_company_references,
+    deliverable_scope_domain,
+    dictionary_payload_company_id,
+    relation_company_reference,
     scope_disposition,
 )
 from .source_authority import build_source_authority_contract
@@ -63,22 +69,69 @@ def _count_withheld(
     count_withheld_scope(withheld, f"{(scope_type or 'unknown').strip()}:{reason}")
 
 
-def _fetch_role_entries(
-    env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
+def _deliverable_rows(
+    env,
+    dictionary_type: str,
+    fields: List[str],
+    undelivered: Dict[str, int],
+    withheld: Dict[str, int],
+    authorized_companies: frozenset,
+    current_company_ref=None,
 ) -> List[dict]:
-    rows = env["sc.dictionary"].sudo().search_read(
-        [("type", "=", "role_entry"), ("active", "=", True)],
-        fields=["code", "name", "scope_type", "scope_ref", "value_json", "sequence"],
+    base_domain = [("type", "=", dictionary_type), ("active", "=", True)]
+    model = env["sc.dictionary"].sudo()
+    diagnostic_rows = model.search_read(
+        base_domain,
+        fields=["scope_type", "scope_ref", "company_id"],
+        order="id asc",
+    )
+    for row in diagnostic_rows:
+        scope_type = str(row.get("scope_type") or "").strip() or "global"
+        scope_ref = str(row.get("scope_ref") or "").strip()
+        _role_code, reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
+        if reason != DISPOSITION_DELIVERED:
+            _count_withheld(withheld, undelivered, scope_type, reason)
+    return model.search_read(
+        base_domain + deliverable_scope_domain(
+            authorized_companies,
+            current_company_ref=current_company_ref,
+        ),
+        fields=fields,
         limit=200,
         order="sequence asc, id asc",
     )
-    grouped: Dict[str, List[dict]] = {}
+
+
+def _fetch_role_entries(
+    env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
+) -> List[dict]:
+    rows = _deliverable_rows(
+        env,
+        "role_entry",
+        [
+            "code", "name", "scope_type", "scope_ref", "company_id",
+            "value_json", "sequence",
+        ],
+        undelivered,
+        withheld,
+        authorized_companies,
+    )
+    grouped: Dict[Tuple[str, int], List[dict]] = {}
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
-        role_code, reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        role_code, reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if role_code is None:
-            _count_withheld(withheld, undelivered, scope_type, reason)
             continue
         value_json = row.get("value_json") if isinstance(row.get("value_json"), dict) else {}
         entry_key = (
@@ -88,12 +141,15 @@ def _fetch_role_entries(
         )
         if not entry_key:
             continue
-        grouped.setdefault(role_code, []).append(
+        company_id = dictionary_payload_company_id(row)
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault((role_code, group_company_id), []).append(
             {
                 "entry_key": entry_key,
                 "entry_type": str(value_json.get("entry_type") or "menu").strip() or "menu",
                 "is_enabled": bool(value_json.get("is_enabled", True)),
                 "sequence": int(row.get("sequence") or 10),
+                "company_id": company_id or False,
             }
         )
 
@@ -101,27 +157,48 @@ def _fetch_role_entries(
         return []
 
     return [
-        {"role_code": role_code, "entries": entries}
-        for role_code, entries in sorted(grouped.items(), key=lambda item: str(item[0]))
+        {
+            "role_code": role_code,
+            "company_id": company_id or False,
+            "entries": entries,
+        }
+        for (role_code, company_id), entries in sorted(
+            grouped.items(), key=lambda item: (str(item[0][0]), item[0][1])
+        )
     ]
 
 
 def _fetch_home_blocks(
     env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
 ) -> List[dict]:
-    rows = env["sc.dictionary"].sudo().search_read(
-        [("type", "=", "home_block"), ("active", "=", True)],
-        fields=["code", "name", "scope_type", "scope_ref", "value_json", "sequence"],
-        limit=200,
-        order="sequence asc, id asc",
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
     )
-    grouped: Dict[str, List[Tuple[int, str]]] = {}
+    rows = _deliverable_rows(
+        env,
+        "home_block",
+        [
+            "code", "name", "scope_type", "scope_ref", "company_id",
+            "value_json", "sequence",
+        ],
+        undelivered,
+        withheld,
+        authorized_companies,
+        current_company_ref=current_company,
+    )
+    grouped: Dict[Tuple[str, int], List[Tuple[int, str, Any]]] = {}
     for row in rows:
         scope_type = str(row.get("scope_type") or "").strip() or "global"
         scope_ref = str(row.get("scope_ref") or "").strip()
-        role_code, reason = scope_disposition(scope_type, scope_ref, authorized_companies)
+        if scope_type == COMPANY_SCOPE and scope_ref != current_company:
+            continue
+        role_code, reason = scope_disposition(
+            scope_type,
+            scope_ref,
+            authorized_companies,
+            relation_company_reference(row.get("company_id")),
+        )
         if role_code is None:
-            _count_withheld(withheld, undelivered, scope_type, reason)
             continue
 
         value_json = row.get("value_json") if isinstance(row.get("value_json"), dict) else {}
@@ -138,18 +215,36 @@ def _fetch_home_blocks(
             continue
 
         sequence = int(row.get("sequence") or 10)
-        grouped.setdefault(role_code, []).append((sequence, block_key))
+        company_id = dictionary_payload_company_id(row)
+        group_company_id = 0 if role_code == GLOBAL_BUCKET else company_id
+        grouped.setdefault(
+            (role_code, group_company_id),
+            [],
+        ).append((sequence, block_key, company_id or False))
 
     if not grouped:
         return []
 
-    return [
-        {
+    result = []
+    for (role_code, company_id), blocks in sorted(
+        grouped.items(), key=lambda item: (str(item[0][0]), item[0][1])
+    ):
+        block_keys = []
+        seen = set()
+        for _sequence, block_key, _owner in sorted(
+            blocks,
+            key=lambda item: (item[0], item[1], item[2]),
+        ):
+            if block_key in seen:
+                continue
+            seen.add(block_key)
+            block_keys.append(block_key)
+        result.append({
             "role_code": role_code,
-            "blocks": [item[1] for item in sorted(blocks, key=lambda pair: (pair[0], pair[1]))],
-        }
-        for role_code, blocks in sorted(grouped.items(), key=lambda item: str(item[0]))
-    ]
+            "company_id": company_id or False,
+            "blocks": block_keys,
+        })
+    return result
 
 
 def apply_dictionary_startup_data(env, data: Dict[str, Any]) -> Dict[str, Any]:

@@ -13,11 +13,11 @@
     "smart_construction_demo.sc_demo_exec_receipt_treasury_ledger",
     "smart_construction_demo.sc_demo_treasury_ledger_070_daily"
   ],
-  "fact_record_count": 5447,
+  "fact_record_count": 5452,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "248634018d5677584a81e9df5ee4559e0ff8eea442ce3de009efafd21896070b",
+  "fact_record_sha256": "ad820a6fc060429b1f804264625a9cd86c06cb7de283ebf61e617d28254cc036",
   "identity": {
-    "source_digest": "9f86d18c64cdda22acd921f50391022962663f758c8d2108de8e49c708fe2679"
+    "source_digest": "f603334dc3db151ed2e1851bd20eed9a4ec14db003ac1d4ea70d203e00297af7"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -255,6 +255,7 @@
     "addons/smart_construction_core/migrations/17.0.0.199/pre-migrate.py",
     "addons/smart_construction_core/migrations/17.0.0.202/pre-migrate.py",
     "addons/smart_construction_core/migrations/17.0.0.204/pre-migrate.py",
+    "addons/smart_construction_core/migrations/17.0.0.205/post-migrate.py",
     "addons/smart_construction_core/models/__init__.py",
     "addons/smart_construction_core/models/core/__init__.py",
     "addons/smart_construction_core/models/core/boq.py",
@@ -920,6 +921,7 @@
     "addons/smart_core/core/contract_runtime/native_widget_contract.py",
     "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
     "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+    "addons/smart_core/core/contract_section_result.py",
     "addons/smart_core/core/contract_slo_persistence.py",
     "addons/smart_core/core/contract_slo_telemetry.py",
     "addons/smart_core/core/contract_source_extensions.py",
@@ -1886,9 +1888,9 @@
   "schema": "sce.init_data_fact_inventory.v1",
   "summary": {
     "by_layer": {
-      "L0": 4152,
-      "L1": 514,
-      "L2": 178,
+      "L0": 4153,
+      "L1": 517,
+      "L2": 179,
       "L3": 6,
       "L4": 26,
       "L5": 571
@@ -1897,7 +1899,7 @@
       "sc_norm_engine": 40,
       "smart_construction_bootstrap": 8,
       "smart_construction_bundle": 8,
-      "smart_construction_core": 4531,
+      "smart_construction_core": 4536,
       "smart_construction_demo": 571,
       "smart_construction_portal": 6,
       "smart_construction_scene": 71,
@@ -1908,21 +1910,21 @@
     "by_recommendation": {
       "COMPLETE": 55,
       "ISOLATE": 571,
-      "KEEP": 3156,
-      "MERGE": 1346,
+      "KEEP": 3158,
+      "MERGE": 1348,
       "NORMALIZE": 155,
-      "TEMPLATE": 164
+      "TEMPLATE": 165
     },
     "csv_records": 892,
-    "dynamic_unknown_count": 432,
-    "fact_rows": 5447,
+    "dynamic_unknown_count": 436,
+    "fact_rows": 5452,
     "hook_producers": 8,
-    "initialization_source_files": 1438,
+    "initialization_source_files": 1440,
     "issue_counts": {
       "action_target": 582,
       "ascii_only_user_label": 205,
       "duplicate_model_code": 24,
-      "duplicate_model_name": 62,
+      "duplicate_model_name": 64,
       "missing_user_visible_name": 187,
       "not_registered_in_declared_profile": 11,
       "profiles": 119,
@@ -1931,9 +1933,9 @@
       "technical_base_name": 2,
       "technical_base_xmlid": 6
     },
-    "migration_producers": 20,
-    "model_logic_producers": 209,
+    "migration_producers": 21,
+    "model_logic_producers": 212,
     "seed_producers": 130,
-    "xml_records": 3952
+    "xml_records": 3953
   }
 }

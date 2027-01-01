@@ -1,4 +1,4 @@
-<odoo>
+<odoo noupdate="1">
     <record id="seq_sc_tax_certificate_registration" model="ir.sequence">
         <field name="name">外经证登记单号</field>
         <field name="code">sc.tax.certificate.registration</field>

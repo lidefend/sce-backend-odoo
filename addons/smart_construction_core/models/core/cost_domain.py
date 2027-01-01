@@ -461,12 +461,43 @@ class ProjectCostCode(models.Model):
     level = fields.Integer("层级", compute="_compute_hierarchy", store=True, recursive=True)
     active = fields.Boolean("有效", default=True)
     path_display = fields.Char("路径", compute="_compute_hierarchy", store=True, recursive=True)
+    is_product_default = fields.Boolean(
+        "产品标准",
+        index=True,
+        readonly=True,
+        copy=False,
+        help="由产品交付并随版本维护；企业可新增成本科目，但不能修改产品标准。",
+    )
 
     note = fields.Char("说明")
 
     _sql_constraints = [
         ("code_unique", "unique(code)", "成本科目编码必须唯一。"),
     ]
+
+    def _sc_is_product_maintainer(self):
+        return self.env.su or self.env.user.has_group("base.group_system")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        maintainer = self._sc_is_product_maintainer()
+        normalized = []
+        for raw_values in vals_list:
+            values = dict(raw_values)
+            if not maintainer:
+                if values.get("is_product_default"):
+                    raise AccessError("产品成本科目只能由产品发布管理维护。")
+                values["is_product_default"] = False
+            normalized.append(values)
+        return super().create(normalized)
+
+    def write(self, values):
+        if not self._sc_is_product_maintainer():
+            if "is_product_default" in values:
+                raise AccessError("产品成本科目来源不能由企业配置修改。")
+            if any(self.mapped("is_product_default")):
+                raise AccessError("产品成本科目只能由产品发布管理维护。")
+        return super().write(values)
 
     @api.model
     def _get_or_create_standard_code(self, code, name, cost_type, note):
@@ -486,7 +517,13 @@ class ProjectCostCode(models.Model):
             if not cost_code.active:
                 cost_code.active = True
             return cost_code
-        return self.sudo().create({"code": code, "name": name, "type": cost_type, "note": note})
+        return self.sudo().create({
+            "code": code,
+            "name": name,
+            "type": cost_type,
+            "note": note,
+            "is_product_default": True,
+        })
 
     @api.depends("parent_id", "parent_id.level", "parent_id.path_display", "code", "name")
     def _compute_hierarchy(self):
@@ -499,6 +536,10 @@ class ProjectCostCode(models.Model):
                 rec.path_display = f"{rec.code} {rec.name}" if rec.code else rec.name
 
     def unlink(self):
+        if not self._sc_is_product_maintainer() and any(
+            self.mapped("is_product_default")
+        ):
+            raise AccessError("产品成本科目不能由企业配置删除。")
         self._sc_raise_delete_blockers(action_label="删除成本科目")
         return super().unlink()
 
