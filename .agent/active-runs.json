@@ -261,6 +261,7 @@
     "fix/daily-runtime-product-version-ssh-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129/run.json",
     "fix/daily-runtime-schema-recovery-order-20261129": ".agent/runs/DAILY-RUNTIME-SCHEMA-RECOVERY-ORDER-20261129/run.json",
     "fix/daily-scene-surface-reconcile-20261210": ".agent/runs/DAILY-SCENE-SURFACE-RECONCILE-01-20261210/run.json",
+    "fix/daily-source-deploy-20270101": ".agent/runs/DAILY-SOURCE-DEPLOY-20270101/run.json",
     "fix/daily-tenant-namespace-projection-target-20261211": ".agent/runs/DAILY-TENANT-RESET-01-20261211/run.json",
     "fix/daily-version-line-transition-20261220": ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json",
     "fix/delivery-lanes-orchestration-20261023": ".agent/runs/DELIVERY-LANES-ORCHESTRATION-20261023/run.json",

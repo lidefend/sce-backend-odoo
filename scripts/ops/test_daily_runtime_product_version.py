@@ -1,7 +1,4 @@
 import importlib.util
-import json
-import sys
-import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -161,96 +158,28 @@ class DailyRuntimeProductVersionTest(unittest.TestCase):
         self.assertIn("demo platform_control", command[-1])
 
 
-class DailyStablePublicationTest(unittest.TestCase):
-    """Read the existing publisher's manifest and release notes with offline remotes."""
+class DailySourceVersionTest(unittest.TestCase):
+    def test_stable_source_revision_does_not_require_formal_publication(self):
+        for expected_sha in ("a" * 40, "b" * 40):
+            with self.subTest(expected_sha=expected_sha), \
+                    mock.patch.object(MODULE.subprocess, "check_output", return_value="2.0.1\n") as git:
+                self.assertEqual(MODULE.source_version(Path("/source"), expected_sha), "2.0.1")
+                git.assert_called_once_with(
+                    ["git", "show", expected_sha + ":VERSION"],
+                    cwd=Path("/source"),
+                    text=True,
+                )
 
-    def setUp(self):
-        with mock.patch.object(sys, "path", [str(MODULE.ROOT / "scripts/release"), *sys.path]):
-            import release_publication as pub
-        self.pub = pub
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name).resolve()
-        self.sha, self.tree = "a" * 40, "b" * 40
-        self.version = "9.8.7"
-        attempt = self.root / "artifacts/release/candidates" / self.version / "publications" / pub.publication_id()
-        attempt.mkdir(parents=True)
-        self.report = attempt / "publication-report.json"
-        self.manifest = attempt / "publication-manifest.json"
-        candidate = pub.publication_id()
-        tag = "v" + self.version
-        release = {"tag": tag, "url": "https://example.invalid/releases/" + tag}
-        identity = {
-            "version": self.version, "candidate_source_sha": self.sha, "candidate_source_tree": self.tree,
-            "candidate_attempt_id": candidate, "publication_tool_source_sha": "d" * 40,
-            "expected_live_main_sha": "e" * 40, "candidate_frontend_image_content_id": "sha256:" + "f" * 64,
-        }
-        for key in ("manifest", "report", "archive", "sbom", "frontend_archive", "frontend_sbom"):
-            identity["candidate_" + key + "_sha256"] = "c" * 64
-        external = {"release": release, "tags": {"github": self.sha, "gitee": self.sha}}
-        for group, registry, letter in (("registry", pub.REGISTRY_REPOSITORY, "a"),
-                                        ("frontend_registry", pub.FRONTEND_REGISTRY_REPOSITORY, "b")):
-            external[group] = {"digest": "sha256:" + letter * 64,
-                               "tags": [f"{registry}:{self.version}", f"{registry}:sha-{self.sha[:12]}"]}
-        report = {
-            "schema_version": "release_publication_report.v1", "state": "PUBLICATION_COMPLETE",
-            "publication_attempt_id": attempt.name, "PUBLICATION_COMPLETE": True,
-            "identity": identity, "external": external,
-        }
-        writer = mock.Mock(attempt_dir=attempt, state=report, version=self.version,
-                           candidate_attempt_id=candidate, expected_source_sha=self.sha)
-        writer.read_frontend_registry.return_value = external["frontend_registry"]
-        report["publication_manifest"] = pub.Publication.write_publication_manifest(writer, report)
-        self.report.write_text(json.dumps(report))
-        body = pub.Publication.release_notes(
-            writer, report, external["registry"]["digest"], external["frontend_registry"]["digest"]
-        ).read_text()
-        self.release = {"tagName": tag, "isDraft": False, "isPrerelease": False, "url": release["url"], "body": body}
-        backend = mock.patch.object(pub, "ExternalBackend", autospec=True)
-        self.backend = backend.start().return_value
-        self.addCleanup(backend.stop)
-        self.backend.release.return_value = self.release
-        self.backend.tag_commit.return_value = self.sha
+    def test_source_version_still_requires_the_exact_declared_version(self):
+        with mock.patch.object(MODULE.subprocess, "check_output", return_value="not-a-version"):
+            with self.assertRaisesRegex(MODULE.ProductVersionError, "DAILY_PRODUCT_VERSION_INVALID"):
+                MODULE.source_version(Path("/source"), "a" * 40)
 
-    def read(self, sha=None, tree=None):
-        with mock.patch.object(MODULE.subprocess, "check_output", side_effect=[self.version, tree or self.tree]):
-            return MODULE.source_version(self.root, sha or self.sha)
-
-    def test_publication_proves_the_exact_source_even_when_tool_and_main_differ(self):
-        self.assertEqual(self.read(), self.version)
-        self.assertEqual(self.backend.tag_commit.call_args_list, [
-            mock.call("origin", "v9.8.7"), mock.call("gitee-mirror", "v9.8.7"),
-        ])
-
-    def test_unpublished_child_or_wrong_tree_cannot_inherit_a_stable_version(self):
-        for kwargs in ({"sha": "e" * 40}, {"tree": "d" * 40}):
-            with self.assertRaisesRegex(MODULE.ProductVersionError, "IDENTITY_MISMATCH"):
-                self.read(**kwargs)
-        self.report.unlink()
-        with self.assertRaisesRegex(MODULE.ProductVersionError, "COMPLETE_REQUIRED"):
-            self.read()
-        self.backend.tag_commit.assert_not_called()
-
-    def test_mismatched_manifest_and_artifacts_fail_closed(self):
-        self.manifest.write_text(self.manifest.read_text() + " ")
-        with self.assertRaisesRegex(MODULE.ProductVersionError, "IDENTITY_MISMATCH"):
-            self.read()
-        report = json.loads(self.report.read_text())
-        report["publication_manifest"]["sha256"] = self.pub.sha256_file(self.manifest)
-        report["external"]["frontend_registry"]["digest"] = "sha256:" + "e" * 64
-        self.report.write_text(json.dumps(report))
-        with self.assertRaisesRegex(MODULE.ProductVersionError, "ARTIFACT_MISMATCH"):
-            self.read()
-
-    def test_one_stale_tag_or_prerelease_or_wrong_release_body_fails_closed(self):
-        self.backend.tag_commit.side_effect = [self.sha, "d" * 40]
-        with self.assertRaisesRegex(MODULE.ProductVersionError, "TAG_MISMATCH"):
-            self.read()
-        self.backend.tag_commit.side_effect = None
-        for change in ({"isDraft": True}, {"isPrerelease": True}, {"body": self.sha}, {"tagName": "v9.8.8"}):
-            self.backend.release.return_value = {**self.release, **change}
-            with self.assertRaisesRegex(MODULE.ProductVersionError, "RELEASE_MISMATCH"):
-                self.read()
+    def test_unavailable_source_revision_still_fails_closed(self):
+        error = MODULE.subprocess.CalledProcessError(1, ["git", "show"])
+        with mock.patch.object(MODULE.subprocess, "check_output", side_effect=error):
+            with self.assertRaisesRegex(MODULE.ProductVersionError, "SOURCE_UNAVAILABLE"):
+                MODULE.source_version(Path("/source"), "a" * 40)
 
 
 if __name__ == "__main__":

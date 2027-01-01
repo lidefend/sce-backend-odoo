@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind daily deployment to the selected commit and its published version."""
+"""Bind daily source deployment to the selected commit and its declared version."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import os
 import re
 import shlex
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -26,88 +25,6 @@ class ProductVersionError(RuntimeError):
     pass
 
 
-def _verify_publication(repository: Path, version: str, revision: str, tree: str) -> None:
-    # Only the publisher's completed attempt links a local manifest to both
-    # annotated tags and the externally published GitHub Release.
-    sys.path.insert(0, str(ROOT / "scripts" / "release"))
-    try:
-        import release_publication as publisher
-    except ImportError as exc:
-        raise ProductVersionError("DAILY_PUBLICATION_READER_UNAVAILABLE") from exc
-    finally:
-        sys.path.pop(0)
-
-    attempts = repository / "artifacts" / "release" / "candidates" / version / "publications"
-    if attempts.resolve() != attempts:
-        raise ProductVersionError("DAILY_PUBLICATION_PATH_INVALID")
-    try:
-        completed = []
-        for path in attempts.glob("*/publication-report.json"):
-            if path.parent.is_symlink() or not publisher.ATTEMPT_ID.fullmatch(path.parent.name):
-                raise ProductVersionError("DAILY_PUBLICATION_PATH_INVALID")
-            report = publisher.load_json(path, "publication report")
-            if report.get("state") == "PUBLICATION_COMPLETE":
-                completed.append((path.parent, report))
-        if len(completed) != 1:
-            raise ProductVersionError("DAILY_PUBLICATION_COMPLETE_REQUIRED")
-        attempt, report = completed[0]
-        manifest_path = attempt / "publication-manifest.json"
-        manifest = publisher.load_json(manifest_path, "publication manifest")
-        tag = "v" + version
-        identity = report["identity"]
-        external = report["external"]
-        if (
-            report["schema_version"] != "release_publication_report.v1"
-            or report["PUBLICATION_COMPLETE"] is not True
-            or report["publication_attempt_id"] != attempt.name
-            or report["publication_manifest"] != {
-                "path": manifest_path.name, "sha256": publisher.sha256_file(manifest_path),
-            }
-            or manifest["schema_version"] != "release_publication_manifest.v1"
-            or manifest["publication_attempt_id"] != attempt.name
-            or not publisher.ATTEMPT_ID.fullmatch(manifest["candidate_attempt_id"])
-            or manifest["candidate_attempt_id"] != identity["candidate_attempt_id"]
-            or not (manifest["version"] == identity["version"] == version)
-            or not (manifest["source_sha"] == identity["candidate_source_sha"] == revision)
-            or not (manifest["source_tree"] == identity["candidate_source_tree"] == tree)
-            or not (manifest["release_tag"] == external["release"]["tag"] == tag)
-            or external["tags"] != {"github": revision, "gitee": revision}
-            or manifest["github_tag_commit"] != revision or manifest["gitee_tag_commit"] != revision
-        ):
-            raise ProductVersionError("DAILY_PUBLICATION_IDENTITY_MISMATCH")
-        digests = set()
-        evidence = [revision, tree, attempt.name, manifest["candidate_attempt_id"]]
-        for key in ("manifest", "report", "archive", "sbom", "frontend_archive", "frontend_sbom"):
-            field = "candidate_" + key + "_sha256"
-            if not publisher.CHECKSUM.fullmatch(manifest[field]) or manifest[field] != identity[field]:
-                raise ProductVersionError("DAILY_PUBLICATION_ARTIFACT_MISMATCH")
-            if key != "manifest":
-                evidence.append(manifest[field])
-        for group, registry in (("registry", publisher.REGISTRY_REPOSITORY),
-                                ("frontend_registry", publisher.FRONTEND_REGISTRY_REPOSITORY)):
-            digest = manifest[group + "_digest"]
-            tags = [f"{registry}:{version}", f"{registry}:sha-{revision[:12]}"]
-            if (not publisher.DIGEST.fullmatch(digest) or digest in digests
-                    or manifest[group + "_repository"] != registry
-                    or manifest[group + "_tags"] != tags or external[group]["tags"] != tags
-                    or external[group]["digest"] != digest):
-                raise ProductVersionError("DAILY_PUBLICATION_ARTIFACT_MISMATCH")
-            digests.add(digest)
-            evidence.append(f"{registry}@{digest}")
-        backend = publisher.ExternalBackend()
-        if any(backend.tag_commit(remote, tag) != revision
-               for remote in (publisher.GITHUB_REMOTE, publisher.GITEE_REMOTE)):
-            raise ProductVersionError("DAILY_PUBLICATION_TAG_MISMATCH")
-        release = backend.release(tag)
-        if (not release or release["tagName"] != tag or release["isDraft"] is not False
-                or release["isPrerelease"] is not False or not release["url"]
-                or not (release["url"] == manifest["release_url"] == external["release"]["url"])
-                or not all(value in release["body"] for value in evidence)):
-            raise ProductVersionError("DAILY_PUBLICATION_RELEASE_MISMATCH")
-    except (publisher.PublicationError, KeyError, TypeError, OSError) as exc:
-        raise ProductVersionError("DAILY_PUBLICATION_EVIDENCE_INVALID") from exc
-
-
 def source_version(repository: Path, expected_sha: str) -> str:
     if not FULL_SHA.fullmatch(expected_sha):
         raise ProductVersionError("DAILY_PRODUCT_VERSION_EXPECTED_SHA_INVALID")
@@ -118,11 +35,6 @@ def source_version(repository: Path, expected_sha: str) -> str:
         match = VERSION.fullmatch(version)
         if not match:
             raise ProductVersionError("DAILY_PRODUCT_VERSION_INVALID")
-        if not match.group(2):
-            tree = subprocess.check_output(
-                ["git", "rev-parse", expected_sha + "^{tree}"], cwd=repository, text=True,
-            ).strip()
-            _verify_publication(repository, version, expected_sha, tree)
         return version
     except (subprocess.CalledProcessError, OSError) as exc:
         raise ProductVersionError("DAILY_PRODUCT_VERSION_SOURCE_UNAVAILABLE") from exc
