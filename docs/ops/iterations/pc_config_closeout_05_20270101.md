@@ -126,3 +126,20 @@ squash merge 为 main `8340cd1c45edfacd92fa0f6f5abc54e626727184`，获批源码�
 `4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f`。PR #1542 已通过受管 merge-main
 同步该精确主线并形成候选 `6f50c3cf1177ba58e3073770918ce4a2235e46e9`；产品源码
 树未因同步改变。最终回执必须绑定该候选重新取得，不能沿用上一主线的结果。
+
+最终验证候选为
+`cfedc3898ad71fe4128418ecc70a1a98dfcee5ab`，其对当前 main
+`4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f` 的基线绑定与上面的同步候选一致。
+在该精确候选上重新取得：
+
+- `make verify.business_foundation_ownership.orm`：PASS，18/18；真实完成
+  `prepare → after_upgrade_1 → after_upgrade_2`；回执
+  `.runtime/test-baseline/1798777028001617693/receipt.json`。
+- `make verify.product.fact_closure.orm`：PASS，1/1；安装态事实与生成契约一致；
+  回执 `.runtime/test-baseline/1798777849714519650/receipt.json`。
+- `make ci.local.iteration`：PASS；执行 24 个受影响目标，复用 0 个，阻断 0 个，
+  未运行 0 个，非零测试合计 1075；执行器因当前候选不能证明远端覆盖身份，将
+  trusted scan 显式按 full 模式执行；汇总回执
+  `.runtime/frontend-dev-validation/executions/20270101T043131Z-3813546-777729198/receipt.json`。
+
+以上为本地精准验证。PR 合并仍以待发布提交的四项精确 HEAD 远端 CI 和独立终审为准。

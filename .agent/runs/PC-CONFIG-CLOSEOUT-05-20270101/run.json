@@ -147,7 +147,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the final validation record, push the synchronized R1 candidate and collect exact-head required CI for final independent review.",
+  "next_exact_step": "Commit the final validation record, publish Draft PR #1542 through the governed entrypoint, and collect exact-head required CI for final independent review.",
   "id": "PC-CONFIG-CLOSEOUT-05-20270101",
   "branch": "feature/pc-config-closeout-05-20270101",
   "status": "verification_pending",
