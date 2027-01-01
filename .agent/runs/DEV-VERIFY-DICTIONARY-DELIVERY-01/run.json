@@ -12,7 +12,9 @@
     ".agent/runs/DEV-VERIFY-DICTIONARY-DELIVERY-01/run.json",
     "docs/ops/iterations/dev_verify_dictionary_delivery_01.md",
     "scripts/verify/frontend_dev_incremental.py",
-    "scripts/verify/test_frontend_dev_incremental.py"
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_run_changed_odoo_tests.py"
   ],
   "environment": {
     "kind": "offline",
@@ -42,6 +44,14 @@
       "inputs": [
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "changed_classes": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
       ]
     }
   },

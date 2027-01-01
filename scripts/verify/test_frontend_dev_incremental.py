@@ -7350,6 +7350,10 @@ class RunScopedPlannerTest(unittest.TestCase):
                 'reuseReason': 'verified source row',
             }),
         )
+        self.assertEqual(iteration_scope(fixture.root, fixture.run),
+                         (checkpoint, "verified_incremental_receipt", []))
+        self.assertEqual(iteration_scope(fixture.root, fixture.run, replay_closed_delta=True),
+                         (fixture.run["baseline_sha"], "run_baseline", checkpoint_paths))
         fixture.write(latest_path, 'latest')
         fixture.git('add', '.')
         fixture.git('commit', '-qm', 'latest')
@@ -7358,6 +7362,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(resolved_checkpoint, checkpoint)
         self.assertEqual(kind, 'verified_incremental_receipt')
         self.assertEqual(paths, [latest_path])
+        self.assertEqual(iteration_scope(fixture.root, fixture.run, replay_closed_delta=True)[2], [latest_path])
 
         output = io.StringIO()
         with redirect_stdout(output):

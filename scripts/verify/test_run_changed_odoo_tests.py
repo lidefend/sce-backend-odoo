@@ -38,9 +38,10 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 path.write_text(f'from odoo.tests.common import TransactionCase\nclass Test{name}(TransactionCase):\n    pass\n')
             current = ['addons/example/tests/test_current.py']
             with mock.patch.object(runner, 'resolve_run', return_value=('run', {'baseline_sha': 'a' * 40})), \
-                    mock.patch.object(runner, 'iteration_scope', return_value=('b' * 40, 'verified_incremental_receipt', current)), \
+                    mock.patch.object(runner, 'iteration_scope', return_value=('b' * 40, 'verified_incremental_receipt', current)) as scope, \
                     mock.patch.object(runner.changed_odoo_tests, 'delta_paths', side_effect=AssertionError('must not widen to original run')):
                 self.assertEqual(runner.plan(root), {'example': ['/example:TestCurrent']})
+                scope.assert_called_once_with(root, {'baseline_sha': 'a' * 40}, replay_closed_delta=True)
 
     def test_plan_keeps_changed_tests_even_when_production_code_changed(self):
         paths = [

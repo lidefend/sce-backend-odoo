@@ -6241,17 +6241,15 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
         return False
 
 
-def _checkpoint_chain_verified(
+def _verified_chain_receipt(
     root: Path,
     baseline_sha: str,
     head: str,
     receipts_by_head: dict[str, list[dict]],
     visited: frozenset[str] = frozenset(),
-) -> bool:
-    if head == baseline_sha:
-        return True
+) -> dict | None:
     if head in visited:
-        return False
+        return None
     visited = visited | {head}
     for receipt in receipts_by_head.get(head, []):
         if not _checkpoint_receipt_closed(root, receipt):
@@ -6260,22 +6258,20 @@ def _checkpoint_chain_verified(
         kind = receipt.get("iterationBaselineKind")
         if not _full_sha(parent) or not _ancestor(root, parent, head):
             continue
-        if kind == "run_baseline":
-            if parent == baseline_sha:
-                return True
-            continue
-        if kind == "verified_incremental_receipt" and _checkpoint_chain_verified(
+        if parent == baseline_sha and kind in {"run_baseline", "verified_incremental_receipt"}:
+            return receipt
+        if kind == "verified_incremental_receipt" and _verified_chain_receipt(
             root, baseline_sha, parent, receipts_by_head, visited
         ):
-            return True
-    return False
+            return receipt
+    return None
 
 
-def latest_verified_iteration_checkpoint(root: Path, baseline_sha: str) -> tuple[str, str]:
+def latest_verified_iteration_checkpoint(root: Path, baseline_sha: str) -> tuple[str, str, dict | None]:
     """Resolve the closest checkpoint with a closed, recursively verified receipt chain."""
     execution_root = root / ".runtime/frontend-dev-validation/executions"
     if not execution_root.is_dir():
-        return baseline_sha, "run_baseline"
+        return baseline_sha, "run_baseline", None
     current_head = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "HEAD"],
         check=True,
@@ -6283,38 +6279,41 @@ def latest_verified_iteration_checkpoint(root: Path, baseline_sha: str) -> tuple
         stdout=subprocess.PIPE,
     ).stdout.strip()
     receipts_by_head: dict[str, list[dict]] = {}
-    receipt_candidates: list[tuple[float, str]] = []
+    newest: dict[str, float] = {}
     for receipt_path in execution_root.glob("*/receipt.json"):
         try:
             receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-            identity = receipt.get("identity") if isinstance(receipt.get("identity"), dict) else {}
-            head = identity.get("head")
-            if not _full_sha(head) or not _ancestor(root, baseline_sha, head) or not _ancestor(root, head, current_head):
+            identity = receipt.get("identity") if isinstance(receipt, dict) else None
+            head = identity.get("head") if isinstance(identity, dict) else None
+            if not _full_sha(head):
                 continue
+            modified = receipt_path.stat().st_mtime
             receipts_by_head.setdefault(head, []).append(receipt)
-            receipt_candidates.append((receipt_path.stat().st_mtime, head))
-        except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError):
+            newest[head] = max(newest.get(head, modified), modified)
+        except (OSError, ValueError, TypeError):
             continue
-    candidates: list[tuple[int, float, str]] = []
-    for modified, head in receipt_candidates:
+
+    candidates = []
+    for head, modified in newest.items():
+        if not _ancestor(root, baseline_sha, head) or not _ancestor(root, head, current_head):
+            continue
         try:
-            if not _checkpoint_chain_verified(root, baseline_sha, head, receipts_by_head):
-                continue
-            distance = int(
-                subprocess.run(
-                    ["git", "-C", str(root), "rev-list", "--count", f"{baseline_sha}..{head}"],
-                    check=True,
-                    text=True,
-                    stdout=subprocess.PIPE,
-                ).stdout.strip()
-            )
+            distance = int(subprocess.check_output(
+                ["git", "-C", str(root), "rev-list", "--count", f"{baseline_sha}..{head}"],
+                text=True,
+            ))
             candidates.append((distance, modified, head))
-        except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError):
+        except (OSError, ValueError, subprocess.CalledProcessError):
             continue
-    if not candidates:
-        return baseline_sha, "run_baseline"
-    _, _, checkpoint = max(candidates, key=lambda item: (item[0], item[1]))
-    return checkpoint, "verified_incremental_receipt"
+    # Keep the original ranking, verifying older chains only if a better
+    # candidate fails. Multiple attempts for one HEAD share one chain search.
+    for _, _, head in sorted(candidates, reverse=True):
+        if head == baseline_sha:
+            break
+        receipt = _verified_chain_receipt(root, baseline_sha, head, receipts_by_head)
+        if receipt is not None:
+            return head, "verified_incremental_receipt", receipt
+    return baseline_sha, "run_baseline", None
 
 
 def exact_head_checkpoint_receipt(
@@ -6364,17 +6363,22 @@ def exact_head_checkpoint_receipt(
             )
         ):
             continue
-        if (
-            _checkpoint_receipt_closed(root, receipt)
-            and _checkpoint_chain_verified(root, baseline_sha, current_head, by_head)
-        ):
+        # Verify this exact receipt and its parent chain in one pass.
+        if _verified_chain_receipt(root, baseline_sha, current_head, {**by_head, current_head: [receipt]}):
             return path
     return None
 
 
-def iteration_scope(root: Path, run: dict) -> tuple[str, str, list[str]]:
-    checkpoint, kind = latest_verified_iteration_checkpoint(root, run["baseline_sha"])
-    return checkpoint, kind, _paths_since(root, checkpoint)
+def iteration_scope(root: Path, run: dict, *, replay_closed_delta: bool = False) -> tuple[str, str, list[str]]:
+    checkpoint, kind, receipt = latest_verified_iteration_checkpoint(root, run["baseline_sha"])
+    paths = _paths_since(root, checkpoint)
+    # A directly requested class check may follow a closed iteration. Use the
+    # exact verified delta only when that candidate is still the clean HEAD.
+    if replay_closed_delta and not paths and receipt is not None:
+        head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+        if head == checkpoint:
+            return receipt["iterationBaselineSha"], receipt["iterationBaselineKind"], receipt["changedPaths"]
+    return checkpoint, kind, paths
 
 
 def validation_exclusion_targets(run: dict) -> set[str]:
