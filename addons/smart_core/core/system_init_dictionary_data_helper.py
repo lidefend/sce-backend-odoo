@@ -110,9 +110,6 @@ def _deliverable_rows(
 def _fetch_role_entries(
     env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
 ) -> List[dict]:
-    current_company = relation_company_reference(
-        getattr(getattr(env, "company", None), "id", None)
-    )
     rows = _deliverable_rows(
         env,
         "role_entry",
@@ -174,6 +171,9 @@ def _fetch_role_entries(
 def _fetch_home_blocks(
     env, undelivered: Dict[str, int], withheld: Dict[str, int], authorized_companies: frozenset
 ) -> List[dict]:
+    current_company = relation_company_reference(
+        getattr(getattr(env, "company", None), "id", None)
+    )
     rows = _deliverable_rows(
         env,
         "home_block",
