@@ -24,7 +24,7 @@ def plan(root: Path) -> dict[str, list[str]]:
     if selected is None:
         raise ValueError("no registered run")
     _, run = selected
-    _, _, paths = iteration_scope(root, run)
+    _, _, paths = iteration_scope(root, run, replay_closed_delta=True)
     test_modules: set[str] = set()
     for path in paths:
         match = re.match(r"addons/([a-z][a-z0-9_]*)/(.+)$", path)
