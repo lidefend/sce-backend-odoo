@@ -677,7 +677,10 @@ def hydrate_final_field_contexts(
         identity = node.get("nativeIdentity") or {}
         name = node.get("name") or info.get("name")
         reference = None
-        if ((raw is None or isinstance(raw, str)) and info.get("type") in RELATION_TYPES
+        # Field metadata may supply a resolved dictionary when the native
+        # occurrence has no context expression of its own.
+        candidate_context = attributes.get("context") if isinstance(raw, dict) else raw
+        if ((candidate_context is None or isinstance(candidate_context, str)) and info.get("type") in RELATION_TYPES
                 and identity.get("authoritative") is True and identity.get("model") == model
                 and identity.get("viewType") == "form" and identity.get("viewId") and identity.get("nativeLocator")):
             reference = {
@@ -685,7 +688,7 @@ def hydrate_final_field_contexts(
                 "field": name, "locator": identity["nativeLocator"],
             }
             info["relationContext"] = reference
-            status, binding = candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain"))
+            status, binding = candidate_dependency_status(relation_parent, actual_id, name, candidate_context, attributes.get("domain"))
             declare_parent_dependency(info, "candidate_query", status, binding)
         if parsed is not None:
             info["contextRaw"] = raw
