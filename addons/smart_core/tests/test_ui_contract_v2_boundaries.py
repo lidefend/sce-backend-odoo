@@ -1572,7 +1572,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         return Model(), contract
 
     def test_create_modifier_id_dependency_has_no_persisted_identity(self):
-        model, contract = self._create_modifier_fixture()
+        model, contract = self._create_modifier_fixture(broken="defaults")
         model._fields = {**model._fields, "id": type(model._fields["has_lines"])("integer")}
         contract["layoutContract"]["containerTree"][0]["modifiers"] = {
             "readonly": {"kind": "field_truthy", "field": "id"}}
@@ -1668,6 +1668,18 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertEqual(second["context"], {"default_contract_id": 42})
         self.assertEqual(nodes[0]["fieldInfo"]["relationContext"]["locator"], "/form[1]/field[1]")
         self.assertEqual(nodes[1]["fieldInfo"]["relationContext"]["locator"], "/form[1]/field[2]")
+
+    def test_relation_context_reference_with_native_dictionary_metadata(self):
+        node = {"type": "field", "name": "user_ids",
+                "fieldInfo": {"type": "many2many", "context": {"active_test": False}},
+                "nativeIdentity": {"authoritative": True, "model": "project.task", "viewType": "form",
+                                   "viewId": 19, "nativeLocator": "/form[1]/field[1]"}}
+        contract = {"pageInfo": {"model": "project.task"}, "layoutContract": {"containerTree": [node]}}
+        self.module.hydrate_final_field_contexts(contract, record_id=0)
+        info = node["fieldInfo"]
+        self.assertEqual(info["context"], {"active_test": False})
+        self.assertEqual(info["relationContext"]["field"], "user_ids")
+        self.assertIn("candidate_query", info["relationDraftPolicy"])
 
     def test_final_field_context_leaves_unresolved_declaration_fail_closed(self):
         raw = "{'default_project_id': missing_project_id}"

@@ -407,6 +407,12 @@ class TenderBid(models.Model):
     def _reload(self):
         return {"type": "ir.actions.client", "tag": "reload"}
 
+    def action_open_project_wbs(self):
+        self.ensure_one()
+        if not self.project_id:
+            raise UserError(_("请先选择投标项目。"))
+        return self.project_id._action_open_related("smart_construction_core.action_project_wbs")
+
     def action_to_prepare(self):
         return self._set_state("prepare")
 

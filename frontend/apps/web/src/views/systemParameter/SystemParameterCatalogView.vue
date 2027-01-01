@@ -36,7 +36,7 @@
               <span class="parameter-status-badge" :data-parameter-status="parameter.status">{{ parameterStatusLabel(parameter.status) }}</span>
             </div>
             <p class="parameter-description">{{ parameter.description }}</p>
-            <p class="parameter-meta">作用范围：{{ parameter.scope || '—' }} · 维护角色：{{ parameter.maintainer_role || '—' }}</p>
+            <p class="parameter-meta">作用范围：{{ parameter.scope_label || '—' }} · 维护角色：{{ parameter.maintainer_role_label || '—' }}</p>
             <p class="parameter-impact">影响：{{ parameter.impact?.summary || '—' }}</p>
 
             <div v-if="parameter.available" class="parameter-edit">

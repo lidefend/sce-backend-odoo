@@ -79,12 +79,10 @@ CAPABILITY_ENTRY_NATIVE_TARGETS: dict[str, dict[str, Any]] = {
         "menu_xmlid": "smart_construction_core.menu_sc_project_project",
     },
     "project.dashboard.enter": {
-        "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
-        "action_xmlid": "smart_construction_core.action_project_dashboard",
+        "menu_xmlid": "smart_construction_core.menu_sc_project_kanban",
     },
     "project.dashboard.open": {
-        "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
-        "action_xmlid": "smart_construction_core.action_project_dashboard",
+        "menu_xmlid": "smart_construction_core.menu_sc_project_kanban",
     },
     "project.task.list": {
         "action_xmlid": "project.action_view_all_task",

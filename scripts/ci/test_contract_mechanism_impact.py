@@ -159,6 +159,27 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 rejected["unresolved_fact_scope"],
             )
 
+    def test_view_requires_its_exact_consumer_among_same_model_menus(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            select = runpy.run_path(str(module / "tests/configuration_fact_reconciliation.py"))[
+                "select_configuration_consumer_rows"
+            ]
+        rows = [
+            {"menu_xmlid": "demo.project", "action_xmlid": "demo.projects", "model": "project.project"},
+            {"menu_xmlid": "demo.admin", "action_xmlid": "demo.settings", "model": "demo.requirement"},
+        ]
+        req = {"source": {"record_model": "ir.ui.view", "xmlid": "demo.read", "native_view_id": 17},
+               "models": ["demo.requirement"]}
+        with self.assertRaisesRegex(ValueError, "demo.read"):
+            select(rows, requirements=[req], verified_native_views={18})
+        self.assertEqual(select(rows, requirements=[req], verified_native_views={17})[1], [])
+        req["menus"] = ["demo.project"]
+        self.assertEqual(select(rows, requirements=[req])[1], rows[:1])
+
     def test_material_auxiliary_windows_select_only_their_formal_parent_action(self):
         module = impact.ROOT / "addons/smart_construction_core"
         source = "views/core/material_acceptance_views.xml"

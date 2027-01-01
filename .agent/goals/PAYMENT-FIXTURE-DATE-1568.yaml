@@ -1,0 +1,18 @@
+schema_version: 1
+goal:
+  id: PAYMENT-FIXTURE-DATE-1568
+  title: 付款审批跨年样例日期
+  status: active
+  formal_product_layer: P4
+  layer_target: 验证工具
+  module:
+  - scripts/ci
+  standard_vs_user_specific: platform_standard
+  objective: 为审批样例显式设置位于合成资金控制期内的申请日期，真实日期校验保持原样。
+  blast_radius:
+    exclusions:
+    - 行业业务
+    - 权限变更
+    - 持久库写入
+  acceptance:
+  - 为审批样例显式设置位于合成资金控制期内的申请日期，真实日期校验保持原样。

@@ -3,9 +3,7 @@
 
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.smart_core.delivery.scene_shell_compiler import (
-    native_delegate_scene_key,
-)
+from ..services.capability_scene_targets import build_capability_entry_target
 
 
 @tagged(
@@ -18,7 +16,7 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
     def test_project_management_is_a_request_time_native_delegate(self):
         action = self.env.ref("smart_construction_core.action_project_dashboard")
         menu = self.env.ref(
-            "smart_construction_core.menu_sc_project_management_scene"
+            "smart_construction_core.menu_sc_project_kanban"
         )
         scene = self.env["sc.scene"].sudo().search(
             [("code", "=", "project.management")],
@@ -26,13 +24,9 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
         )
 
         self.assertFalse(scene)
-        self.assertFalse(menu.action)
-        self.assertEqual(
-            native_delegate_scene_key(
-                menu_id=menu.id,
-                action_id=action.id,
-                menu_xmlid=menu.get_external_id().get(menu.id),
-                action_xmlid=action.get_external_id().get(action.id),
-            ),
-            "entry.smart_construction_core.menu_sc_project_management_scene",
-        )
+        self.assertEqual(menu.action, action)
+        for key in ("project.dashboard.enter", "project.dashboard.open"):
+            target = build_capability_entry_target(key, env=self.env)
+            self.assertEqual(target["menu_xmlid"], menu.get_external_id()[menu.id])
+            self.assertEqual(target["action_xmlid"], action.get_external_id()[action.id])
+            self.assertEqual(target["scene_key"], "entry.smart_construction_core.menu_sc_project_kanban")

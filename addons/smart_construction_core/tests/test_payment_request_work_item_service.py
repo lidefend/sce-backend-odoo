@@ -703,6 +703,28 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         self.assertTrue({self.draft.id, self.submitted.id}.issubset(set(resolved_batches[0])))
         self.assertTrue({self.draft.id, self.submitted.id}.issubset({row["target"]["record_id"] for row in rows}))
 
+    def test_global_assignments_include_company_activity_and_project_task(self):
+        from ..services.review_work_item_service import CurrentWorkItemService
+
+        actor = self.env(user=self.member.id, context={"allowed_company_ids": [self.company.id]})
+        task = self.env["project.task"].create({
+            "name": "本人现场检查", "project_id": self.project.id,
+            "user_ids": [(6, 0, self.member.ids)],
+        })
+        other = self.env["res.company"].create({"name": "Independent company for work scope"})
+        own_contact, other_contact = self.env["res.partner"].create([
+            {"name": "公司年审", "company_id": self.company.id},
+            {"name": "异公司年审", "company_id": other.id},
+        ])
+        for contact in own_contact | other_contact:
+            contact.activity_schedule("mail.mail_activity_data_todo", user_id=self.member.id, summary=contact.name)
+        service = CurrentWorkItemService(actor, params={"product_workspace": "global"},
+                                         context={"company_id": self.company.id})
+        identities = {(record._name, record.id) for record, *_ in service._assigned_records(actor)}
+        self.assertIn((task._name, task.id), identities)
+        self.assertIn((own_contact._name, own_contact.id), identities)
+        self.assertNotIn((other_contact._name, other_contact.id), identities)
+
     def test_product_handler_does_not_execute_legacy_sudo_aggregation(self):
         handler = MyWorkSummaryHandler(self.env(user=self.finance.id), payload={})
         handler._safe_count = lambda *args, **kwargs: self.fail("legacy aggregation executed")

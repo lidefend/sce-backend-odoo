@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "23d5464eaf143804f4c24f0e365b49a036f6543c",
+  "scope": [
+    ".agent/goals/PAYMENT-FIXTURE-DATE-1568.yaml",
+    ".agent/runs/PAYMENT-FIXTURE-DATE-1568/run.json",
+    "docs/ops/iterations/payment-fixture-date-1568.md",
+    ".agent/active-runs.json",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "worktree-isolated local.test Odoo database"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApprovalContractClosure.test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+      "reason": "为审批样例显式设置位于合成资金控制期内的申请日期，真实日期校验保持原样。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 必需 CI"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "定向回归并提交独立评审。",
+  "id": "PAYMENT-FIXTURE-DATE-1568",
+  "branch": "fix/payment-fixture-date-1568",
+  "status": "active",
+  "goal": ".agent/goals/PAYMENT-FIXTURE-DATE-1568.yaml",
+  "record": "docs/ops/iterations/payment-fixture-date-1568.md"
+}

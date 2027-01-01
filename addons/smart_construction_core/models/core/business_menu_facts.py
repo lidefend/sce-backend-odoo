@@ -239,6 +239,22 @@ class ScWorkbenchItem(models.Model):
 
     source_model = fields.Char(string="来源模型")
     source_res_id = fields.Integer(string="来源记录ID")
+    source_display = fields.Char("来源单据", compute="_compute_source_display", compute_sudo=False)
+
+    @api.depends_context("uid", "company")
+    @api.depends("source_model", "source_res_id")
+    def _compute_source_display(self):
+        for item in self:
+            item.source_display = False
+            if not item.source_model or item.source_model not in self.env or not item.source_res_id:
+                continue
+            try:
+                source = self.env[item.source_model].search([("id", "=", item.source_res_id)], limit=1)
+                if source:
+                    item.source_display = source.display_name
+            except AccessError:
+                continue
+
     priority = fields.Selection(
         [("low", "低"), ("normal", "普通"), ("high", "高"), ("urgent", "紧急")],
         string="优先级",
