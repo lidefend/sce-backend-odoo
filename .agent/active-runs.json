@@ -588,6 +588,7 @@
     "fix/payment-fixture-date-1568": ".agent/runs/PAYMENT-FIXTURE-DATE-1568/run.json",
     "feature/configuration-consumer-proof-1573": ".agent/runs/CONFIGURATION-CONSUMER-PROOF-1573/run.json",
     "fix/configuration-consumer-inheritance-1573": ".agent/runs/CONFIGURATION-CONSUMER-INHERITANCE-1573/run.json",
-    "feature/ci-qualified-release": ".agent/runs/CI-QUALIFIED-RELEASE/run.json"
+    "feature/ci-qualified-release": ".agent/runs/CI-QUALIFIED-RELEASE/run.json",
+    "feature/analytic-list-contract-1566": ".agent/runs/ANALYTIC-LIST-CONTRACT-1566/run.json"
   }
 }

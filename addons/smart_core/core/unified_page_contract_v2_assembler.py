@@ -4556,6 +4556,9 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
                 if (native_column.get("widget_source") == "native_explicit"
                         and _text(native_column.get("widget")) == _text(schema.get("widget"))):
                     schema["widget_source"] = "native_explicit"
+                    semantics = _dict(native_column.get("widget_semantics"))
+                    if schema.get("widget") == "analytic_distribution" and semantics.get("kind") == "weighted_relation":
+                        schema["widget_options"] = {**_dict(schema.get("widget_options")), **deepcopy(semantics)}
         if out:
             return out
     return {}

@@ -1681,6 +1681,20 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertEqual(info["relationContext"]["field"], "user_ids")
         self.assertIn("candidate_query", info["relationDraftPolicy"])
 
+    def test_analytic_list_column_preserves_declared_weighted_relation(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        name = "distribution"
+        semantics = {"kind": "weighted_relation", "relation_model": "account.analytic.account", "value_unit": "%"}
+        column = {"name": name, "widget": "analytic_distribution", "widget_source": "native_explicit",
+                  "widget_semantics": semantics}
+        tree = {"columns_schema": [{"name": name, "widget": "analytic_distribution"}],
+                "column_occurrences": [column]}
+        schema = assembler._view_column_schema_by_name({"views": {"tree": tree}}, "tree")[name]
+        self.assertEqual(schema["widget_options"], semantics)
+        tree["column_occurrences"].append(dict(column, widget="json"))
+        schema = assembler._view_column_schema_by_name({"views": {"tree": tree}}, "tree")[name]
+        self.assertNotIn("widget_options", schema)
+
     def test_final_field_context_leaves_unresolved_declaration_fail_closed(self):
         raw = "{'default_project_id': missing_project_id}"
         contract = {
