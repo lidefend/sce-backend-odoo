@@ -755,6 +755,11 @@
       "owner": "platform-team",
       "reason": "P4 本地 clean 合并后定向用户旅程，仅人工受控调用；以普通默认项目负责人从正式立项入口创建并回读项目，验证源码、前端和数据库身份一致且不依赖额外缓存广播。"
     },
+    "verify.local.clean.project_progress_1498": {
+      "disposition": "browser_acceptance_probe",
+      "owner": "platform-team",
+      "reason": "P4 本地 clean 定向用户旅程，仅人工受控调用；以普通项目经理从正式项目台账维护工作包，再在正式施工进度入口验证同项目候选、保存提交、重开回读与服务端拒绝边界。"
+    },
     "local.clean.install": {
       "disposition": "ops_runbook",
       "owner": "platform-team",

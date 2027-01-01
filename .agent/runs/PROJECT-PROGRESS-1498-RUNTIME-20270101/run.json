@@ -1,0 +1,158 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c093cd6ab940515187fac1aa26dab5d67147d17f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
+    ".agent/runs/PROJECT-PROGRESS-1498-RUNTIME-20270101/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/iterations/project_progress_1498_runtime_20270101.md",
+    "make/dev.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/dev/local_clean_project_progress_1498.sh",
+    "scripts/dev/local_clean_project_progress_1498_fixture.py",
+    "scripts/dev/local_clean_project_progress_1498_probe.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered disposable local.clean/sc_clean and local.test carriers only; no persistent business data write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm and registered P4 browser acceptance",
+      "reason": "The implementation is already merged in main; exact installation and formal project-manager journey remain unproved."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-HEAD public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate for any P4 publication",
+      "reason": "A reusable browser verifier or governance record published to main must pass current-base protected checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is issue-level runtime acceptance and does not establish release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The formal project/progress browser journey consumes the installed current-main contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "addons/smart_construction_core/models/core/progress_entry.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/views/core/project_overview_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/progress-1498/product-fact-closure.log"
+      }
+    },
+    "project_progress_browser": {
+      "target": "verify.local.clean.project_progress_1498",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "scripts/verify/frontend_authenticated_intent.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/released_navigation_target.mjs"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/project-progress-1498/browser-r18/receipt.json"
+      }
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "make/guards.mk",
+        "make/dev.mk",
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+      ],
+      "kind": "offline"
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "make/ci.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py",
+        ".agent/active-runs.json",
+        ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
+        ".agent/runs/PROJECT-PROGRESS-1498-RUNTIME-20270101/run.json"
+      ],
+      "kind": "offline"
+    },
+    "playwright_vendor_coupling": {
+      "target": "verify.frontend.playwright_vendor_coupling.guard",
+      "inputs": [
+        "make/frontend.mk",
+        "scripts/verify/playwright_vendor_coupling_guard.py",
+        "scripts/verify/test_playwright_vendor_coupling_guard.py",
+        "scripts/dev/local_clean_project_progress_1498.sh",
+        "scripts/dev/local_clean_project_progress_1498_fixture.py",
+        "scripts/dev/local_clean_project_progress_1498_probe.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the final clean browser acceptance and agent ledger check on the completed P4 record, then freeze and publish the exact audit candidate.",
+  "id": "PROJECT-PROGRESS-1498-RUNTIME-20270101",
+  "branch": "audit/project-progress-1498-runtime-20270101",
+  "status": "active",
+  "goal": ".agent/goals/PROJECT-PROGRESS-1498-RUNTIME-20270101.yaml",
+  "record": "docs/ops/iterations/project_progress_1498_runtime_20270101.md"
+}
