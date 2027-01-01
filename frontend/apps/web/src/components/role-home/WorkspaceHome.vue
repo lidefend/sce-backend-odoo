@@ -95,7 +95,7 @@
               <ScIcon class="role-home-surface__entry-arrow" name="arrow-right" :size="16" />
             </ScButton>
           </div>
-          <p v-else class="role-home-surface__state">当前没有可用入口。</p>
+          <p v-else-if="!loading && !error" class="role-home-surface__state">暂无常用入口。</p>
         </div>
         <div data-login-home-block="recent" :data-state="recentItems.length ? 'ready' : 'empty'">
           <h3>最近访问</h3>
@@ -146,7 +146,7 @@
             </ScButton>
           </article>
         </div>
-        <p v-else class="role-home-surface__state">暂无首页快捷入口。请从导航菜单选择业务；如需调整权限，请联系管理员。</p>
+        <p v-else class="role-home-surface__state">本栏暂无工作入口。</p>
       </div>
     </template>
   </ProductWorkspaceSurface>

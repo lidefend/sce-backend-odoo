@@ -1068,7 +1068,10 @@ try {
     assert((await capability.innerText()).includes('工作入口'));
     const state = await capability.getAttribute('data-state');
     if (actor !== 'demo_full') assert.equal(state, 'empty', 'ordinary-role empty-state sample missing');
-    if (state === 'empty') assert((await capability.innerText()).includes('暂无首页快捷入口。请从导航菜单选择业务；如需调整权限，请联系管理员。'));
+    if (state === 'empty') {
+      assert((await capability.innerText()).includes('本栏暂无工作入口。'));
+      assert.doesNotMatch(await capability.innerText(), /首页快捷入口|调整权限/);
+    }
     const risks = await page.locator('[data-login-home-block="risks"]').innerText();
     if (actor === 'demo_full') assert(/风险状态[：:]/.test(risks), 'actual risk state sample missing');
     assert(!/风险状态[：:]\s*(open|claimed|escalated)\b/.test(risks));
