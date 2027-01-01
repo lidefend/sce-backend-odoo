@@ -9,6 +9,7 @@
     :data-state="open ? 'open' : 'closed'"
     @close="settle(false)"
   >
+    <p v-if="selectedCount !== undefined">本次勾选了 {{ selectedCount }} 条列表记录。</p>
     <p id="intent-confirmation-message">{{ message }}</p>
     <template #actions>
       <ScButton variant="ghost" autofocus @click="settle(false)">取消</ScButton>
@@ -25,16 +26,18 @@ import ScDialog from '../design-system/ScDialog.vue';
 const open = ref(false);
 const confirmationLabel = ref('确认操作');
 const message = ref('');
+const selectedCount = ref<number>();
 let pendingResolve: ((confirmed: boolean) => void) | null = null;
 let trigger: HTMLElement | null = null;
 let promptOwner: object | undefined;
 
-function confirm(input: { actionLabel: string; message: string }, owner?: object) {
+function confirm(input: { actionLabel: string; message: string; selectedCount?: number }, owner?: object) {
   if (pendingResolve) return Promise.resolve(false);
   promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const label = input.actionLabel?.trim() || '操作';
   confirmationLabel.value = label.startsWith('确认') ? label : `确认${label}`;
+  selectedCount.value = input.selectedCount;
   message.value = input.message || '该操作执行后将立即生效，请确认是否继续。';
   open.value = true;
   return new Promise<boolean>((resolve) => { pendingResolve = resolve; });

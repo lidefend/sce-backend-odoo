@@ -212,13 +212,17 @@ assert.deepEqual(built.button, requestFixture);
 
 let captured: unknown = null;
 let confirmBatch = async () => true;
+let promptedCount: number | undefined;
 let currentAction = true;
 let feedbackMessage = '';
 let buttonError: ApiError | undefined;
 const batchMessage = ref('');
 const reports: Array<[string, number[]]> = [];
 const runtime = useActionViewActionRuntime({
-  requestConfirmation: () => confirmBatch(),
+  requestConfirmation: (prompt) => {
+    promptedCount = prompt.selectedCount;
+    return confirmBatch();
+  },
   isActionCurrent: () => currentAction,
   downloadReport: async (id, ids) => { reports.push([id, ids]); },
   captureOperation: () => () => true,
@@ -327,6 +331,7 @@ for (const stillCurrent of [true, false]) {
   const decision = Promise.withResolvers<boolean>();
   confirmBatch = () => decision.promise;
   const pending = runtime.runContractAction(scheduleBatchesAction);
+  assert.equal(promptedCount, 2, 'confirmation must identify the number of selected list rows');
   selectedIds.value = [7, 9];
   currentAction = stillCurrent;
   decision.resolve(true);

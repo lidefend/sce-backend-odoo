@@ -109,7 +109,7 @@ type UseActionViewActionRuntimeOptions = {
   executeButton: (payload: ExecuteButtonRequest) => Promise<unknown>;
   buildButtonRequest: typeof buildContractActionButtonRequest;
   isActionCurrent?: (action: ContractActionButtonLike) => boolean;
-  requestConfirmation?: (prompt: { actionLabel: string; message: string }) => Promise<boolean>;
+  requestConfirmation?: (prompt: { actionLabel: string; message: string; selectedCount?: number }) => Promise<boolean>;
   requestReason?: (prompt: ReasonPresentation) => Promise<string | null>;
   resolveResponseNavigation: (response: unknown) => ContractActionResponseNavigation;
   shouldNavigate: (input: ContractActionResponseNavigation) => boolean;
@@ -185,7 +185,12 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         }
         try {
           const confirmation = contractActionConfirmationPrompt(action);
-          if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
+          if (confirmation) {
+            const prompt = promptedSelection && action.selection === 'multi' && action.executionScope === 'recordset'
+              ? { ...confirmation, selectedCount: promptedSelection.length }
+              : confirmation;
+            if (!await options.requestConfirmation?.(prompt)) return;
+          }
           if (!canFinishPrompt()) return;
           const supplied = await collectActionParams(action, (failure) => {
             if (!ownsOperation()) return;
