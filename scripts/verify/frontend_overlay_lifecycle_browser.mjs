@@ -54,7 +54,13 @@ const server = await createServer({
               selectedRelationOptions: () => state.members.options.filter(row => state.members.ids.includes(row.id)),
               relationOptionsForField: () => state.members.options,
               setRelationIds: (_, ids) => { state.members.ids = ids; },
-              setRelationKeyword() {}, closeRelationCandidatePanel() {},
+              relationCandidateStatus: () => state.members.status,
+              relationKeyword: () => state.members.keyword || '',
+              setRelationKeyword(_, keyword) {
+                if (state.members.status === 'failed' && keyword === state.members.keyword) state.members.status = 'empty';
+                state.members.keyword = keyword;
+              },
+              closeRelationCandidatePanel() {},
             },
           }),
           state.relation && h(RelationSearchDialog, {
@@ -139,6 +145,16 @@ try {
     });
     await picker.getByText('王芳', { exact: true }).waitFor();
     assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '王芳']);
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
+    await picker.locator('input').first().click();
+    await picker.locator('input').first().fill('王');
+    await page.evaluate(() => { window.overlayState.members.status = 'failed'; });
+    await page.getByRole('button', { name: '重试查询' }).click({ timeout: 4000 });
+    await page.getByText('未找到匹配项，可更换关键词。', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await page.evaluate(() => window.overlayState.members.keyword), '王');
+    await page.evaluate(() => { window.overlayState.members.status = 'denied'; });
+    await page.getByText('当前账号无权读取候选列表。', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await page.getByRole('button', { name: '重试查询' }).count(), 0);
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
     await page.evaluate(() => { window.overlayState.members = null; });
     await picker.waitFor({ state: 'detached' });

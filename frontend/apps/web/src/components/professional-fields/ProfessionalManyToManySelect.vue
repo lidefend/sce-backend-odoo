@@ -58,6 +58,11 @@
           @close="({ e }) => { e.stopPropagation(); onClose(index); }"
         >{{ option.label }}</TDesignTag>
       </template>
+      <template v-if="candidateMessage" #empty>
+        <span role="status">{{ candidateMessage }}</span>
+        <ScButton v-if="candidateStatus === 'failed'" variant="ghost" size="small"
+          @mousedown.prevent @click.stop="retrySearch">重试查询</ScButton>
+      </template>
       <!-- 自定义选项模板：支持颜色标识 -->
       <template #option="{ option }">
         <div class="m2m-option" :class="{ 'm2m-option-create': option.isCreate }">
@@ -76,6 +81,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
+import ScButton from '../design-system/ScButton.vue';
 import ScTable from '../design-system/ScTable.vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
 import { TDesignSelect, TDesignTag } from '../design-system/tdesignPrimitiveBridge';
@@ -128,7 +134,20 @@ const knownOptions = computed(() => new Map(
   [...selectedOptions.value, ...candidateOptions.value].map(option => [option.id, option]),
 ));
 const unresolvedCount = computed(() => selectedIds.value.filter(value => !knownOptions.value.has(Number(value))).length);
+const candidateStatus = computed(() => props.adapter.relationCandidateStatus?.(props.field.name, props.field.key));
+const candidateMessage = computed(() => {
+  switch (candidateStatus.value) {
+    case 'loading': return '正在查询可选记录…';
+    case 'failed': return '未能完成查询，请重试。';
+    case 'denied': return '当前账号无权读取候选列表。';
+    case 'unavailable': return '当前条件下无法查询候选记录。';
+    case 'empty': return props.adapter.relationKeyword(props.field.name, props.field.key).trim()
+      ? '未找到匹配项，可更换关键词。' : '当前范围内没有可选记录。';
+    default: return '';
+  }
+});
 const hasMissingCandidate = computed(() => {
+  if (candidateMessage.value && selectedIds.value.length) return true;
   const candidates = new Set(candidateOptions.value.map(option => option.id));
   return selectedIds.value.some(value => !candidates.has(Number(value)));
 });
@@ -171,6 +190,7 @@ const tagInputProps = { max: -1 };
 
 const createOption = computed<SelectOption | null>(() => {
   if (!canInlineCreate.value) return null;
+  if (props.adapter.relationCandidateStatus && candidateStatus.value !== 'empty' && candidateStatus.value !== 'ready') return null;
   const keyword = props.adapter.relationKeyword(props.field.name, props.field.key)?.trim();
   if (!keyword) return null;
   // 搜索无精确匹配时显示创建选项
@@ -186,7 +206,7 @@ const createOption = computed<SelectOption | null>(() => {
 });
 
 const selectOptions = computed<SelectOption[]>(() => {
-  const options: SelectOption[] = candidateOptions.value.map((opt) => ({
+  const options: SelectOption[] = (candidateMessage.value ? [] : candidateOptions.value).map((opt) => ({
     value: String(opt.id),
     label: opt.label,
     color: opt.color,
@@ -196,6 +216,11 @@ const selectOptions = computed<SelectOption[]>(() => {
   }
   return options;
 });
+
+function retrySearch() {
+  const { name, key } = props.field;
+  props.adapter.setRelationKeyword(name, props.adapter.relationKeyword(name, key), key);
+}
 
 function onSearch(keyword: string) {
   if (popupOpen) props.adapter.setRelationKeyword(props.field.name, keyword || '', props.field.key);

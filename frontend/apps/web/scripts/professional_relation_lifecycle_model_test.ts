@@ -520,8 +520,10 @@ function deferred<T>() {
   assert.equal(runtime.relationKeyword('partner_id', 'first-partner'), '');
   assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), []);
   const failed = relationships.queryRelationOptions('partner_id', 'Customer', 'first-partner');
+  assert.equal(runtime.relationCandidateStatus('partner_id', 'first-partner'), 'loading');
   requests[9].complete.reject(new Error('temporary read failure'));
   assert.deepEqual(await failed, []);
+  assert.equal(runtime.relationCandidateStatus('partner_id', 'first-partner'), 'failed');
   schedule('first-partner', 'Customer');
   assert.ok(runtime.relationQueryTimers[leftKey], 'the same input can be retried after a failed read');
   runtime.clearRelationFieldCandidates('partner_id');
@@ -936,9 +938,14 @@ console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lif
   const query = (keyword: string, rows: Promise<Option[]>) => runtime.queryRelationOptions({
     fieldName: name, candidateKey: key, keyword, relation: 'project.tags', canRead: true,
     currentValue: [], optionsLimit: 6, optionsSearchLimit: 12,
-    fetchOptions: () => rows, isDeniedError: () => false,
+    fetchOptions: () => rows, isDeniedError: error => error === 'denied',
   });
+  await query('王', Promise.reject('denied'));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'denied');
+  await query('陈', Promise.resolve([]));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'empty');
   await query('', Promise.resolve([{ id: 1, label: 'Initial' }]));
+  assert.equal(runtime.relationCandidateStatus(name, widgetId), 'ready');
   runtime.closeRelationCandidatePanel(name, widgetId);
   assert.deepEqual(runtime.relationOptionsForField(name, [], key), [{ id: 1, label: 'Initial' }]);
   const pending = deferred<Option[]>();

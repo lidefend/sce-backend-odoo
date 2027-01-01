@@ -367,7 +367,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');
       return relationOptionsFromRecords(listed.records, descriptor);
     };
-    return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
+    return { model: request.model, dependencyError, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
   }
 
   async function queryRelationOptions(name: string, keyword: string, widgetId?: string): Promise<RelationOption[]> {
