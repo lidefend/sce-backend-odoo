@@ -56,7 +56,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the governed incremental validation on the rebased exact HEAD, publish the replacement candidate and complete exact-head required CI before protected merge.",
+  "next_exact_step": "Commit the rebased verification record, publish the replacement candidate, complete exact-head required CI and protected merge, then close #1566 with the empirical receipt.",
   "id": "ANALYTIC-LIST-CONTRACT-1566",
   "branch": "fix/analytic-list-contract-1566-r2",
   "status": "active",
