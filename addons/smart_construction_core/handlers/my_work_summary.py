@@ -730,11 +730,12 @@ class MyWorkSummaryHandler(BaseIntentHandler):
         self._current_project_scope_id = selected_project_id_from_context(params, context)
         if bool(params.get("product_workspace")):
             workspace_env = self.env
-            if params["product_workspace"] == "global":
+            if params["product_workspace"] is True and not params.get("project_id"):
                 # A global entry carries the active company, never a last-visited project.
                 keys = ("project_id", "selected_project_id", "current_project_id", "context")
                 params = {key: value for key, value in params.items() if key not in keys}
                 context = {key: value for key, value in context.items() if key not in keys}
+                params["product_workspace"] = "global"
                 context["company_id"] = self.env.company.id
                 workspace_env = self.env(context={key: value for key, value in self.env.context.items() if key not in keys})
             product_workspace = CurrentWorkItemService(

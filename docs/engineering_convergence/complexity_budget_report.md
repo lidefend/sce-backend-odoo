@@ -257,8 +257,8 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 934 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
+| 933 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 933 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
-| 932 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 924 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 920 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
