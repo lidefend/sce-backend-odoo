@@ -355,8 +355,15 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         }));
       }
     }
-    options.batchMessage.value = terminalFeedback?.message
-      || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    if (terminalFeedback?.message) {
+      options.batchMessage.value = terminalFeedback.message;
+    } else if (selection === 'multi' && action.executionScope === 'recordset' && successCount === 1 && !failureCount) {
+      options.batchMessage.value = options.pageText(
+        'batch_msg_recordset_acknowledged', '已选 {count} 条记录。本次请求已处理，实际变更数量未提供。',
+      ).replace('{count}', String(execIds.length));
+    } else {
+      options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    }
     if (successCount > 0) {
       try {
         await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);

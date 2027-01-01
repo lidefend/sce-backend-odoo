@@ -210,6 +210,7 @@ const built = buildContractActionButtonRequest({
 assert.deepEqual(built.button, requestFixture);
 
 let captured: unknown = null;
+let feedbackMessage = '';
 const batchMessage = ref('');
 const reports: Array<[string, number[]]> = [];
 const runtime = useActionViewActionRuntime({
@@ -229,7 +230,7 @@ const runtime = useActionViewActionRuntime({
   resolveNavigationUrl: (value: string) => value,
   openWindow: () => undefined,
   resolveMissingOpenTargetMessage: () => '',
-  resolveExecIds: () => [7],
+  resolveExecIds: ({ selectedIds }) => selectedIds.length ? selectedIds : [7],
   resolveRunIds: (ids: number[]) => ids,
   resolveCounters: ({ successCount, failureCount, ok }) => ({
     successCount: successCount + (ok ? 1 : 0),
@@ -251,7 +252,7 @@ const runtime = useActionViewActionRuntime({
           actionId: requestFixture.action_id,
           status: 'success',
           reasonCode: 'OK',
-          message: '',
+          message: feedbackMessage,
           traceId: 'trace-p0c-fix01',
         }],
       },
@@ -269,6 +270,17 @@ assert.equal(
   (captured as { button: { source_channel?: string } }).button.source_channel,
   'native_tree_toolbar_action',
 );
+
+selectedIds.value = [7, 8, 9];
+const recordsetAction = { ...action, selection: 'multi' as const, executionScope: 'recordset' };
+await runtime.runContractAction(recordsetAction);
+assert.deepEqual((captured as { res_id: number[] }).res_id, [7, 8, 9]);
+assert.equal(batchMessage.value, '已选 3 条记录。本次请求已处理，实际变更数量未提供。');
+feedbackMessage = '三人均已撤销，本次无需变更。';
+await runtime.runContractAction(recordsetAction);
+assert.equal(batchMessage.value, feedbackMessage);
+selectedIds.value = [7];
+feedbackMessage = '';
 
 let missingActionExecuted = false;
 const missingRuntime = useActionViewActionRuntime({
