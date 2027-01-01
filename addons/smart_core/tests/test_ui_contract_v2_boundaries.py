@@ -169,6 +169,7 @@ def _load_handler():
         CONTRACT_VERSION="2.0",
         _native_view_identity_for=real_assembler._native_view_identity_for,
         assemble_unified_page_contract_v2=_assemble_unified_page_contract_v2,
+        _produce_collection_import_alignment=real_assembler._produce_collection_import_alignment,
         hydrate_final_action_modifier_status=_hydrate_final_action_modifier_status,
         hydrate_final_layout_modifier_status=_hydrate_final_layout_modifier_status,
         project_runtime_business_actions=_project_runtime_business_actions,
@@ -6758,15 +6759,21 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         base = {"layoutContract": {"containerTree": [{"type": "group", "name": "g", "children": [{"type": "field", "name": "name"}]}]}}
         for columns in (True, 0, -1, 1.5, 5, 7, 25, "oops"):
             broken = deepcopy(base); broken["layoutContract"]["containerTree"][0]["columns"] = columns
+            original = deepcopy(broken)
             with self.subTest(columns=columns), self.assertRaises(ValueError):
                 self.module._projection.normalize_final_layout_contract(broken)
+            self.assertEqual(broken, original)
         broken = deepcopy(base); broken["layoutContract"]["containerTree"][0].update(columns=2, attributes={"col": "3"})
+        original = deepcopy(broken)
         with self.assertRaisesRegex(ValueError, "conflicting"):
             self.module._projection.normalize_final_layout_contract(broken)
+        self.assertEqual(broken, original)
         for span in (False, 0, "12", 25):
             broken = deepcopy(base); broken["layoutContract"]["containerTree"][0]["children"][0]["span"] = span
+            original = deepcopy(broken)
             with self.subTest(span=span), self.assertRaises(ValueError):
                 self.module._projection.normalize_final_layout_contract(broken)
+            self.assertEqual(broken, original)
 
     def test_final_layout_normalization_restores_root_container_invariants(self):
         handler = self.module.UiContractV2Handler(env=object())

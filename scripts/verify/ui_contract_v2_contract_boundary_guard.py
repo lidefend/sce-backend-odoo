@@ -218,15 +218,15 @@ def main() -> int:
             violations.append(
                 f"{HANDLER.relative_to(ROOT)} / {PROJECTION.relative_to(ROOT)}: final V2 contract must not emit root compatibility field {forbidden}"
             )
-    if "action_contract[\"deletePolicy\"] = _adapters.v2_policy_projection(" not in projection_source:
+    if "action_contract[\"deletePolicy\"] = projected_delete" not in projection_source:
         violations.append(
             f"{PROJECTION.relative_to(ROOT)}: delete_policy source field must project to actionContract.deletePolicy"
         )
-    if "action_contract[\"surfacePolicies\"] = _adapters.v2_policy_projection(" not in projection_source:
+    if "action_contract[\"surfacePolicies\"] = projected_surface" not in projection_source:
         violations.append(
             f"{PROJECTION.relative_to(ROOT)}: surface_policies source field must project to actionContract.surfacePolicies"
         )
-    if "layout_contract[\"listProfile\"] = existing_profile" not in projection_source:
+    if "\"layoutContract\": {\"listProfile\": existing_profile}" not in projection_source:
         violations.append(
             f"{PROJECTION.relative_to(ROOT)}: list_profile source field must project to layoutContract.listProfile"
         )

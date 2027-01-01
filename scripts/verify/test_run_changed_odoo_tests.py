@@ -20,6 +20,15 @@ class RunChangedOdooTestsTest(unittest.TestCase):
         self.addCleanup(env.stop)
         os.environ.pop("LOCAL_TEST_EXPECTED_HEAD", None)
 
+    def test_tagged_selector_maps_back_to_executed_class_identity(self):
+        self.assertEqual(
+            runner.class_identity(
+                "p0_probe/smart_construction_acceptance_fixture:TestProbe",
+                "smart_construction_acceptance_fixture",
+            ),
+            "/smart_construction_acceptance_fixture:TestProbe",
+        )
+
     def test_verified_iteration_scope_reaches_actual_class_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

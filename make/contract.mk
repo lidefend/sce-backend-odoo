@@ -38,6 +38,7 @@ verify.node_component_validation.unit:
 	@PYTHONDONTWRITEBYTECODE=1 python3 addons/smart_core/tests/test_node_component_validation.py
 	@PYTHONDONTWRITEBYTECODE=1 python3 addons/smart_core/tests/test_ui_contract_v2_boundaries.py
 	@PYTHONDONTWRITEBYTECODE=1 python3 addons/smart_core/tests/test_load_contract_response_cache.py
+	@PYTHONDONTWRITEBYTECODE=1 python3 addons/smart_core/tests/test_contract_section_producer_boundaries.py
 
 .PHONY: verify.onchange.feedback_evaluation.unit
 verify.onchange.feedback_evaluation.unit:
