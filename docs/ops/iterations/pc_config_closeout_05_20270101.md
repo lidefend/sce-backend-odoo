@@ -17,7 +17,7 @@
   产品标准记录，`noupdate` 不能阻止运行时污染。
 - `sc.dictionary` 的唯一约束只有 `(code,type)`，阻止公司/角色范围变体合法并存。
 - `sc.dictionary` 的 `scope_type/scope_ref` 继续作为运行时语义作用范围，不另建第二套
-  作用域模型；公司范围由既有引用派生 `company_id` 供企业配置隔离。
+  作用域模型；`company_id` 明确企业公司/角色扩展的归属。
 - 成本科目已经是成本计划、台账、采购、结算等模型的既有事实源，菜单与动作名已统一为
   “成本科目”，本批不回退名称，也不新增预算类型。
 - 阶段要求由项目阶段办理直接读取，产品标准与企业新增项共享同一有效清单。
@@ -26,7 +26,8 @@
 ## 整改方向
 
 1. 三模型增加显式 `is_product_default`，产品标准只读，企业扩展正常创建、修改和删除。
-2. 字典唯一键按类型、编码与作用域判定；公司范围企业扩展按 `company_id` 隔离。
+2. 字典唯一键按类型、编码、作用域和归属公司判定；公司及角色范围企业扩展均按
+   `company_id` 隔离。
 3. 77 条产品默认记录在种子中显式标记，旧安装通过定点迁移按精确 XMLID 标记，不触碰
    企业记录业务字段。
 4. 产品编码序列种子启用 `noupdate`，保护企业已维护的格式；既有字段白名单继续执行。
@@ -37,14 +38,15 @@
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| `make verify.business_foundation_ownership.orm` | PASS，16/16；真实执行 `prepare → after_upgrade_1 → after_upgrade_2` | `.runtime/test-baseline/1798766433891748674/receipt.json` |
-| 产品默认升级保留 | 77/77 标记恢复，业务字段逐项不变；3 条企业扩展不变 | 同上 |
+| `make verify.business_foundation_ownership.orm` | PASS，18/18；真实执行 `prepare → after_upgrade_1 → after_upgrade_2` | `.runtime/test-baseline/1798774534421210329/receipt.json` |
+| 产品默认升级保留 | 77/77 标记恢复，业务字段逐项不变；4 条企业扩展不变 | 同上 |
 | 字典范围变体 | 两次升级后旧 `(code,type)` 约束移除，两公司同类型同编码仍并存 | 同上 |
 | 产品或用户编号保护 | 产品默认策略写入、删除及越权字段拒绝；自定义序列 `PC05-CUSTOM-` 与 `write_date` 保持 | 同上 |
-| `make verify.product.fact_closure.orm` | BLOCKED，最终业务回归被既有的 2026 硬编码资金控制期拒绝；与 PC-05 无关 | `.runtime/test-baseline/1798764621662269000/receipt.json` |
+| `make verify.product.fact_closure.orm` | PASS，1/1；安装态事实、企业设置、角色/字典范围与付款权限回归一致 | `.runtime/test-baseline/1798775858379036633/receipt.json` |
 | `make verify.init_data.fact_inventory.static` | PASS；23 个验证器单测及 5452 条静态初始化事实 | 本次候选回执 |
+| `make ci.local.iteration` | PASS；执行 24 个受影响目标 | `.runtime/frontend-dev-validation/executions/20270101T035255Z-3153846-925529478/receipt.json` |
 
-升级回放新增存储计算字段 `company_id` 时，Odoo 会正常刷新字典记录的通用审计
+升级回放新增存储归属字段 `company_id` 时，Odoo 会正常刷新字典记录的通用审计
 `write_date`；回放因此核对产品记录 ID、来源标记、业务字段及企业扩展不变，不把
 通用审计时间误报为业务覆盖。企业自定义编号的格式与 `write_date` 仍要求精确保持。
 
@@ -71,9 +73,8 @@
   `213a65b3201e0684470fa8e6e9163ea3d5140cd682ee146a12c332fe0c4173bd`
   仍复现同一失败，排除了模板跨日假设；规则登记为 `PIT-176`。
 
-`make ci.local.iteration` 的静态、生成、语言、契约、权限与文档检查均通过；整轮仅因
-上述无关的 2026 硬编码付款夹具在最终产品事实闭包停住，未记为 PASS。该问题不修改
-付款业务、日期守卫或 PC-05 产品源码，另案处理。
+上述跨年失败属于历史验证回执。独立 PR #1543 修正测试基线并合并后，最终
+`make ci.local.iteration` 与产品事实闭包均已通过；PC-05 产品源码未包含付款业务修改。
 
 ## 主线同步
 
@@ -106,7 +107,7 @@
 R1 验证：
 
 - `make verify.business_foundation_ownership.orm`：PASS，18/18，并完成三阶段升级；
-  回执 `.runtime/test-baseline/1798769443150583760/receipt.json`。
+  回执 `.runtime/test-baseline/1798774534421210329/receipt.json`。
 - `make verify.system_init.menu_boundary.guard`：PASS。
 - `make verify.system_init.contract.schema.guard`：PASS。
 - 构造启动行投影守卫与初始化事实静态检查：PASS。
@@ -114,3 +115,9 @@ R1 验证：
 `PIT-176` 与 PC-03 正式菜单测试基线由独立 PR #1543 处理。该 PR 经独立终审批准后
 squash merge 为 main `8340cd1c45edfacd92fa0f6f5abc54e626727184`，获批源码树与合并
 结果一致。PR #1542 随后通过受管 merge-main 同步到该精确 main，开始最终四项验证。
+
+最终本地闭包：
+
+- 业务基础 ORM：18/18 PASS，三阶段升级完成；
+- 产品事实闭包：1/1 PASS；
+- `ci.local.iteration`：PASS，执行 24 个受影响目标。

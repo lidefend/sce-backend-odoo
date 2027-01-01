@@ -118,7 +118,7 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798769443150583760/receipt.json"
+        "artifact": ".runtime/test-baseline/1798774534421210329/receipt.json"
       }
     },
     "product_fact_closure": {
@@ -140,11 +140,14 @@
         "addons/smart_construction_core/views/support/project_stage_requirement_item_views.xml",
         "addons/smart_construction_core/views/support/sc_dictionary_views.xml"
       ],
-      "kind": "runtime"
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798775858379036633/receipt.json"
+      }
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the complete business-foundation ORM, product-fact closure and ci.local.iteration on the synchronized R1 candidate, then publish the exact HEAD for final CI and independent review.",
+  "next_exact_step": "Commit the final validation record, push the synchronized R1 candidate and collect exact-head required CI for final independent review.",
   "id": "PC-CONFIG-CLOSEOUT-05-20270101",
   "branch": "feature/pc-config-closeout-05-20270101",
   "status": "verification_pending",
