@@ -12,6 +12,12 @@
     </a>
   </span>
   <ScInlineState v-else-if="!display.trim()" state="empty" density="compact" :label="FIELD_VALUE_EMPTY_TEXT" />
+  <template v-else-if="remainingLines">
+    <span class="field-value">{{ previewLines.join('\n') }}</span>
+    <ScNativeDisclosure :key="display" :title="`其余内容（${remainingLines.length} 行）`">
+      <span class="field-value">{{ remainingLines.join('\n') }}</span>
+    </ScNativeDisclosure>
+  </template>
   <span v-else class="field-value">{{ display }}</span>
   <AttachmentViewer ref="attachmentViewerRef" />
 </template>
@@ -20,6 +26,7 @@
 import { computed, ref } from 'vue';
 import type { FieldDescriptor } from '@sc/schema';
 import AttachmentViewer from './attachment/AttachmentViewer.vue';
+import ScNativeDisclosure from './design-system/ScNativeDisclosure.vue';
 import ScInlineState from './design-system/ScInlineState.vue';
 import { parseAttachmentReferenceLinks } from '../utils/display';
 import {
@@ -40,6 +47,7 @@ const props = defineProps<{
   field?: FieldValueDescriptor;
   componentKey?: string;
   widget?: string;
+  foldMultiline?: boolean;
   cellRole?: string;
   dataType?: string;
   currencyField?: string;
@@ -67,6 +75,14 @@ const display = computed(() => {
     timeZone: timeZone.value,
   }).text;
 });
+
+// Keep the start of long read-only form text visible above the disclosure.
+const previewLineCount = 6;
+const lines = computed(() => props.foldMultiline ? display.value.split(/\r?\n/) : []);
+const previewLines = computed(() => lines.value.slice(0, previewLineCount));
+const remainingLines = computed(() => lines.value.length > previewLineCount
+  ? lines.value.slice(previewLineCount)
+  : null);
 
 const attachmentLinks = computed(() => hasDeclaredAttachmentIdentity(props.field)
   ? parseAttachmentReferenceLinks(props.value)

@@ -109,6 +109,7 @@
           <FieldValue
             v-else
             :value="field.value"
+            :fold-multiline="field.type === 'text'"
             :field="field.descriptor"
             :component-key="field.componentKey"
             :widget="field.widget"
