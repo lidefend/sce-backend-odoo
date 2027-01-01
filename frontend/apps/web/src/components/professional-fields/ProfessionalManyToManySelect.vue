@@ -73,8 +73,8 @@
         </div>
       </template>
     </TDesignSelect>
-    <details v-if="!field.readonly && selectedIds.length > collapsedTagLimit" class="m2m-review">
-      <summary>核对全部 {{ selectedIds.length }} 个已选项</summary>
+    <ScNativeDisclosure v-if="!field.readonly && selectedIds.length > collapsedTagLimit"
+      class="m2m-review" :title="`核对全部 ${selectedIds.length} 个已选项`">
       <ul>
         <li v-for="(option, index) in selectedDisplayOptions" :key="option.id" tabindex="-1">
           <span>{{ option.label }}</span>
@@ -82,7 +82,7 @@
             @click="removeReviewedOption(option.id, index, $event)">移除</ScButton>
         </li>
       </ul>
-    </details>
+    </ScNativeDisclosure>
     <span v-if="selectedHasDuplicateLabel" role="status" class="m2m-readonly-empty">
       已选记录有同名项，仅凭名称无法区分。
     </span>
@@ -96,6 +96,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import ScButton from '../design-system/ScButton.vue';
+import ScNativeDisclosure from '../design-system/ScNativeDisclosure.vue';
 import ScTable from '../design-system/ScTable.vue';
 import NativeColorPicker from '../template/NativeColorPicker.vue';
 import { TDesignSelect, TDesignTag } from '../design-system/tdesignPrimitiveBridge';
@@ -321,8 +322,7 @@ function tagColorStyle(color: unknown): Record<string, string> {
   width: 100%;
 }
 
-.m2m-review summary {
-  cursor: pointer;
+.m2m-review :deep([data-disclosure-trigger]) {
   padding-block: var(--sc-product-space-2);
 }
 .m2m-review ul {
