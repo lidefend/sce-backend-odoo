@@ -153,6 +153,22 @@ try {
     assert.deepEqual(await picker.locator('.t-tag').allTextContents(), ['陈敏', '王芳']);
     assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765]);
     await picker.locator('input').first().click();
+    await page.evaluate(() => {
+      window.overlayState.members.options.push({ id: 73, label: '陈敏' });
+    });
+    const duplicateRows = page.getByText('陈敏（同名选项）', { exact: true });
+    await duplicateRows.first().waitFor({ timeout: 5000 });
+    assert.equal(await duplicateRows.count(), 2);
+    await picker.getByText('已选记录有同名项，仅凭名称无法区分。').waitFor();
+    await duplicateRows.last().click();
+    assert.deepEqual(await page.evaluate(() => window.overlayState.members.ids), [11, 98765, 73]);
+    await page.evaluate(() => {
+      window.overlayState.members.options[2].label = '陈敏（项目部）';
+    });
+    assert.equal(await duplicateRows.count(), 0);
+    await picker.getByText('陈敏（项目部）', { exact: true }).waitFor();
+    assert.equal(await picker.getByText('已选记录有同名项，仅凭名称无法区分。').count(), 0);
+    await page.evaluate(() => { window.overlayState.members.ids = [11, 98765]; });
     await picker.locator('input').first().fill('王');
     await page.evaluate(() => { window.overlayState.members.status = 'failed'; });
     await page.getByRole('button', { name: '重试查询' }).click({ timeout: 4000 });

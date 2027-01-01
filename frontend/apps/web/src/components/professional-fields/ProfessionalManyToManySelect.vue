@@ -72,6 +72,9 @@
         </div>
       </template>
     </TDesignSelect>
+    <span v-if="selectedHasDuplicateLabel" role="status" class="m2m-readonly-empty">
+      已选记录有同名项，仅凭名称无法区分。
+    </span>
     <span v-if="!field.readonly && unresolvedCount" role="status" class="m2m-readonly-empty">
       有 {{ unresolvedCount }} 个已选项的名称待核对
     </span>
@@ -98,6 +101,7 @@ interface SelectOption {
   value: string;
   label: string;
   color?: unknown;
+  content?: string;
   isCreate?: boolean;
   disabled?: boolean;
 }
@@ -133,6 +137,19 @@ const candidateOptions = computed<RelationOption[]>(() =>
 const knownOptions = computed(() => new Map(
   [...selectedOptions.value, ...candidateOptions.value].map(option => [option.id, option]),
 ));
+const duplicateLabels = computed(() => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { label } of knownOptions.value.values()) {
+    if (seen.has(label)) duplicates.add(label);
+    seen.add(label);
+  }
+  return duplicates;
+});
+const selectedHasDuplicateLabel = computed(() => selectedIds.value.some(value => {
+  const option = knownOptions.value.get(Number(value));
+  return option && duplicateLabels.value.has(option.label);
+}));
 const unresolvedCount = computed(() => selectedIds.value.filter(value => !knownOptions.value.has(Number(value))).length);
 const candidateStatus = computed(() => props.adapter.relationCandidateStatus?.(props.field.name, props.field.key));
 const candidateMessage = computed(() => {
@@ -209,6 +226,7 @@ const selectOptions = computed<SelectOption[]>(() => {
   const options: SelectOption[] = (candidateMessage.value ? [] : candidateOptions.value).map((opt) => ({
     value: String(opt.id),
     label: opt.label,
+    ...(duplicateLabels.value.has(opt.label) && { content: `${opt.label}（同名选项）` }),
     color: opt.color,
   }));
   if (createOption.value) {
