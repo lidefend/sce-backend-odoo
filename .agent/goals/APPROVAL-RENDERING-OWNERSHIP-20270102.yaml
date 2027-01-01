@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "APPROVAL-RENDERING-OWNERSHIP-20270102",
+    "title": "补齐共享审批页面的专业化归属声明",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "68d8869c0ff2420c6bc57dd2eddaad9301e51919",
+    "formal_product_layer": "P0",
+    "layer_target": "shared utility and approval workspace rendering ownership",
+    "module": "frontend/apps/web",
+    "standard_vs_user_specific": "platform generic shared product surface",
+    "why_here": "ApprovalView is the P0 shared My Work approval workspace. Its existing governed page and state components require an explicit P0 ownership declaration before rendering-detail evidence can classify it.",
+    "why_not_elsewhere": "This is not an industry or customer semantic change and must not be handled as a P1/P2 business rule, permission change, or frontend workaround.",
+    "blast_radius": [
+      "ApprovalView rendering-detail classification",
+      "generated rendering ownership and professional component inventories"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/APPROVAL-RENDERING-OWNERSHIP-20270102.yaml",
+      ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/run.json",
+      ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/scope.md",
+      "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+      "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+      "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+      "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+      "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+      "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+    ],
+    "exclusions": [
+      "ApprovalView runtime behavior and layout changes",
+      "backend contracts, permissions, workflows and data",
+      "P1/P2 industry or customer semantics",
+      "production and daily runtime deployment"
+    ],
+    "verification": [
+      "Non-zero rendering detail inventory unit tests",
+      "Generated inventories report zero unassigned gap sources and no internal vendor selector gap",
+      "Exact-head required PR checks"
+    ],
+    "rollback": "Remove ApprovalView from the existing P0 shared ownership registry and regenerate the three inventories. No runtime data or behavior rollback is required."
+  }
+}

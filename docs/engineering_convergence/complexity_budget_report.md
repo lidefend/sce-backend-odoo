@@ -301,6 +301,7 @@ Generated from repository source files. This report is informational during the 
 | 834 | Python source | `addons/smart_construction_core/models/support/approval_configuration_diagnostic.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
 | 833 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
+| 832 | Python source | `scripts/audit/generate_frontend_rendering_detail_inventory.py` |
 | 832 | Python source | `scripts/ops/production_acceptance_clone_runtime.py` |
 | 830 | Python source | `addons/smart_core/app_config_engine/services/dispatchers/nav_dispatcher.py` |
 | 830 | Python source | `scripts/ci/remediation_logic_review.py` |
@@ -308,7 +309,6 @@ Generated from repository source files. This report is informational during the 
 | 824 | Python source | `addons/smart_construction_core/models/core/cost_plan.py` |
 | 823 | Python source | `scripts/release/test_release_candidate.py` |
 | 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
-| 821 | Python source | `scripts/audit/generate_frontend_rendering_detail_inventory.py` |
 | 813 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 803 | Python source | `scripts/verify/repository_clean_history_guard.py` |

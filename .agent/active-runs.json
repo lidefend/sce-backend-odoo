@@ -188,6 +188,7 @@
     "fix/agent-dispatch-inbox-20261017": ".agent/runs/AGENT-DISPATCH-INBOX-20261017/run.json",
     "fix/agent-execution-pitfalls-20261130": ".agent/runs/AGENT-EXECUTION-PITFALL-GATE-20261130/run.json",
     "fix/approval-01-assigned-review": ".agent/runs/APPROVAL-01/run.json",
+    "fix/approval-rendering-ownership-20270102": ".agent/runs/APPROVAL-RENDERING-OWNERSHIP-20270102/run.json",
     "fix/approval-step-maintenance-upgrade-20261106": ".agent/runs/APPROVAL-STEP-UPGRADE-20261106/run.json",
     "fix/architecture-fact-source-guards-20261106": ".agent/runs/ARCHITECTURE-FACT-GUARDS-20261106/run.json",
     "fix/attachment-delete-parent-receipt-20261211": ".agent/runs/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211/run.json",

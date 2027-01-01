@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "8601d39663d73663db51798a599c46acd009833449a497fbd1271d3a1cf682f8",
-  "generatorDigest": "093085fbac4a7095ea93ecf8c7dcec8adfae0fdadf85650e63d1a51570c2eda4",
-  "ownershipDigest": "4d3952a017b79c56d850e405ed73c71b433aad729a9d35a0e5a75af26c363ade",
-  "inputDigest": "ce18e9d4c12ac62405c252988ff2ace2006db9bb965bb13eb084e957a2aa8bfe",
+  "sourceIdentity": "b12763e04c08b4e531d33f5bd4fb7f006f088b990e9e003df7d37cfb615c49d2",
+  "generatorDigest": "e985fa36d2090852fe78ed679a73c64b80bd93cb83303066b217111d9f47da4d",
+  "ownershipDigest": "31f86e5945bfab4dc9a0eff72eda73ad4e0dd8d1caeb5049ad87fa7d8a8b34b8",
+  "inputDigest": "55f0abbc509e8b56425c6a3e03f614802d927bde6232d3bb142ba752ce1fdceb",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,12 +20,12 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 200,
+    "surfaceCount": 201,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
     "gap": 0,
-    "governed_composite": 132,
+    "governed_composite": 133,
     "governed_primitive": 49,
     "p3_out_of_scope": 19,
     "unassignedGapSourceCount": 0
@@ -1628,8 +1628,7 @@
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "empty",
-        "error",
-        "focus"
+        "error"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -1682,6 +1681,7 @@
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
+        "loading",
         "empty",
         "disabled",
         "focus"
@@ -2445,6 +2445,23 @@
         "loading",
         "empty",
         "error"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScEmptyState"
+      ],
+      "targetBatch": "p0-shared-utility-scene-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/views/ApprovalView.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "empty",
+        "error",
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [
