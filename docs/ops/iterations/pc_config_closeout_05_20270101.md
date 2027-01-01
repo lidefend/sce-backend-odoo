@@ -37,7 +37,7 @@
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| `make verify.business_foundation_ownership.orm` | PASS，16/16；真实执行 `prepare → after_upgrade_1 → after_upgrade_2` | `.runtime/test-baseline/1798765527457403259/receipt.json` |
+| `make verify.business_foundation_ownership.orm` | PASS，16/16；真实执行 `prepare → after_upgrade_1 → after_upgrade_2` | `.runtime/test-baseline/1798766433891748674/receipt.json` |
 | 产品默认升级保留 | 77/77 标记恢复，业务字段逐项不变；3 条企业扩展不变 | 同上 |
 | 字典范围变体 | 两次升级后旧 `(code,type)` 约束移除，两公司同类型同编码仍并存 | 同上 |
 | 产品或用户编号保护 | 产品默认策略写入、删除及越权字段拒绝；自定义序列 `PC05-CUSTOM-` 与 `write_date` 保持 | 同上 |
@@ -74,3 +74,13 @@
 `make ci.local.iteration` 的静态、生成、语言、契约、权限与文档检查均通过；整轮仅因
 上述无关的 2026 硬编码付款夹具在最终产品事实闭包停住，未记为 PASS。该问题不修改
 付款业务、日期守卫或 PC-05 产品源码，另案处理。
+
+## 主线同步
+
+候选通过受管未发布分支入口同步到精确 main
+`c093cd6ab940515187fac1aa26dab5d67147d17f`。首次回放仅在两份机械生成报告
+（复杂度预算与拆分队列）发生冲突，入口恢复原 HEAD 后以受管再生成模式完成，形成
+产品提交 `163b5b37e`、再生成提交 `061d25548` 与基线元数据提交 `b4f23f0fc`。
+同步后的业务基础定向目标再次通过 16/16 及三阶段真实升级，证据为
+`.runtime/test-baseline/1798766433891748674/receipt.json`；同步未改变 PC-05 产品
+语义。`PIT-176` 仍是与批次无关的最终产品闭包阻断。

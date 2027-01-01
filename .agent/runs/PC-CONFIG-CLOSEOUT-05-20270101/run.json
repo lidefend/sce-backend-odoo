@@ -102,7 +102,7 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798765527457403259/receipt.json"
+        "artifact": ".runtime/test-baseline/1798766433891748674/receipt.json"
       }
     },
     "product_fact_closure": {
