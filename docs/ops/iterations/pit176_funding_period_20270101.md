@@ -19,5 +19,14 @@ Odoo 原生当前日期。进入 2027 年后，测试在付款业务断言之前
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| `make verify.product.fact_closure.orm` | PASS，1/1；安装态事实、付款提交、金额权限和资金上限回归完成 | `.runtime/test-baseline/1798770260054380909/receipt.json` |
-| 复杂度派生报告 | 仅测试文件行数 `7673 → 7674` | `docs/engineering_convergence/complexity_budget_report.md` |
+| `make verify.product.fact_closure.orm` | PASS，1/1；安装态事实、企业范围正式菜单、付款提交、金额权限和资金上限回归完成 | `.runtime/test-baseline/1798772146108108482/receipt.json` |
+| 复杂度派生报告 | 仅测试文件行数 `7673 → 7683` | `docs/engineering_convergence/complexity_budget_report.md` |
+
+## 同批独立测试基线：企业范围正式菜单
+
+R1 触发企业业务回归后发现，旧断言仍等待 PC-03 已停用的
+`smart_construction_scene.menu_sc_enterprise_business_scope`。正式入口已是
+`smart_construction_core.menu_sc_product_scenario_business_config`。
+
+本批只把测试预期改为核对正式菜单存在且历史菜单不再投递，不修改菜单、Action、
+场景或启用事实。

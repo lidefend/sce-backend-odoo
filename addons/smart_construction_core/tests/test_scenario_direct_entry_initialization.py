@@ -4649,9 +4649,18 @@ class TestScenarioDirectInitialization(
                 row
                 for group in delivery_groups
                 for row in group["menus"]
-                if row["menu_xmlid"] == "smart_construction_scene.menu_sc_enterprise_business_scope"
+                if row["menu_xmlid"]
+                == "smart_construction_core.menu_sc_product_scenario_business_config"
+            ]
+            legacy_scope_rows = [
+                row
+                for group in delivery_groups
+                for row in group["menus"]
+                if row["menu_xmlid"]
+                == "smart_construction_scene.menu_sc_enterprise_business_scope"
             ]
             self.assertEqual(len(scope_rows), 1)
+            self.assertFalse(legacy_scope_rows)
             self.assertEqual(
                 scope_rows[0]["entry_target"]["route"],
                 "/admin/enterprise-initialization/business-scope",

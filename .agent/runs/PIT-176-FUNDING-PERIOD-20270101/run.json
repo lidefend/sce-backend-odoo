@@ -50,12 +50,12 @@
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1798770260054380909/receipt.json"
+        "artifact": ".runtime/test-baseline/1798772146108108482/receipt.json"
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the test-baseline correction, publish a Draft PR and collect exact-head required CI.",
+  "next_exact_step": "Commit the P4 test-baseline corrections, publish a Draft PR and collect exact-head required CI.",
   "id": "PIT-176-FUNDING-PERIOD-20270101",
   "branch": "fix/pit-176-funding-period-20270101",
   "status": "verification_pending",

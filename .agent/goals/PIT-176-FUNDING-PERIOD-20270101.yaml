@@ -2,7 +2,7 @@ schema_version: 1
 
 goal:
   id: PIT-176-FUNDING-PERIOD-20270101
-  title: 产品事实闭包付款夹具资金控制期相对被测日期
+  title: 产品事实闭包跨年与企业范围正式菜单基线
   status: active
   formal_product_layer: P4 validation baseline
   layer_target: TestScenarioDirectInitialization 的付款金额权限测试夹具
@@ -17,12 +17,14 @@ goal:
     也不重建模板或弱化日期范围断言。
   objective: >-
     以 payment.request 的实际申请日期推导项目资金基线控制期，使 2026、2027
-    及后续年份的安装态产品事实闭包验证同一付款业务行为。
+    及后续年份的安装态产品事实闭包验证同一付款业务行为；同时让企业设置回归
+    核对 PC-03 已启用的正式企业业务范围菜单并确认重定向历史菜单不可见。
   acceptance:
     - 资金基线控制期开始和结束日期来自被测付款申请日期所在自然年。
     - 申请日期位于控制期内，原付款提交、金额权限和资金上限断言保持不变。
     - 12 月 31 日与 1 月 1 日不再因夹具固定年份产生跨年失败。
     - 唯一安装态产品事实闭包以非零测试通过。
+    - 企业范围办理只通过 formal product menu 出现，停用的历史 XML-ID 不再投递。
   exclusions:
     - payment_request_business_rule_changes
     - funding_baseline_guard_changes
