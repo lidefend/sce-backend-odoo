@@ -40,7 +40,7 @@ Generated from repository source files. This report is informational during the 
 | 3263 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | Python source | `addons/smart_core/handlers/api_data.py` |
-| 3138 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 3139 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2836 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2814 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
@@ -50,7 +50,7 @@ Generated from repository source files. This report is informational during the 
 | 2654 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2542 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2547 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | Python source | `scripts/audit/build_scenario_product_organization.py` |
@@ -66,7 +66,7 @@ Generated from repository source files. This report is informational during the 
 | 2135 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2086 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 2103 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2050 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
@@ -363,7 +363,7 @@ Generated from repository source files. This report is informational during the 
 | 3263 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
-| 3138 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
+| 3139 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2836 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2814 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
@@ -373,7 +373,7 @@ Generated from repository source files. This report is informational during the 
 | 2654 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2564 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2542 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 2547 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2461 | split_plan_required | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 2421 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
@@ -389,7 +389,7 @@ Generated from repository source files. This report is informational during the 
 | 2135 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2123 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
-| 2086 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 2103 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2063 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2050 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |

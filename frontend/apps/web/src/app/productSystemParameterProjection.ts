@@ -95,6 +95,8 @@ export function projectSystemParameterCatalog(catalog: unknown): {
       min: optionalNumber(row.min, `sc.product.system_parameter.catalog.parameters[${index}].min`),
       max: optionalNumber(row.max, `sc.product.system_parameter.catalog.parameters[${index}].max`),
       scope: optionalText(row.scope, `sc.product.system_parameter.catalog.parameters[${index}].scope`),
+      scope_label: optionalText(row.scope_label, "scope_label"),
+      maintainer_role_label: optionalText(row.maintainer_role_label, "maintainer_role_label"),
       maintainer_role: optionalText(row.maintainer_role, `sc.product.system_parameter.catalog.parameters[${index}].maintainer_role`),
       status: requiredText(row.status, `sc.product.system_parameter.catalog.parameters[${index}].status`),
       available: declaredBoolean(row.available, `sc.product.system_parameter.catalog.parameters[${index}].available`),

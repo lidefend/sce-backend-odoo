@@ -944,7 +944,7 @@ const recordWriteBaseline = shallowRef<RecordWriteBaseline | null>(null);
 const formData = reactive<Record<string, unknown>>({});
 const nativeRelationProjection = shallowRef<(values: Record<string, unknown>) => Record<string, unknown>>();
 const resolvedModifierValues = computed(() => {
-  const values = resolveContractV2ModifierValues(v2ContractStore.value, formData);
+  const values = resolveContractV2ModifierValues(v2ContractStore.value, { ...formData, id: recordId.value || false });
   return nativeRelationProjection.value ? nativeRelationProjection.value(values) : values;
 });
 const feedbackDependencyPresence = ref<Set<string>>(new Set());

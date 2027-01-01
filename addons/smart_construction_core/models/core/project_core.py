@@ -114,8 +114,8 @@ class ProjectProject(models.Model):
                 },
             }
 
-        ctx.setdefault("default_project_id", project_id)
-        ctx.setdefault("search_default_project_id", project_id)
+        ctx["default_project_id"] = project_id
+        ctx["search_default_project_id"] = project_id
         ctx["sc_exec_view"] = "wbs"
         ctx["hierarchy_scope"] = {
             "field": "project_id",
@@ -875,8 +875,8 @@ class ProjectProject(models.Model):
 
         # context：统一注入默认/搜索项目
         ctx = dict(self._context or {})
-        ctx.setdefault('default_project_id', self.id)
-        ctx.setdefault('search_default_project_id', self.id)
+        ctx['default_project_id'] = self.id
+        ctx['search_default_project_id'] = self.id
         if extra_context:
             ctx.update(extra_context)
         action['context'] = ctx
@@ -1489,8 +1489,8 @@ class ProjectProject(models.Model):
             ("user_ids", "in", [self.env.user.id]),
         ]
         ctx = dict(self._context or {})
-        ctx.setdefault("default_project_id", self.id)
-        ctx.setdefault("search_default_project_id", self.id)
+        ctx["default_project_id"] = self.id
+        ctx["search_default_project_id"] = self.id
         action["context"] = ctx
         return action
 
@@ -1566,8 +1566,8 @@ class ProjectProject(models.Model):
         ctx = dict(self.env.context or {})
         if payload and isinstance(payload, dict):
             ctx.update(payload)
-        ctx.setdefault("default_project_id", self.id)
-        ctx.setdefault("search_default_project_id", self.id)
+        ctx["default_project_id"] = self.id
+        ctx["search_default_project_id"] = self.id
         if action_type == "act_window_xmlid":
             try:
                 action = self.env.ref(action_ref).read()[0]

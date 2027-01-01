@@ -64,7 +64,7 @@ class ConstructionWorkBreakdown(models.Model):
             ("other", "其他"),
         ],
         string="节点角色",
-        help="可选管理属性，不决定 WBS 层级；层级由上级 WBS 和缩进操作形成。",
+        help="校验版本前须选择节点角色；层级由上级 WBS 和缩进操作形成。",
     )
     source_type = fields.Selection(
         [("manual", "用户规划"), ("template", "模板生成")],
@@ -175,12 +175,12 @@ class ConstructionWorkBreakdown(models.Model):
         """Expose row-specific structure action authority without frontend inference."""
         grouped = {}
         for rec in self:
-            key = (rec.project_id.id, rec.parent_id.id or False)
+            key = (rec.project_id.id, rec.plan_id.id or False, rec.parent_id.id or False)
             grouped.setdefault(key, []).append(rec)
         positions = {}
-        for project_id, parent_id in grouped:
+        for project_id, plan_id, parent_id in grouped:
             siblings = self.search(
-                [("project_id", "=", project_id), ("parent_id", "=", parent_id)],
+                [("project_id", "=", project_id), ("plan_id", "=", plan_id), ("parent_id", "=", parent_id)],
                 order="sequence,id",
             )
             for index, sibling in enumerate(siblings):
@@ -258,7 +258,7 @@ class ConstructionWorkBreakdown(models.Model):
 
     def _ordered_siblings(self):
         self.ensure_one()
-        domain = [("project_id", "=", self.project_id.id)]
+        domain = [("project_id", "=", self.project_id.id), ("plan_id", "=", self.plan_id.id or False)]
         domain.append(("parent_id", "=", self.parent_id.id or False))
         return self.search(domain, order="sequence,id")
 
@@ -270,11 +270,15 @@ class ConstructionWorkBreakdown(models.Model):
             [
                 ("project_id", "=", self.project_id.id),
                 ("parent_id", "=", parent.id or False),
+                ("plan_id", "=", self.plan_id.id or False),
             ],
             order="sequence,id",
         )
         ordinal = len(siblings) + 1
         prefix = parent.code if parent and parent.code else self.project_id.code
+        existing = set(siblings.mapped("code"))
+        while prefix and f"{prefix}.{ordinal}" in existing:
+            ordinal += 1
         code = f"{prefix}.{ordinal}" if prefix else False
         return self.create(
             {
@@ -393,8 +397,8 @@ class ConstructionWorkBreakdown(models.Model):
                 },
             }
 
-        ctx.setdefault("default_project_id", project_id)
-        ctx.setdefault("search_default_project_id", project_id)
+        ctx["default_project_id"] = project_id
+        ctx["search_default_project_id"] = project_id
         ctx["sc_exec_view"] = "wbs"
         view = self.env.ref("smart_construction_core.view_exec_structure_wbs_tree")
         search_view = self.env.ref("smart_construction_core.view_project_wbs_search")
