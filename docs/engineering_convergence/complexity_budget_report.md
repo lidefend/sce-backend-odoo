@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5571`
+- Scanned files: `5576`
 - Files requiring split plan: `116`
 - Files above warning threshold: `197`
 
@@ -121,10 +121,10 @@ Generated from repository source files. This report is informational during the 
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1523 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1511 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
-| 1129 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 1132 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 927 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 801 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 802 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 | 538 | Shell script | `scripts/test/frontend_productization_fixture.sh` |
@@ -275,11 +275,11 @@ Generated from repository source files. This report is informational during the 
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
+| 877 | Python source | `scripts/release/release_candidate.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
-| 872 | Python source | `scripts/release/release_candidate.py` |
 | 871 | Python source | `addons/smart_core/identity/identity_resolver.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |

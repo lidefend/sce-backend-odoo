@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "id": "CI-QUALIFIED-RELEASE",
+  "branch": "feature/ci-qualified-release",
+  "baseline_sha": "d30c1ae59aae9e1f1698b6a081791912a12bcb9e",
+  "status": "active",
+  "goal": ".agent/goals/CI-QUALIFIED-RELEASE.yaml",
+  "record": ".agent/runs/CI-QUALIFIED-RELEASE/run.json",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/CI-QUALIFIED-RELEASE/run.json",
+    ".agent/goals/CI-QUALIFIED-RELEASE.yaml",
+    "scripts/release/qualified-release",
+    "scripts/release",
+    "make/release.mk",
+    "docs/ops/release_publication_transaction_v1.md",
+    ".github/workflows"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Local release identity and exact-main publication controls; production deployment is a separate supervised step."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.production.release_contract",
+      "reason": "核对版本、候选及发布事务的真实入口和失败分支。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "受保护 PR 执行精确提交 CI。"
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "release_candidate_gate → publish_qualified_release",
+      "reason": "精确主线通过候选构建、扫描与发布读回。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "qualification_publication": {
+      "kind": "offline",
+      "target": "verify.production.release_contract",
+      "inputs": [
+        "scripts/release/publish_qualified_release.py",
+        "scripts/release/qualified_version_pr.py",
+        "scripts/release/qualified-release"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "通过发布合同定向测试并接入受保护主线。"
+}

@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: CI-QUALIFIED-RELEASE
+  title: 主线候选合格后自动递增版本与发布
+  status: active
+  formal_product_layer: P4
+  objective: 通过受保护版本 PR、精确主线资格和现有不可变发布事务完成版本交付。
+  exclusions: [生产部署, 产品业务逻辑]
