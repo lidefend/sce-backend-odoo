@@ -81,10 +81,15 @@ export function useRelationRuntime() {
     delete relationQueryTimers[name];
   }
 
-  function invalidateRelationCandidates(name: string) {
+  function invalidateRelationCandidates(name: string, unavailableWhile?: () => boolean) {
     clearCandidateTimer(name);
-    captureRelationRequest(`query:${name}`);
-    candidateScopes.set(name, { keyword: '', isCurrent: () => false, rows: null });
+    const ownsRequest = captureRelationRequest(`query:${name}`);
+    candidateScopes.set(name, {
+      keyword: String(relationKeywords[name] || '').trim(),
+      isCurrent: () => Boolean(unavailableWhile && ownsRequest() && unavailableWhile()),
+      rows: null,
+      status: unavailableWhile ? 'unavailable' : undefined,
+    });
   }
 
   function closeRelationCandidatePanel(name: string, widgetId: string) {

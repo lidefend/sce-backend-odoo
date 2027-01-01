@@ -374,7 +374,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const candidateKey = relationCandidateKey(name, widgetId);
     const scope = relationCandidateScope(name, widgetId);
     if (!scope) {
-      invalidateRelationCandidates(candidateKey);
+      invalidateRelationCandidates(candidateKey, () => !relationCandidateScope(name, widgetId));
       return [];
     }
     return queryRelationOptionsFromRuntime({
