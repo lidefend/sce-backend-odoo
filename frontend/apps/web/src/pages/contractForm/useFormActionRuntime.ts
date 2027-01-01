@@ -239,7 +239,7 @@ export function useFormActionRuntime(params: {
       } catch (err) {
         if (!ownsOperation()) return;
         if (isContractGapError(err) && ['entry_target.scene_key', 'action_response.entry_target.scene_key'].includes(err.defect.missing)) {
-          params.submissionFeedback.value = { kind: 'error', message: '当前无法打开目标页面，请联系管理员检查业务入口配置。' };
+          params.submissionFeedback.value = { kind: 'error', message: `暂时无法打开「${action.label}」对应的页面，请联系管理员。` };
           return;
         }
         if (committed) {
