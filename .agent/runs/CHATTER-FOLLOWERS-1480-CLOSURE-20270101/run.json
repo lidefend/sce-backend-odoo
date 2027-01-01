@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f",
+  "baseline_sha": "b2ec15f461c104760589c33d80a408b303e3c64c",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CHATTER-FOLLOWERS-1480-CLOSURE-20270101.yaml",
@@ -92,13 +92,18 @@
       "target": "verify.product.fact_closure.orm",
       "inputs": [
         "make/ci.mk",
+        "make/dev.mk",
         "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/test/product_fact_scope_transport.py",
         "addons/smart_core/handlers/chatter_followers.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/progress-1480/product-fact-closure.log"
+        "artifact": ".runtime/progress-1480/product-fact-closure-r2.log"
       }
     },
     "agent_ledger": {
@@ -113,12 +118,12 @@
       ],
       "kind": "offline",
       "readback": {
-        "artifact": ".runtime/progress-1480/agent-ledger-r4.log"
+        "artifact": ".runtime/progress-1480/agent-ledger-r5.log"
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the clean P4 candidate, publish the PR with Closes #1480, and merge after exact-HEAD checks.",
+  "next_exact_step": "Complete post-sync affected validation, commit the updated run baseline, push the synchronized exact HEAD, and merge after exact-HEAD checks.",
   "id": "CHATTER-FOLLOWERS-1480-CLOSURE-20270101",
   "branch": "audit/chatter-followers-1480-20270101",
   "status": "active",

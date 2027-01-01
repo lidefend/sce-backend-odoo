@@ -3,7 +3,7 @@
 ## 身份与边界
 
 - Branch: `audit/chatter-followers-1480-20270101`
-- Base main: `4ce6162f15b9719ca6ec4c99e0a97383c7d1c96f`
+- Base main: `b2ec15f461c104760589c33d80a408b303e3c64c`
 - Formal Product Layer: P4 verification tooling and governance closure
 - Exclusions: 产品运行码、ACL、记录规则、数据库迁移、生产部署
 
@@ -31,5 +31,15 @@
 - `verify.product.fact_closure.orm`：1/1 PASS。
 - `verify.agent.ledger.unit`：18 tests PASS。
 - `make ci.delivery.freeze.prepare`：PASS；只刷新两份由源码行数派生的复杂度报告。
+
+## 主线同步
+
+PR 检查期间主线由 `4ce6162f1` 前进到 `b2ec15f461`。已通过
+`workspace.branch.merge-main` 的 start/finish 两阶段入口保留已发布提交历史，
+生成无冲突的本地同步提交 `2fb4bf88d34cf19f021d856055364aedb3bdef06`。
+
+主线同时更新本地测试运行器，因此只重跑真实受影响的两项：同步后的
+`verify.product.fact_closure.orm` 为 1/1 PASS，
+`verify.agent.ledger.unit` 为 18 tests PASS；其余四项输入未变，继续复用。
 
 未修改产品运行码、ACL、记录规则、数据库或部署环境。
