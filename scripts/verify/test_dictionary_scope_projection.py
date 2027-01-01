@@ -78,7 +78,7 @@ class ScopeDispositionTest(unittest.TestCase):
 
     def test_query_domain_contains_only_global_and_authorized_company_scopes(self):
         domain = projection.deliverable_scope_domain(["7", 3, "7"])
-        self.assertIn(("scope_type", "in", ["global", False]), domain)
+        self.assertIn(("scope_type", "=", "global"), domain)
         self.assertIn(("scope_ref", "in", ["3", "7"]), domain)
         self.assertIn(("company_id", "in", [3, 7]), domain)
         self.assertEqual(

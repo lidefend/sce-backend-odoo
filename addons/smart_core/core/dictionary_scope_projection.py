@@ -66,7 +66,7 @@ def deliverable_scope_domain(authorized_company_refs: Iterable = ()) -> list:
     return [
         "|",
         "|",
-        ("scope_type", "in", [GLOBAL_SCOPE, False]),
+        ("scope_type", "=", GLOBAL_SCOPE),
         "&",
         ("scope_type", "=", COMPANY_SCOPE),
         ("scope_ref", "in", references),

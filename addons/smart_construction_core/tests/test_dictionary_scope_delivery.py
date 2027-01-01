@@ -305,7 +305,9 @@ class TestDictionaryScopeDelivery(TransactionCase):
 
         extension_entries = [
             entry.get('entry_key')
-            for group in build_role_entry_contract_rows(self.principal_env(self.customer_user))
+            for group in build_role_entry_contract_rows(
+                self.principal_env(self.customer_user).sudo()
+            )
             for entry in group.get('entries') or []
         ]
         self.assertIn('dsl.role.entry', extension_entries)
@@ -369,7 +371,7 @@ class TestDictionaryScopeDelivery(TransactionCase):
 
         extension_groups = [
             group
-            for group in build_role_entry_contract_rows(principal)
+            for group in build_role_entry_contract_rows(principal.sudo())
             if group.get('role_code') == shared_scope
             and any(
                 entry.get('entry_key') == shared_code
