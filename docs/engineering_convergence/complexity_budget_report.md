@@ -20,7 +20,7 @@ Generated from repository source files. This report is informational during the 
 | 7328 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7310 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6509 | Python source | `addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py` |
+| 6515 | Python source | `addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5129 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -343,7 +343,7 @@ Generated from repository source files. This report is informational during the 
 | 7328 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7310 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7111 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6509 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py` |
+| 6515 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tests/test_p0_04_contract_compilation_probe.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5129 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

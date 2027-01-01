@@ -38,7 +38,6 @@ from ..tools.frontend_productization_fixture import (
     _company,
     _contract,
     _ensure_multi_company_license,
-    _ensure_payment_request_approval_policy,
     _guard_acceptance_scope,
     _partner,
     _project,
@@ -1229,12 +1228,6 @@ def ensure_minimal_probe_fixture(env):
             "draft",
             100.0,
         )
-        reviewer_group = env.ref(
-            "smart_construction_core.group_sc_cap_finance_manager"
-        )
-        _ensure_payment_request_approval_policy(
-            env, company, reviewer_group
-        )
         # The fixture changes this record through both ORM and SQL. Persist
         # pending ORM values before the SQL update, then start measurement
         # from a clean environment cache rather than leaking an Odoo flush
@@ -1249,19 +1242,32 @@ def ensure_minimal_probe_fixture(env):
         payment_request.invalidate_recordset(
             ["state", "validation_status", "create_uid"]
         )
-        routed = env["sc.approval.policy"]._start_submission_review(
-            payment_request.with_company(company).with_context(
-                allowed_company_ids=[company.id]
-            )
-        )
-        if not routed or not payment_request.review_ids:
-            raise RuntimeError("probe approval request did not enter a real review")
-        payment_request.review_ids.sudo().write({
-            "reviewer_ids": [(6, 0, [finance_reviewer.id])]
+        # New main truth keeps the shared payment approval policy disabled by
+        # default. This P4 probe therefore creates its own disposable native
+        # tier definition/review directly, without enabling or overriding the
+        # product policy, so the real approval work-item consumer still sees a
+        # pending reviewed record.
+        review_model = env["ir.model"].sudo()._get("payment.request")
+        definition = env["tier.definition"].sudo().create({
+            "name": "P0-04 isolated finance review",
+            "model_id": review_model.id,
+            "review_type": "individual",
+            "reviewer_id": finance_reviewer.id,
+            "company_id": company.id,
+            "approve_sequence": False,
+        })
+        review = env["tier.review"].sudo().create({
+            "model": "payment.request",
+            "res_id": payment_request.id,
+            "definition_id": definition.id,
+            "status": "pending",
+            "sequence": 1,
         })
         payment_request.invalidate_recordset(
             ["review_ids", "validation_status", "can_review"]
         )
+        if not payment_request.review_ids or review not in payment_request.review_ids:
+            raise RuntimeError("probe approval request did not enter a real review")
         env.flush_all()
         env.invalidate_all()
     return {

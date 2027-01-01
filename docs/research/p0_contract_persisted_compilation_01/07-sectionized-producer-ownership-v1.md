@@ -834,7 +834,7 @@ python3 addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_regi
 - kanban action registry：28 tests OK。
 ## 36. S8/S9：运行时对账与收益裁决
 
-最终受管 attempt `1798778144715960668` 在 S7 完成后的候选上执行 1 个非零 ORM 测试方法，结果
+最终受管 attempt `1798783694701521734` 在 S7 完成后的候选上执行 1 个非零 ORM 测试方法，结果
 `passed`，没有修改数据库结构或持久化最终契约。
 
 S8 覆盖：
@@ -860,9 +860,9 @@ S9 同时证明当前分节 ownership 还不是独立的运行时装配实现。
 
 | 角色 | 运行时生产总 / SQL | 载体读回 | 重复 carried section |
 | --- | ---: | ---: | ---: |
-| owner | 1,186.5 ms / 998 | 0.4 ms | 6/6 |
-| 项目经理 | 1,873.3 ms / 1,241 | 0.5 ms | 6/6 |
-| 项目普通成员 | 1,155.3 ms / 944 | 0.6 ms | 6/6 |
+| owner | 1,553.9 ms / 1,041 | 0.6 ms | 6/6 |
+| 项目经理 | 2,290.5 ms / 1,285 | 0.9 ms | 6/6 |
+| 项目普通成员 | 1,609.1 ms / 988 | 0.4 ms | 6/6 |
 
 因此本轮准确结论是：
 

@@ -89,8 +89,8 @@ column res_users.sc_tenant_owner_company_authority does not exist
 - 每个响应同时保存 `contractSha256`、结构分区摘要、可见字段、动作、状态和权限边界，
   性能下降不得以语义变化换取。
 
-首轮环境缺陷已经解除：最终 attempt `1798778144715960668` 使用与当前源码绑定的
-`sc_test_0b1290501e7a_dd819f59af0e`，`make verify.changed_tests.orm` 1/1 非零通过。采样证明
+首轮环境缺陷已经解除：最终 attempt `1798783694701521734` 使用与当前源码绑定的
+`sc_test_0b1290501e7a_4757aedaa4b7`，`make verify.changed_tests.orm` 1/1 非零通过。采样证明
 当前数据库源和进程热复用有效，但新进程/清进程缓存后仍重新组装完整 Contract；当前不能宣称
 最终契约持久化收益。
 

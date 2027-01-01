@@ -109,7 +109,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "S8 is complete on exact managed attempt 1798778144715960668 and S9 rejects final-contract persistence because the current runtime path still overproduces all six carried sections. The next scoped action is S9-R1 only: a test-side single-page shadow runtime that loads carried sections and executes current Odoo identity/ACL/Rule/company checks plus R1/R2/R3/V1 without calling the full carried-core producer; prove zero semantic difference and the stated P95/SQL thresholds before any persistence implementation, migration, model, cache-identity, or production-path switch.",
+  "next_exact_step": "S8 is complete on exact managed attempt 1798783694701521734 and S9 rejects final-contract persistence because the current runtime path still overproduces all six carried sections. The next scoped action is S9-R1 only: a test-side single-page shadow runtime that loads carried sections and executes current Odoo identity/ACL/Rule/company checks plus R1/R2/R3/V1 without calling the full carried-core producer; prove zero semantic difference and the stated P95/SQL thresholds before any persistence implementation, migration, model, cache-identity, or production-path switch.",
   "id": "P0-CONTRACT-PERSISTED-COMPILATION-01-P0-04",
   "branch": "audit/p0-contract-persisted-compilation-01-p0-04",
   "status": "active",
