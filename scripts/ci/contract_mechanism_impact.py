@@ -1005,6 +1005,11 @@ def _field_change_properties(old_call, new_call, *, field_name, owns_model=False
             if expected is not _UNRESOLVED:
                 assign_property(name, expected, "keyword:default")
                 continue
+        if name == "group_operator" and field_type == "Monetary" and name in new_keywords:
+            value = _literal_ast_value(new_keywords[name])
+            if value is False:
+                assign_property(name, False, "keyword:group_operator")
+                continue
         if name == "check_company":
             value = _literal_ast_value(new_keywords[name]) if name in new_keywords else _UNRESOLVED
             if field_type == "Many2one" and type(value) is bool:
