@@ -70,7 +70,7 @@ def deliverable_scope_domain(
         company_scope_refs = sorted(authorized)
     else:
         normalized_current = relation_company_reference(current_company_ref)
-        company_scope_refs = [normalized_current] if normalized_current else []
+        company_scope_refs = [normalized_current] if normalized_current in authorized else []
     return [
         "|",
         "|",

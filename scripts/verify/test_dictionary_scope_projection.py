@@ -87,6 +87,11 @@ class ScopeDispositionTest(unittest.TestCase):
         )
         self.assertIn(("scope_ref", "in", ["7"]), current)
         self.assertIn(("company_id", "in", [3, 7]), current)
+        for authorized, role_companies in (([], []), (["3"], [3])):
+            with self.subTest(authorized=authorized):
+                domain = projection.deliverable_scope_domain(authorized, current_company_ref="7")
+                self.assertIn(("scope_ref", "in", []), domain)
+                self.assertIn(("company_id", "in", role_companies), domain)
         missing_current = projection.deliverable_scope_domain(
             ["3", "7"],
             current_company_ref="",

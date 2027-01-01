@@ -265,6 +265,34 @@ class TestDictionaryScopeDelivery(TransactionCase):
         self.assertEqual(
             self.meta(data).get('company_scope_authority').get('authorized_company_count'), 0)
 
+    def test_inactive_registration_cannot_crowd_out_global_home_blocks(self):
+        self.env['sc.dictionary'].sudo().create([
+            {
+                'name': 'Early company block %03d' % index,
+                'code': 'dsl.inactive.block.%03d' % index,
+                'type': 'home_block',
+                'scope_type': 'company',
+                'scope_ref': str(self.customer_company.id),
+                'company_id': self.customer_company.id,
+                'value_json': {'is_enabled': True},
+                'sequence': 1,
+            }
+            for index in range(205)
+        ])
+        self.customer_registration.with_context(sc_tenant_payload_import=True).write({'active': False})
+        principal = self.principal_env(self.customer_user)
+        self.assertEqual(principal.company, self.customer_company)
+        startup = apply_dictionary_startup_data(principal, {})
+        self.assertEqual(self.meta(startup)['company_scope_authority']['authorized_company_count'], 0)
+        for producer, groups in (
+            ('startup', startup.get('home_blocks') or []),
+            ('industry', build_home_block_contract_rows(principal)),
+        ):
+            with self.subTest(producer=producer):
+                blocks = [block for group in groups for block in group.get('blocks') or []]
+                self.assertIn('dsl.global.block', blocks)
+                self.assertFalse(any(block.startswith('dsl.inactive.block.') for block in blocks))
+
     def test_a_legacy_scope_without_a_delivery_meaning_is_counted_not_published(self):
         self.insert_legacy_scope_row()
         data = self.startup_data(self.customer_user)
