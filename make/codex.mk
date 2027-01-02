@@ -757,7 +757,7 @@ CREATE_WORKTREE_BRANCH ?=
 CREATE_WORKTREE_BASE ?=
 CREATE_WORKTREE_CONFIRM ?=
 WORKTREE_PREPARE_TARGETS ?= agent.pitfalls.read fe.install.cached
-WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev
+WORKTREE_PREPARE_ENV_FILE ?= $(abspath $(dir $(shell git -C "$(ROOT_DIR)" rev-parse --path-format=absolute --git-common-dir))/.env.dev)
 CANDIDATE_WORKTREE ?= $(ROOT_DIR)
 EVIDENCE_ARCHIVE_MANIFEST ?=
 EVIDENCE_ARCHIVE_ROOT ?=

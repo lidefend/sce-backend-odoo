@@ -5015,8 +5015,11 @@ NON_OWNED_LOGIC_CONTROL_CATEGORIES = frozenset({
     "agent_run_registration",
     "agent_governance",
     "agent_workflow_metadata",
+    "changed_odoo_test_planner_rename_recovery",
+    "codex_control_plane",
     "docs_bookkeeping",
     "local_test_execution_tooling",
+    "release_security_control_plane",
 })
 MODULE_BASELINE_TARGETS = {
     "smart_core": {"verify.smart_core.close_02.module_baseline"},

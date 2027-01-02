@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: WORKTREE-SELECTION-GOVERNANCE-20270102
+  title: 工作树准备与纯工具选测治理隔离
+  status: active
+  formal_product_layer: P4
+  layer_target: 工作树创建准备与本地验证选测
+  module:
+  - make
+  - scripts/ops
+  - scripts/verify
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: linked 工作树从 Git common dir 取得主仓环境文件；纯 P4 控制面变化不再被扩入产品验证基线。
+  why_here: 工作树准备和验证范围选择都属于交付治理基础设施。
+  blast_radius:
+    exclusions:
+    - Odoo 产品模型、数据、契约、权限和前端运行逻辑
+    - P0-P3 基线登记和产品验收结论
+  acceptance:
+  - linked 工作树创建准备解析主工作树的 .env.dev 并完成前端锁定依赖准备
+  - 新增/修改的纯控制面类别不被 OWNED-LOGIC-CONTRACT-V1 扩到产品验证
+  - 对应工具测试保留链路解析和选测范围反例

@@ -334,7 +334,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "docs/ops/iterations/tooling_fast_lane_20270102.md",
             "scripts/dev/local_test_inputs.py",
             "scripts/dev/product_test_template_archive.py",
+            "scripts/dev/run_changed_odoo_tests.py",
+            "scripts/ops/test_safe_worktree_create.py",
+            "make/codex.mk",
             "scripts/verify/test_local_test_runner.py",
+            "scripts/verify/test_run_changed_odoo_tests.py",
         ]
         baseline = validation_inclusion_targets(run)
         self.assertTrue(baseline)
