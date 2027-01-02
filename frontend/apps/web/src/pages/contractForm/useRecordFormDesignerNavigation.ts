@@ -1,4 +1,5 @@
 import type { Ref } from 'vue';
+import { readRouteTransientState, routeTransientHistoryState } from '../../app/routeTransientState';
 
 /**
  * The low-code designer entry and return path of a record form.
@@ -23,13 +24,11 @@ export interface FormDesignerNavigationDependencies {
   buildLowCodePreviewQuery: (input: {
     routeQuery: Record<string, unknown>;
     returnToBusinessConfigFlag: string;
-    openPagesFlag: string;
   }) => Record<string, unknown>;
   buildLowCodeReturnQuery: (input: {
     routeQuery: Record<string, unknown>;
     modelName: unknown;
     actionId: unknown;
-    openPagesFlag: string;
   }) => Record<string, unknown>;
   BUSINESS_CONFIG_ACTION_KEYS: { currentFormFieldOrderSave: string };
   BUSINESS_CONFIG_ROUTE_FLAGS: { returnToBusinessConfig: string; openPages: string };
@@ -37,7 +36,11 @@ export interface FormDesignerNavigationDependencies {
   model: Ref<unknown>;
   route: { path: string; query: Record<string, unknown> };
   routeQueryText: (key: string) => string;
-  router: { push: (target: { path: string; query: Record<string, unknown> }) => unknown };
+  router: { push: (target: {
+    path: string;
+    query: Record<string, unknown>;
+    state?: Record<string, unknown>;
+  }) => unknown };
   saveContractFieldOrder: () => Promise<boolean>;
 }
 
@@ -79,7 +82,6 @@ export function useRecordFormDesignerNavigation(dependencies: FormDesignerNaviga
       routeQuery: route.query as Record<string, unknown>,
       modelName: model.value,
       actionId: actionId.value,
-      openPagesFlag: BUSINESS_CONFIG_ROUTE_FLAGS.openPages,
     });
   }
 
@@ -87,9 +89,15 @@ export function useRecordFormDesignerNavigation(dependencies: FormDesignerNaviga
     const query = buildLowCodePreviewQuery({
       routeQuery: route.query as Record<string, unknown>,
       returnToBusinessConfigFlag: BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig,
-      openPagesFlag: BUSINESS_CONFIG_ROUTE_FLAGS.openPages,
     });
-    router.push({ path: route.path, query });
+    router.push({
+      path: route.path,
+      query,
+      state: routeTransientHistoryState({
+        ...readRouteTransientState(),
+        [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: '1',
+      }),
+    });
   }
 
   async function previewCurrentFormConfiguration() {
@@ -104,6 +112,10 @@ export function useRecordFormDesignerNavigation(dependencies: FormDesignerNaviga
     router.push({
       path: '/admin/business-config',
       query: lowCodeReturnQuery(),
+      state: routeTransientHistoryState({
+        ...readRouteTransientState(),
+        [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: '1',
+      }),
     });
   }
 

@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import { computed, ref } from 'vue';
 import {
   buildCanonicalSceneRouteTarget,
   normalizeEmbeddedSceneQuery,
   stripCanonicalSceneIdentityQuery,
 } from '../src/app/routeQuery';
 import { pickContractNavQuery, pickCurrentPageContractNavQuery } from '../src/app/navigationContext';
+import {
+  readRouteTransientState,
+  ROUTE_TRANSIENT_STATE_KEY,
+  routeTransientHistoryState,
+} from '../src/app/routeTransientState';
+import { useBusinessConfigNavigation } from '../src/views/businessConfigSurface/useBusinessConfigNavigation';
 import { resolveRoutePresetAppliedLabel } from '../src/app/runtime/actionViewRoutePresetRuntime';
 import {
   buildActionViewFilterPatch,
@@ -183,6 +190,92 @@ assert.deepEqual(pickCurrentPageContractNavQuery({
   group_fp: 'fingerprint',
   list_offset: '40',
 }, 'same-page route patches retain record identity while dropping excluded facts');
+const transientHistoryState = routeTransientHistoryState({
+  open_pages: '1',
+  open_list_search: true,
+  workbench_scroll: 180,
+  company_id: '9',
+});
+assert.deepEqual(transientHistoryState, {
+  [ROUTE_TRANSIENT_STATE_KEY]: {
+    open_pages: '1',
+    open_list_search: '1',
+    workbench_scroll: '180',
+  },
+});
+assert.deepEqual(readRouteTransientState(transientHistoryState), {
+  open_pages: '1',
+  open_list_search: '1',
+  workbench_scroll: '180',
+}, 'transient panel and scroll state lives in history state without authorization facts');
+
+const originalWindow = globalThis.window;
+const fakeWindow = {
+  scrollY: 180,
+  history: { state: {} },
+};
+Object.defineProperty(globalThis, 'window', {
+  value: fakeWindow,
+  configurable: true,
+});
+try {
+  const pushed: Array<Record<string, unknown>> = [];
+  const navigation = useBusinessConfigNavigation({
+    route: {
+      query: {
+        menu_id: '12',
+        root_menu_xmlid: 'smart_construction_core.menu_project',
+      },
+      path: '/admin/business-config',
+      fullPath: '/admin/business-config?menu_id=12',
+    } as never,
+    router: {
+      push: (target: unknown) => {
+        pushed.push(target as Record<string, unknown>);
+        return Promise.resolve();
+      },
+    } as never,
+    session: { menuTree: [] } as never,
+    runtimeRouteTarget: computed(() => ({
+      path: '/p/projects',
+      query: { search: 'active' },
+      sceneKey: 'projects',
+    })),
+    currentModel: computed(() => 'project.project'),
+    selectedPageLabel: ref('项目台账'),
+    scopeAction: computed(() => 41),
+    scopeView: computed(() => 51),
+    scopeRole: computed(() => 'project_manager'),
+    pageSearch: ref(''),
+    pageTypeFilter: ref('all'),
+    configStatusFilter: ref('all'),
+    activeConfigSectionKey: ref('form'),
+    listSearchPanelOpen: ref(true),
+    analysisPanelOpen: ref(true),
+    activeListSearchEditor: ref('filter'),
+    activeAnalysisEditor: ref('pivotDimension'),
+    canOpenDesigner: computed(() => true),
+    ensureChangeSetToken: async () => '',
+  });
+  await navigation.openCurrentEffectivePage();
+  const target = pushed[0] as { query: Record<string, unknown>; state: Record<string, unknown> };
+  for (const key of [
+    'open_pages', 'open_list_search', 'open_analysis', 'list_search_tab', 'analysis_tab', 'workbench_scroll',
+  ]) {
+    assert.equal(Object.hasOwn(target.query, key), false, `${key} is not written into the navigation URL`);
+  }
+  assert.deepEqual(readRouteTransientState(target.state), {
+    open_pages: '1',
+    open_list_search: '1',
+    open_analysis: '1',
+    list_search_tab: 'filter',
+    analysis_tab: 'pivotDimension',
+    workbench_scroll: '180',
+  }, 'panel and scroll restoration stays in per-history-entry state');
+} finally {
+  if (originalWindow === undefined) Reflect.deleteProperty(globalThis, 'window');
+  else Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+}
 assert.deepEqual(stripCanonicalSceneIdentityQuery({
   scene_key: 'workspace.home',
   scene_label: 'Role home',

@@ -1,4 +1,5 @@
 import { nextTick, onMounted } from 'vue';
+import { readRouteTransientState } from '../../app/routeTransientState';
 
 export type BusinessConfigWorkbenchBootstrapDependencies = {
   shouldOpenPageList: Readonly<import('vue').Ref<boolean>>;
@@ -42,6 +43,8 @@ export function useBusinessConfigWorkbenchBootstrap(deps: BusinessConfigWorkbenc
   } = deps;
 
   onMounted(() => {
+    const transientState = readRouteTransientState();
+    const returnScroll = Number(transientState.workbench_scroll || 0);
     void (async () => {
       const openPageListOnMount = shouldOpenPageList.value;
       const openFormConfigOnMount = shouldOpenFormConfig.value;
@@ -65,7 +68,6 @@ export function useBusinessConfigWorkbenchBootstrap(deps: BusinessConfigWorkbenc
         await clearConsumedOpenIntent(['open_analysis']);
         await loadAnalysisConfig();
       }
-      const returnScroll = Number(route.query.workbench_scroll || 0);
       if (Number.isFinite(returnScroll) && returnScroll > 0) {
         await nextTick();
         window.scrollTo({ top: returnScroll, behavior: 'auto' });

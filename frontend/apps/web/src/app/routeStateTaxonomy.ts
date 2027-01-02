@@ -190,6 +190,9 @@ export const ROUTE_TRANSIENT_INTERACTION_KEYS = [
   'open_list_search',
   'open_analysis',
   'open_form_config',
+  'open_pages',
+  'list_search_tab',
+  'analysis_tab',
   'relation_dialog_nonce',
   'workbench_scroll',
 ] as const;

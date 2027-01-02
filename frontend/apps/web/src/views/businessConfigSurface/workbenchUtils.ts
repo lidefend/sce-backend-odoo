@@ -1,3 +1,5 @@
+import { readRouteTransientState, routeTransientHistoryState } from '../../app/routeTransientState';
+
 export function withSurfaceLoadTimeout<T>(request: Promise<T>, timeoutMs: number) {
   let timer: number | undefined;
   const timeout = new Promise<T>((_, reject) => {
@@ -15,15 +17,24 @@ export function withSurfaceLoadTimeout<T>(request: Promise<T>, timeoutMs: number
 export async function clearConsumedOpenIntent(keys: string[]) {
   const params = new URLSearchParams(window.location.search);
   let changed = false;
+  const transient = readRouteTransientState();
+  let transientChanged = false;
   keys.forEach((key) => {
     if (params.has(key)) {
       params.delete(key);
       changed = true;
     }
+    if (Object.hasOwn(transient, key)) {
+      delete transient[key];
+      transientChanged = true;
+    }
   });
-  if (!changed) return;
+  if (!changed && !transientChanged) return;
   const query = params.toString();
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  const state = transientChanged
+    ? { ...(window.history.state || {}), ...routeTransientHistoryState(transient) }
+    : window.history.state;
+  window.history.replaceState(state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
 }
 
 export function replaceWorkbenchQuerySilently(nextValues: Record<string, string | number | undefined>) {

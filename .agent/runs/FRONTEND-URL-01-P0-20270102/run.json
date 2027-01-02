@@ -12,18 +12,33 @@
     ".agent/goals/FRONTEND-URL-01-P0-20270102.yaml",
     ".agent/runs/FRONTEND-URL-01-P0-20270102/run.json",
     "docs/ops/iterations/frontend_url_01_p0_20270102.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "frontend/apps/web/src/app/activityRuntimeQuery.ts",
     "frontend/apps/web/src/app/navigationContext.ts",
     "frontend/apps/web/src/app/routeContextNavigation.ts",
     "frontend/apps/web/src/app/routeQuery.ts",
     "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+    "frontend/apps/web/src/app/routeTransientState.ts",
     "frontend/apps/web/src/views/ActionView.vue",
     "frontend/apps/web/src/app/action_runtime/useActionViewGroupedRowsRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupWindowRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerNavigation.ts",
+    "frontend/apps/web/src/views/MenuConfigView.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigFieldEditors.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigNavigation.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigScopeLifecycle.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigSurfaceScopeParams.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigWorkbenchBootstrap.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/workbenchUtils.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
     "frontend/apps/web/scripts/route_query_normalization_test.ts",
     "scripts/verify/action_view_route_runtime_smoke.js",
     "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
@@ -37,7 +52,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Affected pure frontend route-state serialization and grouped-window synchronization require focused behavior, guard, lint and strict type checks."
+      "reason": "Affected frontend route classification, activity persistence, transient history state and grouped navigation require the registered route, page-identity, guard, lint and strict type checks."
     },
     "remote_integration": {
       "status": "required",
@@ -47,7 +62,7 @@
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
-      "reason": "This bounded P0 browser-state batch requests neither release qualification nor deployment."
+      "reason": "This bounded frontend browser-state batch requests neither release qualification nor deployment."
     }
   },
   "channel_handoff": {
@@ -126,10 +141,23 @@
         "frontend/apps/web/src/app/navigationContext.ts",
         "frontend/apps/web/src/app/routeQuery.ts",
         "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "frontend/apps/web/src/app/routeTransientState.ts",
         "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
         "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
         "frontend/apps/web/scripts/route_query_normalization_test.ts",
         "frontend/apps/web/scripts/record_entry_contract_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "route_authority_unit": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/businessConfigBoundaries.ts",
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts"
       ],
       "kind": "offline"
     },
@@ -148,5 +176,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "All five registered exact frontend checks are reusable and green. Review the bounded diff and, if requested, commit and publish this candidate for exact-head remote integration; do not rerun the governance-expanded ci.local.iteration for this batch."
+  "next_exact_step": "Commit the transient-history closure as the third responsibility commit on PR #1605, update the same PR, wait for exact-head remote checks, and do not create a separate P1 PR."
 }

@@ -1,8 +1,9 @@
 import { computed, ref, type ComputedRef } from 'vue';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import type { NavNode } from '@sc/schema';
-import { BUSINESS_CONFIG_ROUTE_FLAGS, isBusinessConfigRuntimeModel } from '../../app/businessConfigBoundaries';
+import { isBusinessConfigRuntimeModel } from '../../app/businessConfigBoundaries';
 import { findActionMeta } from '../../app/menu';
+import { readRouteTransientState } from '../../app/routeTransientState';
 
 type UseBusinessConfigSurfaceScopeParamsOptions = {
   route: RouteLocationNormalizedLoaded;
@@ -30,10 +31,14 @@ export function useBusinessConfigSurfaceScopeParams(options: UseBusinessConfigSu
   const scopeRoleKey = ref(String(route.query.role_key || '').trim());
   const selectedPageLabel = ref(scopeModel.value ? String(route.query.page_label || '').trim() : '');
   const rootMenuXmlid = computed(() => String(route.query.root_menu_xmlid || '').trim());
-  const shouldOpenPageList = computed(() => String(route.query[BUSINESS_CONFIG_ROUTE_FLAGS.openPages] || '').trim() === '1');
-  const shouldOpenListSearch = computed(() => String(route.query.open_list_search || '').trim() === '1');
-  const shouldOpenAnalysis = computed(() => String(route.query.open_analysis || '').trim() === '1');
-  const shouldOpenFormConfig = computed(() => String(route.query.open_form_config || '').trim() === '1');
+  const transientState = computed(() => {
+    void route.fullPath;
+    return readRouteTransientState();
+  });
+  const shouldOpenPageList = computed(() => transientState.value.open_pages === '1');
+  const shouldOpenListSearch = computed(() => transientState.value.open_list_search === '1');
+  const shouldOpenAnalysis = computed(() => transientState.value.open_analysis === '1');
+  const shouldOpenFormConfig = computed(() => transientState.value.open_form_config === '1');
   const currentModel: ComputedRef<string> = computed(() => String(scopeModel.value || '').trim());
   const scopeAction: ComputedRef<number | undefined> = computed(() => {
     const parsed = Number(scopeActionId.value || 0);
