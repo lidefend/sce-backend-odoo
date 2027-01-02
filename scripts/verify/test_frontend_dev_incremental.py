@@ -1369,6 +1369,101 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("verify.native_view.workflow_action_coverage", targets)
         self.assertIn("verify.payment.approval_state_machine.unit", targets)
 
+    def test_method_scoped_file_targets_do_not_widen_unrelated_changes(self):
+        base = "a" * 40
+        common = {
+            "root": ROOT,
+            "iteration_base": base,
+            "product_fact_scope": None,
+            "generation_scope": None,
+            "configuration_scope": None,
+        }
+        project_core = (
+            "addons/smart_construction_core/models/core/project_core.py"
+        )
+        with mock.patch.object(
+            incremental.contract_mechanism_impact,
+            "_method_delta",
+            return_value=(
+                {"_exec_structure_action", "action_open_wbs_planning"},
+                True,
+            ),
+        ):
+            targets = set(select_iteration_targets([project_core], **common))
+        self.assertNotIn(
+            "verify.payment.approval_state_machine.unit",
+            targets,
+        )
+        with mock.patch.object(
+            incremental.contract_mechanism_impact,
+            "_method_delta",
+            return_value=({"_validate_lifecycle_transition"}, True),
+        ):
+            targets = set(select_iteration_targets([project_core], **common))
+        self.assertIn(
+            "verify.payment.approval_state_machine.unit",
+            targets,
+        )
+
+        finalize_tests = (
+            "addons/smart_construction_core/tests/"
+            "test_core_extension_v2_finalize.py"
+        )
+        with mock.patch.object(
+            incremental.contract_mechanism_impact,
+            "_method_delta",
+            return_value=(
+                {"test_project_ledger_form_preserves_field_and_child_acl_boundaries"},
+                True,
+            ),
+        ):
+            targets = set(select_iteration_targets([finalize_tests], **common))
+        self.assertFalse({
+            "verify.page.finalize.authority.orm",
+            "verify.page.project_finalize.authority.orm",
+            "verify.unified_page_contract.v2.assembler",
+        } & targets)
+
+        with mock.patch.object(
+            incremental.contract_mechanism_impact,
+            "_method_delta",
+            return_value=(
+                {"test_partner_field_hiding_is_a_published_page_declaration"},
+                True,
+            ),
+        ):
+            targets = set(select_iteration_targets([finalize_tests], **common))
+        self.assertIn("verify.page.finalize.authority.orm", targets)
+        self.assertNotIn("verify.page.project_finalize.authority.orm", targets)
+        self.assertNotIn("verify.unified_page_contract.v2.assembler", targets)
+
+    def test_selected_iteration_targets_preserves_method_checkpoint(self):
+        base = "b" * 40
+        with mock.patch.object(
+            incremental,
+            "product_fact_closure_scope_for_iteration",
+            return_value=None,
+        ), mock.patch.object(
+            incremental,
+            "validation_inclusion_targets",
+            return_value=None,
+        ), mock.patch.object(
+            incremental,
+            "select_iteration_targets",
+            return_value=[],
+        ) as select:
+            selected_iteration_targets(
+                {},
+                ["addons/example/models/record.py"],
+                root=ROOT,
+                iteration_base=base,
+            )
+        select.assert_called_once_with(
+            ["addons/example/models/record.py"],
+            root=ROOT,
+            iteration_base=base,
+        )
+
     def test_baseline_debt_routes_are_owning_module_checks(self):
         cases = {
             "addons/smart_core/core/view_orchestrator.py": "verify.smart_core.close_02.module_baseline",

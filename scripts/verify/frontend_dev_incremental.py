@@ -5557,6 +5557,72 @@ def is_orm_target(target: str) -> bool:
     )
 
 
+METHOD_SCOPED_FILE_TARGETS = {
+    "verify.payment.approval_state_machine.unit": {
+        "addons/smart_construction_core/models/core/project_core.py": frozenset({
+            "_validate_lifecycle_transition",
+            "_workflow_lifecycle_blockers",
+            "_formal_settlement_count",
+        }),
+    },
+    "verify.page.finalize.authority.orm": {
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py":
+            frozenset({
+                "test_partner_field_hiding_is_a_published_page_declaration",
+            }),
+    },
+    "verify.page.project_finalize.authority.orm": {
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py":
+            frozenset({
+                "test_project_form_finalize_does_not_redefine_page_structure",
+            }),
+    },
+    "verify.unified_page_contract.v2.assembler": {
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py":
+            frozenset(),
+    },
+}
+
+
+def _filter_method_scoped_file_targets(
+    selected,
+    paths,
+    *,
+    root,
+    source_head,
+    iteration_base,
+):
+    """Drop known whole-file targets when changed methods cannot reach them."""
+    if not contract_mechanism_impact.SHA.fullmatch(iteration_base or ""):
+        return selected
+    path_set = set(paths)
+    for target, dependencies in METHOD_SCOPED_FILE_TARGETS.items():
+        if target not in selected:
+            continue
+        mapped = path_set.intersection(dependencies)
+        if not mapped:
+            continue
+        if any(
+            target in select_targets([path])
+            for path in path_set - mapped
+        ):
+            continue
+        related = False
+        for path in mapped:
+            changed, _uncertain = contract_mechanism_impact._method_delta(
+                path,
+                root=root,
+                base=iteration_base,
+                head=source_head,
+            )
+            if not changed or changed & dependencies[path]:
+                related = True
+                break
+        if not related:
+            selected.discard(target)
+    return selected
+
+
 def require_sole_product_orm_target(targets, product_scope) -> None:
     if product_scope:
         selected = {target for target in targets if is_orm_target(target)}
@@ -5623,7 +5689,13 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
             for path in paths
         ):
             selected.add(LANE_COVERAGE_TARGET)
-        return sorted(selected)
+        return sorted(_filter_method_scoped_file_targets(
+            selected,
+            paths,
+            root=root,
+            source_head=source_head,
+            iteration_base=iteration_base,
+        ))
     generation = (generation_scope_for_iteration(paths, root=root, source_head=source_head)
                   if generation_scope is _CONFIGURATION_SCOPE_UNSET else generation_scope)
     if generation:
@@ -5638,6 +5710,13 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
         for path in paths
     ):
         selected.add(LANE_COVERAGE_TARGET)
+    selected = _filter_method_scoped_file_targets(
+        selected,
+        paths,
+        root=root,
+        source_head=source_head,
+        iteration_base=iteration_base,
+    )
     changed_test_modules: set[str] = set()
     test_only_focused_orm: dict[str, set[str]] = {}
     production_modules: set[str] = set()
@@ -6492,9 +6571,14 @@ def selected_iteration_targets(
             paths,
             root=root,
             product_fact_scope=product_scope,
+            iteration_base=iteration_base,
         ))
     included = validation_inclusion_targets(run, paths=paths)
-    selected = set(select_iteration_targets(paths, root=root))
+    selected = set(select_iteration_targets(
+        paths,
+        root=root,
+        iteration_base=iteration_base,
+    ))
     if included is not None:
         selected |= included
     return selected - validation_exclusion_targets(run)
@@ -6552,6 +6636,7 @@ def print_plan(
         paths,
         root=root,
         product_fact_scope=product_scope,
+        iteration_base=iteration_baseline_sha,
     ))
     if included_targets is not None and not closure_targets:
         full_affected |= set(included_targets)
@@ -7641,6 +7726,7 @@ def execute_targets(
                 paths,
                 root=root,
                 product_fact_scope=product_scope,
+                iteration_base=iteration_checkpoint_sha,
             )
             if prepared_targets is None
             else prepared_targets

@@ -198,11 +198,10 @@ def check_static_fact_errors(configuration, native_field):
                          + '. Supply an explicit native field mapping or a statically declared argument.')
     scope = configuration or {}
     reason = str(scope.get('unresolved_fact_scope') or '')
-    # Unknown loader semantics and lifecycle changes still require installed facts.
-    if reason.startswith(('ParseError:', 'SyntaxError:', 'XMLSyntaxError:', 'JSONDecodeError:')):
+    if reason:
         paths = ', '.join(scope.get('paths') or [])
         raise ValueError(f'configuration result mapping required: {paths}: {reason}. '
-                         'Correct the declaration syntax at the reported location.')
+                         'Supply an explicit static mapping before starting a test database.')
 
 
 def test_scope_receipt_values():
