@@ -374,7 +374,7 @@ class ProjectBoqImportWizard(models.TransientModel):
                 "非白名单单位已降级为「项」（未创建全局单位）：\n- "
                 + "\n- ".join(sorted(degraded_uoms))
             )
-        log_lines.append("版本已校验；发布后可在 WBS 计划中按管理目标分配清单来源。")
+        log_lines.append("版本已校验；发布后可在项目执行计划中按管理目标分配清单来源。")
         self.log = "\n".join(log_lines)
         batch.write(
             {

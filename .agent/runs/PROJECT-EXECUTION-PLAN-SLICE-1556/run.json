@@ -1,22 +1,37 @@
 {
   "schema_version": 2,
-  "baseline_sha": "577205d1225ee05a501c54653651b971c9c33084",
+  "baseline_sha": "fbb57470ea2eaee37059a852148b4944b74460b9",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PROJECT-EXECUTION-PLAN-SLICE-1556.yaml",
     ".agent/runs/PROJECT-EXECUTION-PLAN-SLICE-1556/run.json",
     "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/support/wbs_plan.py",
+    "addons/smart_construction_core/models/support/work_breakdown.py",
+    "addons/smart_construction_core/wizard/project_boq_import_wizard.py",
+    "addons/smart_construction_core/actions/execution_structure_actions_base.xml",
+    "addons/smart_construction_core/views/core/execution_structure_views.xml",
+    "addons/smart_construction_core/views/core/boq_views.xml",
+    "addons/smart_construction_core/views/core/project_views.xml",
+    "addons/smart_construction_core/views/menu.xml",
+    "addons/smart_construction_core/views/menu_product_navigation_v2.xml",
+    "addons/smart_construction_core/views/menu_product_project_wave1.xml",
+    "addons/smart_construction_core/views/support/wbs_plan_views.xml",
+    "addons/smart_construction_core/views/support/work_breakdown_views.xml",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
     "addons/smart_construction_core/tests/test_boq_version_contract.py",
     "addons/smart_construction_core/tests/test_project_structure_component_profile.py",
     "docs/audit/init_data_01/init_data_fact_inventory.json",
     "docs/audit/init_data_01/init_data_fact_inventory.md",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
-    "docs/ops/iterations/project_execution_plan_slice_1556.md"
+    "docs/ops/iterations/project_execution_plan_slice_1556.md",
+    "scripts/verify/boq_baseline_browser_acceptance.mjs",
+    "scripts/verify/test_product_project_center_wave1_guard.py"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "worktree-scoped disposable synthetic test database"
+    "kind": "offline",
+    "authority": "worktree-scoped disposable synthetic test database; remote CI owns integration environment evidence"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -53,13 +68,22 @@
       "inputs": [
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/models/support/wbs_plan.py",
+        "addons/smart_construction_core/models/support/work_breakdown.py",
+        "addons/smart_construction_core/wizard/project_boq_import_wizard.py",
+        "addons/smart_construction_core/actions/execution_structure_actions_base.xml",
+        "addons/smart_construction_core/views/core/execution_structure_views.xml",
+        "addons/smart_construction_core/views/menu.xml",
+        "addons/smart_construction_core/views/menu_product_navigation_v2.xml",
+        "addons/smart_construction_core/views/menu_product_project_wave1.xml",
+        "addons/smart_construction_core/views/support/wbs_plan_views.xml",
+        "addons/smart_construction_core/views/support/work_breakdown_views.xml",
         "addons/smart_construction_core/tests/test_boq_version_contract.py",
         "make/ci.mk",
         "scripts/ci/product_fact_closure_evidence.py",
         "scripts/dev/local_test_runner.py"
       ],
       "readback": {
-        "artifact": ".runtime/project-execution-plan-1556/product-fact-closure-final.log"
+        "artifact": ".runtime/project-execution-plan-1556/business-language-product-fact-closure-r2.log"
       }
     },
     "changed_tests": {
@@ -68,6 +92,8 @@
       "inputs": [
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/models/support/wbs_plan.py",
+        "addons/smart_construction_core/models/support/work_breakdown.py",
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
         "addons/smart_construction_core/tests/test_boq_version_contract.py",
         "addons/smart_construction_core/tests/test_project_structure_component_profile.py",
         "make/dev.mk",
@@ -75,14 +101,14 @@
         "scripts/dev/run_changed_odoo_tests.py"
       ],
       "readback": {
-        "artifact": ".runtime/project-execution-plan-1556/changed-tests-final.log"
+        "artifact": ".runtime/project-execution-plan-1556/business-language-changed-tests-r2.log"
       }
     }
   },
   "blockers": [],
-  "next_exact_step": "整理精确候选并提交独立复核与精确 HEAD 集成检查，保持 #1556 的页面业务验收独立判定。",
+  "next_exact_step": "在新主线上运行精准产品事实闭环和本地迭代门禁，修复剩余配置消费者对账后发布 PR。",
   "id": "PROJECT-EXECUTION-PLAN-SLICE-1556",
-  "branch": "fix/project-execution-plan-slice-1556-r2",
+  "branch": "feature/project-execution-plan-business-language-1556",
   "status": "active",
   "goal": ".agent/goals/PROJECT-EXECUTION-PLAN-SLICE-1556.yaml",
   "record": "docs/ops/iterations/project_execution_plan_slice_1556.md"

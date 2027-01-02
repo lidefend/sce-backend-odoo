@@ -3,15 +3,15 @@
         <field name="name">construction.wbs.plan.tree</field>
         <field name="model">construction.wbs.plan</field>
         <field name="arch" type="xml">
-            <tree string="WBS 版本" default_order="project_id, id desc">
+            <tree string="调整记录" default_order="project_id, id desc" create="false" delete="false">
                 <field name="project_id"/>
-                <field name="version_code"/>
+                <field name="version_code" column_invisible="1"/>
                 <field name="name"/>
                 <field name="state" widget="badge"/>
                 <field name="validation_state" widget="badge"/>
                 <field name="node_count"/>
-                <field name="write_uid" string="最近更新人"/>
-                <field name="write_date" string="最近更新时间"/>
+                <field name="write_uid" string="操作人"/>
+                <field name="write_date" string="操作时间"/>
             </tree>
         </field>
     </record>
@@ -20,35 +20,40 @@
         <field name="name">construction.wbs.plan.form</field>
         <field name="model">construction.wbs.plan</field>
         <field name="arch" type="xml">
-            <form string="WBS 版本">
+            <form string="项目执行计划" create="false" delete="false">
                 <header>
-                    <button name="action_open_structure" type="object" string="编制 WBS" class="btn-primary" invisible="state == 'archived'"/>
-                    <button name="action_validate_plan" type="object" string="完整性校验" invisible="state not in ('draft', 'adjusting', 'validated')"/>
-                    <button name="action_publish_plan" type="object" string="发布" class="btn-primary" invisible="state != 'validated' or validation_state != 'passed'"/>
-                    <button name="action_start_adjustment" type="object" string="发起调整" invisible="state != 'published'"/>
+                    <button name="action_open_structure" type="object" string="继续编制" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_open_structure" type="object" string="继续调整" class="btn-primary" invisible="state != 'adjusting'"/>
+                    <button name="action_validate_plan" type="object" string="检查计划" invisible="state not in ('draft', 'adjusting', 'validated')"/>
+                    <button name="action_publish_plan" type="object" string="启用执行计划" class="btn-primary" invisible="state != 'validated' or validation_state != 'passed' or source_plan_id"/>
+                    <button name="action_publish_plan" type="object" string="使本次调整生效" class="btn-primary" invisible="state != 'validated' or validation_state != 'passed' or not source_plan_id"/>
+                    <button name="action_start_adjustment" type="object" string="调整执行计划" invisible="state != 'published'"/>
                     <button name="action_archive_plan" type="object" string="归档" invisible="state in ('published', 'archived')"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,validated,published,adjusting,archived"/>
                 </header>
                 <sheet>
+                    <field name="source_plan_id" invisible="1"/>
+                    <field name="version_code" invisible="1"/>
+                    <div class="alert alert-info" role="status">
+                        <field name="status_message" readonly="1" nolabel="1"/>
+                    </div>
                     <group>
                         <group>
-                            <field name="project_id" readonly="state not in ('draft', 'adjusting')"/>
+                            <field name="project_id" readonly="1"/>
                             <field name="name" readonly="state in ('published', 'archived')"/>
-                            <field name="version_code" readonly="state != 'draft'"/>
-                            <field name="source_plan_id" invisible="not source_plan_id"/>
                         </group>
                         <group>
-                            <field name="validation_state" readonly="1"/>
                             <field name="node_count" readonly="1"/>
+                            <field name="validation_state" readonly="1"/>
                             <field name="validated_by_id" readonly="1" invisible="not validated_by_id"/>
                             <field name="validated_at" readonly="1" invisible="not validated_at"/>
                             <field name="published_by_id" readonly="1" invisible="not published_by_id"/>
                             <field name="published_at" readonly="1" invisible="not published_at"/>
                         </group>
                     </group>
-                    <field name="validation_message" readonly="1" placeholder="尚未执行完整性校验。"/>
+                    <field name="validation_message" readonly="1" placeholder="尚未检查计划。"/>
                     <notebook>
-                        <page string="WBS 节点">
+                        <page string="工作项">
                             <field name="node_ids" readonly="state in ('published', 'archived')">
                                 <tree>
                                     <field name="sequence"/>
@@ -72,11 +77,14 @@
         <field name="name">construction.wbs.plan.search</field>
         <field name="model">construction.wbs.plan</field>
         <field name="arch" type="xml">
-            <search string="WBS 版本">
+            <search string="调整记录">
                 <field name="project_id"/>
-                <field name="version_code"/>
+                <field name="version_code" invisible="1"/>
+                <field name="name"/>
                 <field name="state"/>
-                <filter name="active_versions" string="当前版本" domain="[('state', '!=', 'archived')]"/>
+                <filter name="active_versions" string="当前执行计划" domain="[('state', '=', 'published')]"/>
+                <filter name="adjusting" string="正在调整" domain="[('state', '=', 'adjusting')]"/>
+                <filter name="history" string="历史安排" domain="[('state', '=', 'archived')]"/>
                 <group expand="1" string="分组">
                     <filter name="group_project" string="按项目" context="{'group_by': 'project_id'}"/>
                     <filter name="group_state" string="按状态" context="{'group_by': 'state'}"/>
@@ -86,11 +94,12 @@
     </record>
 
     <record id="action_construction_wbs_plan" model="ir.actions.act_window">
-        <field name="name">WBS 版本</field>
+        <field name="name">调整记录</field>
         <field name="res_model">construction.wbs.plan</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_construction_wbs_plan_search"/>
         <field name="context">{'search_default_active_versions': 1}</field>
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_user'), ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
+        <field name="domain">[('state', 'in', ['published', 'archived'])]</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read'), ref('smart_construction_core.group_sc_cap_project_user'), ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
     </record>
 </odoo>

@@ -21038,7 +21038,7 @@
         "make/dev_test.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 84
+      "lines": 118
     },
     {
       "script": "test_product_release_version_guard.py",

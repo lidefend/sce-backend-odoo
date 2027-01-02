@@ -320,7 +320,7 @@ class TestBoqVersionContract(TransactionCase):
 
         self.assertFalse(plan.action_validate_plan())
         self.assertEqual((plan.state, plan.validation_state), ("draft", "failed"))
-        self.assertIn("至少需要一个 WBS 节点", plan.validation_message)
+        self.assertIn("至少需要一个工作项", plan.validation_message)
         self.assertEqual(plan.validated_by_id, self.env.user)
         self.assertTrue(plan.validated_at)
 

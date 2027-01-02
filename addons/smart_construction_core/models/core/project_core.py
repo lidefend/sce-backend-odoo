@@ -107,7 +107,7 @@ class ProjectProject(models.Model):
                 "type": "ir.actions.client",
                 "tag": "display_notification",
                 "params": {
-                    "title": "执行结构",
+                    "title": "项目执行计划",
                     "message": "请先选择项目，将跳转到项目列表。",
                     "type": "warning",
                     "sticky": False,
@@ -793,7 +793,7 @@ class ProjectProject(models.Model):
     )
     wbs_ids = fields.One2many(
         'construction.work.breakdown', 'project_id',
-        string='WBS结构'
+        string='工作分解结构'
     )
     tender_count = fields.Integer(
         '投标数', compute='_compute_tender_stats'
@@ -1647,10 +1647,10 @@ class ProjectProject(models.Model):
                     "order": "project_id, sequence, id",
                 },
             ],
-            "hierarchy_create": {"label": "新增顶层 WBS"},
+            "hierarchy_create": {"label": "新增顶层工作项"},
             "hierarchy_commands": [
-                {"key": "add_sibling", "label": "新增同级 WBS", "kind": "object", "method": "action_wbs_add_sibling", "placement": "toolbar", "group": "create", "availability_field": "can_add_sibling"},
-                {"key": "add_child", "label": "新增下级 WBS", "kind": "object", "method": "action_wbs_add_child", "placement": "toolbar", "group": "create", "availability_field": "can_add_child"},
+                {"key": "add_sibling", "label": "新增同级工作项", "kind": "object", "method": "action_wbs_add_sibling", "placement": "toolbar", "group": "create", "availability_field": "can_add_sibling"},
+                {"key": "add_child", "label": "新增下级工作项", "kind": "object", "method": "action_wbs_add_child", "placement": "toolbar", "group": "create", "availability_field": "can_add_child"},
                 {"key": "indent", "label": "缩进为下级", "kind": "object", "method": "action_wbs_indent", "placement": "toolbar", "group": "structure", "availability_field": "can_indent"},
                 {"key": "outdent", "label": "提升一级", "kind": "object", "method": "action_wbs_outdent", "placement": "toolbar", "group": "structure", "availability_field": "can_outdent"},
                 {"key": "move_up", "label": "上移", "kind": "object", "method": "action_wbs_move_up", "placement": "overflow", "group": "order", "availability_field": "can_move_up"},
