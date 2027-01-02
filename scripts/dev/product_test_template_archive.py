@@ -20,6 +20,7 @@ ARCHIVE_NAME = "sce-product-fact-template"
 ARCHIVE_VERSION = 2
 INSTALL_IDENTITY_NAME = "sce-product-template-installation.json"
 IDENTITY_RE = re.compile(r"[a-f0-9]{64}")
+GIT_COMMIT_RE = re.compile(r"[a-f0-9]{40}")
 LOCAL_STORE_DIRECTORY = "sce-product-template-assets-v1"
 
 
@@ -728,7 +729,7 @@ class LocalTemplateAssetStore:
         """Register an immutable asset as the baseline created from exact main."""
         if (
             not isinstance(main_sha, str)
-            or not IDENTITY_RE.fullmatch(main_sha)
+            or not GIT_COMMIT_RE.fullmatch(main_sha)
             or not isinstance(template_module, str)
             or not re.fullmatch("[a-z][a-z0-9_]*", template_module)
             or not isinstance(asset_identity, str)
@@ -789,7 +790,7 @@ class LocalTemplateAssetStore:
             if (
                 not shard.is_dir()
                 or shard.is_symlink()
-                or not IDENTITY_RE.fullmatch(shard.name)
+                or not GIT_COMMIT_RE.fullmatch(shard.name)
             ):
                 continue
             for path in sorted(shard.glob("*.json")):

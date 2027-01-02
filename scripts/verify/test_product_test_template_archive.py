@@ -241,9 +241,9 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             )
             self.assertEqual(store.compatible_assets(), [])
 
-    def test_local_baselines_are_registered_only_from_exact_main(self):
+    def test_local_baselines_separate_git_commit_and_asset_identities(self):
         asset_identity = 'a' * 64
-        main_sha = 'b' * 64
+        main_sha = 'b' * 40
         compatibility = {
             'schema': 'local-test-template-upgrade-compatibility/v1',
             'template_key': asset_identity,
@@ -259,6 +259,15 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             )
             self.assertEqual(store.compatible_assets(), [(asset_identity, compatibility)])
             self.assertEqual(store.baseline_assets(), [])
+            with self.assertRaisesRegex(
+                ValueError,
+                'invalid main baseline identity',
+            ):
+                store.register_baseline(
+                    'b' * 64,
+                    'smart_core',
+                    asset_identity,
+                )
             self.assertTrue(store.register_baseline(
                 main_sha,
                 'smart_core',

@@ -253,7 +253,7 @@ Generated from repository source files. This report is informational during the 
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 953 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
-| 949 | Python source | `scripts/dev/product_test_template_archive.py` |
+| 950 | Python source | `scripts/dev/product_test_template_archive.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
