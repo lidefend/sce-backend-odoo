@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-BASELINE-SHA-IDENTITY-20270102",
+  "branch": "feature/main-baseline-sha-identity-20270102",
+  "goal": ".agent/goals/MAIN-BASELINE-SHA-IDENTITY-20270102.yaml",
+  "record": "docs/ops/iterations/main_baseline_sha_identity_20270102.md",
+  "status": "active",
+  "baseline_sha": "de8fe5837caee0641d99c795e711ef914bd098ed",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-BASELINE-SHA-IDENTITY-20270102.yaml",
+    ".agent/runs/MAIN-BASELINE-SHA-IDENTITY-20270102/run.json",
+    "docs/ops/iterations/main_baseline_sha_identity_20270102.md",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_product_test_template_archive.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "archive identity unit tests; the governed main verification target establishes the real database baseline"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证真实 Git 提交身份与内容摘要身份的登记边界。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地共享基线身份校验，不改变正式资格义务。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "archive_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_product_test_template_archive.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "修正共享基线登记中的 Git 提交身份校验，并验证真实 40 位 SHA 及资产 64 位摘要负例。"
+}

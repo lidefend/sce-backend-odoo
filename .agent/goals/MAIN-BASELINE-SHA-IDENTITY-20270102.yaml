@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: MAIN-BASELINE-SHA-IDENTITY-20270102
+  title: 主线基线登记使用真实 Git 提交身份
+  status: active
+  formal_product_layer: P4
+  layer_target: 共享测试数据库基线登记身份校验
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 允许干净精确主线登记真实 40 位 Git 提交身份，同时保持资产内容摘要的 64 位校验边界。
+  why_here: 基线目录身份与资产内容身份属于 P4 模板共享机制。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - Odoo 测试选择器与数据库内容
+    - 正式版本资格
+  acceptance:
+  - 40 位 Git 主线提交可以登记并在共享基线索引中回读
+  - 64 位资产摘要不能冒充 Git 主线提交身份
+  - 既有重复登记拒绝、资产兼容校验和候选隔离边界保持不变
