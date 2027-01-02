@@ -50,7 +50,15 @@ function loadTs(moduleName, importerDir = APP_DIR) {
 
 function equal(actual, expected, label) {
   assertionCount += 1;
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  const stable = (value) => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (!value || typeof value !== 'object') return value;
+    return Object.keys(value).sort().reduce((out, key) => {
+      out[key] = stable(value[key]);
+      return out;
+    }, {});
+  };
+  if (JSON.stringify(stable(actual)) !== JSON.stringify(stable(expected))) {
     throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   }
 }
@@ -63,6 +71,7 @@ function verifyCollectionContextNavigation() {
     query: {
       search: 'active', list_limit: '50', list_offset: '150', group_by: 'state', group_page: 'state%3Aopen:6',
       group_offset: '2', group_collapsed: 'old', group_fp: 'old', group_wid: 'old', group_wdg: 'old', group_wik: 'old',
+      company_id: '9', permission: 'admin', focus_step: '2', open_list_search: '1', unknown_parameter: 'drop',
     },
   };
   equal(collectionRouteAfterContextChange(collection), {

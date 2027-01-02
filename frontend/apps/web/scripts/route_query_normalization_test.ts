@@ -4,7 +4,7 @@ import {
   normalizeEmbeddedSceneQuery,
   stripCanonicalSceneIdentityQuery,
 } from '../src/app/routeQuery';
-import { pickContractNavQuery } from '../src/app/navigationContext';
+import { pickContractNavQuery, pickCurrentPageContractNavQuery } from '../src/app/navigationContext';
 import { resolveRoutePresetAppliedLabel } from '../src/app/runtime/actionViewRoutePresetRuntime';
 import {
   buildActionViewFilterPatch,
@@ -150,6 +150,12 @@ const canonicalSceneRoute = buildCanonicalSceneRouteTarget('projects.ledger', {
     scene: 'projects.ledger',
     scene_key: 'projects.ledger',
     scene_label: 'Project ledger',
+    record_id: '17',
+    render_profile: 'edit',
+    group_offset: '8',
+    group_fp: 'fingerprint',
+    list_offset: '40',
+    company_id: '9',
     search: 'risk',
   },
 });
@@ -158,6 +164,25 @@ assert.deepEqual(canonicalSceneRoute, {
   params: { sceneKey: 'projects.ledger' },
   query: { search: 'risk' },
 });
+assert.deepEqual(pickCurrentPageContractNavQuery({
+  record_id: '17',
+  render_profile: 'readonly',
+  view_id: '31',
+  search: 'risk',
+  group_offset: '8',
+  group_fp: 'fingerprint',
+  list_offset: '40',
+  company_id: '9',
+  focus_step: '2',
+}, { render_profile: 'edit' }), {
+  search: 'risk',
+  record_id: '17',
+  render_profile: 'edit',
+  view_id: '31',
+  group_offset: '8',
+  group_fp: 'fingerprint',
+  list_offset: '40',
+}, 'same-page route patches retain record identity while dropping excluded facts');
 assert.deepEqual(stripCanonicalSceneIdentityQuery({
   scene_key: 'workspace.home',
   scene_label: 'Role home',

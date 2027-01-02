@@ -13,11 +13,21 @@
     ".agent/runs/FRONTEND-URL-01-P0-20270102/run.json",
     "docs/ops/iterations/frontend_url_01_p0_20270102.md",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/src/app/activityRuntimeQuery.ts",
+    "frontend/apps/web/src/app/navigationContext.ts",
+    "frontend/apps/web/src/app/routeContextNavigation.ts",
+    "frontend/apps/web/src/app/routeQuery.ts",
+    "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
     "frontend/apps/web/src/app/action_runtime/useActionViewGroupedRowsRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupWindowRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
-    "scripts/verify/action_view_route_runtime_smoke.js"
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/scripts/route_query_normalization_test.ts",
+    "scripts/verify/action_view_route_runtime_smoke.js",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+    "scripts/verify/navigation_context_smoke.js"
   ],
   "environment": {
     "kind": "offline",
@@ -107,6 +117,32 @@
         "frontend/apps/web/src",
         "frontend/apps/web/package.json",
         "scripts/dev/pnpm_exec.sh"
+      ],
+      "kind": "offline"
+    },
+    "route_query_unit": {
+      "target": "verify.frontend.route_query.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
+        "frontend/apps/web/scripts/route_query_normalization_test.ts",
+        "frontend/apps/web/scripts/record_entry_contract_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "page_identity_lifecycle": {
+      "target": "verify.frontend.page_identity",
+      "inputs": [
+        "frontend/apps/web/src/app/activityRuntimeQuery.ts",
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeContextNavigation.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "scripts/verify/frontend_page_identity_smoke.js",
+        "scripts/verify/frontend_page_identity_guard.py"
       ],
       "kind": "offline"
     }

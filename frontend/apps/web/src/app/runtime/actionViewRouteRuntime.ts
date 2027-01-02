@@ -71,7 +71,7 @@ export function isActionPageIdentityOwner(options: {
     && options.instanceRouteKey === options.currentRouteKey;
 }
 
-import { pickContractNavQuery } from '../navigationContext';
+import { pickCurrentPageContractNavQuery } from '../navigationContext';
 import { stripWorkspaceContext } from '../workspaceContext';
 import { serializeGroupPageOffsets } from './actionViewGroupWindowRuntime';
 
@@ -127,7 +127,7 @@ type SyncRouteQueryOptions = Omit<ListStatePatchOptions, 'groupPage'> & {
 };
 
 export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: SyncRouteQueryOptions): Dict {
-  return pickContractNavQuery(
+  return pickCurrentPageContractNavQuery(
     currentQuery,
     buildActionViewListStatePatch({
       searchTerm: options.searchTerm,
@@ -152,7 +152,7 @@ export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: Syn
 }
 
 export function buildActionViewPatchedRouteQuery(currentQuery: Dict, patch: Dict): Dict {
-  return pickContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
+  return pickCurrentPageContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
 }
 
 export function buildActionViewListControlPatch(patch: Dict): Dict {

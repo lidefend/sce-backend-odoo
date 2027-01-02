@@ -1,6 +1,8 @@
 import { computed, shallowRef } from 'vue';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { hasRecordPageRequest, normalizeScenePageViewType } from './contracts/v2/pageEntry';
+import { pickCurrentPageContractNavQuery } from './navigationContext';
+import { ROUTE_CONTEXT_RESET_KEYS } from './routeStateTaxonomy';
 
 const pendingNavigation = shallowRef<symbol>();
 export const routeContextNavigationPending = computed(() => pendingNavigation.value !== undefined);
@@ -22,8 +24,8 @@ export function routeRequiresScopeExit(route: Pick<RouteLocationNormalizedLoaded
 
 export function collectionRouteAfterContextChange(route: Pick<RouteLocationNormalizedLoaded, 'name' | 'path' | 'query' | 'hash'>) {
   if (route.name !== 'page' || routeRequiresScopeExit(route)) return;
-  const query = { ...route.query };
-  for (const key of ['list_offset', 'group_offset', 'group_page', 'group_collapsed', 'group_fp', 'group_wid', 'group_wdg', 'group_wik']) {
+  const query = pickCurrentPageContractNavQuery(route.query as Record<string, unknown>);
+  for (const key of ROUTE_CONTEXT_RESET_KEYS) {
     delete query[key];
   }
   // A context switch can select another activity at the same URL.

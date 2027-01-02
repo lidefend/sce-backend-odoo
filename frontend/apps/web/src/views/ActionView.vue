@@ -994,7 +994,7 @@ import {
 } from '../app/runtime/actionViewRouteRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
 import { scopedActivityTitle } from '../app/activityPageCacheIdentity';
-import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref, pickContractNavQuery } from '../app/navigationContext';
+import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref, pickCurrentPageContractNavQuery } from '../app/navigationContext';
 import {
   hasRoutePresetGroupPageStateChanged,
   resolveRoutePresetActiveFilterValue,
@@ -1639,7 +1639,7 @@ const {
       );
       return;
     }
-    void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, state.patch));
+    void replaceQuery(pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, state.patch));
   },
 });
 const {
@@ -2106,7 +2106,7 @@ const {
 function replaceAnalysisFilters(keys: string[], periods = analysisRequest.value?.search_periods ?? {}) {
   const selection = Object.fromEntries(Object.entries(periods).filter(([key]) => keys.includes(key)));
   analysisError.value = '';
-  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+  void replaceQuery(pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, {
     ...buildActionViewFilterPatch(keys),
     analysis_periods: Object.keys(selection).length ? JSON.stringify(selection) : undefined,
   }));
@@ -2128,7 +2128,7 @@ function chooseAnalysisPanelValues(key: string, values: AnalysisPanelValue[]) {
   const selection = Object.fromEntries(sections.filter((section) => section.id !== key && section.activeValues.length)
     .map((section) => [section.id, section.activeValues]));
   if (values.length) selection[key] = values;
-  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+  void replaceQuery(pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, {
     analysis_panel: JSON.stringify(selection),
   }));
 }
@@ -2449,7 +2449,7 @@ function selectAnalysisSearchGroup(key: string) {
   if (!query || (key && !analysisModel.value?.searchGroups.some((group) => group.key === key))) return;
   delete analysisIntervals.pivot;
   delete analysisIntervals.graph;
-  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+  void replaceQuery(pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, {
     analysis_group: key || undefined,
     analysis_group_cleared: key ? undefined : '1',
   }));

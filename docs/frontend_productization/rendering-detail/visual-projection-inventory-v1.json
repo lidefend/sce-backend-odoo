@@ -2430,7 +2430,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "8b0546ec408b27b59fd2ee59cf7058554cb80d1bbd98a153103ccbba4d8faad9",
+      "digest": "ba99314e95f7f849092b91c4713cd59e3550f7bcb9e126aa56c4665547d6fc17",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
@@ -2954,7 +2954,7 @@
     },
     {
       "category": "collection",
-      "digest": "59abf8470f0e7139a95dde5adb6841b2f80a2c91090887e37df5285ec77d2bb4",
+      "digest": "1422ddf08bd60b1efad23bc7046d873eb4c1ee15f75569bc2a70590d50da7609",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3561,7 +3561,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "d12b7d0134ab94162325708a6b24fd801ce7bc1be4d4b15b0d763477e082654d",
+  "currentInputDigest": "34d1888809eb2d3caec396198ab7a328702b0d6475c6b2e1a925582cfbcb1ffd",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3786,7 +3786,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "8b0546ec408b27b59fd2ee59cf7058554cb80d1bbd98a153103ccbba4d8faad9",
+      "digest": "ba99314e95f7f849092b91c4713cd59e3550f7bcb9e126aa56c4665547d6fc17",
       "nativeStyleSelectors": [
         "#app [data-printable-form] :is(.sc-input, .sc-select, .sc-relation-field, div:has(> input[type=\"text\"]))",
         "#app [data-printable-form] :is([data-print-value] > input, [data-semantic-primitive] input ~ span:has(svg))",
