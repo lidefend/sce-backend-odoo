@@ -50,6 +50,10 @@ def template_installation_source_names(paths):
     }
     result = set()
     for name in installation_paths:
+        if name.startswith(
+            template_archive.DATABASE_INSTALLATION_EXCLUDED_PREFIXES
+        ):
+            continue
         match = ADDON_PATH.fullmatch(name)
         if match is not None:
             if match.group(2).startswith("tests/"):

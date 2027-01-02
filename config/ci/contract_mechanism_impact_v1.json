@@ -375,6 +375,7 @@
     ]
   },
   "configuration_patterns": [
+    "addons/*/actions/*.xml",
     "addons/*/views/*.xml",
     "addons/*/data/*.xml",
     "addons/*/data/*.json",

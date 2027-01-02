@@ -17,9 +17,12 @@ class LocalTestInputFingerprintTest(unittest.TestCase):
             "addons/example/static/tests/report.js",
             "demo_addons/demo/tests/test_record.py",
             "customer_addons/customer/tests/test_record.py",
+            "customer_addons/customer/models/adapter.py",
             "addons_external/oca_server_ux/approval/tests/test_record.py",
             "addons_external/vendor/tests/test_record.py",
             "config/requirements-test.txt",
+            "config/ci/path_ownership_v1.json",
+            "config/tenant/module_sets.v1.json",
         }
         self.assertEqual(
             template_installation_source_names(paths),
@@ -27,7 +30,6 @@ class LocalTestInputFingerprintTest(unittest.TestCase):
                 "addons/example/models/tests/helper.py",
                 "addons/example/tests_extra/test_record.py",
                 "addons/example/static/tests/report.js",
-                "config/requirements-test.txt",
             },
         )
 
@@ -89,9 +91,14 @@ class LocalTestInputFingerprintTest(unittest.TestCase):
             docs = root / "docs/iteration.md"
             docs.parent.mkdir(parents=True)
             docs.write_text("documentation")
+            ci_policy = root / "config/ci/path_ownership_v1.json"
+            ci_policy.parent.mkdir(parents=True)
+            ci_policy.write_text("{}")
             subprocess.run(["git", "add", "."], cwd=root, check=True)
             before = fingerprint(root, "example")
             docs.write_text("changed documentation")
+            self.assertEqual(before, fingerprint(root, "example"))
+            ci_policy.write_text('{"changed": true}')
             self.assertEqual(before, fingerprint(root, "example"))
             dependency_test.write_text("class TestExample: changed = True")
             self.assertEqual(before, fingerprint(root, "example"))

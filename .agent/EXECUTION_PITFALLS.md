@@ -1452,3 +1452,27 @@
 - 必须：已知整文件规则必须结合 iteration_base 与实际 changed methods 收敛；无法解析、无方法变化或无基线时继续保守选测。
 - 验证：verify.frontend.dev.incremental.unit 409 项通过；实际 #1556 变更集只读重放不再选择付款审批和契约装配器，相关方法变化仍保留对应目标。
 - 来源：scripts/verify/frontend_dev_incremental.py METHOD_SCOPED_FILE_TARGETS；scripts/verify/test_frontend_dev_incremental.py
+
+### PIT-180 — 把消费者存在证明误当成配置对账目标并触发全页展开
+
+- 现象：按钮已经引入项目执行计划，工具仍要求独立菜单验收入口；一个目标未映射时还会把全部149个页面送入契约对账。
+- 根因：P4把“找消费者”这一选面辅助误当成独立通过目标，只信任验收菜单表并硬编码少数按钮，未让修改事实直接进入契约对齐；未映射分支又用全页展开兜底。
+- 必须：配置对账目标只能是修改事实、安装态数据库与生成契约逐项一致；修改的动作或受影响视图直接生成契约，菜单/按钮引用只用于同时核对引用关系，原生模块菜单和场景组织不是第二事实源。机制已由完整发版证明并锁定时，配置迭代只对账事实源与数据库并继承最终契约结果，不重复回放机制；禁止用同模型、补菜单或全页展开代替精准对账。
+- 验证：make verify.ci.precise_selection.unit 275项通过；真实配置范围安装态 verify.product.fact_closure.orm 通过，锁定机制下 configuration/widget 契约生成为0。
+- 来源：.runtime/test-baseline/1798875250416319849/receipt.json; docs/ops/iterations/p4_button_action_consumption_20270102.md
+
+### PIT-181 — 定向 Odoo 测试不得从被测模块推导独立模板
+
+- 现象：verify.changed_tests.orm 选中 smart_construction_core 后创建并重建 sc_test_template__smart_construction_core，尽管完整的 smart_construction_scene 模板已经包含该模块，重复耗时数分钟。
+- 根因：run_changed_odoo_tests.py 把被测 MODULE 直接写入 LOCAL_TEST_TEMPLATE_MODULE，并把回执运行时模板身份也固定为被测模块，导致模板身份绕开完整主线模板策略。
+- 必须：被测模块只决定执行哪些测试；模板模块必须来自声明的完整产品模板策略。完整模板已包含被测模块时只能复用该模板并升级受影响模块，不得另建单模块模板。
+- 验证：make verify.changed.odoo.tests.unit 112 项通过（1 项既有跳过），并确认 environment_plan 为 reuse: template_database=sc_test_template__smart_construction_scene，未新建模板。
+- 来源：scripts/dev/run_changed_odoo_tests.py; scripts/verify/test_run_changed_odoo_tests.py; make verify.changed_tests.orm
+
+### PIT-182 — 锁定机制必须消费统一影响分类且禁止混合变更掩盖机制变化
+
+- 现象：配置迭代范围原先只携带事实映射，没有完整传递机制变化、契约生成变化和运行时派发变化；混合提交即使包含机制源码，也可能误走锁定继承。
+- 根因：产品事实范围在生成后没有把统一机制分类结果写入 configuration_fact_scope，锁定判断也缺少运行时派发与证据状态字段的强校验。
+- 必须：统一分类器必须把机制源码、协议结构、扩展接线、共享/运行时依赖和非法未知路径判为需重验证；产品动作、视图、数据、ACL、业务代码、测试、文档和P4评估工具不改变生产契约生成机制。锁定继承只允许 mechanism_changed=false、contract_generation_changed=false、runtime_dispatch_changed=false、evidence=reuse_confirmed_mechanism_baseline；任一缺失或为真都fail-closed。
+- 验证：make verify.ci.precise_selection.unit 275项通过；纯配置保持inherited_locked_mechanism，夹带native_view_projection或非法路径同批变为revalidation_required；真实候选configuration/widget契约生成均为0。
+- 来源：scripts/ci/contract_mechanism_impact.py; scripts/ci/test_contract_mechanism_impact.py; addons/smart_construction_core/tests/configuration_fact_reconciliation.py

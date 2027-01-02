@@ -13,10 +13,22 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.ci.contract_mechanism_impact import product_fact_closure_policy
 from scripts.dev import changed_odoo_tests, local_test_runner as local
 from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
 from scripts.ops.agent_run_context import resolve_run
 from scripts.verify.frontend_dev_incremental import TEST_AUXILIARY_PREFIXES, iteration_scope
+
+
+def complete_template_module(root: Path) -> str:
+    """Return the declared full product template used by changed tests."""
+    value = product_fact_closure_policy(root).get("template_module")
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[a-z][a-z0-9_]*",
+        value,
+    ):
+        raise ValueError("invalid complete product template module")
+    return value
 
 
 def plan(root: Path) -> dict[str, list[str]]:
@@ -71,6 +83,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
     ).stdout.strip()
     if local.formal_candidate() and local.candidate_head(os.environ) != current_head:
         raise ValueError("formal candidate changed before selection")
+    template_module = complete_template_module(root)
     total = 0
     reused = 0
     executed = 0
@@ -82,6 +95,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
             tags,
             head=current_head,
             test_surface_fingerprint=current_test_surface,
+            template_module=template_module,
         )
         if reusable:
             count = receipt_count(root, reusable)
@@ -102,7 +116,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
         ]
         env = dict(
             os.environ,
-            LOCAL_TEST_TEMPLATE_MODULE=module,
+            LOCAL_TEST_TEMPLATE_MODULE=template_module,
             LOCAL_TEST_REUSE_DATABASE="1",
             LOCAL_TEST_TEMPLATE_UPGRADE="1",
         )
@@ -119,6 +133,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
             tags,
             head=current_head,
             test_surface_fingerprint=current_test_surface,
+            template_module=template_module,
         )
         if not receipt:
             print(
@@ -163,7 +178,7 @@ def class_identity(selector: str, module: str) -> str:
     return selector[selector.index(marker):]
 
 
-def current_runtime(root: Path, module: str) -> dict:
+def current_runtime(root: Path, module: str, template_module: str) -> dict:
     """Compare with today's governed worktree, not just the previous run's flags."""
     profile = Path(os.environ.get("LOCAL_TEST_ENV_FILE") or local.PROFILE)
     _, identity, profile_sha, env, _, config = local.managed_runtime(profile)
@@ -172,7 +187,8 @@ def current_runtime(root: Path, module: str) -> dict:
     return {
         "schema": "local-test-execution/v1", "purpose": "test", "profile": identity,
         "profile_sha256": profile_sha, "image_id": local.image_identity(config, env),
-        "scope_sha256": local.test_scope_receipt_values()[2], "template_module": module,
+        "scope_sha256": local.test_scope_receipt_values()[2],
+        "template_module": template_module,
         "order": os.environ.get("LOCAL_TEST_ORDER") or "forward", "seed": 20261026,
         "product_fact_release_mode": local.product_fact_release_mode(),
         "extension_matrix": os.environ.get("SC_EXTENSION_LIFECYCLE_MATRIX", "0"),
@@ -201,6 +217,7 @@ def reusable_receipt(
     *,
     head: str,
     test_surface_fingerprint: str,
+    template_module: str,
 ) -> str:
     """Return an unchanged passed local.test receipt for this exact selection."""
     if os.environ.get("LOCAL_TEST_UPGRADE_SCENARIO"):
@@ -268,7 +285,7 @@ def reusable_receipt(
                     or not logged_execution_matches(text, receipt)):
                 continue
             if runtime is None:
-                runtime = current_runtime(root, module)
+                runtime = current_runtime(root, module, template_module)
             if local.formal_candidate() and local.candidate_head(os.environ) != head:
                 return ""
             if any(receipt.get(k) != value for k, value in runtime.items()):

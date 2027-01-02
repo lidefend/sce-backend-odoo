@@ -767,7 +767,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "name": "Alternative", "project_id": project.id, "version_code": "V2.0",
         })
         alternate = manager_work.create({"name": "Alternative phase", "project_id": project.id, "plan_id": version.id})
-        with self.assertRaisesRegex(ValidationError, "同一 WBS 版本"), self.env.cr.savepoint():
+        with self.assertRaisesRegex(ValidationError, "同一执行计划"), self.env.cr.savepoint():
             package.write({"parent_id": alternate.id})
         self.assertFalse(package.parent_id)
 

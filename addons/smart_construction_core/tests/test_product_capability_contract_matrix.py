@@ -1279,14 +1279,17 @@ class ProductCapabilityContractFacts(TransactionCase):
                 % (identity.get("actionXmlId"), action_xmlid)
             )
         entry_refs = native.get("entryRefs") or []
-        if not any(
-            row.get("kind") == "menu"
-            and row.get("menuId") == menu.id
-            and row.get("menuXmlId") == menu.get_external_id().get(menu.id, "")
-            for row in entry_refs
-            if isinstance(row, dict)
-        ):
-            raise AssertionError("contract does not carry the requested menu entry")
+        if menu:
+            if not any(
+                row.get("kind") == "menu"
+                and row.get("menuId") == menu.id
+                and row.get("menuXmlId") == menu.get_external_id().get(menu.id, "")
+                for row in entry_refs
+                if isinstance(row, dict)
+            ):
+                raise AssertionError(
+                    "contract does not carry the requested menu entry"
+                )
         view_set = native.get("viewSet") or {}
         ordered_views = view_set.get("orderedViews") or []
         if not ordered_views:
@@ -1377,9 +1380,16 @@ class ProductCapabilityContractFacts(TransactionCase):
         observed = []
         for row in rows:
             entry = row["menu_xmlid"]
+            menu_declared = not entry.startswith("action:")
             try:
-                menu = actor.ref(entry, raise_if_not_found=False)
-                if not menu or menu._name != "ir.ui.menu":
+                menu = (
+                    actor.ref(entry, raise_if_not_found=False)
+                    if menu_declared
+                    else False
+                )
+                if menu_declared and (
+                    not menu or menu._name != "ir.ui.menu"
+                ):
                     raise AssertionError("menu is missing")
                 action = actor.ref(
                     row["action_xmlid"], raise_if_not_found=False
@@ -1390,7 +1400,7 @@ class ProductCapabilityContractFacts(TransactionCase):
                     raise AssertionError(
                         "window capability family expected, got %s" % action._name
                     )
-                if menu.action != action:
+                if menu and menu.action != action:
                     raise AssertionError("menu is not bound to the declared action")
                 if not action.res_model or action.res_model != row["model"]:
                     raise AssertionError(
@@ -1420,7 +1430,7 @@ class ProductCapabilityContractFacts(TransactionCase):
 
                 target = build_web_surface_entry_target(
                     action.context,
-                    menu_id=menu.id,
+                    menu_id=menu.id if menu else 0,
                     action_id=action.id,
                     model=action.res_model,
                     view_modes=action.view_mode,
@@ -1436,7 +1446,7 @@ class ProductCapabilityContractFacts(TransactionCase):
                     refs = target.get("compatibility_refs") or {}
                     if (
                         refs.get("action_id") != action.id
-                        or refs.get("menu_id") != menu.id
+                        or int(refs.get("menu_id") or 0) != (menu.id if menu else 0)
                         or refs.get("model") != action.res_model
                     ):
                         raise AssertionError(
@@ -1453,7 +1463,7 @@ class ProductCapabilityContractFacts(TransactionCase):
                         refs = target.get("compatibility_refs") or {}
                         if (
                             refs.get("action_id") != action.id
-                            or refs.get("menu_id") != menu.id
+                            or int(refs.get("menu_id") or 0) != (menu.id if menu else 0)
                             or refs.get("model") != action.res_model
                         ):
                             raise AssertionError(
@@ -1484,7 +1494,7 @@ class ProductCapabilityContractFacts(TransactionCase):
                     "entry": entry,
                     "action_xmlid": row["action_xmlid"],
                     "action_id": action.id,
-                    "menu_id": menu.id,
+                    "menu_id": menu.id if menu else 0,
                     "model": action.res_model,
                     "view_modes": list(action.view_mode.split(",")),
                     "contract_view": (
@@ -1564,13 +1574,20 @@ class ProductCapabilityContractFacts(TransactionCase):
         }
         for row in rows:
             entry = row["menu_xmlid"]
+            menu_declared = not entry.startswith("action:")
             try:
-                menu = actor.ref(entry, raise_if_not_found=False)
+                menu = (
+                    actor.ref(entry, raise_if_not_found=False)
+                    if menu_declared
+                    else False
+                )
                 action = actor.ref(
                     row["action_xmlid"], raise_if_not_found=False
                 )
-                if not menu or not action:
+                if (menu_declared and not menu) or not action:
                     raise AssertionError("menu or action is missing")
+                if menu and menu.action != action:
+                    raise AssertionError("menu is not bound to the declared action")
                 model = actor[action.res_model]
                 from odoo.addons.smart_core.core.navigation_entry_target import (
                     ADMIN_SURFACE_ROUTES,
@@ -1579,7 +1596,7 @@ class ProductCapabilityContractFacts(TransactionCase):
 
                 declared_target = build_web_surface_entry_target(
                     action.context,
-                    menu_id=menu.id,
+                    menu_id=menu.id if menu else 0,
                     action_id=action.id,
                     model=action.res_model,
                     view_modes=action.view_mode,
@@ -1592,7 +1609,7 @@ class ProductCapabilityContractFacts(TransactionCase):
                         or declared_target.get("route")
                         != ADMIN_SURFACE_ROUTES.get(surface)
                         or refs.get("action_id") != action.id
-                        or refs.get("menu_id") != menu.id
+                        or int(refs.get("menu_id") or 0) != (menu.id if menu else 0)
                         or refs.get("model") != action.res_model
                     ):
                         raise AssertionError(

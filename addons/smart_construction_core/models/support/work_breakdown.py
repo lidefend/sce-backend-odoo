@@ -5,22 +5,22 @@ from odoo.exceptions import UserError, ValidationError
 
 class ConstructionWorkBreakdown(models.Model):
     """
-    项目管理 WBS：
+    项目执行计划工作项：
     - 由用户按管理目标建立，不复制 BOQ/CBS 的分部分项层级；
     - 清单通过执行范围分配到 WBS，可跨分部、分项组合为工作包；
     - 任务、空间和标段围绕 WBS 工作包形成执行管理对象。
     """
 
     _name = "construction.work.breakdown"
-    _description = "项目管理 WBS"
+    _description = "项目执行计划工作项"
     _inherit = ["mail.thread", "mail.activity.mixin"]
     _parent_name = "parent_id"
     _parent_store = True
     _order = "project_id, parent_path, sequence, id"
 
 
-    name = fields.Char("WBS 名称", required=True, tracking=True)
-    code = fields.Char("WBS 编码", tracking=True)
+    name = fields.Char("工作项名称", required=True, tracking=True)
+    code = fields.Char("工作项编号", tracking=True)
     active = fields.Boolean("有效", default=True)
     project_id = fields.Many2one(
         "project.project",
@@ -31,7 +31,7 @@ class ConstructionWorkBreakdown(models.Model):
         domain=[],
         check_company=False,  # 避免自动生成 company_id 依赖域
     )
-    plan_id = fields.Many2one("construction.wbs.plan", string="WBS 版本", index=True, ondelete="cascade")
+    plan_id = fields.Many2one("construction.wbs.plan", string="执行计划", index=True, ondelete="cascade")
     company_id = fields.Many2one(
         "res.company",
         string="公司",
@@ -42,7 +42,7 @@ class ConstructionWorkBreakdown(models.Model):
 
     parent_id = fields.Many2one(
         "construction.work.breakdown",
-        string="上级 WBS",
+        string="上级工作项",
         index=True,
         ondelete="cascade",
     )
@@ -50,7 +50,7 @@ class ConstructionWorkBreakdown(models.Model):
     child_ids = fields.One2many(
         "construction.work.breakdown",
         "parent_id",
-        string="下级 WBS",
+        string="下级工作项",
     )
     sequence = fields.Integer("序号", default=10)
     # 便于调试/报表的层级深度，根=0
@@ -64,7 +64,7 @@ class ConstructionWorkBreakdown(models.Model):
             ("other", "其他"),
         ],
         string="节点角色",
-        help="校验版本前须选择节点角色；层级由上级 WBS 和缩进操作形成。",
+        help="检查计划前须选择工作类别；层级由上级工作项和缩进操作形成。",
     )
     source_type = fields.Selection(
         [("manual", "用户规划"), ("template", "模板生成")],
@@ -77,14 +77,14 @@ class ConstructionWorkBreakdown(models.Model):
         "来源稳定键",
         index=True,
         readonly=True,
-        help="清单生成节点的稳定业务键，用于跨版本幂等同步。",
+        help="清单生成工作项的稳定业务标识，用于跨计划幂等同步。",
     )
     placement_mode = fields.Selection(
         [("planned", "用户规划")],
         string="位置管理",
         default="planned",
         required=True,
-        help="WBS 的层级位置由用户管理，不受清单同步影响。",
+        help="工作项的层级位置由用户管理，不受清单同步影响。",
     )
     boq_version_id = fields.Many2one(
         "project.boq.version",
@@ -100,7 +100,7 @@ class ConstructionWorkBreakdown(models.Model):
             ("inactive", "停用"),
             ("what_if", "假设方案"),
         ],
-        string="WBS 状态",
+        string="工作项状态",
         default="planned",
         required=True,
         tracking=True,
@@ -233,9 +233,9 @@ class ConstructionWorkBreakdown(models.Model):
             if rec.parent_id and rec.parent_id.project_id != rec.project_id:
                 raise ValidationError("工程结构的父节点与子节点必须属于同一项目。")
             if rec.plan_id and rec.plan_id.project_id != rec.project_id:
-                raise ValidationError("WBS 节点与 WBS 版本必须属于同一项目。")
+                raise ValidationError("工作项与执行计划必须属于同一项目。")
             if rec.parent_id and rec.parent_id.plan_id != rec.plan_id:
-                raise ValidationError("上级 WBS 与当前节点必须属于同一 WBS 版本。")
+                raise ValidationError("上级工作项与当前工作项必须属于同一执行计划。")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -253,7 +253,7 @@ class ConstructionWorkBreakdown(models.Model):
     def write(self, vals):
         structural_fields = {"project_id", "plan_id", "parent_id", "sequence", "code", "name", "level_type", "active"}
         if structural_fields.intersection(vals) and self.filtered(lambda rec: rec.plan_id.state in {"published", "archived"}):
-            raise UserError("已发布或已归档的 WBS 版本不可修改，请先发起调整版本。")
+            raise UserError("正在执行或已归档的计划不可修改，请先调整执行计划。")
         return super().write(vals)
 
     def _ordered_siblings(self):
@@ -265,7 +265,7 @@ class ConstructionWorkBreakdown(models.Model):
     def _create_planned_wbs(self, parent):
         self.ensure_one()
         if self.plan_id and self.plan_id.state not in {"draft", "validated", "adjusting"}:
-            raise UserError("当前 WBS 版本不可编辑，请先发起调整版本。")
+            raise UserError("当前执行计划不可编辑，请先调整执行计划。")
         siblings = self.search(
             [
                 ("project_id", "=", self.project_id.id),
@@ -286,7 +286,7 @@ class ConstructionWorkBreakdown(models.Model):
                 "plan_id": self.plan_id.id,
                 "parent_id": parent.id or False,
                 "code": code,
-                "name": "新增 WBS",
+                "name": "新增工作项",
                 "sequence": ordinal * 10,
                 "status": "planned",
                 "source_type": "manual",
@@ -337,35 +337,35 @@ class ConstructionWorkBreakdown(models.Model):
             siblings = rec._ordered_siblings()
             index = siblings.ids.index(rec.id)
             if index <= 0:
-                raise UserError("首个同级 WBS 无法缩进，请先将目标上级移动到它之前。")
+                raise UserError("首个同级工作项无法缩进，请先将目标上级移动到它之前。")
             rec.parent_id = siblings[index - 1].id
         return True
 
     def action_wbs_outdent(self):
         for rec in self:
             if not rec.parent_id:
-                raise UserError("顶层 WBS 无法继续提升。")
+                raise UserError("顶层工作项无法继续提升。")
             rec.parent_id = rec.parent_id.parent_id.id or False
         return True
 
     def unlink(self):
         if self.filtered(lambda rec: rec.plan_id.state in {"published", "archived"}):
-            raise UserError("已发布或已归档的 WBS 版本不可删除节点。")
+            raise UserError("正在执行或已归档的计划不可删除工作项。")
         protected = self.filtered(
             lambda rec: rec.task_ids
             or rec.execution_scope_ids.mapped("allocation_ids").filtered("active")
         )
         if protected:
-            raise UserError("已关联计划作业或清单分配的 WBS 不可删除，请先完成重新分配。")
+            raise UserError("已关联计划作业或清单分配的工作项不可删除，请先完成重新分配。")
         if self.mapped("child_ids") - self:
-            raise UserError("包含下级 WBS 的节点不可直接删除，请先提升或移动下级节点。")
+            raise UserError("包含下级工作项的节点不可直接删除，请先提升或移动下级工作项。")
         return super().unlink()
 
     _sql_constraints = [
         (
             "project_source_key_unique",
             "unique(project_id, source_key)",
-            "同一项目下的 WBS 模板节点稳定键不能重复。",
+            "同一项目下的工作项稳定标识不能重复。",
         ),
     ]
 

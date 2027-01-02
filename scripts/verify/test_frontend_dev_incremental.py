@@ -130,6 +130,22 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         closure.start()
         self.addCleanup(closure.stop)
 
+    def test_p4_test_tools_select_only_their_own_unit(self) -> None:
+        for path in (
+            "scripts/ci/contract_mechanism_impact.py",
+            "scripts/ci/test_contract_mechanism_impact.py",
+            "config/ci/contract_mechanism_impact_v1.json",
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_iteration_targets([path]),
+                    ["verify.contract.mechanism_impact.unit"],
+                )
+
     def test_product_fact_closure_is_the_only_selected_iteration_target(self) -> None:
         scope = {
             'schema': 'product-fact-closure/v1',
@@ -207,6 +223,40 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(incremental.RunError, 'sole ORM target'):
                     incremental.require_sole_product_orm_target(invalid_selection, scope)
+
+    def test_reusable_product_fact_requires_exact_scope_log(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log = root / ".runtime/product/run.log"
+            log.parent.mkdir(parents=True)
+            digest = "a" * 64
+            log.write_text(
+                "[product.fact.closure] VERIFIED "
+                f"selector=*/smart_construction_core:Test.product "
+                f"scope_sha256={digest}\n",
+                encoding="utf-8",
+            )
+            row = {"source_log": str(log.relative_to(root))}
+            result = incremental.reusable_product_fact_result(
+                root,
+                row,
+                digest,
+            )
+            self.assertEqual(result["scopeSha256"], digest)
+            self.assertIsNone(
+                incremental.reusable_product_fact_result(
+                    root,
+                    row,
+                    "b" * 64,
+                )
+            )
+            self.assertIsNone(
+                incremental.reusable_product_fact_result(
+                    root,
+                    {"source_log": "../outside.log"},
+                    digest,
+                )
+            )
 
     def test_validation_baseline_shares_one_channel_authority(self) -> None:
         run = {

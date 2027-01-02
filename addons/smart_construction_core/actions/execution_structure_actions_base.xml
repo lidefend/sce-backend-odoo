@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <record id="action_exec_structure_entry" model="ir.actions.server">
-        <field name="name">执行结构入口</field>
+        <field name="name">项目执行计划入口</field>
         <field name="model_id" ref="project.model_project_project"/>
         <field name="state">code</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read'))]"/>
@@ -19,7 +19,6 @@ if len(my_projects) == 1:
     action_ctx['default_project_id'] = project.id
     action_ctx['search_default_project_id'] = project.id
     direct_action['context'] = action_ctx
-    direct_action['domain'] = [('project_id', '=', project.id)]
     action = direct_action
 else:
     next_action = env['ir.actions.act_window']._for_xml_id('smart_construction_core.action_sc_project_list')
@@ -32,8 +31,8 @@ else:
         'type': 'ir.actions.client',
         'tag': 'display_notification',
         'params': {
-            'title': '执行结构',
-            'message': '请先选择项目，再进入执行结构。',
+            'title': '项目执行计划',
+            'message': '请先选择项目，再进入项目执行计划。',
             'type': 'warning',
             'sticky': False,
             'next': next_action,
@@ -43,7 +42,7 @@ else:
     </record>
 
     <record id="action_exec_structure_wbs" model="ir.actions.act_window">
-        <field name="name">执行结构</field>
+        <field name="name">项目执行计划</field>
         <field name="res_model">construction.work.breakdown</field>
         <field name="view_mode">tree,form</field>
         <field name="context" eval="{
@@ -67,7 +66,7 @@ else:
     </record>
 
     <record id="action_exec_structure_structure" model="ir.actions.act_window">
-        <field name="name">执行结构</field>
+        <field name="name">项目执行计划</field>
         <field name="res_model">construction.work.breakdown</field>
         <field name="view_mode">tree,form</field>
         <field name="context" eval="{

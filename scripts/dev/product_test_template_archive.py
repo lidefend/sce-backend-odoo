@@ -120,10 +120,11 @@ DATABASE_INSTALLATION_PREFIXES = (
     "addons/",
     "demo_addons/",
     "addons_external/",
-    "customer_addons/",
-    "config/",
-    "docs/product/",
-    "docs/contract/",
+)
+DATABASE_INSTALLATION_EXCLUDED_PREFIXES = (
+    # CI policy and ownership registries govern validation selection. They are
+    # never read by Odoo while installing the template database.
+    "config/ci/",
 )
 
 
@@ -132,8 +133,11 @@ def installation_source_entries(root, paths):
     entries = {}
     for name in paths:
         if (
-            name not in INSTALL_FILES
-            and not name.startswith(DATABASE_INSTALLATION_PREFIXES)
+            name.startswith(DATABASE_INSTALLATION_EXCLUDED_PREFIXES)
+            or (
+                name not in INSTALL_FILES
+                and not name.startswith(DATABASE_INSTALLATION_PREFIXES)
+            )
         ):
             continue
         path = root / name

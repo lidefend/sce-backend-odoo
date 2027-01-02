@@ -3,10 +3,10 @@
         <field name="name">construction.work.breakdown.tree</field>
         <field name="model">construction.work.breakdown</field>
         <field name="arch" type="xml">
-            <tree string="WBS 计划" js_class="smart_hierarchy_planner" default_order="project_id, parent_path, sequence">
+            <tree string="计划编制" js_class="smart_hierarchy_planner" default_order="project_id, parent_path, sequence">
                 <header>
-                    <button name="action_wbs_add_sibling" type="object" string="新增同级 WBS" context="{'selection': 'single'}"/>
-                    <button name="action_wbs_add_child" type="object" string="新增下级 WBS" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_add_sibling" type="object" string="新增同级工作项" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_add_child" type="object" string="新增下级工作项" context="{'selection': 'single'}"/>
                     <button name="action_wbs_indent" type="object" string="缩进为下级" context="{'selection': 'single'}"/>
                     <button name="action_wbs_outdent" type="object" string="提升一级" context="{'selection': 'single'}"/>
                     <button name="action_wbs_move_up" type="object" string="上移" context="{'selection': 'single'}"/>
@@ -31,7 +31,7 @@
         <field name="name">construction.work.breakdown.form</field>
         <field name="model">construction.work.breakdown</field>
         <field name="arch" type="xml">
-            <form string="WBS 节点">
+            <form string="工作项">
                 <sheet>
                     <group>
                         <group>
@@ -53,9 +53,9 @@
                         <field name="currency_id" invisible="1"/>
                     </group>
                 </group>
-                <field name="description" placeholder="描述本 WBS 节点包含的交付范围和管理边界……"/>
+                <field name="description" placeholder="说明本工作项包含的交付范围和管理边界……"/>
                 <notebook>
-                    <page string="下级 WBS">
+                    <page string="下级工作项">
                         <field name="child_ids">
                                 <tree editable="bottom">
                                     <field name="sequence"/>
@@ -100,7 +100,7 @@
         <field name="name">construction.work.breakdown.search</field>
         <field name="model">construction.work.breakdown</field>
         <field name="arch" type="xml">
-            <search string="WBS 计划">
+            <search string="计划编制">
                 <field name="project_id"/>
                 <field name="plan_id"/>
                 <field name="level_type"/>
@@ -116,7 +116,7 @@
     </record>
 
     <record id="action_work_breakdown" model="ir.actions.act_window">
-        <field name="name">WBS 计划</field>
+        <field name="name">计划编制</field>
         <field name="res_model">construction.work.breakdown</field>
         <field name="view_mode">tree,form</field>
         <field name="view_id" ref="view_work_breakdown_tree"/>
@@ -135,10 +135,10 @@
                     'order': 'project_id, sequence, id',
                 },
             ],
-            'hierarchy_create': {'label': '新增顶层 WBS'},
+            'hierarchy_create': {'label': '新增顶层工作项'},
             'hierarchy_commands': [
-                {'key': 'add_sibling', 'label': '新增同级 WBS', 'kind': 'object', 'method': 'action_wbs_add_sibling', 'placement': 'toolbar', 'group': 'create', 'availability_field': 'can_add_sibling'},
-                {'key': 'add_child', 'label': '新增下级 WBS', 'kind': 'object', 'method': 'action_wbs_add_child', 'placement': 'toolbar', 'group': 'create', 'availability_field': 'can_add_child'},
+                {'key': 'add_sibling', 'label': '新增同级工作项', 'kind': 'object', 'method': 'action_wbs_add_sibling', 'placement': 'toolbar', 'group': 'create', 'availability_field': 'can_add_sibling'},
+                {'key': 'add_child', 'label': '新增下级工作项', 'kind': 'object', 'method': 'action_wbs_add_child', 'placement': 'toolbar', 'group': 'create', 'availability_field': 'can_add_child'},
                 {'key': 'indent', 'label': '缩进为下级', 'kind': 'object', 'method': 'action_wbs_indent', 'placement': 'toolbar', 'group': 'structure', 'availability_field': 'can_indent'},
                 {'key': 'outdent', 'label': '提升一级', 'kind': 'object', 'method': 'action_wbs_outdent', 'placement': 'toolbar', 'group': 'structure', 'availability_field': 'can_outdent'},
                 {'key': 'move_up', 'label': '上移', 'kind': 'object', 'method': 'action_wbs_move_up', 'placement': 'overflow', 'group': 'order', 'availability_field': 'can_move_up'},

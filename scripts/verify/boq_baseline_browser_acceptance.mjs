@@ -247,11 +247,11 @@ async function verifyWbsHierarchy(page, actionId, state) {
   check(expandedNodeCount >= 4, `WBS_OUTLINE_ROWS_MISSING:${expandedNodeCount}`);
   check(await surface.locator('.outline-cell').count() >= expandedNodeCount, 'WBS_OUTLINE_COLUMN_MISSING');
   check(await surface.locator('.outline-toggle').count() > 0, 'WBS_OUTLINE_NESTING_MISSING');
-  for (const actionLabel of ['新增同级 WBS', '新增下级 WBS', '缩进为下级', '提升一级', '打开', '节点详情']) {
+  for (const actionLabel of ['新增同级工作项', '新增下级工作项', '缩进为下级', '提升一级', '打开', '节点详情']) {
     check(await surface.getByRole('button', { name: actionLabel, exact: true }).isDisabled(), `WBS_UNSELECTED_COMMAND_NOT_DISABLED:${actionLabel}`);
   }
   await rows.first().click();
-  for (const actionLabel of ['新增顶层 WBS', '新增同级 WBS', '新增下级 WBS', '缩进为下级', '提升一级']) {
+  for (const actionLabel of ['新增顶层工作项', '新增同级工作项', '新增下级工作项', '缩进为下级', '提升一级']) {
     check(await surface.getByRole('button', { name: actionLabel, exact: true }).count() === 1, `WBS_BACKEND_COMMAND_MISSING:${actionLabel}`);
   }
   check(await surface.getByRole('button', { name: '缩进为下级', exact: true }).isDisabled(), 'WBS_ROOT_INDENT_NOT_DISABLED');

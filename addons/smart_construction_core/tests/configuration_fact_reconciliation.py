@@ -1,11 +1,12 @@
 """Scoped configuration-fact assertions reused by the sole product closure test."""
 
 import ast
-import csv
 import hashlib
+import inspect
 import json
 import os
 import re
+import textwrap
 from pathlib import Path
 from time import perf_counter
 
@@ -16,6 +17,14 @@ from odoo.tools.safe_eval import safe_eval
 
 CONFIGURATION_MODULE = "smart_construction_core"
 CONFIGURATION_PREFIX = "addons/smart_construction_core/"
+LOCKED_CONFIGURATION_MECHANISM_REASON = (
+    "native_configuration_facts_with_locked_mechanism"
+)
+PRODUCT_FACT_MODULES = frozenset({
+    "smart_core",
+    CONFIGURATION_MODULE,
+})
+CUSTOMER_FACT_MODULE_PREFIX = "sce_customer_"
 NATIVE_CONFIGURATION_MODELS = {
     "ir.ui.view",
     "ir.ui.menu",
@@ -199,6 +208,97 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
     },
 }
 
+METHOD_ACTION_REFERENCE_HELPERS = frozenset({
+    "_action_open_related",
+    "_for_xml_id",
+    "ref",
+})
+METHOD_CHAIN_IGNORED_CALLS = frozenset({
+    "browse",
+    "create",
+    "ensure_one",
+    "exists",
+    "filtered",
+    "mapped",
+    "read",
+    "search",
+    "sorted",
+    "sudo",
+    "with_context",
+    "write",
+})
+
+
+def static_method_action_references(source):
+    """Return static action refs and local calls from one Python method.
+
+    This proves the existence of a consumption reference without executing a
+    business button. Odoo remains responsible for whether the referenced
+    action, view and button are faithfully contractized.
+    """
+    tree = ast.parse(textwrap.dedent(source))
+    constants = {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ):
+            constants[node.targets[0].id] = node.value.value
+
+    def string_value(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    def self_relation_field(node):
+        for child in ast.walk(node):
+            if (
+                isinstance(child, ast.Attribute)
+                and isinstance(child.value, ast.Name)
+                and child.value.id == "self"
+            ):
+                return child.attr
+        return None
+
+    refs = set()
+    self_methods = set()
+    related_methods = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        if name in METHOD_ACTION_REFERENCE_HELPERS:
+            for argument in node.args:
+                value = string_value(argument)
+                if value:
+                    refs.add(value)
+        if not isinstance(node.func, ast.Attribute):
+            continue
+        owner = node.func.value
+        if isinstance(owner, ast.Name) and owner.id == "self":
+            if name not in METHOD_CHAIN_IGNORED_CALLS and name not in METHOD_ACTION_REFERENCE_HELPERS:
+                self_methods.add(name)
+            continue
+        if name in METHOD_CHAIN_IGNORED_CALLS or name in METHOD_ACTION_REFERENCE_HELPERS:
+            continue
+        field_name = self_relation_field(owner)
+        if field_name:
+            related_methods.add((field_name, name))
+    return frozenset(refs), frozenset(self_methods), frozenset(related_methods)
+
+
+def configuration_page_key(page):
+    menu_xmlid = page.get("menu_xmlid")
+    if menu_xmlid:
+        return menu_xmlid
+    action = page.get("action_xmlid") or page.get("action_id")
+    return f"action:{action}"
+
 
 def configuration_fact_scope():
     raw = os.environ.get("SC_CONFIGURATION_FACT_SCOPE", "")
@@ -208,6 +308,20 @@ def configuration_fact_scope():
         from product_fact_scope_transport import decode_scope
         raw = decode_scope(raw)
     return json.loads(raw) if raw else None
+
+
+def configuration_mechanism_is_locked(scope):
+    scope = scope or {}
+    return (
+        str(scope.get("reason") or "").strip()
+        == LOCKED_CONFIGURATION_MECHANISM_REASON
+        and scope.get("mechanism_changed") is False
+        and scope.get("contract_generation_changed") is False
+        and scope.get("runtime_dispatch_changed") is False
+        and scope.get("mechanism_evidence_status")
+        == "reuse_confirmed_mechanism_baseline"
+        and scope.get("alignment") == "inherited_locked_mechanism"
+    )
 
 
 def select_configuration_consumer_rows(
@@ -260,13 +374,24 @@ def select_configuration_consumer_rows(
             requirement_models.clear()
         requirement_actions = set(requirement.get("actions") or ())
         requirement_menus = set(requirement.get("menus") or ())
-        rows = [
-            row
-            for row in all_rows
-            if row["model"] in requirement_models
-            or row["action_xmlid"] in requirement_actions
-            or row["menu_xmlid"] in requirement_menus
-        ]
+        if source.get("record_model") == "ir.ui.view":
+            rows = [
+                row
+                for row in all_rows
+                if (
+                    row["menu_xmlid"].startswith("action:")
+                    and row["action_xmlid"] in requirement_actions
+                )
+                or row["menu_xmlid"] in requirement_menus
+            ]
+        else:
+            rows = [
+                row
+                for row in all_rows
+                if row["model"] in requirement_models
+                or row["action_xmlid"] in requirement_actions
+                or row["menu_xmlid"] in requirement_menus
+            ]
         if not rows:
             if (
                 source.get("record_model") == "ir.ui.view"
@@ -465,6 +590,59 @@ class ConfigurationFactReconciliationMixin:
             menu = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
             action = menu.action if menu and menu._name == "ir.ui.menu" else False
             installed_pages.append((page, action))
+        def page_key(page):
+            menu_xmlid = page.get("menu_xmlid")
+            if menu_xmlid:
+                return menu_xmlid
+            action = page.get("action_xmlid") or page.get("action_id")
+            return f"action:{action}"
+        button_reference_index = None
+
+        def add_button_consumers(
+            matches,
+            *,
+            action=None,
+            view_id=None,
+            menu_action=None,
+        ):
+            nonlocal button_reference_index
+            if not any((action, view_id, menu_action)):
+                return matches
+            source_pages = getattr(
+                self,
+                "_configuration_button_source_pages",
+                None,
+            )
+            build_index = getattr(
+                self,
+                "_configuration_button_reference_index",
+                None,
+            )
+            if source_pages is None or build_index is None:
+                return matches
+            if button_reference_index is None:
+                button_reference_index = build_index()
+            button_matches = source_pages(
+                installed_pages,
+                action_ids=(action.id,) if action else (),
+                view_ids=(view_id,) if view_id else (),
+                menu_action_ids=(
+                    (menu_action.id,)
+                    if menu_action
+                    else ()
+                ),
+                reference_index=button_reference_index,
+            )
+            known = {
+                page_key(page)
+                for page in matches
+            }
+            for page in button_matches:
+                key = page_key(page)
+                if key not in known:
+                    matches.append(page)
+                    known.add(key)
+            return matches
 
         parents_by_model = {}
         if any(model in {"ir.ui.view", "ui.business.config.contract"} for model, _ in requirements):
@@ -505,7 +683,10 @@ class ConfigurationFactReconciliationMixin:
                 elif expected_model == "ir.ui.menu":
                     declared = [page for page, _ in installed_pages if page.get("menu_xmlid") == xmlid]
                     if record.action and record.action._name == "ir.actions.act_window":
-                        matches = declared
+                        matches = add_button_consumers(
+                            declared,
+                            menu_action=record.action,
+                        )
                         detail = "window_menu_without_formal_binding"
                     elif record.action or not any(
                         page.get("action_xmlid") or page.get("action_id")
@@ -541,6 +722,8 @@ class ConfigurationFactReconciliationMixin:
                             if installed and installed._name == "ir.actions.act_window"
                             and installed.res_model in auxiliary.get("models", ())
                         ]
+                    if action and action.res_model in self.env:
+                        matches = add_button_consumers(matches, action=action)
                     detail = "action_without_proven_formal_consumer"
                 elif record.model:
                     model = record.model
@@ -569,6 +752,11 @@ class ConfigurationFactReconciliationMixin:
                                 relation_cache[key] = self._widget_action_uses_relation_models(action, {model})
                             if relation_cache[key]:
                                 matches.append(page)
+                    if expected_model == "ir.ui.view" and not matches:
+                        matches = add_button_consumers(
+                            matches,
+                            view_id=getattr(record, "id", False),
+                        )
                     detail = "view_without_proven_formal_consumer"
                     if model not in self.env:
                         native_problem = "unresolved_view_model"
@@ -611,12 +799,16 @@ class ConfigurationFactReconciliationMixin:
         mode = "incremental" if targets else "no_formal_consumer"
         if unresolved_native_targets:
             mode = "blocked"
-        elif reason:
-            mode = "expanded"
-            targets.update({page.get("menu_xmlid") or page["page_key"]: page for page in pages})
-            self.assertTrue(targets, "native widget verification has no formal targets")
         targets = list(targets.values())
-        issues = service._source_target_issues(self.env, targets, validate_widgets=True)
+        issues = (
+            service._source_target_issues(
+                self.env,
+                targets,
+                validate_widgets=True,
+            )
+            if targets
+            else []
+        )
         if issues:
             actions = {page.get("menu_xmlid"): action for page, action in installed_pages if action}
             scenarios = (policy.get("business_scene_composition") or {}).get("scenarios", ())
@@ -839,7 +1031,7 @@ class ConfigurationFactReconciliationMixin:
             else:
                 self.fact_scope = previous_scope
 
-        if changed_records:
+        if changed_records and not configuration_mechanism_is_locked(scope):
             checked += self._assert_configuration_consumers(
                 scope, changed_records, verified_native_views, company_actor=company_actor,
             )
@@ -920,6 +1112,7 @@ class ConfigurationFactReconciliationMixin:
                 parent = self.env.ref(auxiliary["parent_menu"])
                 self.assertEqual(parent.action, self.env.ref(auxiliary["parent_action"]), xmlid)
                 actions.add(auxiliary["parent_action"])
+                menus.add(auxiliary["parent_menu"])
             models.update(auxiliary.get("models") or ())
             if auxiliary and not auxiliary.get("reason"):
                 self.fail(
@@ -939,20 +1132,7 @@ class ConfigurationFactReconciliationMixin:
                 "menus": sorted(menus),
             })
 
-        from odoo.modules.module import get_module_path
-
-        module_path = Path(get_module_path(CONFIGURATION_MODULE) or "")
-        candidates = (
-            module_path.parent.parent
-            / "docs"
-            / "product"
-            / "frontend_business_entry_acceptance_v1.csv",
-            Path("/mnt/docs/product/frontend_business_entry_acceptance_v1.csv"),
-        )
-        matrix_path = next((path for path in candidates if path.is_file()), None)
-        self.assertTrue(matrix_path, "formal product entry matrix is unavailable")
-        with matrix_path.open(encoding="utf-8", newline="") as handle:
-            all_rows = list(csv.DictReader(handle))
+        all_rows = self._configuration_product_fact_rows()
         for requirement in requirements:
             source = requirement["source"]
             if source["record_model"] != "ir.ui.view":
@@ -981,7 +1161,11 @@ class ConfigurationFactReconciliationMixin:
                     if ancestor or (view.mode == "extension" and view in selected._get_inheriting_views()):
                         requirement["menus"].append(row["menu_xmlid"])
         self._resolve_related_menu_consumers(requirements, all_rows)
-        self._resolve_project_form_consumers(requirements, all_rows)
+        all_rows = self._configuration_add_changed_action_rows(
+            requirements,
+            all_rows,
+        )
+        self._resolve_button_action_consumers(requirements, all_rows)
         verified_native_views = set(verified_native_views)
         verified_native_views.update(self._assert_contract_ledger_native_consumers(requirements))
         verified_native_views.update(self._assert_material_storage_native_consumers(requirements))
@@ -994,59 +1178,462 @@ class ConfigurationFactReconciliationMixin:
         except ValueError as exc:
             self.fail(str(exc))
 
-    def _resolve_project_form_consumers(self, requirements, rows):
-        """Trace the installed project and tender form buttons to their exact targets."""
-        target_models = {"construction.work.breakdown", "sc.project.stage.requirement.item"}
-        targets = {}
+    def _configuration_product_fact_rows(self):
+        """Read window-entry references owned by product fact modules."""
+        rows = []
+        for menu in self.env["ir.ui.menu"].search([("active", "=", True)]):
+            menu_xmlid = str(
+                menu.get_external_id().get(menu.id) or ""
+            ).strip()
+            module_name = menu_xmlid.split(".", 1)[0]
+            if not menu_xmlid or (
+                module_name not in PRODUCT_FACT_MODULES
+                and not module_name.startswith(
+                    CUSTOMER_FACT_MODULE_PREFIX
+                )
+            ):
+                continue
+            action = menu.action
+            if not action or action._name != "ir.actions.act_window":
+                continue
+            action_xmlid = str(
+                action.get_external_id().get(action.id) or ""
+            ).strip()
+            model = str(action.res_model or "").strip()
+            if not action_xmlid or not model:
+                continue
+            rows.append({
+                "menu_xmlid": menu_xmlid,
+                "action_xmlid": action_xmlid,
+                "model": model,
+            })
+        self.assertTrue(
+            rows,
+            "product fact menus are unavailable",
+        )
+        return rows
+
+    def _configuration_add_changed_action_rows(self, requirements, rows):
+        """Ensure changed actions/views have a contract target with or without menus."""
+        rows = list(rows)
+        known_actions = {
+            row["action_xmlid"]
+            for row in rows
+        }
+
+        def ensure_action(action, requirement):
+            if not action or action._name != "ir.actions.act_window":
+                return
+            action_xmlid = str(
+                action.get_external_id().get(action.id) or ""
+            ).strip()
+            if not action_xmlid or not action.res_model:
+                return
+            if action_xmlid not in requirement["actions"]:
+                requirement["actions"].append(action_xmlid)
+            if action_xmlid in known_actions:
+                return
+            rows.append({
+                "menu_xmlid": f"action:{action_xmlid}",
+                "action_xmlid": action_xmlid,
+                "model": action.res_model,
+            })
+            known_actions.add(action_xmlid)
+
+        reference_index = {
+            "displaying": {},
+            "view_cache": {},
+        }
         for requirement in requirements:
             source = requirement["source"]
-            if source["record_model"] in {"ir.ui.view", "ir.actions.act_window"} and source["target_model"] in target_models:
-                targets[source["record_model"], self.env.ref(source["xmlid"]).id] = requirement
-        if not targets:
-            return
-        project = self.env["project.project"].create({"name": "Project form consumer verification", "lifecycle_state": "in_progress"})
-        for row in rows:
-            if row["model"] not in {"project.project", "tender.bid"}:
-                continue
-            menu = self.env.ref(row["menu_xmlid"])
-            parent = self.env.ref(row["action_xmlid"])
-            if not menu.active or menu.action != parent or parent.res_model != row["model"]:
-                continue
-            modes = {mode: view for view, mode in parent.views}
-            if "form" not in modes:
-                continue
-            form = self.env[row["model"]].get_view(
-                view_id=modes["form"], view_type="form", action_id=parent.id,
+            model = source.get("record_model")
+            if model in {
+                "ir.actions.act_window",
+                "ir.actions.act_window.view",
+            }:
+                for action_xmlid in requirement.get("actions") or ():
+                    ensure_action(
+                        self._configuration_resolve_action_reference(
+                            action_xmlid
+                        ),
+                        requirement,
+                    )
+            elif model == "ir.ui.menu":
+                menu = self._configuration_optional_ref(source["xmlid"])
+                ensure_action(
+                    menu.action
+                    if menu
+                    and getattr(menu, "_name", "") == "ir.ui.menu"
+                    else False,
+                    requirement,
+                )
+            elif model == "ir.ui.view" and source.get("native_view_id"):
+                for action in self._configuration_actions_displaying_view(
+                    source["native_view_id"],
+                    reference_index,
+                ):
+                    ensure_action(action, requirement)
+        return rows
+
+    def _configuration_resolve_action_reference(self, reference):
+        raw = str(reference or "").strip()
+        if not raw:
+            return self.env["ir.actions.act_window"]
+        placeholder = re.fullmatch(r"%\(([^()]+)\)d", raw)
+        if placeholder:
+            raw = placeholder.group(1)
+        if raw.isdecimal():
+            record = self.env["ir.actions.actions"].browse(int(raw)).exists()
+        elif "." in raw:
+            record = self._configuration_optional_ref(raw)
+        else:
+            record = self._configuration_optional_ref(
+                f"{CONFIGURATION_MODULE}.{raw}"
             )
-            arch = etree.fromstring(form["arch"].encode())
-            windows = self.env["ir.actions.act_window"]
-            if row["model"] == "project.project":
-                for method in ("action_view_stage_requirements", "action_open_wbs"):
-                    for button in arch.xpath("//button[@type='object' and @name=$method]", method=method):
-                        if safe_eval(button.get("invisible") or "False", {"lifecycle_state": project.lifecycle_state}):
-                            continue
-                        result = getattr(project, method)()
-                        if result.get("type") == "ir.actions.act_window" and result.get("id"):
-                            windows |= windows.browse(result["id"]).exists()
+        if record and record._name == "ir.actions.act_window":
+            return record
+        return self.env["ir.actions.act_window"]
+
+    def _configuration_optional_ref(self, xmlid):
+        try:
+            return self.env.ref(xmlid, raise_if_not_found=False)
+        except TypeError:
+            try:
+                return self.env.ref(xmlid)
+            except (KeyError, ValueError):
+                return False
+
+    def _configuration_method_action_references(
+        self,
+        model_name,
+        method_name,
+        *,
+        seen=None,
+        parsed_cache=None,
+    ):
+        """Read action references from method source without executing it."""
+        seen = set() if seen is None else seen
+        parsed_cache = {} if parsed_cache is None else parsed_cache
+        identity = (model_name, method_name)
+        if identity in seen or model_name not in self.env:
+            return self.env["ir.actions.act_window"]
+        seen.add(identity)
+
+        model = self.env[model_name]
+        owner = next(
+            (
+                cls
+                for cls in type(model).__mro__
+                if method_name in cls.__dict__
+            ),
+            None,
+        )
+        if owner is None or not callable(getattr(model, method_name, None)):
+            return self.env["ir.actions.act_window"]
+        if identity not in parsed_cache:
+            try:
+                source = inspect.getsource(owner.__dict__[method_name])
+            except (OSError, TypeError):
+                parsed_cache[identity] = (frozenset(), frozenset(), frozenset())
             else:
-                ids = [int(name) for name in arch.xpath("//button[@type='action']/@name") if name.isdecimal()]
-                windows |= windows.browse(ids).exists()
-                if arch.xpath("//button[@type='object' and @name='action_open_project_wbs']"):
-                    tender = self.env["tender.bid"].create({"project_id": project.id, "tender_name": "WBS consumer"})
-                    result = tender.action_open_project_wbs()
-                    windows |= windows.browse(result["id"]).exists()
-            for window in windows:
-                if window.res_model not in target_models:
-                    continue
-                delivered = [("ir.actions.act_window", window.id)]
-                for view_id, mode in window.views:
-                    if mode == "tree":
-                        view = self.env[window.res_model].get_view(view_id=view_id, view_type=mode, action_id=window.id)
-                        delivered.append(("ir.ui.view", view["id"]))
-                for identity in delivered:
-                    requirement = targets.get(identity)
-                    if requirement and row["menu_xmlid"] not in requirement["menus"]:
-                        requirement["menus"].append(row["menu_xmlid"])
+                parsed_cache[identity] = static_method_action_references(source)
+        raw_references, self_methods, related_methods = parsed_cache[identity]
+
+        actions = self.env["ir.actions.act_window"]
+        for reference in raw_references:
+            action = self._configuration_resolve_action_reference(reference)
+            if action:
+                actions |= action
+        for nested_method in self_methods:
+            actions |= self._configuration_method_action_references(
+                model_name,
+                nested_method,
+                seen=seen,
+                parsed_cache=parsed_cache,
+            )
+        for field_name, nested_method in related_methods:
+            field = model._fields.get(field_name)
+            if (
+                not field
+                or field.type != "many2one"
+                or field.comodel_name not in self.env
+            ):
+                continue
+            actions |= self._configuration_method_action_references(
+                field.comodel_name,
+                nested_method,
+                seen=seen,
+                parsed_cache=parsed_cache,
+            )
+        return actions
+
+    @staticmethod
+    def _configuration_action_context(action):
+        raw = action.context
+        if not isinstance(raw, str):
+            return dict(raw or {})
+        try:
+            value = safe_eval(
+                raw,
+                {
+                    "active_id": False,
+                    "active_ids": [],
+                    "active_model": action.res_model,
+                    "context": {},
+                    "uid": action.env.uid,
+                },
+            )
+        except (NameError, SyntaxError, TypeError, ValueError):
+            return {}
+        return dict(value) if isinstance(value, dict) else {}
+
+    @staticmethod
+    def _configuration_view_family(selected, cache):
+        if not selected:
+            return frozenset()
+        if selected.id in cache:
+            return cache[selected.id]
+        family = set()
+        ancestor = selected
+        while ancestor:
+            family.add(ancestor.id)
+            ancestor = ancestor.inherit_id
+        for inherited in selected._get_inheriting_views():
+            family.add(
+                inherited.id
+                if hasattr(inherited, "id")
+                else int(inherited)
+            )
+        cache[selected.id] = frozenset(family)
+        return cache[selected.id]
+
+    def _configuration_action_view_families(self, action, cache):
+        if action._name != "ir.actions.act_window":
+            return frozenset()
+        specifications = [
+            (view_id, str(view_type).strip())
+            for view_id, view_type in action.views
+            if str(view_type).strip()
+        ]
+        if not any(mode == "search" for _, mode in specifications):
+            specifications.append((
+                action.search_view_id.id if action.search_view_id else False,
+                "search",
+            ))
+        families = set()
+        for view_id, mode in specifications:
+            if view_id:
+                selected = self.env["ir.ui.view"].browse(view_id)
+            else:
+                fallback_key = (action.id, mode)
+                selected = cache.get(fallback_key)
+                if selected is None:
+                    model = self.env[action.res_model].with_context(
+                        **self._configuration_action_context(action)
+                    )
+                    resolved_mode = (
+                        "tree"
+                        if mode == "list"
+                        else mode
+                    )
+                    native = model.get_view(
+                        view_id=False,
+                        view_type=resolved_mode,
+                        action_id=action.id,
+                    )
+                    selected = self.env["ir.ui.view"].browse(
+                        int(native.get("id") or native.get("view_id") or 0)
+                    )
+                    cache[fallback_key] = selected
+            families.update(self._configuration_view_family(selected, cache))
+        return frozenset(families)
+
+    def _configuration_view_button_action_references(
+        self,
+        model_name,
+        arch,
+        *,
+        method_cache=None,
+    ):
+        actions = self.env["ir.actions.act_window"]
+        for button in arch.xpath("//button[@type='action' or @type='object']"):
+            invisible = str(button.get("invisible") or "").strip()
+            if invisible in {"1", "True", "true"}:
+                continue
+            if button.get("type") == "action":
+                action = self._configuration_resolve_action_reference(
+                    button.get("name")
+                )
+                if action:
+                    actions |= action
+                continue
+            method = button.get("name")
+            if method:
+                actions |= self._configuration_method_action_references(
+                    model_name,
+                    method,
+                    parsed_cache=method_cache,
+                )
+        return actions
+
+    def _configuration_button_reference_index(self):
+        """Index installed view buttons by the actions they statically reference."""
+        method_cache = {}
+        references = {}
+        views = self.env["ir.ui.view"].search([
+            ("active", "=", True),
+            ("type", "in", ("form", "tree", "list", "kanban", "search")),
+        ])
+        for view in views:
+            if not view.model or not view.arch:
+                continue
+            arch = etree.fromstring(view.arch.encode())
+            actions = self._configuration_view_button_action_references(
+                view.model,
+                arch,
+                method_cache=method_cache,
+            )
+            for action in actions:
+                references.setdefault(action.id, set()).add(view)
+        return {
+            "references": references,
+            "displaying": {},
+            "view_cache": {},
+        }
+
+    def _configuration_actions_displaying_view(
+        self,
+        view_id,
+        reference_index,
+    ):
+        cached = reference_index["displaying"].get(view_id)
+        if cached is not None:
+            return cached
+        view = self.env["ir.ui.view"].browse(view_id)
+        if not view:
+            reference_index["displaying"][view_id] = self.env["ir.actions.act_window"]
+            return reference_index["displaying"][view_id]
+        actions = self.env["ir.actions.act_window"].search([
+            ("res_model", "=", view.model),
+        ])
+        matches = self.env["ir.actions.act_window"]
+        for action in actions:
+            if view.id in self._configuration_action_view_families(
+                action,
+                reference_index["view_cache"],
+            ):
+                matches |= action
+        reference_index["displaying"][view_id] = matches
+        return matches
+
+    def _configuration_button_source_pages(
+        self,
+        pages,
+        *,
+        action_ids=(),
+        view_ids=(),
+        menu_action_ids=(),
+        reference_index=None,
+    ):
+        """Trace only modified targets back to their formal source pages."""
+        reference_index = (
+            reference_index
+            if reference_index is not None
+            else self._configuration_button_reference_index()
+        )
+        pages_by_action = {}
+        for page, action in pages:
+            if action and action._name == "ir.actions.act_window":
+                pages_by_action.setdefault(action.id, []).append(page)
+
+        pending = set(action_ids) | set(menu_action_ids)
+        for view_id in view_ids:
+            pending.update(
+                self._configuration_actions_displaying_view(
+                    view_id,
+                    reference_index,
+                ).ids
+            )
+        matched = {}
+        visited = set()
+        while pending:
+            action_id = pending.pop()
+            if action_id in visited:
+                continue
+            visited.add(action_id)
+            for page in pages_by_action.get(action_id, ()):
+                matched[configuration_page_key(page)] = page
+            for view in reference_index["references"].get(action_id, ()):
+                for owner in self._configuration_actions_displaying_view(
+                    view.id,
+                    reference_index,
+                ):
+                    if owner.id not in visited:
+                        pending.add(owner.id)
+        return list(matched.values())
+
+    def _resolve_button_action_consumers(self, requirements, rows):
+        """Add the formal source page for statically button-referenced targets."""
+        formal_menus = {
+            row["menu_xmlid"]
+            for row in rows
+        }
+        pending = [
+            requirement
+            for requirement in requirements
+            if not set(requirement["menus"]).intersection(formal_menus)
+        ]
+        if not pending:
+            return
+        pages = []
+        for row in rows:
+            menu = self._configuration_optional_ref(row["menu_xmlid"])
+            action = self._configuration_optional_ref(row["action_xmlid"])
+            if (
+                menu
+                and getattr(menu, "active", True)
+                and action
+                and menu.action == action
+                and getattr(action, "_name", "") == "ir.actions.act_window"
+            ):
+                pages.append((row, action))
+        if not pages:
+            return
+        reference_index = self._configuration_button_reference_index()
+        for requirement in pending:
+            source = requirement["source"]
+            target_actions = set()
+            for xmlid in requirement.get("actions") or ():
+                action = self._configuration_resolve_action_reference(xmlid)
+                if action:
+                    target_actions.update(action.ids)
+            target_view_id = source.get("native_view_id")
+            menu_action_id = 0
+            if source.get("record_model") == "ir.ui.menu":
+                menu = self.env.ref(source["xmlid"])
+                if (
+                    menu
+                    and menu.action
+                    and menu.action._name == "ir.actions.act_window"
+                ):
+                    menu_action_id = menu.action.id
+            for page in self._configuration_button_source_pages(
+                pages,
+                action_ids=target_actions,
+                view_ids=(
+                    (target_view_id,)
+                    if target_view_id
+                    else ()
+                ),
+                menu_action_ids=(
+                    (menu_action_id,)
+                    if menu_action_id
+                    else ()
+                ),
+                reference_index=reference_index,
+            ):
+                if page["menu_xmlid"] not in requirement["menus"]:
+                    requirement["menus"].append(page["menu_xmlid"])
 
     def _assert_material_storage_native_consumers(self, requirements):
         sources = {requirement["source"]["xmlid"] for requirement in requirements}
@@ -1256,7 +1843,14 @@ class ConfigurationFactReconciliationMixin:
         )
 
         authorized = published_menu_ids(published_route_authority(self.env(user=root.id)))
-        root_rows = [row for row in rows if self.env.ref(row["menu_xmlid"]).id in authorized]
+        root_rows = [
+            row
+            for row in rows
+            if (
+                row["menu_xmlid"].startswith("action:")
+                or self.env.ref(row["menu_xmlid"]).id in authorized
+            )
+        ]
         if root_rows:
             audit(self.env, root, root_rows)
         company_rows = [row for row in rows if row not in root_rows]

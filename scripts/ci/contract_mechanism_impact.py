@@ -399,6 +399,33 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     })
     if not selected:
         return None
+    test_paths = {
+        path for path in selected
+        if '/tests/' in path or path.rsplit('/', 1)[-1].startswith('test_')
+    }
+    if (
+        test_paths
+        and test_paths == set(selected)
+        and CONFIG_TEST_PATH not in test_paths
+        and not _business_regressions(
+            selected,
+            None,
+            root=root,
+            base=base,
+            head=head,
+            changed_tests=(),
+        )
+    ):
+        # Non-canonical validation helpers prove their own behavior through
+        # focused static tests. They do not turn a test-only edit into a
+        # product runtime or installation-fact change.
+        return None
+    mechanism_impact = assess(
+        paths,
+        root=root,
+        base=base,
+        head=head,
+    )
     configuration_scope = (
         native_configuration_scope(
             selected,
@@ -434,10 +461,6 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         field_paths.difference_update(
             native_field_scope.get('non_field_changed_paths') or ()
         )
-    test_paths = {
-        path for path in selected
-        if '/tests/' in path or path.rsplit('/', 1)[-1].startswith('test_')
-    }
     residual_runtime_paths = sorted(
         set(selected)
         - configuration_paths
@@ -454,6 +477,21 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         ) for path in selected
     )
     configuration_scope = native_widget_impact(configuration_scope, selected, root=root, base=base, head=head)
+    if configuration_scope is not None:
+        configuration_scope = {
+            **configuration_scope,
+            'mechanism_changed': mechanism_impact['mechanism_changed'],
+            'contract_generation_changed': (
+                mechanism_impact['contract_generation_changed']
+            ),
+            'runtime_dispatch_changed': (
+                mechanism_impact['runtime_dispatch_changed']
+            ),
+            'mechanism_evidence_status': (
+                mechanism_impact['mechanism_evidence_status']
+            ),
+            'alignment': mechanism_impact['alignment'],
+        }
     regressions = _business_regressions(selected, configuration_scope, root=root, base=base, head=head, changed_tests=changed_tests)
     if regressions or native_analysis_required:
         # Bind obligations to the same scope digest on local and remote runs.

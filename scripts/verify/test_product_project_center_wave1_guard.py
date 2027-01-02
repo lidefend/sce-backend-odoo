@@ -18,6 +18,40 @@ class ProductProjectCenterWave1GuardTest(unittest.TestCase):
 class ProjectWorkPackageTests(unittest.TestCase):
     root = Path(__file__).resolve().parents[2] / "addons/smart_construction_core"
 
+    def test_execution_plan_internal_fields_are_statically_hidden(self):
+        views = ET.parse(
+            self.root / "views/support/wbs_plan_views.xml"
+        ).getroot()
+
+        def field(view_id, name):
+            record = views.find(f"record[@id='{view_id}']")
+            matches = record.findall(f".//field[@name='{name}']")
+            self.assertEqual(len(matches), 1, (view_id, name))
+            return matches[0]
+
+        for view_id, field_name, hidden_attribute in (
+            ("view_construction_wbs_plan_tree", "version_code", "column_invisible"),
+            ("view_construction_wbs_plan_form", "version_code", "invisible"),
+            ("view_construction_wbs_plan_search", "version_code", "invisible"),
+            ("view_construction_wbs_plan_form", "source_plan_id", "invisible"),
+        ):
+            with self.subTest(view=view_id, field=field_name):
+                node = field(view_id, field_name)
+                self.assertIn(
+                    node.get(hidden_attribute),
+                    {"1", "True", "true"},
+                )
+
+        search = views.find(
+            "record[@id='view_construction_wbs_plan_search']"
+        )
+        current, = search.findall("field/search/filter[@name='active_versions']")
+        self.assertEqual(current.get("string"), "当前执行计划")
+        self.assertEqual(
+            current.get("domain"),
+            "[('state', '=', 'published')]",
+        )
+
     def test_ledger_owns_scoped_inline_work_packages(self):
         bindings = ET.parse(self.root / "actions/project_native_action_overrides.xml")
         form_id, = [
@@ -67,7 +101,7 @@ class ProjectWorkPackageTests(unittest.TestCase):
             validate([line])
         line.parent_id.project_id = 3
         line.parent_id.plan_id = SimpleNamespace(id=2, project_id=3)
-        with self.assertRaisesRegex(ValueError, "同一 WBS 版本"):
+        with self.assertRaisesRegex(ValueError, "同一执行计划"):
             validate([line])
 
     def test_work_package_write_stays_with_project_management(self):

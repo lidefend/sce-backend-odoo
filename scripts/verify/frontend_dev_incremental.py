@@ -574,6 +574,7 @@ RULES = (
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
         "config/ci/contract_mechanism_impact_v1.json",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     ), ("verify.contract.mechanism_impact.unit",)),
     Rule((
         "scripts/ci/product_fact_closure_evidence.py",
@@ -5931,6 +5932,40 @@ def target_input_sha256(root: Path, trigger_paths: list[str] | set[str]) -> str:
     ).hexdigest()
 
 
+PRODUCT_FACT_SCOPE_LOG = re.compile(
+    r"\[product\.fact\.closure\] VERIFIED "
+    r"selector=\S+ scope_sha256=([0-9a-f]{64})"
+)
+
+
+def reusable_product_fact_result(
+    root: Path,
+    row: dict,
+    expected_scope_sha256: str,
+) -> dict | None:
+    """Bind a reusable product-fact result to the exact generated scope."""
+    source = row.get("source_log") or row.get("log")
+    if not isinstance(source, str) or not source:
+        return None
+    log = Path(source)
+    if not log.is_absolute():
+        log = root / log
+    try:
+        resolved = log.resolve()
+        if not resolved.is_relative_to(root.resolve()):
+            return None
+        observed = PRODUCT_FACT_SCOPE_LOG.findall(
+            resolved.read_text(encoding="utf-8")
+        )
+    except OSError:
+        return None
+    if observed != [expected_scope_sha256]:
+        return None
+    result = dict(row)
+    result["scopeSha256"] = expected_scope_sha256
+    return result
+
+
 def changed_paths_since_receipt(
     root: Path,
     receipt: dict,
@@ -7773,7 +7808,29 @@ def execute_targets(
     )
     if product_scope:
         local_orm = product_scope.get("localOrmTarget", product_scope["target"])
-        reusable = [target for target in reusable if target != local_orm]
+        product_target = product_scope["target"]
+        candidate_results = dict(reusable_results or {})
+        if product_target in reusable:
+            scoped = reusable_product_fact_result(
+                root,
+                candidate_results.get(product_target, {}),
+                product_scope["scope_sha256"],
+            )
+            if scoped is None:
+                reusable = [
+                    target for target in reusable
+                    if target != product_target
+                ]
+                candidate_results.pop(product_target, None)
+            else:
+                candidate_results[product_target] = scoped
+        if local_orm != product_target:
+            reusable = [
+                target for target in reusable
+                if target != local_orm
+            ]
+            candidate_results.pop(local_orm, None)
+        reusable_results = candidate_results
     reusable_results = {
         target: dict(row)
         for target, row in (reusable_results or {}).items()

@@ -180,6 +180,387 @@ class ContractMechanismImpactTests(unittest.TestCase):
         req["menus"] = ["demo.project"]
         self.assertEqual(select(rows, requirements=[req])[1], rows[:1])
 
+    def test_static_method_action_references_cover_helpers_and_declared_relations(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            extract = runpy.run_path(
+                str(module / "tests/configuration_fact_reconciliation.py")
+            )["static_method_action_references"]
+
+        refs, helpers, related = extract(
+            """
+            def action_open_wbs(self):
+                return self.action_open_exec_wbs()
+            """
+        )
+        self.assertEqual(refs, frozenset())
+        self.assertIn("action_open_exec_wbs", helpers)
+        self.assertEqual(related, frozenset())
+
+        refs, helpers, related = extract(
+            """
+            def _exec_structure_action(self):
+                window = self.env.ref(
+                    "smart_construction_core.action_exec_structure_wbs"
+                )
+                return self.project_id._action_open_related(
+                    "smart_construction_core.action_project_wbs"
+                )
+            """
+        )
+        self.assertEqual(refs, frozenset({
+            "smart_construction_core.action_exec_structure_wbs",
+            "smart_construction_core.action_project_wbs",
+        }))
+        self.assertEqual(helpers, frozenset())
+        self.assertEqual(related, frozenset())
+
+        refs, helpers, related = extract(
+            """
+            def action_open_wbs_planning(self):
+                return self.project_id.with_context(
+                    boq_version_id=self.id
+                ).action_open_wbs_planning()
+            """
+        )
+        self.assertEqual(refs, frozenset())
+        self.assertEqual(helpers, frozenset())
+        self.assertIn(("project_id", "action_open_wbs_planning"), related)
+
+        refs, helpers, related = extract(
+            """
+            def unrelated_same_model_navigation(self):
+                return self.env["construction.work.breakdown"].search([])
+            """
+        )
+        self.assertEqual((refs, helpers, related), (
+            frozenset(),
+            frozenset(),
+            frozenset(),
+        ))
+
+    def test_button_consumption_binds_the_formal_source_page(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            namespace = runpy.run_path(
+                str(module / "tests/configuration_fact_reconciliation.py")
+            )
+        mixin = namespace["ConfigurationFactReconciliationMixin"]
+
+        target_action = SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=31,
+            ids=(31,),
+            res_model="construction.work.breakdown",
+        )
+        target_menu = SimpleNamespace(
+            _name="ir.ui.menu",
+            active=True,
+            action=target_action,
+        )
+        page_action = SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=11,
+            ids=(11,),
+            res_model="project.project",
+        )
+        page_menu = SimpleNamespace(
+            _name="ir.ui.menu",
+            active=True,
+            action=page_action,
+        )
+        unrelated_action = SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=41,
+            ids=(41,),
+            res_model="construction.work.breakdown",
+        )
+        unrelated_menu = SimpleNamespace(
+            _name="ir.ui.menu",
+            active=True,
+            action=unrelated_action,
+        )
+        records = {
+            "smart_construction_core.menu_project":
+                page_menu,
+            "smart_construction_core.action_project":
+                page_action,
+            "smart_construction_core.menu_unrelated":
+                unrelated_menu,
+            "smart_construction_core.action_unrelated":
+                unrelated_action,
+            "smart_construction_core.menu_project_wbs":
+                target_menu,
+            "smart_construction_core.action_project_wbs":
+                target_action,
+        }
+
+        class Probe:
+            pass
+
+        probe = Probe()
+        probe.env = SimpleNamespace(
+            ref=lambda xmlid, **kwargs: records.get(xmlid, False),
+        )
+        probe._configuration_resolve_action_reference = (
+            mixin._configuration_resolve_action_reference.__get__(probe)
+        )
+        probe._configuration_optional_ref = (
+            mixin._configuration_optional_ref.__get__(probe)
+        )
+        rows = [
+            {
+                "menu_xmlid": "smart_construction_core.menu_project",
+                "action_xmlid": "smart_construction_core.action_project",
+                "model": "project.project",
+            },
+            {
+                "menu_xmlid": "smart_construction_core.menu_unrelated",
+                "action_xmlid": "smart_construction_core.action_unrelated",
+                "model": "construction.work.breakdown",
+            },
+        ]
+        probe._configuration_button_reference_index = lambda: {}
+        probe._configuration_button_source_pages = (
+            lambda pages, *, action_ids=(), view_ids=(),
+                   menu_action_ids=(), reference_index=None:
+            [pages[0][0]]
+            if (
+                target_action.id in action_ids
+                or 77 in view_ids
+                or target_action.id in menu_action_ids
+            )
+            else []
+        )
+        requirements = [
+            {
+                "source": {
+                    "record_model": "ir.actions.act_window",
+                    "xmlid": "smart_construction_core.action_project_wbs",
+                },
+                "actions": ["smart_construction_core.action_project_wbs"],
+                "menus": [],
+            },
+            {
+                "source": {
+                    "record_model": "ir.ui.view",
+                    "xmlid": "smart_construction_core.view_project_wbs",
+                    "native_view_id": 77,
+                },
+                "actions": [],
+                "menus": [],
+            },
+            {
+                "source": {
+                    "record_model": "ir.ui.menu",
+                    "xmlid": "smart_construction_core.menu_project_wbs",
+                },
+                "actions": [],
+                "menus": ["smart_construction_core.menu_project_wbs"],
+            },
+            {
+                "source": {
+                    "record_model": "ir.ui.view",
+                    "xmlid": "smart_construction_core.view_unreferenced",
+                    "native_view_id": 99,
+                },
+                "actions": [],
+                "menus": [],
+            },
+        ]
+        mixin._resolve_button_action_consumers(probe, requirements, rows)
+        self.assertEqual(
+            requirements[0]["menus"],
+            ["smart_construction_core.menu_project"],
+        )
+        self.assertEqual(
+            requirements[1]["menus"],
+            ["smart_construction_core.menu_project"],
+        )
+        self.assertIn(
+            "smart_construction_core.menu_project",
+            requirements[2]["menus"],
+        )
+        self.assertEqual(requirements[3]["menus"], [])
+
+    def test_changed_action_compiles_without_menu_consumer(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            namespace = runpy.run_path(
+                str(module / "tests/configuration_fact_reconciliation.py")
+            )
+        mixin = namespace["ConfigurationFactReconciliationMixin"]
+        action = SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=91,
+            res_model="construction.work.breakdown",
+            get_external_id=lambda: {
+                91: "smart_construction_core.action_unlisted",
+            },
+        )
+        probe = SimpleNamespace(
+            env=SimpleNamespace(
+                ref=lambda xmlid, **kwargs: action
+                if xmlid == "smart_construction_core.action_unlisted"
+                else False,
+            )
+        )
+        probe._configuration_resolve_action_reference = (
+            mixin._configuration_resolve_action_reference.__get__(probe)
+        )
+        probe._configuration_optional_ref = (
+            mixin._configuration_optional_ref.__get__(probe)
+        )
+        requirements = [{
+            "source": {
+                "record_model": "ir.actions.act_window",
+                "xmlid": "smart_construction_core.action_unlisted",
+            },
+            "actions": ["smart_construction_core.action_unlisted"],
+            "menus": [],
+        }]
+        rows = mixin._configuration_add_changed_action_rows(
+            probe,
+            requirements,
+            [],
+        )
+        self.assertEqual(rows, [{
+            "menu_xmlid": (
+                "action:smart_construction_core.action_unlisted"
+            ),
+            "action_xmlid": "smart_construction_core.action_unlisted",
+            "model": "construction.work.breakdown",
+        }])
+        self.assertEqual(requirements[0]["menus"], [])
+
+    def test_locked_configuration_mechanism_inherits_final_contract_result(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            helper = runpy.run_path(
+                str(module / "tests/configuration_fact_reconciliation.py")
+            )["configuration_mechanism_is_locked"]
+        locked = {
+            "reason": "native_configuration_facts_with_locked_mechanism",
+            "mechanism_changed": False,
+            "contract_generation_changed": False,
+            "runtime_dispatch_changed": False,
+            "mechanism_evidence_status": "reuse_confirmed_mechanism_baseline",
+            "alignment": "inherited_locked_mechanism",
+        }
+        self.assertTrue(helper(locked))
+        for key, value in (
+            ("mechanism_changed", True),
+            ("contract_generation_changed", True),
+            ("runtime_dispatch_changed", True),
+            ("mechanism_evidence_status", "unverified"),
+            ("alignment", "revalidation_required"),
+        ):
+            changed = dict(locked)
+            changed[key] = value
+            self.assertFalse(helper(changed))
+        for key in (
+            "runtime_dispatch_changed",
+            "mechanism_evidence_status",
+        ):
+            missing = dict(locked)
+            missing.pop(key)
+            self.assertFalse(helper(missing))
+        self.assertFalse(helper({"reason": "mechanism_changed"}))
+        self.assertFalse(helper(None))
+
+    def test_noncanonical_test_helper_does_not_trigger_product_fact_orm(self):
+        self.assertIsNone(impact.product_fact_closure_scope([
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ]))
+
+    def test_product_fact_consumers_ignore_native_and_scenario_menus(self):
+        module = impact.ROOT / "addons/smart_construction_core"
+        with patch.dict(sys.modules, {
+            "lxml": SimpleNamespace(etree=ElementTree),
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=Mock()),
+        }):
+            namespace = runpy.run_path(
+                str(module / "tests/configuration_fact_reconciliation.py")
+            )
+        mixin = namespace["ConfigurationFactReconciliationMixin"]
+        action = SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=71,
+            res_model="construction.wbs.plan",
+            get_external_id=lambda: {
+                71: "smart_construction_core.action_construction_wbs_plan",
+            },
+        )
+
+        def menu(menu_id, xmlid):
+            return SimpleNamespace(
+                id=menu_id,
+                _name="ir.ui.menu",
+                active=True,
+                action=action,
+                get_external_id=lambda: {menu_id: xmlid},
+            )
+
+        menus = [
+            menu(81, "smart_construction_core.menu_sc_wbs_plan_version"),
+            menu(82, "project.menu_project_wbs_plan"),
+            menu(83, "smart_construction_scene.menu_scene_wbs_plan"),
+            menu(84, "sce_customer_sample.menu_customer_wbs_plan"),
+        ]
+
+        class MenuModel:
+            @staticmethod
+            def search(_domain):
+                return menus
+
+        probe = SimpleNamespace(
+            env={"ir.ui.menu": MenuModel()},
+            assertEqual=self.assertEqual,
+            assertTrue=self.assertTrue,
+        )
+        rows = mixin._configuration_product_fact_rows(probe)
+        self.assertEqual(
+            rows,
+            [
+                {
+                    "menu_xmlid": (
+                        "smart_construction_core."
+                        "menu_sc_wbs_plan_version"
+                    ),
+                    "action_xmlid": (
+                        "smart_construction_core."
+                        "action_construction_wbs_plan"
+                    ),
+                    "model": "construction.wbs.plan",
+                },
+                {
+                    "menu_xmlid": (
+                        "sce_customer_sample.menu_customer_wbs_plan"
+                    ),
+                    "action_xmlid": (
+                        "smart_construction_core."
+                        "action_construction_wbs_plan"
+                    ),
+                    "model": "construction.wbs.plan",
+                },
+            ],
+        )
+
     def test_material_auxiliary_windows_select_only_their_formal_parent_action(self):
         module = impact.ROOT / "addons/smart_construction_core"
         source = "views/core/material_acceptance_views.xml"
@@ -209,6 +590,44 @@ class ContractMechanismImpactTests(unittest.TestCase):
             probe = type("Probe", (mixin, unittest.TestCase), {})()
             probe.env = SimpleNamespace(ref=records.__getitem__)
             mapping = namespace["CONFIGURATION_AUXILIARY_CONSUMERS"]
+            formal_parent_menus = {
+                prefix + "menu_sc_material_inbound",
+                prefix + "menu_sc_material_purchase_request",
+                prefix + "menu_sc_material_rfq",
+                prefix + "menu_sc_funding_plan_summary",
+                prefix + "menu_payment_ledger",
+            }
+
+            def product_fact_rows():
+                rows = []
+                for menu_xmlid, menu in records.items():
+                    if menu_xmlid not in formal_parent_menus:
+                        continue
+                    action = getattr(menu, "action", None)
+                    if not action:
+                        continue
+                    action_xmlid = next(
+                        (
+                            key
+                            for key, value in records.items()
+                            if value is action
+                        ),
+                        "",
+                    )
+                    model = getattr(action, "res_model", None)
+                    if not action_xmlid or not model:
+                        continue
+                    rows.append({
+                        "menu_xmlid": menu_xmlid,
+                        "action_xmlid": action_xmlid,
+                        "model": model,
+                    })
+                return rows
+
+            probe._configuration_product_fact_rows = product_fact_rows
+            probe._configuration_add_changed_action_rows = (
+                lambda requirements, rows: rows
+            )
 
             def selected(identity, model):
                 _, rows = probe._configuration_consumer_rows({}, [(source, identity, model)])
@@ -250,10 +669,15 @@ class ContractMechanismImpactTests(unittest.TestCase):
             ):
                 menu, = parent.findall(f".//menuitem[@id='{menu_id}']")
                 action_id = prefix + menu.get("action").removeprefix(prefix)
-                records[action_id] = SimpleNamespace(id=action_id)
-                records[prefix + menu_id] = SimpleNamespace(action=records[action_id])
                 node, = wizards.findall(f"record[@id='{window}']")
                 model = node.findtext("field[@name='res_model']")
+                records[action_id] = SimpleNamespace(
+                    id=action_id,
+                    res_model=model,
+                )
+                records[prefix + menu_id] = SimpleNamespace(
+                    action=records[action_id],
+                )
                 records[prefix + window] = SimpleNamespace(id=window, res_model=model)
                 self.assertEqual(selected(window, "ir.actions.act_window"), [(prefix + menu_id, action_id)])
                 with patch.dict(mapping[model], sources=()), self.assertRaisesRegex(AssertionError, window):
@@ -493,7 +917,7 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         exec(compile(ast.Module(body=[entry], type_ignores=[]), str(path), "exec"), scope)
         return scope[entry.name]
 
-    def test_widget_scope_expands_for_one_unresolved_identity_even_with_a_match(self):
+    def test_widget_scope_never_expands_unresolved_targets_to_all_pages(self):
         selector = self._widget_selector()
         purchase = "fixture.purchase"
         home = "fixture.home"
@@ -531,13 +955,13 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         with patch.dict(sys.modules, {renderer: SimpleNamespace(EditionReleaseSnapshotService=lambda env: service)}):
             for inputs, records, expected, standalone in (
                 ([purchase], [], ("incremental", 1), []),
-                ([unknown], [], ("expanded", 2), []),
-                ([purchase, unknown], [], ("expanded", 2), []),
+                ([unknown], [], ("no_formal_consumer", 0), []),
+                ([purchase, unknown], [], ("incremental", 1), []),
                 ([purchase, home], [], ("incremental", 1), []),
                 ([home], [], ("no_formal_consumer", 0), []),
-                ([], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
-                ([], [[wizard_action, "ir.actions.act_window"]], ("expanded", 3), [wizard_action]),
-                ([purchase], [[wizard_view, "ir.ui.view"]], ("expanded", 3), [wizard_action]),
+                ([], [[wizard_view, "ir.ui.view"]], ("incremental", 1), [wizard_action]),
+                ([], [[wizard_action, "ir.actions.act_window"]], ("incremental", 1), [wizard_action]),
+                ([purchase], [[wizard_view, "ir.ui.view"]], ("incremental", 2), [wizard_action]),
             ):
                 with self.subTest(inputs=inputs, records=records):
                     probe = SimpleNamespace(env=env, assertEqual=self.assertEqual,
@@ -603,9 +1027,15 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         with patch.object(impact, "_changed_methods", return_value={"_compute_contract_candidate_type"}):
             self.assertEqual(selected("models/core/settlement_order.py", "views/core/settlement_views.xml",
                                       "tests/test_daily_contract_settlement.py"), set())
-        helper = impact.product_fact_closure_scope(["addons/smart_core/tests/native_model_field_reconciliation.py"])
-        self.assertIsNone(helper["configuration_fact_scope"])
-        self.assertIsNone(helper["native_field_scope"])
+        self.assertIsNone(impact.product_fact_closure_scope([
+            "addons/smart_core/tests/native_model_field_reconciliation.py",
+        ]))
+        self.assertIsNone(impact.product_fact_closure_scope([
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ]))
         self.assertIsNone(impact.product_fact_closure_scope(["scripts/ci/product_fact_closure_evidence.py"]))
 
     def test_settlement_candidate_only_diff_skips_duty_checks(self):
@@ -1776,14 +2206,15 @@ runpy.run_path(sys.argv[1], run_name="__main__")
 
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',
+                 'addons/smart_construction_core/actions/execution_structure_actions_base.xml',
                  'addons/smart_construction_core/data/business_categories.xml',
                  'addons/smart_construction_core/data/product_policy_menu_sync.xml',
                  'addons/smart_construction_core/data/product_menu_source.json',
                  'config/product_menu_contract_v1.json']
         result = impact.assess(paths)
         self.assertFalse(result['mechanism_changed'])
-        self.assertEqual(sorted(paths[:3]), result['configuration_facts'])
-        self.assertEqual(sorted(paths[3:]), result['configuration_artifacts'])
+        self.assertEqual(sorted(paths[:4]), result['configuration_facts'])
+        self.assertEqual(sorted(paths[4:]), result['configuration_artifacts'])
         self.assertEqual('inherited_locked_mechanism', result['alignment'])
         self.assertFalse(result['tests_executed'])
         self.assertFalse(risk.classify(paths, event_name='pull_request').frontend_contract_release_required)
@@ -2139,7 +2570,19 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                     root=root,
                     base=base,
                 )
-                self.assertEqual(scope, closure['configuration_fact_scope'])
+                self.assertEqual(
+                    {
+                        **scope,
+                        'mechanism_changed': False,
+                        'contract_generation_changed': False,
+                        'runtime_dispatch_changed': False,
+                        'mechanism_evidence_status': (
+                            'reuse_confirmed_mechanism_baseline'
+                        ),
+                        'alignment': 'inherited_locked_mechanism',
+                    },
+                    closure['configuration_fact_scope'],
+                )
                 self.assertTrue(closure['product_fact_only'])
 
                 removable = scope['initialization_functions'][path][0]
@@ -2169,6 +2612,77 @@ runpy.run_path(sys.argv[1], run_name="__main__")
                     'removed initialization fact function',
                     removed['unresolved_fact_scope'],
                 )
+
+    def test_configuration_scope_cannot_mask_a_simultaneous_mechanism_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            module = Path('addons/smart_construction_core')
+            relative = Path('views/core/mechanism-boundary.xml')
+            target = root / module / relative
+            target.parent.mkdir(parents=True)
+            (root / module / '__manifest__.py').write_text(
+                repr({'data': [str(relative)]}),
+                encoding='utf-8',
+            )
+            target.write_text(
+                '<odoo><record id="view_fixture" model="ir.ui.view">'
+                '<field name="name">Before</field>'
+                '<field name="model">project.project</field>'
+                '<field name="arch" type="xml">'
+                '<form><field name="name"/></form>'
+                '</field></record></odoo>',
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            target.write_text(
+                target.read_text(encoding='utf-8').replace(
+                    'Before',
+                    'After',
+                ),
+                encoding='utf-8',
+            )
+            fact_path = str(module / relative)
+            mechanism_path = (
+                'addons/smart_core/core/native_view_projection.py'
+            )
+            assessment_path = 'scripts/ci/contract_mechanism_impact.py'
+            for paths, expected in (
+                ([fact_path], False),
+                ([fact_path, mechanism_path], True),
+                ([fact_path, '../unclassified'], True),
+                ([fact_path, assessment_path], False),
+            ):
+                with self.subTest(paths=paths):
+                    closure = impact.product_fact_closure_scope(
+                        paths,
+                        root=root,
+                        base=base,
+                    )
+                    configuration = closure['configuration_fact_scope']
+                    self.assertIs(
+                        expected,
+                        configuration['mechanism_changed'],
+                    )
+                    self.assertEqual(
+                        expected,
+                        configuration['alignment']
+                        == 'revalidation_required',
+                    )
 
     def test_initialization_function_parameter_change_keeps_identity(self):
         path = (
