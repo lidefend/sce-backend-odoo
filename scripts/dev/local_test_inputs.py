@@ -32,22 +32,38 @@ MODULE_FILE_INPUTS = {
     },
 }
 
+# Resolve the mounted OCA add-ons at the same depth as Odoo's --addons-path.
+ADDON_ROOTS = ("addons", "demo_addons", "addons_external/oca_server_ux", "addons_external")
+ADDON_PATH = re.compile(
+    r"(?:" + "|".join(map(re.escape, ADDON_ROOTS)) + r")/([a-z][a-z0-9_]*)/(.*)"
+)
+
+
 def template_installation_source_names(paths):
-    """Keep only files that can contribute to the installed Odoo database."""
-    return {
+    """Keep installed-database sources, excluding every add-on test package."""
+    installation_paths = {
         name
         for name in paths
         if name.startswith(
             template_archive.DATABASE_INSTALLATION_PREFIXES
         )
     }
-
-
-# Resolve the mounted OCA add-ons at the same depth as Odoo's --addons-path.
-ADDON_ROOTS = ("addons", "demo_addons", "addons_external/oca_server_ux", "addons_external")
-ADDON_PATH = re.compile(
-    r"(?:" + "|".join(map(re.escape, ADDON_ROOTS)) + r")/([a-z][a-z0-9_]*)/(.*)"
-)
+    result = set()
+    for name in installation_paths:
+        match = ADDON_PATH.fullmatch(name)
+        if match is not None:
+            if match.group(2).startswith("tests/"):
+                continue
+        elif name.startswith("customer_addons/"):
+            parts = name.split("/", 2)
+            if (
+                len(parts) == 3
+                and re.fullmatch(r"[a-z][a-z0-9_]*", parts[1])
+                and parts[2].startswith("tests/")
+            ):
+                continue
+        result.add(name)
+    return result
 
 
 def module_dependencies(root: Path, module: str) -> set[str]:
@@ -241,7 +257,10 @@ def product_template_installation_identity(
     included = sorted(installation_visible - excluded)
     entries = template_archive.installation_source_entries(root, included)
     sources = template_archive.installation_source_entries_digest(entries)
-    identity = [sources, hidden_tests]
+    # Hidden test directories affect only how the disposable install carrier is
+    # mounted. They are provenance, not installed-database inputs, and must not
+    # invalidate an otherwise compatible template.
+    identity = [sources, []]
     if excluded:
         identity.append([
             (name, (root / name).stat().st_mode)

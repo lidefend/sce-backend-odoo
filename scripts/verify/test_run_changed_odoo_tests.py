@@ -115,6 +115,9 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 runner,
                 "test_surface_fingerprint",
                 return_value="b" * 64,
+            ), mock.patch.dict(
+                os.environ,
+                {"LOCAL_TEST_TEMPLATE_UPGRADE": "0"},
             ), mock.patch.object(
                 runner.subprocess,
                 "run",
@@ -137,6 +140,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             env = execute.call_args.kwargs["env"]
             self.assertEqual(env["LOCAL_TEST_TEMPLATE_MODULE"], "smart_core")
             self.assertEqual(env["LOCAL_TEST_REUSE_DATABASE"], "1")
+            self.assertEqual(env["LOCAL_TEST_TEMPLATE_UPGRADE"], "1")
 
     def test_runtime_distinguishes_product_fact_modes(self):
         with tempfile.TemporaryDirectory() as directory:

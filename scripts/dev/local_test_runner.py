@@ -36,6 +36,7 @@ from scripts.dev.local_test_inputs import (
     product_template_installation_identity as build_product_template_installation_identity,
     runtime_candidates,
     template_dependency_observation_digest,
+    template_installation_source_names,
     template_identity_document,
     template_rebuild_report,
 )
@@ -707,6 +708,9 @@ def template_identity_document_valid(document, expected_key):
         if row['reason'] == 'installation_test_package_masked':
             if set(row) != {'path', 'reason'}:
                 return False
+        elif row['reason'] == 'not_database_installation_input':
+            if set(row) != {'path', 'reason'}:
+                return False
         elif row['reason'] == 'observed_unread_during_install':
             if (
                 set(row) != {'path', 'reason', 'mode'}
@@ -716,16 +720,24 @@ def template_identity_document_valid(document, expected_key):
             unread.append((row['path'], row['mode']))
         else:
             return False
-    installation_identity = [source_digest, hidden]
+    installation_identities = [
+        [source_digest, []],
+        [source_digest, hidden],
+    ]
     if unread:
-        installation_identity.append(sorted(unread))
-    recomputed_installation_sources = hashlib.sha256(
-        json.dumps(installation_identity).encode()
-    ).hexdigest()
+        installation_identities = [
+            [*identity, sorted(unread)]
+            for identity in installation_identities
+        ]
+    recomputed_installation_sources = {
+        hashlib.sha256(
+            json.dumps(identity).encode()
+        ).hexdigest()
+        for identity in installation_identities
+    }
     return (
-        recomputed_installation_sources
-        == manifest['digest']
-        == components['installation_sources']
+        manifest['digest'] in recomputed_installation_sources
+        and manifest['digest'] == components['installation_sources']
     )
 
 
@@ -1275,22 +1287,25 @@ def template_upgrade_compatibility(identity):
     closure_set = set(closure)
     module_controls = {module: [] for module in closure}
     module_sources = {module: [] for module in closure}
+    outside_module_sources = []
     other_sources = []
     for row in manifest['inputs']:
         if not isinstance(row, dict) or not isinstance(row.get('path'), str):
             return None
+        if not template_installation_source_names((row['path'],)):
+            continue
         match = ADDON_PATH.fullmatch(row['path'])
         if match is None:
             other_sources.append(row)
             continue
         module, relative = match.groups()
         if module not in closure_set:
+            if not relative.startswith('tests/'):
+                outside_module_sources.append(row)
             continue
-        if (
-            relative == '__manifest__.py'
-            or relative == 'hooks.py'
-            or relative.startswith('tests/')
-        ):
+        if relative.startswith('tests/'):
+            continue
+        if relative == '__manifest__.py' or relative == 'hooks.py':
             module_controls[module].append(row)
         else:
             module_sources[module].append(row)
@@ -1312,6 +1327,9 @@ def template_upgrade_compatibility(identity):
             module: _source_rows_digest(rows)
             for module, rows in module_sources.items()
         },
+        'outside_module_sources': _source_rows_digest(
+            outside_module_sources
+        ),
         'other_sources': _source_rows_digest(other_sources),
     }
 
@@ -1320,6 +1338,7 @@ def template_upgrade_candidates_from_compatibility(
     previous_compatibility,
     current_compatibility,
 ):
+    """Return changed modules, or None when template reuse is incompatible."""
     if (
         not isinstance(previous_compatibility, dict)
         or not isinstance(current_compatibility, dict)
@@ -1328,7 +1347,7 @@ def template_upgrade_candidates_from_compatibility(
         or current_compatibility.get('schema')
         != 'local-test-template-upgrade-compatibility/v1'
     ):
-        return ()
+        return None
     for key in (
         'runtime_image',
         'postgresql_image',
@@ -1336,12 +1355,18 @@ def template_upgrade_candidates_from_compatibility(
         'template_module',
         'portable_template',
         'dependency_closure',
-        'hidden_test_directories',
         'module_controls',
         'other_sources',
     ):
         if previous_compatibility.get(key) != current_compatibility.get(key):
-            return ()
+            return None
+    if (
+        previous_compatibility.get('outside_module_sources') is not None
+        and current_compatibility.get('outside_module_sources') is not None
+        and previous_compatibility['outside_module_sources']
+        != current_compatibility['outside_module_sources']
+    ):
+        return None
     previous_modules = previous_compatibility.get('module_sources')
     current_modules = current_compatibility.get('module_sources')
     if (
@@ -1349,7 +1374,7 @@ def template_upgrade_candidates_from_compatibility(
         or not isinstance(current_modules, dict)
         or set(previous_modules) != set(current_modules)
     ):
-        return ()
+        return None
     changed = tuple(sorted(
         module
         for module in current_modules
@@ -1933,7 +1958,7 @@ def run_local(argv, counters):
                             )
                             old_key = asset_compatibility.get('template_key')
                             if (
-                                not upgrade_candidates
+                                upgrade_candidates is None
                                 or not isinstance(old_key, str)
                                 or not re.fullmatch('[a-f0-9]{64}', old_key)
                             ):
@@ -2014,9 +2039,19 @@ def run_local(argv, counters):
                     previous_marker_action, previous_identity = (
                         inspect_template_identity_marker(marker, previous_key)
                     )
-                previous_upgrade_compatibility = (
-                    compatible_asset_compatibility
-                )
+                # A full template marker can be reclassified with the current
+                # compatibility rules. Prefer it over compact legacy asset
+                # metadata whose control digests mixed test files with runtime
+                # controls and can no longer be separated safely.
+                previous_upgrade_compatibility = None
+                if previous_identity is not None:
+                    previous_upgrade_compatibility = (
+                        template_upgrade_compatibility(previous_identity)
+                    )
+                if previous_upgrade_compatibility is None:
+                    previous_upgrade_compatibility = (
+                        compatible_asset_compatibility
+                    )
                 matched_previous_asset = None
                 if (
                     previous_upgrade_compatibility is None
@@ -2050,7 +2085,7 @@ def run_local(argv, counters):
                             previous_identity,
                             current_template_identity,
                         )
-                    if upgrade_candidates:
+                    if upgrade_candidates is not None:
                         template_upgrade_source_asset = (
                             restored_compatible_asset
                             or matched_previous_asset
