@@ -241,6 +241,62 @@ class TestProductTestTemplateArchive(unittest.TestCase):
             )
             self.assertEqual(store.compatible_assets(), [])
 
+    def test_local_baselines_are_registered_only_from_exact_main(self):
+        asset_identity = 'a' * 64
+        main_sha = 'b' * 64
+        compatibility = {
+            'schema': 'local-test-template-upgrade-compatibility/v1',
+            'template_key': asset_identity,
+            'template_module': 'smart_core',
+        }
+        with TemporaryDirectory() as scratch:
+            store = archive.LocalTemplateAssetStore(scratch)
+            directory = store.assets / asset_identity[:2] / asset_identity
+            self.write_asset(
+                directory,
+                asset_identity,
+                compatibility=compatibility,
+            )
+            self.assertEqual(store.compatible_assets(), [(asset_identity, compatibility)])
+            self.assertEqual(store.baseline_assets(), [])
+            self.assertTrue(store.register_baseline(
+                main_sha,
+                'smart_core',
+                asset_identity,
+            ))
+            self.assertFalse(store.register_baseline(
+                main_sha,
+                'smart_core',
+                asset_identity,
+            ))
+            self.assertEqual(
+                store.baseline_assets(),
+                [(main_sha, asset_identity, compatibility)],
+            )
+            competing = 'c' * 64
+            competing_directory = store.assets / competing[:2] / competing
+            self.write_asset(
+                competing_directory,
+                competing,
+                compatibility=compatibility,
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                'competing main baseline',
+            ):
+                store.register_baseline(
+                    main_sha,
+                    'smart_core',
+                    competing,
+                )
+            (directory / 'compatibility.json').write_text(
+                json.dumps({
+                    **compatibility,
+                    'template_key': competing,
+                })
+            )
+            self.assertEqual(store.baseline_assets(), [])
+
     def test_local_asset_publish_is_atomic_immutable_and_single_winner(self):
         identity = 'a' * 64
         calls = []

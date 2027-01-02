@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: MAIN-BASELINE-PROVENANCE-20270102
+  title: 稳定数据库模板基线只从精确最新主线登记
+  status: active
+  formal_product_layer: P4
+  layer_target: 共享测试数据库基线的来源约束
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 阻止候选升级产物成为其他候选的兼容基线，只允许精确最新主线登记稳定数据库基线。
+  why_here: 模板资产来源与共享索引属于 P4 测试执行基础设施。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - 正式版本资格
+    - 数据库内容格式
+  acceptance:
+  - 只有干净且与 origin/main 同提交的 main 工作树可以登记主线基线
+  - 候选升级模板不能被其他候选当作兼容基线
+  - main 精确复用已有内容资产时可登记主线别名而不重新安装
+  - 候选跨工作树只从主线登记项恢复并升级

@@ -60,7 +60,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2166 | Python source | `scripts/dev/local_test_runner.py` |
+| 2220 | Python source | `scripts/dev/local_test_runner.py` |
 | 2159 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2153 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2147 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
@@ -77,9 +77,9 @@ Generated from repository source files. This report is informational during the 
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
+| 1943 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
-| 1898 | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1895 | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1878 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
@@ -253,6 +253,7 @@ Generated from repository source files. This report is informational during the 
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 953 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
+| 949 | Python source | `scripts/dev/product_test_template_archive.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
@@ -314,7 +315,6 @@ Generated from repository source files. This report is informational during the 
 | 803 | Python source | `scripts/verify/repository_clean_history_guard.py` |
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 800 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
-| 800 | Python source | `scripts/dev/product_test_template_archive.py` |
 | 800 | Python source | `scripts/verify/scenario_surface_projection_guard.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
@@ -384,7 +384,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2166 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
+| 2220 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
 | 2159 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2153 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2147 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
@@ -401,9 +401,9 @@ Generated from repository source files. This report is informational during the 
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1970 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
+| 1943 | split_plan_required | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
-| 1898 | split_plan_required | Python source | `scripts/verify/test_local_test_runner.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1895 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role_change.py` |
 | 1878 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
