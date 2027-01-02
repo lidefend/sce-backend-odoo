@@ -1,0 +1,26 @@
+schema_version: 1
+goal:
+  id: LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102
+  title: Odoo 测试文件不使本地测试模板冷建
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地 ORM 测试模板身份与兼容升级入口
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 测试文件不进入便携模板安装身份；历史模板中的测试清单不阻断兼容升级；日常 changed-tests 入口显式启用兼容升级。
+  why_here: 模板身份、兼容分类和测试执行入口均属于 P4 本地验证基础设施。
+  blast_radius:
+    exclusions:
+    - 数据库内容、基线登记和产品事实门禁
+    - P0-P3 产品模型、契约、权限、动作和前端
+    - 正式或显式 fresh 模式的禁止升级边界
+  acceptance:
+  - addons、demo_addons、customer_addons 与 addons_external 下的模块 tests/ 不进入模板安装源
+  - 仅修改测试文件不改变模板身份，也不选择模块升级
+  - 同时修改运行码和测试时只选择运行码变化的已安装模块升级，不冷建
+  - 历史与当前 manifest 中的 tests/ 均不参与兼容分类
+  - verify.changed_tests.orm 显式启用兼容升级，不被调用环境中的关闭值覆盖
+  - workspace.worktree.create 从主工作树读取 .env.dev，linked 工作树创建后能完成前端依赖准备
+  - 纯 P4 测试与工作树工具变更不触发产品契约基线或前端产品验证
+  - 正式或显式 fresh 模式继续使用模板升级关闭路径

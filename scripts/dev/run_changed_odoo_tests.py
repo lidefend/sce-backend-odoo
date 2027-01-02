@@ -104,6 +104,7 @@ def run(root: Path, selection: dict[str, list[str]]) -> int:
             os.environ,
             LOCAL_TEST_TEMPLATE_MODULE=module,
             LOCAL_TEST_REUSE_DATABASE="1",
+            LOCAL_TEST_TEMPLATE_UPGRADE="1",
         )
         print(
             f"[changed-tests] module={module} classes={len(tags)}",

@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e9ada5259789b9f57918d96a1e5e6ffb66b61aa9",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102.yaml",
+    ".agent/runs/LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102/run.json",
+    "docs/ops/iterations/local_test_template_test_filter_20270102.md",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/test_local_test_inputs.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_run_changed_odoo_tests.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline unit checks; no database, service or remote state mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证模板安装源过滤、历史/当前兼容分类、只升级运行模块及 changed-tests 入口覆盖。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P4 工具改动须在精确候选 HEAD 对当前 main 的远端必需检查中集成。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地测试模板工具，不改变主线发布资格机制或部署。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "template_tools_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/ci/prepare_local_test_profile.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_product_test_template_archive.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交模板复用修复，并在独立治理选测修复合入后复核 ci.local.iteration。",
+  "id": "LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102",
+  "branch": "fix/local-test-template-upgrade-fix-20270102",
+  "status": "verification_pending",
+  "goal": ".agent/goals/LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102.yaml",
+  "record": "docs/ops/iterations/local_test_template_test_filter_20270102.md"
+}

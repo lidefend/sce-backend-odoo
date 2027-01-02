@@ -16,6 +16,7 @@ def template_identity_fixture(
     root,
     paths,
     *,
+    hidden_tests=(),
     schema='schema-a',
     dependency_closure=('smart_core',),
     runtime_image='sha256:' + '1' * 64,
@@ -25,6 +26,7 @@ def template_identity_fixture(
     installation_sources, source_manifest = (
         runner.product_template_installation_identity(
             {},
+            hidden_tests,
             paths=paths,
         )
     )
@@ -320,7 +322,7 @@ class LocalTestRunnerTest(unittest.TestCase):
                 marker.write_text(json.dumps({"unread_helpers": ["addons/example/models/record.py"]}))
                 self.assertEqual(runner.prior_unread_inputs(marker, root), ())
 
-    def test_only_masked_test_packages_are_excluded_from_installation(self):
+    def test_addon_test_sources_are_always_excluded_from_installation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             module = root / 'addons/example'
@@ -344,13 +346,18 @@ class LocalTestRunnerTest(unittest.TestCase):
                     '-v', f'{root}/empty-tests:/mnt/source-addons/example/tests:ro',
                 ])
                 before = runner.product_template_installation_sources({}, hidden)
+                before_without_mask = runner.product_template_installation_sources({})
+                self.assertEqual(before, before_without_mask)
                 surface = runner.test_surface_fingerprint(root, 'example')
                 source = runner.source_fingerprint({})
                 test.write_text('version = 2')
                 self.assertEqual(before, runner.product_template_installation_sources({}, hidden))
+                self.assertEqual(
+                    before_without_mask,
+                    runner.product_template_installation_sources({}),
+                )
                 self.assertNotEqual(surface, runner.test_surface_fingerprint(root, 'example'))
                 self.assertNotEqual(source, runner.source_fingerprint({}))
-                self.assertNotEqual(before, runner.product_template_installation_sources({}))
                 for path in inputs:
                     with self.subTest(path=path):
                         path.write_text('changed')
@@ -1284,7 +1291,7 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     'not_database_installation_input',
                 ), excluded)
 
-    def test_installation_identity_digest_preserves_the_existing_rule(self):
+    def test_installation_identity_digest_excludes_test_mount_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             model = root / 'addons/smart_core/models/project.py'
@@ -1314,7 +1321,7 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     sorted(visible - excluded),
                 )
             )
-            identity = [sources, hidden_tests]
+            identity = [sources, []]
             identity.append([
                 (
                     name,
@@ -1334,24 +1341,39 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                         paths=paths,
                     )
                 )
+                without_hidden, _ = (
+                    runner.product_template_installation_identity(
+                        {},
+                        unread=unread,
+                        paths=paths,
+                    )
+                )
             self.assertEqual(actual, expected)
+            self.assertEqual(actual, without_hidden)
 
     def test_template_identity_documents_roundtrip_for_the_next_rebuild(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             model = root / 'addons/smart_core/models/project.py'
+            test = root / 'addons/smart_core/tests/test_project.py'
             manifest = root / 'addons/smart_core/__manifest__.py'
             model.parent.mkdir(parents=True)
+            test.parent.mkdir(parents=True)
             manifest.parent.mkdir(parents=True, exist_ok=True)
             manifest.write_text("depends = []\n")
             model.write_text('value = 1\n')
+            test.write_text('test_only = True\n')
             paths = [
                 str(path.relative_to(root))
                 for path in sorted(root.rglob('*'))
                 if path.is_file()
             ]
             with patch.object(runner, 'ROOT', root):
-                identity = template_identity_fixture(root, paths)
+                identity = template_identity_fixture(
+                    root,
+                    paths,
+                    hidden_tests=('addons/smart_core/tests',),
+                )
             identity_path = root / 'template-identity.json'
             marker = root / 'sc-test-template__smart_core.json'
             report = runner.template_rebuild_report(
@@ -1967,6 +1989,75 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 ('smart_core',),
             )
 
+    def test_template_upgrade_ignores_tests_in_both_manifests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model = root / 'addons/smart_core/models/project.py'
+            previous_test = root / 'addons/smart_core/tests/test_previous.py'
+            current_test = root / 'addons/smart_core/tests/test_current.py'
+            manifest.parent.mkdir(parents=True)
+            model.parent.mkdir(parents=True)
+            previous_test.parent.mkdir(parents=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            previous_test.write_text('version = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                previous = template_identity_fixture(root, paths)
+                test_only = copy.deepcopy(previous)
+                previous['source_manifest']['inputs'].append({
+                    'path': str(previous_test.relative_to(root)),
+                })
+                current_test.write_text('version = 1\n')
+                test_only['source_manifest']['inputs'].append({
+                    'path': str(current_test.relative_to(root)),
+                })
+                previous['source_manifest']['inputs'].append({
+                    'path': 'customer_addons/customer/tests/test_previous.py',
+                })
+                test_only['source_manifest']['inputs'].append({
+                    'path': 'customer_addons/customer/tests/test_current.py',
+                })
+                self.assertEqual(
+                    runner.template_upgrade_candidates(previous, test_only),
+                    (),
+                )
+                legacy_test_only = copy.deepcopy(test_only)
+                legacy_test_only['template_key'] = 'b' * 64
+                legacy_test_only['components']['installation_sources'] = 'c' * 64
+                legacy_test_only['key_inputs']['installation_sources'] = 'c' * 64
+                legacy_test_only['source_manifest']['digest'] = 'c' * 64
+                legacy_test_only['source_manifest']['hidden_test_directories'] = [
+                    'addons/smart_core/tests',
+                ]
+                legacy_candidates = runner.template_upgrade_candidates(
+                    previous,
+                    legacy_test_only,
+                )
+                self.assertEqual(legacy_candidates, ())
+                self.assertEqual(
+                    tuple(sorted({
+                        *legacy_candidates,
+                        legacy_test_only['components']['template_module'],
+                    })),
+                    ('smart_core',),
+                )
+
+                model.write_text('value = 2\n')
+                current = template_identity_fixture(root, paths)
+                current['source_manifest']['inputs'].append({
+                    'path': str(current_test.relative_to(root)),
+                })
+                self.assertEqual(
+                    runner.template_upgrade_candidates(previous, current),
+                    ('smart_core',),
+                )
+
     def test_template_upgrade_rejects_control_and_outside_closure_changes(self):
         cases = (
             'manifest',
@@ -2030,9 +2121,8 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                             else 'profile-a'
                         ),
                     )
-                self.assertEqual(
+                self.assertIsNone(
                     runner.template_upgrade_candidates(previous, current),
-                    (),
                     case,
                 )
 

@@ -20197,7 +20197,7 @@
         "make/dev.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 81
+      "lines": 103
     },
     {
       "script": "test_local_test_runner.py",
@@ -20213,7 +20213,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 2259
+      "lines": 2349
     },
     {
       "script": "test_login_envelope_consumption_guard.py",
@@ -21323,7 +21323,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 350
+      "lines": 354
     },
     {
       "script": "test_sc_data_scope_ceiling_generate.py",

@@ -5,10 +5,32 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.dev.local_test_inputs import fingerprint
+from scripts.dev.local_test_inputs import fingerprint, template_installation_source_names
 
 
 class LocalTestInputFingerprintTest(unittest.TestCase):
+    def test_template_installation_sources_exclude_every_addon_test_package(self):
+        paths = {
+            "addons/example/tests/test_record.py",
+            "addons/example/models/tests/helper.py",
+            "addons/example/tests_extra/test_record.py",
+            "addons/example/static/tests/report.js",
+            "demo_addons/demo/tests/test_record.py",
+            "customer_addons/customer/tests/test_record.py",
+            "addons_external/oca_server_ux/approval/tests/test_record.py",
+            "addons_external/vendor/tests/test_record.py",
+            "config/requirements-test.txt",
+        }
+        self.assertEqual(
+            template_installation_source_names(paths),
+            {
+                "addons/example/models/tests/helper.py",
+                "addons/example/tests_extra/test_record.py",
+                "addons/example/static/tests/report.js",
+                "config/requirements-test.txt",
+            },
+        )
+
     def test_contract_catalog_invalidates_owning_matrix_but_not_unrelated_tests(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
