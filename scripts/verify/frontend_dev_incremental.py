@@ -5011,6 +5011,13 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
 # (.agent/decisions/evidence-reuse-identity.yaml) states does not invalidate a unit.
 NON_SOURCE_PATH_PREFIXES = (".agent/", "docs/")
 NON_SOURCE_PATHS = ("AGENTS.md", "ARCHITECTURE_GUARD.md")
+NON_OWNED_LOGIC_CONTROL_CATEGORIES = frozenset({
+    "agent_run_registration",
+    "agent_governance",
+    "agent_workflow_metadata",
+    "docs_bookkeeping",
+    "local_test_execution_tooling",
+})
 MODULE_BASELINE_TARGETS = {
     "smart_core": {"verify.smart_core.close_02.module_baseline"},
     "smart_construction_core": {"verify.smart_construction_core.module_baseline"},
@@ -6404,7 +6411,31 @@ def validation_exclusion_targets(run: dict) -> set[str]:
     return set(declaration)
 
 
-def validation_inclusion_targets(run: dict) -> set[str] | None:
+def validation_baseline_applies(paths: list[str]) -> bool:
+    """Keep owned-logic coverage on product and selector surfaces, not local bookkeeping."""
+    normalized = [path.replace("\\", "/") for path in paths]
+    if not normalized:
+        return False
+    ownership = ci_path_ownership.classify_paths(normalized)
+    if ownership.unknown_paths or ownership.invalid_paths:
+        return True
+    categories = [
+        ownership.category_for(path)
+        for path in normalized
+    ]
+    if any(category is None for category in categories):
+        return True
+    return any(
+        category.id not in NON_OWNED_LOGIC_CONTROL_CATEGORIES
+        for category in categories
+    )
+
+
+def validation_inclusion_targets(
+    run: dict,
+    *,
+    paths: list[str] | None = None,
+) -> set[str] | None:
     baseline = run.get("validation_baseline")
     baseline_targets: set[str] | None = None
     if baseline is not None:
@@ -6421,9 +6452,12 @@ def validation_inclusion_targets(run: dict) -> set[str] | None:
                 raise BaselineError(
                     f"baseline path mismatch: {baseline.get('path')!r}"
                 )
-            baseline_targets = set(
-                owned_logic_baseline_targets(baseline.get("channel"))
-            )
+            if paths is None or validation_baseline_applies(paths):
+                baseline_targets = set(
+                    owned_logic_baseline_targets(baseline.get("channel"))
+                )
+            else:
+                baseline_targets = set()
         except (BaselineError, OSError, ValueError, TypeError) as exc:
             raise RunError(f"invalid validation_baseline: {exc}") from exc
     declaration = run.get("validation_inclusions")
@@ -6456,7 +6490,7 @@ def selected_iteration_targets(
             root=root,
             product_fact_scope=product_scope,
         ))
-    included = validation_inclusion_targets(run)
+    included = validation_inclusion_targets(run, paths=paths)
     selected = set(select_iteration_targets(paths, root=root))
     if included is not None:
         selected |= included
@@ -6485,7 +6519,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
         iteration_baseline_sha=checkpoint,
         iteration_baseline_kind=checkpoint_kind,
         excluded_targets=excluded,
-        included_targets=validation_inclusion_targets(run),
+        included_targets=validation_inclusion_targets(run, paths=paths),
     )
 
 
@@ -8277,7 +8311,7 @@ def execute_worktree(
         checkpoint, checkpoint_kind = run["baseline_sha"], "unified_plan_baseline"
         paths = consumption["changed_paths"]
     excluded = validation_exclusion_targets(run)
-    inclusions = validation_inclusion_targets(run)
+    inclusions = validation_inclusion_targets(run, paths=paths)
     required = selected_iteration_targets(run, paths, root=root, iteration_base=checkpoint)
     if consumption is not None and set(consumption["targets"]) & excluded:
         raise RunError("unified required Check conflicts with local exclusions")

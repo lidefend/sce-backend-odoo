@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: TOOLING-FAST-LANE-20270102
+  title: 纯工具与治理变更走本地快速车道
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地迭代选测与 owned-logic 基线适用性
+  module:
+  - scripts/verify
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 仅在产品、契约、前端或验证选择逻辑发生变化时并入 owned-logic 基线，避免纯工具和治理记录误触发产品门禁。
+  why_here: 路径归属与本地选测属于 P4 验证基础设施。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - 删除产品变更的现有基线覆盖
+    - 正式版本资格
+  acceptance:
+  - 纯 .agent、文档和本地测试执行工具变化不并入 owned-logic 前后端基线
+  - 产品、契约、前端和验证选择逻辑变化继续并入既有 owned-logic 基线
+  - 未分类、非法或混合变更继续 fail-closed 并入基线
+  - 工具本地迭代的目标层只剩对应 governance 或工具 owner

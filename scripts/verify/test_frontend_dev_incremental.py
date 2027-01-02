@@ -39,6 +39,7 @@ from scripts.verify.frontend_dev_incremental import (
     select_iteration_targets,
     target_layers,
     selected_iteration_targets,
+    validation_baseline_applies,
     validation_exclusion_targets,
     validation_inclusion_targets,
     worktree_changed_paths,
@@ -319,6 +320,77 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 selected = selected_iteration_targets(run, [path])
                 self.assertLessEqual(baseline, selected)
                 self.assertIn(affected_target, selected)
+
+    def test_validation_baseline_does_not_widen_tooling_only_changes(self) -> None:
+        run = {
+            "validation_baseline": {
+                "id": "OWNED-LOGIC-CONTRACT-V1",
+                "path": "config/ci/owned_logic_validation_baseline_v1.json",
+            },
+        }
+        paths = [
+            ".agent/active-runs.json",
+            ".agent/runs/TOOLING-FAST-LANE-20270102/run.json",
+            "docs/ops/iterations/tooling_fast_lane_20270102.md",
+            "scripts/dev/local_test_inputs.py",
+            "scripts/dev/product_test_template_archive.py",
+            "scripts/verify/test_local_test_runner.py",
+        ]
+        baseline = validation_inclusion_targets(run)
+        self.assertTrue(baseline)
+        self.assertFalse(validation_baseline_applies(paths))
+        self.assertEqual(
+            validation_inclusion_targets(run, paths=paths),
+            set(),
+        )
+        selected = selected_iteration_targets(run, paths)
+        self.assertEqual(
+            selected,
+            set(select_iteration_targets(paths)),
+        )
+        self.assertIn("verify.agent.ledger.unit", selected)
+        self.assertIn("verify.changed.odoo.tests.unit", selected)
+        layers = target_layers(selected)
+        self.assertNotIn("frontend", layers)
+        self.assertNotIn("backend", layers)
+
+    def test_validation_baseline_stays_on_owned_logic_surfaces(self) -> None:
+        run = {
+            "validation_baseline": {
+                "id": "OWNED-LOGIC-CONTRACT-V1",
+                "path": "config/ci/owned_logic_validation_baseline_v1.json",
+            },
+        }
+        baseline = validation_inclusion_targets(run)
+        for path in (
+            "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+            "frontend/apps/web/src/pages/ContractPageRoute.vue",
+            "scripts/ci/owned_logic_validation_plan.py",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(validation_baseline_applies([path]))
+                self.assertEqual(
+                    validation_inclusion_targets(run, paths=[path]),
+                    baseline,
+                )
+                self.assertLessEqual(
+                    baseline,
+                    set(selected_iteration_targets(run, [path])),
+                )
+
+    def test_validation_baseline_fails_closed_for_unknown_or_mixed_changes(self) -> None:
+        tooling = ".agent/active-runs.json"
+        product = (
+            "frontend/apps/web/src/pages/ContractPageRoute.vue"
+        )
+        self.assertTrue(validation_baseline_applies([
+            "unknown/unregistered_surface.py",
+        ]))
+        self.assertTrue(validation_baseline_applies([
+            tooling,
+            product,
+        ]))
+        self.assertTrue(validation_baseline_applies(["../outside.py"]))
 
     def test_unified_evidence_inputs_select_strict_and_legacy_regressions(self) -> None:
         for path in ("scripts/ops/evidence_scope.py", "scripts/ops/test_evidence_scope.py",
