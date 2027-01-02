@@ -21323,7 +21323,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 354
+      "lines": 379
     },
     {
       "script": "test_sc_data_scope_ceiling_generate.py",

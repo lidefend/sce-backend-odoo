@@ -115,6 +115,10 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 runner,
                 "test_surface_fingerprint",
                 return_value="b" * 64,
+            ), mock.patch.object(
+                runner,
+                "complete_template_module",
+                return_value="smart_construction_scene",
             ), mock.patch.dict(
                 os.environ,
                 {"LOCAL_TEST_TEMPLATE_UPGRADE": "0"},
@@ -138,7 +142,10 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 )
             self.assertEqual(execute.call_count, 2)
             env = execute.call_args.kwargs["env"]
-            self.assertEqual(env["LOCAL_TEST_TEMPLATE_MODULE"], "smart_core")
+            self.assertEqual(
+                env["LOCAL_TEST_TEMPLATE_MODULE"],
+                "smart_construction_scene",
+            )
             self.assertEqual(env["LOCAL_TEST_REUSE_DATABASE"], "1")
             self.assertEqual(env["LOCAL_TEST_TEMPLATE_UPGRADE"], "1")
 
@@ -153,7 +160,14 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             ), mock.patch.object(runner.local, "image_identity", return_value="image"):
                 for mode in ("iteration", "release"):
                     with mock.patch.dict(os.environ, SC_PRODUCT_FACT_RELEASE_MODE=mode):
-                        self.assertEqual(runner.current_runtime(root, "example")["product_fact_release_mode"], mode)
+                        self.assertEqual(
+                            runner.current_runtime(
+                                root,
+                                "example",
+                                "smart_construction_scene",
+                            )["product_fact_release_mode"],
+                            mode,
+                        )
 
     @staticmethod
     def valid_execution():
@@ -204,6 +218,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     ["/smart_core:TestOne"],
                     head="a" * 40,
                     test_surface_fingerprint="b" * 64,
+                    template_module="smart_construction_scene",
                 ),
                 ".runtime/test-baseline/1/receipt.json",
             )
@@ -216,6 +231,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     self.assertEqual(bool(runner.reusable_receipt(
                         root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
                         test_surface_fingerprint="b" * 64,
+                        template_module="smart_construction_scene",
                     )), allowed)
             # A rewritten receipt may match the requested runtime but must also match the log.
             for fields in ({"order": "reverse"}, {"seed": 1234}, {"product_fact_release_mode": "release"},
@@ -226,6 +242,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     self.assertFalse(runner.reusable_receipt(
                         root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
                         test_surface_fingerprint="b" * 64,
+                        template_module="smart_construction_scene",
                     ))
             runtime.return_value = {"profile_sha256": "2" * 64, "image_id": "test-image",
                                     "product_fact_release_mode": "release"}
@@ -233,6 +250,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             self.assertFalse(runner.reusable_receipt(
                 root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
                 test_surface_fingerprint="b" * 64,
+                template_module="smart_construction_scene",
             ))
             runtime.return_value["product_fact_release_mode"] = "iteration"
             for key, changed in (("test_surface_fingerprint", "f" * 64), ("head_unchanged", False), ("source_unchanged", False),
@@ -246,6 +264,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     self.assertEqual(runner.reusable_receipt(
                         root, "smart_core", ["/smart_core:TestOne"], head="a" * 40,
                         test_surface_fingerprint="b" * 64,
+                        template_module="smart_construction_scene",
                     ), "")
             receipt.write_text(json.dumps(payload))
             log.write_text("changed\n")
@@ -256,6 +275,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     ["/smart_core:TestOne"],
                     head="a" * 40,
                     test_surface_fingerprint="b" * 64,
+                    template_module="smart_construction_scene",
                 ),
                 "",
             )
@@ -301,6 +321,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                         ["/smart_core:TestOne"],
                         head="d" * 40,
                         test_surface_fingerprint="b" * 64,
+                        template_module="smart_construction_scene",
                     ),
                     ".runtime/test-baseline/1/receipt.json",
                 )
@@ -319,6 +340,10 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 runner,
                 "test_surface_fingerprint",
                 return_value="b" * 64,
+            ), mock.patch.object(
+                runner,
+                "complete_template_module",
+                return_value="smart_construction_scene",
             ), mock.patch.object(
                 runner,
                 "reusable_receipt",

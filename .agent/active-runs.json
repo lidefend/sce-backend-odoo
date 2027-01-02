@@ -152,6 +152,7 @@
     "feature/p0-contract-producer-01-design-20261123": ".agent/runs/P0-CONTRACT-PRODUCER-01/run.json",
     "feature/p0-contract-producer-01-p0c-action-feedback-20261123": ".agent/runs/P0-CONTRACT-PRODUCER-01-P0C/run.json",
     "feature/p1-native-view-frontend-main-5e6e7d27": ".agent/runs/P1-NATIVE-VIEW-FRONTEND-CLOSURE-20261130/run.json",
+    "feature/p4-button-consumer-resolution-20270102": ".agent/runs/P4-BUTTON-ACTION-CONSUMPTION-20270102/run.json",
     "feature/p4-validation-fastfail-precision-20270102": ".agent/runs/P4-VALIDATION-FASTFAIL-PRECISION-20270102/run.json",
     "feature/pc-config-closeout-04-r2-20261231": ".agent/runs/PC-CONFIG-CLOSEOUT-04-20261231/run.json",
     "feature/pc-config-closeout-05-20270101": ".agent/runs/PC-CONFIG-CLOSEOUT-05-20270101/run.json",

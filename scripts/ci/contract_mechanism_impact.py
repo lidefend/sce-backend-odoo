@@ -399,6 +399,12 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     })
     if not selected:
         return None
+    mechanism_impact = assess(
+        paths,
+        root=root,
+        base=base,
+        head=head,
+    )
     configuration_scope = (
         native_configuration_scope(
             selected,
@@ -454,6 +460,21 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         ) for path in selected
     )
     configuration_scope = native_widget_impact(configuration_scope, selected, root=root, base=base, head=head)
+    if configuration_scope is not None:
+        configuration_scope = {
+            **configuration_scope,
+            'mechanism_changed': mechanism_impact['mechanism_changed'],
+            'contract_generation_changed': (
+                mechanism_impact['contract_generation_changed']
+            ),
+            'runtime_dispatch_changed': (
+                mechanism_impact['runtime_dispatch_changed']
+            ),
+            'mechanism_evidence_status': (
+                mechanism_impact['mechanism_evidence_status']
+            ),
+            'alignment': mechanism_impact['alignment'],
+        }
     regressions = _business_regressions(selected, configuration_scope, root=root, base=base, head=head, changed_tests=changed_tests)
     if regressions or native_analysis_required:
         # Bind obligations to the same scope digest on local and remote runs.

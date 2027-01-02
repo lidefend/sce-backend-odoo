@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fbb57470ea2eaee37059a852148b4944b74460b9",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/P4-BUTTON-ACTION-CONSUMPTION-20270102.yaml",
+    ".agent/runs/P4-BUTTON-ACTION-CONSUMPTION-20270102/run.json",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/p4_button_action_consumption_20270102.md",
+    "scripts/ci/test_contract_mechanism_impact.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "focused static consumer-resolution tests; installed product-fact closure only when replaying the real configuration scope"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.precise_selection.unit",
+      "reason": "验证按钮动作引用静态解析、递归链和同模型负例；真实配置变更集再由唯一产品事实 ORM 入口验证契约对账。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P4 验证工具改动须在精确候选 HEAD 对当前 main 的必需检查中集成。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修正消费存在性与契约对账选页，不改变正式发布资格。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "consumer_resolution": {
+      "kind": "offline",
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    },
+    "product_fact_closure": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/ci/contract_mechanism_impact.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/test-baseline/1798875250416319849/receipt.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交独立 P4 修复提交，并与 #1556 产品提交批量发布到同一个 PR，共用一次精确 HEAD CI。",
+  "id": "P4-BUTTON-ACTION-CONSUMPTION-20270102",
+  "branch": "feature/p4-button-consumer-resolution-20270102",
+  "status": "active",
+  "goal": ".agent/goals/P4-BUTTON-ACTION-CONSUMPTION-20270102.yaml",
+  "record": "docs/ops/iterations/p4_button_action_consumption_20270102.md"
+}

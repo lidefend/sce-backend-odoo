@@ -1,0 +1,33 @@
+schema_version: 1
+goal:
+  id: P4-BUTTON-ACTION-CONSUMPTION-20270102
+  title: 配置事实与生成契约的精准对账
+  status: active
+  formal_product_layer: P4
+  layer_target: 配置事实直接契约化与安装态对齐
+  module:
+  - smart_construction_core/tests
+  - scripts/ci
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 将本次修改的产品配置事实直接编译为契约，并逐项核对安装态数据库事实与生成契约；菜单或按钮引用只用于定位需要同时核对来源页契约的引用关系，不作为独立消费门槛。
+  why_here: 事实到契约的对账与精准选面属于 P4 验证基础设施，不属于施工产品语义。
+  why_not_elsewhere: 不修改 P0/P1 产品契约、模型、视图、菜单、权限或前端运行逻辑；消费工具缺陷不得反向要求产品补菜单或改业务动作。
+  blast_radius:
+    includes:
+    - configuration consumer resolution for changed native configuration facts
+    - native widget impact target mapping for button-referenced actions and views
+    exclusions:
+    - Odoo product models, views, menus, actions and ACL data
+    - product contract generation and frontend rendering
+    - database schema, migrations, deployment and user acceptance
+  acceptance:
+  - 本次修改的动作或受影响视图直接从安装态事实进入契约对账，不要求拥有独立菜单行
+  - 菜单绑定或按钮动作引用存在时，所用来源页契约保留同一引用目标和动作身份
+  - 对象按钮沿模型方法及声明的多对一关系方法链解析动作引用，不执行业务方法
+  - 递归按钮链覆盖项目页面进入清单版本表单再进入计划编制页面
+  - 原生模块菜单只是底层能力，场景层只组织既有事实，两者不作为第二事实源
+  - 同模型但没有实际引用关系的契约仍不得错误归因
+  - 未映射目标不得把全部产品页面展开成全量契约对账，只对本次修改证明出的受影响目标对账
+  - 锁定机制下仅验证事实层与安装态数据库一致，不重复回放已证明的契约生成机制
+  - 契约生成、协议结构、扩展接线、共享依赖、运行时派发或未知路径变化必须重新验证机制；任何混合变更不得被配置事实掩盖
+  - 定向 Odoo 测试只选择被测模块，模板模块必须复用策略声明的完整主线模板，不得按被测模块另建模板

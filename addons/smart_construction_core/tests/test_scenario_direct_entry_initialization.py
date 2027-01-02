@@ -48,6 +48,7 @@ from odoo.addons.smart_core.tests.native_model_field_reconciliation import (
     NativeModelFieldReconciliationMixin,
 )
 from .configuration_fact_reconciliation import (
+    configuration_mechanism_is_locked,
     configuration_fact_scope,
     ConfigurationFactReconciliationMixin,
 )
@@ -3360,7 +3361,8 @@ class TestScenarioDirectInitialization(
                 )
         if (configuration_scope or {}).get("native_widget_impact"):
             with scoped_work("widget"):
-                self.assert_incremental_native_widget_support(configuration_scope)
+                if not configuration_mechanism_is_locked(configuration_scope):
+                    self.assert_incremental_native_widget_support(configuration_scope)
         if (configuration_scope is not None and not configuration_scope.get("widget_only")
                 and not (configuration_scope.get("regression_only") and not configuration_scope.get("paths"))):
             with scoped_work("configuration"):
