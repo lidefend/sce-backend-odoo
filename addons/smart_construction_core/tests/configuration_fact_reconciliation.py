@@ -23,8 +23,8 @@ LOCKED_CONFIGURATION_MECHANISM_REASON = (
 PRODUCT_FACT_MODULES = frozenset({
     "smart_core",
     CONFIGURATION_MODULE,
-    "smart_construction_custom",
 })
+CUSTOMER_FACT_MODULE_PREFIX = "sce_customer_"
 NATIVE_CONFIGURATION_MODELS = {
     "ir.ui.view",
     "ir.ui.menu",
@@ -1186,7 +1186,12 @@ class ConfigurationFactReconciliationMixin:
                 menu.get_external_id().get(menu.id) or ""
             ).strip()
             module_name = menu_xmlid.split(".", 1)[0]
-            if not menu_xmlid or module_name not in PRODUCT_FACT_MODULES:
+            if not menu_xmlid or (
+                module_name not in PRODUCT_FACT_MODULES
+                and not module_name.startswith(
+                    CUSTOMER_FACT_MODULE_PREFIX
+                )
+            ):
                 continue
             action = menu.action
             if not action or action._name != "ir.actions.act_window":

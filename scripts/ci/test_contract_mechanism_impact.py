@@ -512,6 +512,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
             menu(81, "smart_construction_core.menu_sc_wbs_plan_version"),
             menu(82, "project.menu_project_wbs_plan"),
             menu(83, "smart_construction_scene.menu_scene_wbs_plan"),
+            menu(84, "sce_customer_sample.menu_customer_wbs_plan"),
         ]
 
         class MenuModel:
@@ -525,13 +526,32 @@ class ContractMechanismImpactTests(unittest.TestCase):
             assertTrue=self.assertTrue,
         )
         rows = mixin._configuration_product_fact_rows(probe)
-        self.assertEqual(rows, [{
-            "menu_xmlid": "smart_construction_core.menu_sc_wbs_plan_version",
-            "action_xmlid": (
-                "smart_construction_core.action_construction_wbs_plan"
-            ),
-            "model": "construction.wbs.plan",
-        }])
+        self.assertEqual(
+            rows,
+            [
+                {
+                    "menu_xmlid": (
+                        "smart_construction_core."
+                        "menu_sc_wbs_plan_version"
+                    ),
+                    "action_xmlid": (
+                        "smart_construction_core."
+                        "action_construction_wbs_plan"
+                    ),
+                    "model": "construction.wbs.plan",
+                },
+                {
+                    "menu_xmlid": (
+                        "sce_customer_sample.menu_customer_wbs_plan"
+                    ),
+                    "action_xmlid": (
+                        "smart_construction_core."
+                        "action_construction_wbs_plan"
+                    ),
+                    "model": "construction.wbs.plan",
+                },
+            ],
+        )
 
     def test_material_auxiliary_windows_select_only_their_formal_parent_action(self):
         module = impact.ROOT / "addons/smart_construction_core"

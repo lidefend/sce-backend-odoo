@@ -37,7 +37,7 @@ Generated from repository source files. This report is informational during the 
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3317 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 3337 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 3263 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | Python source | `addons/smart_core/handlers/api_data.py` |
@@ -48,7 +48,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2658 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
-| 2637 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
+| 2642 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 2587 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2568 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2566 | Python source | `scripts/dev/local_test_runner.py` |
@@ -361,7 +361,7 @@ Generated from repository source files. This report is informational during the 
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3432 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3317 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
+| 3337 | split_plan_required | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 3263 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3222 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3169 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
@@ -372,7 +372,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2765 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2658 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
-| 2637 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
+| 2642 | split_plan_required | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 2587 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2568 | split_plan_required | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 2566 | split_plan_required | Python source | `scripts/dev/local_test_runner.py` |
