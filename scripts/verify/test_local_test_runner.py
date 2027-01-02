@@ -2027,6 +2027,21 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     runner.template_upgrade_candidates(previous, test_only),
                     (),
                 )
+                legacy_asset = copy.deepcopy(
+                    runner.template_upgrade_compatibility(previous)
+                )
+                legacy_asset.pop('outside_module_sources')
+                legacy_asset['module_controls'] = {
+                    module: 'e' * 64
+                    for module in legacy_asset['module_controls']
+                }
+                self.assertEqual(
+                    runner.template_upgrade_candidates_from_compatibility(
+                        legacy_asset,
+                        runner.template_upgrade_compatibility(test_only),
+                    ),
+                    (),
+                )
                 legacy_test_only = copy.deepcopy(test_only)
                 legacy_test_only['template_key'] = 'b' * 64
                 legacy_test_only['components']['installation_sources'] = 'c' * 64
