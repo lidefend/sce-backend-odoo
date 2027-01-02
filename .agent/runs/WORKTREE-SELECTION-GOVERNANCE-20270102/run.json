@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e9ada5259789b9f57918d96a1e5e6ffb66b61aa9",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/WORKTREE-SELECTION-GOVERNANCE-20270102.yaml",
+    ".agent/runs/WORKTREE-SELECTION-GOVERNANCE-20270102/run.json",
+    "docs/ops/iterations/worktree_selection_governance_20270102.md",
+    "make/codex.mk",
+    "scripts/ops/test_safe_worktree_create.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline tool tests and worktree preparation; no product database or service mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.workspace.worktree.guard && make verify.frontend.dev.incremental.unit",
+      "reason": "验证 linked 工作树主仓环境文件解析，以及控制面路径不再被 OWNED-LOGIC 基线扩入产品验证。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "治理改动须在精确候选 HEAD 对当前 main 的必需远端检查中集成。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批不改变主线发布资格或部署。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "worktree_create_guard": {
+      "kind": "offline",
+      "target": "verify.workspace.worktree.guard",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/ops/safe_worktree_create.py",
+        "scripts/ops/test_safe_worktree_create.py"
+      ]
+    },
+    "selector_precision_unit": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ci/ci_path_ownership.py",
+        "config/ci/path_ownership_v1.json",
+        "config/ci/owned_logic_validation_baseline_v1.json"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交两个独立 governance 改动，并在远端精确 HEAD 检查中完成集成。",
+  "id": "WORKTREE-SELECTION-GOVERNANCE-20270102",
+  "branch": "fix/worktree-selection-governance-20270102",
+  "status": "verification_pending",
+  "goal": ".agent/goals/WORKTREE-SELECTION-GOVERNANCE-20270102.yaml",
+  "record": "docs/ops/iterations/worktree_selection_governance_20270102.md"
+}
