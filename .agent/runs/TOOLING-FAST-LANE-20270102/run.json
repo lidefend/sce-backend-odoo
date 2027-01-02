@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "id": "TOOLING-FAST-LANE-20270102",
+  "branch": "feature/tool-only-fast-lane-20270102",
+  "goal": ".agent/goals/TOOLING-FAST-LANE-20270102.yaml",
+  "record": "docs/ops/iterations/tooling_fast_lane_20270102.md",
+  "status": "active",
+  "baseline_sha": "b026b29d39bd46734059c9981998201ad715c150",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/TOOLING-FAST-LANE-20270102.yaml",
+    ".agent/runs/TOOLING-FAST-LANE-20270102/run.json",
+    "docs/ops/iterations/tooling_fast_lane_20270102.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "path ownership and local iteration selection unit coverage"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证纯工具路径不会扩大 owned-logic 基线目标。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地工具选测，不改变正式资格义务。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "incremental_selection_unit": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "precise_selection_unit": {
+      "kind": "offline",
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交工具快速车道修复，完成精确 HEAD 远端检查并合入主线。"
+}

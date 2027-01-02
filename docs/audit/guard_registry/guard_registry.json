@@ -5689,7 +5689,7 @@
         "scripts/verify/test_incremental_environment.py",
         "scripts/verify/test_pr_publish_preflight.py"
       ],
-      "lines": 8465
+      "lines": 8499
     },
     {
       "script": "frontend_dev_process_isolation_guard.py",
@@ -18480,7 +18480,7 @@
         "scripts/verify/baseline_iteration_execution_policy_guard.py",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 8534
+      "lines": 8606
     },
     {
       "script": "test_frontend_finance_center_rollout.py",
