@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: ITERATION-TEMPLATE-UPGRADE-RULE-20270102
+  title: 迭代产品事实验证复用稳定数据库基线
+  status: active
+  formal_product_layer: P4
+  layer_target: 产品事实闭包测试环境选择
+  module:
+  - scripts/ci
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 日常迭代复用稳定数据库基线并升级变更模块，不再把每次源码迭代等同正式全新安装资格。
+  why_here: 验证环境选择和全新安装要求属于 P4 交付机制。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - 唯一产品事实 ORM selector
+    - 正式版本和显式全新安装审计
+  acceptance:
+  - 日常迭代和迭代产品事实闭包启用兼容模板升级
+  - 正式模式或显式全新安装审计仍可关闭模板升级
+  - 规则文档不再把每次迭代都要求为从零安装

@@ -63,3 +63,10 @@
   - `.runtime/local-test-template-upgrade/cross-worktree-proof/prepare.log`
   - `.runtime/local-test-template-upgrade/cross-worktree-proof/odoo.log`
   - `.runtime/local-test-template-upgrade/cross-worktree-proof/command.log`
+
+## 2027-01-02 分层规则修订
+
+后续所有者裁定明确：日常迭代的产品事实闭包同样复用稳定数据库基线并升级变更模块；远端
+clean/fresh 检查独立承担全新安装与正式资格证据。上文“迭代产品事实闭包强制关闭模板升级”
+的历史实现已由 `ITERATION-TEMPLATE-UPGRADE-RULE-20270102` 修订；重新运行真实历史候选时，
+`LOCAL_TEST_TEMPLATE_UPGRADE=0` 仅用于正式模式或显式全新安装审计。

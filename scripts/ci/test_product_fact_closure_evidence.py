@@ -121,53 +121,55 @@ def fixture(
 
 
 class ProductFactClosureEvidenceTests(unittest.TestCase):
-    def test_run_current_forces_fresh_template_install(self):
-        git_result = SimpleNamespace(
-            returncode=0,
-            stdout=HEAD + "\n",
-            stderr="",
-        )
-        make_result = SimpleNamespace(
-            returncode=1,
-            stdout="",
-            stderr="",
-        )
-        with (
-            patch.object(
-                evidence,
-                "identity",
-                return_value={
-                    "module": "smart_construction_core",
-                    "template_module": "smart_construction_scene",
-                    "tag": "/smart_construction_core:TestScenario",
-                },
-            ),
-            patch.object(
-                evidence.local_test_runner,
-                "product_fact_release_mode",
-                return_value="iteration",
-            ),
-            patch.object(
-                evidence.local_test_runner,
-                "normalized_test_scope",
-                side_effect=(None, None),
-            ),
-            patch.object(
-                evidence.subprocess,
-                "run",
-                side_effect=(git_result, make_result),
-            ) as run,
-        ):
-            self.assertEqual(evidence.run_current(root=ROOT), 1)
-        environment = run.call_args_list[1].kwargs["env"]
-        self.assertEqual(
-            environment["LOCAL_TEST_TEMPLATE_UPGRADE"],
-            "0",
-        )
-        self.assertEqual(
-            environment["LOCAL_TEST_TEMPLATE_MODULE"],
-            "smart_construction_scene",
-        )
+    def test_run_current_selects_template_upgrade_by_verification_layer(self):
+        for mode, expected in (("iteration", "1"), ("release", "0")):
+            with self.subTest(mode=mode):
+                git_result = SimpleNamespace(
+                    returncode=0,
+                    stdout=HEAD + "\n",
+                    stderr="",
+                )
+                make_result = SimpleNamespace(
+                    returncode=1,
+                    stdout="",
+                    stderr="",
+                )
+                with (
+                    patch.object(
+                        evidence,
+                        "identity",
+                        return_value={
+                            "module": "smart_construction_core",
+                            "template_module": "smart_construction_scene",
+                            "tag": "/smart_construction_core:TestScenario",
+                        },
+                    ),
+                    patch.object(
+                        evidence.local_test_runner,
+                        "product_fact_release_mode",
+                        return_value=mode,
+                    ),
+                    patch.object(
+                        evidence.local_test_runner,
+                        "normalized_test_scope",
+                        side_effect=(None, None),
+                    ),
+                    patch.object(
+                        evidence.subprocess,
+                        "run",
+                        side_effect=(git_result, make_result),
+                    ) as run,
+                ):
+                    self.assertEqual(evidence.run_current(root=ROOT), 1)
+                environment = run.call_args_list[1].kwargs["env"]
+                self.assertEqual(
+                    environment["LOCAL_TEST_TEMPLATE_UPGRADE"],
+                    expected,
+                )
+                self.assertEqual(
+                    environment["LOCAL_TEST_TEMPLATE_MODULE"],
+                    "smart_construction_scene",
+                )
 
     def test_valid_evidence_preserves_published_snapshot_observation(self):
         for checked in (False, True):

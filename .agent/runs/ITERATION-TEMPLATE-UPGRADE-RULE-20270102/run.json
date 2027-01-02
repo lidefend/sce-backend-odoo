@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "558004cd30cb359975ab7e89f2a0d709cbbe8b4e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ITERATION-TEMPLATE-UPGRADE-RULE-20270102.yaml",
+    ".agent/runs/ITERATION-TEMPLATE-UPGRADE-RULE-20270102/run.json",
+    "AGENTS.md",
+    "docs/ops/iterations/iteration_template_upgrade_rule_20270102.md",
+    "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline contract tests; runtime behavior is verified by the governed product fact closure entry"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证迭代模式启用兼容升级、正式模式保留全新安装边界。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_rule": {
+      "kind": "offline",
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "AGENTS.md",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "修订迭代规则与产品事实测试环境选择，并用产品事实闭包验证共享基线升级。",
+  "id": "ITERATION-TEMPLATE-UPGRADE-RULE-20270102",
+  "branch": "feature/iteration-template-upgrade-rule-20270102",
+  "status": "active",
+  "goal": ".agent/goals/ITERATION-TEMPLATE-UPGRADE-RULE-20270102.yaml",
+  "record": "docs/ops/iterations/iteration_template_upgrade_rule_20270102.md"
+}
