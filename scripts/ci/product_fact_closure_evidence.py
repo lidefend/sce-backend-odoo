@@ -373,7 +373,9 @@ def run_current(*, root: Path = ROOT) -> int:
     environment["LOCAL_TEST_TEMPLATE_MODULE"] = expected[
         "template_module"
     ]
-    environment["LOCAL_TEST_TEMPLATE_UPGRADE"] = "0"
+    environment["LOCAL_TEST_TEMPLATE_UPGRADE"] = (
+        "0" if release_mode == "release" else "1"
+    )
     result = subprocess.run(
         [
             "make",
