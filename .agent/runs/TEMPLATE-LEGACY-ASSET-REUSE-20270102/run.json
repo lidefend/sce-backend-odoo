@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "43cdd2d8c76671d478be85ecc47b027e61305248",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/TEMPLATE-LEGACY-ASSET-REUSE-20270102.yaml",
+    ".agent/runs/TEMPLATE-LEGACY-ASSET-REUSE-20270102/run.json",
+    "docs/ops/iterations/template_legacy_asset_reuse_20270102.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "governed disposable local.test template asset and isolated attempt database"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit && make verify.product.fact_closure.orm && make ci.local.iteration",
+      "reason": "验证旧兼容摘要迁移规则，并在无本地模板库的工作树真实恢复共享旧基线、升级模板模块和执行安装态事实对账。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P4 模板工具改动须在精确候选 HEAD 对当前 main 的必需检查中集成。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地测试模板共享资产兼容迁移，不改变正式发布资格。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "checks": {
+    "template_tools_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    },
+    "template_upgrade_replay": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "scripts/dev/local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交旧紧凑资产兼容迁移与验证记录，发布精确 HEAD PR 并等待必需远端检查。",
+  "id": "TEMPLATE-LEGACY-ASSET-REUSE-20270102",
+  "branch": "fix/template-legacy-asset-reuse-20270102",
+  "status": "active",
+  "goal": ".agent/goals/TEMPLATE-LEGACY-ASSET-REUSE-20270102.yaml",
+  "record": "docs/ops/iterations/template_legacy_asset_reuse_20270102.md"
+}

@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: TEMPLATE-LEGACY-ASSET-REUSE-20270102
+  title: 旧共享模板资产跨工作树兼容升级
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地 Odoo 测试模板共享资产兼容分类
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 旧紧凑兼容摘要中的测试控制项不再阻断共享模板升级；新格式资产继续严格拒绝真实控制项变化。
+  why_here: 模板资产、兼容摘要和本地验证入口均属于 P4 交付工具基础设施。
+  blast_radius:
+    exclusions:
+    - Odoo 产品模型、数据库事实、产品契约、权限和前端运行逻辑
+    - 正式或显式 fresh 模式的禁止升级边界
+  acceptance:
+  - 缺少 outside_module_sources 的旧紧凑兼容摘要可迁移为兼容
+  - 旧摘要仍严格校验 runtime、镜像、profile、模板模块、依赖闭包、非 addon 源和运行源码
+  - 新格式资产继续严格拒绝 module_controls 变化
+  - 无本地模板库的工作树可恢复共享旧基线并只升级模板模块，不冷建

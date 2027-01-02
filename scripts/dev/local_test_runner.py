@@ -1355,11 +1355,19 @@ def template_upgrade_candidates_from_compatibility(
         'template_module',
         'portable_template',
         'dependency_closure',
-        'module_controls',
         'other_sources',
     ):
         if previous_compatibility.get(key) != current_compatibility.get(key):
             return None
+    legacy_controls = (
+        previous_compatibility.get('outside_module_sources') is None
+    )
+    if (
+        not legacy_controls
+        and previous_compatibility.get('module_controls')
+        != current_compatibility.get('module_controls')
+    ):
+        return None
     if (
         previous_compatibility.get('outside_module_sources') is not None
         and current_compatibility.get('outside_module_sources') is not None
