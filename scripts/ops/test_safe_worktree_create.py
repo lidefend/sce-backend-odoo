@@ -33,12 +33,53 @@ class SafeWorktreeCreateTest(unittest.TestCase):
         source = (Path(__file__).resolve().parents[2] / "make/codex.mk").read_text(
             encoding="utf-8"
         )
-        self.assertIn("WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev", source)
+        expression = (
+            '$(abspath $(dir $(shell git -C "$(ROOT_DIR)" rev-parse '
+            '--path-format=absolute --git-common-dir))/.env.dev)'
+        )
+        self.assertNotIn(
+            "WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev",
+            source,
+        )
+        self.assertIn(
+            f"WORKTREE_PREPARE_ENV_FILE ?= {expression}",
+            source,
+        )
         self.assertIn(
             'ENV=dev ENV_FILE="$(WORKTREE_PREPARE_ENV_FILE)" '
             "$(WORKTREE_PREPARE_TARGETS)",
             source,
         )
+
+    def test_linked_worktree_preparation_resolves_primary_env_file(self):
+        (self.root / ".env.dev").write_text("ENV=dev\n", encoding="utf-8")
+        plan = self.create(
+            apply=True,
+            confirmation=creator.CONFIRMATION,
+        )
+        expression = (
+            '$(abspath $(dir $(shell git -C "$(ROOT_DIR)" rev-parse '
+            '--path-format=absolute --git-common-dir))/.env.dev)'
+        )
+        makefile = "\n".join((
+            f"ROOT_DIR := {plan.path}",
+            f"WORKTREE_PREPARE_ENV_FILE ?= {expression}",
+            ".PHONY: print",
+            "print:",
+            '\t@printf "%s\\n" "$(WORKTREE_PREPARE_ENV_FILE)"',
+            "",
+        ))
+        actual = subprocess.run(
+            ["make", "--no-print-directory", "-f", "-", "print"],
+            cwd=plan.path,
+            check=True,
+            text=True,
+            input=makefile,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout.strip()
+        self.assertEqual(Path(actual), self.root / ".env.dev")
+        self.assertNotEqual(Path(actual), plan.path / ".env.dev")
 
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()

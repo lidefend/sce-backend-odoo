@@ -1428,3 +1428,11 @@
 - 必须：此类跨年失效必须分类为 baseline_evidence_defect。测试应围绕被测付款日期构造相对控制期，或显式固定业务日期；不得重建模板冒充修复，也不得在无关配置批次修改付款守卫或弱化日期断言。
 - 验证：2027-01-01 当日重建模板 key 213a65b3201e0684470fa8e6e9163ea3d5140cd682ee146a12c332fe0c4173bd 后仍失败，收据 .runtime/test-baseline/1798764621662269000/receipt.json；PIT-175 的模板跨日假设由此被否定。
 - 来源：addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py
+
+### PIT-177 — linked 工作树创建后的准备阶段使用本地 .env.dev
+
+- 现象：从 linked 工作树执行 workspace.worktree.create 后，新目录已经创建，但 fe.install.cached 被跳过，frontend/apps/web/node_modules 缺失，ci.local.iteration 以 required frontend toolchain dependencies are missing 中止。
+- 根因：WORKTREE_PREPARE_ENV_FILE 默认绑定当前 ROOT_DIR/.env.dev；.env.dev 只存在主工作树，git worktree add 已先生效，随后 ENV_FILE 存在性检查失败，留下半准备目录。
+- 必须：工作树创建准备必须通过 git common dir 解析主工作树 .env.dev；回归测试必须覆盖从 linked 工作树求值，不能只检查 make 文本。
+- 验证：make verify.workspace.worktree.guard：154 tests OK，包含 linked worktree 主仓 ENV_FILE 解析与创建后准备参数强绑定。
+- 来源：make/codex.mk WORKTREE_PREPARE_ENV_FILE；scripts/ops/test_safe_worktree_create.py；.runtime/frontend-dev-validation/executions/20270102T040556Z-2247625-698734009/receipt.json
