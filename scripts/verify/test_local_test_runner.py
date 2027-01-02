@@ -1223,7 +1223,7 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 'observed_unread_during_install',
             ), excluded)
 
-    def test_template_installation_identity_excludes_non_database_controls(self):
+    def test_template_installation_identity_uses_only_database_installation_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             paths = {
@@ -1274,13 +1274,23 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     (root / name).write_text(
                         (root / name).read_text() + 'changed\n'
                     )
-                product_changed, _ = (
+                non_database_changed, _ = (
                     runner.product_template_installation_identity(
                         {},
                         paths=all_paths,
                     )
                 )
-            self.assertNotEqual(before, product_changed)
+                (root / 'addons/smart_core/models/project.py').write_text(
+                    "value = 2\n"
+                )
+                addon_changed, _ = (
+                    runner.product_template_installation_identity(
+                        {},
+                        paths=all_paths,
+                    )
+                )
+            self.assertEqual(before, non_database_changed)
+            self.assertNotEqual(before, addon_changed)
             excluded = {
                 (row['path'], row['reason'])
                 for row in manifest['excluded_inputs']
@@ -1290,6 +1300,9 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 'scripts/dev/local_test_runner.py',
                 'frontend/apps/web/src/view.ts',
                 'docs/ops/iterations/record.md',
+                'config/product.json',
+                'docs/product/runtime.md',
+                'docs/contract/export.json',
             ):
                 self.assertIn((
                     name,
@@ -2078,6 +2091,66 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     ('smart_core',),
                 )
 
+    def test_template_upgrade_ignores_legacy_ci_control_plane_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model = root / 'addons/smart_core/models/project.py'
+            manifest.parent.mkdir(parents=True)
+            model.parent.mkdir(parents=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                current = template_identity_fixture(root, paths)
+            legacy = copy.deepcopy(current)
+            legacy['source_manifest']['inputs'].append({
+                'path': 'config/ci/path_ownership_v1.json',
+                'state': 'file',
+                'mode': 0o100644,
+                'content_sha256': 'a' * 64,
+            })
+            self.assertEqual(
+                runner.template_upgrade_candidates(legacy, current),
+                (),
+            )
+
+    def test_template_upgrade_ignores_modules_outside_installed_closure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model = root / 'addons/smart_core/models/project.py'
+            manifest.parent.mkdir(parents=True)
+            model.parent.mkdir(parents=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                previous = template_identity_fixture(root, paths)
+            outside = (
+                root
+                / 'customer_addons/sce_customer_sample/models/adapter.py'
+            )
+            outside.parent.mkdir(parents=True)
+            outside.write_text('value = 1\n')
+            with patch.object(runner, 'ROOT', root):
+                current = template_identity_fixture(
+                    root,
+                    [*paths, str(outside.relative_to(root))],
+                )
+            self.assertEqual(
+                runner.template_upgrade_candidates(previous, current),
+                (),
+            )
+
     def test_template_upgrade_normalizes_full_identity_before_asset_summary(self):
         source = Path(runner.__file__).read_text(encoding='utf-8')
         marker_identity = source.index(
@@ -2091,11 +2164,10 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
         )
         self.assertLess(marker_identity, asset_fallback)
 
-    def test_template_upgrade_rejects_control_and_outside_closure_changes(self):
+    def test_template_upgrade_rejects_installed_module_and_runtime_changes(self):
         cases = (
             'manifest',
             'hooks',
-            'outside_closure',
             'dependency_closure',
             'runtime_image',
             'profile',
@@ -2131,9 +2203,6 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                         manifest.write_text("depends = []\n# changed\n")
                     elif case == 'hooks':
                         hooks.write_text('def post_init_hook(env):\n    return None\n')
-                    elif case == 'outside_closure':
-                        model.write_text('value = 1\n')
-                        unrelated.write_text('value = 2\n')
                     current = template_identity_fixture(
                         root,
                         paths,

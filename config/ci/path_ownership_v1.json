@@ -331,12 +331,24 @@
       "local_targeted": true
     },
     {
+      "id": "contract_mechanism_impact_tests",
+      "patterns": [
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.contract.mechanism_impact.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_mechanism_impact_tooling",
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
-        "scripts/ci/test_contract_mechanism_impact.py",
-        "scripts/ci/product_fact_closure_evidence.py",
-        "scripts/ci/test_product_fact_closure_evidence.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "config/ci/contract_generation_mechanisms_v1.json"
       ],
@@ -346,7 +358,22 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.contract.mechanism_impact.unit",
+        "verify.contract.mechanism_impact.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "product_fact_closure_evidence_tooling",
+      "patterns": [
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
         "verify.ci.workflow.contract"
       ],
       "local_targeted": true
@@ -1211,6 +1238,21 @@
       "tool_checks": [],
       "local_runtime_checks": [
         "verify.scene.company_route_scope_cache.orm"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "configuration_fact_reconciliation_tooling",
+      "patterns": [
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.contract.mechanism_impact.unit"
       ],
       "local_targeted": true
     },

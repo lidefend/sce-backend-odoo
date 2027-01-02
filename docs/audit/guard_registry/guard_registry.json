@@ -5689,7 +5689,7 @@
         "scripts/verify/test_incremental_environment.py",
         "scripts/verify/test_pr_publish_preflight.py"
       ],
-      "lines": 8588
+      "lines": 8645
     },
     {
       "script": "frontend_dev_process_isolation_guard.py",
@@ -18480,7 +18480,7 @@
         "scripts/verify/baseline_iteration_execution_policy_guard.py",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 8705
+      "lines": 8755
     },
     {
       "script": "test_frontend_finance_center_rollout.py",
@@ -20197,7 +20197,7 @@
         "make/dev.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 103
+      "lines": 110
     },
     {
       "script": "test_local_test_runner.py",
@@ -20213,7 +20213,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 2382
+      "lines": 2451
     },
     {
       "script": "test_login_envelope_consumption_guard.py",

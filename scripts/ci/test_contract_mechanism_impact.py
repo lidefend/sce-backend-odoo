@@ -480,6 +480,14 @@ class ContractMechanismImpactTests(unittest.TestCase):
         self.assertFalse(helper({"reason": "mechanism_changed"}))
         self.assertFalse(helper(None))
 
+    def test_noncanonical_test_helper_does_not_trigger_product_fact_orm(self):
+        self.assertIsNone(impact.product_fact_closure_scope([
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ]))
+
     def test_product_fact_consumers_ignore_native_and_scenario_menus(self):
         module = impact.ROOT / "addons/smart_construction_core"
         with patch.dict(sys.modules, {
@@ -1019,9 +1027,15 @@ runpy.run_path(sys.argv[1], run_name="__main__")
         with patch.object(impact, "_changed_methods", return_value={"_compute_contract_candidate_type"}):
             self.assertEqual(selected("models/core/settlement_order.py", "views/core/settlement_views.xml",
                                       "tests/test_daily_contract_settlement.py"), set())
-        helper = impact.product_fact_closure_scope(["addons/smart_core/tests/native_model_field_reconciliation.py"])
-        self.assertIsNone(helper["configuration_fact_scope"])
-        self.assertIsNone(helper["native_field_scope"])
+        self.assertIsNone(impact.product_fact_closure_scope([
+            "addons/smart_core/tests/native_model_field_reconciliation.py",
+        ]))
+        self.assertIsNone(impact.product_fact_closure_scope([
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ]))
         self.assertIsNone(impact.product_fact_closure_scope(["scripts/ci/product_fact_closure_evidence.py"]))
 
     def test_settlement_candidate_only_diff_skips_duty_checks(self):

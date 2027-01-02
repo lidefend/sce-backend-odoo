@@ -1367,13 +1367,6 @@ def template_upgrade_candidates_from_compatibility(
         != current_compatibility.get('module_controls')
     ):
         return None
-    if (
-        previous_compatibility.get('outside_module_sources') is not None
-        and current_compatibility.get('outside_module_sources') is not None
-        and previous_compatibility['outside_module_sources']
-        != current_compatibility['outside_module_sources']
-    ):
-        return None
     previous_modules = previous_compatibility.get('module_sources')
     current_modules = current_compatibility.get('module_sources')
     if (
@@ -2097,11 +2090,26 @@ def run_local(argv, counters):
                             restored_compatible_asset
                             or matched_previous_asset
                         )
-                        template_upgrade_modules = tuple(sorted(
-                            set(upgrade_candidates) | {template_module}
-                        ))
-                        template_decision = "reuse:upgrade"
-                        template_ready = False
+                        if upgrade_candidates:
+                            template_upgrade_modules = tuple(sorted(
+                                set(upgrade_candidates) | {template_module}
+                            ))
+                            template_decision = "reuse:upgrade"
+                            template_ready = False
+                        else:
+                            # Only excluded host controls or modules outside the
+                            # installed closure changed. The database content is
+                            # unchanged; migrate its identity without running Odoo.
+                            template_upgrade_modules = ()
+                            template_decision = "reuse:identity_migrated"
+                            template_ready = True
+                            set_template_database_comment(
+                                dc,
+                                runtime_env,
+                                template_database,
+                                template_key,
+                            )
+                            database_comment = template_key
             if archive_restored:
                 template_decision = (
                     "reuse:verified_local_archive"

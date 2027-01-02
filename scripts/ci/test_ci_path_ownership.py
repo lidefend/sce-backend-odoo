@@ -652,6 +652,26 @@ class FiveCiScenarioTest(unittest.TestCase):
                     backend["tool_checks"],
                 )
 
+    def test_contract_mechanism_tests_stay_on_their_own_unit_target(self):
+        for path in (
+            "scripts/ci/contract_mechanism_impact.py",
+            "scripts/ci/test_contract_mechanism_impact.py",
+            "config/ci/contract_mechanism_impact_v1.json",
+            (
+                "addons/smart_construction_core/tests/"
+                "configuration_fact_reconciliation.py"
+            ),
+        ):
+            with self.subTest(path=path):
+                summary = ownership.classify_paths({path})
+                self.assertFalse(summary.backend_changed)
+                self.assertFalse(summary.backend_runtime_changed)
+                self.assertTrue(summary.control_plane_changed)
+                self.assertEqual(
+                    set(summary.tool_checks),
+                    {"verify.contract.mechanism_impact.unit"},
+                )
+
     def test_dev_test_makefile_is_control_plane_tooling(self):
         risk = self.classify("make/dev_test.mk")
         backend = self.plan("make/dev_test.mk")
