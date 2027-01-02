@@ -34,7 +34,7 @@
                 <sheet>
                     <field name="source_plan_id" invisible="1"/>
                     <field name="version_code" invisible="1"/>
-                    <div class="alert alert-info" role="status">
+                    <div class="alert alert-info" role="status" invisible="not status_message">
                         <field name="status_message" readonly="1" nolabel="1"/>
                     </div>
                     <group>

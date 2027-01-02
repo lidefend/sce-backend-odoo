@@ -271,6 +271,10 @@ class TestProjectStructureComponentProfile(TransactionCase):
         source_plan, = form.xpath("//field[@name='source_plan_id']")
         self.assertEqual(source_plan.get("invisible"), "1")
         self.assertTrue(form.xpath("//field[@name='status_message']"))
+        status_alert, = form.xpath(
+            "//div[contains(@class, 'alert') and .//field[@name='status_message']]"
+        )
+        self.assertEqual(status_alert.get("invisible"), "not status_message")
 
         search = etree.fromstring(
             self.env.ref(

@@ -25,6 +25,12 @@
 
 ## 当前验证
 
-- 候选已包含原生页面、模型状态与直达入口回归。
-- 产品事实闭环、安装态定向回归、本地迭代及浏览器验收待同步到当前主线后执行。
+- 精准选择与机制影响回归：`make verify.ci.precise_selection.unit` 275 项通过。
+- 本地迭代：`make ci.local.iteration` 12 个目标通过，回执
+  `.runtime/frontend-dev-validation/executions/20270102T095152Z-4181261-80396491/receipt.json`。
+- 产品事实闭环：`make verify.product.fact_closure.orm` 1/1 通过，回执
+  `.runtime/test-baseline/1798883627961973860/receipt.json`；机制未变化时
+  `configuration.contracts=0`、`widget.contracts=0`，安装与事实对账成立。
+- 本批实际差异未命中契约生成、协议结构、共享机制依赖或运行时派发，因此继承锁定机制；
+  产品动作、视图、模型、业务方法、测试和 P4 分类工具不会被误判成生产机制变化。
 - 远端精准 HEAD 必需检查在候选发布后绑定。

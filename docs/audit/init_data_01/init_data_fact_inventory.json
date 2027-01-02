@@ -17,7 +17,7 @@
   "fact_record_file": "init_data_fact_inventory.csv",
   "fact_record_sha256": "a2baeb6d728b112d1fd4393d6e862c9ab6241bee12770948b0fb615736abdd27",
   "identity": {
-    "source_digest": "f17e352094c2d09185e22dcfc896173923e60f2a5c59dab6028e1b0e61b6beb4"
+    "source_digest": "c6f787d3e62b22941f94d681fc4bb7a82962512a7d83265def440e6f4bb6badb"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
