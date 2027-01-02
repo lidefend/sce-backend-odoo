@@ -68,6 +68,7 @@ export function buildGroupWindowMovePatch(offset: number): Dict {
     group_offset: Math.max(0, Math.trunc(offset || 0)) || undefined,
     group_collapsed: undefined,
     group_page: undefined,
+    group_fp: undefined,
     group_wid: undefined,
     group_wdg: undefined,
     group_wik: undefined,

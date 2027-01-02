@@ -54,13 +54,28 @@ export function buildGroupWindowRouteSyncPlan(options: {
   syncPatches: Dict[];
 } {
   const activeGroupByField = String(options.activeGroupByField || '').trim();
-  if (!activeGroupByField) return { resetPatch: null, syncPatches: [] };
 
   const resetSeed: Dict = {
     group_offset: undefined,
     group_page: undefined,
     group_collapsed: undefined,
+    group_fp: undefined,
+    group_wid: undefined,
+    group_wdg: undefined,
+    group_wik: undefined,
   };
+
+  if (!activeGroupByField || options.effectiveGroupOffset <= 0) {
+    const clearIdentityPatch: Dict = {};
+    if (options.routeGroupFingerprint) clearIdentityPatch.group_fp = undefined;
+    if (options.routeGroupWindowId) clearIdentityPatch.group_wid = undefined;
+    if (options.routeGroupWindowDigest) clearIdentityPatch.group_wdg = undefined;
+    if (options.routeGroupWindowIdentityKey) clearIdentityPatch.group_wik = undefined;
+    return {
+      resetPatch: null,
+      syncPatches: Object.keys(clearIdentityPatch).length ? [clearIdentityPatch] : [],
+    };
+  }
 
   if (
     options.routeGroupFingerprint
@@ -69,13 +84,7 @@ export function buildGroupWindowRouteSyncPlan(options: {
     && options.effectiveGroupOffset > 0
   ) {
     return {
-      resetPatch: {
-        ...resetSeed,
-        group_fp: options.responseGroupFingerprint,
-        group_wid: undefined,
-        group_wdg: undefined,
-        group_wik: undefined,
-      },
+      resetPatch: { ...resetSeed },
       syncPatches: [],
     };
   }
@@ -87,12 +96,7 @@ export function buildGroupWindowRouteSyncPlan(options: {
     && options.effectiveGroupOffset > 0
   ) {
     return {
-      resetPatch: {
-        ...resetSeed,
-        group_wid: options.groupWindowId,
-        group_wdg: undefined,
-        group_wik: undefined,
-      },
+      resetPatch: { ...resetSeed },
       syncPatches: [],
     };
   }
@@ -104,10 +108,7 @@ export function buildGroupWindowRouteSyncPlan(options: {
     && options.effectiveGroupOffset > 0
   ) {
     return {
-      resetPatch: {
-        ...resetSeed,
-        group_wdg: options.groupWindowDigest,
-      },
+      resetPatch: { ...resetSeed },
       syncPatches: [],
     };
   }
@@ -119,28 +120,18 @@ export function buildGroupWindowRouteSyncPlan(options: {
     && options.effectiveGroupOffset > 0
   ) {
     return {
-      resetPatch: {
-        ...resetSeed,
-        group_wik: options.groupWindowIdentityKey,
-      },
+      resetPatch: { ...resetSeed },
       syncPatches: [],
     };
   }
 
   const syncPatches: Dict[] = [];
 
-  if (
-    options.responseGroupFingerprint
-    && options.routeGroupFingerprint !== options.responseGroupFingerprint
-    && options.effectiveGroupOffset <= 0
-  ) {
-    syncPatches.push({
-      group_fp: options.responseGroupFingerprint,
-      group_wid: options.groupWindowId || undefined,
-      group_wdg: options.groupWindowDigest || undefined,
-      group_wik: options.groupWindowIdentityKey || undefined,
-    });
-  } else if (!options.responseGroupFingerprint && options.routeGroupFingerprint) {
+  if (options.responseGroupFingerprint) {
+    if (options.routeGroupFingerprint !== options.responseGroupFingerprint) {
+      syncPatches.push({ group_fp: options.responseGroupFingerprint });
+    }
+  } else if (options.routeGroupFingerprint) {
     syncPatches.push({ group_fp: undefined });
   }
 
