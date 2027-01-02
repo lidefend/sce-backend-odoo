@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "09f7e78cc003617c21bda506be231a661ba0130c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-BASELINE-PROVENANCE-20270102.yaml",
+    ".agent/runs/MAIN-BASELINE-PROVENANCE-20270102/run.json",
+    "AGENTS.md",
+    "docs/audit/guard_registry/guard_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/main_baseline_provenance_20270102.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_product_test_template_archive.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline unit tests; shared store index behavior only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证主线登记、候选拒绝和跨工作树来源约束。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "runner_unit": {
+      "kind": "offline",
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    },
+    "archive_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "实现主线基线登记索引与候选查询边界，并验证候选升级产物不可登记。",
+  "id": "MAIN-BASELINE-PROVENANCE-20270102",
+  "branch": "feature/main-baseline-provenance-20270102",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-BASELINE-PROVENANCE-20270102.yaml",
+  "record": "docs/ops/iterations/main_baseline_provenance_20270102.md"
+}

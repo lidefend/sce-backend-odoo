@@ -100,6 +100,51 @@ class LocalTestRunnerTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "clean worktree"):
                     runner.candidate_head({})
 
+    def test_main_baseline_commit_requires_clean_main_at_origin(self):
+        sha = 'a' * 40
+
+        def output(value):
+            return SimpleNamespace(stdout=value)
+
+        with patch.object(
+            runner,
+            'command',
+            side_effect=(
+                output('main\n'),
+                output(sha + '\n'),
+                output(sha + '\n'),
+                output(''),
+            ),
+        ):
+            self.assertEqual(runner.main_baseline_commit({}), sha)
+        with patch.object(
+            runner,
+            'command',
+            side_effect=(output('feature/example\n'),),
+        ):
+            self.assertIsNone(runner.main_baseline_commit({}))
+        with patch.object(
+            runner,
+            'command',
+            side_effect=(
+                output('main\n'),
+                output(sha + '\n'),
+                output('b' * 40 + '\n'),
+            ),
+        ):
+            self.assertIsNone(runner.main_baseline_commit({}))
+        with patch.object(
+            runner,
+            'command',
+            side_effect=(
+                output('main\n'),
+                output(sha + '\n'),
+                output(sha + '\n'),
+                output('1 .M N...\n'),
+            ),
+        ):
+            self.assertIsNone(runner.main_baseline_commit({}))
+
     def test_candidate_snapshot_and_drift_before_execution(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as dest:
             root, snapshot = Path(directory), Path(dest)

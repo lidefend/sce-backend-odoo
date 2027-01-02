@@ -778,6 +778,36 @@ def candidate_head(env):
     return head
 
 
+def main_baseline_commit(env):
+    """Return exact main HEAD only in a clean main worktree synchronized with origin."""
+    try:
+        branch = command(
+            ['git', 'symbolic-ref', '--quiet', '--short', 'HEAD'],
+            env,
+        ).stdout.strip()
+        if branch != 'main':
+            return None
+        head = command(['git', 'rev-parse', 'HEAD'], env).stdout.strip()
+        origin_main = command(
+            ['git', 'rev-parse', 'refs/remotes/origin/main'],
+            env,
+        ).stdout.strip()
+        if (
+            head != origin_main
+            or command(
+                [
+                    'git', 'status', '--porcelain=v2',
+                    '--untracked-files=all',
+                ],
+                env,
+            ).stdout.strip()
+        ):
+            return None
+        return head
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
 def check_frozen(env, head, source, snapshot=None):
     if (candidate_head(env) != head
             or source_fingerprint(env, snapshot) != source):
@@ -1231,8 +1261,11 @@ def run_local(argv, counters):
         template_database = ''
         template_upgrade_modules = ()
         template_upgrade_source_asset = None
+        template_upgrade_source_main_sha = None
         template_upgrade_seconds = None
         restored_compatible_asset = None
+        baseline_main_commit = None
+        baseline_registered = False
         if args.action == 'test':
             (
                 configuration_fact_scope,
@@ -1253,6 +1286,7 @@ def run_local(argv, counters):
         values, identity, profile_sha, env, dc, config = managed_runtime(args.env_file)
         if args.action == "test":
             head_before = candidate_head(env)
+            baseline_main_commit = main_baseline_commit(env)
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
@@ -1599,9 +1633,11 @@ def run_local(argv, counters):
                         )
                     )
                     if current_compatibility is not None:
-                        for asset_identity, asset_compatibility in (
-                            local_store.compatible_assets()
-                        ):
+                        for (
+                            source_main_sha,
+                            asset_identity,
+                            asset_compatibility,
+                        ) in local_store.baseline_assets():
                             upgrade_candidates = (
                                 template_upgrade_candidates_from_compatibility(
                                     asset_compatibility,
@@ -1633,6 +1669,9 @@ def run_local(argv, counters):
                                 asset_compatibility
                             )
                             restored_compatible_asset = asset_identity
+                            template_upgrade_source_main_sha = (
+                                source_main_sha
+                            )
                             previous_key = old_key
                             template_exists = True
                             set_template_database_comment(
@@ -1982,6 +2021,16 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     template_asset_publish_seconds = (
                         time.monotonic() - publish_started
                     )
+                if (
+                    local_store is not None
+                    and local_asset_identity is not None
+                    and baseline_main_commit is not None
+                ):
+                    baseline_registered = local_store.register_baseline(
+                        baseline_main_commit,
+                        template_module,
+                        local_asset_identity,
+                    )
                 clone_started = time.monotonic()
                 command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
                 clone_seconds = time.monotonic() - clone_started
@@ -2076,9 +2125,14 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 template_decision=template_decision, template_key=template_key, unread_helper_count=len(unread),
                 template_upgrade_modules=list(template_upgrade_modules),
                 template_upgrade_source_asset=template_upgrade_source_asset,
+                template_upgrade_source_main_sha=(
+                    template_upgrade_source_main_sha
+                ),
                 template_upgrade_source_key=(
                     previous_key if template_upgrade_modules else None
                 ),
+                template_baseline_main_sha=baseline_main_commit,
+                template_baseline_registered=baseline_registered,
                 template_identity_file=(
                     str(identity_path.relative_to(ROOT))
                     if identity_path is not None

@@ -514,6 +514,7 @@ class LocalTemplateAssetStore:
         self.requested_root = requested
         self.root = requested.resolve()
         self.assets = self.root / "assets"
+        self.baselines = self.root / "baselines"
         self.locks = self.root / "locks"
         self.staging = self.root / "staging"
         self.trash = self.root / "trash"
@@ -528,6 +529,7 @@ class LocalTemplateAssetStore:
             raise ValueError("local template asset root must be a directory")
         for path in (
             self.assets,
+            self.baselines,
             self.locks,
             self.staging,
             self.trash,
@@ -722,6 +724,132 @@ class LocalTemplateAssetStore:
             )
         ]
 
+    def register_baseline(self, main_sha, template_module, asset_identity):
+        """Register an immutable asset as the baseline created from exact main."""
+        if (
+            not isinstance(main_sha, str)
+            or not IDENTITY_RE.fullmatch(main_sha)
+            or not isinstance(template_module, str)
+            or not re.fullmatch("[a-z][a-z0-9_]*", template_module)
+            or not isinstance(asset_identity, str)
+            or not IDENTITY_RE.fullmatch(asset_identity)
+        ):
+            raise ValueError("invalid main baseline identity")
+        self._ensure_layout()
+        directory = self._asset_directory(asset_identity)
+        with self._lock("asset_" + asset_identity, exclusive=False):
+            compatibility = validated_compatibility(
+                directory,
+                verify_dump=False,
+            )
+            if (
+                compatibility is None
+                or compatibility.get("template_module") != template_module
+            ):
+                raise ValueError("baseline asset compatibility is unavailable")
+            compatibility_sha256 = file_digest(
+                directory / "compatibility.json"
+            )
+        payload = {
+            "schema": "local-test-template-baseline/v1",
+            "main_sha": main_sha,
+            "template_module": template_module,
+            "asset_identity": asset_identity,
+            "compatibility_sha256": compatibility_sha256,
+        }
+        parent = self.baselines / main_sha
+        if parent.is_symlink():
+            raise ValueError("unsafe main baseline directory")
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path = parent / (template_module + ".json")
+        if path.is_symlink():
+            raise ValueError("unsafe main baseline path")
+        with self._lock(
+            "baseline_" + main_sha + "_" + template_module,
+            exclusive=True,
+        ):
+            if path.exists():
+                try:
+                    current = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    current = None
+                if current == payload:
+                    return False
+                raise ValueError("competing main baseline registration")
+            _write_json_atomic(path, payload, mode=0o400)
+        return True
+
+    def baseline_assets(self):
+        """Return only assets registered as baselines from exact main commits."""
+        candidates = []
+        if not self.baselines.is_dir():
+            return candidates
+        self._ensure_layout()
+        for shard in sorted(self.baselines.iterdir()):
+            if (
+                not shard.is_dir()
+                or shard.is_symlink()
+                or not IDENTITY_RE.fullmatch(shard.name)
+            ):
+                continue
+            for path in sorted(shard.glob("*.json")):
+                if not path.is_file() or path.is_symlink():
+                    continue
+                template_module = path.stem
+                with self._lock(
+                    "baseline_" + shard.name + "_" + template_module,
+                    exclusive=False,
+                ):
+                    try:
+                        payload = json.loads(path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                if (
+                    not isinstance(payload, dict)
+                    or payload.get("schema") != "local-test-template-baseline/v1"
+                    or payload.get("main_sha") != shard.name
+                    or payload.get("template_module") != template_module
+                ):
+                    continue
+                asset_identity = payload.get("asset_identity")
+                if (
+                    not isinstance(asset_identity, str)
+                    or not IDENTITY_RE.fullmatch(asset_identity)
+                ):
+                    continue
+                directory = self._asset_directory(asset_identity)
+                with self._lock(
+                    "asset_" + asset_identity,
+                    exclusive=False,
+                    blocking=False,
+                ) as acquired:
+                    if not acquired:
+                        continue
+                    compatibility = validated_compatibility(
+                        directory,
+                        verify_dump=False,
+                    )
+                    if (
+                        compatibility is None
+                        or compatibility.get("template_module") != template_module
+                        or payload.get("compatibility_sha256")
+                        != file_digest(directory / "compatibility.json")
+                    ):
+                        continue
+                    candidates.append((
+                        path.stat().st_mtime_ns,
+                        shard.name,
+                        asset_identity,
+                        compatibility,
+                    ))
+        return [
+            (main_sha, identity, compatibility)
+            for _mtime, main_sha, identity, compatibility in sorted(
+                candidates,
+                reverse=True,
+            )
+        ]
+
     def _quarantine(self, directory, identity):
         target = self.trash / (
             identity + "." + str(os.getpid()) + "." + str(time.time_ns())
@@ -738,6 +866,25 @@ class LocalTemplateAssetStore:
         result = {"planned": [], "removed": [], "busy": [], "recent": []}
         if not self.assets.is_dir():
             return result
+        registered_baselines = set()
+        if self.baselines.is_dir():
+            for path in self.baselines.glob("*/*.json"):
+                if not path.is_file() or path.is_symlink():
+                    continue
+                try:
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                asset_identity = (
+                    payload.get("asset_identity")
+                    if isinstance(payload, dict)
+                    else None
+                )
+                if (
+                    isinstance(asset_identity, str)
+                    and IDENTITY_RE.fullmatch(asset_identity)
+                ):
+                    registered_baselines.add(asset_identity)
         for shard in sorted(self.assets.iterdir()):
             if not shard.is_dir() or shard.is_symlink():
                 continue
@@ -749,6 +896,8 @@ class LocalTemplateAssetStore:
                 ):
                     continue
                 identity = directory.name
+                if identity in registered_baselines:
+                    continue
                 with self._lock(
                     "asset_" + identity,
                     exclusive=True,

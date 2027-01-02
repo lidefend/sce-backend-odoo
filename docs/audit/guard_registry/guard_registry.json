@@ -20213,7 +20213,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 1898
+      "lines": 1943
     },
     {
       "script": "test_login_envelope_consumption_guard.py",
@@ -21104,7 +21104,7 @@
       "referenced_by_files": [
         "make/dev.mk"
       ],
-      "lines": 500
+      "lines": 556
     },
     {
       "script": "test_product_tier_db_routing.py",
