@@ -56,6 +56,57 @@ PROFILE_IDENTITY = dict(ENV='dev', COMPOSE_PROJECT_NAME='sc-local-test', DB_NAME
     NGINX_PORT='18084', ODOO_PORT='8073', SC_ALLOW_DEMO_DATA='0', ISOLATED_REHEARSAL_DATABASE='1')
 START = re.compile(r' INFO ([\w]+) odoo\.addons\.([\w.]+): Starting ([\w.]+) \.\.\.')
 ATTEMPT_DATABASE_RE = re.compile(r'^sc_test_[a-f0-9]{12}_[a-f0-9]{12}$')
+BASELINE_UPGRADE_SNAPSHOT_SQL = r"""
+SELECT json_build_object(
+  'modules', (
+    SELECT COALESCE(json_agg(json_build_object(
+      'name', name,
+      'state', state,
+      'version', COALESCE(latest_version, '')
+    ) ORDER BY name), '[]'::json)
+    FROM ir_module_module
+  ),
+  'dependencies', (
+    SELECT COALESCE(json_agg(json_build_object(
+      'module', m.name,
+      'dependency', d.name,
+      'auto_install_required', d.auto_install_required
+    ) ORDER BY m.name, d.name), '[]'::json)
+    FROM ir_module_module_dependency d
+    JOIN ir_module_module m ON m.id = d.module_id
+  ),
+  'fields', (
+    SELECT COALESCE(json_agg(json_build_object(
+      'model', f.model,
+      'name', f.name,
+      'ttype', f.ttype,
+      'relation', COALESCE(f.relation, ''),
+      'relation_field', COALESCE(f.relation_field, ''),
+      'store', f.store,
+      'required', f.required,
+      'readonly', f.readonly,
+      'state', f.state,
+      'modules', COALESCE((
+        SELECT string_agg(DISTINCT data.module, ',' ORDER BY data.module)
+        FROM ir_model_data data
+        WHERE data.model = 'ir.model.fields'
+          AND data.res_id = f.id
+      ), '__manual__')
+    ) ORDER BY f.model, f.name), '[]'::json)
+    FROM ir_model_fields f
+  ),
+  'records', (
+    SELECT COALESCE(json_agg(json_build_object(
+      'module', module,
+      'name', name,
+      'model', model,
+      'res_id', res_id,
+      'noupdate', noupdate
+    ) ORDER BY module, name, model, res_id), '[]'::json)
+    FROM ir_model_data
+  )
+)::text
+""".strip()
 
 
 def worktree_key(root: Path = ROOT) -> str:
@@ -876,6 +927,240 @@ def module_is_installed(dc, env, module, template_database):
     ).stdout.strip() == 'installed'
 
 
+def baseline_upgrade_snapshot(dc, env, database):
+    """Read deterministic module ownership facts from one exact attempt database."""
+    if not ATTEMPT_DATABASE_RE.fullmatch(str(database or '')):
+        raise ValueError('baseline upgrade snapshot requires an exact attempt database')
+    raw = command(
+        dc + [
+            'exec', '-T', 'db', 'psql', '-X',
+            '-U', 'sc_test_odoo', '-d', database,
+            '-At', '-v', 'ON_ERROR_STOP=1',
+            '-c', BASELINE_UPGRADE_SNAPSHOT_SQL,
+        ],
+        env,
+    ).stdout.strip()
+    payload = json.loads(raw)
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != {'modules', 'dependencies', 'fields', 'records'}
+        or any(not isinstance(payload[key], list) for key in payload)
+    ):
+        raise ValueError('baseline upgrade snapshot is invalid')
+    return payload
+
+
+def baseline_upgrade_allowlist(snapshot, upgrade_modules):
+    """Allow declared modules and every installed reverse dependency they upgrade."""
+    declared = {
+        module
+        for module in upgrade_modules
+        if isinstance(module, str)
+        and re.fullmatch('[a-z][a-z0-9_]*', module)
+    }
+    dependencies = snapshot.get('dependencies')
+    modules = snapshot.get('modules')
+    if (
+        len(declared) != len(tuple(upgrade_modules))
+        or not isinstance(dependencies, list)
+        or not isinstance(modules, list)
+    ):
+        raise ValueError('invalid baseline upgrade allowlist inputs')
+    installed = {
+        row.get('name')
+        for row in modules
+        if (
+            isinstance(row, dict)
+            and isinstance(row.get('name'), str)
+            and row.get('state') == 'installed'
+        )
+    }
+    if not declared <= installed:
+        raise ValueError('baseline upgrade requires installed modules')
+    dependents = {}
+    for row in dependencies:
+        if not isinstance(row, dict):
+            raise ValueError('invalid baseline module dependency')
+        module = row.get('module')
+        dependency = row.get('dependency')
+        if not isinstance(module, str) or not isinstance(dependency, str):
+            raise ValueError('invalid baseline module dependency')
+        if module in installed:
+            dependents.setdefault(dependency, set()).add(module)
+    allowed = set(declared)
+    pending = list(declared)
+    while pending:
+        dependency = pending.pop()
+        for module in dependents.get(dependency, ()):
+            if module not in allowed:
+                allowed.add(module)
+                pending.append(module)
+    return tuple(sorted(allowed))
+
+
+def _module_metadata(snapshot):
+    modules = {}
+    dependencies = {}
+    records = {}
+    for row in snapshot['modules']:
+        if not isinstance(row, dict) or not isinstance(row.get('name'), str):
+            raise ValueError('invalid baseline module metadata')
+        modules[row['name']] = (
+            row.get('state'),
+            row.get('version'),
+        )
+    for row in snapshot['dependencies']:
+        if not isinstance(row, dict):
+            raise ValueError('invalid baseline module dependency')
+        module = row.get('module')
+        dependency = row.get('dependency')
+        if not isinstance(module, str) or not isinstance(dependency, str):
+            raise ValueError('invalid baseline module dependency')
+        dependencies.setdefault(module, []).append((
+            dependency,
+            bool(row.get('auto_install_required')),
+        ))
+    for row in snapshot['records']:
+        if not isinstance(row, dict):
+            raise ValueError('invalid baseline XML identity')
+        module = row.get('module')
+        name = row.get('name')
+        model = row.get('model')
+        res_id = row.get('res_id')
+        if (
+            not isinstance(module, str)
+            or not isinstance(name, str)
+            or not isinstance(model, str)
+            or not isinstance(res_id, int)
+        ):
+            raise ValueError('invalid baseline XML identity')
+        records.setdefault(module, []).append((
+            name,
+            model,
+            res_id,
+            bool(row.get('noupdate')),
+        ))
+    return {
+        'modules': modules,
+        'dependencies': {
+            module: tuple(sorted(values))
+            for module, values in dependencies.items()
+        },
+        'records': {
+            module: tuple(sorted(values))
+            for module, values in records.items()
+        },
+    }
+
+
+def _field_metadata(snapshot):
+    fields = {}
+    for row in snapshot['fields']:
+        if not isinstance(row, dict):
+            raise ValueError('invalid baseline field metadata')
+        model = row.get('model')
+        name = row.get('name')
+        modules = row.get('modules')
+        if (
+            not isinstance(model, str)
+            or not isinstance(name, str)
+            or not isinstance(modules, str)
+        ):
+            raise ValueError('invalid baseline field metadata')
+        owners = frozenset(
+            module for module in modules.split(',') if module
+        )
+        key = (model, name)
+        if key in fields:
+            raise ValueError('duplicate baseline field metadata')
+        fields[key] = (
+            (
+                row.get('ttype'),
+                row.get('relation'),
+                row.get('relation_field'),
+                bool(row.get('store')),
+                bool(row.get('required')),
+                bool(row.get('readonly')),
+                row.get('state'),
+            ),
+            owners,
+        )
+    return fields
+
+
+def validate_baseline_upgrade(before, after, upgrade_modules):
+    """Fail only when an upgrade changes module ownership outside its declared closure."""
+    allowed = baseline_upgrade_allowlist(before, upgrade_modules)
+    allowed_set = set(allowed)
+    before_metadata = _module_metadata(before)
+    after_metadata = _module_metadata(after)
+    before_fields = _field_metadata(before)
+    after_fields = _field_metadata(after)
+    violations = []
+    changed = set(upgrade_modules)
+    inventory_changed = (
+        set(before_metadata['modules']) ^ set(after_metadata['modules'])
+    )
+    changed.update(inventory_changed)
+    if inventory_changed:
+        violations.append(
+            'module inventory changed: '
+            + ','.join(sorted(inventory_changed))
+        )
+    for module in set(before_metadata['modules']) & set(after_metadata['modules']):
+        before_module = before_metadata['modules'][module]
+        after_module = after_metadata['modules'][module]
+        if before_module != after_module:
+            changed.add(module)
+            if module not in allowed_set:
+                violations.append(
+                    f'{module}: module state/version changed'
+                )
+        if before_module[0] == 'installed' and after_module[0] != 'installed':
+            violations.append(
+                f'{module}: installed module left installed state'
+            )
+    for category in ('dependencies', 'records'):
+        for module in (
+            set(before_metadata[category])
+            | set(after_metadata[category])
+        ):
+            if (
+                before_metadata[category].get(module, ())
+                != after_metadata[category].get(module, ())
+            ):
+                changed.add(module)
+                if module not in allowed_set:
+                    violations.append(
+                        f'{module}: {category} changed outside upgrade closure'
+                    )
+    for field in set(before_fields) | set(after_fields):
+        before_field = before_fields.get(field)
+        after_field = after_fields.get(field)
+        if before_field == after_field:
+            continue
+        owners = set()
+        if before_field is not None:
+            owners.update(before_field[1])
+        if after_field is not None:
+            owners.update(after_field[1])
+        changed.update(owner for owner in owners if owner in allowed_set)
+        if owners.isdisjoint(allowed_set):
+            violations.append(
+                f'{field[0]}.{field[1]}: field metadata changed outside upgrade closure'
+            )
+    if violations:
+        raise ValueError(
+            'baseline upgrade escaped declared module closure: '
+            + '; '.join(sorted(set(violations)))
+        )
+    return {
+        'status': 'passed',
+        'allowed_modules': list(allowed),
+        'changed_modules': sorted(changed),
+    }
+
+
 def template_database_comment(dc, env, template_database):
     return command(
         dc + ['exec', '-T', 'db', 'psql', '-U', 'sc_test_odoo', '-d', 'postgres', '-Atc',
@@ -1508,6 +1793,8 @@ def run_local(argv, counters):
             previous_identity = None
             template_upgrade_modules = ()
             template_upgrade_source_asset = None
+            template_baseline_guard = None
+            template_baseline_snapshot = None
             compatible_asset_compatibility = None
             requested_module_installed = False
             if args.reuse_database:
@@ -1823,6 +2110,13 @@ def run_local(argv, counters):
                             ],
                             runtime_env,
                         )
+                        template_baseline_snapshot = (
+                            baseline_upgrade_snapshot(
+                                dc,
+                                runtime_env,
+                                database,
+                            )
+                        )
                     prepare_carrier = (
                         identity['COMPOSE_PROJECT_NAME'] + '-prepare-' + output.name
                     )
@@ -1886,6 +2180,15 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         )
                     check_frozen(env, head_before, source_before)
                     if template_upgrade_modules:
+                        template_baseline_guard = validate_baseline_upgrade(
+                            template_baseline_snapshot,
+                            baseline_upgrade_snapshot(
+                                dc,
+                                runtime_env,
+                                database,
+                            ),
+                            template_upgrade_modules,
+                        )
                         unread = ()
                         installation_sources, source_manifest = (
                             product_template_installation_identity(
@@ -2131,6 +2434,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 template_upgrade_source_key=(
                     previous_key if template_upgrade_modules else None
                 ),
+                template_baseline_guard=template_baseline_guard,
                 template_baseline_main_sha=baseline_main_commit,
                 template_baseline_registered=baseline_registered,
                 template_identity_file=(

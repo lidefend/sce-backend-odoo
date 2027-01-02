@@ -32,6 +32,16 @@ MODULE_FILE_INPUTS = {
     },
 }
 
+def template_installation_source_names(paths):
+    """Keep only files that can contribute to the installed Odoo database."""
+    return {
+        name
+        for name in paths
+        if name.startswith(
+            template_archive.DATABASE_INSTALLATION_PREFIXES
+        )
+    }
+
 
 # Resolve the mounted OCA add-ons at the same depth as Odoo's --addons-path.
 ADDON_ROOTS = ("addons", "demo_addons", "addons_external/oca_server_ux", "addons_external")
@@ -220,12 +230,15 @@ def product_template_installation_identity(
     paths = {name for name in paths if name}
     prefixes = tuple(directory + '/' for directory in hidden_tests)
     visible = {name for name in paths if not name.startswith(prefixes)}
+    installation_visible = template_installation_source_names(visible)
     # Never trust the sidecar by itself. The database comment commits to the
     # exact exclusion set, names and modes as well as every other input byte.
     excluded = set(unread)
-    if excluded and not excluded <= (visible & runtime_candidates(root)):
+    if excluded and not excluded <= (
+        installation_visible & runtime_candidates(root)
+    ):
         raise ValueError("invalid deferred input set")
-    included = sorted(visible - excluded)
+    included = sorted(installation_visible - excluded)
     entries = template_archive.installation_source_entries(root, included)
     sources = template_archive.installation_source_entries_digest(entries)
     identity = [sources, hidden_tests]
@@ -264,6 +277,13 @@ def product_template_installation_identity(
         for name in sorted(paths)
         if name.startswith(prefixes)
     ]
+    excluded_inputs.extend(
+        {
+            'path': name,
+            'reason': 'not_database_installation_input',
+        }
+        for name in sorted(visible - installation_visible)
+    )
     excluded_inputs.extend(
         {
             'path': name,

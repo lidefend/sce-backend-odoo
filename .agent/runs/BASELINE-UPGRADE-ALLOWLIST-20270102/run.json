@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "id": "BASELINE-UPGRADE-ALLOWLIST-20270102",
+  "branch": "feature/baseline-upgrade-allowlist-20270102",
+  "goal": ".agent/goals/BASELINE-UPGRADE-ALLOWLIST-20270102.yaml",
+  "record": "docs/ops/iterations/baseline_upgrade_allowlist_20270102.md",
+  "status": "active",
+  "baseline_sha": "620cc4a760cea3719e9610c82d41e319c342a6e5",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BASELINE-UPGRADE-ALLOWLIST-20270102.yaml",
+    ".agent/runs/BASELINE-UPGRADE-ALLOWLIST-20270102/run.json",
+    "docs/ops/iterations/baseline_upgrade_allowlist_20270102.md",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "focused runner unit coverage; an isolated template upgrade is verified separately after the lane is registered"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "验证基线升级归属、依赖闭包和拒绝闭包外漂移。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地共享基线升级归属，不改变正式资格义务。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "local_test_tooling_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交基线升级归属与数据库模板输入边界修复，完成精确 HEAD 远端检查并合入主线。"
+}

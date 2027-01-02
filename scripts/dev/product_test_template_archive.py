@@ -116,13 +116,25 @@ INSTALL_FILES = {
     "scripts/dev/local_test_runner.py", "scripts/dev/product_test_template_archive.py",
     "scripts/dev/local_test_inputs.py", "VERSION",
 }
+DATABASE_INSTALLATION_PREFIXES = (
+    "addons/",
+    "demo_addons/",
+    "addons_external/",
+    "customer_addons/",
+    "config/",
+    "docs/product/",
+    "docs/contract/",
+)
 
 
 def installation_source_entries(root, paths):
     """Return the exact per-path inputs committed by the installation digest."""
     entries = {}
     for name in paths:
-        if name not in INSTALL_FILES and not name.startswith(("addons/", "demo_addons/", "addons_external/")):
+        if (
+            name not in INSTALL_FILES
+            and not name.startswith(DATABASE_INSTALLATION_PREFIXES)
+        ):
             continue
         path = root / name
         if path.is_symlink():
