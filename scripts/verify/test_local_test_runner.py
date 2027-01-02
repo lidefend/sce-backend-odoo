@@ -170,6 +170,8 @@ class LocalTestRunnerTest(unittest.TestCase):
             ('SC_NATIVE_FIELD_SCOPE', {'mapping_status': 'blocked', 'blocked_reasons': [detail]}, detail),
             ('SC_CONFIGURATION_FACT_SCOPE', {'paths': ['views/item.xml'],
                                              'unresolved_fact_scope': 'ParseError: mismatched tag'}, 'views/item.xml'),
+            ('SC_CONFIGURATION_FACT_SCOPE', {'paths': ['views/item.xml'],
+                                             'unresolved_fact_scope': 'removed field declaration requires installed-value mapping: views/item.xml'}, 'views/item.xml'),
         ]:
             with self.subTest(key=key), patch.dict(os.environ, {key: json.dumps(scope)}, clear=True), \
                     patch.object(runner, 'managed_runtime') as runtime, patch('builtins.print') as output:
@@ -177,9 +179,12 @@ class LocalTestRunnerTest(unittest.TestCase):
                 runtime.assert_not_called()
                 self.assertIn(diagnostic, output.call_args.args[0])
 
-    def test_unknown_installed_scope_is_deferred(self):
-        runner.check_static_fact_errors({'unresolved_fact_scope': 'record lifecycle requires explicit mapping'},
-                                        {'mapping_status': 'ready'})
+    def test_unresolved_configuration_scope_fails_static_but_unknown_native_field_defers(self):
+        with self.assertRaisesRegex(ValueError, 'record lifecycle requires explicit mapping'):
+            runner.check_static_fact_errors(
+                {'unresolved_fact_scope': 'record lifecycle requires explicit mapping'},
+                {'mapping_status': 'ready'},
+            )
         runner.check_static_fact_errors(None, None)
         runner.check_static_fact_errors(None, {'mapping_status': 'blocked', 'blocked_reasons': [
             'module: dependency closure is not statically resolvable']})

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7e91721b9bbc5c84ad531d7bd60bbad8ddcc14a4",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/P4-VALIDATION-FASTFAIL-PRECISION-20270102.yaml",
+    ".agent/runs/P4-VALIDATION-FASTFAIL-PRECISION-20270102/run.json",
+    "docs/ops/iterations/p4_validation_fastfail_precision_20270102.md",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "focused offline selector and local test runner validation; no product database mutation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed.odoo.tests.unit && make verify.frontend.dev.incremental.unit",
+      "reason": "验证静态硬阻断和按方法收敛选测，不启动 Odoo 数据库或浏览器。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P4 验证工具改动须在精确候选 HEAD 对当前 main 的必需检查中集成。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "本批只修复本地验证前置阻断和选测粒度，不改变正式发布资格。"
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "checks": {
+    "local_test_runner_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    },
+    "incremental_selector_unit": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交 P4 修复和踩坑记录，发布精确 HEAD PR 并等待远端必需检查。",
+  "id": "P4-VALIDATION-FASTFAIL-PRECISION-20270102",
+  "branch": "feature/p4-validation-fastfail-precision-20270102",
+  "status": "active",
+  "goal": ".agent/goals/P4-VALIDATION-FASTFAIL-PRECISION-20270102.yaml",
+  "record": "docs/ops/iterations/p4_validation_fastfail_precision_20270102.md"
+}

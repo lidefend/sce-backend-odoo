@@ -1,0 +1,22 @@
+schema_version: 1
+goal:
+  id: P4-VALIDATION-FASTFAIL-PRECISION-20270102
+  title: 配置验证前置阻断与文件级选测收敛
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地配置事实验证与增量选测路由
+  module:
+  - scripts/dev
+  - scripts/verify
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 未映射的配置字段变化在数据库启动前阻断；按真实方法依赖收敛整文件选测，避免无关付款审批目标。
+  why_here: 配置事实对账和本地选测均属于 P4 验证基础设施，不属于施工产品语义。
+  blast_radius:
+    exclusions:
+    - Odoo 产品模型、数据库、产品契约、权限和前端运行逻辑
+    - 正式产品事实门禁的运行时对账断言
+  acceptance:
+  - 配置事实范围存在 unresolved_fact_scope 时在 managed runtime 和模板前失败
+  - project_core 中仅项目执行计划方法变化时不选择付款审批状态机检查
+  - project_core 中付款生命周期相关方法变化时仍选择付款审批状态机检查
+  - 既有产品事实闭环验证继续通过

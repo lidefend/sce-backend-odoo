@@ -1436,3 +1436,19 @@
 - 必须：工作树创建准备必须通过 git common dir 解析主工作树 .env.dev；回归测试必须覆盖从 linked 工作树求值，不能只检查 make 文本。
 - 验证：make verify.workspace.worktree.guard：154 tests OK，包含 linked worktree 主仓 ENV_FILE 解析与创建后准备参数强绑定。
 - 来源：make/codex.mk WORKTREE_PREPARE_ENV_FILE；scripts/ops/test_safe_worktree_create.py；.runtime/frontend-dev-validation/executions/20270102T040556Z-2247625-698734009/receipt.json
+
+### PIT-178 — 未映射配置范围被推迟到模板和数据库运行态
+
+- 现象：视图删除字段声明后，静态分类已产出 unresolved_fact_scope，但本地 runner 仍启动模板与 ORM，数分钟后才在配置对账失败。
+- 根因：check_static_fact_errors 只对语法解析错误 fail-closed，对 removed field declaration、未知生命周期等配置映射缺口继续放行到运行态。
+- 必须：任何非空 unresolved_fact_scope 都必须在 managed runtime、模板准备和数据库启动前阻断，并明确要求补齐静态映射。
+- 验证：verify.changed.odoo.tests.unit 覆盖 ParseError 与 removed field declaration 均在 managed_runtime 前失败。
+- 来源：scripts/dev/local_test_runner.py check_static_fact_errors；scripts/verify/test_local_test_runner.py
+
+### PIT-179 — 整文件选测把无关产品方法变化扩成付款审批检查
+
+- 现象：只修改 project_core 的项目执行计划方法，ci.local.iteration 仍选择 verify.payment.approval_state_machine.unit；只改 finalize 测试中的执行计划断言，仍选择页面 finalize 与契约装配器。
+- 根因：路径规则按整个文件绑定目标，没有在已绑定主线基线时用实际变化方法判断目标是否可达。
+- 必须：已知整文件规则必须结合 iteration_base 与实际 changed methods 收敛；无法解析、无方法变化或无基线时继续保守选测。
+- 验证：verify.frontend.dev.incremental.unit 409 项通过；实际 #1556 变更集只读重放不再选择付款审批和契约装配器，相关方法变化仍保留对应目标。
+- 来源：scripts/verify/frontend_dev_incremental.py METHOD_SCOPED_FILE_TARGETS；scripts/verify/test_frontend_dev_incremental.py
