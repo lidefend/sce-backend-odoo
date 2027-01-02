@@ -1,0 +1,23 @@
+schema_version: 1
+goal:
+  id: BASELINE-UPGRADE-ALLOWLIST-20270102
+  title: 基线升级只允许当前候选变更闭包内的数据库变化
+  status: active
+  formal_product_layer: P4
+  layer_target: 本地测试数据库基线升级归属校验
+  module:
+  - scripts/dev
+  standard_vs_user_specific: generic_engineering_execution_mechanism
+  objective: 允许候选完整改变其声明模块及依赖链，同时拒绝变更闭包外的意外模块和模块元数据变化。
+  why_here: 候选升级与基线隔离属于 P4 测试执行基础设施。
+  blast_radius:
+    exclusions:
+    - 产品模型、契约、权限和前端
+    - 禁止当前候选改变产品事实
+    - 正式版本资格
+  acceptance:
+  - 允许集合由本次声明升级模块和基线依赖图的反向依赖闭包动态生成
+  - 完整改变核心模块时允许其整条已安装依赖链发生变化
+  - 变更闭包外的模块状态、版本、依赖和模块归属元数据不得漂移
+  - 纯测试编排、治理记录、前端和运维文档变化不改变数据库模板身份
+  - 回执记录允许模块、实际变化模块和校验结论，不在回执中冻结旧产品事实

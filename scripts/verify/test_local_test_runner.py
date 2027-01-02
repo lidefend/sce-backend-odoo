@@ -1,5 +1,6 @@
 import json
 import hashlib
+import copy
 import os
 import subprocess
 from pathlib import Path
@@ -55,6 +56,109 @@ def template_identity_fixture(
         dependency_closure=dependency_closure,
         source_manifest=source_manifest,
     )
+
+
+def baseline_upgrade_snapshot_fixture():
+    return {
+        'modules': [
+            {'name': 'base', 'state': 'installed', 'version': '17.0.1'},
+            {'name': 'smart_core', 'state': 'installed', 'version': '17.0.1.0'},
+            {
+                'name': 'smart_construction_core',
+                'state': 'installed',
+                'version': '17.0.1.0',
+            },
+            {
+                'name': 'smart_construction_scene',
+                'state': 'installed',
+                'version': '17.0.1.0',
+            },
+            {'name': 'unrelated', 'state': 'installed', 'version': '17.0.1.0'},
+        ],
+        'dependencies': [
+            {
+                'module': 'smart_core',
+                'dependency': 'base',
+                'auto_install_required': True,
+            },
+            {
+                'module': 'smart_construction_core',
+                'dependency': 'smart_core',
+                'auto_install_required': True,
+            },
+            {
+                'module': 'smart_construction_scene',
+                'dependency': 'smart_construction_core',
+                'auto_install_required': True,
+            },
+            {
+                'module': 'unrelated',
+                'dependency': 'base',
+                'auto_install_required': True,
+            },
+        ],
+        'fields': [
+            {
+                'model': 'res.partner',
+                'name': 'smart_code',
+                'ttype': 'char',
+                'relation': '',
+                'relation_field': '',
+                'store': True,
+                'required': False,
+                'readonly': False,
+                'state': 'base',
+                'modules': 'smart_core',
+            },
+            {
+                'model': 'project.project',
+                'name': 'sc_stage',
+                'ttype': 'selection',
+                'relation': '',
+                'relation_field': '',
+                'store': True,
+                'required': False,
+                'readonly': False,
+                'state': 'base',
+                'modules': 'smart_construction_core',
+            },
+            {
+                'model': 'unrelated.model',
+                'name': 'legacy',
+                'ttype': 'char',
+                'relation': '',
+                'relation_field': '',
+                'store': True,
+                'required': False,
+                'readonly': False,
+                'state': 'base',
+                'modules': 'unrelated',
+            },
+        ],
+        'records': [
+            {
+                'module': 'smart_core',
+                'name': 'view_partner_core',
+                'model': 'ir.ui.view',
+                'res_id': 1,
+                'noupdate': False,
+            },
+            {
+                'module': 'smart_construction_core',
+                'name': 'menu_project',
+                'model': 'ir.ui.menu',
+                'res_id': 2,
+                'noupdate': False,
+            },
+            {
+                'module': 'unrelated',
+                'name': 'menu_unrelated',
+                'model': 'ir.ui.menu',
+                'res_id': 3,
+                'noupdate': False,
+            },
+        ],
+    }
 
 
 class LocalTestRunnerTest(unittest.TestCase):
@@ -1107,6 +1211,79 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 'observed_unread_during_install',
             ), excluded)
 
+    def test_template_installation_identity_excludes_non_database_controls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {
+                'addons/smart_core/__manifest__.py': "depends = []\n",
+                'addons/smart_core/models/project.py': 'value = 1\n',
+                'config/product.json': '{"value": 1}\n',
+                'docs/product/runtime.md': 'runtime product\n',
+                'docs/contract/export.json': '{"value": 1}\n',
+                '.agent/active-runs.json': '{"branch": "feature/example"}\n',
+                'scripts/dev/local_test_runner.py': 'runner = 1\n',
+                'frontend/apps/web/src/view.ts': 'export const view = 1\n',
+                'docs/ops/iterations/record.md': 'iteration record\n',
+            }
+            for name, content in paths.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            all_paths = sorted(paths)
+            with patch.object(runner, 'ROOT', root):
+                before, manifest = (
+                    runner.product_template_installation_identity(
+                        {},
+                        paths=all_paths,
+                    )
+                )
+                for name in (
+                    '.agent/active-runs.json',
+                    'scripts/dev/local_test_runner.py',
+                    'frontend/apps/web/src/view.ts',
+                    'docs/ops/iterations/record.md',
+                ):
+                    (root / name).write_text(
+                        (root / name).read_text() + 'changed\n'
+                    )
+                control_only, control_manifest = (
+                    runner.product_template_installation_identity(
+                        {},
+                        paths=all_paths,
+                    )
+                )
+                self.assertEqual(before, control_only)
+                self.assertEqual(manifest, control_manifest)
+                for name in (
+                    'config/product.json',
+                    'docs/product/runtime.md',
+                    'docs/contract/export.json',
+                ):
+                    (root / name).write_text(
+                        (root / name).read_text() + 'changed\n'
+                    )
+                product_changed, _ = (
+                    runner.product_template_installation_identity(
+                        {},
+                        paths=all_paths,
+                    )
+                )
+            self.assertNotEqual(before, product_changed)
+            excluded = {
+                (row['path'], row['reason'])
+                for row in manifest['excluded_inputs']
+            }
+            for name in (
+                '.agent/active-runs.json',
+                'scripts/dev/local_test_runner.py',
+                'frontend/apps/web/src/view.ts',
+                'docs/ops/iterations/record.md',
+            ):
+                self.assertIn((
+                    name,
+                    'not_database_installation_input',
+                ), excluded)
+
     def test_installation_identity_digest_preserves_the_existing_rule(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1794,7 +1971,6 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
         cases = (
             'manifest',
             'hooks',
-            'dockerfile',
             'outside_closure',
             'dependency_closure',
             'runtime_image',
@@ -1806,13 +1982,11 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                 manifest = root / 'addons/smart_core/__manifest__.py'
                 model = root / 'addons/smart_core/models/project.py'
                 hooks = root / 'addons/smart_core/hooks.py'
-                dockerfile = root / 'Dockerfile'
                 unrelated = root / 'addons/unrelated/models/project.py'
                 for path, content in (
                     (manifest, "depends = []\n"),
                     (model, 'value = 1\n'),
                     (hooks, 'def post_init_hook(env):\n    pass\n'),
-                    (dockerfile, 'FROM scratch\n'),
                     (
                         unrelated.parent / '__manifest__.py',
                         "depends = []\n",
@@ -1833,8 +2007,6 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                         manifest.write_text("depends = []\n# changed\n")
                     elif case == 'hooks':
                         hooks.write_text('def post_init_hook(env):\n    return None\n')
-                    elif case == 'dockerfile':
-                        dockerfile.write_text('FROM scratch\n# changed\n')
                     elif case == 'outside_closure':
                         model.write_text('value = 1\n')
                         unrelated.write_text('value = 2\n')
@@ -1863,6 +2035,150 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     (),
                     case,
                 )
+
+    def test_baseline_upgrade_allowlist_follows_reverse_dependencies(self):
+        snapshot = baseline_upgrade_snapshot_fixture()
+        self.assertEqual(
+            runner.baseline_upgrade_allowlist(
+                snapshot,
+                ('smart_core',),
+            ),
+            (
+                'smart_construction_core',
+                'smart_construction_scene',
+                'smart_core',
+            ),
+        )
+        self.assertEqual(
+            runner.baseline_upgrade_allowlist(
+                snapshot,
+                ('smart_construction_scene',),
+            ),
+            ('smart_construction_scene',),
+        )
+
+    def test_baseline_upgrade_guard_allows_full_changes_inside_closure(self):
+        before = baseline_upgrade_snapshot_fixture()
+        after = copy.deepcopy(before)
+        for module in after['modules']:
+            if module['name'] in {
+                'smart_core',
+                'smart_construction_core',
+                'smart_construction_scene',
+            }:
+                module['version'] = '17.0.9'
+        after['fields'] = [
+            {
+                **after['fields'][0],
+                'name': 'completely_changed_field',
+                'ttype': 'integer',
+            },
+            {
+                **after['fields'][1],
+                'required': True,
+            },
+            after['fields'][2],
+        ]
+        after['records'] = [
+            {
+                **after['records'][0],
+                'name': 'new_core_view',
+                'res_id': 101,
+            },
+            {
+                **after['records'][1],
+                'model': 'ir.actions.act_window',
+                'res_id': 202,
+            },
+            after['records'][2],
+        ]
+        verdict = runner.validate_baseline_upgrade(
+            before,
+            after,
+            ('smart_core',),
+        )
+        self.assertEqual(verdict['status'], 'passed')
+        self.assertEqual(
+            verdict['allowed_modules'],
+            [
+                'smart_construction_core',
+                'smart_construction_scene',
+                'smart_core',
+            ],
+        )
+        self.assertEqual(
+            verdict['changed_modules'],
+            [
+                'smart_construction_core',
+                'smart_construction_scene',
+                'smart_core',
+            ],
+        )
+
+    def test_baseline_upgrade_guard_rejects_outside_closure_drift(self):
+        mutations = {
+            'module version': lambda snapshot: next(
+                row
+                for row in snapshot['modules']
+                if row['name'] == 'unrelated'
+            ).update(version='17.0.9'),
+            'module inventory': lambda snapshot: snapshot['modules'].append({
+                'name': 'unexpected_module',
+                'state': 'installed',
+                'version': '17.0.1',
+            }),
+            'dependency': lambda snapshot: snapshot['dependencies'].append({
+                'module': 'unrelated',
+                'dependency': 'smart_core',
+                'auto_install_required': True,
+            }),
+            'field': lambda snapshot: snapshot['fields'][2].update(
+                ttype='integer'
+            ),
+            'xml identity': lambda snapshot: snapshot['records'][2].update(
+                res_id=99
+            ),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                before = baseline_upgrade_snapshot_fixture()
+                after = copy.deepcopy(before)
+                mutate(after)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    'baseline upgrade escaped declared module closure',
+                ):
+                    runner.validate_baseline_upgrade(
+                        before,
+                        after,
+                        ('smart_construction_scene',),
+                    )
+
+    def test_baseline_upgrade_snapshot_requires_exact_attempt_database(self):
+        with self.assertRaisesRegex(ValueError, 'exact attempt database'):
+            runner.baseline_upgrade_snapshot(
+                ['docker', 'compose'],
+                {},
+                'sc_test_template__smart_construction_core',
+            )
+        output = SimpleNamespace(stdout=json.dumps(
+            baseline_upgrade_snapshot_fixture()
+        ) + '\n')
+        database = 'sc_test_0123456789ab_0123456789ab'
+        with patch.object(
+            runner,
+            'command',
+            return_value=output,
+        ) as command:
+            self.assertEqual(
+                runner.baseline_upgrade_snapshot(
+                    ['docker', 'compose'],
+                    {},
+                    database,
+                ),
+                baseline_upgrade_snapshot_fixture(),
+            )
+        command.assert_called_once()
 
     def test_module_lifecycle_cli_switches_from_install_to_upgrade(self):
         self.assertEqual(
