@@ -117,14 +117,37 @@ class ProjectProject(models.Model):
 
         window = self.env.ref("smart_construction_core.action_exec_structure_wbs")
         ctx.update(default_project_id=project_id, search_default_project_id=project_id)
+        plan_model = self.env["construction.wbs.plan"]
+        plan = plan_model.search(
+            [
+                ("project_id", "=", project_id),
+                ("active", "=", True),
+                ("state", "=", "published"),
+            ],
+            order="published_at desc, id desc",
+            limit=1,
+        )
+        if not plan:
+            plan = plan_model.search(
+                [
+                    ("project_id", "=", project_id),
+                    ("active", "=", True),
+                    ("state", "in", ["draft", "validated", "adjusting"]),
+                ],
+                order="id desc",
+                limit=1,
+            )
         evaluation = {
             "context": ctx, "uid": self.env.uid, "active_id": project_id,
             "active_ids": [project_id], "active_model": "project.project",
         }
         ctx.update(safe_eval(window.context or "{}", evaluation))
         action = window.read()[0]
+        domain = safe_eval(window.domain or "[]", evaluation)
+        if plan:
+            domain.append(("plan_id", "=", plan.id))
         action.update(
-            context=ctx, domain=safe_eval(window.domain or "[]", evaluation),
+            context=ctx, domain=domain,
             search_view_id=window.search_view_id.id,
         )
         return action

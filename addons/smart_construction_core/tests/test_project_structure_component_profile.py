@@ -91,6 +91,66 @@ class TestProjectStructureComponentProfile(TransactionCase):
         )
         self.assertEqual(action["context"]["hierarchy_levels"], EXPECTED_LEVELS)
 
+    def test_project_entry_exposes_only_the_effective_plan(self):
+        Project = self.env["project.project"]
+        Plan = self.env["construction.wbs.plan"]
+        Work = self.env["construction.work.breakdown"]
+
+        project = Project.create({"name": "执行计划切片"})
+        published = Plan.create({
+            "name": "项目执行计划",
+            "version_code": "V1.0",
+            "project_id": project.id,
+        })
+        published_node = Work.create({
+            "project_id": project.id,
+            "plan_id": published.id,
+            "name": "同名工作包",
+            "code": "WBS-1",
+            "level_type": "work_package",
+        })
+        published.action_validate_plan()
+        published.action_publish_plan()
+        published.action_start_adjustment()
+        revision = Plan.search([("source_plan_id", "=", published.id)], limit=1)
+        revision_node = revision.node_ids
+        self.assertEqual(revision_node.name, published_node.name)
+
+        action = project.action_open_wbs()
+        self.assertEqual(
+            action["domain"],
+            [("project_id", "=", project.id), ("plan_id", "=", published.id)],
+        )
+        self.assertEqual(Work.search(action["domain"]), published_node)
+        self.assertFalse(Work.search(action["domain"]) & revision_node)
+
+        editable_project = Project.create({"name": "仅编制计划"})
+        Plan.create({
+            "name": "首次执行计划",
+            "version_code": "V1.0",
+            "project_id": editable_project.id,
+        })
+        latest_plan = Plan.create({
+            "name": "首次执行计划",
+            "version_code": "V1.1",
+            "project_id": editable_project.id,
+            "state": "adjusting",
+        })
+        latest_node = Work.create({
+            "project_id": editable_project.id,
+            "plan_id": latest_plan.id,
+            "name": "继续编制的工作包",
+            "code": "WBS-1",
+            "level_type": "work_package",
+        })
+
+        editable_action = editable_project.action_open_wbs()
+        self.assertEqual(
+            editable_action["domain"],
+            [("project_id", "=", editable_project.id), ("plan_id", "=", latest_plan.id)],
+        )
+        self.assertEqual(Work.search(editable_action["domain"]), latest_node)
+
     def test_tender_button_lists_only_its_project_structure(self):
         from odoo.exceptions import UserError
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
