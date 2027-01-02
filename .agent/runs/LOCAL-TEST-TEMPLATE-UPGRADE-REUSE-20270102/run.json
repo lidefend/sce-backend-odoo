@@ -18,8 +18,8 @@
     "scripts/verify/test_local_test_runner.py"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "offline unit checks plus worktree-scoped disposable smart_construction template rehearsal"
+    "kind": "offline",
+    "authority": "offline unit checks; worktree-scoped disposable template rehearsal recorded separately"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -85,29 +85,32 @@
         "scripts/ci/test_product_fact_closure_evidence.py",
         "make/ci.mk"
       ]
-    },
-    "template_upgrade_runtime": {
-      "kind": "runtime",
-      "target": "verify.local.test.template.bundle.orm",
-      "inputs": [
-        "make/dev.mk",
-        "scripts/dev/local_test_runner.py",
-        "scripts/dev/local_test_inputs.py",
-        "scripts/dev/product_test_template_archive.py",
-        "scripts/verify/test_local_test_runner.py",
-        "addons/smart_construction_bundle/__manifest__.py",
-        "addons/smart_construction_core/models/core/project_core.py"
+    }
+  },
+  "observations": {
+    "template_upgrade_rehearsal": {
+      "baseline_receipt": ".runtime/test-baseline/1798848566368120138/receipt.json",
+      "cross_worktree_receipt": ".runtime/local-test-template-upgrade/cross-worktree-proof/receipt.json",
+      "baseline_template_key": "adbec1cf185e95295d6301feb39c5cfd84ca8150af195f23348b204ee7383eb6",
+      "baseline_asset": "b3ed9a99958c7b7aa1d4e2c593c349763f6564f837a92a9fd14a5210c32d20c2",
+      "cross_worktree_decision": "reuse:upgrade",
+      "cross_worktree_upgrade_modules": [
+        "smart_construction_core"
       ],
-      "readback": {
-        "artifact": ".runtime/local-test-template-upgrade/bundle-upgrade.log"
-      }
+      "cross_worktree_source_asset": "b3ed9a99958c7b7aa1d4e2c593c349763f6564f837a92a9fd14a5210c32d20c2",
+      "cross_worktree_template_key": "97a7f31488fbf47aa31c4c772ca0e213e6b9f132f2cc5dd3121800b04beb842f",
+      "cross_worktree_asset": "9ab96fa3d55eac9f40e72fc07dab4c63cf3215cd342918c404fa3930f66a29aa",
+      "cross_worktree_tests": 1,
+      "template_restore_seconds": 23.391,
+      "template_upgrade_seconds": 45.013,
+      "template_and_clone_seconds": 76.221
     }
   },
   "blockers": [],
-  "next_exact_step": "实现兼容升级判定与受管升级步骤，证明严格全新安装门禁保持关闭升级捷径。",
+  "next_exact_step": "提交运行证据并完成精确 HEAD 独立复核与当前 main 的必需集成检查。",
   "id": "LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102",
   "branch": "feature/local-test-template-upgrade-reuse-20270102",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102.yaml",
   "record": "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md"
 }

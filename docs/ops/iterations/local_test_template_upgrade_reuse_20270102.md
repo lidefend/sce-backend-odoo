@@ -44,5 +44,22 @@
 
 ## 真实跨工作树回放
 
-待在干净提交上建立一次带兼容描述的共享数据库基线，并从第二个工作树恢复旧库后执行
-模块升级；完成前不宣称运行态规则已经通过。
+- 工作树 A 在同一提交 `3a5d1654b5c4b5f11b9c3d9a0f89ed6f79245f7a` 建立
+  `smart_construction_core` 数据库基线，模板 key
+  `adbec1cf185e95...`，共享资产
+  `b3ed9a99958c7b7aa1d4e2c593c349763f6564f837a92a9fd14a5210c32d20c2`。
+  本次因工具安装控制输入变化执行完整安装，耗时 250.954 秒，1 项 ORM 测试通过。
+- 工作树 B 从同一提交启动，原本没有模板数据库。只在
+  `addons/smart_construction_core/models/core/project_core.py` 加入一条无行为影响的
+  临时注释后运行同一登记测试。
+- B 的决策为 `reuse:upgrade`，共享资产来源为 A 的
+  `b3ed9a99958c...`，实际只升级 `smart_construction_core`；没有升级
+  `smart_core`，没有执行完整安装。恢复耗时 23.391 秒，升级耗时 45.013 秒，
+  模板准备与克隆合计 76.221 秒；ORM 测试 1/1 通过并生成新共享资产
+  `9ab96fa3d55eac...`。
+- 回放结束后临时注释已逐字节还原，验证工作树干净。
+- 原始证据：
+  - `.runtime/local-test-template-upgrade/cross-worktree-proof/receipt.json`
+  - `.runtime/local-test-template-upgrade/cross-worktree-proof/prepare.log`
+  - `.runtime/local-test-template-upgrade/cross-worktree-proof/odoo.log`
+  - `.runtime/local-test-template-upgrade/cross-worktree-proof/command.log`
