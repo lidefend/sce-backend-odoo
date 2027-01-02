@@ -1,0 +1,116 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "95eda09007721a418ac3615daeb900884038be86",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102.yaml",
+    ".agent/runs/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102/run.json",
+    "docs/audit/guard_registry/guard_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md",
+    "make/dev.mk",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/verify/test_product_test_template_archive.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline unit checks; worktree-scoped disposable template rehearsal recorded separately"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "先验证模板兼容判定、严格全新安装边界和受管一次性升级回放。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "精确 HEAD 对当前 main 的必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "本批不改变共享产品契约，既有交接契约保持不变。"
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "runner_unit": {
+      "kind": "offline",
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_local_development_lifecycle.py"
+      ]
+    },
+    "archive_runner_unit": {
+      "kind": "offline",
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/product_test_template_archive.py",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
+      ]
+    },
+    "product_fact_guard": {
+      "kind": "offline",
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "observations": {
+    "template_upgrade_rehearsal": {
+      "baseline_receipt": ".runtime/test-baseline/1798848566368120138/receipt.json",
+      "cross_worktree_receipt": ".runtime/local-test-template-upgrade/cross-worktree-proof/receipt.json",
+      "baseline_template_key": "adbec1cf185e95295d6301feb39c5cfd84ca8150af195f23348b204ee7383eb6",
+      "baseline_asset": "b3ed9a99958c7b7aa1d4e2c593c349763f6564f837a92a9fd14a5210c32d20c2",
+      "cross_worktree_decision": "reuse:upgrade",
+      "cross_worktree_upgrade_modules": [
+        "smart_construction_core"
+      ],
+      "cross_worktree_source_asset": "b3ed9a99958c7b7aa1d4e2c593c349763f6564f837a92a9fd14a5210c32d20c2",
+      "cross_worktree_template_key": "97a7f31488fbf47aa31c4c772ca0e213e6b9f132f2cc5dd3121800b04beb842f",
+      "cross_worktree_asset": "9ab96fa3d55eac9f40e72fc07dab4c63cf3215cd342918c404fa3930f66a29aa",
+      "cross_worktree_tests": 1,
+      "template_restore_seconds": 23.391,
+      "template_upgrade_seconds": 45.013,
+      "template_and_clone_seconds": 76.221
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "提交运行证据并完成精确 HEAD 独立复核与当前 main 的必需集成检查。",
+  "id": "LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102",
+  "branch": "feature/local-test-template-upgrade-reuse-20270102",
+  "status": "verification_pending",
+  "goal": ".agent/goals/LOCAL-TEST-TEMPLATE-UPGRADE-REUSE-20270102.yaml",
+  "record": "docs/ops/iterations/local_test_template_upgrade_reuse_20270102.md"
+}

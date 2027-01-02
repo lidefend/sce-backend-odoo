@@ -269,6 +269,55 @@ def validated_archive(directory, identity):
     return dump
 
 
+def validated_compatibility(directory, *, verify_dump=True):
+    """Read a compact upgrade compatibility document bound by the asset manifest."""
+    manifest = directory / "identity.json"
+    compatibility_file = directory / "compatibility.json"
+    dump = directory / "template.dump"
+    try:
+        if (
+            not manifest.is_file()
+            or not compatibility_file.is_file()
+            or manifest.is_symlink()
+            or compatibility_file.is_symlink()
+            or not dump.is_file()
+            or dump.is_symlink()
+            or manifest.stat().st_size > 4096
+            or compatibility_file.stat().st_size > 65536
+        ):
+            return None
+        evidence = json.loads(manifest.read_text(encoding="utf-8"))
+        identity = evidence.get("identity")
+        if (
+            not isinstance(evidence, dict)
+            or evidence.get("version") != ARCHIVE_VERSION
+            or not isinstance(identity, str)
+            or not IDENTITY_RE.fullmatch(identity)
+            or not IDENTITY_RE.fullmatch(
+                str(evidence.get("compatibility_sha256") or "")
+            )
+            or evidence.get("compatibility_sha256")
+            != file_digest(compatibility_file)
+            or (
+                verify_dump
+                and evidence.get("dump_sha256") != file_digest(dump)
+            )
+        ):
+            return None
+        compatibility = json.loads(
+            compatibility_file.read_text(encoding="utf-8")
+        )
+        if (
+            not isinstance(compatibility, dict)
+            or compatibility.get("schema")
+            != "local-test-template-upgrade-compatibility/v1"
+        ):
+            return None
+        return compatibility
+    except (OSError, ValueError):
+        return None
+
+
 def restore_template(directory, identity, pg, env, database, installed, *, command):
     archive = validated_archive(directory, identity)
     if archive is None:
@@ -307,12 +356,24 @@ def _contains_credentials(pg, dump, env, secrets):
         return decoded.wait() != 0
 
 
-def _export_archive(directory, identity, pg, env, database, profile):
+def _export_archive(
+    directory,
+    identity,
+    pg,
+    env,
+    database,
+    profile,
+    compatibility=None,
+):
     directory.mkdir(mode=0o700, exist_ok=True)
     dump = directory / "template.dump"
     manifest = directory / "identity.json"
+    compatibility_file = directory / "compatibility.json"
     scratch = directory / "template.dump.tmp"
-    if any(path.is_symlink() for path in (dump, manifest, scratch)):
+    if any(
+        path.is_symlink()
+        for path in (dump, manifest, compatibility_file, scratch)
+    ):
         return False
     try:
         with scratch.open("wb") as stream:
@@ -325,11 +386,23 @@ def _export_archive(directory, identity, pg, env, database, profile):
             return False
         digest = file_digest(scratch)
         scratch.replace(dump)
-        _write_json_atomic(manifest, {
+        payload = {
             "version": ARCHIVE_VERSION,
             "identity": identity,
             "dump_sha256": digest,
-        })
+        }
+        if compatibility is not None:
+            encoded = json.dumps(
+                compatibility,
+                sort_keys=True,
+            ).encode("utf-8")
+            if len(encoded) > 65536:
+                return False
+            _write_json_atomic(compatibility_file, compatibility)
+            payload["compatibility_sha256"] = file_digest(
+                compatibility_file
+            )
+        _write_json_atomic(manifest, payload)
         return True
     except (OSError, subprocess.SubprocessError):
         return False
@@ -337,10 +410,26 @@ def _export_archive(directory, identity, pg, env, database, profile):
         scratch.unlink(missing_ok=True)
 
 
-def export_template(directory, identity, pg, env, database, profile):
+def export_template(
+    directory,
+    identity,
+    pg,
+    env,
+    database,
+    profile,
+    compatibility=None,
+):
     if os.environ.get("GITHUB_REF") != "refs/heads/main" and not scoped_pull_request_cache():
         return False
-    return _export_archive(directory, identity, pg, env, database, profile)
+    return _export_archive(
+        directory,
+        identity,
+        pg,
+        env,
+        database,
+        profile,
+        compatibility=compatibility,
+    )
 
 
 def _write_json_atomic(path, value, *, mode=0o600):
@@ -529,7 +618,15 @@ class LocalTemplateAssetStore:
                 command=command,
             )
 
-    def publish(self, identity, pg, env, database, profile):
+    def publish(
+        self,
+        identity,
+        pg,
+        env,
+        database,
+        profile,
+        compatibility=None,
+    ):
         directory = self._asset_directory(identity)
         with self._lock("asset_" + identity, exclusive=True):
             if validated_archive(directory, identity) is not None:
@@ -543,6 +640,11 @@ class LocalTemplateAssetStore:
             ))
             published = False
             try:
+                export_compatibility = (
+                    {"compatibility": compatibility}
+                    if compatibility is not None
+                    else {}
+                )
                 if not _export_archive(
                     staging,
                     identity,
@@ -550,11 +652,18 @@ class LocalTemplateAssetStore:
                     env,
                     database,
                     profile,
+                    **export_compatibility,
                 ):
                     return False
                 if validated_archive(staging, identity) is None:
                     return False
-                for path in (staging / "template.dump", staging / "identity.json"):
+                for path in (
+                    staging / "template.dump",
+                    staging / "compatibility.json",
+                    staging / "identity.json",
+                ):
+                    if not path.exists():
+                        continue
                     with path.open("r+b") as stream:
                         os.fsync(stream.fileno())
                 _make_immutable(staging, include_root=False)
@@ -571,6 +680,47 @@ class LocalTemplateAssetStore:
             finally:
                 if staging.exists():
                     _remove_store_path(staging)
+
+    def compatible_assets(self):
+        """Return content-addressed assets whose compatibility metadata validates."""
+        candidates = []
+        if not self.assets.is_dir():
+            return candidates
+        for shard in sorted(self.assets.iterdir()):
+            if not shard.is_dir() or shard.is_symlink():
+                continue
+            for directory in sorted(shard.iterdir()):
+                if (
+                    not directory.is_dir()
+                    or directory.is_symlink()
+                    or not IDENTITY_RE.fullmatch(directory.name)
+                ):
+                    continue
+                with self._lock(
+                    "asset_" + directory.name,
+                    exclusive=False,
+                    blocking=False,
+                ) as acquired:
+                    if not acquired:
+                        continue
+                    compatibility = validated_compatibility(
+                        directory,
+                        verify_dump=False,
+                    )
+                    if compatibility is None:
+                        continue
+                    candidates.append((
+                        directory.stat().st_mtime_ns,
+                        directory.name,
+                        compatibility,
+                    ))
+        return [
+            (identity, compatibility)
+            for _mtime, identity, compatibility in sorted(
+                candidates,
+                reverse=True,
+            )
+        ]
 
     def _quarantine(self, directory, identity):
         target = self.trash / (

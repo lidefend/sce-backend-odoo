@@ -13,15 +13,28 @@ from scripts.dev import product_test_template_archive as archive
 
 
 class TestProductTestTemplateArchive(unittest.TestCase):
-    def write_asset(self, directory, identity, payload=b"fixture"):
+    def write_asset(
+        self,
+        directory,
+        identity,
+        payload=b"fixture",
+        compatibility=None,
+    ):
         directory.mkdir(parents=True, exist_ok=True)
         dump = directory / "template.dump"
         dump.write_bytes(payload)
-        (directory / "identity.json").write_text(json.dumps({
+        manifest = {
             "version": archive.ARCHIVE_VERSION,
             "identity": identity,
             "dump_sha256": archive.file_digest(dump),
-        }))
+        }
+        if compatibility is not None:
+            compatibility_file = directory / "compatibility.json"
+            compatibility_file.write_text(json.dumps(compatibility))
+            manifest["compatibility_sha256"] = archive.file_digest(
+                compatibility_file
+            )
+        (directory / "identity.json").write_text(json.dumps(manifest))
 
     def test_identity_reuses_rotating_test_credentials_only(self):
         start = {
@@ -200,6 +213,33 @@ class TestProductTestTemplateArchive(unittest.TestCase):
                     '2' * 64,
                 )
             fingerprint.assert_called_once_with(image)
+
+    def test_local_compatible_assets_require_a_bound_compatibility_document(self):
+        identity = 'a' * 64
+        compatibility = {
+            'schema': 'local-test-template-upgrade-compatibility/v1',
+            'template_key': identity,
+            'template_module': 'smart_core',
+        }
+        with TemporaryDirectory() as scratch:
+            store = archive.LocalTemplateAssetStore(scratch)
+            directory = store.assets / identity[:2] / identity
+            self.write_asset(
+                directory,
+                identity,
+                compatibility=compatibility,
+            )
+            self.assertEqual(
+                store.compatible_assets(),
+                [(identity, compatibility)],
+            )
+            (directory / "compatibility.json").write_text(
+                json.dumps({
+                    **compatibility,
+                    'template_module': 'other',
+                })
+            )
+            self.assertEqual(store.compatible_assets(), [])
 
     def test_local_asset_publish_is_atomic_immutable_and_single_winner(self):
         identity = 'a' * 64

@@ -70,6 +70,9 @@ LOCAL_TEST_ENV_FILE ?= /home/lidefend/workspace/sce-backend-odoo/.env.local.test
 # from it. Templates are keyed by module so independent prepared profiles do
 # not evict one another. Set 0 explicitly for a template-free diagnostic.
 LOCAL_TEST_REUSE_DATABASE ?= 1
+# Reuse a compatible template and upgrade only installed modules whose runtime
+# sources changed. Set 0 for strict fresh-install preparation.
+LOCAL_TEST_TEMPLATE_UPGRADE ?= 1
 LOCAL_ENV_ISOLATE = env \
 	-u DB_NAME -u DB -u BD -u DB_USER -u DB_PASSWORD \
 	-u DB_DATA -u REDIS_DATA -u ODOO_DATA -u ODOO_DB -u ODOO_DBFILTER \
@@ -908,7 +911,7 @@ local.test.prepare local.test.up local.test.down: guard.prod.forbid
 	@python3 scripts/dev/local_test_runner.py $(patsubst local.test.%,%,$@) --env-file "$(LOCAL_TEST_ENV_FILE)"
 
 local.test.test: guard.prod.forbid
-	@python3 scripts/dev/local_test_runner.py test --env-file "$(LOCAL_TEST_ENV_FILE)" --module "$(MODULE)" --tags "$(TEST_TAGS)" --order "$(or $(LOCAL_TEST_ORDER),forward)" $(if $(filter 1,$(LOCAL_TEST_REUSE_DATABASE)),--reuse-database,)
+	@python3 scripts/dev/local_test_runner.py test --env-file "$(LOCAL_TEST_ENV_FILE)" --module "$(MODULE)" --tags "$(TEST_TAGS)" --order "$(or $(LOCAL_TEST_ORDER),forward)" $(if $(filter 1,$(LOCAL_TEST_REUSE_DATABASE)),--reuse-database,) $(if $(filter 1,$(LOCAL_TEST_TEMPLATE_UPGRADE)),--template-upgrade,)
 
 verify.release.business_completion.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ci/release_business_completion.py scripts/ci/test_release_business_completion.py

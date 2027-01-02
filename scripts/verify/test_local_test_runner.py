@@ -1718,6 +1718,122 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
             "reuse",
         )
 
+    def test_template_upgrade_candidates_allow_installed_module_runtime_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'addons/smart_core/__manifest__.py'
+            model = root / 'addons/smart_core/models/project.py'
+            manifest.parent.mkdir(parents=True)
+            model.parent.mkdir(parents=True)
+            manifest.write_text("depends = []\n")
+            model.write_text('value = 1\n')
+            paths = [
+                str(path.relative_to(root))
+                for path in sorted(root.rglob('*'))
+                if path.is_file()
+            ]
+            with patch.object(runner, 'ROOT', root):
+                previous = template_identity_fixture(root, paths)
+                model.write_text('value = 2\n')
+                current = template_identity_fixture(
+                    root,
+                    paths,
+                    schema='schema-b',
+                )
+            self.assertEqual(
+                runner.template_upgrade_candidates(previous, current),
+                ('smart_core',),
+            )
+
+    def test_template_upgrade_rejects_control_and_outside_closure_changes(self):
+        cases = (
+            'manifest',
+            'hooks',
+            'dockerfile',
+            'outside_closure',
+            'dependency_closure',
+            'runtime_image',
+            'profile',
+        )
+        for case in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                manifest = root / 'addons/smart_core/__manifest__.py'
+                model = root / 'addons/smart_core/models/project.py'
+                hooks = root / 'addons/smart_core/hooks.py'
+                dockerfile = root / 'Dockerfile'
+                unrelated = root / 'addons/unrelated/models/project.py'
+                for path, content in (
+                    (manifest, "depends = []\n"),
+                    (model, 'value = 1\n'),
+                    (hooks, 'def post_init_hook(env):\n    pass\n'),
+                    (dockerfile, 'FROM scratch\n'),
+                    (
+                        unrelated.parent / '__manifest__.py',
+                        "depends = []\n",
+                    ),
+                    (unrelated, 'value = 1\n'),
+                ):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(content)
+                paths = [
+                    str(path.relative_to(root))
+                    for path in sorted(root.rglob('*'))
+                    if path.is_file()
+                ]
+                with patch.object(runner, 'ROOT', root):
+                    previous = template_identity_fixture(root, paths)
+                    model.write_text('value = 2\n')
+                    if case == 'manifest':
+                        manifest.write_text("depends = []\n# changed\n")
+                    elif case == 'hooks':
+                        hooks.write_text('def post_init_hook(env):\n    return None\n')
+                    elif case == 'dockerfile':
+                        dockerfile.write_text('FROM scratch\n# changed\n')
+                    elif case == 'outside_closure':
+                        model.write_text('value = 1\n')
+                        unrelated.write_text('value = 2\n')
+                    current = template_identity_fixture(
+                        root,
+                        paths,
+                        schema='schema-b',
+                        dependency_closure=(
+                            ('smart_core', 'stock')
+                            if case == 'dependency_closure'
+                            else ('smart_core',)
+                        ),
+                        runtime_image=(
+                            'sha256:' + '9' * 64
+                            if case == 'runtime_image'
+                            else 'sha256:' + '1' * 64
+                        ),
+                        profile_sha=(
+                            'profile-b'
+                            if case == 'profile'
+                            else 'profile-a'
+                        ),
+                    )
+                self.assertEqual(
+                    runner.template_upgrade_candidates(previous, current),
+                    (),
+                    case,
+                )
+
+    def test_module_lifecycle_cli_switches_from_install_to_upgrade(self):
+        self.assertEqual(
+            runner.module_lifecycle_cli('smart_core'),
+            '-i "$SC_TEST_MODULE"',
+        )
+        self.assertEqual(
+            runner.module_lifecycle_cli(
+                'smart_core',
+                ('smart_core', 'stock', 'smart_core'),
+            ),
+            '-u smart_core,stock',
+        )
+        with self.assertRaisesRegex(ValueError, 'invalid upgrade module'):
+            runner.module_lifecycle_cli('smart_core', ('../foreign',))
+
     def test_environment_plan_is_emitted_for_reuse_disabled(self):
         import io
         from contextlib import redirect_stdout

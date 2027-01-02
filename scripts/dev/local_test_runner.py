@@ -27,6 +27,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev.local_test_inputs import (
+    ADDON_PATH,
     fingerprint as test_surface_fingerprint,
     freeze_inputs,
     frozen_path,
@@ -376,6 +377,7 @@ def preparation_metrics(
             'runtime_startup_seconds',
             'template_restore_seconds',
             'template_rebuild_seconds',
+            'template_upgrade_seconds',
             'template_asset_publish_seconds',
         ):
             value = timings.get(name)
@@ -901,6 +903,154 @@ def template_reuse_decision(
     return "reuse"
 
 
+def module_lifecycle_cli(template_module, upgrade_modules=()):
+    modules = tuple(sorted(set(upgrade_modules)))
+    if modules:
+        if any(
+            not isinstance(module, str)
+            or not re.fullmatch('[a-z][a-z0-9_]*', module)
+            for module in modules
+        ):
+            raise ValueError('invalid upgrade module identity')
+        return '-u ' + ','.join(modules)
+    if not isinstance(template_module, str) or not re.fullmatch(
+        '[a-z][a-z0-9_]*',
+        template_module,
+    ):
+        raise ValueError('invalid template module identity')
+    return '-i "$SC_TEST_MODULE"'
+
+
+def _source_rows_digest(rows):
+    return hashlib.sha256(
+        json.dumps(
+            sorted(rows, key=lambda row: row['path']),
+            sort_keys=True,
+            separators=(',', ':'),
+        ).encode('utf-8')
+    ).hexdigest()
+
+
+def template_upgrade_compatibility(identity):
+    """Build a compact, content-bound description of a reusable template baseline."""
+    if not isinstance(identity, dict):
+        return None
+    components = identity.get('components')
+    closure = identity.get('dependency_closure')
+    manifest = identity.get('source_manifest')
+    template_key = identity.get('template_key')
+    if (
+        identity.get('schema') != 'local-test-template-identity/v1'
+        or not isinstance(components, dict)
+        or not isinstance(closure, list)
+        or closure != sorted(set(closure))
+        or not isinstance(manifest, dict)
+        or manifest.get('schema') != 'local-test-template-source-manifest/v1'
+        or not isinstance(manifest.get('inputs'), list)
+        or not isinstance(template_key, str)
+        or not re.fullmatch('[a-f0-9]{64}', template_key)
+    ):
+        return None
+    hidden_tests = manifest.get('hidden_test_directories')
+    if (
+        not isinstance(hidden_tests, list)
+        or any(not isinstance(item, str) for item in hidden_tests)
+    ):
+        return None
+    closure_set = set(closure)
+    module_controls = {module: [] for module in closure}
+    module_sources = {module: [] for module in closure}
+    other_sources = []
+    for row in manifest['inputs']:
+        if not isinstance(row, dict) or not isinstance(row.get('path'), str):
+            return None
+        match = ADDON_PATH.fullmatch(row['path'])
+        if match is None:
+            other_sources.append(row)
+            continue
+        module, relative = match.groups()
+        if module not in closure_set:
+            continue
+        if (
+            relative == '__manifest__.py'
+            or relative == 'hooks.py'
+            or relative.startswith('tests/')
+        ):
+            module_controls[module].append(row)
+        else:
+            module_sources[module].append(row)
+    return {
+        'schema': 'local-test-template-upgrade-compatibility/v1',
+        'template_key': template_key,
+        'runtime_image': components.get('runtime_image'),
+        'postgresql_image': components.get('postgresql_image'),
+        'profile_sha256': components.get('profile_sha256'),
+        'template_module': components.get('template_module'),
+        'portable_template': components.get('portable_template'),
+        'dependency_closure': list(closure),
+        'hidden_test_directories': list(hidden_tests),
+        'module_controls': {
+            module: _source_rows_digest(rows)
+            for module, rows in module_controls.items()
+        },
+        'module_sources': {
+            module: _source_rows_digest(rows)
+            for module, rows in module_sources.items()
+        },
+        'other_sources': _source_rows_digest(other_sources),
+    }
+
+
+def template_upgrade_candidates_from_compatibility(
+    previous_compatibility,
+    current_compatibility,
+):
+    if (
+        not isinstance(previous_compatibility, dict)
+        or not isinstance(current_compatibility, dict)
+        or previous_compatibility.get('schema')
+        != 'local-test-template-upgrade-compatibility/v1'
+        or current_compatibility.get('schema')
+        != 'local-test-template-upgrade-compatibility/v1'
+    ):
+        return ()
+    for key in (
+        'runtime_image',
+        'postgresql_image',
+        'profile_sha256',
+        'template_module',
+        'portable_template',
+        'dependency_closure',
+        'hidden_test_directories',
+        'module_controls',
+        'other_sources',
+    ):
+        if previous_compatibility.get(key) != current_compatibility.get(key):
+            return ()
+    previous_modules = previous_compatibility.get('module_sources')
+    current_modules = current_compatibility.get('module_sources')
+    if (
+        not isinstance(previous_modules, dict)
+        or not isinstance(current_modules, dict)
+        or set(previous_modules) != set(current_modules)
+    ):
+        return ()
+    changed = tuple(sorted(
+        module
+        for module in current_modules
+        if previous_modules.get(module) != current_modules.get(module)
+    ))
+    return changed
+
+
+def template_upgrade_candidates(previous_identity, current_identity):
+    """Return installed modules that may be upgraded from the prior template."""
+    return template_upgrade_candidates_from_compatibility(
+        template_upgrade_compatibility(previous_identity),
+        template_upgrade_compatibility(current_identity),
+    )
+
+
 def environment_plan(
     *,
     environment,
@@ -909,8 +1059,9 @@ def environment_plan(
     template_database,
     template_key,
     decision,
+    upgrade_modules=(),
 ):
-    return {
+    result = {
         "decision": decision,
         "environment": environment,
         "requested_module": requested_module,
@@ -918,6 +1069,9 @@ def environment_plan(
         "template_key": template_key,
         "template_module": template_module,
     }
+    if upgrade_modules:
+        result["upgrade_modules"] = list(upgrade_modules)
+    return result
 
 
 def emit_environment_plan(**kwargs):
@@ -1062,6 +1216,11 @@ def run_local(argv, counters):
                     default=os.environ.get('LOCAL_TEST_UPGRADE_SCENARIO', ''))
     ap.add_argument('--order', choices=['forward','reverse','random'], default='forward')
     ap.add_argument('--reuse-database', action='store_true')
+    ap.add_argument(
+        '--template-upgrade',
+        action='store_true',
+        default=os.environ.get('LOCAL_TEST_TEMPLATE_UPGRADE') == '1',
+    )
     args = ap.parse_args(argv)
     started = time.monotonic()
     try:
@@ -1070,6 +1229,10 @@ def run_local(argv, counters):
         module, tags = selection(args.module, args.tags) if args.action == 'test' else ('', '')
         template_module = module
         template_database = ''
+        template_upgrade_modules = ()
+        template_upgrade_source_asset = None
+        template_upgrade_seconds = None
+        restored_compatible_asset = None
         if args.action == 'test':
             (
                 configuration_fact_scope,
@@ -1243,6 +1406,7 @@ def run_local(argv, counters):
                         postgres_image=postgresql_image, base_image=base_image,
                         profile=values, template_module=template_module,
                     )
+            portable_manifest = None
             if local_store is not None:
                 portable_sources, portable_manifest = (
                     product_template_installation_identity(
@@ -1300,6 +1464,7 @@ def run_local(argv, counters):
             clone_seconds = None
             template_restore_seconds = None
             template_rebuild_seconds = None
+            template_upgrade_seconds = None
             template_asset_publish_seconds = None
             template_ready = False
             template_exists = False
@@ -1307,8 +1472,29 @@ def run_local(argv, counters):
             previous_key = None
             previous_marker_action = None
             previous_identity = None
+            template_upgrade_modules = ()
+            template_upgrade_source_asset = None
+            compatible_asset_compatibility = None
             requested_module_installed = False
             if args.reuse_database:
+                def build_current_template_identity():
+                    return template_identity_document(
+                        template_key=template_key,
+                        key_inputs=template_key_inputs,
+                        schema=schema_sha,
+                        installation_sources=installation_sources,
+                        runtime_image=image_id,
+                        postgresql_image=postgresql_image,
+                        profile_sha256=profile_sha,
+                        profile_values=values,
+                        template_module=template_module,
+                        dependency_closure=module_dependency_closure(
+                            template_module
+                        ),
+                        source_manifest=source_manifest,
+                        portable_template=shared_identity,
+                    )
+
                 template_exists = database_exists(
                     dc,
                     runtime_env,
@@ -1394,6 +1580,68 @@ def run_local(argv, counters):
                     )
                     if archive_restored:
                         archive_origin = 'local'
+                if (
+                    not template_exists
+                    and not archive_restored
+                    and args.template_upgrade
+                    and local_store is not None
+                ):
+                    current_compatibility = (
+                        template_upgrade_compatibility(
+                            {
+                                **build_current_template_identity(),
+                                'source_manifest': (
+                                    portable_manifest
+                                    if portable_manifest is not None
+                                    else source_manifest
+                                ),
+                            }
+                        )
+                    )
+                    if current_compatibility is not None:
+                        for asset_identity, asset_compatibility in (
+                            local_store.compatible_assets()
+                        ):
+                            upgrade_candidates = (
+                                template_upgrade_candidates_from_compatibility(
+                                    asset_compatibility,
+                                    current_compatibility,
+                                )
+                            )
+                            old_key = asset_compatibility.get('template_key')
+                            if (
+                                not upgrade_candidates
+                                or not isinstance(old_key, str)
+                                or not re.fullmatch('[a-f0-9]{64}', old_key)
+                            ):
+                                continue
+                            restore_started = time.monotonic()
+                            restored = local_store.restore_template(
+                                asset_identity,
+                                pg,
+                                runtime_env,
+                                template_database,
+                                restored_template_is_installed,
+                                command=command,
+                            )
+                            template_restore_seconds = (
+                                time.monotonic() - restore_started
+                            )
+                            if not restored:
+                                continue
+                            compatible_asset_compatibility = (
+                                asset_compatibility
+                            )
+                            restored_compatible_asset = asset_identity
+                            previous_key = old_key
+                            template_exists = True
+                            set_template_database_comment(
+                                dc,
+                                runtime_env,
+                                template_database,
+                                old_key,
+                            )
+                            break
                 if archive_restored and not template_exists:
                     set_template_database_comment(
                         dc,
@@ -1412,6 +1660,23 @@ def run_local(argv, counters):
                     if template_exists
                     else False
                 )
+
+                current_template_identity = (
+                    build_current_template_identity()
+                )
+                current_compatibility_identity = {
+                    **current_template_identity,
+                    'source_manifest': (
+                        portable_manifest
+                        if portable_manifest is not None
+                        else source_manifest
+                    ),
+                }
+                current_upgrade_compatibility = (
+                    template_upgrade_compatibility(
+                        current_compatibility_identity
+                    )
+                )
                 template_decision = template_reuse_decision(
                     database_comment=database_comment,
                     template_key=template_key,
@@ -1423,6 +1688,52 @@ def run_local(argv, counters):
                     previous_marker_action, previous_identity = (
                         inspect_template_identity_marker(marker, previous_key)
                     )
+                previous_upgrade_compatibility = (
+                    compatible_asset_compatibility
+                )
+                matched_previous_asset = None
+                if (
+                    previous_upgrade_compatibility is None
+                    and previous_key
+                    and local_store is not None
+                ):
+                    for asset_identity, asset_compatibility in (
+                        local_store.compatible_assets()
+                    ):
+                        if asset_compatibility.get('template_key') == previous_key:
+                            previous_upgrade_compatibility = (
+                                asset_compatibility
+                            )
+                            matched_previous_asset = asset_identity
+                            break
+                if (
+                    args.template_upgrade
+                    and template_decision == "rebuild:template_identity_changed"
+                    and template_exists
+                ):
+                    upgrade_candidates = ()
+                    if previous_upgrade_compatibility is not None:
+                        upgrade_candidates = (
+                            template_upgrade_candidates_from_compatibility(
+                                previous_upgrade_compatibility,
+                                current_upgrade_compatibility,
+                            )
+                        )
+                    elif previous_identity is not None:
+                        upgrade_candidates = template_upgrade_candidates(
+                            previous_identity,
+                            current_template_identity,
+                        )
+                    if upgrade_candidates:
+                        template_upgrade_source_asset = (
+                            restored_compatible_asset
+                            or matched_previous_asset
+                        )
+                        template_upgrade_modules = tuple(sorted(
+                            set(upgrade_candidates) | {template_module}
+                        ))
+                        template_decision = "reuse:upgrade"
+                        template_ready = False
             if archive_restored:
                 template_decision = (
                     "reuse:verified_local_archive"
@@ -1436,26 +1747,9 @@ def run_local(argv, counters):
                 template_database=template_database,
                 template_key=template_key,
                 decision=template_decision,
+                upgrade_modules=template_upgrade_modules,
             )
             if args.reuse_database:
-                def build_current_template_identity():
-                    return template_identity_document(
-                        template_key=template_key,
-                        key_inputs=template_key_inputs,
-                        schema=schema_sha,
-                        installation_sources=installation_sources,
-                        runtime_image=image_id,
-                        postgresql_image=postgresql_image,
-                        profile_sha256=profile_sha,
-                        profile_values=values,
-                        template_module=template_module,
-                        dependency_closure=module_dependency_closure(
-                            template_module
-                        ),
-                        source_manifest=source_manifest,
-                        portable_template=shared_identity,
-                    )
-
                 current_template_identity = (
                     build_current_template_identity()
                 )
@@ -1481,6 +1775,15 @@ def run_local(argv, counters):
             if args.reuse_database:
                 if not template_ready:
                     template_rebuild_started = time.monotonic()
+                    if template_upgrade_modules:
+                        command(
+                            dc + [
+                                'exec', '-T', 'db',
+                                'createdb', '-U', 'sc_test_odoo',
+                                '-T', template_database, database,
+                            ],
+                            runtime_env,
+                        )
                     prepare_carrier = (
                         identity['COMPOSE_PROJECT_NAME'] + '-prepare-' + output.name
                     )
@@ -1492,6 +1795,13 @@ python3 -m pip install -q -r /mnt/config/requirements-test.txt
 python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"'
 exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -i "$SC_TEST_MODULE" --without-demo=all --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=test
 '''
+                    prepare_script = prepare_script.replace(
+                        '-i "$SC_TEST_MODULE"',
+                        module_lifecycle_cli(
+                            template_module,
+                            template_upgrade_modules,
+                        ),
+                    )
                     if shared_archive is not None:
                         # The archive identity binds the immutable runtime image;
                         # test-only pip dependencies belong to the test carrier.
@@ -1513,7 +1823,11 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         '--entrypoint', 'bash', 'odoo', '-ec', prepare_script,
                     ]
                     try:
-                        observer = observe_install(snapshot, template_module) if local_observation else nullcontext(())
+                        observer = (
+                            observe_install(snapshot, template_module)
+                            if local_observation and not template_upgrade_modules
+                            else nullcontext(())
+                        )
                         with (output / 'prepare.log').open('w') as stream, observer as observed:
                             prepare_result = subprocess.run(
                                 prepare_run,
@@ -1532,7 +1846,37 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                             project_name=identity['COMPOSE_PROJECT_NAME'],
                         )
                     check_frozen(env, head_before, source_before)
-                    if local_observation:
+                    if template_upgrade_modules:
+                        unread = ()
+                        installation_sources, source_manifest = (
+                            product_template_installation_identity(
+                                env,
+                                hidden_tests,
+                                snapshot=snapshot,
+                                unread=(),
+                                paths=names,
+                            )
+                        )
+                        template_key_inputs[
+                            'installation_sources'
+                        ] = installation_sources
+                        template_key = hashlib.sha256(json.dumps(template_key_inputs, sort_keys=True).encode()).hexdigest()
+                        missing_upgrades = [
+                            upgraded
+                            for upgraded in template_upgrade_modules
+                            if not module_is_installed(
+                                dc,
+                                runtime_env,
+                                upgraded,
+                                database,
+                            )
+                        ]
+                        if missing_upgrades:
+                            raise ValueError(
+                                'template upgrade did not retain installed modules: '
+                                + ','.join(missing_upgrades)
+                            )
+                    elif local_observation:
                         unread = sorted(observed)
                         installation_sources, source_manifest = (
                             product_template_installation_identity(
@@ -1560,11 +1904,27 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                             f'{template_module} -> {module}'
                         )
                     set_template_database_comment(dc, runtime_env, template_database, template_key)
-                    template_rebuild_seconds = (
+                    prepare_seconds = (
                         time.monotonic() - template_rebuild_started
                     )
+                    if template_upgrade_modules:
+                        template_upgrade_seconds = prepare_seconds
+                    else:
+                        template_rebuild_seconds = prepare_seconds
                 current_template_identity = (
                     build_current_template_identity()
+                )
+                current_upgrade_compatibility = (
+                    template_upgrade_compatibility(
+                        {
+                            **current_template_identity,
+                            'source_manifest': (
+                                portable_manifest
+                                if portable_manifest is not None
+                                else source_manifest
+                            ),
+                        }
+                    )
                 )
                 rebuild_report = template_rebuild_report(
                     previous_key=previous_key,
@@ -1600,6 +1960,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                     publish_started = time.monotonic()
                     archive_exported = template_archive.export_template(
                         shared_archive, shared_identity, pg, runtime_env, template_database, values,
+                        compatibility=current_upgrade_compatibility,
                     )
                     template_asset_publish_seconds = (
                         time.monotonic() - publish_started
@@ -1616,6 +1977,7 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         runtime_env,
                         template_database,
                         values,
+                        compatibility=current_upgrade_compatibility,
                     )
                     template_asset_publish_seconds = (
                         time.monotonic() - publish_started
@@ -1712,6 +2074,11 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 template_module=template_module, template_database=template_database,
                 extension_matrix=os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'),
                 template_decision=template_decision, template_key=template_key, unread_helper_count=len(unread),
+                template_upgrade_modules=list(template_upgrade_modules),
+                template_upgrade_source_asset=template_upgrade_source_asset,
+                template_upgrade_source_key=(
+                    previous_key if template_upgrade_modules else None
+                ),
                 template_identity_file=(
                     str(identity_path.relative_to(ROOT))
                     if identity_path is not None
@@ -1771,6 +2138,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                             ),
                             'template_restore_seconds': template_restore_seconds,
                             'template_rebuild_seconds': template_rebuild_seconds,
+                            'template_upgrade_seconds': template_upgrade_seconds,
                             'template_asset_publish_seconds': (
                                 template_asset_publish_seconds
                             ),
