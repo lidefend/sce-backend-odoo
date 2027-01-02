@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5578`
+- Scanned files: `5580`
 - Files requiring split plan: `116`
 - Files above warning threshold: `199`
 
@@ -173,6 +173,7 @@ Generated from repository source files. This report is informational during the 
 | 1242 | XML data/view | `addons/smart_construction_core/views/core/material_acceptance_views.xml` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 1228 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
+| 1221 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
 | 1221 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
@@ -180,7 +181,6 @@ Generated from repository source files. This report is informational during the 
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1217 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
-| 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
 | 1210 | Python source | `scripts/release/test_release_publication.py` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1206 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
@@ -211,7 +211,7 @@ Generated from repository source files. This report is informational during the 
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1115 | Python source | `addons/smart_construction_core/tests/test_purchase_item_handoff.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
-| 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
+| 1099 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
 | 1092 | TypeScript source | `frontend/apps/web/src/composables/useScenarioActivation.ts` |

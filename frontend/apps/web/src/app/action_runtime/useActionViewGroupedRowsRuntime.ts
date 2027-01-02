@@ -136,7 +136,15 @@ export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRow
         options.groupWindowOffset.value = 0;
         options.collapsedGroupKeys.value = [];
         options.groupPageOffsets.value = {};
-        options.syncRouteListState({ group_offset: undefined, group_collapsed: undefined, group_page: undefined });
+        options.syncRouteListState({
+          group_offset: undefined,
+          group_collapsed: undefined,
+          group_page: undefined,
+          group_fp: undefined,
+          group_wid: undefined,
+          group_wdg: undefined,
+          group_wik: undefined,
+        });
       }
       return;
     }

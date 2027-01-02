@@ -1476,3 +1476,11 @@
 - 必须：统一分类器必须把机制源码、协议结构、扩展接线、共享/运行时依赖和非法未知路径判为需重验证；产品动作、视图、数据、ACL、业务代码、测试、文档和P4评估工具不改变生产契约生成机制。锁定继承只允许 mechanism_changed=false、contract_generation_changed=false、runtime_dispatch_changed=false、evidence=reuse_confirmed_mechanism_baseline；任一缺失或为真都fail-closed。
 - 验证：make verify.ci.precise_selection.unit 275项通过；纯配置保持inherited_locked_mechanism，夹带native_view_projection或非法路径同批变为revalidation_required；真实候选configuration/widget契约生成均为0。
 - 来源：scripts/ci/contract_mechanism_impact.py; scripts/ci/test_contract_mechanism_impact.py; addons/smart_construction_core/tests/configuration_fact_reconciliation.py
+
+### PIT-183 — VM-loaded runtime values require structural comparison
+
+- 现象：The first-window route-sync plan asserted equal values but strict deep equality failed because the runtime object came from another VM realm.
+- 根因：node:assert/strict compares VM-realm object prototypes even when the returned data is structurally identical.
+- 必须：Project VM-loaded runtime values into the test realm or compare their serialized structure; do not change correct product behavior to satisfy a cross-realm prototype mismatch.
+- 验证：Run verify.action_view_runtime_smoke.behavior after replacing the direct strict comparison with the smoke structural comparison.
+- 来源：.runtime/agent-runs/FRONTEND-URL-01-P0-20270102/route-runtime-smoke.log

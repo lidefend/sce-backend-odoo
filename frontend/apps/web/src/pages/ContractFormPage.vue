@@ -413,7 +413,7 @@ import {
 } from '../app/contractRuntime';
 import { resolveActionIdFromContext } from '../app/actionContext';
 import { findActionMeta, findActionMetaByMenu, findMenuNode } from '../app/menu';
-import { pickContractNavQuery } from '../app/navigationContext';
+import { pickContractNavQuery, pickCurrentPageContractNavQuery } from '../app/navigationContext';
 import { readWorkspaceContext } from '../app/workspaceContext';
 import { buildRuntimeFieldStates } from '../app/modifierEngine';
 import { resolveSceneValidationSuggestedAction } from '../app/sceneValidationRecoveryStrategy';
@@ -1581,7 +1581,7 @@ function recordVersionPolicy() {
 }
 const isConfigurationPreview = computed(() => Boolean(route.query.preview_token));
 const configurationDesignerUrl = computed(() => {
-  const query: LocationQueryRaw = pickContractNavQuery(route.query as Record<string, unknown>, {
+  const query: LocationQueryRaw = pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, {
     config_mode: 'form_field_configuration',
     change_set_token: route.query.designer_token,
     config_host_menu_id: route.query.config_host_menu_id,
@@ -1658,7 +1658,7 @@ async function editRecord() {
   if (!showEditRecordAction.value || busy.value) return;
   await router.replace({
     path: route.path,
-    query: pickContractNavQuery(route.query as Record<string, unknown>, { render_profile: 'edit' }),
+    query: pickCurrentPageContractNavQuery(route.query as Record<string, unknown>, { render_profile: 'edit' }),
   });
 }
 

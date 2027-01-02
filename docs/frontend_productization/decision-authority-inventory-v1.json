@@ -470,7 +470,7 @@
       "literal": "/access-denied",
       "path": "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigScopeLifecycle.ts",
       "lines": [
-        127
+        128
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -484,7 +484,7 @@
       "literal": "/login",
       "path": "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigScopeLifecycle.ts",
       "lines": [
-        126
+        127
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1622,8 +1622,8 @@
       "literal": "hidden",
       "path": "frontend/apps/web/src/views/MenuConfigView.vue",
       "lines": [
-        275,
-        366
+        276,
+        367
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -1638,7 +1638,7 @@
       "literal": "unconfigured",
       "path": "frontend/apps/web/src/views/MenuConfigView.vue",
       "lines": [
-        276
+        277
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1653,8 +1653,8 @@
       "literal": "visible",
       "path": "frontend/apps/web/src/views/MenuConfigView.vue",
       "lines": [
-        274,
-        365
+        275,
+        366
       ],
       "occurrences": 2,
       "classification": "contract-derived",

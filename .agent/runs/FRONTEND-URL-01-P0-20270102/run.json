@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "id": "FRONTEND-URL-01-P0-20270102",
+  "branch": "feature/frontend-url-01-p0-20270102",
+  "status": "verification_pending",
+  "baseline_sha": "a87dab60b745d75b079148c33595eb0ba64a56fd",
+  "goal": ".agent/goals/FRONTEND-URL-01-P0-20270102.yaml",
+  "record": "docs/ops/iterations/frontend_url_01_p0_20270102.md",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-URL-01-P0-20270102.yaml",
+    ".agent/runs/FRONTEND-URL-01-P0-20270102/run.json",
+    "docs/ops/iterations/frontend_url_01_p0_20270102.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "frontend/apps/web/src/app/activityRuntimeQuery.ts",
+    "frontend/apps/web/src/app/navigationContext.ts",
+    "frontend/apps/web/src/app/routeContextNavigation.ts",
+    "frontend/apps/web/src/app/routeQuery.ts",
+    "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+    "frontend/apps/web/src/app/routeTransientState.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/app/action_runtime/useActionViewGroupedRowsRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewGroupWindowRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerNavigation.ts",
+    "frontend/apps/web/src/views/MenuConfigView.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigFieldEditors.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigNavigation.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigScopeLifecycle.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigSurfaceScopeParams.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigWorkbenchBootstrap.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/workbenchUtils.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/scripts/route_query_normalization_test.ts",
+    "scripts/verify/action_view_route_runtime_smoke.js",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+    "scripts/verify/navigation_context_smoke.js"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree frontend toolchain and Node-based smoke tests; no database, service write or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected frontend route classification, activity persistence, transient history state and grouped navigation require the registered route, page-identity, guard, lint and strict type checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The frontend candidate requires integration checks against the current target base before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This bounded frontend browser-state batch requests neither release qualification nor deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No backend or shared Contract V2 target changes in this batch; the backend grouped-window response is consumed unchanged."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "route_runtime_smoke": {
+      "target": "verify.action_view_runtime_smoke.behavior",
+      "inputs": [
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "scripts/verify/action_view_route_runtime_smoke.js",
+        "scripts/verify/action_view_contract_action_runtime_smoke.js",
+        "scripts/verify/navigation_context_smoke.js"
+      ],
+      "kind": "offline"
+    },
+    "grouped_rows_runtime_guard": {
+      "target": "verify.frontend.grouped_rows_runtime.guard",
+      "inputs": [
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/CollectionGroupingToolbar.vue",
+        "frontend/apps/web/src/components/product-list/CollectionGroupPageControls.vue",
+        "frontend/apps/web/src/pages/listPage/listGroupPagination.ts",
+        "frontend/packages/schema/src/index.ts",
+        "addons/smart_core/handlers/api_data.py",
+        "scripts/verify/grouped_rows_runtime_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "grouped_pagination_semantic_guard": {
+      "target": "verify.frontend.grouped_pagination_semantic.guard",
+      "inputs": [
+        "scripts/verify/fe_tree_view_smoke.js",
+        "scripts/verify/baselines/fe_tree_grouped_signature.json",
+        "scripts/verify/grouped_pagination_semantic_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "strict_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json",
+        "frontend/packages/ui/src",
+        "frontend/packages/ui/tsconfig.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/package.json"
+      ],
+      "kind": "offline"
+    },
+    "source_lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/package.json",
+        "scripts/dev/pnpm_exec.sh"
+      ],
+      "kind": "offline"
+    },
+    "route_query_unit": {
+      "target": "verify.frontend.route_query.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "frontend/apps/web/src/app/routeTransientState.ts",
+        "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
+        "frontend/apps/web/scripts/route_query_normalization_test.ts",
+        "frontend/apps/web/scripts/record_entry_contract_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "route_authority_unit": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/businessConfigBoundaries.ts",
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "page_identity_lifecycle": {
+      "target": "verify.frontend.page_identity",
+      "inputs": [
+        "frontend/apps/web/src/app/activityRuntimeQuery.ts",
+        "frontend/apps/web/src/app/navigationContext.ts",
+        "frontend/apps/web/src/app/routeContextNavigation.ts",
+        "frontend/apps/web/src/app/routeStateTaxonomy.ts",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "scripts/verify/frontend_page_identity_smoke.js",
+        "scripts/verify/frontend_page_identity_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the transient-history closure as the third responsibility commit on PR #1605, update the same PR, wait for exact-head remote checks, and do not create a separate P1 PR."
+}

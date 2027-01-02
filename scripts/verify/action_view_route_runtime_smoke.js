@@ -38,6 +38,9 @@ function loadRuntime(sourcePath = SOURCE) {
       if (name.endsWith('navigationContext')) {
         return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/navigationContext.ts'));
       }
+      if (name.endsWith('routeStateTaxonomy')) {
+        return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/routeStateTaxonomy.ts'));
+      }
       if (name.endsWith('workspaceContext')) {
         return { stripWorkspaceContext: (query) => ({ ...(query || {}) }) };
       }
@@ -67,11 +70,31 @@ function loadRuntime(sourcePath = SOURCE) {
 }
 
 function assertDeepEqual(actual, expected, label) {
-  const actualJson = JSON.stringify(actual);
-  const expectedJson = JSON.stringify(expected);
+  const stable = (value) => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (!value || typeof value !== 'object') return value;
+    return Object.keys(value).sort().reduce((out, key) => {
+      out[key] = stable(value[key]);
+      return out;
+    }, {});
+  };
+  const actualJson = JSON.stringify(stable(actual));
+  const expectedJson = JSON.stringify(stable(expected));
   if (actualJson !== expectedJson) {
     throw new Error(`${label}: expected ${expectedJson}, got ${actualJson}`);
   }
+}
+
+function assertUrlEqual(actual, expected, label) {
+  const normalized = (raw) => {
+    const url = new URL(raw, 'https://test.invalid');
+    return {
+      pathname: url.pathname,
+      query: Array.from(url.searchParams.entries()).sort(([left], [right]) => left.localeCompare(right)),
+      hash: url.hash,
+    };
+  };
+  assertDeepEqual(normalized(actual), normalized(expected), label);
 }
 
 function verifyListControlQuery(runtime) {
@@ -83,6 +106,10 @@ function verifyListControlQuery(runtime) {
     search: 'old',
     list_offset: '40',
     group_offset: '2',
+    group_fp: 'fingerprint',
+    group_wid: 'window',
+    group_wdg: 'digest',
+    group_wik: 'identity',
     list_limit: '50',
     group_by: 'project_id',
     saved_filter: 'mine',
@@ -109,7 +136,13 @@ function verifyListControlQuery(runtime) {
 
 function verifyGroupedListControls(runtime) {
   const modulePath = (file) => path.join(ROOT, 'frontend/apps/web/src/app/runtime', file);
-  const { parseGroupPageOffsets, serializeGroupPageOffsets } = loadRuntime(modulePath('actionViewGroupWindowRuntime.ts'));
+  const groupWindowRuntime = loadRuntime(modulePath('actionViewGroupWindowRuntime.ts'));
+  const {
+    buildGroupWindowRouteSyncPlan,
+    mergeGroupWindowSyncPatches,
+    parseGroupPageOffsets,
+    serializeGroupPageOffsets,
+  } = groupWindowRuntime;
   const pageOffsets = { 'name:a': 3, 'name:50%': 9, 'name:a:b': 6 };
   assert.deepEqual({ ...parseGroupPageOffsets(serializeGroupPageOffsets(pageOffsets)) }, pageOffsets,
     'stored offsets restore the original group keys without encoded aliases');
@@ -223,6 +256,149 @@ function verifyGroupedListControls(runtime) {
   assert.ok(Object.hasOwn(patches[2], 'group_page') && patches[2].group_page === undefined);
   assert.equal(displayPatches[0].group_sort, 'asc');
   assert.equal(displayPatches[1].group_collapsed, 'a,b');
+
+  const groupIdentityKeys = ['group_fp', 'group_wid', 'group_wdg', 'group_wik'];
+  const responseGroupWindow = {
+    groupQueryFingerprint: 'response-fingerprint',
+    groupWindowId: 'response-window',
+    groupWindowDigest: 'response-digest',
+    groupWindowIdentityKey: 'response-key',
+  };
+  const groupedListOptions = {
+    searchTerm: '',
+    sortValue: 'name asc',
+    filterValue: 'all',
+    groupSampleLimit: 3,
+    groupSort: 'desc',
+    collapsedGroupKeys: [],
+    activeGroupByField: 'project_id',
+    ...responseGroupWindow,
+  };
+  const firstWindowPatch = runtime.buildActionViewListStatePatch({
+    ...groupedListOptions,
+    groupPage: '',
+    groupWindowOffset: 0,
+  });
+  for (const key of groupIdentityKeys) {
+    assert.equal(firstWindowPatch[key], undefined, `${key} must be omitted from the first grouped window`);
+  }
+  const staleGroupedQuery = {
+    group_by: 'project_id',
+    group_offset: '8',
+    group_fp: 'stale-fingerprint',
+    group_wid: 'stale-window',
+    group_wdg: 'stale-digest',
+    group_wik: 'stale-key',
+  };
+  const firstWindowQuery = runtime.buildActionViewSyncedRouteQuery(staleGroupedQuery, {
+    ...groupedListOptions,
+    groupPageOffsets: {},
+    groupWindowOffset: 0,
+  });
+  assert.equal(firstWindowQuery.group_by, 'project_id');
+  assert.equal(firstWindowQuery.group_offset, undefined);
+  for (const key of groupIdentityKeys) {
+    assert.equal(Object.hasOwn(firstWindowQuery, key), false, `${key} must be cleared when returning to the first window`);
+  }
+  const listControlQuery = runtime.buildActionViewPatchedRouteQuery(staleGroupedQuery,
+    runtime.buildActionViewListControlPatch({ search: 'changed' }));
+  for (const key of groupIdentityKeys) {
+    assert.equal(Object.hasOwn(listControlQuery, key), false, `${key} must be cleared when a list query resets pagination`);
+  }
+
+  const laterWindowQuery = runtime.buildActionViewSyncedRouteQuery({}, {
+    ...groupedListOptions,
+    groupPageOffsets: {},
+    groupWindowOffset: 8,
+  });
+  assert.equal(laterWindowQuery.group_offset, 8);
+  assert.equal(laterWindowQuery.group_fp, responseGroupWindow.groupQueryFingerprint);
+  assert.equal(laterWindowQuery.group_wid, responseGroupWindow.groupWindowId);
+  assert.equal(laterWindowQuery.group_wdg, responseGroupWindow.groupWindowDigest);
+  assert.equal(laterWindowQuery.group_wik, responseGroupWindow.groupWindowIdentityKey);
+
+  const planOptions = {
+    activeGroupByField: 'project_id',
+    responseGroupFingerprint: 'response-fingerprint',
+    groupWindowId: 'response-window',
+    groupWindowDigest: 'response-digest',
+    groupWindowIdentityKey: 'response-key',
+    routeGroupFingerprint: '',
+    routeGroupWindowId: '',
+    routeGroupWindowDigest: '',
+    routeGroupWindowIdentityKey: '',
+  };
+  assertDeepEqual(buildGroupWindowRouteSyncPlan({
+    ...planOptions,
+    effectiveGroupOffset: 0,
+  }), {
+    resetPatch: null,
+    syncPatches: [],
+  }, 'the first window does not synchronize response identities into the URL');
+  assertDeepEqual(buildGroupWindowRouteSyncPlan({
+    ...planOptions,
+    activeGroupByField: '',
+    effectiveGroupOffset: 0,
+    routeGroupFingerprint: 'stale-fingerprint',
+    routeGroupWindowId: 'stale-window',
+    routeGroupWindowDigest: 'stale-digest',
+    routeGroupWindowIdentityKey: 'stale-key',
+  }).syncPatches, [{
+    group_fp: undefined,
+    group_wid: undefined,
+    group_wdg: undefined,
+    group_wik: undefined,
+  }], 'legacy first-window identities are cleared when no group field is active');
+
+  const staleFirstWindowPlan = buildGroupWindowRouteSyncPlan({
+    ...planOptions,
+    effectiveGroupOffset: 0,
+    routeGroupFingerprint: 'stale-fingerprint',
+    routeGroupWindowId: 'stale-window',
+    routeGroupWindowDigest: 'stale-digest',
+    routeGroupWindowIdentityKey: 'stale-key',
+  });
+  const staleFirstWindowPatch = mergeGroupWindowSyncPatches(staleFirstWindowPlan.syncPatches);
+  const clearedFirstWindowQuery = runtime.buildActionViewPatchedRouteQuery(staleGroupedQuery, staleFirstWindowPatch);
+  for (const key of groupIdentityKeys) {
+    assert.equal(Object.hasOwn(clearedFirstWindowQuery, key), false, `${key} must not survive a first-window refresh`);
+  }
+
+  const laterWindowPlan = buildGroupWindowRouteSyncPlan({
+    ...planOptions,
+    effectiveGroupOffset: 8,
+  });
+  const laterWindowPatch = mergeGroupWindowSyncPatches(laterWindowPlan.syncPatches);
+  const synchronizedLaterWindowQuery = runtime.buildActionViewPatchedRouteQuery({
+    group_by: 'project_id',
+    group_offset: '8',
+  }, laterWindowPatch);
+  assert.equal(synchronizedLaterWindowQuery.group_fp, planOptions.responseGroupFingerprint);
+  assert.equal(synchronizedLaterWindowQuery.group_wid, planOptions.groupWindowId);
+  assert.equal(synchronizedLaterWindowQuery.group_wdg, planOptions.groupWindowDigest);
+  assert.equal(synchronizedLaterWindowQuery.group_wik, planOptions.groupWindowIdentityKey);
+
+  const mismatchedWindowPlan = buildGroupWindowRouteSyncPlan({
+    ...planOptions,
+    effectiveGroupOffset: 8,
+    routeGroupFingerprint: 'stale-fingerprint',
+    routeGroupWindowId: 'stale-window',
+    routeGroupWindowDigest: 'stale-digest',
+    routeGroupWindowIdentityKey: 'stale-key',
+  });
+  assert.ok(mismatchedWindowPlan.resetPatch, 'a mismatched later window resets to a legal first window');
+  const resetMismatchedWindowQuery = runtime.buildActionViewPatchedRouteQuery({
+    ...staleGroupedQuery,
+    group_page: 'project_id:3',
+    group_collapsed: 'project_id:1',
+  }, mismatchedWindowPlan.resetPatch);
+  assert.equal(resetMismatchedWindowQuery.group_by, 'project_id');
+  for (const key of ['group_offset', 'group_page', 'group_collapsed', ...groupIdentityKeys]) {
+    assert.equal(Object.hasOwn(resetMismatchedWindowQuery, key), false, `${key} must be cleared by an identity reset`);
+  }
+
+  const { buildGroupWindowMovePatch } = loadRuntime(modulePath('actionViewGroupDrilldownRuntime.ts'));
+  assert.equal(buildGroupWindowMovePatch(0).group_fp, undefined, 'moving back to the first window clears group_fp before reload');
 }
 
 async function verifyListQueryNavigation() {
@@ -271,6 +447,139 @@ async function verifyListQueryNavigation() {
   stopWatch();
 }
 
+async function verifyRouteStateNavigationLifecycle(runtime) {
+  const navigation = loadRuntime(path.join(
+    ROOT,
+    'frontend/apps/web/src/app/navigationContext.ts',
+  ));
+  const router = vueRouter.createRouter({
+    history: vueRouter.createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', name: 'page', component: {} }],
+  });
+  const identityKeys = ['group_fp', 'group_wid', 'group_wdg', 'group_wik'];
+  const responseGroupWindow = {
+    groupQueryFingerprint: 'response-fingerprint',
+    groupWindowId: 'response-window',
+    groupWindowDigest: 'response-digest',
+    groupWindowIdentityKey: 'response-key',
+  };
+  const listOptions = {
+    searchTerm: 'open',
+    sortValue: 'name asc',
+    filterValue: 'all',
+    groupSampleLimit: 3,
+    groupSort: 'desc',
+    collapsedGroupKeys: [],
+    activeGroupByField: 'state',
+    listOffset: 40,
+    ...responseGroupWindow,
+  };
+  await router.push({
+    name: 'page',
+    params: { sceneKey: 'plan' },
+    query: {
+      search: 'open',
+      group_by: 'state',
+      list_limit: '50',
+      company_id: '9',
+      focus_step: '2',
+    },
+  });
+  await router.replace({
+    ...router.currentRoute.value,
+    query: runtime.buildActionViewSyncedRouteQuery(router.currentRoute.value.query, {
+      ...listOptions,
+      groupPageOffsets: {},
+      groupWindowOffset: 0,
+    }),
+  });
+  const firstWindowPath = router.currentRoute.value.fullPath;
+  assert.equal(router.currentRoute.value.query.company_id, undefined, 'first-window URL drops authorization facts');
+  assert.equal(router.currentRoute.value.query.focus_step, undefined, 'first-window URL drops temporary focus');
+  assert.equal(router.currentRoute.value.query.group_by, 'state');
+
+  await router.push({
+    name: 'page',
+    params: { sceneKey: 'plan' },
+    query: runtime.buildActionViewSyncedRouteQuery(router.currentRoute.value.query, {
+      ...listOptions,
+      groupPageOffsets: {},
+      groupWindowOffset: 8,
+    }),
+  });
+  const laterWindowPath = router.currentRoute.value.fullPath;
+  assert.equal(router.currentRoute.value.query.group_offset, '8');
+  assert.equal(router.currentRoute.value.query.list_offset, '40');
+  for (const key of identityKeys) {
+    assert.equal(router.currentRoute.value.query[key], responseGroupWindow[
+      key === 'group_fp' ? 'groupQueryFingerprint'
+        : key === 'group_wid' ? 'groupWindowId'
+          : key === 'group_wdg' ? 'groupWindowDigest' : 'groupWindowIdentityKey'
+    ], `${key} is retained on a later grouped window`);
+  }
+
+  router.back();
+  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(router.currentRoute.value.fullPath, firstWindowPath, 'browser back restores the identity-free first window');
+  router.forward();
+  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(router.currentRoute.value.fullPath, laterWindowPath, 'browser forward restores the later grouped window');
+
+  const copiedLinkRouter = vueRouter.createRouter({
+    history: vueRouter.createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', name: 'page', component: {} }],
+  });
+  await copiedLinkRouter.push(laterWindowPath);
+  for (const key of ['group_offset', 'group_fp', 'group_wid', 'group_wdg', 'group_wik', 'list_offset']) {
+    assert.equal(copiedLinkRouter.currentRoute.value.query[key], router.currentRoute.value.query[key],
+      `copied link and new-tab restoration retain ${key}`);
+  }
+
+  const crossSceneQuery = navigation.pickContractNavQuery({
+    ...copiedLinkRouter.currentRoute.value.query,
+    company_id: '9',
+    focus_step: '2',
+    panel_open: '1',
+  });
+  assert.equal(crossSceneQuery.search, 'open');
+  assert.equal(crossSceneQuery.group_by, 'state');
+  for (const key of ['group_offset', 'group_fp', 'group_wid', 'group_wdg', 'group_wik', 'list_offset',
+    'company_id', 'focus_step', 'panel_open']) {
+    assert.equal(Object.hasOwn(crossSceneQuery, key), false, `cross-scene navigation excludes ${key}`);
+  }
+  await copiedLinkRouter.push({
+    name: 'page',
+    params: { sceneKey: 'contract' },
+    query: crossSceneQuery,
+  });
+  assert.equal(copiedLinkRouter.currentRoute.value.params.sceneKey, 'contract');
+
+  await router.push({
+    name: 'page',
+    params: { sceneKey: 'plan' },
+    query: {
+      record_id: '17',
+      render_profile: 'readonly',
+      view_id: '31',
+      company_id: '9',
+      focus_step: '2',
+    },
+  });
+  await router.replace({
+    ...router.currentRoute.value,
+    query: navigation.pickCurrentPageContractNavQuery(router.currentRoute.value.query, {
+      render_profile: 'edit',
+    }),
+  });
+  assert.equal(router.currentRoute.value.query.record_id, '17', 'same-page edit retains record identity');
+  assert.equal(router.currentRoute.value.query.render_profile, 'edit');
+  assert.equal(router.currentRoute.value.query.view_id, '31');
+  assert.equal(router.currentRoute.value.query.company_id, undefined, 'same-page edit never restores authorization facts');
+  assert.equal(router.currentRoute.value.query.focus_step, undefined, 'same-page edit never restores temporary focus');
+}
+
 async function main() {
   const runtime = loadRuntime();
   verifyListControlQuery(runtime);
@@ -289,6 +598,13 @@ async function main() {
       group_by: 'project_id',
       group_sort: 'DESC',
       group_page: ['  a:1 ', '', 'b:2'],
+      preset: 'recommended',
+      view_mode: 'pivot',
+      analysis_filters: 'labor',
+      analysis_periods: '{"report_date":["last_month"]}',
+      company_id: '9',
+      focus_step: '2',
+      open_list_search: '1',
       ignored: 'drop',
     }),
     {
@@ -298,6 +614,9 @@ async function main() {
       group_by: 'project_id',
       group_sort: 'DESC',
       group_page: ['a:1', 'b:2'],
+      preset: 'recommended',
+      analysis_filters: 'labor',
+      analysis_periods: '{"report_date":["last_month"]}',
     },
     'whitelist and trim route query',
   );
@@ -355,10 +674,10 @@ async function main() {
   assertDeepEqual(activityQuery.readActivityListOffset(['40', '20']), 40, 'restore the active page offset');
   assertDeepEqual(activityQuery.readActivityListOffset('invalid'), 0, 'malformed pagination never sends a non-finite offset');
   const restored = activityQuery.mergeActivityRuntimeRouteQuery(
-    '/p/project.list?record_id=17&order=id+desc#notes#part',
+    '/p/project.list?record_id=17&order=id+desc&company_id=9&focus_step=2#notes#part',
     { ...query, record_id: '99', preview_token: 'not-retained' },
   );
-  assertDeepEqual(restored,
+  assertUrlEqual(restored,
     '/p/project.list?record_id=17&order=name+asc&field_filter=%7B%22field%22%3A%22name%22%2C%22value%22%3A%22%E5%8C%97%E5%8C%BA%22%7D&preset_filter=ready&list_offset=40&group_by_cleared=true#notes#part',
     'restore only runtime fields while preserving record identity and the complete fragment');
   assertDeepEqual(normalize({ view_mode: 'form', group_sort: 'invalid' }), undefined, 'a query without runtime state produces no snapshot');
@@ -377,6 +696,7 @@ async function main() {
   );
 
   await verifyListQueryNavigation();
+  await verifyRouteStateNavigationLifecycle(runtime);
   console.log('[action_view_route_runtime_smoke] PASS');
 }
 

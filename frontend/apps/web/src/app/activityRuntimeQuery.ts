@@ -1,29 +1,8 @@
-const RUNTIME_QUERY_KEYS = [
-  'search',
-  'q',
-  'order',
-  'sort',
-  'active_filter',
-  'field_filter',
-  'preset_filter',
-  'analysis_filters_cleared',
-  'saved_filter',
-  'saved_filter_cleared',
-  'list_offset',
-  'list_limit',
-  'group_by',
-  'group_by_cleared',
-  'group_value',
-  'group_sample_limit',
-  'group_sort',
-  'group_collapsed',
-  'group_page',
-  'group_offset',
-  'group_fp',
-  'group_wid',
-  'group_wdg',
-  'group_wik',
-] as const;
+import {
+  ROUTE_ACTIVITY_QUERY_KEYS,
+  ROUTE_AUTHORIZATION_FACT_KEYS,
+  ROUTE_TRANSIENT_INTERACTION_KEYS,
+} from './routeStateTaxonomy';
 
 type ActivityRuntimeQuery = Record<string, string | string[]>;
 
@@ -38,7 +17,7 @@ export function normalizeActivityRuntimeRouteQuery(value: unknown): ActivityRunt
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const source = value as Record<string, unknown>;
   const next: ActivityRuntimeQuery = {};
-  for (const key of RUNTIME_QUERY_KEYS) {
+  for (const key of ROUTE_ACTIVITY_QUERY_KEYS) {
     const value = source[key];
     if (Array.isArray(value)) {
       const values = value.map(scalarText).filter(Boolean);
@@ -72,6 +51,9 @@ export function mergeActivityRuntimeRouteQuery(baseRoute: string, rawQuery: unkn
   const queryIndex = pathAndQuery.indexOf('?');
   const path = queryIndex >= 0 ? pathAndQuery.slice(0, queryIndex) : pathAndQuery;
   const params = new URLSearchParams(queryIndex >= 0 ? pathAndQuery.slice(queryIndex + 1) : '');
+  for (const key of [...ROUTE_AUTHORIZATION_FACT_KEYS, ...ROUTE_TRANSIENT_INTERACTION_KEYS]) {
+    params.delete(key);
+  }
   for (const [key, value] of Object.entries(runtimeQuery)) {
     params.delete(key);
     for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);

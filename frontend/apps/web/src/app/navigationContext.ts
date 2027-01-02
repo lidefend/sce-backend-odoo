@@ -1,66 +1,14 @@
 import type { LocationQueryRaw, LocationQueryValueRaw } from 'vue-router';
+import {
+  isExcludedRouteQueryKey,
+  ROUTE_BUSINESS_ENTRY_QUERY_KEYS,
+  ROUTE_CONTRACT_NAV_QUERY_KEYS,
+  ROUTE_CROSS_MODEL_QUERY_KEYS,
+  ROUTE_SAME_PAGE_QUERY_KEYS,
+} from './routeStateTaxonomy';
 
-export const CONTRACT_NAV_QUERY_KEYS = [
-  'menu_id',
-  'action_id',
-  'scene_key',
-  'hud',
-  'surface',
-  'domain_raw',
-  'context_raw',
-  'activity_scope',
-  'activity_title',
-  'preset',
-  'preset_filter',
-  'search',
-  'order',
-  'active_filter',
-  'field_filter',
-  'saved_filter',
-  'saved_filter_cleared',
-  'group_by',
-  'analysis_filters',
-  'analysis_filters_cleared',
-  'analysis_periods',
-  'analysis_panel',
-  'analysis_group',
-  'analysis_group_cleared',
-  'group_value',
-  'group_sample_limit',
-  'group_sort',
-  'group_collapsed',
-  'group_page',
-  'group_offset',
-  'group_fp',
-  'group_wid',
-  'group_wdg',
-  'group_wik',
-  'view_mode',
-  'list_offset',
-  'list_limit',
-  'ctx_source',
-  'entry_context',
-  'group_by_cleared',
-  'product_domain',
-  'entry_intent',
-  'disposition_policy',
-  'integration_target',
-  'entry_target_policy',
-  'business_entry_contract_version',
-  'return_url',
-  'return_product_key',
-] as const;
-
-export const BUSINESS_ENTRY_NAV_QUERY_KEYS = [
-  'product_domain',
-  'entry_intent',
-  'disposition_policy',
-  'integration_target',
-  'entry_target_policy',
-  'business_entry_contract_version',
-] as const;
-
-const CROSS_MODEL_SHELL_QUERY_KEYS = ['hud'] as const;
+export const CONTRACT_NAV_QUERY_KEYS = ROUTE_CONTRACT_NAV_QUERY_KEYS;
+export const BUSINESS_ENTRY_NAV_QUERY_KEYS = ROUTE_BUSINESS_ENTRY_QUERY_KEYS;
 
 function navRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -93,7 +41,7 @@ export function contractActionCarryQuery(
     return pickContractNavQuery(currentQuery);
   }
   const shellQuery: Record<string, unknown> = {};
-  CROSS_MODEL_SHELL_QUERY_KEYS.forEach((key) => {
+  ROUTE_CROSS_MODEL_QUERY_KEYS.forEach((key) => {
     if (currentQuery[key] !== undefined) shellQuery[key] = currentQuery[key];
   });
   return pickContractNavQuery(shellQuery);
@@ -102,6 +50,21 @@ export function contractActionCarryQuery(
 export function pickContractNavQuery(
   source: Record<string, unknown>,
   extra?: Record<string, unknown>,
+) {
+  return pickRouteQuery(source, extra, false);
+}
+
+export function pickCurrentPageContractNavQuery(
+  source: Record<string, unknown>,
+  extra?: Record<string, unknown>,
+) {
+  return pickRouteQuery(source, extra, true);
+}
+
+function pickRouteQuery(
+  source: Record<string, unknown>,
+  extra: Record<string, unknown> | undefined,
+  preservePageIdentity: boolean,
 ) {
   const out: LocationQueryRaw = {};
   const normalize = (value: unknown): LocationQueryValueRaw | LocationQueryValueRaw[] | undefined => {
@@ -119,13 +82,17 @@ export function pickContractNavQuery(
     }
     return JSON.stringify(value);
   };
-  CONTRACT_NAV_QUERY_KEYS.forEach((key) => {
+  const keys = preservePageIdentity
+    ? [...new Set([...ROUTE_CONTRACT_NAV_QUERY_KEYS, ...ROUTE_SAME_PAGE_QUERY_KEYS])]
+    : ROUTE_CONTRACT_NAV_QUERY_KEYS;
+  keys.forEach((key) => {
     const normalized = normalize(source[key]);
     if (normalized !== undefined) {
       out[key] = normalized;
     }
   });
   Object.entries(extra || {}).forEach(([key, value]) => {
+    if (isExcludedRouteQueryKey(key)) return;
     const normalized = normalize(value);
     if (normalized === undefined) {
       delete out[key];

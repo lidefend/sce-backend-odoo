@@ -981,7 +981,6 @@ export function buildLowCodeReturnQuery(params: {
   routeQuery: Record<string, unknown>;
   modelName: string;
   actionId: unknown;
-  openPagesFlag: string;
 }) {
   const query: Record<string, string> = {};
   const routeQueryText = (key: string) => {
@@ -998,7 +997,6 @@ export function buildLowCodeReturnQuery(params: {
   const actionId = Number(params.actionId || 0) || 0;
   if (modelName) query.model = modelName;
   if (actionId) query.action_id = String(actionId);
-  query[params.openPagesFlag] = '1';
   ['page_label', 'view_id', 'role_key'].forEach((key) => {
     const value = routeQueryText(key);
     if (value) query[key] = value;
@@ -1009,11 +1007,10 @@ export function buildLowCodeReturnQuery(params: {
 export function buildLowCodePreviewQuery(params: {
   routeQuery: Record<string, unknown>;
   returnToBusinessConfigFlag: string;
-  openPagesFlag: string;
 }) {
   const query: Record<string, string | string[]> = {};
   Object.entries(params.routeQuery).forEach(([key, raw]) => {
-    if (['config_mode', 'activity_page_id'].includes(key)) return;
+    if (['config_mode', 'activity_page_id', 'open_pages', 'list_search_tab', 'analysis_tab'].includes(key)) return;
     if (Array.isArray(raw)) {
       const values = raw.map((item) => String(item || '').trim()).filter(Boolean);
       if (values.length) query[key] = values;
@@ -1023,7 +1020,6 @@ export function buildLowCodePreviewQuery(params: {
     if (value) query[key] = value;
   });
   query[params.returnToBusinessConfigFlag] = '1';
-  query[params.openPagesFlag] = '1';
   return query;
 }
 

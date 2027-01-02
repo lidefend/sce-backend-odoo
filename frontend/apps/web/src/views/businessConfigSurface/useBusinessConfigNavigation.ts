@@ -5,6 +5,7 @@ import { BUSINESS_CONFIG_MODES, BUSINESS_CONFIG_MODELS, BUSINESS_CONFIG_ROUTE_FL
 import type { useSessionStore } from '../../stores/session';
 import { findMenuConfigNavigationEntry } from './navigation';
 import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
+import { readRouteTransientState, routeTransientHistoryState } from '../../app/routeTransientState';
 
 type SessionStore = ReturnType<typeof useSessionStore>;
 type RuntimeTarget = { path: string; query: Record<string, string>; sceneKey: string };
@@ -36,30 +37,36 @@ export function useBusinessConfigNavigation(options: {
       workbench_page_type: options.pageTypeFilter.value !== 'all' ? options.pageTypeFilter.value : undefined,
       workbench_config_status: options.configStatusFilter.value !== 'all' ? options.configStatusFilter.value : undefined,
       workbench_section: options.activeConfigSectionKey.value !== 'form' ? options.activeConfigSectionKey.value : undefined,
-      workbench_scroll: String(Math.max(0, Math.round(window.scrollY || 0))),
     };
+  }
+
+  function workbenchTransientState(preserveEditorContext = false) {
+    const current = readRouteTransientState();
+    return routeTransientHistoryState({
+      open_pages: current.open_pages || '1',
+      open_list_search: preserveEditorContext && options.listSearchPanelOpen.value ? '1' : undefined,
+      open_analysis: preserveEditorContext && options.analysisPanelOpen.value ? '1' : undefined,
+      list_search_tab: preserveEditorContext && options.listSearchPanelOpen.value
+        && options.activeListSearchEditor.value !== 'list' ? options.activeListSearchEditor.value : undefined,
+      analysis_tab: preserveEditorContext && options.analysisPanelOpen.value
+        && options.activeAnalysisEditor.value !== 'pivotMeasure' ? options.activeAnalysisEditor.value : undefined,
+      workbench_scroll: String(Math.max(0, Math.round(window.scrollY || 0))),
+    });
   }
 
   function buildRuntimeReturnQuery(
     baseQuery: Record<string, string> = {},
-    runtimeOptions: { model?: string; actionId?: number; viewId?: number; pageLabel?: string; preserveEditorContext?: boolean } = {},
+    runtimeOptions: { model?: string; actionId?: number; viewId?: number; pageLabel?: string } = {},
   ) {
-    const preserveEditorContext = Boolean(runtimeOptions.preserveEditorContext);
     return {
       ...baseQuery,
       config_host_menu_id: options.route.query.menu_id || undefined,
       root_menu_xmlid: options.route.query.root_menu_xmlid || undefined,
       page_label: runtimeOptions.pageLabel || options.selectedPageLabel.value || undefined,
       [BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig]: '1',
-      [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: '1',
       model: runtimeOptions.model || options.currentModel.value || undefined,
       action_id: runtimeOptions.actionId ? String(runtimeOptions.actionId) : (options.scopeAction.value ? String(options.scopeAction.value) : undefined),
       view_id: runtimeOptions.viewId ? String(runtimeOptions.viewId) : (options.scopeView.value ? String(options.scopeView.value) : undefined),
-      list_search_tab: preserveEditorContext && options.listSearchPanelOpen.value && options.activeListSearchEditor.value !== 'list' ? options.activeListSearchEditor.value : undefined,
-      open_list_search: preserveEditorContext && options.listSearchPanelOpen.value ? '1' : undefined,
-      analysis_tab: preserveEditorContext && options.analysisPanelOpen.value && options.activeAnalysisEditor.value !== 'pivotMeasure' ? options.activeAnalysisEditor.value : undefined,
-      open_analysis: preserveEditorContext && options.analysisPanelOpen.value ? '1' : undefined,
-      ...workbenchReturnStateQuery(),
     };
   }
 
@@ -68,7 +75,8 @@ export function useBusinessConfigNavigation(options: {
     if (!target.path.trim()) return;
     await options.router.push({
       path: target.path,
-      query: buildRuntimeReturnQuery(target.query || {}, { preserveEditorContext: true }),
+      query: buildRuntimeReturnQuery(target.query || {}),
+      state: workbenchTransientState(true),
     });
   }
 
@@ -79,7 +87,6 @@ export function useBusinessConfigNavigation(options: {
       action_id: menuEntry?.actionId ? String(menuEntry.actionId) : undefined,
       root_menu_xmlid: options.route.query.root_menu_xmlid || undefined,
       [BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig]: '1',
-      [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: options.route.query[BUSINESS_CONFIG_ROUTE_FLAGS.openPages] || '1',
       [BUSINESS_CONFIG_ROUTE_FLAGS.returnModel]: options.currentModel.value || undefined,
       [BUSINESS_CONFIG_ROUTE_FLAGS.returnActionId]: options.scopeAction.value ? String(options.scopeAction.value) : undefined,
       [BUSINESS_CONFIG_ROUTE_FLAGS.returnMenuId]: options.route.query.menu_id || undefined,
@@ -99,6 +106,7 @@ export function useBusinessConfigNavigation(options: {
         ...(changeSetToken ? { change_set_token: changeSetToken } : {}),
         ...(create ? { create_menu: '1' } : {}),
       },
+      state: workbenchTransientState(false),
     });
   }
 
@@ -110,10 +118,13 @@ export function useBusinessConfigNavigation(options: {
       query: {
         ...(section.route?.query || {}),
         [BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig]: '1',
-        ...workbenchReturnStateQuery(),
         root_menu_xmlid: options.route.query.root_menu_xmlid || undefined,
         page_label: options.selectedPageLabel.value || undefined,
       },
+      state: routeTransientHistoryState({
+        open_pages: readRouteTransientState().open_pages || '1',
+        workbench_scroll: String(Math.max(0, Math.round(window.scrollY || 0))),
+      }),
     });
   }
 
@@ -121,7 +132,7 @@ export function useBusinessConfigNavigation(options: {
     if (!options.canOpenDesigner.value) return;
     const sceneKey = String(options.runtimeRouteTarget.value.sceneKey || '').trim();
     if (!sceneKey) return;
-    void options.router.push(buildPageRouteTarget(sceneKey, {
+    const target = buildPageRouteTarget(sceneKey, {
         render_profile: 'create',
         config_host_menu_id: options.route.query.menu_id || undefined,
         root_menu_xmlid: options.route.query.root_menu_xmlid || undefined,
@@ -129,8 +140,11 @@ export function useBusinessConfigNavigation(options: {
         page_label: options.selectedPageLabel.value || undefined,
         config_mode: BUSINESS_CONFIG_MODES.lowCode,
         [BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig]: '1',
-        ...workbenchReturnStateQuery(),
-    }) as never);
+    });
+    void options.router.push({
+      ...(target as Record<string, unknown>),
+      state: workbenchTransientState(false),
+    } as never);
   }
 
   return {

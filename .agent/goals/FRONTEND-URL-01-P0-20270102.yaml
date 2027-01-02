@@ -1,0 +1,53 @@
+schema_version: 1
+goal:
+  id: FRONTEND-URL-01-P0-20270102
+  title: Govern frontend URL state and grouped-window browser identities
+  status: active
+  formal_product_layer: P0
+  layer_target: frontend browser route-state classification, navigation carry and grouped collection pagination
+  module:
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Keep the existing grouped pagination consistency contract while omitting
+    group_fp, group_wid, group_wdg and group_wik from browser URLs for the first
+    grouped window, and establish one classified route-state policy that owns
+    activity restoration, same-page preservation, cross-scene carry and context
+    invalidation without adding a parallel URL whitelist.
+  why_here: >-
+    The browser route-state runtime owns which frontend presentation and query
+    values enter URLs, persist with activity pages, carry across scenes or clear
+    on context changes. The backend remains authoritative for grouped-window
+    identities, permissions, company scope and business query results.
+  why_not_elsewhere:
+    - The backend grouped-window identity generator and response structure do not need to change.
+    - Contract V2 does not need a new state or route contract for a browser URL projection.
+    - scenario identities and route authority remain unchanged.
+    - P2 friendly route aliases require Route Authority alias declarations and remain a separate contract decision.
+  blast_radius:
+    behavior:
+      - first grouped windows no longer carry four long consistency parameters in the URL
+      - later grouped windows retain and restore all four consistency parameters
+      - returning to the first window or resetting a mismatched identity clears those parameters
+      - refresh, history navigation and grouped-query invalidation continue through existing runtime paths
+      - every URL state key has one declared category and persistence/carry/reset policy
+      - same-page record identity survives route patches without being carried to another scene
+      - company switching invalidates browsing and consistency state but not unrelated query intent
+    exclusions:
+      - backend identity generation or grouped response fields
+      - Contract V2 schema or production
+      - route authority, scene identity or friendly route aliases
+      - permissions, company scope and business queries
+      - P2 friendly route aliases and backend Route Authority changes
+      - authorization decisions, company admission or data-scope evaluation
+      - deployment
+  acceptance:
+    - The first grouped window URL contains no group_fp, group_wid, group_wdg or group_wik.
+    - Entering a later grouped window synchronizes all four response identities into the URL.
+    - Returning to the first window clears all four identities.
+    - Identity mismatch at a later window resets to a legal first window without retaining stale identities.
+    - Unknown, transient and authorization-fact query keys are excluded from the classified state projection.
+    - Same-page patches preserve declared page identity while cross-scene navigation carries only declared state.
+    - Company/record context changes clear browse positions and grouped-window identities through the shared policy.
+    - Existing route, grouped-row and grouped-pagination guards remain non-zero and pass.
+  rollback: Revert the two runtime state projection changes and their route smoke assertions; no data migration or contract change is required.

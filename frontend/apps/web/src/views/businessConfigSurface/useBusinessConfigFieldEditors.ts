@@ -4,6 +4,7 @@ import type {
   BusinessConfigAnalysisAuditPayload,
   BusinessConfigListSearchAuditPayload,
 } from '../../api/businessConfig';
+import { readRouteTransientState, routeTransientHistoryState } from '../../app/routeTransientState';
 import {
   cleanBusinessFieldLabel,
   fieldTypeLabel,
@@ -66,11 +67,13 @@ export function useBusinessConfigFieldEditors(options: UseBusinessConfigFieldEdi
   const analysisFieldOptionSearch = ref('');
 
   const requestedListSearchTab = computed<ListSearchEditorKind>(() => {
-    const value = String(options.route.query.list_search_tab || '').trim();
+    void options.route.fullPath;
+    const value = String(readRouteTransientState().list_search_tab || '').trim();
     return value === 'filter' || value === 'group' ? value : 'list';
   });
   const requestedAnalysisTab = computed<AnalysisEditorKind>(() => {
-    const value = String(options.route.query.analysis_tab || '').trim();
+    void options.route.fullPath;
+    const value = String(readRouteTransientState().analysis_tab || '').trim();
     if (value === 'pivotDimension' || value === 'graphMeasure' || value === 'graphDimension') return value;
     return 'pivotMeasure';
   });
@@ -166,8 +169,12 @@ export function useBusinessConfigFieldEditors(options: UseBusinessConfigFieldEdi
       path: options.route.path,
       query: {
         ...options.route.query,
-        list_search_tab: kind === 'list' ? undefined : kind,
+        list_search_tab: undefined,
       },
+      state: routeTransientHistoryState({
+        ...readRouteTransientState(),
+        list_search_tab: kind === 'list' ? undefined : kind,
+      }),
     });
   }
 
@@ -178,8 +185,12 @@ export function useBusinessConfigFieldEditors(options: UseBusinessConfigFieldEdi
       path: options.route.path,
       query: {
         ...options.route.query,
-        analysis_tab: kind === 'pivotMeasure' ? undefined : kind,
+        analysis_tab: undefined,
       },
+      state: routeTransientHistoryState({
+        ...readRouteTransientState(),
+        analysis_tab: kind === 'pivotMeasure' ? undefined : kind,
+      }),
     });
   }
 

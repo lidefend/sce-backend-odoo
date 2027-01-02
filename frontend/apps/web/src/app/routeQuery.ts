@@ -4,6 +4,7 @@ import { buildPageRouteTarget } from './contracts/v2/pageEntry';
 import { decodeFormalRecordEntry } from './runtime/recordEntryContract';
 import { recordEntryRenderProfile } from '../../../../packages/schema/src/recordEntryWire';
 import { activityScope } from './activityPageCacheIdentity';
+import { pickContractNavQuery } from './navigationContext';
 
 type QueryLike = LocationQueryRaw;
 type SceneRouteSource = {
@@ -164,11 +165,7 @@ export function stripCanonicalSceneIdentityQuery(query: QueryLike): LocationQuer
 }
 
 function stripPageRouteIdentityQuery(query: QueryLike): LocationQueryRaw {
-  const next = stripCanonicalSceneIdentityQuery(query);
-  for (const key of LEGACY_EMBEDDED_QUERY_KEYS) {
-    delete next[key];
-  }
-  return compactQuery(next);
+  return compactQuery(pickContractNavQuery(query as Record<string, unknown>));
 }
 
 function entryTargetRefs(entryTarget: Record<string, unknown> | null | undefined): Record<string, unknown> {
@@ -264,11 +261,12 @@ export function buildEntryTargetRouteTarget(
   };
   if (type === 'scene') {
     const sceneKey = entryTargetSceneKey(entryTarget);
-    return buildPageRouteTarget(sceneKey, stripPageRouteIdentityQuery({
-      ...normalizedQuery,
+    const carriedQuery = stripPageRouteIdentityQuery(normalizedQuery);
+    return buildPageRouteTarget(sceneKey, {
+      ...carriedQuery,
       ...scopedActivityQuery,
       ...(recordEntry ? recordQuery : {}),
-    })) as never;
+    }) as never;
   }
   const query = compactQuery({
     ...normalizedQuery,
@@ -302,11 +300,12 @@ export function buildEntryTargetRouteTarget(
   const declaredSceneKey = entryTargetSceneKey(entryTarget);
   if (declaredSceneKey) {
     const opensCreateForm = !recordEntry && /^\/f\/[a-z_][a-z0-9_.]*\/new$/.test(route);
-    return buildPageRouteTarget(declaredSceneKey, stripPageRouteIdentityQuery({
-      ...query,
+    const carriedQuery = stripPageRouteIdentityQuery(query);
+    return buildPageRouteTarget(declaredSceneKey, {
+      ...carriedQuery,
       ...recordQuery,
       ...(opensCreateForm ? { render_profile: 'create' } : {}),
-    })) as never;
+    }) as never;
   }
   if (type === 'compatibility' && !recordEntry && String(entryTarget?.url || '').trim()) {
     return { path: String(entryTarget?.url || '').trim(), query };

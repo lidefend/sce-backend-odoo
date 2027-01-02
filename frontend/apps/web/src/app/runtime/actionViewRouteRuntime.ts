@@ -71,7 +71,7 @@ export function isActionPageIdentityOwner(options: {
     && options.instanceRouteKey === options.currentRouteKey;
 }
 
-import { pickContractNavQuery } from '../navigationContext';
+import { pickCurrentPageContractNavQuery } from '../navigationContext';
 import { stripWorkspaceContext } from '../workspaceContext';
 import { serializeGroupPageOffsets } from './actionViewGroupWindowRuntime';
 
@@ -102,6 +102,7 @@ export function buildActionViewListStatePatch(options: ListStatePatchOptions): D
   const defaultGroupSort = options.defaultGroupSort === 'asc' || options.defaultGroupSort === 'desc'
     ? options.defaultGroupSort
     : 'desc';
+  const includeGroupWindowIdentity = Boolean(options.activeGroupByField) && options.groupWindowOffset > 0;
   return {
     search: options.searchTerm.trim() || undefined,
     order: options.sortValue.trim() || undefined,
@@ -113,10 +114,10 @@ export function buildActionViewListStatePatch(options: ListStatePatchOptions): D
     group_collapsed: options.collapsedGroupKeys.filter(Boolean).join(',') || undefined,
     group_page: options.groupPage || undefined,
     group_offset: options.activeGroupByField && options.groupWindowOffset > 0 ? options.groupWindowOffset : undefined,
-    group_fp: options.activeGroupByField && options.groupQueryFingerprint ? options.groupQueryFingerprint : undefined,
-    group_wid: options.activeGroupByField && options.groupWindowId ? options.groupWindowId : undefined,
-    group_wdg: options.activeGroupByField && options.groupWindowDigest ? options.groupWindowDigest : undefined,
-    group_wik: options.activeGroupByField && options.groupWindowIdentityKey ? options.groupWindowIdentityKey : undefined,
+    group_fp: includeGroupWindowIdentity && options.groupQueryFingerprint ? options.groupQueryFingerprint : undefined,
+    group_wid: includeGroupWindowIdentity && options.groupWindowId ? options.groupWindowId : undefined,
+    group_wdg: includeGroupWindowIdentity && options.groupWindowDigest ? options.groupWindowDigest : undefined,
+    group_wik: includeGroupWindowIdentity && options.groupWindowIdentityKey ? options.groupWindowIdentityKey : undefined,
     ...(options.extra || {}),
   };
 }
@@ -126,7 +127,7 @@ type SyncRouteQueryOptions = Omit<ListStatePatchOptions, 'groupPage'> & {
 };
 
 export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: SyncRouteQueryOptions): Dict {
-  return pickContractNavQuery(
+  return pickCurrentPageContractNavQuery(
     currentQuery,
     buildActionViewListStatePatch({
       searchTerm: options.searchTerm,
@@ -151,11 +152,19 @@ export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: Syn
 }
 
 export function buildActionViewPatchedRouteQuery(currentQuery: Dict, patch: Dict): Dict {
-  return pickContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
+  return pickCurrentPageContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
 }
 
 export function buildActionViewListControlPatch(patch: Dict): Dict {
-  return { list_offset: undefined, group_offset: undefined, ...patch };
+  return {
+    list_offset: undefined,
+    group_offset: undefined,
+    group_fp: undefined,
+    group_wid: undefined,
+    group_wdg: undefined,
+    group_wik: undefined,
+    ...patch,
+  };
 }
 
 export function resolveActionViewFilterSelection(query: Dict): string[] | undefined {

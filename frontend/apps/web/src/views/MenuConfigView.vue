@@ -39,6 +39,7 @@ import {
 import { useSessionStore } from '../stores/session';
 import { config } from '../config';
 import { BUSINESS_CONFIG_ROUTE_FLAGS } from '../app/businessConfigBoundaries';
+import { readRouteTransientState, routeTransientHistoryState } from '../app/routeTransientState';
 import { usePageContract } from '../app/pageContract';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { createMenuConfigTree } from './menuConfig/createMenuConfigTree';
@@ -1006,8 +1007,11 @@ function returnToBusinessConfig() {
       page_label: route.query[BUSINESS_CONFIG_ROUTE_FLAGS.returnPageLabel] || route.query.page_label || undefined,
       view_id: route.query[BUSINESS_CONFIG_ROUTE_FLAGS.returnViewId] || route.query.view_id || undefined,
       role_key: route.query[BUSINESS_CONFIG_ROUTE_FLAGS.returnRoleKey] || route.query.role_key || undefined,
-      [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: route.query[BUSINESS_CONFIG_ROUTE_FLAGS.openPages] || '1',
     },
+    state: routeTransientHistoryState({
+      ...readRouteTransientState(),
+      [BUSINESS_CONFIG_ROUTE_FLAGS.openPages]: '1',
+    }),
   });
 }
 

@@ -5,6 +5,7 @@ import { onScopeDispose } from 'vue';
 import { onBeforeRouteUpdate } from 'vue-router';
 import { findActionMeta } from '../../app/menu';
 import { ApiError } from '../../api/client';
+import { readRouteTransientState, routeTransientHistoryState } from '../../app/routeTransientState';
 
 export type BusinessConfigScopeLifecycleDependencies = {
   scopeAction: Readonly<import('vue').Ref<number | undefined>>;
@@ -251,7 +252,10 @@ export function useBusinessConfigScopeLifecycle(deps: BusinessConfigScopeLifecyc
       page_label: row.name || undefined,
       open_list_search: undefined,
       change_set_token: undefined,
-    } });
+    }, state: routeTransientHistoryState({
+      ...readRouteTransientState(),
+      open_list_search: undefined,
+    }) });
     await loadSurface();
     await focusSelectedConfigPanelOnMobile();
   }

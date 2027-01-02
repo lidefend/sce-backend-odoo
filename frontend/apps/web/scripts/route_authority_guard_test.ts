@@ -382,11 +382,11 @@ assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: '
 console.log('[configuration_entry_routing] PASS cases=11');
 
 import { buildLowCodeReturnQuery } from '../src/pages/contractForm/formConfigHelpers';
-const configReturn = buildLowCodeReturnQuery({ routeQuery: { menu_id: '356', config_host_menu_id: '431', view_id: '1703' }, modelName: 'test.document', actionId: 666, openPagesFlag: 'open_pages' });
+const configReturn = buildLowCodeReturnQuery({ routeQuery: { menu_id: '356', config_host_menu_id: '431', view_id: '1703' }, modelName: 'test.document', actionId: 666 });
 assert.equal(configReturn.menu_id, '431');
 assert.equal(configReturn.action_id, '666');
 assert.equal(configReturn.view_id, '1703');
-assert.equal(buildLowCodeReturnQuery({ routeQuery: { menu_id: '356' }, modelName: 'test.document', actionId: 666, openPagesFlag: 'open_pages' }).menu_id, '356');
+assert.equal(buildLowCodeReturnQuery({ routeQuery: { menu_id: '356' }, modelName: 'test.document', actionId: 666 }).menu_id, '356');
 console.log('[route_authority_guard_test] host/target return cases=2 PASS');
 
 import { isRecordWorkItemNavigation } from '../src/services/actionRoutePolicy';
