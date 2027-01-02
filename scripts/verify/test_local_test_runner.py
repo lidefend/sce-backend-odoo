@@ -2058,6 +2058,19 @@ INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
                     ('smart_core',),
                 )
 
+    def test_template_upgrade_normalizes_full_identity_before_asset_summary(self):
+        source = Path(runner.__file__).read_text(encoding='utf-8')
+        marker_identity = source.index(
+            'if previous_identity is not None:\n'
+            '                    previous_upgrade_compatibility = ('
+        )
+        asset_fallback = source.index(
+            'if previous_upgrade_compatibility is None:\n'
+            '                    previous_upgrade_compatibility = (',
+            marker_identity,
+        )
+        self.assertLess(marker_identity, asset_fallback)
+
     def test_template_upgrade_rejects_control_and_outside_closure_changes(self):
         cases = (
             'manifest',

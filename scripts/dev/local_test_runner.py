@@ -2039,9 +2039,19 @@ def run_local(argv, counters):
                     previous_marker_action, previous_identity = (
                         inspect_template_identity_marker(marker, previous_key)
                     )
-                previous_upgrade_compatibility = (
-                    compatible_asset_compatibility
-                )
+                # A full template marker can be reclassified with the current
+                # compatibility rules. Prefer it over compact legacy asset
+                # metadata whose control digests mixed test files with runtime
+                # controls and can no longer be separated safely.
+                previous_upgrade_compatibility = None
+                if previous_identity is not None:
+                    previous_upgrade_compatibility = (
+                        template_upgrade_compatibility(previous_identity)
+                    )
+                if previous_upgrade_compatibility is None:
+                    previous_upgrade_compatibility = (
+                        compatible_asset_compatibility
+                    )
                 matched_previous_asset = None
                 if (
                     previous_upgrade_compatibility is None

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "e9ada5259789b9f57918d96a1e5e6ffb66b61aa9",
+  "baseline_sha": "0f42e6aec30904c75ebd2581801bda24a285a148",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102.yaml",
@@ -66,7 +66,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "提交模板复用修复，并在独立治理选测修复合入后复核 ci.local.iteration。",
+  "next_exact_step": "提交 marker 归一化修复与最终证据，发布精确 HEAD PR 并等待必需远端检查。",
   "id": "LOCAL-TEST-TEMPLATE-TEST-FILTER-20270102",
   "branch": "fix/local-test-template-upgrade-fix-20270102",
   "status": "verification_pending",
